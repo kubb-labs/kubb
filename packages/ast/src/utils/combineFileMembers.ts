@@ -163,7 +163,7 @@ export function combineImports(imports: Array<ImportNode>, exports: Array<Export
   // for itself there, and costs more than it saves on the small files the default output produces.
   const identifiers = source && imports.length > INDEX_ABOVE_IMPORTS ? new Set(source.match(IDENTIFIER_RUN)) : null
 
-  // Both paths count only a whole identifier, so `Pet` is dropped when the source only uses `PetStatus`.
+  // The identifier index and the per-name scan count only a whole identifier, so `Pet` is dropped when the source only uses `PetStatus`.
   const isUsed = (importName: string): boolean =>
     !source || exportedNames.has(importName) || (identifiers ? identifiers.has(importName) : occursAsIdentifier(source, importName))
 
