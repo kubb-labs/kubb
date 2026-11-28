@@ -11,7 +11,6 @@ import * as yaml from 'yaml'
 import { createPublicFetch } from '@kubb/core'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import { assertDocument, bundleDocument, getBaseUri, parseFromConfig, validateDocument, validateDocumentInWorker } from './normalize.ts'
-import { scanDocument } from './schemaIds.ts'
 import type { Document, SchemaObject } from '../types.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.
@@ -574,53 +573,6 @@ describe('bundleDocument', () => {
 
   it('throws when the input file does not exist', async () => {
     await expect(bundleDocument(path.resolve(__dirname, '../../mocks/doesNotExist.yaml'))).rejects.toThrow()
-  })
-})
-
-describe('scanDocument', () => {
-  const none = { externalRef: false, schemaIds: false, pathRefs: false }
-
-  it.each([
-    { title: 'nothing for a document with no $ref or target', node: { openapi: '3.1.0', paths: {} }, expected: none },
-    {
-      title: 'nothing for an internal #/components ref, at any depth',
-      node: { paths: { '/pets': { get: { responses: { '200': { schema: { $ref: '#/components/schemas/Pet' } } } } } } },
-      expected: none,
-    },
-    {
-      title: 'an external ref for a relative file ref',
-      node: { components: { schemas: { Pet: { $ref: './schemas/Pet.yaml' } } } },
-      expected: { ...none, externalRef: true },
-    },
-    {
-      title: 'an external ref nested inside an array or an extension',
-      node: { allOf: [{ $ref: '#/components/schemas/Base' }, { 'x-extra': { $ref: './extra.yaml' } }] },
-      expected: { ...none, externalRef: true },
-    },
-    {
-      title: 'a target for an $id',
-      node: { components: { schemas: { Owner: { $id: 'https://example.com/owner' } } } },
-      expected: { ...none, schemaIds: true },
-    },
-    { title: 'a target for an $anchor inside allOf', node: { allOf: [{ $anchor: 'pet' }] }, expected: { ...none, schemaIds: true } },
-    {
-      title: 'a target for a schema named like an extension',
-      node: { components: { schemas: { 'x-pet': { $dynamicAnchor: 'pet' } } } },
-      expected: { ...none, schemaIds: true },
-    },
-    {
-      title: 'no target for an $anchor inside example data',
-      node: { schemas: { Pet: { example: { $anchor: 'pet' }, enum: [{ $id: 'x' }] } } },
-      expected: none,
-    },
-    { title: 'no target for an $id inside an extension', node: { 'x-meta': { $id: 'https://example.com/meta' } }, expected: none },
-    {
-      title: 'a path ref for a Swagger 2.0 ref into a response',
-      node: { paths: { '/x': { get: { parameters: [{ $ref: '#/paths/~1x/get/responses/200/schema' }] } } } },
-      expected: { ...none, pathRefs: true },
-    },
-  ])('finds $title', ({ node, expected }) => {
-    expect(scanDocument(node)).toStrictEqual(expected)
   })
 })
 

@@ -1,16 +1,36 @@
 import { escapePointerToken, memo } from '@internals/utils'
+import { namedEntryKeys } from '../constants.ts'
 
 const DATA_KEYS = new Set(['example', 'examples', 'const', 'enum', 'default'])
-const NAMED_ENTRY_KEYS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'schemas', 'dependentSchemas'])
 const TARGET_KEYS = ['$id', '$anchor', '$dynamicAnchor'] as const
 
-function walk(node: unknown, pointer: string, visit: (node: Record<string, unknown>, pointer: string) => void, parentKey?: string): void {
+/**
+ * Whether `node`, found under the keyword `keyword`, maps entry names to entries. Its keys are then names,
+ * not keywords, so an `x-` or `default` key is a real entry.
+ */
+function isNamedMap(node: object, keyword: string | undefined): boolean {
+  return keyword !== undefined && !Array.isArray(node) && namedEntryKeys.has(keyword)
+}
+
+/**
+ * The keyword a child of `node` sits under: its key, unless `node` is a named map or an array, whose
+ * children are entries that hold keywords of their own.
+ */
+function childKeyword(node: object, key: string, named: boolean): string | undefined {
+  return named || Array.isArray(node) ? undefined : key
+}
+
+/**
+ * Calls `visit` on each object where a schema can sit, skipping instance data and `x-` extensions.
+ * `keyword` is the key `node` sits under, or `undefined` for an entry or an array item.
+ */
+function walk(node: unknown, pointer: string, visit: (node: Record<string, unknown>, pointer: string) => void, keyword?: string): void {
   if (!node || typeof node !== 'object') return
   if (!Array.isArray(node)) visit(node as Record<string, unknown>, pointer)
-  const named = parentKey !== undefined && NAMED_ENTRY_KEYS.has(parentKey)
+  const named = isNamedMap(node, keyword)
   for (const [key, value] of Object.entries(node)) {
     if (!named && (DATA_KEYS.has(key) || key.startsWith('x-'))) continue
-    walk(value, `${pointer}/${escapePointerToken(key)}`, visit, Array.isArray(node) ? parentKey : key)
+    walk(value, `${pointer}/${escapePointerToken(key)}`, visit, childKeyword(node, key, named))
   }
 }
 
@@ -26,7 +46,7 @@ export type DocumentScan = {
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
   const scan: DocumentScan = { externalRef: false, schemaIds: false, pathRefs: false }
-  const visit = ({ node, readsIds, parentKey }: { node: unknown; readsIds: boolean; parentKey?: string }): void => {
+  const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string }): void => {
     if (!node || typeof node !== 'object') return
     const isArray = Array.isArray(node)
     const record = node as Record<string, unknown>
@@ -34,10 +54,10 @@ export function scanDocument(document: unknown): DocumentScan {
     if (typeof ref === 'string' && !ref.startsWith('#')) scan.externalRef = true
     if (typeof ref === 'string' && ref.startsWith('#/paths/')) scan.pathRefs = true
     if (readsIds && !isArray && TARGET_KEYS.some((key) => typeof record[key] === 'string')) scan.schemaIds = true
-    const named = parentKey !== undefined && NAMED_ENTRY_KEYS.has(parentKey)
+    const named = isNamedMap(node, keyword)
     for (const key in record) {
       const childReadsIds = readsIds && (named || !(DATA_KEYS.has(key) || key.startsWith('x-')))
-      visit({ node: record[key], readsIds: childReadsIds, parentKey: isArray ? parentKey : key })
+      visit({ node: record[key], readsIds: childReadsIds, keyword: childKeyword(node, key, named) })
     }
   }
   visit({ node: document, readsIds: true })

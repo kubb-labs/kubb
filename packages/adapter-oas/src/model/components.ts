@@ -1,6 +1,6 @@
 import { escapePointerToken, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
-import { SCHEMA_REF_PREFIX } from '../constants.ts'
+import { SCHEMA_REF_PREFIX, schemaChildKeywords, schemaMapKeywords } from '../constants.ts'
 import { isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
 import type { ContentType, Document, SchemaObject } from '../types.ts'
@@ -94,24 +94,6 @@ function* collectRefs(schema: unknown, renames: Map<string, string>): Generator<
   }
 }
 
-const schemaChildKeywords = [
-  'additionalProperties',
-  'allOf',
-  'anyOf',
-  'contains',
-  'contentSchema',
-  'else',
-  'if',
-  'items',
-  'not',
-  'oneOf',
-  'patternProperties',
-  'prefixItems',
-  'properties',
-  'propertyNames',
-  'then',
-] as const
-
 /** Collects definitions only from schema locations, never from examples/defaults or arbitrary data. */
 function* collectNestedDefinitions(
   schema: unknown,
@@ -140,7 +122,7 @@ function* collectNestedDefinitions(
       for (const [index, item] of child.entries()) yield* collectNestedDefinitions(item, `${pointer}/${keyword}/${index}`, name)
       continue
     }
-    if (keyword === 'properties' || keyword === 'patternProperties') {
+    if ((schemaMapKeywords as ReadonlyArray<string>).includes(keyword)) {
       for (const [key, item] of Object.entries(child)) yield* collectNestedDefinitions(item, `${pointer}/${keyword}/${escapePointerToken(key)}`, name)
       continue
     }

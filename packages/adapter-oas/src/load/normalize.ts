@@ -8,6 +8,7 @@ import type { AdapterSource, Diagnostic } from '@kubb/kit'
 import type { APIDocument } from '@readme/openapi-parser'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle } from 'api-ref-bundler'
+import { namedEntryKeys } from '../constants.ts'
 import { isOpenApi32, markLegacyDocument } from '../oas.ts'
 import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
@@ -50,25 +51,6 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
   }
   return node
 }
-
-// Keys that hold user-named entries. An `x-` name here is a real schema, header or parameter, not an extension.
-const namedEntryKeys = new Set([
-  'properties',
-  'patternProperties',
-  'headers',
-  'schemas',
-  'responses',
-  'parameters',
-  'requestBodies',
-  'examples',
-  'links',
-  'callbacks',
-  'securitySchemes',
-  'securityDefinitions',
-  'pathItems',
-  'definitions',
-  '$defs',
-])
 
 /**
  * True when `path` runs through an `x-` vendor extension. Kubb never reads an extension, so a `$ref`

@@ -27,6 +27,7 @@
   "packages/adapter-oas/src/emit/parseSchema.test.ts": "Pins schema rule order: const over $ref, multi-type before format, and which formatted enums stay unions.",
   "packages/adapter-oas/src/emit/schemaShape.test.ts": "Pins dateType object-form defaults and flattenSchema guards; schemaParser.test.ts explicitly defers to it.",
   "packages/adapter-oas/src/load/normalize.test.ts": "Golden path: config input loading, bundling, Swagger upgrade, validation diagnostics, worker validation.",
+  "packages/adapter-oas/src/load/schemaIds.test.ts": "Branchy walker: which keys hold schemas versus instance data or extensions, and which $id, $anchor and $dynamicRef target a ref picks.",
   "packages/adapter-oas/src/load/source.test.ts": "User-facing HTTP and unreachable-host diagnostics for URL inputs; normalize.test.ts only covers 404.",
   "packages/adapter-oas/src/model/components.test.ts": "Branchy resolver: collision suffix rules, casing collisions, $defs, dependency sort, cycles, contentType.",
   "packages/adapter-oas/src/model/security.test.ts": "Only direct test of auth scheme mapping: unplaceable schemes dropped, oauth2 flows, 3.2 scheme URI keys.",
