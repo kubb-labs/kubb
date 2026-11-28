@@ -50,13 +50,11 @@ describe('runValidate', () => {
       },
     }))
     using errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    using exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
-      throw new Error('process.exit')
-    }) as never)
+    using exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
 
     const { run: runValidate } = await import('./run.ts')
 
-    await expect(runValidate({ input: 'spec.yaml' })).rejects.toThrow('process.exit')
+    await runValidate({ input: 'spec.yaml' })
 
     const summary = stripVTControlCharacters(errorSpy.mock.calls.flat().join('\n'))
     expect(summary).toContain('✗ Could not validate')
@@ -64,7 +62,10 @@ describe('runValidate', () => {
     expect(summary).toContain('Install it with:')
     expect(summary).toContain('npm install @kubb/adapter-oas')
     expect(summary).toContain("Cannot find module '@kubb/adapter-oas'")
-    expect(exitSpy).toHaveBeenCalledWith(1)
+    // `exitCode`, not `exit()`, so the telemetry payload is flushed before the process ends.
+    expect(exitSpy).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
   })
 
   it('validates with the configured adapter instead of OpenAPI', async () => {
@@ -99,11 +100,10 @@ describe('runValidate', () => {
   it('does not substitute OpenAPI when a config has no adapter', async () => {
     await writeFile(join(cwd, 'kubb.config.mjs'), `export default { root: ${JSON.stringify(cwd)} }`)
     using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    using _exit = vi.spyOn(process, 'exit').mockImplementation((): never => {
-      throw new Error('process.exit')
-    })
     const { run } = await import('./run.ts')
-    await expect(run({ input: 'schema.graphql' })).rejects.toThrow('process.exit')
+    await run({ input: 'schema.graphql' })
     expect(error.mock.calls.flat().join('\n')).toContain('No adapter is configured')
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
   })
 })

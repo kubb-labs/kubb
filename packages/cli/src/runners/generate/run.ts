@@ -202,15 +202,11 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
  * Starts a check for `--check`, which cannot run with `--watch`. With a check, exit code 1 means
  * "out of date", so a failure moves to 2.
  */
-function startOutputCheck({ check = false, diff = false, watch, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'watch' | 'lockfile'>): {
+function startOutputCheck({ check = false, diff = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'lockfile'>): {
   outputCheck?: OutputCheck
   failureExitCode: number
 } {
   if (!check) return { failureExitCode: 1 }
-  if (watch) {
-    logError('--check cannot run with --watch. Remove one of them.')
-    process.exit(2)
-  }
 
   return { outputCheck: createOutputCheck({ diff, lockfile }), failureExitCode: 2 }
 }
@@ -332,7 +328,14 @@ export async function run({
   force,
   lockfile,
 }: GenerateCommandOptions): Promise<void> {
-  const { outputCheck, failureExitCode } = startOutputCheck({ check, diff, watch: watchMode, lockfile })
+  // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
+  // piped to the telemetry process is flushed first. Only the interactive `q` in watch mode exits hard.
+  if (check && watchMode) {
+    logError('--check cannot run with --watch. Remove one of them.')
+    process.exitCode = 2
+    return
+  }
+  const { outputCheck, failureExitCode } = startOutputCheck({ check, diff, lockfile })
 
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
   const updateCheck = new AbortController()
@@ -394,7 +397,9 @@ export async function run({
     await Diagnostics.emit(hooks, error)
 
     if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
-    process.exit(failureExitCode)
+    updateCheck.abort()
+    process.exitCode = failureExitCode
+    return
   }
 
   // Without a reporter nothing is printed, not even an error, so a config written without
@@ -426,7 +431,8 @@ export async function run({
       logTip()
     }
   } catch (error) {
+    updateCheck.abort()
     await Diagnostics.emit(hooks, error)
-    process.exit(failureExitCode)
+    process.exitCode = failureExitCode
   }
 }

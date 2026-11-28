@@ -98,6 +98,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       ],
     })
 
-    process.exit(1)
+    // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
+    process.exitCode = 1
   }
 }

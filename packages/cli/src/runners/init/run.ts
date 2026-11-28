@@ -356,7 +356,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
   } catch (error) {
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
-    process.exit(1)
+    process.exitCode = 1
   }
 }
 
