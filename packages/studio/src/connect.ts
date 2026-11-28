@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
+import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeAtomic, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -706,7 +706,8 @@ class Agent extends RpcTarget implements AgentApi {
       }
       // An edit whose document failed is left out, so the config never points at a missing file.
       if (failed.size) written = applyEdits(failed)
-      if (written.changed) await writeRaw(configFile, written.source)
+      // Atomic, so an interrupted save never leaves a truncated config.
+      if (written.changed) await writeAtomic(configFile, written.source)
       const { outcomes } = written
       const changed = written.changed || wroteDocument
       const applied = outcomes.filter((outcome) => outcome.applied).length
