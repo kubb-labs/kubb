@@ -1,3 +1,4 @@
+import { createDiagnosticError } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Fragment, isKubbElement, type JSX } from './jsx-runtime.ts'
 import type { JsxRenderer, KubbReactElement } from './types.ts'
@@ -8,14 +9,9 @@ type HostElement = { [K in HostTag]: { type: K; props: JSX.IntrinsicElements[K] 
 type OnText = (text: string) => void
 type OnHost = (host: HostElement) => void
 
-/**
- * Builds an error that `Diagnostics.isError` from `@kubb/core` reads as `KUBB_RENDER_FAILED`, so reporters
- * show its code and `help`. This package does not depend on `@kubb/core`, so it matches the shape instead.
- */
+/** A `KUBB_RENDER_FAILED` error, which reporters show with its code and `help` text. */
 function renderError(message: string, help: string): Error {
-  const error = new Error(message)
-  error.name = 'DiagnosticError'
-  return Object.assign(error, { diagnostic: { code: 'KUBB_RENDER_FAILED', severity: 'error', message, help } })
+  return createDiagnosticError({ code: 'KUBB_RENDER_FAILED', message, help })
 }
 
 /** Throws for a value a template returned that the renderer would otherwise drop without a trace. */
