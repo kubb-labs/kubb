@@ -49,10 +49,13 @@ export const memoryStorage = createStorage(() => {
     },
     async readKeys(base) {
       const keys = [...store.keys()]
-      return base ? keys.filter((k) => k.startsWith(`${base}/`)).map((k) => k.slice(base.length + 1)) : keys
+      if (!base) return keys
+      const dir = `${base.replace(/\/+$/, '')}/`
+      return keys.filter((k) => k.startsWith(dir)).map((k) => k.slice(dir.length))
     },
     async empty(base) {
-      for (const k of store.keys()) if (!base || k.startsWith(`${base}/`)) store.delete(k)
+      const dir = base && `${base.replace(/\/+$/, '')}/`
+      for (const k of store.keys()) if (!dir || k.startsWith(dir)) store.delete(k)
     },
   }
 })
