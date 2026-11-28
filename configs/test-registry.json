@@ -139,7 +139,7 @@
   "packages/mcp/src/tools/shared.test.ts": "Registry id validation that keeps flags and paths out of the CLI.",
   "packages/mcp/src/tools/update.test.ts": "MCP update tool: positional ids and --dry-run.",
   "packages/mcp/src/tools/generate.test.ts": "MCP generate tool: coded diagnostics, array config, broken config load.",
-  "packages/mcp/src/tools/validate.test.ts": "MCP validate tool: success and missing-file diagnostic payload.",
+  "packages/mcp/src/tools/validate.test.ts": "MCP validate tool: success, missing-file diagnostic payload, and refused paths and private URLs.",
   "packages/mcp/src/utils.test.ts": "formatDiagnostics for the MCP agent audience, checkConfigPath refusing a wrong extension, a ../ path, and a symlink escape, and truncateOutput.",
   "packages/parser-md/src/parserMd.test.ts": "Rendered markdown output: block joining, frontmatter from meta, banner and footer.",
   "packages/parser-ts/src/definitions.test.ts": "Pins which definition a name resolves to, own declarations over imports, and the fragment cache the inliner reads.",

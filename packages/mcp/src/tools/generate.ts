@@ -5,7 +5,7 @@ import { type Config, createKubb, type Diagnostic, Diagnostics, type KubbHooks, 
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
-import { checkConfigPath, checkOutputPath, formatDiagnostics, isRealPathInside } from '../utils.ts'
+import { checkConfigPath, checkInputPath, checkOutputPath, formatDiagnostics } from '../utils.ts'
 import { configPathSchema } from './shared.ts'
 
 const generateSchema = v.object({
@@ -14,7 +14,7 @@ const generateSchema = v.object({
     v.pipe(
       v.string(),
       v.minLength(1),
-      v.description('Path inside the working directory, or http(s) URL, of the OpenAPI/Swagger spec. Overrides `input` in the config'),
+      v.description('Path inside the working directory, or http(s) URL on a public host, of the OpenAPI/Swagger spec. Overrides `input` in the config'),
     ),
   ),
   outputPath: v.optional(
@@ -30,10 +30,10 @@ const generateSchema = v.object({
 })
 
 /**
- * Checks the spec and the output folder against the working directory, and returns the reason when one is refused.
- * The AI client supplies them or wrote them to the config with `kubb_init`, and `output.clean` empties the output folder.
- * Core resolves both against `config.root`, which the loader already made absolute, so the check does as well.
- * `file` is the config that holds `output` when the AI client did not pass it.
+ * Checks the spec and the output folder against the working directory, and returns the reason when one is refused,
+ * or the `fetch` to read a URL spec with. The AI client supplies them or wrote them to the config with `kubb_init`,
+ * and `output.clean` empties the output folder. Core resolves both against `config.root`, which the loader already
+ * made absolute, so the check does as well. `file` is the config that holds `output` when the AI client did not pass it.
  */
 async function checkPaths({
   root,
@@ -47,13 +47,10 @@ async function checkPaths({
   input?: string
   output?: string
   file?: string
-}): Promise<string | undefined> {
+}): Promise<{ error: string } | { fetch?: typeof fetch }> {
   const refusal = output ? await checkOutputPath({ outputPath: output, root, base, source: file ? `output.path in ${file}` : undefined }) : undefined
-  if (refusal) return refusal
-  if (input && !/^https?:\/\//i.test(input) && !(await isRealPathInside({ target: path.resolve(root, input), base }))) {
-    return 'Invalid inputPath: must be a URL or within the current working directory'
-  }
-  return undefined
+  if (refusal) return { error: refusal }
+  return input ? checkInputPath({ input, root, base }) : {}
 }
 
 export const generateTool = defineTool(
@@ -114,14 +111,14 @@ export const generateTool = defineTool(
         return failure(`Failed to load config ${file}`, [Diagnostics.from(error)])
       }
 
-      const refusal = await checkPaths({
+      const paths = await checkPaths({
         root: userConfig.root ?? base,
         base,
         input,
         output: output ?? userConfig.output?.path,
         file: output ? undefined : file,
       })
-      if (refusal) return tool.error(refusal)
+      if ('error' in paths) return tool.error(paths.error)
 
       const config: Config = {
         ...userConfig,
@@ -136,7 +133,7 @@ export const generateTool = defineTool(
 
       notify('CONFIG_READY', 'Configuration ready')
 
-      const kubb = createKubb(config, { hooks })
+      const kubb = createKubb(config, { hooks, fetch: paths.fetch })
       const result = await kubb.generate()
       notify('BUILD_END', `Build complete - Generated ${result.files.length} files`)
 

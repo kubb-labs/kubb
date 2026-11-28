@@ -55,6 +55,8 @@ describe('generate tool', () => {
     ['an output outside the working directory', { outputPath: '../../outside-gen' }, 'Invalid outputPath'],
     ['an absolute output outside the working directory', { outputPath: '/tmp/kubb-outside-gen' }, 'Invalid outputPath'],
     ['an input file outside the working directory', { inputPath: '../../secrets/spec.yaml' }, 'Invalid inputPath'],
+    ['an absolute input outside the working directory', { inputPath: '/etc/hosts' }, 'Invalid inputPath'],
+    ['a git input', { inputPath: 'git+https://example.com/api.git#main:openapi.yaml' }, 'Invalid inputPath'],
   ])('refuses %s before generating', async (_label, args, message) => {
     const configPath = join(dir, 'kubb.paths.config.ts')
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
@@ -112,14 +114,16 @@ describe('generate tool', () => {
     expect(text).toContain('Invalid outputPath')
   })
 
-  it('accepts a URL input and an output inside the working directory', async () => {
+  it('accepts a URL input, and fetches it from public hosts only', async () => {
     const configPath = join(dir, 'kubb.url.config.ts')
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
 
-    const { text } = await run({ configPath, inputPath: 'http://127.0.0.1:1/openapi.yaml', outputPath: join(dir, 'gen') })
+    const { isError, text } = await run({ configPath, inputPath: 'http://169.254.169.254/latest/meta-data', outputPath: join(dir, 'gen') })
 
     expect(text).not.toContain('Invalid inputPath')
     expect(text).not.toContain('Invalid outputPath')
+    expect(isError).toBe(true)
+    expect(text).toContain('169.254.169.254 is not a public address')
   })
 
   it('keeps the code and the config path when the config fails to load', async () => {
