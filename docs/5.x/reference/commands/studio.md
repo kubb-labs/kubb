@@ -145,16 +145,16 @@ See [Studio permissions](#studio-permissions) for what each one changes.
 
 ### Snapshot
 
-`snapshot` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag.
+`snapshot` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It reads the organization CI API key from `KUBB_TOKEN`.
 
-| Flag                          | Default             | What it does                                                                  |
-| ----------------------------- | ------------------- | ----------------------------------------------------------------------------- |
-| `--token <key>`               | `KUBB_TOKEN`        | Organization CI API key                                                       |
-| `--id <id>`                   | Detected            | Stable CI agent identity                                                      |
-| `--base-id <id>`              | Detected            | Another CI agent's `--id` to also compare with, such as the base branch's     |
-| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version |
-| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                         |
-| `--json`                      | `false`             | Prints the result as one JSON object                                          |
+| Flag                          | Default             | What it does                                                                                                                     |
+| ----------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--token <key>`               | `KUBB_TOKEN`        | Deprecated. Organization CI API key. A flag shows the key in the process list and the shell history, so set `KUBB_TOKEN` instead |
+| `--id <id>`                   | Detected            | Stable CI agent identity                                                                                                         |
+| `--base-id <id>`              | Detected            | Another CI agent's `--id` to also compare with, such as the base branch's                                                        |
+| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version                                                    |
+| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                                                                            |
+| `--json`                      | `false`             | Prints the result as one JSON object                                                                                             |
 
 `snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
 

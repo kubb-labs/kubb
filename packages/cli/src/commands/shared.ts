@@ -42,9 +42,17 @@ export const studioConnectionArgs = {
     type: 'string',
     description: 'Base URL of the Kubb Studio instance. Defaults to the one this project paired with, else https://kubb.studio',
   },
+} as const
+
+/**
+ * The `--token` flag of `kubb studio snapshot`, the only command that reads the organization CI API key.
+ * `KUBB_TOKEN` is the main path: a flag puts the key in the process list and in the shell or CI history,
+ * so the flag is deprecated.
+ */
+export const studioTokenArg = {
   token: {
     type: 'string',
-    description: 'Organization CI API key for `snapshot`. Defaults to KUBB_TOKEN',
+    description: 'Deprecated: set KUBB_TOKEN instead, since a flag shows the key in the process list and the shell history. Organization CI API key',
   },
 } as const
 

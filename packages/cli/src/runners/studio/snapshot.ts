@@ -145,8 +145,12 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     throw new Diagnostics.Error({
       code: Diagnostics.code.unknown,
       severity: 'error',
-      message: 'An organization CI API key is required. Pass --token or set KUBB_TOKEN.',
+      message: 'An organization CI API key is required. Set KUBB_TOKEN.',
     })
+  }
+  if (options.token) {
+    // On stderr, so a `--json` run keeps stdout to its one JSON line.
+    console.error('⚠ --token is deprecated: it shows the CI API key in the process list and the shell history. Set KUBB_TOKEN instead.')
   }
   const { configs } = await loadConfigs(options)
   const ci = resolveCiIdentity(options)

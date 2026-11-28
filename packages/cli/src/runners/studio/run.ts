@@ -55,7 +55,8 @@ export type StudioOptions = {
 
 export type SnapshotOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
   /**
-   * Organization CI API key. Falls back to `KUBB_TOKEN`.
+   * Organization CI API key, from the deprecated `--token` flag. Falls back to `KUBB_TOKEN`, the main path,
+   * since a flag puts the key in the process list and the shell history.
    */
   token?: string
   /**
