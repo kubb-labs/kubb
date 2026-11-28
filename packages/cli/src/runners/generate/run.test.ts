@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -10,6 +11,7 @@ import * as config from '../../config.ts'
 import * as mascot from '../../ui/mascot.ts'
 import * as env from '../../utils/env.ts'
 import { run } from './run.ts'
+import * as watcher from './utils.ts'
 
 // The update check reads `KUBB_HOME`, so a notice stored by a real run never leaks into these tests.
 const kubbHome = mkdtempSync(join(tmpdir(), 'kubb-cli-home-'))
@@ -611,6 +613,34 @@ describe('check', () => {
       { name: 'first', check: { changed: false } },
       { name: 'second', check: { changed: false } },
     ])
+  })
+
+  it('stops reading keys before it stops the watcher, so a late key cannot queue a build', async () => {
+    const target = project()
+    const spec = join(target.root, 'openapi.json')
+    writeFileSync(spec, JSON.stringify(target.config.input))
+    const watched = { ...target.config, input: spec } as Config
+    const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode: vi.fn(), resume: vi.fn(), pause: vi.fn(), setEncoding: vi.fn() })
+    let listenersAtStop: number | undefined
+    using _stdin = vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin)
+    using _watcher = vi.spyOn(watcher, 'startWatcher').mockResolvedValue(async () => {
+      listenersAtStop = stdin.listenerCount('data')
+    })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
+    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    const running = run({ logLevel: 'info', watch: true, lockfile: true })
+
+    await vi.waitFor(() => expect(stdin.listenerCount('data')).toBe(1), { timeout: 10_000 })
+    await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
+    stdin.emit('data', 'q')
+    await running
+
+    expect(listenersAtStop).toBe(0)
+    expect(process.exitCode).toBeUndefined()
   })
 
   it('keeps watching until SIGTERM, then drains the json reporter once and exits 143', async () => {

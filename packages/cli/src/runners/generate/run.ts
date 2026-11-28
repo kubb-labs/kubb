@@ -202,6 +202,8 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
     await rebuild()
     const stopWatching = await startWatcher(watchPaths, rebuild, { info: logInfo, error: logError })
     const code = await ended
+    // Keys stop first, so a late `r` cannot queue a build after the drain below.
+    keys?.restore()
     await stopWatching()
     // A build that is still running finishes, so its report is part of the final drain.
     await queue
