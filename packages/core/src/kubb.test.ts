@@ -249,6 +249,25 @@ describe('createKubb', () => {
     expect(() => kubb.driver).toThrow()
   })
 
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the plugin and the filter for an invalid string pattern', async () => {
+    const filtered = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-filter' },
+      setup: () => ({ exclude: [{ type: 'tag', pattern: '(' }] }),
+    })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      {
+        code: Diagnostics.code.invalidPluginOptions,
+        severity: 'error',
+        plugin: 'plugin-filter',
+        message: expect.stringContaining('Plugin "plugin-filter" has an invalid `exclude` pattern "(" for type "tag"'),
+      },
+    ])
+  })
+
   it('names the plugin whose setup threw, so the summary counts it as failed', async () => {
     const throwingSetup = defineExtension({
       kind: 'plugin',
