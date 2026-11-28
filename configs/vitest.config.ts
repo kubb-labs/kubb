@@ -14,7 +14,6 @@ export default defineConfig({
     },
     coverage: {
       exclude: [
-        '**/**/plugin.ts', // exclude because we have e2e
         '**/dist/**',
         '**/mocks/**',
         '**/examples/**',
@@ -25,8 +24,8 @@ export default defineConfig({
         '**/types.ts',
         '**/jsx-runtime.ts',
         '**/bin/**',
+        // Excluded from coverage, so codecov.yml has no component for these two packages.
         '**/packages/cli/**',
-        '**/packages/config-biome/**',
         '**/packages/kubb/**',
         '**/tests/**',
         '**/coverage/**',
