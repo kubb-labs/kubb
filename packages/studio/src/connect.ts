@@ -25,7 +25,7 @@ import { version as kubbVersion } from '../package.json'
 import { editConfig } from '@internals/shared'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { signAgentPayload } from './agentKey.ts'
-import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, runKubb, updateExtensions } from './extensions.ts'
+import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { createGenerationStream } from './generationStream.ts'
 import { createGenerationStore, generate, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
@@ -67,6 +67,7 @@ import {
   type UpdateExtensionsResult,
 } from './protocol.ts'
 import { withPublicFetch } from './publicFetch.ts'
+import { runTool } from './runTool.ts'
 import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveFileRefs } from './resolveConfig.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
@@ -785,7 +786,7 @@ class Agent extends RpcTarget implements AgentApi {
     const settled = Promise.withResolvers<void>()
     this.#session.install = { abort: () => controller.abort(), settled: settled.promise }
     try {
-      return await runKubb({ bin, args, cwd: this.#options.root, signal: controller.signal })
+      return await runTool({ label: `kubb ${args[0]}`, command: process.execPath, args: [bin, ...args], cwd: this.#options.root, signal: controller.signal })
     } finally {
       this.#session.install = undefined
       settled.resolve()
