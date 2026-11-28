@@ -129,12 +129,15 @@ export type InParallelOptions<TItem> = {
  * takes the next item the moment it frees up instead of waiting for a batch to drain. The first
  * rejection rejects the call, and the other workers start no new item after it.
  *
+ * @throws {RangeError} When `limit` is not a positive whole number, which would run no item at all.
+ *
  * @example
  * ```ts
  * await inParallel({ items: files, limit: 50, run: (file) => storage.writeItem(file.path, file.source) })
  * ```
  */
 export async function inParallel<TItem>({ items, limit, run }: InParallelOptions<TItem>): Promise<void> {
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`inParallel needs a limit of 1 or more, got ${limit}`)
   const queue = items.entries()
   let failed = false
 
