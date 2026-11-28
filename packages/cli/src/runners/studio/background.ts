@@ -1,4 +1,5 @@
 import { hash, randomBytes } from 'node:crypto'
+import { createWriteStream, openSync, renameSync, statSync, type WriteStream } from 'node:fs'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { connect as connectSocket, createServer } from 'node:net'
@@ -23,6 +24,75 @@ export type WorkerRecord = {
 const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'authentication required', 'stopped']
 export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
 const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
+
+/**
+ * An append-only log file for the background worker. Lines go through one write stream, so logging never blocks the
+ * event loop that runs the Studio socket and the generations. The size is tracked in memory. When the next line would
+ * pass `maxBytes`, the file moves to `<path>.1`, replacing an older one, and a new file starts.
+ *
+ * @example
+ * ```ts
+ * const log = createWorkerLog({ path: getWorkerLogPath() })
+ * log.write('Background connection starting\n')
+ * await log.flush() // before `process.exit`, so the last lines are on disk
+ * ```
+ */
+export function createWorkerLog({ path: logPath, maxBytes = 1024 * 1024 }: { path: string; maxBytes?: number }): {
+  write: (line: string) => void
+  flush: () => Promise<void>
+} {
+  // Opened here, not by the stream, so the stream holds this file even after a rotation renames it.
+  const open = (flags: 'a' | 'w' = 'a'): WriteStream | undefined => {
+    try {
+      return createWriteStream(logPath, { fd: openSync(logPath, flags, 0o600) }).on('error', () => {})
+    } catch {
+      return undefined
+    }
+  }
+  let size = (() => {
+    try {
+      return statSync(logPath).size
+    } catch {
+      return 0
+    }
+  })()
+  let stream = open()
+  // Writes not on disk yet, across a rotation too, so `flush` waits for all of them.
+  let pending = 0
+  const waiting: Array<() => void> = []
+  const settle = (): void => {
+    pending--
+    if (pending === 0) for (const resolve of waiting.splice(0)) resolve()
+  }
+
+  return {
+    write(line) {
+      // A log that could not open, such as a missing `KUBB_HOME`, is tried again on the next line.
+      stream ??= open()
+      const bytes = Buffer.from(line).subarray(-maxBytes)
+      if (size > 0 && size + bytes.length > maxBytes) {
+        let rotated = true
+        try {
+          // The old stream keeps its file handle, so lines still in flight land in `<path>.1`.
+          renameSync(logPath, `${logPath}.1`)
+        } catch {
+          // Logging must not stop generation, so a log that cannot move is emptied instead.
+          rotated = false
+        }
+        stream?.end()
+        stream = open(rotated ? 'a' : 'w')
+        size = 0
+      }
+      if (!stream) return
+      size += bytes.length
+      pending++
+      stream.write(bytes, settle)
+    },
+    flush() {
+      return new Promise((resolve) => (pending === 0 ? resolve() : waiting.push(resolve)))
+    },
+  }
+}
 
 async function readWorker(): Promise<WorkerRecord | null> {
   try {

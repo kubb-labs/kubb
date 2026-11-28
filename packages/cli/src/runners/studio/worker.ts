@@ -1,31 +1,18 @@
-import { appendFileSync, statSync, writeFileSync } from 'node:fs'
 import { format } from 'node:util'
-import { getWorkerLogPath, startWorkerServer, type WorkerLaunch } from './background.ts'
+import { createWorkerLog, getWorkerLogPath, startWorkerServer, type WorkerLaunch } from './background.ts'
 import { type Credentials, migrateLegacyProjectHome, redactSecrets } from './credentials.ts'
 import { connect } from './run.ts'
 
 process.title = 'Kubb'
 
 await migrateLegacyProjectHome()
-const logPath = getWorkerLogPath()
+// Under 1 MiB, with the previous MiB kept in `worker.log.1`.
+const logFile = createWorkerLog({ path: getWorkerLogPath() })
 let credentials: Partial<Credentials> = {}
 function log(...args: Array<unknown>) {
   // Read on every line: a refresh or a new pairing replaces the token and key.
   const line = redactSecrets(`${new Date().toISOString()} ${format(...args)}\n`, [process.env.KUBB_TOKEN, credentials.token, credentials.privateKey])
-  try {
-    // Keep the log under 1 MiB; discard older output when it fills.
-    const size = (() => {
-      try {
-        return statSync(logPath).size
-      } catch {
-        return 0
-      }
-    })()
-    if (size + Buffer.byteLength(line) > 1024 * 1024) writeFileSync(logPath, '', { mode: 0o600 })
-    appendFileSync(logPath, Buffer.from(line).subarray(-1024 * 1024), { mode: 0o600 })
-  } catch {
-    /* Logging must not stop generation. */
-  }
+  logFile.write(line)
 }
 console.log = console.info = console.warn = console.error = log
 const shutdown = new AbortController()
@@ -36,8 +23,9 @@ events.once('SIGTERM', stop)
 
 const launch = await new Promise<WorkerLaunch>((resolve) => process.once('message', (message) => resolve(message as WorkerLaunch)))
 credentials = launch.prepared.credentials
-const control = await startWorkerServer({ shutdown }).catch((error: unknown) => {
+const control = await startWorkerServer({ shutdown }).catch(async (error: unknown) => {
   log(error)
+  await logFile.flush()
   process.exit(1)
 })
 process.send?.({ started: true })

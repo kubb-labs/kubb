@@ -3,7 +3,7 @@ import { connect as connectSocket, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { controlPort, getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
+import { controlPort, createWorkerLog, getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
 import type { WorkerServerResult } from './background.ts'
 import { getProjectKubbHome } from './credentials.ts'
 
@@ -104,4 +104,28 @@ it('uses KUBB_STUDIO_CONTROL_PORT for the control port and rejects invalid value
   expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
   vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', 'abc')
   expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
+})
+
+it('appends to the worker log and moves a full log to worker.log.1 instead of emptying it', async () => {
+  const logPath = path.join(home, 'worker.log')
+  await writeFile(logPath, 'earlier\n')
+  const log = createWorkerLog({ path: logPath, maxBytes: 20 })
+
+  log.write('first line\n')
+  log.write('second\n')
+  await log.flush()
+
+  expect(await readFile(`${logPath}.1`, 'utf8')).toBe('earlier\nfirst line\n')
+  expect(await readFile(logPath, 'utf8')).toBe('second\n')
+  if (process.platform !== 'win32') expect((await stat(logPath)).mode & 0o777).toBe(0o600)
+})
+
+it('keeps only the end of a line longer than the whole log', async () => {
+  const logPath = path.join(home, 'worker.log')
+  const log = createWorkerLog({ path: logPath, maxBytes: 4 })
+
+  log.write('abcdef')
+  await log.flush()
+
+  expect(await readFile(logPath, 'utf8')).toBe('cdef')
 })
