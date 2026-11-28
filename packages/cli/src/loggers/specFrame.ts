@@ -15,8 +15,6 @@ export type SpecPosition = {
 // spec per diagnostic made code frames the slowest part of a run.
 const startsBySource = memo.create<string, Array<number>>({ max: 1 })
 
-const startsOf = (source: string) => memo(startsBySource, source, () => lineStarts(source))
-
 /**
  * Where `location` sits in `source` according to its adapter, with a code frame. `undefined` when the adapter cannot place it.
  */
@@ -24,7 +22,7 @@ export function locateInSpec({ adapter, source, location }: { adapter: Adapter; 
   try {
     const range = adapter.locate?.(source, location)
     if (!range) return undefined
-    const starts = startsOf(source)
+    const starts = memo(startsBySource, source, () => lineStarts(source))
     const { line, column } = toPosition(starts, range.start)
     const lineText = (number: number) => source.slice(starts[number - 1], number < starts.length ? starts[number]! - 1 : source.length).replace(/\r$/, '')
     const text = lineText(line)
