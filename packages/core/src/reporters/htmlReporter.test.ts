@@ -79,4 +79,18 @@ describe('htmlReporter', () => {
 
     expect(_open).toHaveBeenCalledWith(join(cwd, '.kubb', report!, 'index.html'))
   })
+
+  it('prints nothing at the silent log level', async () => {
+    using _open = vi.spyOn(utils, 'openInBrowser').mockImplementation(() => {})
+    using _read = vi.spyOn(utils, 'read').mockResolvedValue('const ui = true')
+    using error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await htmlReporter.report(
+      { config: { root: '/tmp', output: { path: 'src/gen' } } as Config, diagnostics: [], filesCreated: 0, status: 'success', hrStart: process.hrtime() },
+      { logLevel: logLevel.silent },
+    )
+
+    expect(readdirSync(join(cwd, '.kubb'))).toHaveLength(1)
+    expect(error).not.toHaveBeenCalled()
+  })
 })
