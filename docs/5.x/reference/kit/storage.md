@@ -25,7 +25,7 @@ Both ship from `kubb/kit` and go straight into `storage`.
 | `memoryStorage()` | `'memory'` | A `Map` in memory, so nothing reaches disk. Suits plugin tests, CI checks, and dry runs.          |
 
 > [!NOTE]
-> `output.format`, `output.lint`, and `output.postGenerate` run only when the backend sets `writesToDisk: true`, as `fsStorage()` does. A backend named `'fs'` without the flag still counts until v6.
+> `output.format`, `output.lint`, and `output.postGenerate` run only when the backend sets `writesToDisk: true`, as `fsStorage()` does. A backend named `'fs'` without the flag still counts until v6. `writesToDisk(storage)` from `@kubb/core` reads the flag with that fallback.
 
 ## `createStorage`
 

@@ -3,7 +3,7 @@ import { formatters, getElapsedMs, isPathInside, linters, toPosixPath } from '@i
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
-import type { Storage } from './createStorage.ts'
+import { type Storage, writesToDisk } from './createStorage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
@@ -57,14 +57,6 @@ function validateConfig(config: Config): void {
   }
 }
 
-/**
- * Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh
- * files to run over; a memory storage would leave them formatting whatever an earlier run left there.
- * A storage named `'fs'` without the flag still counts, as the docs once told custom storages to do.
- */
-function writesOutputDirectory(storage: Storage): boolean {
-  return storage.writesToDisk ?? storage.name === 'fs'
-}
 
 // The output path sets unnamed configs apart.
 const lockfileKey = ({ name, root, output }: Pick<Config, 'name' | 'root' | 'output'>): string =>
@@ -81,7 +73,7 @@ function readSources({ adapter, input }: Pick<Config, 'adapter' | 'input'>): Arr
 
 // `undefined` for a run without `kubb-lock.json`, or a storage that writes no output directory.
 async function openLockfile({ config, enabled = true }: { config: Config; enabled?: boolean }): Promise<Lockfile | undefined> {
-  if (!enabled || !writesOutputDirectory(config.storage)) return undefined
+  if (!enabled || !writesToDisk(config.storage)) return undefined
 
   return createLockfile({ storage: config.storage, root: config.root })
 }
@@ -99,7 +91,7 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
  * bytes on disk stop matching what Kubb wrote, which is what the lockfile exists to track.
  */
 export function hasOutputPasses({ output, storage }: Pick<Config, 'output' | 'storage'>): boolean {
-  return writesOutputDirectory(storage) && Boolean(output.format || output.lint || output.postGenerate?.length)
+  return writesToDisk(storage) && Boolean(output.format || output.lint || output.postGenerate?.length)
 }
 
 /**
@@ -265,7 +257,7 @@ export class Kubb {
       return false
     }
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
-    if (!writesOutputDirectory(config.storage) || config.output.postGenerate?.length) return false
+    if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
 
     const lockfile = await createLockfile({ storage: config.storage, root: config.root })
     if (!(await satisfiesLockfile({ config, lockfile }))) return false
@@ -448,7 +440,9 @@ export class Kubb {
     const processOutput = options.processOutput ?? runOutputPasses
     const inputs = await this.#hashInputs({ configText, since: startedAt })
     const passesConfig = this.#passesConfig({ inputs, force: options.force })
-    const outputDiagnostics = writesOutputDirectory(config.storage)
+    // Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh files to run over.
+    // A memory storage would leave them formatting whatever an earlier run left there.
+    const outputDiagnostics = writesToDisk(config.storage)
       ? await processOutput({ config: passesConfig, outputPath: resolve(config.root, config.output.path), hooks, signal })
       : await reportSkippedPasses({ config, hooks })
 

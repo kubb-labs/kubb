@@ -1,6 +1,6 @@
 import { join, relative, resolve } from 'node:path'
 import { diffHunks, inParallel, listFiles, read, toPosixPath } from '@internals/utils'
-import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
+import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage, writesToDisk } from '@kubb/core'
 import { formatPatch } from 'diff'
 import { diffFile, type FileChange, fingerprintFile, statusKeys } from './utils.ts'
 
@@ -96,7 +96,7 @@ export class OutputCheck {
   prepare(configs: ReadonlyArray<Config>): Array<Config> {
     return configs.map((config): CheckConfig => {
       // A config without `storage` gets the fs storage from core.
-      if (config.storage && !(config.storage.writesToDisk ?? config.storage.name === 'fs')) {
+      if (config.storage && !writesToDisk(config.storage)) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.unknown,
           severity: 'error',

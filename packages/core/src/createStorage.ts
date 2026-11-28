@@ -16,8 +16,8 @@ export type Storage = {
    * `output.path` are the ones this build wrote. Kubb then runs `output.format`, `output.lint`,
    * and `output.postGenerate` and keeps `kubb-lock.json`. `fsStorage` sets it.
    *
-   * When it is not set, Kubb still treats a storage named `'fs'` as one that writes to disk.
-   * That fallback goes away in v6.
+   * When it is not set, Kubb still treats a storage named `'fs'` as one that writes to disk
+   * until v6. See {@link writesToDisk}.
    *
    * @default false
    */
@@ -54,6 +54,22 @@ export type Storage = {
    * a bare `empty()` can never delete outside a known output directory.
    */
   empty(base?: string): Promise<void>
+}
+
+/**
+ * Whether `storage` writes each file to its key on disk, so the files under `output.path` are the
+ * ones the build wrote. Reads `storage.writesToDisk`.
+ *
+ * Deprecated fallback: a storage without `writesToDisk` that is named `'fs'` still counts as
+ * writing to disk. Kubb v6 drops the fallback and reads only `writesToDisk`.
+ *
+ * @example
+ * ```ts
+ * if (writesToDisk(config.storage)) await runFormatter(config.output.path)
+ * ```
+ */
+export function writesToDisk(storage: Storage): boolean {
+  return storage.writesToDisk ?? storage.name === 'fs'
 }
 
 /**
