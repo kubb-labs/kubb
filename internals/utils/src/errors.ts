@@ -43,3 +43,19 @@ export function getErrorChain(error: unknown): Array<Error> {
   }
   return chain
 }
+
+/**
+ * Builds an error that `Diagnostics.isError` from `@kubb/core` reads as a `Diagnostics.Error` with
+ * `code`, without importing `@kubb/core` at run time. Use it in packages that only take core as a
+ * type or peer dependency, so reporters show the code and `help` instead of `KUBB_UNKNOWN`.
+ *
+ * @example
+ * ```ts
+ * throw createDiagnosticError({ code: 'KUBB_MODULE_NOT_FOUND', message: 'Install typescript', cause })
+ * ```
+ */
+export function createDiagnosticError({ code, message, help, cause }: { code: `KUBB_${string}`; message: string; help?: string; cause?: Error }): Error {
+  const error = new Error(message, { cause })
+  error.name = 'DiagnosticError'
+  return Object.assign(error, { diagnostic: { code, severity: 'error' as const, message, ...(help ? { help } : {}), ...(cause ? { cause } : {}) } })
+}

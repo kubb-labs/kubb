@@ -233,6 +233,33 @@ describe('print', () => {
 
   it('asks for a TypeScript with the compiler API when it gets a compiler node and none is installed', () => {
     expect(() => printFragments({ kind: 1 })).toThrow('needs `typescript` 5 or 6')
+    expect(() => printFragments({ kind: 1 })).toThrow(expect.objectContaining({ name: 'DiagnosticError', diagnostic: expect.objectContaining({ code: 'KUBB_MODULE_NOT_FOUND' }) }))
+  })
+
+  it('keeps the load error of a TypeScript that is installed but broken', async () => {
+    vi.resetModules()
+    vi.doMock('node:module', async (importOriginal) => {
+      const original = await importOriginal<typeof import('node:module')>()
+      const broken = Object.assign(
+        () => {
+          throw new SyntaxError('Unexpected token in typescript.js')
+        },
+        { resolve: (name: string) => name },
+      )
+      return { ...original, createRequire: () => broken }
+    })
+    try {
+      const { print } = await import('./utils.ts')
+      expect(() => print({ kind: 1 })).toThrow(
+        expect.objectContaining({
+          message: expect.stringContaining('TypeScript failed to load: Unexpected token in typescript.js'),
+          cause: expect.any(SyntaxError),
+        }),
+      )
+    } finally {
+      vi.doUnmock('node:module')
+      vi.resetModules()
+    }
   })
 
   it('emits a deprecation warning when it gets a compiler node', () => {

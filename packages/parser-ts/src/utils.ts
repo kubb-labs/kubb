@@ -1,4 +1,4 @@
-import { dedent, indent } from '@internals/utils'
+import { createDiagnosticError, dedent, indent, toError } from '@internals/utils'
 import { createRequire } from 'node:module'
 import { dirname, extname as getExtname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -49,6 +49,8 @@ function loadCompiler(): Compiler {
   // Look in the user's project first: a strict package manager such as pnpm does not link it next to this package
   const paths = [process.cwd(), dirname(fileURLToPath(import.meta.url))]
   let typescript: TypeScript | undefined
+  // A TypeScript that is installed but fails to load is the real cause, so it is kept instead of reported as missing.
+  let failure: Error | undefined
   // `typescript` 5 and 6 ship the compiler API; next to TypeScript 7 it comes from `@typescript/typescript6`
   for (const name of ['typescript', '@typescript/typescript6']) {
     try {
@@ -57,12 +59,19 @@ function loadCompiler(): Compiler {
         typescript = candidate as TypeScript
         break
       }
-    } catch {}
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') failure ??= toError(error)
+    }
   }
   if (!typescript) {
-    throw new Error(
-      '`print` received a TypeScript compiler node, which needs `typescript` 5 or 6, or `@typescript/typescript6`, installed. Pass a printed string instead.',
-    )
+    throw createDiagnosticError({
+      code: 'KUBB_MODULE_NOT_FOUND',
+      message: failure
+        ? `\`print\` received a TypeScript compiler node, but TypeScript failed to load: ${failure.message}`
+        : '`print` received a TypeScript compiler node, which needs `typescript` 5 or 6, or `@typescript/typescript6`, installed.',
+      help: 'Pass a printed string instead, or install `typescript` 5 or 6 in the project.',
+      cause: failure,
+    })
   }
 
   // One printer serves every call; printing does not mutate the source file, which only lends its compiler options
