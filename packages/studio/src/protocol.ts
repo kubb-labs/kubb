@@ -256,20 +256,23 @@ export type SaveResult = { outcomes: Array<ConfigEditOutcome>; changed: boolean 
 /** Asks the agent to run `kubb add <id>`: `owner/slug`, or a bare `slug` for an official extension. `requestedBy` as for {@link GenerateInput}. */
 export type InstallExtensionInput = { id: string; requestedBy?: string }
 
-/** `installed` is false when the agent refused or `kubb add` failed, with `reason` saying why. */
-export type InstallExtensionResult = { installed: boolean; reason?: string }
+/**
+ * `installed` is false when the agent refused or `kubb add` failed, with `reason` saying why. A refusal's
+ * `reason` is an {@link AgentMessage}, and `permission` names the permission that was missing.
+ */
+export type InstallExtensionResult = { installed: boolean; reason?: string; permission?: AgentPermission }
 
 /** Asks the agent to run `kubb update [ids] --yes`. Empty `ids` updates every installed extension the registry lists. */
 export type UpdateExtensionsInput = { ids?: Array<string>; requestedBy?: string }
 
-/** `updated` is false when the agent refused or `kubb update` failed, with `reason` saying why. */
-export type UpdateExtensionsResult = { updated: boolean; reason?: string }
+/** `updated` is false when the agent refused or `kubb update` failed. `reason` and `permission` as for {@link InstallExtensionResult}. */
+export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: AgentPermission }
 
 /** Asks the agent to run `kubb remove <id> --yes`. `requestedBy` as for {@link GenerateInput}. */
 export type RemoveExtensionInput = { id: string; requestedBy?: string }
 
-/** `removed` is false when the agent refused or `kubb remove` failed, with `reason` saying why. */
-export type RemoveExtensionResult = { removed: boolean; reason?: string }
+/** `removed` is false when the agent refused or `kubb remove` failed. `reason` and `permission` as for {@link InstallExtensionResult}. */
+export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: AgentPermission }
 
 /**
  * Reads an immutable output set kept on disk, from a generation or the initial connection.
@@ -326,6 +329,17 @@ export const AgentMessage = {
    */
   READ_AST_NOT_ALLOWED: 'The agent was not granted permission to read the parsed spec',
   NO_INPUT: 'This job kept no API input',
+  /**
+   * A config save, install, or remove without `allowConfigEdit`. The result names {@link AgentPermission.CONFIG_EDIT}.
+   */
+  CONFIG_EDIT_NOT_ALLOWED: 'The agent was not granted permission to edit kubb.config.ts',
+  SAVE_INPUT_NOT_ALLOWED: 'The agent was not granted permission to save the input',
+  INPUT_OUTSIDE_PROJECT: 'The input is a file outside the project',
+  INSTALL_NOT_ALLOWED: 'The agent was not granted permission to install extensions',
+  UPDATE_NOT_ALLOWED: 'The agent was not granted permission to update extensions',
+  REMOVE_NOT_ALLOWED: 'The agent was not granted permission to remove extensions',
+  REGISTRY_ID_INVALID: 'The request must carry a valid registry id',
+  KUBB_NOT_INSTALLED: 'Kubb is not installed in the project',
 } as const
 export type AgentMessage = ValueOf<typeof AgentMessage>
 

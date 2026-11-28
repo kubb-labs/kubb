@@ -27,6 +27,7 @@ import {
   type AgentApi,
   AgentCloseCode,
   AgentMessage,
+  AgentPermission,
   type AgentConnectInfo,
   AgentSignatureContext,
   type ConfigEdit,
@@ -702,13 +703,13 @@ describe('installExtension', () => {
 
     const edit: ConfigEdit = { operation: ConfigEditOperation.DISABLE_PLUGIN, config: 0, plugin: '@kubb/plugin-ts' }
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toMatchObject({
-      outcomes: [{ applied: false, reason: 'an install, update, or remove is in progress' }],
+      outcomes: [{ applied: false, reason: AgentMessage.INSTALL_IN_PROGRESS }],
     })
     await expect(agent.installExtension({ id: 'plugin-msw' })).resolves.toMatchObject({
       installed: false,
-      reason: 'an install, update, or remove is in progress',
+      reason: AgentMessage.INSTALL_IN_PROGRESS,
     })
-    await expect(agent.updateExtensions({})).resolves.toMatchObject({ updated: false, reason: 'an install, update, or remove is in progress' })
+    await expect(agent.updateExtensions({})).resolves.toMatchObject({ updated: false, reason: AgentMessage.INSTALL_IN_PROGRESS })
     await expect(agent.startGeneration({ jobId: 'job-1', config: {} }).result()).rejects.toThrow(AgentMessage.INSTALL_IN_PROGRESS)
 
     socket.close(1006)
@@ -742,7 +743,7 @@ describe('installExtension', () => {
 
   it('refuses an update without allowUpdate or with an id that is not a registry id, and needs no other permission', async () => {
     const { agent } = await connectStudio({ permissions: { ...granted, allowUpdate: false }, kubbBin: '/bin/kubb.js' })
-    await expect(agent.updateExtensions({})).resolves.toMatchObject({ updated: false, reason: 'updating extensions was not granted' })
+    await expect(agent.updateExtensions({})).resolves.toMatchObject({ updated: false, reason: AgentMessage.UPDATE_NOT_ALLOWED, permission: AgentPermission.UPDATE })
 
     const { agent: updateOnly } = await connectStudio({ permissions: { allowUpdate: true }, kubbBin: '/bin/kubb.js' })
     exec(0, 'Update complete')
@@ -755,7 +756,7 @@ describe('installExtension', () => {
     const { agent: allowed } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     await expect(allowed.updateExtensions({ ids: ['--dry-run'] })).resolves.toMatchObject({
       updated: false,
-      reason: 'the message carried an invalid registry id',
+      reason: AgentMessage.REGISTRY_ID_INVALID,
     })
     expect(x).not.toHaveBeenCalled()
   })
@@ -777,13 +778,13 @@ describe('installExtension', () => {
 
   it('refuses a remove without allowRemove, without allowConfigEdit, or with an id that is not a registry id', async () => {
     const { agent: noRemove } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
-    await expect(noRemove.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ removed: false, reason: 'removing extensions was not granted' })
+    await expect(noRemove.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ removed: false, reason: AgentMessage.REMOVE_NOT_ALLOWED, permission: AgentPermission.REMOVE })
 
     const { agent: noEdit } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
-    await expect(noEdit.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ removed: false, reason: 'editing kubb.config.ts was not granted' })
+    await expect(noEdit.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ removed: false, reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED, permission: AgentPermission.CONFIG_EDIT })
 
     const { agent: allowed } = await connectStudio({ permissions: { allowRemove: true, allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
-    await expect(allowed.removeExtension({ id: '--yes' })).resolves.toMatchObject({ removed: false, reason: 'the message carried no registry id' })
+    await expect(allowed.removeExtension({ id: '--yes' })).resolves.toMatchObject({ removed: false, reason: AgentMessage.REGISTRY_ID_INVALID })
     expect(x).not.toHaveBeenCalled()
   })
 
@@ -799,8 +800,8 @@ describe('installExtension', () => {
     const edit: ConfigEdit = { operation: ConfigEditOperation.DISABLE_PLUGIN, config: 0, plugin: '@kubb/plugin-ts' }
     const save = agent.saveConfig({ edits: [edit] })
 
-    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: 'a save is in progress' })
-    await expect(agent.saveConfig({ edits: [edit] })).resolves.toMatchObject({ outcomes: [{ applied: false, reason: 'a save is in progress' }] })
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: AgentMessage.SAVE_IN_PROGRESS })
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toMatchObject({ outcomes: [{ applied: false, reason: AgentMessage.SAVE_IN_PROGRESS }] })
     await expect(agent.startGeneration({ jobId: 'job-1', config: {} }).result()).rejects.toThrow(AgentMessage.SAVE_IN_PROGRESS)
     await expect(save).resolves.toMatchObject({ outcomes: [{ edit }] })
     expect(x).not.toHaveBeenCalled()
@@ -820,7 +821,7 @@ describe('installExtension', () => {
     const warn = heard('studio:warn')
     const { agent } = await connectStudio({ hooks, permissions: { allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
 
-    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: 'installing extensions was not granted' })
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: AgentMessage.INSTALL_NOT_ALLOWED, permission: AgentPermission.INSTALL })
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: 'allowInstall' }))
     expect(x).not.toHaveBeenCalled()
   })
@@ -828,15 +829,15 @@ describe('installExtension', () => {
   it('refuses without allowConfigEdit, since kubb add edits the config', async () => {
     const { agent } = await connectStudio({ permissions: { allowInstall: true }, kubbBin: '/bin/kubb.js' })
 
-    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ reason: 'editing kubb.config.ts was not granted' })
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED, permission: AgentPermission.CONFIG_EDIT })
     expect(x).not.toHaveBeenCalled()
   })
 
   it('refuses an id that is not a registry id before it can become an argument', async () => {
     const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
 
-    await expect(agent.installExtension({ id: '--allow-exec' })).resolves.toMatchObject({ reason: 'the message carried no registry id' })
-    await expect(agent.installExtension(null as never)).resolves.toMatchObject({ reason: 'the message carried no registry id' })
+    await expect(agent.installExtension({ id: '--allow-exec' })).resolves.toMatchObject({ reason: AgentMessage.REGISTRY_ID_INVALID })
+    await expect(agent.installExtension(null as never)).resolves.toMatchObject({ reason: AgentMessage.REGISTRY_ID_INVALID })
     expect(x).not.toHaveBeenCalled()
   })
 })
@@ -1070,7 +1071,7 @@ describe('saveConfig', () => {
     const edits = [{ operation: ConfigEditOperation.REMOVE_OPTION, plugin: '@kubb/plugin-ts', path: ['enumType'] }] satisfies Array<ConfigEdit>
 
     await expect(agent.saveConfig({ edits })).resolves.toStrictEqual({
-      outcomes: [{ edit: edits[0], applied: false, reason: 'the agent was not granted permission to edit kubb.config.ts' }],
+      outcomes: [{ edit: edits[0], applied: false, reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED }],
       changed: false,
     })
   })
@@ -1218,7 +1219,7 @@ describe('saveConfig', () => {
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'https://example.com/openapi.yaml' }
 
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
-      outcomes: [{ edit, applied: false, reason: 'the agent was not granted permission to save the input' }],
+      outcomes: [{ edit, applied: false, reason: AgentMessage.SAVE_INPUT_NOT_ALLOWED }],
       changed: false,
     })
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)

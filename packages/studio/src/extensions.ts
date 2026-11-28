@@ -4,6 +4,7 @@ import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
 import { BUNDLED_PACKAGES, readImports } from '@internals/shared'
 import {
+  AgentMessage,
   AgentPermission,
   type AgentPermissions,
   type InstallExtensionInput,
@@ -24,7 +25,10 @@ export type ExtensionCommandContext = {
   configFile: string
   kubbBin?: string
   permissions: AgentPermissions
-  busy: () => string | undefined
+  /**
+   * Why a command that touches the project cannot start right now, as an {@link AgentMessage}.
+   */
+  busy: () => AgentMessage | undefined
   warn: (warning: { message: string; permission?: AgentPermission }) => Promise<void>
   logCommand: (command: 'installExtension' | 'updateExtensions' | 'removeExtension', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
   runKubb: (input: { bin: string; args: Array<string> }) => Promise<{ failed: boolean; output: string }>
@@ -68,17 +72,17 @@ export async function readInstalledExtensions({ root, source }: { root: string; 
  */
 export async function installExtension(input: InstallExtensionInput, context: ExtensionCommandContext): Promise<InstallExtensionResult> {
   const { root, configFile, kubbBin = findKubbBin(root), permissions } = context
-  const refuse = async (reason: string, permission?: AgentPermission): Promise<InstallExtensionResult> => {
+  const refuse = async (reason: AgentMessage, permission?: AgentPermission): Promise<InstallExtensionResult> => {
     await context.warn({ message: `Ignored install: ${reason}`, permission })
-    return { installed: false, reason }
+    return { installed: false, reason, ...(permission ? { permission } : {}) }
   }
 
-  if (typeof input?.id !== 'string' || !REGISTRY_ID.test(input.id)) return refuse('the message carried no registry id')
-  if (!permissions.allowInstall) return refuse('installing extensions was not granted', AgentPermission.INSTALL)
-  if (!permissions.allowConfigEdit) return refuse('editing kubb.config.ts was not granted', AgentPermission.CONFIG_EDIT)
+  if (typeof input?.id !== 'string' || !REGISTRY_ID.test(input.id)) return refuse(AgentMessage.REGISTRY_ID_INVALID)
+  if (!permissions.allowInstall) return refuse(AgentMessage.INSTALL_NOT_ALLOWED, AgentPermission.INSTALL)
+  if (!permissions.allowConfigEdit) return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT)
   const busy = context.busy()
   if (busy) return refuse(busy)
-  if (!kubbBin) return refuse('kubb is not installed in the project')
+  if (!kubbBin) return refuse(AgentMessage.KUBB_NOT_INSTALLED)
 
   const { failed, output } = await context.runKubb({ bin: kubbBin, args: ['add', input.id, '--yes', '--config', configFile] })
   await context.logCommand('installExtension', `${failed ? 'failed to install' : 'installed'} ${input.id}`, input.requestedBy, failed)
@@ -91,17 +95,17 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
  */
 export async function updateExtensions(input: UpdateExtensionsInput, context: ExtensionCommandContext): Promise<UpdateExtensionsResult> {
   const { root, kubbBin = findKubbBin(root), permissions } = context
-  const refuse = async (reason: string, permission?: AgentPermission): Promise<UpdateExtensionsResult> => {
+  const refuse = async (reason: AgentMessage, permission?: AgentPermission): Promise<UpdateExtensionsResult> => {
     await context.warn({ message: `Ignored update: ${reason}`, permission })
-    return { updated: false, reason }
+    return { updated: false, reason, ...(permission ? { permission } : {}) }
   }
 
   const ids = input?.ids ?? []
-  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && REGISTRY_ID.test(id))) return refuse('the message carried an invalid registry id')
-  if (!permissions.allowUpdate) return refuse('updating extensions was not granted', AgentPermission.UPDATE)
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && REGISTRY_ID.test(id))) return refuse(AgentMessage.REGISTRY_ID_INVALID)
+  if (!permissions.allowUpdate) return refuse(AgentMessage.UPDATE_NOT_ALLOWED, AgentPermission.UPDATE)
   const busy = context.busy()
   if (busy) return refuse(busy)
-  if (!kubbBin) return refuse('kubb is not installed in the project')
+  if (!kubbBin) return refuse(AgentMessage.KUBB_NOT_INSTALLED)
 
   const { failed, output } = await context.runKubb({ bin: kubbBin, args: ['update', ...ids, '--yes'] })
   await context.logCommand('updateExtensions', `${failed ? 'failed to update' : 'updated'} ${ids.join(', ') || 'all extensions'}`, input?.requestedBy, failed)
@@ -114,17 +118,17 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
  */
 export async function removeExtension(input: RemoveExtensionInput, context: ExtensionCommandContext): Promise<RemoveExtensionResult> {
   const { root, configFile, kubbBin = findKubbBin(root), permissions } = context
-  const refuse = async (reason: string, permission?: AgentPermission): Promise<RemoveExtensionResult> => {
+  const refuse = async (reason: AgentMessage, permission?: AgentPermission): Promise<RemoveExtensionResult> => {
     await context.warn({ message: `Ignored remove: ${reason}`, permission })
-    return { removed: false, reason }
+    return { removed: false, reason, ...(permission ? { permission } : {}) }
   }
 
-  if (typeof input?.id !== 'string' || !REGISTRY_ID.test(input.id)) return refuse('the message carried no registry id')
-  if (!permissions.allowRemove) return refuse('removing extensions was not granted', AgentPermission.REMOVE)
-  if (!permissions.allowConfigEdit) return refuse('editing kubb.config.ts was not granted', AgentPermission.CONFIG_EDIT)
+  if (typeof input?.id !== 'string' || !REGISTRY_ID.test(input.id)) return refuse(AgentMessage.REGISTRY_ID_INVALID)
+  if (!permissions.allowRemove) return refuse(AgentMessage.REMOVE_NOT_ALLOWED, AgentPermission.REMOVE)
+  if (!permissions.allowConfigEdit) return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT)
   const busy = context.busy()
   if (busy) return refuse(busy)
-  if (!kubbBin) return refuse('kubb is not installed in the project')
+  if (!kubbBin) return refuse(AgentMessage.KUBB_NOT_INSTALLED)
 
   const { failed, output } = await context.runKubb({ bin: kubbBin, args: ['remove', input.id, '--yes', '--config', configFile] })
   await context.logCommand('removeExtension', `${failed ? 'failed to remove' : 'removed'} ${input.id}`, input.requestedBy, failed)

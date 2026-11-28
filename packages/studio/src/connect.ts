@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeAtomic, writeRaw } from '@internals/utils'
+import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeAtomic } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -666,8 +666,8 @@ class Agent extends RpcTarget implements AgentApi {
     const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
     if (!this.#permissions.allowConfigEdit) {
-      await this.#warn({ message: 'Ignored save: editing kubb.config.ts was not granted' })
-      return refuse('the agent was not granted permission to edit kubb.config.ts')
+      await this.#warn({ message: `Ignored save: ${AgentMessage.CONFIG_EDIT_NOT_ALLOWED}`, permission: AgentPermission.CONFIG_EDIT })
+      return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED)
     }
 
     // A running generation reloads the config, so it would see half the change.
@@ -732,8 +732,8 @@ class Agent extends RpcTarget implements AgentApi {
     // A blank input goes on unchanged, so the config writer refuses it before any file is written.
     if (edit?.operation !== ConfigEditOperation.SET_INPUT || typeof edit.input !== 'string' || !edit.input.trim()) return edit
     if (!this.#permissions.allowSaveInput) {
-      await this.#warn({ message: 'Ignored the spec to save: saving the input was not granted', permission: AgentPermission.SAVE_INPUT })
-      return { reason: 'the agent was not granted permission to save the input' }
+      await this.#warn({ message: `Ignored the spec to save: ${AgentMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: AgentPermission.SAVE_INPUT })
+      return { reason: AgentMessage.SAVE_INPUT_NOT_ALLOWED }
     }
     const kind = getInputKind(edit.input)
     const isFilePath = isFileInput(edit.input, kind)
@@ -741,7 +741,7 @@ class Agent extends RpcTarget implements AgentApi {
     // The next generation reads the input file itself, and the `$ref` limit does not cover it. Studio sends the
     // path, so a symlink inside the project must not lead outside it.
     if (isFilePath && !(await isRealPathInside({ target: path.resolve(this.#options.root, edit.input), base: this.#options.root }))) {
-      return { reason: 'the input is a file outside the project' }
+      return { reason: AgentMessage.INPUT_OUTSIDE_PROJECT }
     }
     if (kind !== 'inline') return edit
 
@@ -779,11 +779,11 @@ class Agent extends RpcTarget implements AgentApi {
     }
   }
 
-  /** Why a command that touches the project cannot start right now. */
-  #busy(): string | undefined {
-    if (this.#session.active) return 'a generation is in progress'
-    if (this.#session.install) return 'an install, update, or remove is in progress'
-    if (this.#session.saving) return 'a save is in progress'
+  /** Why a command that touches the project cannot start right now, with the message a refused generation gives too. */
+  #busy(): AgentMessage | undefined {
+    if (this.#session.active) return AgentMessage.GENERATION_IN_PROGRESS
+    if (this.#session.install) return AgentMessage.INSTALL_IN_PROGRESS
+    if (this.#session.saving) return AgentMessage.SAVE_IN_PROGRESS
     return undefined
   }
 
