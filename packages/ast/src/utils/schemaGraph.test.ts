@@ -42,6 +42,65 @@ describe('findCircularSchemas', () => {
 
     expect(findCircularSchemas([TreeNode])).toStrictEqual(new Set(['TreeNode']))
   })
+
+  it('matches a per-schema reachability check on random graphs, in input order', () => {
+    const ref = (name: string) => createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
+    let seed = 7
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return seed / 2 ** 31
+    }
+
+    for (let round = 0; round < 50; round++) {
+      const size = 1 + Math.floor(random() * 12)
+      const edges = new Map<string, Array<string>>()
+      for (let i = 0; i < size; i++) {
+        const targets = Array.from({ length: Math.floor(random() * 3) }, () => `S${Math.floor(random() * (size + 2))}`)
+        edges.set(`S${i}`, targets)
+      }
+      const schemas = [...edges].map(([name, targets]) =>
+        createSchema({ type: 'object', name, properties: targets.map((target, i) => createProperty({ name: `p${i}`, required: false, schema: ref(target) })) }),
+      )
+
+      const reachesItself = (start: string): boolean => {
+        const visited = new Set<string>()
+        const stack = [...(edges.get(start) ?? [])]
+        while (stack.length > 0) {
+          const name = stack.pop()!
+          if (name === start) return true
+          if (visited.has(name)) continue
+          visited.add(name)
+          stack.push(...(edges.get(name) ?? []))
+        }
+        return false
+      }
+      const expected = [...edges.keys()].filter(reachesItself)
+
+      expect([...findCircularSchemas(schemas)]).toStrictEqual(expected)
+    }
+  })
+
+  it('stays linear on a 20,000 schema ref chain', () => {
+    const size = 20_000
+    const schemas = Array.from({ length: size }, (_, i) =>
+      createSchema({
+        type: 'object',
+        name: `S${i}`,
+        properties:
+          i + 1 < size
+            ? [
+                createProperty({
+                  name: 'next',
+                  required: false,
+                  schema: createSchema({ type: 'ref', name: `S${i + 1}`, ref: `#/components/schemas/S${i + 1}` }),
+                }),
+              ]
+            : [],
+      }),
+    )
+
+    expect(findCircularSchemas(schemas).size).toBe(0)
+  })
 })
 
 describe('schemas inside conditionals, contains and content', () => {
