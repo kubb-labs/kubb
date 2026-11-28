@@ -65,16 +65,42 @@ type GroupMember = { config: UserConfig; root: string; index: number }
 type SharedBy = Map<string, Set<number>>
 
 // A shared file imports its refs from the shared directory, so a spec keeps sharing a schema only while it shares every
-// ref of that schema too. Dropping one can leave another without its refs, so this runs again until nothing drops.
+// ref of that schema too. Dropping one can leave another without its refs, so each drop re-checks only the schemas of
+// that spec that reference it, and a name that falls below two specs drops for the rest of them.
 function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBySpec: Array<Map<string, ReadonlyArray<string>>> }): SharedBy {
-  const kept: SharedBy = new Map()
-  let dropped = false
-  for (const [name, specIndexes] of sharedBy) {
-    const withSharedRefs = new Set([...specIndexes].filter((index) => refsBySpec[index]!.get(name)!.every((ref) => sharedBy.get(ref)?.has(index))))
-    dropped ||= withSharedRefs.size !== specIndexes.size
-    if (withSharedRefs.size >= 2) kept.set(name, withSharedRefs)
+  const kept: SharedBy = new Map([...sharedBy].map(([name, specIndexes]) => [name, new Set(specIndexes)]))
+  // Per spec, each name with the names that reference it.
+  const referencedBy = refsBySpec.map((refs) => {
+    const index = new Map<string, Array<string>>()
+    for (const [name, targets] of refs) {
+      for (const target of targets) {
+        const referrers = index.get(target)
+        if (referrers) referrers.push(name)
+        else index.set(target, [name])
+      }
+    }
+    return index
+  })
+  const pending: Array<[name: string, specIndex: number]> = [...kept].flatMap(([name, specIndexes]) =>
+    [...specIndexes].map((specIndex) => [name, specIndex] as [string, number]),
+  )
+  const recheckReferrers = (name: string, specIndex: number): void => {
+    for (const referrer of referencedBy[specIndex]!.get(name) ?? []) pending.push([referrer, specIndex])
   }
-  return dropped ? dropUnsharedRefs({ sharedBy: kept, refsBySpec }) : kept
+
+  while (pending.length > 0) {
+    const [name, specIndex] = pending.pop()!
+    const specIndexes = kept.get(name)
+    if (!specIndexes?.has(specIndex)) continue
+    if (refsBySpec[specIndex]!.get(name)!.every((ref) => kept.get(ref)?.has(specIndex))) continue
+
+    specIndexes.delete(specIndex)
+    recheckReferrers(name, specIndex)
+    if (specIndexes.size >= 2) continue
+    kept.delete(name)
+    for (const other of specIndexes) recheckReferrers(name, other)
+  }
+  return kept
 }
 
 // `undefined` when the spec does not parse: the build parses it again and reports why it failed. The parse runs in its
