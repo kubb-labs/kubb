@@ -107,6 +107,9 @@ With `kubb generate --watch`, Kubb watches only a local `input` file. A URL or g
 | You press `r`         | Kubb rebuilds. Keys work in an interactive terminal.                                                                                                            |
 | You press `q`         | Kubb quits with exit code 0.                                                                                                                                    |
 | You press Ctrl+C      | Kubb quits with exit code 130.                                                                                                                                  |
+| `SIGINT` or `SIGTERM` | Kubb stops watching, writes the reports, and exits with code 130 or 143.                                                                                        |
+
+Reporters write once, when watching ends, so `--watch --reporter json` prints one JSON document that covers every build.
 
 To keep `clean` off during incremental runs, pass a function to `defineConfig` and read `watch`. See [Config function](/docs/5.x/reference/configuration#config-function).
 

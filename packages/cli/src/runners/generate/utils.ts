@@ -30,7 +30,8 @@ export type WatcherLog = {
  * Starts a file watcher on the given paths and calls `cb` on any change.
  * Ignores `.git` and `node_modules` directories. Event bursts (an editor save emits several)
  * are debounced into one call. `cb` must never reject: its result is not awaited, so the caller
- * serializes and reports its own builds. Resolves to a function that stops watching.
+ * serializes and reports its own builds. Resolves to a function that stops watching. The caller
+ * owns `SIGINT` and `SIGTERM`, so it can end the run and report before the process exits.
  */
 export async function startWatcher(
   path: Array<string>,
@@ -41,10 +42,6 @@ export async function startWatcher(
   // `ignoreInitial` skips the `add` events chokidar fires for existing files at startup, which
   // would otherwise rebuild right after the initial run.
   const watcher = watch(path, { ignorePermissionErrors: true, ignored: WATCHER_IGNORED_PATHS, ignoreInitial: true })
-
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => void watcher.close())
-  }
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
 

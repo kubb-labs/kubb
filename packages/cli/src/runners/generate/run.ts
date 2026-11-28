@@ -142,7 +142,10 @@ function logRebuild({ diff: { schemas, operations }, durationMs }: { diff: Build
 }
 
 /**
- * Generates the configs, then again whenever a local `input` file changes. Returns whether the build succeeded when there is no file to watch.
+ * Generates the configs, then again whenever a local `input` file changes. Resolves only once
+ * watching ends, on `q`, Ctrl+C, `SIGINT`, or `SIGTERM`, so the caller ends the lifecycle and drains
+ * the reporters once. A signal sets the exit code to 130 or 143. Returns whether the build succeeded
+ * when there is no file to watch.
  */
 async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { quiet: boolean }): Promise<boolean> {
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
@@ -186,17 +189,32 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
       .catch((error) => void Diagnostics.emit(hooks, error))
     return queue
   }
-  const quit = (code: number) => {
-    keys?.restore()
-    void Promise.resolve(hooks.callHook('kubb:lifecycle:end')).finally(() => process.exit(code))
-  }
-  const keys = quiet ? undefined : listenForKeys({ keys: { r: () => void rebuild(), q: () => quit(0), [CTRL_C]: () => quit(130) } })
+  let end: (code: number) => void = () => {}
+  const ended = new Promise<number>((resolve) => {
+    end = resolve
+  })
+  const keys = quiet ? undefined : listenForKeys({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(130) } })
   const armKeys = keys?.arm
+  const onInterrupt = () => end(130)
+  const onTerminate = () => end(143)
+  process.once('SIGINT', onInterrupt)
+  process.once('SIGTERM', onTerminate)
 
-  // The watcher ignores its startup state, so run the first build here. A failing one keeps watching so the user can fix the input.
-  await rebuild()
-  await startWatcher(watchPaths, rebuild, { info: logInfo, error: logError })
-  return true
+  try {
+    // The watcher ignores its startup state, so run the first build here. A failing one keeps watching so the user can fix the input.
+    await rebuild()
+    const stopWatching = await startWatcher(watchPaths, rebuild, { info: logInfo, error: logError })
+    const code = await ended
+    await stopWatching()
+    // A build that is still running finishes, so its report is part of the final drain.
+    await queue
+    if (code) process.exitCode = code
+    return true
+  } finally {
+    process.off('SIGINT', onInterrupt)
+    process.off('SIGTERM', onTerminate)
+    keys?.restore()
+  }
 }
 
 /**
