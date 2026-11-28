@@ -823,6 +823,7 @@ export class Driver {
    * @deprecated Use `ctx.getResolver(pluginName)` in a generator, or `getResolver(pluginName)` from `kubb/kit` in any other hook. Removed in Kubb v6.
    */
   getResolver(pluginName: string): unknown {
+    // Must match `slot.resolver` in packages/kit/src/composables.ts, which writes this key.
     const key = `${pluginName}:resolver`
     if (this.memo.has(key)) return this.memo.get(key)
 
