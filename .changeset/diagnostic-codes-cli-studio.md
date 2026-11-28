@@ -1,0 +1,5 @@
+---
+'@kubb/core': minor
+---
+
+Add diagnostic codes for errors that were reported as `KUBB_UNKNOWN`: `KUBB_CONFIG_NOT_FOUND`, `KUBB_CONFIG_FAILED`, `KUBB_CONFIG_EDIT_FAILED`, `KUBB_INVALID_ARGUMENT`, `KUBB_INSECURE_URL`, `KUBB_REGISTRY_FAILED`, `KUBB_MODULE_NOT_FOUND`, `KUBB_RENDER_FAILED`, `KUBB_SNAPSHOT_FAILED`, `KUBB_STUDIO_NOT_PAIRED`, `KUBB_STUDIO_WORKER_FAILED`, `KUBB_STUDIO_PROTOCOL`, and `KUBB_STUDIO_COMMAND_REFUSED`. Each has an entry in the diagnostics reference with its cause and fix.

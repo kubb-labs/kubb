@@ -1,4 +1,5 @@
 import type { AsyncLocalStorage } from 'node:async_hooks'
+import { readFile } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
@@ -21,6 +22,13 @@ describe('Diagnostics.explain', () => {
     expect(doc.title).toBeTruthy()
     expect(doc.cause).toBeTruthy()
     expect(doc.fix).toBeTruthy()
+  })
+
+  it('has a section for every code on the diagnostics docs page', async () => {
+    const page = await readFile(new URL('../../../docs/5.x/reference/diagnostics.md', import.meta.url), 'utf8')
+    const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))
+
+    expect(missing).toEqual([])
   })
 })
 
