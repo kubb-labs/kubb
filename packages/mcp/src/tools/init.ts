@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
@@ -26,7 +27,7 @@ const initSchema = v.object({
 })
 
 async function checkSpec({ input, base }: { input: string; base: string }): Promise<string | undefined> {
-  if (!/^https?:\/+/i.test(input) && !fs.existsSync(path.resolve(base, input))) return undefined
+  if (!/^https?:\/+/i.test(input) && !existsSync(path.resolve(base, input))) return undefined
   try {
     await readClientSpec({ input, base })
     return undefined
