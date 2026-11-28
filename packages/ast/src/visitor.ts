@@ -134,7 +134,10 @@ export type TraversalOptions = {
    */
   depth?: VisitorDepth
   /**
-   * Internal parent override used during recursion.
+   * The parent the visitor sees for the root node. Set it when you transform or collect a subtree,
+   * such as one schema of an `InputNode`, so the root's visitor gets the node that holds it. Nested
+   * nodes always get their real parent.
+   * @default undefined
    */
   parent?: Node
 }

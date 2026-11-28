@@ -102,6 +102,8 @@ ast.factory.createText('export const a = 1')
 
 Pass `depth: 'shallow'` to `transform` or `collect` to skip nested schemas.
 
+Pass `parent` to give the root of a subtree the parent the visitor sees, such as the `InputNode` that holds a schema. Nested nodes always get their real parent.
+
 ```typescript [node.ts]
 import { ast } from 'kubb/kit'
 
