@@ -210,7 +210,10 @@ describe('editConfigFile', () => {
     const dir = await mkdtemp(join(tmpdir(), 'kubb-edit-config-'))
     try {
       const filePath = join(dir, 'kubb.config.ts')
-      await writeFile(filePath, `import { defineConfig } from 'kubb/config'\nimport { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  plugins: [pluginTs({ enum: { type: 'asConst' } })],\n})\n`)
+      await writeFile(
+        filePath,
+        `import { defineConfig } from 'kubb/config'\nimport { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  plugins: [pluginTs({ enum: { type: 'asConst' } })],\n})\n`,
+      )
 
       const result = await editConfigFile({
         filePath,

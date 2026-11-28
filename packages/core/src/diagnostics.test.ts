@@ -76,7 +76,9 @@ describe('Diagnostics.serialize', () => {
 
 describe('Diagnostics.from', () => {
   it('keeps the code of an error built with createDiagnosticError, as a package without a runtime core import throws it', () => {
-    const diagnostic = Diagnostics.from(createDiagnosticError({ code: 'KUBB_MODULE_NOT_FOUND', message: 'Install typescript', help: 'Run npm install typescript' }))
+    const diagnostic = Diagnostics.from(
+      createDiagnosticError({ code: 'KUBB_MODULE_NOT_FOUND', message: 'Install typescript', help: 'Run npm install typescript' }),
+    )
 
     expect(diagnostic).toMatchObject({ code: 'KUBB_MODULE_NOT_FOUND', severity: 'error', message: 'Install typescript', help: 'Run npm install typescript' })
   })

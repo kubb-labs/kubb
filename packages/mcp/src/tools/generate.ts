@@ -148,7 +148,10 @@ export const generateTool = defineTool(
       notify('BUILD_SUCCESS', `Build completed successfully - Generated ${result.files.length} files`)
 
       return tool.text(
-        truncateOutput(`Build completed successfully!\n\nGenerated ${result.files.length} files\n\n${messages.join('\n')}`, () => 'Later warnings are left out.'),
+        truncateOutput(
+          `Build completed successfully!\n\nGenerated ${result.files.length} files\n\n${messages.join('\n')}`,
+          () => 'Later warnings are left out.',
+        ),
       )
     } catch (caughtError) {
       return failure('Build error', [Diagnostics.from(caughtError)])

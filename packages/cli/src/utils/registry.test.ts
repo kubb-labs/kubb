@@ -12,7 +12,12 @@ describe('toRegistryId', () => {
   })
 
   it.each(['@kubb/plugin-zod', 'acme/plugin-x/extra', '../x', 'Plugin-Zod', 'acme/'])('rejects %s', (input) => {
-    expect(() => toRegistryId(input)).toThrow(expect.objectContaining({ message: expect.stringContaining('is not a registry id'), diagnostic: expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' }) }))
+    expect(() => toRegistryId(input)).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('is not a registry id'),
+        diagnostic: expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' }),
+      }),
+    )
   })
 })
 

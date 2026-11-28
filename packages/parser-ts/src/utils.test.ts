@@ -233,7 +233,9 @@ describe('print', () => {
 
   it('asks for a TypeScript with the compiler API when it gets a compiler node and none is installed', () => {
     expect(() => printFragments({ kind: 1 })).toThrow('needs `typescript` 5 or 6')
-    expect(() => printFragments({ kind: 1 })).toThrow(expect.objectContaining({ name: 'DiagnosticError', diagnostic: expect.objectContaining({ code: 'KUBB_MODULE_NOT_FOUND' }) }))
+    expect(() => printFragments({ kind: 1 })).toThrow(
+      expect.objectContaining({ name: 'DiagnosticError', diagnostic: expect.objectContaining({ code: 'KUBB_MODULE_NOT_FOUND' }) }),
+    )
   })
 
   it('keeps the load error of a TypeScript that is installed but broken', async () => {

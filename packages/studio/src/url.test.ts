@@ -15,7 +15,9 @@ describe('secureUrl', () => {
 
   it.each(['http://studio.example.com', 'http://10.0.0.1', 'http://[fe80::1]'])('refuses plaintext to %s', (studioUrl) => {
     expect(() => secureUrl({ studioUrl, path: '/api/snapshots' })).toThrow(`Refusing to reach Kubb Studio at ${studioUrl}`)
-    expect(() => secureUrl({ studioUrl, path: '/api/snapshots' })).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_INSECURE_URL' }) }))
+    expect(() => secureUrl({ studioUrl, path: '/api/snapshots' })).toThrow(
+      expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_INSECURE_URL' }) }),
+    )
   })
 })
 

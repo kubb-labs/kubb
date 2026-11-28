@@ -84,9 +84,7 @@ export function runCli({ bin, args }: { bin: string; args: ReadonlyArray<string>
       finish()
     }
     child.on('error', (error) => settle(() => reject(error)))
-    child.on('close', (exitCode, signal) =>
-      settle(() => resolve({ exitCode, signal, output: text(chunks), stdout: text(stdout), stderr: text(stderr) })),
-    )
+    child.on('close', (exitCode, signal) => settle(() => resolve({ exitCode, signal, output: text(chunks), stdout: text(stdout), stderr: text(stderr) })))
   })
 }
 

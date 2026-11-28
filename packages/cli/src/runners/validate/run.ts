@@ -48,7 +48,11 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     )
     const targets: Array<{ adapter: Config['adapter']; input: string }> = loaded ? [...unique.values()] : await fallback()
     if (!targets.length)
-      throw new Diagnostics.Error({ code: Diagnostics.code.configFailed, severity: 'error', message: 'The Kubb config contains no configurations to validate.' })
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.configFailed,
+        severity: 'error',
+        message: 'The Kubb config contains no configurations to validate.',
+      })
     for (const target of targets) {
       adapterName = target.adapter?.name
       if (!target.adapter)

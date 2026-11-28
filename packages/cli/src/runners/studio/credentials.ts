@@ -61,10 +61,12 @@ async function moveProjectHome({ legacy, current }: { legacy: string; current: s
   if ((await has(current)) || !(await has(legacy))) return
   await mkdir(path.dirname(current), { recursive: true, mode: 0o700 })
   // Another process may move it first, which leaves nothing to do here.
-  if (!(await rename(legacy, current).then(
-    () => true,
-    () => false,
-  )))
+  if (
+    !(await rename(legacy, current).then(
+      () => true,
+      () => false,
+    ))
+  )
     return
 
   // The keychain account is the folder path, so the agent key follows the folder.

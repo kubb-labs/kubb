@@ -106,9 +106,7 @@ describe('createGenerationStore', () => {
 
   it('keeps both of two generations added at the same time', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 8, maxMb: 10 })
-    const [first, second] = await Promise.all(
-      ['job-1', 'job-2'].map((jobId) => store.keep({ jobId, files: sourceFiles({ 'a.ts': jobId }), maxSetMb: 1 })),
-    )
+    const [first, second] = await Promise.all(['job-1', 'job-2'].map((jobId) => store.keep({ jobId, files: sourceFiles({ 'a.ts': jobId }), maxSetMb: 1 })))
 
     await Promise.all([store.add({ jobId: 'job-1', output: first! }), store.add({ jobId: 'job-2', output: second! })])
 

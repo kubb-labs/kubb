@@ -57,7 +57,10 @@ describe('getReleaseLine and flush', () => {
       const rootChangelog = path.join(dir, 'CHANGELOG.md')
       fs.writeFileSync(versionPackage, JSON.stringify({ version: '5.1.0' }))
 
-      await getReleaseLine({ id: 'offline-1', summary: 'offline', releases: [{ name: '@kubb/core', type: 'patch' }] }, 'patch', { versionPackage, rootChangelog })
+      await getReleaseLine({ id: 'offline-1', summary: 'offline', releases: [{ name: '@kubb/core', type: 'patch' }] }, 'patch', {
+        versionPackage,
+        rootChangelog,
+      })
       flush()
 
       expect(process.exitCode).toBe(1)

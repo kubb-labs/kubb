@@ -68,7 +68,13 @@ function createProjections({ debug, root }: { debug: boolean; root: () => string
     'kubb:hook:start': ({ id, command, args }) => [{ id, command, args: args ? [...args] : undefined }],
     'kubb:hook:line': ({ id, line }) => [{ id, line: stripVTControlCharacters(line) }],
     'kubb:hook:end': ({ id, command, args, success, error }) => [
-      { id, command, args: args ? [...args] : undefined, success, error: error ? { message: stripVTControlCharacters(error.message), stack: stackOf(error) } : undefined },
+      {
+        id,
+        command,
+        args: args ? [...args] : undefined,
+        success,
+        error: error ? { message: stripVTControlCharacters(error.message), stack: stackOf(error) } : undefined,
+      },
     ],
   }
 }

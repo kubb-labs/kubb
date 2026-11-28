@@ -21,7 +21,10 @@ function renderError(message: string, help: string): Error {
 /** Throws for a value a template returned that the renderer would otherwise drop without a trace. */
 function unexpectedValue(value: unknown): never {
   if (typeof (value as { then?: unknown }).then === 'function') {
-    throw renderError('[jsx] A component returned a Promise. The JSX renderer does not support async components.', 'Load the data before rendering, and keep every component synchronous.')
+    throw renderError(
+      '[jsx] A component returned a Promise. The JSX renderer does not support async components.',
+      'Load the data before rendering, and keep every component synchronous.',
+    )
   }
   if (typeof value === 'object' && value !== null && '$$typeof' in value) {
     throw renderError(
@@ -29,7 +32,10 @@ function unexpectedValue(value: unknown): never {
       'Set `jsxImportSource` to `@kubb/renderer-jsx` in the tsconfig or the file pragma, so JSX creates Kubb elements.',
     )
   }
-  throw renderError(`[jsx] A component returned a value of type ${typeof value} that is not a Kubb element, string, number, or array.`, 'Return JSX, a string, a number, or an array of them.')
+  throw renderError(
+    `[jsx] A component returned a value of type ${typeof value} that is not a Kubb element, string, number, or array.`,
+    'Return JSX, a string, a number, or an array of them.',
+  )
 }
 
 /** Walks `element` through arrays, Fragments and function components, calling `onText` and `onHost`. */

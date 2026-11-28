@@ -204,13 +204,19 @@ describe('resolvePlugins', () => {
 
     const error = await resolve({
       plugins: [{ name: '@acme/kubb-plugin-broken' }],
-      extensions: new Map([['@acme/kubb-plugin-broken', extension('@acme/kubb-plugin-broken', { kind: 'plugin', name: 'plugin-broken', export: 'pluginBroken' })]]),
+      extensions: new Map([
+        ['@acme/kubb-plugin-broken', extension('@acme/kubb-plugin-broken', { kind: 'plugin', name: 'plugin-broken', export: 'pluginBroken' })],
+      ]),
       root: process.cwd(),
     }).catch((caught: unknown) => caught)
 
     expect(error).toHaveProperty('message', expect.stringContaining('is installed but failed to load'))
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.pluginFailed })
-    expect(getErrorChain(error).map(({ message }) => message).join('\n')).toContain('Unexpected token in plugin-broken')
+    expect(
+      getErrorChain(error)
+        .map(({ message }) => message)
+        .join('\n'),
+    ).toContain('Unexpected token in plugin-broken')
   })
 
   it('refuses an installed extension that is not a plugin', async () => {

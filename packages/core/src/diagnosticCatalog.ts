@@ -274,7 +274,8 @@ const diagnosticCatalog = {
   configNotFound: {
     code: 'KUBB_CONFIG_NOT_FOUND',
     title: 'Config not found',
-    cause: 'No `kubb.config.*` or `.kubbrc.*` file was found in the folder, its `.config/` and `configs/` folders, or any parent folder, and no `--config` path was passed.',
+    cause:
+      'No `kubb.config.*` or `.kubbrc.*` file was found in the folder, its `.config/` and `configs/` folders, or any parent folder, and no `--config` path was passed.',
     fix: 'Run `kubb init` to create a config, or pass its path with `--config`.',
   },
   configFailed: {
@@ -286,7 +287,8 @@ const diagnosticCatalog = {
   configEditFailed: {
     code: 'KUBB_CONFIG_EDIT_FAILED',
     title: 'Config edit failed',
-    cause: 'Kubb could not change the config file safely, for example to add, remove, or turn off a plugin. The file shape is one it cannot edit without losing code.',
+    cause:
+      'Kubb could not change the config file safely, for example to add, remove, or turn off a plugin. The file shape is one it cannot edit without losing code.',
     fix: 'Make the change in the config file by hand. The message names the edit and why it was refused.',
   },
   invalidArgument: {
@@ -316,13 +318,15 @@ const diagnosticCatalog = {
   renderFailed: {
     code: 'KUBB_RENDER_FAILED',
     title: 'Render failed',
-    cause: 'A JSX template returned something the renderer cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
+    cause:
+      'A JSX template returned something the renderer cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
     fix: 'Keep components synchronous and return Kubb elements. Set `jsxImportSource` to `@kubb/renderer-jsx`, and wrap text in `<Code>` or `<Raw>`.',
   },
   snapshotFailed: {
     code: 'KUBB_SNAPSHOT_FAILED',
     title: 'Snapshot failed',
-    cause: '`kubb studio snapshot` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, or the `dist` build failed.',
+    cause:
+      '`kubb studio snapshot` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, or the `dist` build failed.',
     fix: 'Follow the fix in the message. Generate fewer files with `include` or `exclude`, or rename the files that clash.',
   },
   studioNotPaired: {

@@ -749,7 +749,11 @@ describe('installExtension', () => {
 
   it('refuses an update without allowUpdate or with an id that is not a registry id, and needs no other permission', async () => {
     const { agent } = await connectStudio({ permissions: { ...granted, allowUpdate: false }, kubbBin: '/bin/kubb.js' })
-    await expect(agent.updateExtensions({})).resolves.toMatchObject({ updated: false, reason: AgentMessage.UPDATE_NOT_ALLOWED, permission: AgentPermission.UPDATE })
+    await expect(agent.updateExtensions({})).resolves.toMatchObject({
+      updated: false,
+      reason: AgentMessage.UPDATE_NOT_ALLOWED,
+      permission: AgentPermission.UPDATE,
+    })
 
     const { agent: updateOnly } = await connectStudio({ permissions: { allowUpdate: true }, kubbBin: '/bin/kubb.js' })
     exec(0, 'Update complete')
@@ -784,10 +788,18 @@ describe('installExtension', () => {
 
   it('refuses a remove without allowRemove, without allowConfigEdit, or with an id that is not a registry id', async () => {
     const { agent: noRemove } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
-    await expect(noRemove.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ removed: false, reason: AgentMessage.REMOVE_NOT_ALLOWED, permission: AgentPermission.REMOVE })
+    await expect(noRemove.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
+      removed: false,
+      reason: AgentMessage.REMOVE_NOT_ALLOWED,
+      permission: AgentPermission.REMOVE,
+    })
 
     const { agent: noEdit } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
-    await expect(noEdit.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ removed: false, reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED, permission: AgentPermission.CONFIG_EDIT })
+    await expect(noEdit.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
+      removed: false,
+      reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED,
+      permission: AgentPermission.CONFIG_EDIT,
+    })
 
     const { agent: allowed } = await connectStudio({ permissions: { allowRemove: true, allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
     await expect(allowed.removeExtension({ id: '--yes' })).resolves.toMatchObject({ removed: false, reason: AgentMessage.REGISTRY_ID_INVALID })
@@ -827,7 +839,11 @@ describe('installExtension', () => {
     const warn = heard('studio:warn')
     const { agent } = await connectStudio({ hooks, permissions: { allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
 
-    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: AgentMessage.INSTALL_NOT_ALLOWED, permission: AgentPermission.INSTALL })
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({
+      installed: false,
+      reason: AgentMessage.INSTALL_NOT_ALLOWED,
+      permission: AgentPermission.INSTALL,
+    })
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: 'allowInstall' }))
     expect(x).not.toHaveBeenCalled()
   })
@@ -835,7 +851,10 @@ describe('installExtension', () => {
   it('refuses without allowConfigEdit, since kubb add edits the config', async () => {
     const { agent } = await connectStudio({ permissions: { allowInstall: true }, kubbBin: '/bin/kubb.js' })
 
-    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED, permission: AgentPermission.CONFIG_EDIT })
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
+      reason: AgentMessage.CONFIG_EDIT_NOT_ALLOWED,
+      permission: AgentPermission.CONFIG_EDIT,
+    })
     expect(x).not.toHaveBeenCalled()
   })
 

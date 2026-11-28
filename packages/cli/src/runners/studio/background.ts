@@ -290,7 +290,10 @@ export type StartWorkerOverrides = {
 export async function startWorker(
   options: StudioOptions,
   prepare: () => Promise<PreparedConnection>,
-  { entry = path.join(path.dirname(createRequire(import.meta.url).resolve('@kubb/cli/package.json')), 'dist', 'studioWorker.js'), timeoutMs = 20_000 }: StartWorkerOverrides = {},
+  {
+    entry = path.join(path.dirname(createRequire(import.meta.url).resolve('@kubb/cli/package.json')), 'dist', 'studioWorker.js'),
+    timeoutMs = 20_000,
+  }: StartWorkerOverrides = {},
 ): Promise<void> {
   const current = await getWorkerStatus()
   if (current.running) {
