@@ -4,7 +4,6 @@ import { listFiles, readIfExists, rm, write, writeAtomic } from '@internals/util
 import { host } from '../host.ts'
 import { createStorage } from '../createStorage.ts'
 
-/** A storage key as an absolute path, resolved from `host.cwd()`. */
 const toPath = (key: string) => resolve(host.cwd(), key)
 
 /**

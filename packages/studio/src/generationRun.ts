@@ -1,11 +1,10 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
+import { createPublicFetch, getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
 import {
   Diagnostics,
   checkoutGitInput,
   type Config,
-  createPublicFetch,
   fsStorage,
   getInputKind,
   type Hookable,

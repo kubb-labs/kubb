@@ -2,4 +2,4 @@
 '@kubb/studio': patch
 ---
 
-Fix the README permissions table. Without `allowWrite`, the agent writes the output to a temporary folder, not to memory. The table now also lists `allowInstall`, `allowUpdate`, `allowRemove`, and `allowSaveInput`.
+The README permissions table now lists every permission. It also says that without `allowWrite`, output goes to a temporary folder, and that `allowFileRefs` also covers URLs on hosts that are not public.

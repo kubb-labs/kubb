@@ -289,12 +289,23 @@ describe('createSnapshot', () => {
     ['a snapshot without a url', { snapshot: { ...published, url: undefined } }],
     ['a snapshot without an agent', { snapshot: { ...published, agent: undefined } }],
     ['changes without file lists', { snapshot: { ...published, changes: { base: null } } }],
+    ['an agent without an id', { snapshot: { ...published, agent: { name: 'ci' } } }],
+    ['a webUrl that is not a string', { snapshot: { ...published, webUrl: 42 } }],
+    ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], changed: [], removed: [] } } }],
   ])('throws when Studio answers with %s', async (_label, body) => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status: 201 }))
 
     await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
       'Kubb Studio returned no snapshot (status 201)',
     )
+  })
+
+  it('returns a snapshot whose optional fields are well formed', async () => {
+    const changes = { base: null, added: ['src/gen/pet.ts'], changed: [], removed: [] }
+    const snapshot = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot }, { status: 201 }))
+
+    await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(snapshot)
   })
 
   it('names the upgrade page when Studio refuses the snapshot over a limit', async () => {

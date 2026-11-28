@@ -2,4 +2,4 @@
 '@kubb/mcp': patch
 ---
 
-The `kubb_diff` tool description and the README now say that the `summary` format runs `kubb generate --check`, not `--diff`.
+The `kubb_diff` description now says that the `summary` format runs `kubb generate --check`.

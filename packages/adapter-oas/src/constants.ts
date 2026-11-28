@@ -120,8 +120,7 @@ export const formatMap = {
 } as const satisfies Record<string, ast.SchemaType>
 
 /**
- * The `formatMap` entry for `format`, or `undefined` when it has none. Reads own keys only, so a
- * spec `format` such as `constructor` or `toString` never resolves to an `Object.prototype` member.
+ * The `formatMap` entry for `format`. Reads own keys only, so `constructor` or `toString` never match.
  */
 export function getFormatType(format: string): (typeof formatMap)[keyof typeof formatMap] | undefined {
   const formats: Record<string, (typeof formatMap)[keyof typeof formatMap]> = formatMap

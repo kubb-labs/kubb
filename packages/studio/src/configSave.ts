@@ -82,19 +82,23 @@ async function keepInput(edit: ConfigEdit, context: ConfigSaveContext): Promise<
   return kind === 'inline' ? toDocumentEdit(edit) : edit
 }
 
+// The peer can send any value, `null` included, so the input is not trusted to be an object.
+function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['edits'] | undefined {
+  return Array.isArray(input?.edits) ? input.edits : undefined
+}
+
 /**
  * Applies Studio's config edits, and writes the spec documents that `set-input` edits name.
  */
 export async function saveConfig(input: SaveConfigInput, context: ConfigSaveContext): Promise<SaveResult> {
   const { configPath, configFile, session } = context
 
-  // The peer can send any value, `null` included, so the input is not trusted to be an object.
-  if (!Array.isArray(input?.edits)) {
+  const edits = editsOf(input)
+  if (!edits) {
     await context.warn({ message: 'Ignored save: the message carried no edits' })
     return { outcomes: [], changed: false }
   }
 
-  const edits = input.edits
   const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
   if (!context.permissions().allowConfigEdit) {

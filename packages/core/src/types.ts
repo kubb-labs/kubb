@@ -15,7 +15,7 @@ import type {
   ResolvePluginOptions,
 } from './definePlugin.ts'
 import type { Driver } from './driver.ts'
-import type { CommandResult } from './output/runCommand.ts'
+import type { HookResult } from './output/runHook.ts'
 
 /**
  * Source to generate from. Kubb detects what it was given:
@@ -424,31 +424,11 @@ declare global {
       'kubb:format:end': []
       'kubb:lint:start': []
       'kubb:lint:end': []
-      'kubb:commands:start': []
-      'kubb:commands:end': []
-      'kubb:command:start': [ctx: KubbCommandStartContext]
-      'kubb:command:line': [ctx: KubbCommandLineContext]
-      'kubb:command:end': [ctx: KubbCommandEndContext]
-      /**
-       * @deprecated Use `kubb:commands:start` instead. Still fires. Removed in Kubb v6.
-       */
       'kubb:hooks:start': []
-      /**
-       * @deprecated Use `kubb:commands:end` instead. Still fires. Removed in Kubb v6.
-       */
       'kubb:hooks:end': []
-      /**
-       * @deprecated Use `kubb:command:start` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hook:start': [ctx: KubbCommandStartContext]
-      /**
-       * @deprecated Use `kubb:command:line` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hook:line': [ctx: KubbCommandLineContext]
-      /**
-       * @deprecated Use `kubb:command:end` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hook:end': [ctx: KubbCommandEndContext]
+      'kubb:hook:start': [ctx: KubbHookStartContext]
+      'kubb:hook:line': [ctx: KubbHookLineContext]
+      'kubb:hook:end': [ctx: KubbHookEndContext]
       'kubb:info': [ctx: KubbMessageContext]
       'kubb:error': [ctx: KubbErrorContext]
       'kubb:success': [ctx: KubbMessageContext]
@@ -691,7 +671,7 @@ export type KubbFilesProcessingEndContext = {
   unchanged: Array<string>
 }
 
-export type KubbCommandStartContext = {
+export type KubbHookStartContext = {
   /**
    * Optional identifier for correlating start/end hooks.
    */
@@ -711,12 +691,12 @@ export type KubbCommandStartContext = {
 }
 
 /**
- * Emitted for each line streamed from a command's stdout or stderr while it runs.
+ * Emitted for each line streamed from a hook's stdout while it runs.
  * A logger correlates the line to its active UI element via `id`.
  */
-export type KubbCommandLineContext = {
+export type KubbHookLineContext = {
   /**
-   * Identifier matching the corresponding `kubb:command:start` event.
+   * Identifier matching the corresponding `kubb:hook:start` hook.
    */
   id: string
   /**
@@ -725,22 +705,8 @@ export type KubbCommandLineContext = {
   line: string
 }
 
-export type KubbCommandEndContext = KubbCommandStartContext & CommandResult
-
-/**
- * @deprecated Use `KubbCommandStartContext` instead. Removed in Kubb v6.
- */
-export type KubbHookStartContext = KubbCommandStartContext
-
-/**
- * @deprecated Use `KubbCommandLineContext` instead. Removed in Kubb v6.
- */
-export type KubbHookLineContext = KubbCommandLineContext
-
-/**
- * @deprecated Use `KubbCommandEndContext` instead. Removed in Kubb v6.
- */
-export type KubbHookEndContext = KubbCommandEndContext
+/** Emitted when a hook subprocess ends: its `kubb:hook:start` context plus the outcome. */
+export type KubbHookEndContext = KubbHookStartContext & HookResult
 
 /**
  * CLI options derived from command-line flags.
@@ -795,12 +761,8 @@ export type BuildOutput = {
    */
   files: Array<FileNode>
   /**
-   * The plugin driver that ran this build, already disposed when `safeBuild` returns.
-   * Only `plugins` and `config` still hold their values: `fileManager` is empty, `inputNode`
-   * is `null`, and the per-plugin contexts are cleared.
-   *
-   * @deprecated Read `files`, `input`, and `storage` instead, and the instance's `config` for the
-   * plugins. Removed in Kubb v6.
+   * The plugin driver that ran this build, disposed: only `plugins` and `config` keep their values.
+   * @deprecated Read `files`, `input`, and `storage` instead. Kubb v6 removes this field.
    */
   driver: Driver
   /**

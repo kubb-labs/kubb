@@ -2,4 +2,4 @@
 '@kubb/kit': patch
 ---
 
-Name schema files with the resolver's `file.name` when checking whether an operation file needs the `Operation` suffix. A resolver with a custom `file.name` now gets the suffix only on a real clash.
+The `Operation` suffix on an operation file now follows the schema file names of the resolver in use, including a custom `file.name` and a resolver passed to `from()`.

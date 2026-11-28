@@ -138,19 +138,22 @@ function mediaTypePointer(content: ContentMap, contentType: string, fallback: st
   return isReference(entry) ? entry.$ref : fallback
 }
 
-// A property `$ref` counts when the flag sits next to it or on its target.
-function collectPropertyKeysByFlag(schema: SchemaObject | null, flag: 'readOnly' | 'writeOnly', refs: Refs): Array<string> | null {
+type ReadWriteFlag = 'readOnly' | 'writeOnly'
+
+// Reads the properties of the schema, its `$ref` and its `allOf` members.
+function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
   if (!schema) return null
 
-  const keys: Array<string> = []
-  for (const [key, prop] of Object.entries(collectSiblingProperties([schema], refs))) {
-    if (!prop || typeof prop !== 'object') continue
-    const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
-    if ((prop as Record<string, unknown>)[flag] || (target && typeof target === 'object' && target[flag])) {
-      keys.push(key)
-    }
-  }
+  const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
   return keys.length ? keys : null
+}
+
+// The flag counts next to a property `$ref` and on its target.
+function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; refs: Refs }): boolean {
+  if (!prop || typeof prop !== 'object') return false
+  if ((prop as Record<string, unknown>)[flag]) return true
+  const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
+  return !!target && typeof target === 'object' && !!target[flag]
 }
 
 export type ContentEntryOptions = {
@@ -195,7 +198,7 @@ export function parseContentEntry({
 
   return {
     schema: node,
-    keysToOmit: collectPropertyKeysByFlag(schema, omit, refs),
+    keysToOmit: collectPropertyKeysByFlag({ schema, flag: omit, refs }),
     ...(mediaType && getEncodingFields(mediaType)),
     ...(mediaType && getExamples(mediaType, refs)),
     ...(contentType ? getStreamField({ contentType, mediaType, refs, document, node }) : {}),

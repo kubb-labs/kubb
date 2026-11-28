@@ -192,8 +192,7 @@ export type ConnectAgentOptions = {
    */
   maxRetryDelay?: number
   /**
-   * Milliseconds between keep-alive pings, from 1000 to 60000. A value outside that range is
-   * clamped to it.
+   * Milliseconds between keep-alive pings, clamped to 1000 to 60000.
    * @default 30000
    */
   heartbeatInterval?: number
@@ -210,6 +209,12 @@ type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' |
   privateKey?: string
   permissions: AgentPermissions
   configFile: string
+}
+
+function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
+  if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) return AgentMessage.FILE_REQUEST_INVALID
+  if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
+  return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
 
 function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>): boolean {
@@ -473,7 +478,7 @@ class Agent extends RpcTarget implements AgentApi {
     }
   }
 
-  /** Why a command that touches the project cannot start right now, with the message a refused generation gives too. */
+  // Gives the same message for every command, so Studio matches one refusal per condition.
   #busy(): AgentMessage | undefined {
     if (this.#session.active) return AgentMessage.GENERATION_IN_PROGRESS
     if (this.#session.install) return AgentMessage.INSTALL_IN_PROGRESS
@@ -518,12 +523,9 @@ class Agent extends RpcTarget implements AgentApi {
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
-    if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) {
-      return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
-    }
+    const problem = fileRequestProblem(input)
+    if (problem) return this.#refuse({ message: problem })
     const { paths } = input
-    if (paths.length > MAX_FILES_PER_REQUEST) return this.#refuse({ message: AgentMessage.TOO_MANY_FILES })
-    if (!isValidPage(input)) return this.#refuse({ message: AgentMessage.INVALID_PAGE })
 
     const generation = await this.#generations.get(input.jobId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })

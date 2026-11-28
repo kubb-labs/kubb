@@ -39,15 +39,15 @@ npm install -D @kubb/cli
 
 ## Commands
 
-- [`kubb init`](#kubb-init) — scaffold a new project
-- [`kubb generate`](#kubb-generate) — run code generation
-- [`kubb studio`](#kubb-studio) — connect this project to Kubb Studio
-- [`kubb validate`](#kubb-validate) — validate an OpenAPI spec
-- [`kubb mcp`](#kubb-mcp) — start the MCP server for AI assistants
-- [`kubb add`](https://kubb.dev/docs/5.x/reference/commands/add) — install an extension from the registry
-- [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update) — update installed extensions
-- [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove) — remove an extension
-- [`kubb list`](https://kubb.dev/docs/5.x/reference/commands/list) — show the installed extensions
+- [`kubb init`](#kubb-init): scaffold a new project
+- [`kubb generate`](#kubb-generate): run code generation
+- [`kubb studio`](#kubb-studio): connect this project to Kubb Studio
+- [`kubb validate`](#kubb-validate): validate an OpenAPI spec
+- [`kubb mcp`](#kubb-mcp): start the MCP server for AI assistants
+- [`kubb add`](https://kubb.dev/docs/5.x/reference/commands/add): install an extension from the registry
+- [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update): update installed extensions
+- [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove): remove an extension
+- [`kubb list`](https://kubb.dev/docs/5.x/reference/commands/list): show the installed extensions
 
 The [command reference](https://kubb.dev/docs/5.x/reference/commands) on kubb.dev has every flag of every command.
 

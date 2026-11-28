@@ -110,54 +110,39 @@ export function tokenize(command: string): Array<string> {
   let current = ''
   // `true` once the argument has a character or a pair of quotes, so `""` gives an empty argument.
   let started = false
-  let quote: '"' | "'" | null = null
 
   for (let index = 0; index < command.length; index++) {
-    const char = command[index]!
-    const next = command[index + 1]
-
-    if (quote === "'" && char === "'") {
-      quote = null
-      continue
-    }
-    if (quote === "'") {
-      current += char
-      continue
-    }
-    if (quote === '"' && char === '\\' && next === '"') {
-      current += next
-      index++
-      continue
-    }
-    if (quote === '"' && char === '"') {
-      quote = null
-      continue
-    }
-    if (quote === '"') {
-      current += char
-      continue
-    }
-    if (char === '\\' && next !== undefined && (next === '"' || next === "'" || /\s/.test(next))) {
-      current += next
-      started = true
-      index++
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      started = true
-      continue
-    }
-    if (/\s/.test(char)) {
+    if (/\s/.test(command[index]!)) {
       if (started) tokens.push(current)
       current = ''
       started = false
       continue
     }
-    current += char
+    const piece = readPiece({ command, index })
+    current += piece.text
+    index = piece.end
     started = true
   }
   if (started) tokens.push(current)
 
   return tokens
+}
+
+function readPiece({ command, index }: { command: string; index: number }): { text: string; end: number } {
+  const char = command[index]!
+  if (char === '"' || char === "'") return readQuoted({ command, start: index + 1, quote: char })
+  // Only a quote or whitespace is escaped, so a backslash in a Windows path stays.
+  if (char === '\\' && /^["'\s]$/.test(command[index + 1] ?? '')) return { text: command[index + 1]!, end: index + 1 }
+  return { text: char, end: index }
+}
+
+function readQuoted({ command, start, quote }: { command: string; start: number; quote: '"' | "'" }): { text: string; end: number } {
+  let text = ''
+  for (let index = start; index < command.length; index++) {
+    const char = command[index]!
+    if (char === quote) return { text, end: index }
+    if (quote === '"' && char === '\\' && command[index + 1] === '"') index++
+    text += command[index]
+  }
+  return { text, end: command.length }
 }

@@ -20,7 +20,7 @@ import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.
  * Whether `import()` or `require.resolve` failed because `packageName` itself, or its entry, was not
  * found. A missing peer throws the same code for another package, which is a load failure instead.
  */
-function isNotFound(error: unknown, packageName: string): boolean {
+function isNotFound({ error, packageName }: { error: unknown; packageName: string }): boolean {
   const code = (error as NodeJS.ErrnoException | undefined)?.code
   if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'MODULE_NOT_FOUND') return false
   const message = getErrorMessage(error).replaceAll('\\', '/')
@@ -40,8 +40,8 @@ async function importFromProject(packageName: string, root: string): Promise<Rec
   try {
     return await import(packageName)
   } catch (error) {
-    // A package that resolved but failed to evaluate, such as on a syntax error, is the real cause; a retry would hide it.
-    if (!isNotFound(error, packageName)) throw error
+    // A package that resolved but failed to evaluate, such as on a syntax error, is the real cause, and a retry would hide it.
+    if (!isNotFound({ error, packageName })) throw error
     const requireModule = createRequire(pathToFileURL(`${root}/`))
     // `requireModule.resolve` picks the package's `require` condition, so prefer the ESM build sitting
     // next to it. Loading the CJS copy would pull in a second `@kubb/core` instance.
@@ -120,7 +120,7 @@ async function loadFactory({
     mod = await importFromProject(packageName, root)
   } catch (cause) {
     const failedCode = { plugin: Diagnostics.code.pluginFailed, adapter: Diagnostics.code.adapterFailed, parser: Diagnostics.code.parserFailed }[kind]
-    const notFound = isNotFound(cause, packageName)
+    const notFound = isNotFound({ error: cause, packageName })
     throw new Diagnostics.Error({
       code: notFound ? (kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.moduleNotFound) : failedCode,
       severity: 'error',

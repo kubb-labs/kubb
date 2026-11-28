@@ -31,12 +31,7 @@ function resolveConfig(userConfig: UserConfig): Config {
   }
 }
 
-/**
- * The problem with the config fields a JavaScript config can get wrong without a type error and that
- * would otherwise fail late or not at all, or `undefined` when there is none: a missing `output.path`
- * throws a raw `TypeError` from `path.resolve`, and an unknown `output.format` or `output.lint` tool
- * is skipped without a word.
- */
+// The problem with config fields a JavaScript config can get wrong without a type error, or `undefined`.
 function configProblem(config: Config): string | undefined {
   if (typeof config.output.path !== 'string' || config.output.path === '') return '`output.path` is required: set it to the folder to generate into.'
   const tools = [
@@ -51,7 +46,6 @@ function configProblem(config: Config): string | undefined {
   return undefined
 }
 
-/** The `KUBB_INVALID_CONFIG` error for a {@link configProblem} message. */
 function invalidConfigError(message: string): DiagnosticError {
   return new Diagnostics.Error({
     code: Diagnostics.code.invalidConfig,
@@ -88,6 +82,28 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
   if (!recorded || !configText) return false
 
   return (await hashInputs({ root: config.root, configText, sources: recorded.sources }))?.hash === recorded.hash
+}
+
+// Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
+function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
+  const dirsToClean: Array<[option: string, dir: string]> = []
+  const sharedDir = getSharedDir(config)
+  if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
+  if (sharedDir && cleanShared) dirsToClean.push(['shared.path', sharedDir])
+
+  // clean only removes generated code. Refuse when the output resolves to the project root or
+  // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
+  for (const [option, dir] of dirsToClean) {
+    if (!isPathInside(config.root, dir)) continue
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.cleanRoot,
+      severity: 'error',
+      message: `output.clean cannot delete "${dir}" because it is the project root or a parent of it.`,
+      help: `Point \`${option}\` at a subdirectory such as \`./src/gen\` so clean only removes generated code.`,
+      location: { kind: 'config' },
+    })
+  }
+  return dirsToClean.map(([, dir]) => dir)
 }
 
 /**
@@ -133,8 +149,8 @@ export type KubbOptions = {
    */
   fileRefs?: Array<string>
   /**
-   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as one from
-   * `createPublicFetch` for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
+   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as a public-only one
+   * for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
    */
   fetch?: typeof fetch
 }
@@ -258,7 +274,6 @@ export class Kubb {
    */
   static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
     const config = resolveConfig(userConfig)
-    // An invalid config is never up to date, so the build runs and reports `KUBB_INVALID_CONFIG`.
     if (configProblem(config)) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
@@ -287,7 +302,6 @@ export class Kubb {
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
       kubb.#parsed = parsedByConfig[index]
-      // Released here, so a parsed spec is held only until its own build takes it.
       parsedByConfig[index] = undefined
       try {
         yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }
@@ -321,23 +335,7 @@ export class Kubb {
     if (problem) throw invalidConfigError(problem)
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
-    const dirsToClean: Array<[option: string, dir: string]> = []
-    const sharedDir = getSharedDir(config)
-    if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
-    if (sharedDir && this.#sharedSchemas?.clean) dirsToClean.push(['shared.path', sharedDir])
-
-    // clean only removes generated code. Refuse when the output resolves to the project root or
-    // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
-    for (const [option, dir] of dirsToClean) {
-      if (!isPathInside(config.root, dir)) continue
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.cleanRoot,
-        severity: 'error',
-        message: `output.clean cannot delete "${dir}" because it is the project root or a parent of it.`,
-        help: `Point \`${option}\` at a subdirectory such as \`./src/gen\` so clean only removes generated code.`,
-        location: { kind: 'config' },
-      })
-    }
+    const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
 
     // The driver empties `cleanPaths` after the plugins run, right before it writes. A parse or plugin setup
     // failure leaves the previous output in place; a plugin error while generating still empties and writes.
@@ -345,7 +343,7 @@ export class Kubb {
       hooks: this.hooks,
       lockfile,
       signal,
-      cleanPaths: dirsToClean.map(([, dir]) => dir),
+      cleanPaths,
       sharedSchemas: this.#sharedSchemas,
       parsed: this.#parsed,
       fileRefs: this.#fileRefs,
@@ -357,7 +355,7 @@ export class Kubb {
 
     this.#driver = driver
     this.#lockfile = lockfile ?? null
-    this.#cleanPaths = dirsToClean.map(([, dir]) => dir)
+    this.#cleanPaths = cleanPaths
   }
 
   /**
@@ -423,46 +421,19 @@ export class Kubb {
     // Serialized before the build, so the text equals what `isUpToDate` serializes on the next run.
     const configText = serializeConfig(config)
 
-    // A setup failure, such as an invalid plugin entry, becomes a diagnostic like any build
-    // problem, so reporters still get a failed `kubb:generation:end` for this config.
-    let output: Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>
-    try {
-      await hooks.callHook('kubb:setup:start')
-      try {
-        await this.setup({ lockfile: options.lockfile })
-      } finally {
-        // Fires on a failed setup too, so a listener that opened a phase on start can close it.
-        await hooks.callHook('kubb:setup:end')
-      }
-
-      output = await this.safeBuild()
-    } catch (caughtError) {
-      if (signal?.aborted) throw caughtError
-      output = { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
-    }
-    const { files, diagnostics, input, sources } = output
+    const { files, diagnostics, input, sources } = await this.#setupAndBuild({ lockfile: options.lockfile })
     const storage = this.storage
     signal?.throwIfAborted()
 
-    // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
-    // log, so they are skipped.
-    for (const diagnostic of diagnostics) {
-      if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(hooks, diagnostic)
-    }
+    await this.#emitProblems(diagnostics)
 
     if (Diagnostics.hasError(diagnostics)) {
       await this.#end({ config, storage, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
       return { success: false, files, diagnostics, input }
     }
 
-    const processOutput = options.processOutput ?? runOutputPasses
     const inputs = await this.#hashInputs({ configText, since: this.#inputReadAt ?? startedAt, sources })
-    const passesConfig = this.#passesConfig({ inputs, force: options.force })
-    // Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh files to run over.
-    // A memory storage would leave them formatting whatever an earlier run left there.
-    const outputDiagnostics = writesToDisk(config.storage)
-      ? await processOutput({ config: passesConfig, outputPath: getOutputDir(config), hooks, signal })
-      : await reportSkippedPasses({ config, hooks })
+    const outputDiagnostics = await this.#processOutput({ config: this.#passesConfig({ inputs, force: options.force }), processOutput: options.processOutput })
 
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
     const failed = Diagnostics.hasError(outputDiagnostics)
@@ -482,6 +453,47 @@ export class Kubb {
     })
 
     return { success: !failed, files, diagnostics: finalDiagnostics, input }
+  }
+
+  // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
+  // log, so they are skipped.
+  async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
+    for (const diagnostic of diagnostics) {
+      if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(this.hooks, diagnostic)
+    }
+  }
+
+  // A setup failure, such as an invalid plugin entry, becomes a diagnostic like any build
+  // problem, so reporters still get a failed `kubb:generation:end` for this config.
+  async #setupAndBuild({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
+    const { hooks } = this
+    try {
+      await hooks.callHook('kubb:setup:start')
+      try {
+        await this.setup({ lockfile })
+      } finally {
+        // Fires on a failed setup too, so a listener that opened a phase on start can close it.
+        await hooks.callHook('kubb:setup:end')
+      }
+
+      return await this.safeBuild()
+    } catch (caughtError) {
+      if (this.#signal?.aborted) throw caughtError
+      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
+    }
+  }
+
+  // A memory storage leaves `output.path` as an earlier run left it, so the passes would format stale files.
+  async #processOutput({
+    config,
+    processOutput = runOutputPasses,
+  }: {
+    config: Config
+    processOutput?: GenerateOptions['processOutput']
+  }): Promise<Array<Diagnostic>> {
+    const { hooks } = this
+    if (!writesToDisk(this.config.storage)) return reportSkippedPasses({ config: this.config, hooks })
+    return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.

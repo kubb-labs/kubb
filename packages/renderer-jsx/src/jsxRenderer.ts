@@ -9,29 +9,27 @@ type HostElement = { [K in HostTag]: { type: K; props: JSX.IntrinsicElements[K] 
 type OnText = (text: string) => void
 type OnHost = (host: HostElement) => void
 
-/** A `KUBB_RENDER_FAILED` error, which reporters show with its code and `help` text. */
-function renderError(message: string, help: string): Error {
+function renderError({ message, help }: { message: string; help: string }): Error {
   return createDiagnosticError({ code: 'KUBB_RENDER_FAILED', message, help })
 }
 
-/** Throws for a value a template returned that the renderer would otherwise drop without a trace. */
 function unexpectedValue(value: unknown): never {
   if (typeof (value as { then?: unknown }).then === 'function') {
-    throw renderError(
-      '[jsx] A component returned a Promise. The JSX renderer does not support async components.',
-      'Load the data before rendering, and keep every component synchronous.',
-    )
+    throw renderError({
+      message: '[jsx] A component returned a Promise. The JSX renderer does not support async components.',
+      help: 'Load the data before rendering, and keep every component synchronous.',
+    })
   }
   if (typeof value === 'object' && value !== null && '$$typeof' in value) {
-    throw renderError(
-      `[jsx] A component returned an element from another JSX runtime (${String(value.$$typeof)}).`,
-      'Set `jsxImportSource` to `@kubb/renderer-jsx` in the tsconfig or the file pragma, so JSX creates Kubb elements.',
-    )
+    throw renderError({
+      message: `[jsx] A component returned an element from another JSX runtime (${String(value.$$typeof)}).`,
+      help: 'Set `jsxImportSource` to `@kubb/renderer-jsx` in the tsconfig or the file pragma, so JSX creates Kubb elements.',
+    })
   }
-  throw renderError(
-    `[jsx] A component returned a value of type ${typeof value} that is not a Kubb element, string, number, or array.`,
-    'Return JSX, a string, a number, or an array of them.',
-  )
+  throw renderError({
+    message: `[jsx] A component returned a value of type ${typeof value} that is not a Kubb element, string, number, or array.`,
+    help: 'Return JSX, a string, a number, or an array of them.',
+  })
 }
 
 /** Walks `element` through arrays, Fragments and function components, calling `onText` and `onHost`. */
@@ -153,10 +151,10 @@ function collectFileChildren(element: unknown): FileChildren {
     element,
     (text) => {
       if (text.trim()) {
-        throw renderError(
-          `[jsx] '${text}' should be part of a <Code> or <Raw> component when using the <File/> component`,
-          'Wrap the text in a `<Code>` or `<Raw>` component inside `<File>`.',
-        )
+        throw renderError({
+          message: `[jsx] '${text}' should be part of a <Code> or <Raw> component when using the <File/> component`,
+          help: 'Wrap the text in a `<Code>` or `<Raw>` component inside `<File>`.',
+        })
       }
     },
     (host) => {
