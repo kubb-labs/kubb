@@ -17,28 +17,28 @@ Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requ
 
 ## What lives where
 
-| Repository | Holds |
-| --- | --- |
-| [kubb-labs/kubb](https://github.com/kubb-labs/kubb) | The `kubb` and `@kubb/*` core packages, and these docs in `docs/` |
-| [kubb-labs/plugins](https://github.com/kubb-labs/plugins) | The official `@kubb/plugin-*` packages, with a runnable example per plugin |
-| [kubb-labs/platform](https://github.com/kubb-labs/platform) | The kubb.dev site, its blog, and Kubb Studio |
+| Repository                                                  | Holds                                                                      |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [kubb-labs/kubb](https://github.com/kubb-labs/kubb)         | The `kubb` and `@kubb/*` core packages, and these docs in `docs/`          |
+| [kubb-labs/plugins](https://github.com/kubb-labs/plugins)   | The official `@kubb/plugin-*` packages, with a runnable example per plugin |
+| [kubb-labs/platform](https://github.com/kubb-labs/platform) | The kubb.dev site, its blog, and Kubb Studio                               |
 
 ### Kubb core {#kubb-core}
 
-| Path | Holds |
-| --- | --- |
-| `packages/core/` | Plugin runtime, build loop, `defineExtension`, `createKubb` |
-| `packages/kit/` | Authoring toolkit behind `kubb/kit` |
-| `packages/ast/` | Universal AST and visitors |
-| `packages/adapter-oas/` | OpenAPI 2.0 and 3.x adapter |
-| `packages/parser-ts/`, `parser-md/` | AST to TypeScript, TSX, and Markdown source |
-| `packages/plugin-barrel/` | Barrel file plugin |
-| `packages/renderer-jsx/` | JSX renderer |
-| `packages/cli/` | The `kubb` CLI |
-| `packages/mcp/` | MCP server |
-| `packages/studio/` | The Studio connection behind `kubb studio` |
-| `packages/unplugin-kubb/` | [Build tool integrations](/docs/5.x/integrations/build-tools) |
-| `packages/kubb/` | The main package: public APIs and `defineConfig` |
+| Path                                | Holds                                                         |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `packages/core/`                    | Plugin runtime, build loop, `defineExtension`, `createKubb`   |
+| `packages/kit/`                     | Authoring toolkit behind `kubb/kit`                           |
+| `packages/ast/`                     | Universal AST and visitors                                    |
+| `packages/adapter-oas/`             | OpenAPI 2.0 and 3.x adapter                                   |
+| `packages/parser-ts/`, `parser-md/` | AST to TypeScript, TSX, and Markdown source                   |
+| `packages/plugin-barrel/`           | Barrel file plugin                                            |
+| `packages/renderer-jsx/`            | JSX renderer                                                  |
+| `packages/cli/`                     | The `kubb` CLI                                                |
+| `packages/mcp/`                     | MCP server                                                    |
+| `packages/studio/`                  | The Studio connection behind `kubb studio`                    |
+| `packages/unplugin-kubb/`           | [Build tool integrations](/docs/5.x/integrations/build-tools) |
+| `packages/kubb/`                    | The main package: public APIs and `defineConfig`              |
 
 ## Workflow
 
@@ -100,23 +100,23 @@ Push to your fork and open a pull request against `main`. Fill in the template, 
 
 Run these before you push. CI runs them on every pull request that changes code.
 
-| Command | Checks | CI job |
-| --- | --- | --- |
-| `pnpm build` | Every package builds | Build |
-| `pnpm typecheck` | Types in every package | Typecheck |
-| `pnpm test` | The Vitest suites | Tests |
-| `pnpm lint` | oxlint rules | Linting |
-| `pnpm test:registry` | Every test file has a registry entry, and no entry points at a deleted file | Linting |
-| `pnpm format` | oxfmt formatting | autofix.ci formats the pull request |
-| `pnpm typecheck:examples` | Plugins only: the examples type-check | Typecheck |
-| `pnpm generate` | Plugins only: generates the examples | Update generated examples, which opens a pull request with the changes |
+| Command                   | Checks                                                                      | CI job                                                                 |
+| ------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm build`              | Every package builds                                                        | Build                                                                  |
+| `pnpm typecheck`          | Types in every package                                                      | Typecheck                                                              |
+| `pnpm test`               | The Vitest suites                                                           | Tests                                                                  |
+| `pnpm lint`               | oxlint rules                                                                | Linting                                                                |
+| `pnpm test:registry`      | Every test file has a registry entry, and no entry points at a deleted file | Linting                                                                |
+| `pnpm format`             | oxfmt formatting                                                            | autofix.ci formats the pull request                                    |
+| `pnpm typecheck:examples` | Plugins only: the examples type-check                                       | Typecheck                                                              |
+| `pnpm generate`           | Plugins only: generates the examples                                        | Update generated examples, which opens a pull request with the changes |
 
 ## Write a plugin {#kubb-plugins}
 
-| Kind | Where | How |
-| --- | --- | --- |
-| Community plugin | Your own repository, on npm under a name you own | [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins), then [Publish a plugin](/docs/5.x/how-to/publish-a-plugin). Copy the layout of [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios). |
-| Official plugin | `packages/plugin-<name>/` in kubb-labs/plugins, as `@kubb/plugin-<name>` | [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name, then follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin). |
+| Kind             | Where                                                                    | How                                                                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Community plugin | Your own repository, on npm under a name you own                         | [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins), then [Publish a plugin](/docs/5.x/how-to/publish-a-plugin). Copy the layout of [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios). |
+| Official plugin  | `packages/plugin-<name>/` in kubb-labs/plugins, as `@kubb/plugin-<name>` | [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name, then follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin).                   |
 
 ## Getting help
 

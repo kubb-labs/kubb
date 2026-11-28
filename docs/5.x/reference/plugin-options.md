@@ -134,11 +134,11 @@ Text at the top of every generated file, such as a license header or `'use serve
 
 A string goes on every file, barrels included. A function runs per file and returns the banner, or `''` for none. Its `BannerMeta` holds the `InputMeta` fields, such as `title` and `version`, plus:
 
-| Field | Value |
-| --- | --- |
-| `filePath` | The file's full output path |
-| `baseName` | The file name, such as `pet.ts` |
-| `isBarrel` | `true` for an `index.ts` barrel |
+| Field           | Value                                                |
+| --------------- | ---------------------------------------------------- |
+| `filePath`      | The file's full output path                          |
+| `baseName`      | The file name, such as `pet.ts`                      |
+| `isBarrel`      | `true` for an `index.ts` barrel                      |
 | `isAggregation` | `true` for a group `[dir]/[dir].ts` aggregation file |
 
 ```typescript [kubb.config.ts]
@@ -240,15 +240,15 @@ Generates only the operations and schemas that match an entry. Default: everythi
 
 `include`, [`exclude`](#exclude), and [`override`](#override) entries share one shape: a `type`, and usually a `pattern`. Every type except `schemaName` matches operations.
 
-| `type` | Tests `pattern` against |
-| --- | --- |
-| `tag` | Each operation tag |
-| `operationId` | The `operationId` |
-| `path` | The full URL path, such as `/pet/{petId}` |
-| `method` | The HTTP method, ignoring case |
-| `contentType` | Each request body content type |
-| `schemaName` | The `#/components/schemas` name, for schemas |
-| `extension` | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set |
+| `type`        | Tests `pattern` against                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| `tag`         | Each operation tag                                                                           |
+| `operationId` | The `operationId`                                                                            |
+| `path`        | The full URL path, such as `/pet/{petId}`                                                    |
+| `method`      | The HTTP method, ignoring case                                                               |
+| `contentType` | Each request body content type                                                               |
+| `schemaName`  | The `#/components/schemas` name, for schemas                                                 |
+| `extension`   | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set |
 
 > [!WARNING]
 > A string `pattern` becomes `new RegExp(pattern)`, so it matches anywhere: `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match.
@@ -435,8 +435,8 @@ A matching [`override`](#override) entry applies its `options` like this:
 
 With [`group`](#group-type), the resolver's `groupDir(group, value)` picks each file's folder. See [Built-in members](/docs/5.x/reference/kit/resolvers#auto-injected-resolver-defaults).
 
-| Group | Folder |
-| --- | --- |
-| A custom `group.name` | What `group.name` returns. It wins over `type`. |
-| `type: 'tag'` | The camelCased tag, inside the folders of its OpenAPI 3.2 `parent` tags, such as `animals/cats/` |
-| `type: 'path'` | The first path segment |
+| Group                 | Folder                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| A custom `group.name` | What `group.name` returns. It wins over `type`.                                                  |
+| `type: 'tag'`         | The camelCased tag, inside the folders of its OpenAPI 3.2 `parent` tags, such as `animals/cats/` |
+| `type: 'path'`        | The first path segment                                                                           |

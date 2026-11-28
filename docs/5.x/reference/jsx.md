@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: JSX renderer - kubb/jsx component reference
-description: "Reference for kubb/jsx, backed by @kubb/renderer-jsx: the jsxRenderer, the tsconfig setup, and the props of every built-in component."
+description: 'Reference for kubb/jsx, backed by @kubb/renderer-jsx: the jsxRenderer, the tsconfig setup, and the props of every built-in component.'
 outline:
   - 2
   - 3
@@ -56,7 +56,9 @@ const renderer = jsxRenderer()
 
 await renderer.render(
   <File baseName="petStore.ts" path="src/gen/petStore.ts">
-    <Type export name="Pet">{'{ id: number; name: string }'}</Type>
+    <Type export name="Pet">
+      {'{ id: number; name: string }'}
+    </Type>
     <Function export name="getPet" async>
       {"return fetch('/pets')"}
     </Function>
@@ -68,12 +70,12 @@ const files = renderer.files
 
 ## Built-in components
 
-| Group | Components |
-| --- | --- |
-| [Core](#core) | [`File`](#file), [`Code`](#code), [`Raw`](#raw), [`Origin`](#origin), [`File.Import`](#file-import), [`File.Export`](#file-export), [`Schema`](#schema) |
-| [JavaScript](#javascript) | [`Const`](#const), [`Function`](#function), [`Function.Arrow`](#function-arrow), [`Type`](#type) |
-| [Markdown](#markdown) | [`Callout`](#callout), [`Frontmatter`](#frontmatter), [`Heading`](#heading), [`List`](#list), [`Paragraph`](#paragraph) |
-| [JSX](#jsx) | [`Jsx`](#jsx-component) |
+| Group                     | Components                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Core](#core)             | [`File`](#file), [`Code`](#code), [`Raw`](#raw), [`Origin`](#origin), [`File.Import`](#file-import), [`File.Export`](#file-export), [`Schema`](#schema) |
+| [JavaScript](#javascript) | [`Const`](#const), [`Function`](#function), [`Function.Arrow`](#function-arrow), [`Type`](#type)                                                        |
+| [Markdown](#markdown)     | [`Callout`](#callout), [`Frontmatter`](#frontmatter), [`Heading`](#heading), [`List`](#list), [`Paragraph`](#paragraph)                                 |
+| [JSX](#jsx)               | [`Jsx`](#jsx-component)                                                                                                                                 |
 
 Inside a code component, `Code` or `Raw`, `<br />` adds a line break.
 
@@ -81,12 +83,12 @@ Inside a code component, `Code` or `Raw`, `<br />` adds a line break.
 
 Everything inside a `File` is an import, an export, or a source block. Pick the source block by what the content is:
 
-| The content is | Use | Barrels list it |
-| --- | --- | --- |
-| A declaration you write in JSX | [`Const`](#const), [`Type`](#type) or [`Function`](#function) with `export` | Yes, when exported |
-| A declaration a printer or a template already printed | [`Code`](#code) with `export` | Yes, when exported |
-| Text that declares nothing, such as a statement or JSON | [`Raw`](#raw) | No |
-| Markdown | A [Markdown component](#markdown) | No |
+| The content is                                          | Use                                                                         | Barrels list it    |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
+| A declaration you write in JSX                          | [`Const`](#const), [`Type`](#type) or [`Function`](#function) with `export` | Yes, when exported |
+| A declaration a printer or a template already printed   | [`Code`](#code) with `export`                                               | Yes, when exported |
+| Text that declares nothing, such as a statement or JSON | [`Raw`](#raw)                                                               | No                 |
+| Markdown                                                | A [Markdown component](#markdown)                                           | No                 |
 
 ### Core
 
@@ -94,16 +96,16 @@ Everything inside a `File` is an import, an export, or a source block. Pick the 
 
 With `baseName` and `path`, `File` declares a generated file. Without them, it renders its children inline. Text directly in a `File`, outside `Code` or `Raw`, throws.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `baseName` | `` `${string}.${string}` `` | The file name, such as `petStore.ts` |
-| `path` | `string` | The full output path |
-| `meta?` | `object \| null` | Metadata for plugins to read |
-| `banner?` | `string \| null` | Text before the source blocks |
-| `footer?` | `string \| null` | Text after the source blocks |
-| `copy?` | `string \| null` | An absolute path of a file to copy into the output |
-| `inline?` | `boolean \| null` | Never writes the file. Files that import from it get its declarations. See [Inline sources](#inline-sources). |
-| `children?` | `KubbReactNode` | The file's sources, imports, and exports |
+| Prop        | Type                        | Description                                                                                                   |
+| ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `baseName`  | `` `${string}.${string}` `` | The file name, such as `petStore.ts`                                                                          |
+| `path`      | `string`                    | The full output path                                                                                          |
+| `meta?`     | `object \| null`            | Metadata for plugins to read                                                                                  |
+| `banner?`   | `string \| null`            | Text before the source blocks                                                                                 |
+| `footer?`   | `string \| null`            | Text after the source blocks                                                                                  |
+| `copy?`     | `string \| null`            | An absolute path of a file to copy into the output                                                            |
+| `inline?`   | `boolean \| null`           | Never writes the file. Files that import from it get its declarations. See [Inline sources](#inline-sources). |
+| `children?` | `KubbReactNode`             | The file's sources, imports, and exports                                                                      |
 
 ```tsx
 <File baseName="petStore.ts" path="src/models/petStore.ts">
@@ -117,13 +119,13 @@ With `baseName` and `path`, `File` declares a generated file. Without them, it r
 
 A printed declaration in the enclosing `File`, such as a schema from a printer or a class built as text. It works for any language. For a declaration written in JSX, or a TypeScript type, put a [JavaScript component](#javascript) directly in the `File`.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `name` | `string` | The declared name, for barrels and deduplication |
-| `export?` | `boolean` | Lists the declaration in barrels. The text still needs its own `export`. |
-| `default?` | `boolean` | Marks the declaration as the default export, which barrels skip |
-| `space?` | `'type' \| 'value'` | Whether the declaration is a type or a value. Defaults to `'value'`. Imports and barrels of a `'type'` print `type`. |
-| `children?` | `KubbReactNode` | The printed declaration |
+| Prop        | Type                | Description                                                                                                          |
+| ----------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `name`      | `string`            | The declared name, for barrels and deduplication                                                                     |
+| `export?`   | `boolean`           | Lists the declaration in barrels. The text still needs its own `export`.                                             |
+| `default?`  | `boolean`           | Marks the declaration as the default export, which barrels skip                                                      |
+| `space?`    | `'type' \| 'value'` | Whether the declaration is a type or a value. Defaults to `'value'`. Imports and barrels of a `'type'` print `type`. |
+| `children?` | `KubbReactNode`     | The printed declaration                                                                                              |
 
 ```tsx
 <File baseName="pet.ts" path="src/gen/pet.ts">
@@ -137,10 +139,10 @@ A printed declaration in the enclosing `File`, such as a schema from a printer o
 
 Text in the enclosing `File` that declares nothing, such as a statement like `faker.seed(1)`, JSON, or markdown. Barrels leave it out.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `name?` | `string` | Keys deduplication, so a block several templates add to one file is written once |
-| `children?` | `KubbReactNode` | The text, written as is |
+| Prop        | Type            | Description                                                                      |
+| ----------- | --------------- | -------------------------------------------------------------------------------- |
+| `name?`     | `string`        | Keys deduplication, so a block several templates add to one file is written once |
+| `children?` | `KubbReactNode` | The text, written as is                                                          |
 
 ```tsx
 <File baseName="pet.ts" path="src/gen/pet.ts">
@@ -155,10 +157,10 @@ Records where the sources inside it come from in the input, so tools can link ge
 
 You only need it when one template writes code for several parts of the input. Without it, a source gets the location of the node being generated. An inner `Origin` wins over an outer one.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `pointer?` | `string` | The input location, in the form the adapter reads, such as `#/paths/~1pets/get/responses/200` |
-| `children?` | `KubbReactNode` | The sources it applies to |
+| Prop        | Type            | Description                                                                                   |
+| ----------- | --------------- | --------------------------------------------------------------------------------------------- |
+| `pointer?`  | `string`        | The input location, in the form the adapter reads, such as `#/paths/~1pets/get/responses/200` |
+| `children?` | `KubbReactNode` | The sources it applies to                                                                     |
 
 ```tsx
 <File baseName="getPets.ts" path="src/gen/getPets.ts">
@@ -177,11 +179,11 @@ You only need it when one template writes code for several parts of the input. W
 
 An import at the top of the enclosing `File`.
 
-| Prop | Type | Description |
-| --- | --- | --- |
+| Prop    | Type                                                                 | Description                                                                                                                                               |
+| ------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `names` | `Array<{ name: string; alias?: string; space?: 'type' \| 'value' }>` | The names to import. `name` is the name in the other module, `'default'` for its default export or `'*'` for the whole module. `alias` is the local name. |
-| `path` | `string` | The module to import from |
-| `root?` | `string \| null` | The file path the import is relative to |
+| `path`  | `string`                                                             | The module to import from                                                                                                                                 |
+| `root?` | `string \| null`                                                     | The file path the import is relative to                                                                                                                   |
 
 Each name prints as `type` when its `space` is `'type'`. A name without `space` is a value.
 
@@ -203,10 +205,10 @@ Each name prints as `type` when its `space` is `'type'`. A name without `space` 
 
 An export at the top of the enclosing `File`.
 
-| Prop | Type | Description |
-| --- | --- | --- |
+| Prop    | Type                                                                 | Description                                                                                                      |
+| ------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `names` | `Array<{ name: string; alias?: string; space?: 'type' \| 'value' }>` | The names to export. `{ name: '*' }` exports everything, and an `alias` on it exports the module under one name. |
-| `path` | `string` | The module to export from |
+| `path`  | `string`                                                             | The module to export from                                                                                        |
 
 A name without `space` is a value.
 
@@ -225,11 +227,11 @@ A name without `space` is a value.
 
 Prints `node`, adds the printer's imports, and calls `children` with the code. It renders nothing when the printer returns nothing.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `node` | `SchemaNode` | The schema to print |
-| `printer` | `Printer` | The printer, such as one built with `createPrinter` |
-| `children` | `(code: string) => KubbReactNode` | Renders the declarations for the code |
+| Prop       | Type                              | Description                                         |
+| ---------- | --------------------------------- | --------------------------------------------------- |
+| `node`     | `SchemaNode`                      | The schema to print                                 |
+| `printer`  | `Printer`                         | The printer, such as one built with `createPrinter` |
+| `children` | `(code: string) => KubbReactNode` | Renders the declarations for the code               |
 
 ```tsx
 <Schema node={node} printer={printer}>
@@ -249,8 +251,12 @@ A component directly in a `File` is its own source block, named after `name`. `e
 
 ```tsx
 <File baseName="pet.ts" path="src/zod/pet.ts">
-  <Const export name="petSchema">{'z.object({ id: z.number() })'}</Const>
-  <Type export name="Pet">{'z.infer<typeof petSchema>'}</Type>
+  <Const export name="petSchema">
+    {'z.object({ id: z.number() })'}
+  </Const>
+  <Type export name="Pet">
+    {'z.infer<typeof petSchema>'}
+  </Type>
 </File>
 ```
 
@@ -258,10 +264,10 @@ A component directly in a `File` is its own source block, named after `name`. `e
 
 A `const` declaration, with the children as the initializer.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `name` | `string` | The name |
-| `type?` | `string \| null` | The annotation after `const name:` |
+| Prop       | Type              | Description                           |
+| ---------- | ----------------- | ------------------------------------- |
+| `name`     | `string`          | The name                              |
+| `type?`    | `string \| null`  | The annotation after `const name:`    |
 | `asConst?` | `boolean \| null` | Adds `as const` after the initializer |
 
 ```tsx
@@ -275,14 +281,14 @@ A `const` declaration, with the children as the initializer.
 
 A function declaration, with the children as the body.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `name` | `string` | The name |
-| `default?` | `boolean \| null` | Adds `default` after `export` |
-| `async?` | `boolean \| null` | Adds `async` and wraps `returnType` in `Promise<…>` |
-| `params?` | `string \| null` | The parameter list |
-| `generics?` | `string \| Array<string> \| null` | The type parameters. An array joins with commas. |
-| `returnType?` | `string \| null` | The return type after `:` |
+| Prop          | Type                              | Description                                         |
+| ------------- | --------------------------------- | --------------------------------------------------- |
+| `name`        | `string`                          | The name                                            |
+| `default?`    | `boolean \| null`                 | Adds `default` after `export`                       |
+| `async?`      | `boolean \| null`                 | Adds `async` and wraps `returnType` in `Promise<…>` |
+| `params?`     | `string \| null`                  | The parameter list                                  |
+| `generics?`   | `string \| Array<string> \| null` | The type parameters. An array joins with commas.    |
+| `returnType?` | `string \| null`                  | The return type after `:`                           |
 
 ```tsx
 <Function export async name="getPet" generics={['TData = Pet']} params="petId: string" returnType="TData">
@@ -306,9 +312,9 @@ An arrow function in a `const`. It takes every `Function` prop, plus `singleLine
 
 A type alias or an interface, with the children as the type. Barrels re-export it with `export type`.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `name` | `string` | The alias name |
+| Prop      | Type                    | Description                                                                                                  |
+| --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`    | `string`                | The alias name                                                                                               |
 | `syntax?` | `'type' \| 'interface'` | `'interface'` declares `interface Name { … }`, so the children must be an object type. Defaults to `'type'`. |
 
 ```tsx
@@ -347,14 +353,16 @@ await renderer.render(
 
 A GitHub alert in `> [!TYPE]` syntax.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `type` | `'tip' \| 'note' \| 'important' \| 'warning' \| 'caution'` | The alert kind, printed in uppercase |
-| `title?` | `string \| null` | Text on the marker line |
-| `children` | `string` | The body. Each line gets a `> ` prefix. |
+| Prop       | Type                                                       | Description                             |
+| ---------- | ---------------------------------------------------------- | --------------------------------------- |
+| `type`     | `'tip' \| 'note' \| 'important' \| 'warning' \| 'caution'` | The alert kind, printed in uppercase    |
+| `title?`   | `string \| null`                                           | Text on the marker line                 |
+| `children` | `string`                                                   | The body. Each line gets a `> ` prefix. |
 
 ```tsx
-<Callout type="warning" title="Heads up">Breaking change in v6.</Callout>
+<Callout type="warning" title="Heads up">
+  Breaking change in v6.
+</Callout>
 // > [!WARNING] Heads up
 // > Breaking change in v6.
 ```
@@ -363,34 +371,34 @@ A GitHub alert in `> [!TYPE]` syntax.
 
 YAML frontmatter between `---` fences, as the first child of the `File`. An empty `data` prints nothing.
 
-| Prop | Type | Description |
-| --- | --- | --- |
+| Prop   | Type                      | Description                 |
+| ------ | ------------------------- | --------------------------- |
 | `data` | `Record<string, unknown>` | The object to write as YAML |
 
 #### `Heading` {#heading}
 
 An ATX heading, such as `## Installation` for `level={2}`.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `level` | `1 \| 2 \| 3 \| 4 \| 5 \| 6` | The number of `#` characters |
-| `children` | `string` | The heading text |
+| Prop       | Type                         | Description                  |
+| ---------- | ---------------------------- | ---------------------------- |
+| `level`    | `1 \| 2 \| 3 \| 4 \| 5 \| 6` | The number of `#` characters |
+| `children` | `string`                     | The heading text             |
 
 #### `List` {#list}
 
 A list with one item per line.
 
-| Prop | Type | Description |
-| --- | --- | --- |
-| `items` | `ReadonlyArray<string>` | The items |
-| `ordered?` | `boolean \| null` | Numbers the items `1.`, `2.`, and so on. Default: a `-` list. |
+| Prop       | Type                    | Description                                                   |
+| ---------- | ----------------------- | ------------------------------------------------------------- |
+| `items`    | `ReadonlyArray<string>` | The items                                                     |
+| `ordered?` | `boolean \| null`       | Numbers the items `1.`, `2.`, and so on. Default: a `-` list. |
 
 #### `Paragraph` {#paragraph}
 
 A paragraph. Inline Markdown passes through as written.
 
-| Prop | Type | Description |
-| --- | --- | --- |
+| Prop       | Type     | Description        |
+| ---------- | -------- | ------------------ |
 | `children` | `string` | The paragraph text |
 
 ### JSX
@@ -399,8 +407,8 @@ A paragraph. Inline Markdown passes through as written.
 
 Embeds a raw JSX string, fragments included, such as a component body in a `Function`. The children must be one plain string.
 
-| Prop | Type | Description |
-| --- | --- | --- |
+| Prop        | Type     | Description                   |
+| ----------- | -------- | ----------------------------- |
 | `children?` | `string` | The JSX source, written as is |
 
 ```tsx

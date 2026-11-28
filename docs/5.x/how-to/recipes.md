@@ -213,9 +213,9 @@ For a large spec, add [`group: { type: 'tag' }`](/docs/5.x/reference/plugin-opti
 
 A barrel is an `index.ts` that re-exports a folder. `defineConfig` registers [`@kubb/plugin-barrel`](/extensions/kubb-labs/plugin-barrel) for you, with these defaults:
 
-| Barrel | Default | Change it with |
-| --- | --- | --- |
-| Root, such as `src/gen/index.ts` | Off | `output.barrel` on `defineConfig` |
+| Barrel                                          | Default                                                | Change it with                                               |
+| ----------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| Root, such as `src/gen/index.ts`                | Off                                                    | `output.barrel` on `defineConfig`                            |
 | Plugin folder, such as `src/gen/types/index.ts` | `{ type: 'named' }` from the plugin's default `output` | `barrel` inside the plugin's `output`, or `false` to drop it |
 
 This config turns on the root barrel, writes `export *` barrels in every TypeScript subfolder, and leaves the Zod files out of all barrels:
@@ -228,10 +228,7 @@ import { pluginZod } from '@kubb/plugin-zod'
 export default defineConfig({
   input: './petStore.yaml',
   output: { path: './src/gen', barrel: { type: 'named' } },
-  plugins: [
-    pluginTs({ output: { path: 'types', barrel: { type: 'all', nested: true } } }),
-    pluginZod({ output: { path: 'zod', barrel: false } }),
-  ],
+  plugins: [pluginTs({ output: { path: 'types', barrel: { type: 'all', nested: true } } }), pluginZod({ output: { path: 'zod', barrel: false } })],
 })
 ```
 
@@ -259,9 +256,9 @@ Kubb runs `git` from the `PATH` with your credentials, so a private repository w
 
 ## Watch mode, several specifications, and scripts
 
-| To | Do this |
-| --- | --- |
+| To                                         | Do this                                                                                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Generate again when the local spec changes | Run `kubb generate --watch`. A URL or git input generates once. See [Watch mode details](/docs/5.x/reference/commands/generate#watch-mode-details). |
-| Generate from several specs in one run | Pass an array to `defineConfig`, each entry with its own plugins and output directory. Set a `name` per entry to tell them apart in the CLI output. |
-| Drive Kubb from a script | Call [`createKubb`](/docs/5.x/reference/kit/engine#createkubb) to run builds or read diagnostics. |
-| Fail CI on an invalid spec | Run [`kubb validate`](/docs/5.x/reference/commands/validate) before `kubb generate`. |
+| Generate from several specs in one run     | Pass an array to `defineConfig`, each entry with its own plugins and output directory. Set a `name` per entry to tell them apart in the CLI output. |
+| Drive Kubb from a script                   | Call [`createKubb`](/docs/5.x/reference/kit/engine#createkubb) to run builds or read diagnostics.                                                   |
+| Fail CI on an invalid spec                 | Run [`kubb validate`](/docs/5.x/reference/commands/validate) before `kubb generate`.                                                                |

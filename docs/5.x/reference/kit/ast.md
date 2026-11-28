@@ -73,11 +73,11 @@ Schema, parameter, request body, response and content nodes keep the source obje
 
 `ast.factory` builds typed nodes with the defaults filled in. Use it instead of object literals.
 
-| Tree       | Factories                                                                                                                                     |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tree       | Factories                                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Input      | `createInput`, `createSchema`, `createOperation`, `createOperations`, `createParameter`, `createProperty`, `createResponse`, `createRequestBody`, `createContent` |
-| File       | `createFile`, `createSource`, `createImport`, `createExport`                                                                                  |
-| Code nodes | `createText`, `createConst`, `createType`, `createFunction`, `createArrowFunction`, `createJsx`, `createBreak`                                |
+| File       | `createFile`, `createSource`, `createImport`, `createExport`                                                                                                      |
+| Code nodes | `createText`, `createConst`, `createType`, `createFunction`, `createArrowFunction`, `createJsx`, `createBreak`                                                    |
 
 ```typescript [factory.ts]
 import { ast } from 'kubb/kit'

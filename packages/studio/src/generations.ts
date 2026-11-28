@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { inParallel, isPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
-import { type Config, type Diagnostic, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
-import { type FilePage, type ReadFilesResult } from './protocol.ts'
+import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { createCodeIndexer } from './codeIndex.ts'
+import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
 const READ_CONCURRENCY = 50
 const MB = 1024 * 1024
@@ -96,6 +98,7 @@ export async function generate({
   signal,
   allowExec,
   fileRefs,
+  codeIndex,
 }: {
   configs: Array<Config>
   only?: number
@@ -103,11 +106,23 @@ export async function generate({
   signal?: AbortSignal
   allowExec: boolean
   fileRefs?: Array<string>
-}): Promise<SourceFiles & { input: InputNode | null }> {
+  /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
+  codeIndex?: boolean
+}): Promise<SourceFiles & { input: InputNode | null; codeIndex?: CodeIndex }> {
   const config = configs[only]!
   const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
+  // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
+  const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
+  const buildHooks = hooks ?? new Hookable<KubbHooks>()
+  const indexer = codeIndex
+    ? createCodeIndexer({ hooks: buildHooks, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
+    : undefined
   // With `only`, exactly one result is yielded.
-  const result = (await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks, signal, fileRefs, only })))[0]!
+  const result = (
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(() =>
+      indexer?.close(),
+    )
+  )[0]!
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)
 
@@ -118,7 +133,25 @@ export async function generate({
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
+    ...(indexer && {
+      codeIndex: indexer.build({
+        input: result.input,
+        inputFile: await readInputSource({ input: config.input, root }).then((file) => file && { ...file, adapter: result.kubb.config.adapter }),
+      }),
+    }),
   }
+}
+
+/**
+ * The text of an input file inside the project, to place pointers in it. `undefined` for any other input, such as a URL,
+ * git, inline or object input: the index then has no input positions.
+ */
+async function readInputSource({ input, root }: { input: Config['input']; root: string }): Promise<{ text: string; path: string } | undefined> {
+  if (typeof input !== 'string' || getInputKind(input) !== 'file') return undefined
+  const filePath = resolve(root, input)
+  if (!isPathInside(filePath, root)) return undefined
+  const text = await readFile(filePath, 'utf8').catch(() => undefined)
+  return text === undefined ? undefined : { text, path: relativeStoragePath({ root, filePath }) }
 }
 
 /**

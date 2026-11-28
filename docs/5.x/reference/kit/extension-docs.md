@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Extension docs - The docs folder kubb.dev renders
-description: "Reference for the docs folder a Kubb plugin, adapter, or parser ships on npm: the files kubb.dev renders, titles, guide ids, and the Markdown."
+description: 'Reference for the docs folder a Kubb plugin, adapter, or parser ships on npm: the files kubb.dev renders, titles, guide ids, and the Markdown.'
 outline:
   - 2
   - 3
@@ -34,19 +34,19 @@ Start each file with a `#` title on its first line, with no frontmatter. The fir
 
 ## Guides
 
-| Rule            | Detail                                                                     |
-| --------------- | -------------------------------------------------------------------------- |
-| File name       | Kebab case, such as `base-url.md`. The id drops the `.md`.                 |
-| Order and limit | By file name, at most 50.                                                  |
-| Listing         | A guide without a title, a description, or a kebab-case id is not listed.  |
+| Rule            | Detail                                                                    |
+| --------------- | ------------------------------------------------------------------------- |
+| File name       | Kebab case, such as `base-url.md`. The id drops the `.md`.                |
+| Order and limit | By file name, at most 50.                                                 |
+| Listing         | A guide without a title, a description, or a kebab-case id is not listed. |
 
 ## Markdown
 
 Write plain Markdown with absolute `https://` URLs for links and images. A code fence can carry a title, such as ` ```typescript [kubb.config.ts] `.
 
-| Renders                                                                                            | Does not render                                         |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| The callouts `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, and `> [!WARNING]`                         | Raw HTML                                                |
+| Renders                                                                                                     | Does not render                                                        |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The callouts `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, and `> [!WARNING]`                                  | Raw HTML                                                               |
 | `::code-group`, `::field-group` with `:::field`, `::steps`, `::code-collapse`, `::tabs` with `:::tabs-item` | `<!--@include-->` lines, twoslash code fences, and any other component |
 
 Before a version is approved, validation reports each item that does not render.

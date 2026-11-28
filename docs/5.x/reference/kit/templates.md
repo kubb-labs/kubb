@@ -39,16 +39,16 @@ export const pluginZod = defineExtension({
 
 ## `defineTemplate` {#definetemplate}
 
-| Field | Type | Does |
-| --- | --- | --- |
-| `kind` | `'Schema' \| 'Operation' \| 'Operations'` | Required. Picks the nodes `render` gets. |
-| `render` | `(node, ctx) => Output` | Required. Returns the files for one node, or for every operation with `'Operations'`. |
+| Field    | Type                                      | Does                                                                                  |
+| -------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `kind`   | `'Schema' \| 'Operation' \| 'Operations'` | Required. Picks the nodes `render` gets.                                              |
+| `render` | `(node, ctx) => Output`                   | Required. Returns the files for one node, or for every operation with `'Operations'`. |
 
-| `kind` | `render` gets | Runs | Use it for |
-| --- | --- | --- | --- |
-| `'Schema'` | A `SchemaNode` | Once per schema the plugin keeps | Types, validators, factories |
-| `'Operation'` | An `OperationNode` | Once per operation the plugin keeps | Clients, hooks, handlers |
-| `'Operations'` | An `OperationsNode`, with the kept operations in `operations` | Once, after every operation | Index or aggregate files |
+| `kind`         | `render` gets                                                 | Runs                                | Use it for                   |
+| -------------- | ------------------------------------------------------------- | ----------------------------------- | ---------------------------- |
+| `'Schema'`     | A `SchemaNode`                                                | Once per schema the plugin keeps    | Types, validators, factories |
+| `'Operation'`  | An `OperationNode`                                            | Once per operation the plugin keeps | Clients, hooks, handlers     |
+| `'Operations'` | An `OperationsNode`, with the kept operations in `operations` | Once, after every operation         | Index or aggregate files     |
 
 `kind` types the node, so `render` needs no annotation. Type the context with the plugin: `defineTemplate<PluginZod>({ … })`.
 
@@ -187,9 +187,9 @@ export const zodOperation = defineTemplate({
 
 Any other `source` fails with `KUBB_PLUGIN_NOT_FOUND`.
 
-| Member | Returns |
-| --- | --- |
-| `from(source).resolver` | The plugin's resolver. Each method that returns a name returns a `RefName`, `{ name, import }`, which prints as the name. |
+| Member                         | Returns                                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `from(source).resolver`        | The plugin's resolver. Each method that returns a name returns a `RefName`, `{ name, import }`, which prints as the name.                 |
 | `from(source).ref(node, name)` | `name` with the import from the plugin's file for `node`. Use it for a name no resolver method returns, such as one from a shared helper. |
 
 The first argument of a resolver method picks the file to import from:
@@ -229,12 +229,7 @@ export const zodSchema = defineTemplate({
       <File {...target}>
         <File.Import names={[{ name: 'z', space: 'value' }]} path="zod" />
         {source.imports.map((imp) => (
-          <File.Import
-            key={imp.path}
-            names={ast.file.getNames(imp).map((item) => ({ ...item, space: 'type' }))}
-            path={imp.path}
-            root={target.path}
-          />
+          <File.Import key={imp.path} names={ast.file.getNames(imp).map((item) => ({ ...item, space: 'type' }))} path={imp.path} root={target.path} />
         ))}
         <Code name={`${node.name}Schema`} export>
           {source.text}

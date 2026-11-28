@@ -59,11 +59,11 @@ KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --n
 
 When Studio refuses the code, the CLI prints why as [`KUBB_STUDIO_REFUSED`](/docs/5.x/reference/diagnostics#kubb-studio-refused) and exits with code `1`:
 
-| Studio answers | Why | What to do |
-| --- | --- | --- |
-| `invalid_grant` | The code is unknown or used, or its connection was revoked | Ask the MCP client for a new code |
-| `expired_token` | The code is older than 5 minutes | Ask the MCP client for a new code |
-| `access_denied` | The plan reached its MCP agent limit | Remove an MCP agent in Studio, or upgrade the plan |
+| Studio answers  | Why                                                        | What to do                                         |
+| --------------- | ---------------------------------------------------------- | -------------------------------------------------- |
+| `invalid_grant` | The code is unknown or used, or its connection was revoked | Ask the MCP client for a new code                  |
+| `expired_token` | The code is older than 5 minutes                           | Ask the MCP client for a new code                  |
+| `access_denied` | The plan reached its MCP agent limit                       | Remove an MCP agent in Studio, or upgrade the plan |
 
 When Studio later rejects the token of an agent paired with a code, the CLI forgets the token and exits with `KUBB_STUDIO_REFUSED`. Ask the MCP client for a new code.
 
@@ -71,16 +71,16 @@ When Studio later rejects the token of an agent paired with a code, the CLI forg
 
 The first argument picks the action, `connect` by default.
 
-| Action | What it does |
-| --- | --- |
-| `connect` | Holds a foreground session open and generates on request |
-| `start` | Resolves pairing and permissions, then connects in the background |
-| `stop` | Stops the background worker and keeps its pairing |
-| `login` | Pairs this machine again without a session. Saved permissions reset. |
-| `logout` | Stops the worker and forgets this project's token |
-| `status` | Shows pairing, worker state, permissions, and the log path, each with the command that changes it |
-| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal. |
-| `snapshot` | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
+| Action        | What it does                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `connect`     | Holds a foreground session open and generates on request                                                          |
+| `start`       | Resolves pairing and permissions, then connects in the background                                                 |
+| `stop`        | Stops the background worker and keeps its pairing                                                                 |
+| `login`       | Pairs this machine again without a session. Saved permissions reset.                                              |
+| `logout`      | Stops the worker and forgets this project's token                                                                 |
+| `status`      | Shows pairing, worker state, permissions, and the log path, each with the command that changes it                 |
+| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
+| `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
 
 ## Background connection
 
@@ -117,29 +117,29 @@ Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/re
 
 ### Connection
 
-| Flag | Alias | Default | What it does |
-| --- | --- | --- | --- |
-| `--config <path>` | `-c` | | Config file path, such as `./kubb.staging.ts` |
-| `--url <url>` | | The Studio the project paired with, else `https://kubb.studio` | Studio URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`. |
-| `--no-open` | | | Skips opening the approval page. A [pairing code](#pair-with-a-code) never opens one. |
-| `--log-level <level>` | `-l` | `info` | `silent`, `info`, or `verbose` |
+| Flag                  | Alias | Default                                                        | What it does                                                                          |
+| --------------------- | ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `--config <path>`     | `-c`  |                                                                | Config file path, such as `./kubb.staging.ts`                                         |
+| `--url <url>`         |       | The Studio the project paired with, else `https://kubb.studio` | Studio URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.      |
+| `--no-open`           |       |                                                                | Skips opening the approval page. A [pairing code](#pair-with-a-code) never opens one. |
+| `--log-level <level>` | `-l`  | `info`                                                         | `silent`, `info`, or `verbose`                                                        |
 
 ### Permissions {#permissions}
 
 Each permission is off by default. The CLI asks once per project for each one you do not pass. Outside an interactive terminal, it skips the questions, so pass the flags the run needs.
 
-| Flag | Lets Studio |
-| --- | --- |
-| `--allow-read` | Read generated file contents |
-| `--allow-read-ast` | Read the parsed spec (the Kubb AST) |
-| `--allow-write` | Write generated files to disk |
-| `--allow-config-edit` | Change plugin options in `kubb.config.ts` |
-| `--allow-install` | Install extensions with `kubb add`. Needs `--allow-config-edit`. |
-| `--allow-update` | Update extensions with `kubb update`, leaving the config as is |
-| `--allow-remove` | Remove extensions with `kubb remove`. Needs `--allow-config-edit`. |
-| `--allow-save-input` | Save the spec it sends and point `input` at it. Needs `--allow-config-edit`. |
-| `--allow-file-refs` | Let a `$ref` read a local file outside the project, or a URL on a host that is not public |
-| `--allow-exec` | Run the formatter, the linter, and `output.postGenerate` |
+| Flag                  | Lets Studio                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| `--allow-read`        | Read generated file contents                                                              |
+| `--allow-read-ast`    | Read the parsed spec (the Kubb AST)                                                       |
+| `--allow-write`       | Write generated files to disk                                                             |
+| `--allow-config-edit` | Change plugin options in `kubb.config.ts`                                                 |
+| `--allow-install`     | Install extensions with `kubb add`. Needs `--allow-config-edit`.                          |
+| `--allow-update`      | Update extensions with `kubb update`, leaving the config as is                            |
+| `--allow-remove`      | Remove extensions with `kubb remove`. Needs `--allow-config-edit`.                        |
+| `--allow-save-input`  | Save the spec it sends and point `input` at it. Needs `--allow-config-edit`.              |
+| `--allow-file-refs`   | Let a `$ref` read a local file outside the project, or a URL on a host that is not public |
+| `--allow-exec`        | Run the formatter, the linter, and `output.postGenerate`                                  |
 
 See [Studio permissions](#studio-permissions) for what each one changes.
 
@@ -147,14 +147,14 @@ See [Studio permissions](#studio-permissions) for what each one changes.
 
 `snapshot` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag.
 
-| Flag | Default | What it does |
-| --- | --- | --- |
-| `--token <key>` | `KUBB_TOKEN` | Organization CI API key |
-| `--id <id>` | Detected | Stable CI agent identity |
-| `--base-id <id>` | Detected | Another CI agent's `--id` to also compare with, such as the base branch's |
-| `--name <name>` | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version |
-| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json` |
-| `--json` | `false` | Prints the result as one JSON object |
+| Flag                          | Default             | What it does                                                                  |
+| ----------------------------- | ------------------- | ----------------------------------------------------------------------------- |
+| `--token <key>`               | `KUBB_TOKEN`        | Organization CI API key                                                       |
+| `--id <id>`                   | Detected            | Stable CI agent identity                                                      |
+| `--base-id <id>`              | Detected            | Another CI agent's `--id` to also compare with, such as the base branch's     |
+| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version |
+| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                         |
+| `--json`                      | `false`             | Prints the result as one JSON object                                          |
 
 `snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
 
@@ -180,10 +180,10 @@ See [Studio agent](#studio-agent) for where the agent finds extensions.
 
 ## Exit codes
 
-| Code | When |
-| --- | --- |
-| `0` | The action succeeds. |
-| `1` | The action fails. |
+| Code | When                 |
+| ---- | -------------------- |
+| `0`  | The action succeeds. |
+| `1`  | The action fails.    |
 
 ## Less common cases {#less-common-cases}
 
@@ -201,15 +201,16 @@ It uploads to the Studio's public API: `POST /v1/snapshots` on the `--url` host 
 - It adds `changes` and `branchChanges` when a comparison exists.
 - Installing a snapshot needs a separate `registry` API key.
 
-| Field | Compared with |
-| --- | --- |
-| `changes` | The previous snapshot on the same pull request or branch. |
+| Field           | Compared with                                                                                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes`       | The previous snapshot on the same pull request or branch.                                                                                                                                                                                                       |
 | `branchChanges` | The latest snapshot of the `--base-id` agent, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that agent. `baseFound` is `false` when that agent does not exist yet, and `true` when it has no snapshot of this package. |
 
 #### CI agent identity details
-| Option | Default | Description |
-| --- | --- | --- |
-| `--id <id>` | Detected | Stable CI agent identity. Detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. |
+
+| Option           | Default  | Description                                                                                                                                 |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--id <id>`      | Detected | Stable CI agent identity. Detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI.                                         |
 | `--base-id <id>` | Detected | The `--id` of another CI agent to also compare with, such as the base branch's. Detected on GitHub pull requests and GitLab merge requests. |
 
 - Other providers need a stable `--id`. Use one on the base branch and pass it as `--base-id` on pull request runs.
@@ -217,10 +218,10 @@ It uploads to the Studio's public API: `POST /v1/snapshots` on the `--url` host 
 
 #### GitLab CI
 
-| Pipeline | CI agent | Compared with |
-| --- | --- | --- |
-| Merge request | One agent per merge request | `branchChanges`: the target branch's latest snapshot. `changes`: the merge request's previous pipeline. |
-| Branch | One agent per branch, the default branch included | `changes`: the branch's previous pipeline. |
+| Pipeline      | CI agent                                          | Compared with                                                                                           |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Merge request | One agent per merge request                       | `branchChanges`: the target branch's latest snapshot. `changes`: the merge request's previous pipeline. |
+| Branch        | One agent per branch, the default branch included | `changes`: the branch's previous pipeline.                                                              |
 
 A merge request snapshot records the head commit of the source branch. Pass `--id` to group runs your own way.
 
@@ -243,10 +244,10 @@ On connect, the agent reports each extension with a valid `kubb-extension.json` 
 
 #### Plugins the agent runs
 
-| Agent | Plugins it can run |
-| --- | --- |
-| `kubb studio` on your machine | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
-| Docker agent and hosted sandbox | Only the packages in their image, with no runtime installs |
+| Agent                           | Plugins it can run                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `kubb studio` on your machine   | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
+| Docker agent and hosted sandbox | Only the packages in their image, with no runtime installs                            |
 
 The agent calls the factory the manifest names in `export`. It refuses any other package name before importing anything, and config edits follow the same rule.
 

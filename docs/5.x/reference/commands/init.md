@@ -31,11 +31,11 @@ It looks for `openapi*` or `swagger*` files (`.yaml`, `.yml`, or `.json`) up to 
 
 ### Ask three questions
 
-| Question | Choices | Default |
-| --- | --- | --- |
-| Which spec to read | A file it found, a URL, or another file | The first file found, else `./openapi.yaml` |
-| Which [plugins](/extensions/kind/plugins) to add | The registry plugins that support your Kubb and Node.js versions | `plugin-ts` |
-| Output folder | Any path | `./src/gen` |
+| Question                                         | Choices                                                          | Default                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------- |
+| Which spec to read                               | A file it found, a URL, or another file                          | The first file found, else `./openapi.yaml` |
+| Which [plugins](/extensions/kind/plugins) to add | The registry plugins that support your Kubb and Node.js versions | `plugin-ts`                                 |
+| Output folder                                    | Any path                                                         | `./src/gen`                                 |
 
 Kubb does not pick plugins from your framework or installed libraries.
 
@@ -53,13 +53,13 @@ Kubb installs `kubb` at the CLI version and each plugin at its registry pin. It 
 
 ## Options
 
-| Flag | Alias | Default | What it does |
-| --- | --- | --- | --- |
-| `--yes` | `-y` | `false` | Skip every prompt and the review, and use the defaults. Overwrites an existing `kubb.config.ts`. |
-| `--input <path>` | `-i` | | Spec path or URL. Skips the spec question. |
-| `--output <path>` | `-o` | | Output folder. Skips the output question. |
-| `--plugins <ids>` | | | Comma-separated [registry ids](/docs/5.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An id the registry does not list stops `kubb init`. |
-| `--dry-run` | | `false` | Run the wizard without installing packages, writing files, or generating. |
+| Flag              | Alias | Default | What it does                                                                                                                                                                      |
+| ----------------- | ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--yes`           | `-y`  | `false` | Skip every prompt and the review, and use the defaults. Overwrites an existing `kubb.config.ts`.                                                                                  |
+| `--input <path>`  | `-i`  |         | Spec path or URL. Skips the spec question.                                                                                                                                        |
+| `--output <path>` | `-o`  |         | Output folder. Skips the output question.                                                                                                                                         |
+| `--plugins <ids>` |       |         | Comma-separated [registry ids](/docs/5.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An id the registry does not list stops `kubb init`. |
+| `--dry-run`       |       | `false` | Run the wizard without installing packages, writing files, or generating.                                                                                                         |
 
 Each value flag skips only its own question. Pass all three to also skip the review. Without `--yes`, Kubb still asks before it overwrites `kubb.config.ts`.
 
@@ -86,11 +86,11 @@ Kubb is set up. Run npm run generate after changing the spec.
 
 ## Exit codes
 
-| Code | When |
-| --- | --- |
-| `0` | Kubb is set up, or you canceled a prompt. |
-| `1` | The first generation fails. The setup stays. |
-| `1` | A plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is not in the registry, the registry cannot be read, or the install fails. |
+| Code | When                                                                                                                                                              |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Kubb is set up, or you canceled a prompt.                                                                                                                         |
+| `1`  | The first generation fails. The setup stays.                                                                                                                      |
+| `1`  | A plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is not in the registry, the registry cannot be read, or the install fails. |
 
 ## Less common cases {#less-common-cases}
 

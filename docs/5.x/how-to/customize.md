@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Customize generated code
-description: "Change what a Kubb plugin generates without forking it: rename symbols and files with a resolver, rewrite schemas with a macro, or swap a printer."
+description: 'Change what a Kubb plugin generates without forking it: rename symbols and files with a resolver, rewrite schemas with a macro, or swap a printer.'
 outline: [2, 3]
 order: 3
 navigation:
@@ -13,11 +13,11 @@ navigation:
 
 You change what a plugin generates with one of these options, without forking it:
 
-| You want to change | Use | Applies to |
-| --- | --- | --- |
-| What a type, function, or file is called, or where a file lands | [`resolver`](#resolvers) | The plugin you set it on |
-| The schema itself, such as a field type, a name, or metadata | [`macros`](#macros) | Every plugin you pass the macro to |
-| The code printed for one schema type, such as `date` | [`printer.nodes`](#printers) | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-faker` |
+| You want to change                                              | Use                          | Applies to                                                  |
+| --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| What a type, function, or file is called, or where a file lands | [`resolver`](#resolvers)     | The plugin you set it on                                    |
+| The schema itself, such as a field type, a name, or metadata    | [`macros`](#macros)          | Every plugin you pass the macro to                          |
+| The code printed for one schema type, such as `date`            | [`printer.nodes`](#printers) | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-faker` |
 
 Macros run before the resolver, so when a macro changes a name, the generated names, paths, and files follow:
 
@@ -37,12 +37,12 @@ flowchart LR
 
 A resolver names every symbol and file a plugin writes. Pass only the methods you replace to the plugin's `resolver` option. The rest keep their defaults.
 
-| Method | Builds | Plugin |
-| --- | --- | --- |
-| `name(name)` | Every identifier | All |
-| `file.baseName({ name, extname })` | A file name, extension included | All |
-| `file.path({ baseName, output })` | The full file path | All |
-| `query.keyName(node)` | A query key, such as `getPetByIdQueryKey` | `@kubb/plugin-react-query`, `@kubb/plugin-vue-query` |
+| Method                              | Builds                                         | Plugin                                                      |
+| ----------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| `name(name)`                        | Every identifier                               | All                                                         |
+| `file.baseName({ name, extname })`  | A file name, extension included                | All                                                         |
+| `file.path({ baseName, output })`   | The full file path                             | All                                                         |
+| `query.keyName(node)`               | A query key, such as `getPetByIdQueryKey`      | `@kubb/plugin-react-query`, `@kubb/plugin-vue-query`        |
 | `response.status(node, statusCode)` | A response name, such as `GetPetByIdStatus200` | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-faker` |
 
 Each plugin's options page lists its own namespaces. [Resolver overrides](/docs/5.x/reference/kit/resolvers#resolver-overrides) has the signatures. [`resolver`](/docs/5.x/reference/plugin-options#resolver) lists the shared members.
@@ -131,12 +131,12 @@ pluginTs({
 
 A macro rewrites schema or operation nodes before any template runs. Define one with `defineMacro` from `kubb/kit`:
 
-| Field | What it does |
-| --- | --- |
-| `name` | Identifies the macro |
+| Field                                                     | What it does                                                |
+| --------------------------------------------------------- | ----------------------------------------------------------- |
+| `name`                                                    | Identifies the macro                                        |
 | A callback per node kind, such as `schema` or `operation` | Returns a replacement node, or `undefined` to keep the node |
-| `match` | Skips nodes the macro does not care about |
-| `enforce: 'pre' \| 'post'` | Runs the macro before or after macros without `enforce` |
+| `match`                                                   | Skips nodes the macro does not care about                   |
+| `enforce: 'pre' \| 'post'`                                | Runs the macro before or after macros without `enforce`     |
 
 [`ast.macro`](/docs/5.x/reference/kit/ast#macros) lists every callback.
 
@@ -283,11 +283,11 @@ export default defineConfig({
 
 `printer.nodes` replaces the handler that prints one schema type, such as `date` or `object`. A handler returns code as a string. To change the schema itself, use [macros](#macros).
 
-| Plugin | A handler returns | Inside a handler |
-| --- | --- | --- |
-| `@kubb/plugin-ts` | A TypeScript type | `this.transform(node)`: a nested node's printed type |
-| `@kubb/plugin-zod` | A Zod expression, Zod Mini with `mini: true` | `this.base(node)`: the default output. `this.options.direction`: see [Zod encode and decode](#zod-encode-and-decode). |
-| `@kubb/plugin-faker` | A Faker expression | `this.transform(node)`, `this.options` |
+| Plugin               | A handler returns                            | Inside a handler                                                                                                      |
+| -------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `@kubb/plugin-ts`    | A TypeScript type                            | `this.transform(node)`: a nested node's printed type                                                                  |
+| `@kubb/plugin-zod`   | A Zod expression, Zod Mini with `mini: true` | `this.base(node)`: the default output. `this.options.direction`: see [Zod encode and decode](#zod-encode-and-decode). |
+| `@kubb/plugin-faker` | A Faker expression                           | `this.transform(node)`, `this.options`                                                                                |
 
 [Printer handlers and context](/docs/5.x/reference/kit/ast#printer-handlers-and-context) has the full context.
 

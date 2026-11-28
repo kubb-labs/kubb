@@ -40,10 +40,10 @@ snapshot:
 Save the `--json` output and run this script. It updates one note per merge request and needs only Node:
 
 ```yaml [.gitlab-ci.yml]
-  script:
-    - npm ci
-    - npx kubb studio snapshot --json > snapshot.json
-    - '[ -z "$CI_MERGE_REQUEST_IID" ] || [ -z "$GITLAB_API_TOKEN" ] || node scripts/kubb-note.mjs'
+script:
+  - npm ci
+  - npx kubb studio snapshot --json > snapshot.json
+  - '[ -z "$CI_MERGE_REQUEST_IID" ] || [ -z "$GITLAB_API_TOKEN" ] || node scripts/kubb-note.mjs'
 ```
 
 > [!IMPORTANT]

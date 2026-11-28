@@ -82,10 +82,7 @@ import { pluginAxios } from '@kubb/plugin-axios'
 export default defineConfig({
   input: './petStore.yaml',
   output: { path: './src/gen', clean: true },
-  plugins: [
-    pluginTs({ output: { path: 'models' } }),
-    pluginAxios({ output: { path: 'clients' } }),
-  ],
+  plugins: [pluginTs({ output: { path: 'models' } }), pluginAxios({ output: { path: 'clients' } })],
 })
 ```
 
@@ -102,24 +99,27 @@ Kubb writes this tree. `getPetById` in `src/gen/clients/getPetById.ts` takes a t
 
 :::file-tree
 ---
+
 tree:
-  - name: src
+
+- name: src
+  type: dir
+  children:
+  - name: gen
     type: dir
     children:
-      - name: gen
-        type: dir
-        children:
-          - name: .kubb
-            type: dir
-          - name: clients
-            type: dir
-            children:
-              - name: getPetById.ts
-          - name: models
-            type: dir
-            children:
-              - name: GetPetById.ts
-              - name: Pet.ts
+    - name: .kubb
+      type: dir
+    - name: clients
+      type: dir
+      children:
+      - name: getPetById.ts
+    - name: models
+      type: dir
+      children:
+      - name: GetPetById.ts
+      - name: Pet.ts
+
 ---
 :::
 

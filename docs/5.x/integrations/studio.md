@@ -15,12 +15,12 @@ navigation:
 
 `kubb studio` needs Kubb 5.11.6 or later. Studio refuses older agents. Pick the agent that fits:
 
-| Agent | Runs on | Use it for |
-| --- | --- | --- |
-| `kubb studio` | Your machine | Your own project |
+| Agent                                                        | Runs on             | Use it for                                                                        |
+| ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------- |
+| `kubb studio`                                                | Your machine        | Your own project                                                                  |
 | [Docker agent](https://hub.docker.com/r/kubblabs/kubb-agent) | Your infrastructure | A team connection that stays up. An organization admin approves its pairing code. |
-| Shared sandbox | Studio | A quick trial, with a spec you are fine sharing |
-| `kubb studio snapshot` | CI | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci) |
+| Shared sandbox                                               | Studio              | A quick trial, with a spec you are fine sharing                                   |
+| `kubb studio snapshot`                                       | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
 
 ## Connect your project
 
@@ -36,12 +36,12 @@ Approve the pairing code in Studio and answer the permission prompts. Keep the c
 
 Every permission is off by default. Without any, Studio sees file paths, progress, and a hash of each generated file, and the agent never uploads a local spec. The CLI remembers your answers per project.
 
-| Flag | Lets Studio |
-| --- | --- |
-| `--allow-read` | Read generated file contents and diffs. |
-| `--allow-read-ast` | Read the spec as Kubb parsed it. |
-| `--allow-write` | Write generated files to your output folder. |
-| `--allow-exec` | Run the formatter, the linter, and `output.postGenerate`. Needs `--allow-write` too. |
+| Flag               | Lets Studio                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `--allow-read`     | Read generated file contents and diffs.                                              |
+| `--allow-read-ast` | Read the spec as Kubb parsed it.                                                     |
+| `--allow-write`    | Write generated files to your output folder.                                         |
+| `--allow-exec`     | Run the formatter, the linter, and `output.postGenerate`. Needs `--allow-write` too. |
 
 See [Permissions](/docs/5.x/reference/commands/studio#permissions) for every flag, such as `--allow-config-edit`.
 

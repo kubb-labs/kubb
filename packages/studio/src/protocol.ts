@@ -209,7 +209,32 @@ export type GenerateResult = {
    * Content fingerprint per file in `files`, to tell changed files apart without reading them.
    */
   hashes: Record<string, string>
+  /** Where each schema and operation of the input was generated. Sent only with `allowReadAst`. */
+  codeIndex?: CodeIndex
 }
+
+/**
+ * A generated declaration and the input key (JSON pointer) it came from. `path` is relative to the project root, as in
+ * `files`. `line` and `column` are 1-based (UTF-16), unset when the parser cannot place the name or a formatter, linter
+ * or `output.postGenerate` ran.
+ */
+export type CodeDeclaration = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
+
+export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string }
+
+/**
+ * Links the input to the generated code, without file contents. `usedBy` maps every schema pointer to the operations
+ * that use it, directly or through other schemas. `inputPositions` places each pointer in a local spec file, unset otherwise.
+ */
+export type CodeIndex = {
+  declarations: Array<CodeDeclaration>
+  operations: Array<InputOperation>
+  usedBy: Record<string, Array<string>>
+  inputPositions?: InputPositions
+}
+
+/** 1-based positions of each pointer's key in the spec file at `path`. */
+export type InputPositions = { path: string; positions: Record<string, { line: number; column: number }> }
 
 /**
  * Asks the agent to apply a batch of edits to the config file on disk. `requestedBy` as for {@link GenerateInput}.

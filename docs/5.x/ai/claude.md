@@ -40,11 +40,11 @@ A `SessionStart` hook warns you when `kubb` is missing. It never installs anythi
 
 ## Commands
 
-| Command | Runs |
-| --- | --- |
+| Command                                 | Runs                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `/kubb:init [input] [output] [plugins]` | [`kubb init`](/docs/5.x/reference/commands/init) with `--yes`, to write `kubb.config.ts` and install the plugins. |
-| `/kubb:generate [input]` | [`kubb generate`](/docs/5.x/reference/commands/generate), then reports what changed. |
-| `/kubb:validate <spec>` | [`kubb validate`](/docs/5.x/reference/commands/validate) on an OpenAPI or Swagger spec. |
+| `/kubb:generate [input]`                | [`kubb generate`](/docs/5.x/reference/commands/generate), then reports what changed.                              |
+| `/kubb:validate <spec>`                 | [`kubb validate`](/docs/5.x/reference/commands/validate) on an OpenAPI or Swagger spec.                           |
 
 A first run:
 
@@ -58,9 +58,9 @@ A first run:
 
 The `kubb-expert` agent handles "add Kubb to my project": it validates the spec, picks plugins, scaffolds the config, and runs Kubb. Two skills load on their own:
 
-| Skill | Loads when you |
-| --- | --- |
-| `config` | Write a `kubb.config.ts`, pick `@kubb/plugin-*` packages, or debug generated output. |
+| Skill    | Loads when you                                                                               |
+| -------- | -------------------------------------------------------------------------------------------- |
+| `config` | Write a `kubb.config.ts`, pick `@kubb/plugin-*` packages, or debug generated output.         |
 | `output` | Write app or test code that imports the generated types, clients, hooks, schemas, and mocks. |
 
 ## Generate from a conversation

@@ -35,6 +35,18 @@ describe('OpenAPI source locations', () => {
     expect(locateIn(empty, { kind: 'schema', pointer: '#/items/1' })).toStrictEqual({ start: 15, end: 16 })
   })
 
+  it('locates a pointer through an allOf the adapter added at the key the spec has', () => {
+    const merged = ['components:', '  schemas:', '    Pet:', '      oneOf: []', '      properties:', '        status:', '          type: string', ''].join('\n')
+
+    const status = locateIn(merged, { kind: 'schema', pointer: '#/components/schemas/Pet/allOf/1/properties/status' })!
+
+    expect(merged.slice(status.start, status.end)).toBe('status')
+    // A spec that has the allOf keeps its own key.
+    const real = ['Pet:', '  allOf:', '    - properties:', '        status:', '          type: string', ''].join('\n')
+    const own = locateIn(real, { kind: 'schema', pointer: '#/Pet/allOf/0/properties/status' })!
+    expect(real.slice(0, own.start).split('\n').length).toBe(4)
+  })
+
   it('locates a missing reference at its usage and omits unknown pointers', () => {
     const ref = locateIn(source, { kind: 'schema', pointer: '#/components/schemas/Owner', ref: '#/components/schemas/Owner' })!
     expect(source.slice(ref.start, ref.end)).toBe("'#/components/schemas/Owner'")

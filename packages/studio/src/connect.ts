@@ -610,6 +610,8 @@ class Agent extends RpcTarget implements AgentApi {
         hooks: this.#options.hooks,
         signal,
         allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
+        // Only `allowReadAst` sends the code index, so every other generation skips building it.
+        codeIndex: mode.permissions.allowReadAst,
         fileRefs: resolveFileRefs({
           agentType: mode.agentType,
           allowFileRefs: mode.permissions.allowFileRefs,
@@ -645,6 +647,8 @@ class Agent extends RpcTarget implements AgentApi {
       files: [...files.paths],
       fileCount: files.paths.size,
       hashes: output.hashes,
+      // Names, pointers and paths of the spec, so it needs the same permission as the parsed spec.
+      ...(files.codeIndex ? { codeIndex: files.codeIndex } : {}),
     }
   }
 

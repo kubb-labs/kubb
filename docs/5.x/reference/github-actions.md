@@ -35,26 +35,26 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Inputs
 
-| Input | Default | What it does |
-| --- | --- | --- |
-| `token` | | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`. |
-| `github-token` | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment. |
-| `working-directory` | `.` | Folder that holds the Kubb config and `package.json`. |
-| `config` | `kubb.config.ts` | Config file path, relative to `working-directory`. |
-| `package-name` | `name` in `package.json` | Package name of the snapshot. |
-| `package-version` | `version` in `package.json` | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>. |
+| Input               | Default                                | What it does                                                                                                  |
+| ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `token`             |                                        | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`.  |
+| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                |
+| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                         |
+| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                            |
+| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                 |
+| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>. |
 
 ## Outputs
 
-| Output | Value |
-| --- | --- |
-| `snapshot-id` | The id Studio stores the snapshot under |
-| `package-name` | The package name |
-| `package-version` | The package version |
-| `tarball-url` | The URL of the package tarball |
-| `integrity` | The SHA-512 integrity of the tarball |
-| `agent-url` | The Studio URL of the CI agent that holds the snapshot |
-| `editor-url` | The read-only Studio editor for the output |
+| Output                                          | Value                                                                                                                |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `snapshot-id`                                   | The id Studio stores the snapshot under                                                                              |
+| `package-name`                                  | The package name                                                                                                     |
+| `package-version`                               | The package version                                                                                                  |
+| `tarball-url`                                   | The URL of the package tarball                                                                                       |
+| `integrity`                                     | The SHA-512 integrity of the tarball                                                                                 |
+| `agent-url`                                     | The Studio URL of the CI agent that holds the snapshot                                                               |
+| `editor-url`                                    | The read-only Studio editor for the output                                                                           |
 | `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous snapshot on the pull request. `0` when there is none. |
 
 ## Kubb version
@@ -72,8 +72,8 @@ See [Pull request comment details](#pull-request-comment-details).
 
 ## Environment variables
 
-| Variable | Default | What it does |
-| --- | --- | --- |
+| Variable          | Default               | What it does                            |
+| ----------------- | --------------------- | --------------------------------------- |
 | `KUBB_STUDIO_URL` | `https://kubb.studio` | Studio URL for a self-hosted deployment |
 
 ## Less common cases {#less-common-cases}
@@ -89,9 +89,9 @@ These cases apply when the action runs on a pull request.
 
 The comment opens with the package name, version, and an `npm i <tarball-url>` command. Two sections then compare the generated files, each with a collapsed list of up to 50 files:
 
-| Section | Compares with | Without a base |
-| --- | --- | --- |
-| Changes against the base branch | The base branch's latest snapshot, from the `push` trigger. The heading links its commit. | Says to run the workflow on pushes to the base branch |
-| Changes since the previous snapshot | The pull request's previous snapshot. The heading links its commit, or shows its date. | Reports a first snapshot with its file count |
+| Section                             | Compares with                                                                             | Without a base                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Changes against the base branch     | The base branch's latest snapshot, from the `push` trigger. The heading links its commit. | Says to run the workflow on pushes to the base branch |
+| Changes since the previous snapshot | The pull request's previous snapshot. The heading links its commit, or shows its date.    | Reports a first snapshot with its file count          |
 
 The comment ends with links to download the package and open the editor, the expiry date, and the source commit.
