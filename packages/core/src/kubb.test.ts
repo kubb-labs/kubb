@@ -14,6 +14,7 @@ import type { Plugin } from './definePlugin.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { Hookable } from './hookable.ts'
+import { Driver } from './driver.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
@@ -928,6 +929,23 @@ describe('Kubb.generate', () => {
     await Array.fromAsync(Kubb.generate([config('./gen/pets'), config('./gen/shop')]))
 
     expect(parse).toHaveBeenCalledTimes(4)
+  })
+
+  it('hands each build only its own parsed spec, and keeps none on the shared data, also with only', async () => {
+    const parses = [vi.fn(async () => ast.factory.createInput()), vi.fn(async () => ast.factory.createInput())]
+    const configs = parses.map((parse) => makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } }))
+    const seen: Array<{ parsed: boolean; shared: object | undefined }> = []
+    const setup = Driver.prototype.setup
+    using _setup = vi.spyOn(Driver.prototype, 'setup').mockImplementation(function (this: Driver) {
+      seen.push({ parsed: Boolean(this.options.parsed), shared: this.options.sharedSchemas })
+      return setup.call(this)
+    })
+
+    await Array.fromAsync(Kubb.generate(configs, { only: 1 }))
+
+    expect(seen).toStrictEqual([{ parsed: true, shared: expect.not.objectContaining({ parsed: expect.anything() }) }])
+    expect(Object.keys(seen[0]!.shared!).sort()).toStrictEqual(['clean', 'names', 'written'])
+    expect(parses.map((parse) => parse.mock.calls.length)).toStrictEqual([1, 1])
   })
 
   it('parses again when the same instance builds a second time', async () => {

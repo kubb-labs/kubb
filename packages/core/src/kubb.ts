@@ -4,7 +4,7 @@ import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import { type Storage, writesToDisk } from './createStorage.ts'
-import { detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
+import { type DetectedSchemas, detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
@@ -87,6 +87,20 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
   if (!recorded || !configText) return false
 
   return (await hashInputs({ root: config.root, configText, sources: recorded.sources }))?.hash === recorded.hash
+}
+
+/**
+ * Splits what detection found into what each build shares and the spec it parsed, so the run never holds a parsed spec
+ * after its build took it. With `only`, the specs of the other configs are let go right away.
+ */
+function splitParsed({ detected, only }: { detected: Array<DetectedSchemas | undefined>; only?: number }): {
+  sharedByConfig: Array<SharedSchemas | undefined>
+  parsedByConfig: Array<ParsedSpec | undefined>
+} {
+  return {
+    sharedByConfig: detected.map((entry) => entry && { names: entry.names, clean: entry.clean, written: entry.written }),
+    parsedByConfig: detected.map((entry, index) => (only === undefined || index === only ? entry?.parsed : undefined)),
+  }
 }
 
 /**
@@ -276,13 +290,15 @@ export class Kubb {
     configs: Array<UserConfig>,
     { hooks = new Hookable<KubbHooks>(), signal, fileRefs, fetch, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, hooks, fileRefs, fetch })
+    const { sharedByConfig, parsedByConfig } = splitParsed({ detected: await detectSharedSchemas({ configs, hooks, fileRefs, fetch }), only })
     for (const index of only === undefined ? configs.keys() : [only]) {
       const kubb = new Kubb(configs[index]!, { hooks, signal, fileRefs, fetch })
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-      kubb.#parsed = detected?.parsed
+      kubb.#parsed = parsedByConfig[index]
+      // Released here, so a parsed spec is held only until its own build takes it.
+      parsedByConfig[index] = undefined
       try {
         yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }
       } catch (error) {

@@ -52,9 +52,16 @@ export type SharedSchemas = {
    * so a config that writes one differently is reported.
    */
   written: Map<string, string>
+}
+
+/**
+ * What `detectSharedSchemas` returns per config: what it shares, plus the spec detection parsed.
+ */
+export type DetectedSchemas = SharedSchemas & {
   /**
    * The spec as detection parsed it. Set only when no other config uses the same adapter instance, because the
-   * adapter keeps the `document` and `sources` of its last parse, and the build reads them.
+   * adapter keeps the `document` and `sources` of its last parse, and the build reads them. `Kubb.generate` takes it
+   * out before the build, so it is not kept for the rest of the run.
    */
   parsed?: ParsedSpec
 }
@@ -145,7 +152,7 @@ async function detectGroup({
   sharedAdapters,
 }: {
   group: Array<GroupMember>
-  result: Array<SharedSchemas | undefined>
+  result: Array<DetectedSchemas | undefined>
   conflicts: Set<string>
   fileRefs?: Array<string>
   fetch?: typeof globalThis.fetch
@@ -207,7 +214,7 @@ export async function detectSharedSchemas({
   hooks: Hookable<KubbHooks>
   fileRefs?: Array<string>
   fetch?: typeof globalThis.fetch
-}): Promise<Array<SharedSchemas | undefined>> {
+}): Promise<Array<DetectedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
   configs.forEach((config, index) => {
     if (!config.shared || !config.adapter) return
@@ -216,7 +223,7 @@ export async function detectSharedSchemas({
     groups.set(key, [...(groups.get(key) ?? []), { config, root, index }])
   })
 
-  const result: Array<SharedSchemas | undefined> = configs.map(() => undefined)
+  const result: Array<DetectedSchemas | undefined> = configs.map(() => undefined)
   const conflicts = new Set<string>()
   const adapters = configs.map((config) => config.adapter)
   const sharedAdapters = new Set(adapters.filter((adapter, index) => adapters.indexOf(adapter) !== index))
