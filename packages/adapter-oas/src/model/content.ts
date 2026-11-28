@@ -135,13 +135,11 @@ function mediaTypePointer(content: ContentMap, contentType: string, fallback: st
 
 type ReadWriteFlag = 'readOnly' | 'writeOnly'
 
-// Reads the properties of the schema, its `$ref` target, the keywords next to that `$ref`, and its `allOf` members.
+// Reads the properties of the schema, its `$ref` target and its `allOf` members.
 function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
   if (!schema) return null
 
-  const { $ref, ...siblings } = schema
-  const members: Array<SchemaObject | ReferenceObject> = $ref ? [{ $ref }, siblings] : [schema]
-  const keys = Object.entries(collectSiblingProperties(members, refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
+  const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
   return keys.length ? keys : null
 }
 

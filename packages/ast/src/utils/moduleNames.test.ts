@@ -134,6 +134,14 @@ describe('a copy made without object spread', () => {
     expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
   })
 
+  it('keeps the deprecated name of a spread node made without names unless the spread drops it', () => {
+    const imp = createImport({ name: ['Pet'], path: './pet' })
+    const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = imp
+
+    expect(createImport({ ...imp, names: [{ name: 'Tag', space: 'value' }] })).toMatchObject({ names: null, name: ['Pet'] })
+    expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
+  })
+
   it.each(clones)('applies the isTypeOnly of a %s copy to the space of new names', (_label, clone) => {
     const { name: _name, ...copy } = clone(createImport({ names: [{ name: 'Pet', space: 'type' }], path: './pet' }))
 
