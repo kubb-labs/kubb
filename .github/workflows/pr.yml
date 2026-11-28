@@ -249,7 +249,7 @@ jobs:
       - *setup
 
       # Fails the job when the pull request adds a finding. Older findings do not fail it.
-      # The action runs the fallow version that the root package.json pins, whatever the action ref.
+      # Without a `version` input, the action runs the fallow version in the root package.json (see its action.yml).
       - name: Audit changed code
         uses: fallow-rs/fallow@003cc8af2be876b8b8d48cfe2b6b44a36ec95402 # v3.48.0
         with:
