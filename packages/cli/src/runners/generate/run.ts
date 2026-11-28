@@ -348,7 +348,7 @@ export async function run({
   lockfile,
 }: GenerateCommandOptions): Promise<void> {
   // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
-  // piped to the telemetry process is flushed first. Only the interactive `q` in watch mode exits hard.
+  // piped to the telemetry process is flushed first.
   if (check && watchMode) {
     logError('--check cannot run with --watch. Remove one of them.')
     process.exitCode = 2
