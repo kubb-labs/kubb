@@ -1,5 +1,6 @@
 {
   "internals/changelog/format.test.mjs": "Pins the changelog heading regexes against prefix matches (5.0.0 vs 5.0.0-rc.1, kubb vs unplugin-kubb) that corrupt release notes.",
+  "internals/changelog/index.test.mjs": "Release-critical changelog writer: lists a changeset under each of its packages, and fails the release instead of dropping links or the file.",
   "internals/shared/src/editor/ast.test.ts": "Pins that parseSource returns a reason instead of throwing on a syntax error, and the single-expression rule of parseExpression.",
   "internals/shared/src/editor/configFile.test.ts": "Studio config sync: readConfig and editConfig parser and editor with many branches, nothing else covers it.",
   "internals/shared/src/editor/text.test.ts": "Branchy text edits behind Studio config edits: quote escaping, append and remove across inline and multiline literals.",
