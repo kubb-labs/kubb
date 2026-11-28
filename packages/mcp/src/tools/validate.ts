@@ -1,12 +1,10 @@
 import path from 'node:path'
 import process from 'node:process'
-import { adapterOas } from '@kubb/adapter-oas'
-import { createPublicFetch } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
-import { checkInputPath, formatDiagnostics } from '../utils.ts'
+import { checkInputPath, formatDiagnostics, readClientSpec } from '../utils.ts'
 
 const validateSchema = v.object({
   inputPath: v.pipe(
@@ -33,8 +31,7 @@ export const validateTool = defineTool(
     const refusal = await checkInputPath({ input: inputPath, root: base, base })
     if (refusal) return tool.error(refusal)
     try {
-      // A `$ref` may only read files inside the working directory, and fetch public hosts only.
-      await adapterOas().validate(inputPath, { throwOnError: true, fileRefs: [base], fetch: createPublicFetch() })
+      await readClientSpec({ input: inputPath, base, throwOnError: true })
       return tool.text(`Validation successful: ${inputPath}`)
     } catch (err) {
       const diagnostic = Diagnostics.from(err)
