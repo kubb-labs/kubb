@@ -13,12 +13,9 @@ import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const UPLOAD_TIMEOUT_MS = 120_000
 
-/**
- * The tsdown a snapshot runs through `npx` when the project has none. Keep it inside the `tsdown` peer range.
- */
+/** The tsdown a snapshot runs through `npx` when the project has none. Keep it inside the `tsdown` peer range. */
 export const TSDOWN_VERSION = '0.23.7'
 const TSDOWN_TIMEOUT_MS = 5 * 60_000
-/** How many trailing lines of a failed `npx tsdown` the error keeps. */
 const TSDOWN_OUTPUT_LINES = 20
 
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
@@ -79,14 +76,9 @@ function header(path: string, size: number): Buffer {
   return value
 }
 
-/**
- * Builds a snapshot's `dist` from the tsdown config file at `configFile`.
- */
-export type BuildDist = (input: { configFile: string }) => Promise<void>
+type BuildDist = (input: { configFile: string }) => Promise<void>
 
-/**
- * Runs {@link TSDOWN_VERSION} through `npx` in the project, so the project's `.npmrc` picks the registry.
- */
+/** Runs {@link TSDOWN_VERSION} through `npx` in the project, so the project's `.npmrc` picks the registry. */
 async function buildWithNpx({ configFile }: { configFile: string }): Promise<void> {
   const fail = (detail: string) =>
     new Diagnostics.Error({
@@ -95,7 +87,6 @@ async function buildWithNpx({ configFile }: { configFile: string }): Promise<voi
       message: `Could not build the snapshot with tsdown ${TSDOWN_VERSION} from npm: ${detail}`,
       help: 'Check that this machine can reach the npm registry, or install tsdown in the project with `npm i -D tsdown`.',
     })
-  // The CLI flag overrides the file's `silent`, so a failed build still says why.
   const args = ['--yes', `tsdown@${TSDOWN_VERSION}`, '--config', configFile, '--logLevel', 'error']
   let result: { exitCode: number | undefined; stdout: string; stderr: string }
   try {
@@ -105,16 +96,13 @@ async function buildWithNpx({ configFile }: { configFile: string }): Promise<voi
     throw fail(getErrorMessage(error))
   }
   if (result.exitCode === 0) return
-  // Stack frames would push the build error itself out of the kept lines.
+  // Without the stack frames, the build error itself stays in the kept lines.
   const lines = `${result.stdout}\n${result.stderr}`.split('\n').filter((line) => line.trim() && !/^\s+at /.test(line))
   const output = lines.slice(-TSDOWN_OUTPUT_LINES).join('\n')
   throw fail(output || `npx exited with ${result.exitCode ?? 'a signal'}`)
 }
 
-/**
- * The snapshot's `dist` build: the project's own tsdown when it has one, else {@link TSDOWN_VERSION} through `npx`,
- * so a project never installs tsdown for snapshots. `fetched` is true for the `npx` build.
- */
+/** Builds `dist` with the project's tsdown, else with {@link TSDOWN_VERSION} through `npx`, which sets `fetched`. */
 export async function loadTsdown(load = () => import('tsdown')): Promise<{ build: BuildDist; fetched: boolean }> {
   try {
     const { build } = await load()
@@ -156,7 +144,6 @@ export async function createSnapshotPackage({
       })
     sources.set(path, { name, content })
   }
-  // The tsdown config sits next to the package folder, so no generated file can take its name.
   const workDir = await mkdtemp(join(tmpdir(), 'kubb-snapshot-'))
   const root = join(workDir, 'package')
   const dist = join(root, 'dist')
@@ -174,7 +161,7 @@ export async function createSnapshotPackage({
       if (tsdown.fetched) {
         await hooks?.callHook('kubb:info', { message: `tsdown is not installed in the project, so the snapshot builds with tsdown ${TSDOWN_VERSION} from npm` })
       }
-      // A config file of its own, so a `tsdown.config.ts` in the project never changes the snapshot build.
+      // Next to the package folder, and in place of any `tsdown.config.ts` the project has.
       const configFile = join(workDir, 'tsdown.config.mjs')
       await writeRaw(configFile, `export default ${JSON.stringify({ ...BUILD_OPTIONS, entry, outDir: dist })}\n`)
       await tsdown.build({ configFile })
