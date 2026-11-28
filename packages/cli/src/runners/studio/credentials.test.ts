@@ -262,7 +262,10 @@ describe('project identity', () => {
   it('still moves the legacy folder when a status call created an empty root folder first', async () => {
     const subfolder = path.join(project, 'src/api')
     const legacy = getProjectKubbHome(subfolder)
-    await writeFile(path.join(legacy, 'credentials.json'), JSON.stringify({ studioUrl: 'https://kubb.studio', token: 'legacy-token', agentId: 'a', agentSlug: 'a' }))
+    await writeFile(
+      path.join(legacy, 'credentials.json'),
+      JSON.stringify({ studioUrl: 'https://kubb.studio', token: 'legacy-token', agentId: 'a', agentSlug: 'a' }),
+    )
     // An empty root folder, as `getProjectKubbHome` leaves after a status or stop call by an earlier CLI.
     getProjectKubbHome(project)
     vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
@@ -276,7 +279,10 @@ describe('project identity', () => {
     const subfolder = path.join(project, 'src/api')
     const legacy = getProjectKubbHome(subfolder)
     const projects = { [subfolder]: { allowRead: true } }
-    await writeFile(path.join(legacy, 'credentials.json'), JSON.stringify({ studioUrl: 'https://kubb.studio', token: 't', agentId: 'a', agentSlug: 'a', projects }))
+    await writeFile(
+      path.join(legacy, 'credentials.json'),
+      JSON.stringify({ studioUrl: 'https://kubb.studio', token: 't', agentId: 'a', agentSlug: 'a', projects }),
+    )
     vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
     await readCredentials()
 
