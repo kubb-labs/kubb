@@ -44,6 +44,12 @@ npm install -D @kubb/cli
 - [`kubb studio`](#kubb-studio) — connect this project to Kubb Studio
 - [`kubb validate`](#kubb-validate) — validate an OpenAPI spec
 - [`kubb mcp`](#kubb-mcp) — start the MCP server for AI assistants
+- [`kubb add`](https://kubb.dev/docs/5.x/reference/commands/add) — install an extension from the registry
+- [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update) — update installed extensions
+- [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove) — remove an extension
+- [`kubb list`](https://kubb.dev/docs/5.x/reference/commands/list) — show the installed extensions
+
+The [command reference](https://kubb.dev/docs/5.x/reference/commands) on kubb.dev has every flag of every command.
 
 ---
 
@@ -109,7 +115,12 @@ npx kubb generate
 | `--config <path>`     | `-c`  | string  |         | Path to the Kubb config file                                                                                |
 | `--log-level <level>` | `-l`  | string  | `info`  | Log level: `silent`, `info`, or `verbose`                                                                   |
 | `--watch`             | `-w`  | boolean | `false` | Re-generate whenever the input file changes                                                                 |
-| `--verbose`           | `-v`  | boolean | `false` | Override log level to `verbose`                                                                             |
+| `--dry-run`           |       | boolean | `false` | Preview the run without writing files                                                                       |
+| `--check`             |       | boolean | `false` | Compare the output with the files on disk and write nothing. Exits `1` when a file is out of date           |
+| `--diff`              |       | boolean | `false` | Print a diff for each out-of-date file. Turns `--check` on                                                  |
+| `--force`             |       | boolean | `false` | Generate even when `kubb-lock.json` says the output is up to date                                           |
+| `--no-lockfile`       |       | boolean |         | Generate without reading or writing `kubb-lock.json`                                                        |
+| `--verbose`           |       | boolean | `false` | Override log level to `verbose`                                                                             |
 | `--silent`            | `-s`  | boolean | `false` | Override log level to `silent`                                                                              |
 | `--reporter <names>`  |       | string  | `cli`   | Reporters that render the run, comma-separated: `cli`, `json`, `file`, `html`. Overrides `config.reporters` |
 
@@ -130,6 +141,9 @@ npx kubb generate --watch
 
 # Verbose output
 npx kubb generate --verbose
+
+# Fail when the generated files on disk are out of date, and print what would change
+npx kubb generate --check --diff
 
 # Write a JSON run report alongside the CLI output
 npx kubb generate --reporter cli,json
