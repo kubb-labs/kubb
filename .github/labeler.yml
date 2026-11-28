@@ -1,20 +1,28 @@
+# actions/labeler v5+ schema. `all-globs-to-any-file` labels a pull request when one changed file
+# matches every glob, so a change to only the package.json (a version bump) adds no label.
 'docs':
-  - any: ['docs/**', '!docs/**/package.json']
+  - changed-files:
+      - all-globs-to-any-file: ['docs/**', '!docs/**/package.json']
 
 '@kubb/cli':
-  - any: ['packages/cli/**', '!packages/cli/package.json']
+  - changed-files:
+      - all-globs-to-any-file: ['packages/cli/**', '!packages/cli/package.json']
 
 '@kubb/core':
-  - any: ['packages/core/**', '!packages/core/package.json']
+  - changed-files:
+      - all-globs-to-any-file: ['packages/core/**', '!packages/core/package.json']
 
 'kubb':
-  - any: ['packages/kubb/**', '!packages/kubb/package.json']
+  - changed-files:
+      - all-globs-to-any-file: ['packages/kubb/**', '!packages/kubb/package.json']
 
 '@kubb/mcp':
-  - any: ['packages/mcp/**', '!packages/mcp/package.json']
+  - changed-files:
+      - all-globs-to-any-file: ['packages/mcp/**', '!packages/mcp/package.json']
 
 'unplugin-kubb':
-  - any: ['packages/unplugin-kubb/**', '!packages/unplugin-kubb/package.json']
+  - changed-files:
+      - all-globs-to-any-file: ['packages/unplugin-kubb/**', '!packages/unplugin-kubb/package.json']
 
 feature:
   - head-branch: ['^feat', 'feat']
