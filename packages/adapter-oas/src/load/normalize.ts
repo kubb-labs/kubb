@@ -223,6 +223,44 @@ export async function bundleDocument(
   })) as Document
 }
 
+/**
+ * Returns the JSON pointer of the first key whose value is one of its own ancestors, or `undefined`
+ * when `value` has no cycle. An object shared in several places is fine; only a loop is reported.
+ */
+function findCycle(value: unknown): string | undefined {
+  const ancestors = new WeakSet<object>()
+  const checked = new WeakSet<object>()
+  const visit = (node: unknown, pointer: string): string | undefined => {
+    if (!node || typeof node !== 'object' || checked.has(node)) return undefined
+    if (ancestors.has(node)) return pointer
+    ancestors.add(node)
+    for (const [key, child] of Object.entries(node)) {
+      const found = visit(child, `${pointer}/${escapePointerToken(key)}`)
+      if (found) return found
+    }
+    ancestors.delete(node)
+    checked.add(node)
+    return undefined
+  }
+  return visit(value, '#')
+}
+
+/**
+ * Throws `KUBB_INVALID_DOCUMENT` when an inline `input` object loops back on itself. That happens when
+ * another tool dereferenced a circular `$ref` into an object cycle, which every later walk would follow forever.
+ */
+function assertNoCycle(data: unknown): void {
+  const pointer = findCycle(data)
+  if (!pointer) return
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidDocument,
+    severity: 'error',
+    message: `The inline \`input\` object refers back to itself at ${pointer}. Kubb cannot read a document with object cycles.`,
+    help: 'Pass the spec before it is dereferenced, with its `$ref`s still in place, so a circular `$ref` stays a `$ref`.',
+    location: { kind: 'config' },
+  })
+}
+
 // Inline input has no file of its own, so its relative `$ref`s resolve from a stand-in name in `root`.
 const inlineInputName = '<inline input>'
 
@@ -251,6 +289,7 @@ export async function parseFromConfig(
   const raw = await (async (): Promise<Document> => {
     // YAML parsing also handles JSON.
     if (source.type === 'data') {
+      if (typeof source.data !== 'string') assertNoCycle(source.data)
       const data =
         typeof source.data === 'string'
           ? (parseYaml(source.data, {

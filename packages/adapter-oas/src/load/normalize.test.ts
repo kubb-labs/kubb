@@ -122,6 +122,25 @@ describe('parseFromConfig', () => {
     expect(parse).not.toHaveBeenCalled()
   })
 
+  it('throws KUBB_INVALID_DOCUMENT for an inline object with a reference cycle', async () => {
+    const node: Record<string, unknown> = { type: 'object', properties: {} }
+    ;(node.properties as Record<string, unknown>).children = { type: 'array', items: node }
+    const data = { openapi: '3.1.0', info: { title: 'Tree', version: '1' }, paths: {}, components: { schemas: { Node: node } } }
+    const error = await parseFromConfig({ type: 'data', data }).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({
+      code: Diagnostics.code.invalidDocument,
+      message: expect.stringContaining('#/components/schemas/Node/properties/children/items'),
+    })
+  })
+
+  it('accepts an inline object that shares one object in several places', async () => {
+    const shared = { type: 'string' }
+    const data = { openapi: '3.1.0', info: { title: 'Shared', version: '1' }, paths: {}, components: { schemas: { A: shared, B: shared } } }
+
+    await expect(parseFromConfig({ type: 'data', data })).resolves.toMatchObject({ components: { schemas: { A: shared, B: shared } } })
+  })
+
   it('rejects duplicate keys in inline YAML instead of keeping the last one', async () => {
     const data = 'openapi: 3.0.3\ninfo: { title: Pets API, version: 1.0.0 }\npaths:\n  /pets: {}\n  /pets: {}\n'
     const error = await parseFromConfig({ type: 'data', data }).catch((caught: unknown) => caught)

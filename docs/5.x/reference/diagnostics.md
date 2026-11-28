@@ -146,9 +146,9 @@ A bug in Kubb.
 
 ### KUBB_INVALID_DOCUMENT {#kubb-invalid-document}
 
-The `input` has a syntax error, no `openapi` or `swagger` version, or a version Kubb cannot upgrade to OpenAPI 3.1.
+The `input` has a syntax error, no `openapi` or `swagger` version, or a version Kubb cannot upgrade to OpenAPI 3.1. An `input` object that refers back to itself, as a spec dereferenced by another tool can, fails with this code too.
 
-**Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec.
+**Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec. Pass an `input` object before it is dereferenced, with its `$ref`s in place.
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
