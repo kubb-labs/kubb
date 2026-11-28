@@ -67,18 +67,33 @@ export class PairingCanceledError extends Error {
   }
 }
 
+/** Ends a message from Studio, which may leave the period out, with one. */
+function withPeriod(message: string): string {
+  return message.trim().replace(/(?<![.!?])$/, '.')
+}
+
 /** Thrown when the code expired unapproved. A fresh code can still succeed. */
-export class PairingExpiredError extends Error {
-  constructor(message = 'The pairing code expired, pair again') {
-    super(message)
+export class PairingExpiredError extends Diagnostics.Error {
+  constructor(message = 'The pairing code expired before anyone approved it.') {
+    super({
+      code: Diagnostics.code.studioRefused,
+      severity: 'error',
+      message: withPeriod(message),
+      help: 'Run the command again for a new code, and approve it in Kubb Studio within 5 minutes.',
+    })
     this.name = 'PairingExpiredError'
   }
 }
 
 /** Thrown when the pairing was denied in the browser, including by the organization's agent limit. */
-export class PairingDeniedError extends Error {
-  constructor(message = 'Pairing was denied in the browser') {
-    super(message)
+export class PairingDeniedError extends Diagnostics.Error {
+  constructor(message = 'Pairing was denied in the browser.') {
+    super({
+      code: Diagnostics.code.studioRefused,
+      severity: 'error',
+      message: withPeriod(message),
+      help: 'Pair again and approve the code in Kubb Studio. When the plan reached its agent limit, remove an agent first.',
+    })
     this.name = 'PairingDeniedError'
   }
 }
@@ -412,11 +427,10 @@ export class PairingCodeError extends Diagnostics.Error {
   readonly code: PairingCodeErrorCode
 
   constructor({ code, description }: { code: PairingCodeErrorCode; description?: string }) {
-    const trimmed = description?.trim()
     super({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
-      message: trimmed ? trimmed.replace(/(?<![.!?])$/, '.') : PAIRING_CODE_MESSAGES[code],
+      message: description?.trim() ? withPeriod(description) : PAIRING_CODE_MESSAGES[code],
       help: code === 'access_denied' ? 'Remove an MCP agent in Studio, or upgrade the plan.' : 'Ask the MCP client for a new code.',
     })
     this.name = 'PairingCodeError'

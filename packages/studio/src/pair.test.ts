@@ -68,8 +68,9 @@ describe('pollForPairingToken', () => {
     promise.catch(() => {})
     await vi.runAllTimersAsync()
 
-    await expect(promise).rejects.toThrow('agent limit reached')
+    await expect(promise).rejects.toThrow('agent limit reached.')
     await expect(promise).rejects.toBeInstanceOf(PairingDeniedError)
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', severity: 'error' } })
   })
 
   it.each(['expired_token', 'invalid_grant'])('throws PairingExpiredError on %s', async (error) => {
@@ -80,6 +81,8 @@ describe('pollForPairingToken', () => {
     await vi.runAllTimersAsync()
 
     await expect(promise).rejects.toBeInstanceOf(PairingExpiredError)
+    // A stable code, so the CLI does not report an expired code as an unknown Kubb bug.
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', severity: 'error' } })
   })
 
   it.each([
