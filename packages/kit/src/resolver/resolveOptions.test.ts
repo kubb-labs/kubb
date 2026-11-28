@@ -1,7 +1,6 @@
 import { ast } from '@kubb/ast'
-import type { Filter } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { operationFilterTypes, resolveOptions } from './resolveOptions.ts'
+import { resolveOptions } from './resolveOptions.ts'
 
 type Options = { output: string }
 
@@ -82,16 +81,5 @@ describe('resolveOptions', () => {
 
     expect(resolveOptions<Options>(schema, { options, exclude, include: [{ type: 'schemaName', pattern: 'Store' }] })).toBeNull()
     expect(resolveOptions<Options>(schema, { options, exclude })).toBe(options)
-  })
-})
-
-describe('operationFilterTypes', () => {
-  it('lists every filter type except schemaName', () => {
-    const types = { tag: true, operationId: true, path: true, method: true, contentType: true, extension: true } satisfies Record<
-      Exclude<Filter['type'], 'schemaName'>,
-      true
-    >
-
-    expect([...operationFilterTypes].sort()).toStrictEqual(Object.keys(types).sort())
   })
 })

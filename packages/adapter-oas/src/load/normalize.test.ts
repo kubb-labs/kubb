@@ -409,6 +409,47 @@ function mockFetch(input: string | URL | Request): Promise<Response> {
 }
 
 describe('bundleDocument', () => {
+  it.each([
+    { file: 'name.yaml', text: 'Rex\n', expected: 'Rex' },
+    { file: 'count.yaml', text: '3\n', expected: 3 },
+    { file: 'flag.yaml', text: 'true\n', expected: true },
+  ])('inlines the scalar of $file when a ref points at it', async ({ file, text, expected }) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-scalar-ref-'))
+    try {
+      await writeFile(path.join(dir, file), text)
+      await writeFile(
+        path.join(dir, 'openapi.yaml'),
+        `openapi: 3.1.0\ninfo: { title: T, version: '1' }\npaths: {}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      default: { $ref: './${file}' }\n`,
+      )
+      const doc = await bundleDocument(path.join(dir, 'openapi.yaml'))
+
+      expect((doc.components?.schemas?.Pet as SchemaObject).default).toStrictEqual(expected)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    { title: 'an empty file', text: '' },
+    { title: 'a bare scalar', text: 'hello\n' },
+  ])('reports $title set as input as not a document', async ({ text }) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-scalar-input-'))
+    try {
+      const file = path.join(dir, 'openapi.yaml')
+      await writeFile(file, text)
+      const error = await parseFromConfig({ type: 'path', path: file })
+        .then(assertDocument)
+        .catch((caught: unknown) => caught)
+
+      expect(Diagnostics.from(error)).toMatchObject({
+        code: Diagnostics.code.invalidDocument,
+        message: expect.stringContaining('not an OpenAPI or Swagger document'),
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('hoists ./ file refs into named components.schemas entries', async () => {
     const doc = await bundleDocument(path.resolve(__dirname, '../../mocks/phantom/main.yaml'))
 

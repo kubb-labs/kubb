@@ -25,38 +25,14 @@ export const DEFAULT_PARSER_OPTIONS = {
 export const SCHEMA_REF_PREFIX = '#/components/schemas/' as const
 
 /**
- * JSON Schema keywords whose value maps names the user chose to subschemas.
- */
-export const schemaMapKeywords = ['properties', 'patternProperties', 'dependentSchemas'] as const
-
-/**
- * JSON Schema keywords that hold subschemas: one schema, an array of schemas, or a {@link schemaMapKeywords} map.
- * Examples, defaults and other instance data are not among them.
- */
-export const schemaChildKeywords = [
-  ...schemaMapKeywords,
-  'additionalProperties',
-  'allOf',
-  'anyOf',
-  'contains',
-  'contentSchema',
-  'else',
-  'if',
-  'items',
-  'not',
-  'oneOf',
-  'prefixItems',
-  'propertyNames',
-  'then',
-] as const
-
-/**
- * Keys whose value maps names the user chose to entries: the {@link schemaMapKeywords}, schema definitions,
+ * Keys whose value maps names the user chose to entries: `properties`-like schema maps, schema definitions,
  * and the OpenAPI component and path-level maps. An entry name here is never a keyword, so `x-rate-limit`
  * under `headers` is a real header, not a vendor extension, and a property named `default` holds a schema.
  */
 export const namedEntryKeys: ReadonlySet<string> = new Set([
-  ...schemaMapKeywords,
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
   '$defs',
   'definitions',
   'schemas',

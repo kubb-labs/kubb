@@ -1,8 +1,8 @@
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import { ast } from '@kubb/ast'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
-import type { Adapter } from './createAdapter.ts'
+import { createMockedAdapter } from './mocks.ts'
 import type { Config } from './types.ts'
 
 function createConfig(input: Config['input'], root = '/project'): Config {
@@ -66,22 +66,22 @@ describe('parseAdapterSource', () => {
   it('reads the document and sources from parseWithMeta, not from the last-parse getters', async () => {
     const input = ast.factory.createInput()
     const adapter = {
-      document: 'stale',
+      ...createMockedAdapter({ parse: async () => input }),
       sources: ['/stale.yaml'],
-      parse: async () => input,
       parseWithMeta: async () => ({ input, document: 'own', sources: ['/own.yaml'] }),
-    } as unknown as Adapter
+    }
 
     await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ input, document: 'own', sources: ['/own.yaml'] })
   })
 
   it('falls back to the getters right after parse for an adapter without parseWithMeta', async () => {
     const input = ast.factory.createInput()
-    const adapter = { document: null, sources: [] as Array<string>, parse: async () => input } as unknown as Adapter & { sources: Array<string> }
-    adapter.parse = async () => {
-      adapter.sources = ['/spec.yaml']
+    const sources: Array<string> = []
+    const parse = async () => {
+      sources.push('/spec.yaml')
       return input
     }
+    const adapter = { ...createMockedAdapter({ parse }), sources }
 
     await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ input, document: null, sources: ['/spec.yaml'] })
   })

@@ -13,7 +13,7 @@ import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, parseYaml, resolveSource, urlRegExp } from './source.ts'
+import { assertInputExists, parseYaml, resolveSource, urlRegExp, type YamlValue } from './source.ts'
 
 // The scan of each document returned unbundled, so a later step can skip a walk it answers.
 const scans = new WeakMap<object, DocumentScan>()
@@ -125,7 +125,7 @@ export async function bundleDocument(
     fetch,
   }: { document?: Document; sources?: Array<string>; fileRefs?: Array<string>; signal?: AbortSignal; fetch?: typeof globalThis.fetch } = {},
 ): Promise<Document> {
-  const cache = memo.create<string, Promise<object | string>>()
+  const cache = memo.create<string, Promise<YamlValue>>()
   // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
   // `https:/`, so key on the canonical href to fetch each source once and to match the input.
   const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : sourcePath)
@@ -146,7 +146,7 @@ export async function bundleDocument(
   }
 
   let entry = pathOrUrl
-  let entryDocument: object | string | undefined = document
+  let entryDocument: YamlValue | undefined = document
   const resolver = async (sourcePath: string) => {
     if (entryDocument !== undefined && toKey(sourcePath) === toKey(entry)) {
       return entryDocument
@@ -179,7 +179,11 @@ export async function bundleDocument(
   entry = getBaseUri(pathOrUrl, root)
   entryDocument = root
 
-  return (await bundle(entry, resolver, {
+  // api-ref-bundler types a source as a non-null value. An empty source rejects, which it reports as an unresolved `$ref`, as it does for `null`.
+  const bundleResolver = async (sourcePath: string): Promise<NonNullable<YamlValue>> =>
+    (await resolver(sourcePath)) ?? Promise.reject(new Error(`Empty ${sourcePath}`))
+
+  return (await bundle(entry, bundleResolver, {
     hooks: {
       onError: (message, { path, state, value }) => {
         // api-ref-bundler also swallows a canceled request, so stop here instead of reporting it as a missing ref.

@@ -1,4 +1,5 @@
 import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
+import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
@@ -60,7 +61,7 @@ export function getResolver<TName extends PluginName | ProvideName>(pluginName: 
 
   // A setup can run before the plugin or provider it reads, so only the hooks after setup check the name.
   const ctx = tryUseKubb<KubbContext>()
-  if (ctx && !('setOptions' in ctx)) ctx.requirePlugin(pluginName as PluginName)
+  if (ctx && !isSetupContext(ctx)) ctx.requirePlugin(pluginName as PluginName)
   const resolver = new Resolver({ pluginName, shared: memo.get('kubb:sharedSchemas') })
   defaultResolvers.add(resolver)
   memo.set(key, resolver)
@@ -70,8 +71,7 @@ export function getResolver<TName extends PluginName | ProvideName>(pluginName: 
 // Returns the setup context of a plugin defined with kit's `defineExtension`, the only kind that runs kit's visitor.
 function kitContext(caller: string): KubbPluginSetupContext {
   const ctx = useKubb<KubbContext>()
-  // A setup context is the only one with `setOptions`.
-  if (!('setOptions' in ctx)) {
+  if (!isSetupContext(ctx)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.noContext,
       severity: 'error',

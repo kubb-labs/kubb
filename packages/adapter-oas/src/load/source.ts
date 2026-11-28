@@ -99,7 +99,7 @@ async function readSource(sourcePath: string, options: ReadSourceOptions): Promi
  * Reads and parses one source file or URL referenced during bundling: YAML/JSON is parsed into an
  * object, Markdown is returned as-is (bundled inline rather than dereferenced).
  */
-export async function resolveSource(sourcePath: string, { remember, ...options }: { remember?: boolean } & ReadSourceOptions = {}): Promise<object | string> {
+export async function resolveSource(sourcePath: string, { remember, ...options }: { remember?: boolean } & ReadSourceOptions = {}): Promise<YamlValue> {
   const data = await readSource(sourcePath, options)
 
   if (sourcePath.toLowerCase().endsWith('.md')) {
@@ -118,6 +118,15 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
 }
 
 /**
+ * What a YAML or JSON source parses to: a mapping or list, a scalar, or `null` for an empty source.
+ */
+export type YamlValue = object | string | number | boolean | null
+
+function isYamlValue(value: unknown): value is YamlValue {
+  return value === null || ['object', 'string', 'number', 'boolean'].includes(typeof value)
+}
+
+/**
  * Parses a YAML (or JSON) spec. A syntax error throws `KUBB_INVALID_DOCUMENT` naming `origin`,
  * with the parser message, which keeps the line and column.
  *
@@ -128,15 +137,16 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
  *
  * `js-yaml` rejects duplicate keys instead of keeping the last one. Its core schema keeps
  * timestamps as strings and `<<` as a plain key, as YAML 1.2 does. A source with several YAML
- * documents throws, and an empty one returns `null`.
+ * documents throws, an empty one returns `null`, and a lone scalar returns that scalar.
  */
 export function parseYaml(
   data: string,
   { origin, help, json = true, remember = false }: { origin: string; help: string; json?: boolean; remember?: boolean },
-): object {
+): YamlValue {
   if (json && /^\s*[[{]/.test(data)) {
     try {
-      return JSON.parse(data) as object
+      const parsed: unknown = JSON.parse(data)
+      if (isYamlValue(parsed)) return parsed
     } catch {
       // Not JSON, so YAML parses it below.
     }
@@ -166,7 +176,8 @@ export function parseYaml(
     })
   }
   // An empty source has no document. `null` lets `assertDocument` report that it is not a spec.
-  return (documents[0] ?? null) as object
+  const [document = null] = documents
+  return isYamlValue(document) ? document : null
 }
 
 /**

@@ -1,6 +1,6 @@
 import { escapePointerToken, memo } from '@internals/utils'
 import { pascalCase } from '@kubb/core'
-import { SCHEMA_REF_PREFIX, schemaChildKeywords, schemaMapKeywords } from '../constants.ts'
+import { SCHEMA_REF_PREFIX } from '../constants.ts'
 import { isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
 import type { ContentType, Document, SchemaObject } from '../types.ts'
@@ -94,6 +94,24 @@ function* collectRefs(schema: unknown, renames: Map<string, string>): Generator<
   }
 }
 
+const schemaChildKeywords = [
+  'additionalProperties',
+  'allOf',
+  'anyOf',
+  'contains',
+  'contentSchema',
+  'else',
+  'if',
+  'items',
+  'not',
+  'oneOf',
+  'patternProperties',
+  'prefixItems',
+  'properties',
+  'propertyNames',
+  'then',
+] as const
+
 /** Collects definitions only from schema locations, never from examples/defaults or arbitrary data. */
 function* collectNestedDefinitions(
   schema: unknown,
@@ -116,15 +134,13 @@ function* collectNestedDefinitions(
   }
 
   for (const keyword of schemaChildKeywords) {
-    // Kubb has never read `$defs` under `dependentSchemas` as components, so the shared keyword list does not change that.
-    if (keyword === 'dependentSchemas') continue
     const child = value[keyword]
     if (!child || typeof child !== 'object') continue
     if (Array.isArray(child)) {
       for (const [index, item] of child.entries()) yield* collectNestedDefinitions(item, `${pointer}/${keyword}/${index}`, name)
       continue
     }
-    if ((schemaMapKeywords as ReadonlyArray<string>).includes(keyword)) {
+    if (keyword === 'properties' || keyword === 'patternProperties') {
       for (const [key, item] of Object.entries(child)) yield* collectNestedDefinitions(item, `${pointer}/${keyword}/${escapePointerToken(key)}`, name)
       continue
     }
@@ -172,6 +188,38 @@ function sortSchemas(schemas: Record<string, SchemaObject>, renames: Map<string,
   const result: Record<string, SchemaObject> = {}
   for (const name of sorted) result[name] = schemas[name]!
   return result
+}
+
+/**
+ * Hands out collision-free schema names. Names are compared in PascalCase, the form the generated identifiers use.
+ */
+class SchemaNames {
+  readonly #taken: Set<string>
+
+  constructor(reserved: Iterable<string>) {
+    this.#taken = new Set(reserved)
+  }
+
+  /**
+   * Reserves and returns the first free name: `base`, then `base2`, `base3`, … A `from` number skips the plain `base`.
+   */
+  claim(base: string, from?: number): string {
+    let n = from ?? 1
+    let name = from ? `${base}${n}` : base
+    while (this.#taken.has(pascalCase(name))) {
+      n = Math.max(n + 1, 2)
+      name = `${base}${n}`
+    }
+    this.#taken.add(pascalCase(name))
+    return name
+  }
+}
+
+/**
+ * Creates a {@link SchemaNames} with `reserved` already taken, such as every original component name in PascalCase.
+ */
+function createSchemaNames(reserved: Iterable<string>): SchemaNames {
+  return new SchemaNames(reserved)
 }
 
 const semanticSuffixes: Record<SchemaSourceMode, string> = {
@@ -265,22 +313,7 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
   const renames = new Map<string, string>()
   const pointers = new Map<string, string>()
   // Every original name is reserved up front, so a suffixed name never takes one that a later group keeps.
-  const taken = new Set(normalizedNames.keys())
-
-  /**
-   * Reserves and returns the first free name: `base`, then `base2`, `base3`, … A `from` number skips the plain `base`.
-   * Names are compared in PascalCase, the form the generated identifiers use.
-   */
-  function claim(base: string, from?: number): string {
-    let n = from ?? 1
-    let name = from ? `${base}${n}` : base
-    while (taken.has(pascalCase(name))) {
-      n = Math.max(n + 1, 2)
-      name = `${base}${n}`
-    }
-    taken.add(pascalCase(name))
-    return name
-  }
+  const names = createSchemaNames(normalizedNames.keys())
 
   for (const [, items] of normalizedNames) {
     const isSingle = items.length === 1
@@ -289,12 +322,10 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
     items.forEach((item, index) => {
       // Unique names keep theirs. A collision across sources gets a semantic suffix, within one source a numeric one.
       // A suffixed name that is already taken counts up until it is free.
-      const uniqueName =
-        isSingle || (!hasMultipleSources && !index)
-          ? item.originalName
-          : hasMultipleSources
-            ? claim(item.originalName + semanticSuffixes[item.source])
-            : claim(item.originalName, index + 1)
+      let uniqueName = item.originalName
+      if (!isSingle && (hasMultipleSources || index)) {
+        uniqueName = hasMultipleSources ? names.claim(item.originalName + semanticSuffixes[item.source]) : names.claim(item.originalName, index + 1)
+      }
       schemas[uniqueName] = item.schema
       pointers.set(uniqueName, item.pointer ?? item.ref)
       if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)

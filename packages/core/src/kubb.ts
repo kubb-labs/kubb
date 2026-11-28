@@ -469,17 +469,17 @@ export class Kubb {
   async #hashInputs({
     configText,
     since,
-    sources: parsed,
+    sources,
   }: {
     configText: string | null
     since: number
     sources: Array<string> | undefined
   }): Promise<LockfileInputs | null> {
     const { config } = this
-    const sources = readSources({ ...config, sources: parsed })
-    if (!this.#lockfile || !configText || !sources) return null
+    const recorded = readSources({ ...config, sources })
+    if (!this.#lockfile || !configText || !recorded) return null
 
-    return hashInputs({ root: config.root, configText, sources, since })
+    return hashInputs({ root: config.root, configText, sources: recorded, since })
   }
 
   // Drops the formatter and linter when the inputs and every file are unchanged.
