@@ -270,15 +270,34 @@ export async function startWorkerServer(options: WorkerServerOptions): Promise<W
 
 export type WorkerLaunch = { options: StudioOptions; prepared: PreparedConnection }
 
+export type StartWorkerOverrides = {
+  /**
+   * The script the worker runs. Defaults to the CLI's `dist/studioWorker.js`. Tests pass a fake.
+   */
+  entry?: string
+  /**
+   * How long the worker has to answer the handshake, in milliseconds. Default: 20 seconds.
+   */
+  timeoutMs?: number
+}
+
+/**
+ * Spawns the detached background worker, hands it the prepared connection over IPC, and waits for
+ * its `{ started: true }` answer. A worker that exits, answers anything else, or misses the timeout
+ * is killed, and the call rejects.
+ */
 // The caller passes `prepare`, so this file does not import `run.ts`, which loads it lazily.
-export async function startWorker(options: StudioOptions, prepare: () => Promise<PreparedConnection>): Promise<void> {
+export async function startWorker(
+  options: StudioOptions,
+  prepare: () => Promise<PreparedConnection>,
+  { entry = path.join(path.dirname(createRequire(import.meta.url).resolve('@kubb/cli/package.json')), 'dist', 'studioWorker.js'), timeoutMs = 20_000 }: StartWorkerOverrides = {},
+): Promise<void> {
   const current = await getWorkerStatus()
   if (current.running) {
     console.log(`Already running (${current.state}, PID ${current.pid}).`)
     return
   }
   const prepared = await prepare()
-  const entry = path.join(path.dirname(createRequire(import.meta.url).resolve('@kubb/cli/package.json')), 'dist', 'studioWorker.js')
   const child = x(process.execPath, [...process.execArgv, entry], {
     nodeOptions: { cwd: process.cwd(), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] },
   }).process
@@ -291,7 +310,7 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
     })
   try {
     const started = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => done(new Error('Background worker startup timed out')), 20_000)
+      const timer = setTimeout(() => done(new Error('Background worker startup timed out')), timeoutMs)
       const done = (error?: Error) => {
         clearTimeout(timer)
         child.removeListener('error', failed)
