@@ -85,6 +85,18 @@ describe('runOutputPasses', () => {
     expect(seen.successes[1]).toContain('types')
   })
 
+  it('still emits kubb:hooks:end when the run is aborted between commands', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const seen = record(hooks)
+    const controller = new AbortController()
+    hooks.hook('kubb:success', () => controller.abort())
+    const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`, `"${node}" -e "process.exit(0)"`] })
+
+    await expect(runOutputPasses({ config, outputPath: '/nowhere', hooks, signal: controller.signal })).rejects.toThrow()
+
+    expect(seen.names).toStrictEqual(['kubb:hooks:start', 'kubb:hooks:end'])
+  })
+
   it('reports a failing postGenerate command as a coded diagnostic and keeps going', async () => {
     const hooks = new Hookable<KubbHooks>()
     const seen = record(hooks)

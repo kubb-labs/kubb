@@ -413,8 +413,12 @@ export class Kubb {
     let output: Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>
     try {
       await hooks.callHook('kubb:setup:start')
-      await this.setup({ lockfile: options.lockfile })
-      await hooks.callHook('kubb:setup:end')
+      try {
+        await this.setup({ lockfile: options.lockfile })
+      } finally {
+        // Fires on a failed setup too, so a listener that opened a phase on start can close it.
+        await hooks.callHook('kubb:setup:end')
+      }
 
       output = await this.safeBuild()
     } catch (caughtError) {

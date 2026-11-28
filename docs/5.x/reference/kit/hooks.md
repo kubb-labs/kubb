@@ -60,7 +60,7 @@ A full generation run fires the hooks in this order.
 | `kubb:lifecycle:start`    | `{ version }`                                                     | When `kubb generate` starts, before the first config. CLI only.                          |
 | `kubb:generation:start`   | `{ config }`                                                      | When a run begins, before setup.                                                         |
 | `kubb:setup:start`        | none                                                              | Before the driver and storage are set up.                                                |
-| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline.                                                  |
+| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline. Also fires when setup fails.                   |
 | `kubb:generation:end`     | `{ config, storage, status, diagnostics, filesCreated, hrStart }` | When the run finishes, after the output passes.                                          |
 | `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status }`                  | Right after `kubb:generation:end`, with the run's totals. `duration` is in milliseconds. |
 | `kubb:lifecycle:end`      | none                                                              | After the last config. CLI only.                                                         |
@@ -101,7 +101,7 @@ These hooks fire after a build without errors, only from `.generate()` with `fsS
 | `kubb:hook:start`   | `{ id, command, name, args }`                 | Before one `postGenerate` command runs.                                                         |
 | `kubb:hook:line`    | `{ id, line }`                                | For each output line of a `postGenerate` command.                                               |
 | `kubb:hook:end`     | `{ id, command, name, args, success, error }` | After one `postGenerate` command finishes. A failed command also carries `stdout` and `stderr`. |
-| `kubb:hooks:end`    | none                                          | After every `postGenerate` command.                                                             |
+| `kubb:hooks:end`    | none                                          | After every `postGenerate` command. Also fires when the run is aborted between them.            |
 
 ## Messaging
 

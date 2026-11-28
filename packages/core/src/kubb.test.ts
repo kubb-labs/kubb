@@ -396,6 +396,18 @@ describe('createKubb', () => {
     expect(await storage.readKeys()).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
   })
 
+  it('emits kubb:setup:end after kubb:setup:start when setup fails', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const phases: Array<string> = []
+    hooks.hook('kubb:setup:start', () => void phases.push('start'))
+    hooks.hook('kubb:setup:end', () => void phases.push('end'))
+
+    const result = await createKubb(makeConfig({ ...config, input: undefined as unknown as string }), { hooks }).generate()
+
+    expect(result.success).toBe(false)
+    expect(phases).toStrictEqual(['start', 'end'])
+  })
+
   it('leaves no plugin listener behind when setup fails on an invalid input', async () => {
     const hooks = new Hookable<KubbHooks>()
     const onBuildEnd = vi.fn()
