@@ -14,6 +14,8 @@ navigation:
 
 Kubb v6 removes every API on this page. Each one still works in v5. Move to the replacement before you upgrade.
 
+In the `@kubb/core` source, each API in its table, and the legacy `InlineLanguage` path in `driver.ts`, is marked `Removed in Kubb v6.`, so a search for that text lists everything to delete.
+
 ## @kubb/core {#kubb-core}
 
 | Deprecated                                                                                                                                                | Use instead                                                                                        |
@@ -27,6 +29,9 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 | `driver.getResolver(pluginName)`                                                                                                                          | `ctx.getResolver(pluginName)` in a template, or `getResolver(pluginName)` from `kubb/kit`          |
 | `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver` from `@kubb/core` | The same names from `kubb/kit`                                                                     |
 | `adapter.document` and `adapter.sources`, which follow the last `parse()`                                                                                 | `document` and `sources` on the result of `adapter.parseWithMeta()`, which belong to that one call |
+| `KubbDriver`                                                                                                                                              | `Driver`                                                                                           |
+| `CreateKubbOptions` type, also re-exported from `kubb`                                                                                                    | `KubbOptions`                                                                                      |
+| `Exclude` and `Include` types                                                                                                                             | `Filter`                                                                                           |
 
 ## @kubb/kit {#kubb-kit}
 

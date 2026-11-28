@@ -139,7 +139,7 @@ export type KubbOptions = {
 }
 
 /**
- * @deprecated Use `KubbOptions` instead.
+ * @deprecated Use `KubbOptions` instead. Removed in Kubb v6.
  */
 export type CreateKubbOptions = KubbOptions
 

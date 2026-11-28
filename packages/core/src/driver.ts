@@ -564,7 +564,7 @@ export class Driver {
       if (typeof parser.inline === 'function') add(parser.inline(all))
     }
     // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
-    // virtual files it reads.
+    // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
     const legacy = all.filter((file) => virtual.has(file.path) || typeof parsers.get(file.extname)?.inline !== 'function')
     add(ast.file.inline(legacy, { language: (file) => languageOf(parsers.get(file.extname)) }))
 
@@ -835,11 +835,11 @@ export class Driver {
 }
 
 /**
- * @deprecated Use `Driver` instead.
+ * @deprecated Use `Driver` instead. Removed in Kubb v6.
  */
 export const KubbDriver = Driver
 /**
- * @deprecated Use `Driver` instead.
+ * @deprecated Use `Driver` instead. Removed in Kubb v6.
  */
 export type KubbDriver = Driver
 
@@ -858,7 +858,7 @@ export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: st
   })
 }
 
-// The deprecated `InlineLanguage` members of a parser's `inline`, which an `inline` hook may also carry.
+// The deprecated `InlineLanguage` members of a parser's `inline`, which an `inline` hook may also carry. Removed in Kubb v6.
 function languageOf(parser: Parser | undefined): InlineLanguage | undefined {
   const inline = parser?.inline
   if (!inline || !('replaceIdentifiers' in inline)) return undefined

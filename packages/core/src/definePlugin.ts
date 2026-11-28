@@ -269,12 +269,12 @@ export type ByExtension = {
 export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
 
 /**
- * @deprecated Use `Filter` instead.
+ * @deprecated Use `Filter` instead. Removed in Kubb v6.
  */
 export type Exclude = Filter
 
 /**
- * @deprecated Use `Filter` instead.
+ * @deprecated Use `Filter` instead. Removed in Kubb v6.
  */
 export type Include = Filter
 
