@@ -172,8 +172,6 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     }
   }
 
-  // The reporters above print `kubb:info` only above `info`, so notices such as a tsdown fetched through npx go to the CI log here.
-  if (logLevel <= logLevelMap.info) hooks.hook('kubb:info', ({ message }) => step(`ℹ ${message}`))
   hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
     if (status !== 'failed' && hrStart) step(`✓ Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
   })

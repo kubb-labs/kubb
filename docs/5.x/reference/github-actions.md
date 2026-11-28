@@ -59,7 +59,9 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Kubb version
 
-The action runs `node_modules/.bin/kubb` from `working-directory`, so the snapshot uses the Kubb version your config and plugins are built against. That install must be Kubb 5.6.2 or later. Without one, the action runs `npx` with `@kubb/cli@^5.16.0`, `@kubb/studio@^5.16.0`, and `tsdown@^0.23.1`.
+The action runs `node_modules/.bin/kubb` from `working-directory`, so the snapshot uses the Kubb version your config and plugins are built against. That install must be Kubb 5.6.2 or later. Without one, the action runs `npx` with `@kubb/cli@^5.28.6` and `@kubb/studio@^5.28.6`.
+
+When the repository has no `tsdown` of its own, the action installs tsdown from its own lockfile into the runner's tool cache, without install scripts, and puts it on `PATH` for the snapshot. A self-hosted runner reuses it from the cache.
 
 ## Pull request comment
 

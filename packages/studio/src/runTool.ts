@@ -12,20 +12,18 @@ export type RunToolOptions = {
   args: Array<string>
   cwd: string
   signal?: AbortSignal
-  /** Merged over `process.env`. An `undefined` value leaves that variable out. */
-  env?: Record<string, string | undefined>
 }
 
 /**
  * Runs a command without a shell, stdin, or color for up to five minutes, and keeps the last lines of its output, without stack frames.
  */
-export async function runTool({ label, command, args, cwd, signal, env }: RunToolOptions): Promise<{ failed: boolean; output: string }> {
+export async function runTool({ label, command, args, cwd, signal }: RunToolOptions): Promise<{ failed: boolean; output: string }> {
   try {
     const { stdout, stderr, exitCode } = await x(command, args, {
       signal,
       timeout: TOOL_TIMEOUT_MS,
       throwOnError: false,
-      nodeOptions: { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env, NO_COLOR: '1', FORCE_COLOR: '0' } },
+      nodeOptions: { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } },
     })
     const lines = `${stdout}\n${stderr}`.split('\n').filter((line) => line.trim() && !/^\s+at /.test(line))
     return { failed: exitCode !== 0, output: lines.slice(-OUTPUT_LINES).join('\n') || `${label} exited with ${exitCode ?? 'a signal'}` }

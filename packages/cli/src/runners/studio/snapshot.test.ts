@@ -162,17 +162,6 @@ describe('snapshot', () => {
     expect(output).toContain('  Use     npm i http://localhost:3000/packages/brave-otter/%40acme%2Fapi.tgz')
   })
 
-  it('prints info notices from the run, such as tsdown fetched through npx', async () => {
-    vi.mocked(createSnapshot).mockImplementation(async ({ hooks }) => {
-      await hooks?.callHook('kubb:info', { message: 'tsdown is not installed in the project, so the snapshot builds with tsdown 0.23.7 from npm' })
-      return published
-    })
-
-    await snapshot(baseOptions())
-
-    expect(vi.mocked(console.log)).toHaveBeenCalledWith('ℹ tsdown is not installed in the project, so the snapshot builds with tsdown 0.23.7 from npm')
-  })
-
   it('reports a failed publish and passes its error on', async () => {
     vi.mocked(createSnapshot).mockRejectedValue(new Error('Kubb Studio refused the snapshot (status 402): Snapshot limit reached.'))
 

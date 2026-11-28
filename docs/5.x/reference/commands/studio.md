@@ -158,8 +158,8 @@ See [Studio permissions](#studio-permissions) for what each one changes.
 
 `snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
 
-> [!NOTE]
-> `snapshot` builds the package's `dist` files with tsdown. Without `tsdown` in the project, it runs a pinned tsdown through `npx`, which reads the registry from the project's `.npmrc`.
+> [!IMPORTANT]
+> `snapshot` builds the package's `dist` files with tsdown: the project's own, or the one on `PATH`. Install it with `npm i -D tsdown`, or globally in CI with `npm i -g tsdown`. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it for you.
 
 ## Snapshot output
 
