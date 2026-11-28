@@ -55,7 +55,14 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
  * Kubb cannot read inside one cannot change the output.
  */
 function isExtensionPath(path: ReadonlyArray<string | number>): boolean {
-  return path.some((token, index) => String(token).startsWith('x-') && !namedEntryKeys.has(String(path[index - 1])))
+  // An entry name in a named map is never a keyword itself, so a property named `dependentSchemas` holds keywords again.
+  let inNamedMap = false
+  for (const token of path) {
+    const key = String(token)
+    if (key.startsWith('x-') && !inNamedMap) return true
+    inNamedMap = !inNamedMap && namedEntryKeys.has(key)
+  }
+  return false
 }
 
 /**

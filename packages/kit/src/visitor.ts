@@ -293,6 +293,9 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     },
     async 'kubb:plugin:visit:operation'(node, ctx) {
       const state = getState(ctx)
+      const pruned = state?.resolvedOperations.get(node)
+      // A macro that failed while pruning schemas is reported here, even when no operation template runs.
+      if (pruned instanceof Error) throw pruned
       if (!state || (!state.templates.Operation.length && !state.templates.Operations.length)) return
       const resolved = resolveOperation({ ctx, state, node })
       if (!resolved) return

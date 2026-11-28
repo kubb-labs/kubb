@@ -217,6 +217,26 @@ describe('parseOperation keysToOmit', () => {
     expect(operation?.responses[0]?.content?.[0]?.keysToOmit).toStrictEqual(['password'])
   })
 
+  it('reads properties declared next to a schema $ref, with the target and its allOf members', () => {
+    const document = documentWith(
+      {
+        '/pets': {
+          post: {
+            requestBody: json({ $ref: '#/components/schemas/Pet', properties: { draft: { type: 'string', readOnly: true } } }),
+            responses: {
+              '200': { description: 'OK', ...json({ $ref: '#/components/schemas/Pet', properties: { token: { type: 'string', writeOnly: true } } }) },
+            },
+          },
+        },
+      },
+      components,
+    )
+    const [operation] = parseOperations(document)
+
+    expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['id', 'createdAt', 'tag', 'draft'])
+    expect(operation?.responses[0]?.content?.[0]?.keysToOmit).toStrictEqual(['password', 'token'])
+  })
+
   it('reads a flag set next to a property $ref', () => {
     const document = documentWith(
       { '/pets': { post: { requestBody: json({ type: 'object', properties: { owner: { $ref: '#/components/schemas/Base', readOnly: true } } }), responses } } },

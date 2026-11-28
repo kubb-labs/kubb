@@ -25,7 +25,8 @@ export function collectSiblingProperties(
   refs: Refs,
   outerProperties?: Record<string, unknown>,
 ): Record<string, unknown> {
-  const properties: Record<string, unknown> = { ...outerProperties }
+  // No prototype, so an own `__proto__` property is copied as a key, not as the prototype.
+  const properties: Record<string, unknown> = Object.assign(Object.create(null), outerProperties)
   const visited = new Set<string>()
 
   /** Adds the properties of one member, following its `$ref` and its own `allOf`. */

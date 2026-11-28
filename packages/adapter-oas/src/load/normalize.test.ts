@@ -602,6 +602,28 @@ describe('bundleDocument', () => {
     expect(reported).toMatchObject([{ code: Diagnostics.code.refNotFound, severity: 'warning', location: { pointer: '#/components/x-policies' } }])
   })
 
+  it('warns for an unreadable ref in an x- extension of a property named like a named map', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-bundle-'))
+    const reported: Array<Diagnostic> = []
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'Pets API', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { properties: { dependentSchemas: { type: 'object', 'x-meta': { $ref: './missing.yaml' } } } } } },
+    } as unknown as Document
+
+    try {
+      await Diagnostics.scope(
+        (diagnostic) => reported.push(diagnostic),
+        () => bundleDocument(path.join(dir, 'main.yaml'), { document }),
+      )
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+
+    expect(reported).toMatchObject([{ code: Diagnostics.code.refNotFound, severity: 'warning' }])
+  })
+
   it.each(['properties', 'headers', 'schemas', 'securitySchemes', 'securityDefinitions', 'definitions', '$defs'])(
     'still fails for an unreadable external ref on an x- name under %s',
     async (mapKey) => {

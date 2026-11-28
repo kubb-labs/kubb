@@ -63,6 +63,7 @@ describe('parse', () => {
     const examples = [
       { kind: 'Schema', type: 'ref', schema: 0 },
       { kind: 'Schema', type: 'ref', schema: { id: 1 } },
+      { kind: 'Schema', type: 'ref', schema: [1, 2] },
     ]
     const input = createInput({ schemas: [createSchema({ type: 'object', name: 'Pet', examples })], operations: [] })
 
@@ -93,6 +94,7 @@ describe('parse', () => {
       '{"version":1,"input":{"kind":"Input","schemas":[],"operations":[]},"targets":[{"kind":"Schema"},3]}',
       'target 1 is not an object',
     ],
+    ['a null target', '{"version":1,"input":{"kind":"Input","schemas":[],"operations":[]},"targets":[null]}', 'target 0 is not an object'],
   ])('throws on %s', (_label, text, message) => {
     expect(() => parse(text)).toThrow(`Cannot read this AST JSON: ${message}`)
   })

@@ -2,7 +2,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { CONFIG_EXTENSIONS } from '@internals/shared'
-import { isRealPathInside } from '@internals/utils'
+import { createPublicFetch, isRealPathInside } from '@internals/utils'
+import { adapterOas } from '@kubb/adapter-oas'
 import { type Diagnostic, Diagnostics, getInputKind } from '@kubb/core'
 
 /**
@@ -44,6 +45,15 @@ export async function checkInputPath({ input, root, base }: { input: string; roo
     return 'Invalid inputPath: must be an http(s) URL or within the current working directory'
   }
   return undefined
+}
+
+/**
+ * Reads a spec the AI client supplies, so its `$ref`s may only read files inside `base` and fetch public hosts.
+ * Throws when it cannot be read within those limits, and with `throwOnError` also when it is invalid.
+ */
+export function readClientSpec({ input, base, throwOnError = false }: { input: string; base: string; throwOnError?: boolean }): Promise<void> {
+  const source = /^https?:\/+/i.test(input) ? input : path.resolve(base, input)
+  return adapterOas().validate(source, { throwOnError, fileRefs: [base], fetch: createPublicFetch() })
 }
 
 /**

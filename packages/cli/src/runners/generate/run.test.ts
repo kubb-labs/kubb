@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -700,6 +701,34 @@ describe('check', () => {
     ])
   })
 
+  it('stops reading keys before it stops the watcher, so a late key cannot queue a build', async () => {
+    const target = project()
+    const spec = join(target.root, 'openapi.json')
+    writeFileSync(spec, JSON.stringify(target.config.input))
+    const watched = { ...target.config, input: spec } as Config
+    const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode: vi.fn(), resume: vi.fn(), pause: vi.fn(), setEncoding: vi.fn() })
+    let listenersAtStop: number | undefined
+    using _stdin = vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin)
+    using _watcher = vi.spyOn(utils, 'startWatcher').mockResolvedValue(async () => {
+      listenersAtStop = stdin.listenerCount('data')
+    })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
+    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    const running = run({ logLevel: 'info', watch: true, lockfile: true })
+
+    await vi.waitFor(() => expect(stdin.listenerCount('data')).toBe(1), { timeout: 10_000 })
+    await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
+    stdin.emit('data', 'q')
+    await running
+
+    expect(listenersAtStop).toBe(0)
+    expect(process.exitCode).toBeUndefined()
+  })
+
   it('keeps watching until SIGTERM, then drains the json reporter once and exits 143', async () => {
     const target = project()
     const spec = join(target.root, 'openapi.json')
@@ -774,6 +803,17 @@ describe('check', () => {
     expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject([
       { check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } },
     ])
+  })
+
+  it('exits 2 with KUBB_INVALID_CONFIG for an unknown output.format tool', async () => {
+    const { config } = project()
+    // A JavaScript config can name a tool the types reject.
+    const typo = { ...config, output: { ...config.output, format: 'prettierr' } } as unknown as Config
+
+    const lines = await bootstrap({ configs: [typo], check: true })
+
+    expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG') && line.includes('"prettierr"'))).toBe(true)
+    expect(lines.at(-1)).toBe('exit 2')
   })
 
   it('exits 2 and writes nothing for a storage other than fs', async () => {

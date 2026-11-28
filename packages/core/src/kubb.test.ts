@@ -428,6 +428,19 @@ describe('createKubb', () => {
     expect(phases).toStrictEqual(['start', 'end'])
   })
 
+  it('keeps the setup diagnostic when a kubb:setup:end listener throws after a failed setup', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    hooks.hook('kubb:setup:end', () => {
+      throw new Error('spinner crashed')
+    })
+
+    const result = await createKubb(makeConfig({ ...config, input: undefined as unknown as string }), { hooks }).generate()
+
+    const problems = result.diagnostics.filter(Diagnostics.isProblem)
+    expect(problems.map((problem) => problem.code)).toContain(Diagnostics.code.inputRequired)
+    expect(problems.map((problem) => problem.message)).toContain('spinner crashed')
+  })
+
   it('leaves no plugin listener behind when setup fails on an invalid input', async () => {
     const hooks = new Hookable<KubbHooks>()
     const onBuildEnd = vi.fn()
@@ -1008,5 +1021,19 @@ describe('Kubb.generate', () => {
 
     expect(results.map((result) => result.success)).toStrictEqual([false, true])
     expect(results.map((result) => result.kubb.config.adapter)).toStrictEqual([broken.adapter, expect.anything()])
+  })
+  it('reports KUBB_INVALID_CONFIG for a shared config without output', async () => {
+    // A JavaScript config can leave out `output` without a type error.
+    const config = {
+      root: '/project',
+      input: './spec.json',
+      shared: { path: './gen/common' },
+      adapter: createMockedAdapter(),
+      storage: memoryStorage(),
+    } as unknown as UserConfig
+
+    const [result] = await Array.fromAsync(Kubb.generate([config]))
+
+    expect(result?.diagnostics).toMatchObject([{ code: 'KUBB_INVALID_CONFIG' }])
   })
 })
