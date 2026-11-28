@@ -558,6 +558,25 @@ describe('Kubb#generate', () => {
     expect(result.diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === 'KUBB_OUTPUT_PASSES_SKIPPED')).toStrictEqual([])
   })
 
+  it.each([
+    ['a missing output.path', { path: undefined }, '`output.path` is required'],
+    ['an unknown output.format tool', { path: './gen', format: 'prettierr' }, '`output.format` is "prettierr", which is not a known tool'],
+    ['an unknown output.lint tool', { path: './gen', lint: 'eslintt' }, '`output.lint` is "eslintt", which is not a known tool'],
+  ])('fails with a config diagnostic for %s', async (_name, output, message) => {
+    hooks = new Hookable<KubbHooks>()
+    const processOutput = vi.fn(async () => [])
+    // A JavaScript config can hold values the types reject.
+    const config = makeConfig({ root: tempRoot(), output: output as unknown as Config['output'] })
+
+    const result = await createKubb(config, { hooks }).generate({ processOutput })
+
+    expect(result.success).toBe(false)
+    expect(processOutput).not.toHaveBeenCalled()
+    expect(result.diagnostics).toMatchObject([
+      { code: 'KUBB_INVALID_CONFIG', severity: 'error', location: { kind: 'config' }, message: expect.stringContaining(message) },
+    ])
+  })
+
   it('does not warn about skipped output passes when the code is ignored', async () => {
     hooks = new Hookable<KubbHooks>()
     const config = makeConfig({

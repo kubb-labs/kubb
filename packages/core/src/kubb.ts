@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { getElapsedMs, isPathInside, toPosixPath } from '@internals/utils'
+import { formatters, getElapsedMs, isPathInside, linters, toPosixPath } from '@internals/utils'
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
@@ -27,6 +27,32 @@ function resolveConfig(userConfig: UserConfig): Config {
     storage: userConfig.storage ?? fsStorage(),
     reporters: userConfig.reporters ?? [],
     plugins: userConfig.plugins ?? [],
+  }
+}
+
+/**
+ * Checks the config fields a JavaScript config can get wrong without a type error and that would
+ * otherwise fail late or not at all: a missing `output.path` throws a raw `TypeError` from
+ * `path.resolve`, and an unknown `output.format` or `output.lint` tool is skipped without a word.
+ */
+function validateConfig(config: Config): void {
+  const fail = (message: string): never => {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidConfig,
+      severity: 'error',
+      message,
+      help: "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.",
+      location: { kind: 'config' },
+    })
+  }
+  if (typeof config.output?.path !== 'string' || config.output.path === '') fail('`output.path` is required: set it to the folder to generate into.')
+  const tools = [
+    ['output.format', config.output.format, Object.keys(formatters)],
+    ['output.lint', config.output.lint, Object.keys(linters)],
+  ] as const
+  for (const [option, value, known] of tools) {
+    if (value === undefined || value === false || value === 'auto' || known.includes(value)) continue
+    fail(`\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`)
   }
 }
 
@@ -282,6 +308,7 @@ export class Kubb {
     // A second setup replaces the driver, so the old one's plugin listeners must go first.
     this.dispose()
     const config = this.config
+    validateConfig(config)
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const dirsToClean: Array<[option: string, dir: string]> = []

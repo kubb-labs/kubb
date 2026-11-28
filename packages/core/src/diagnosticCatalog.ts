@@ -201,6 +201,12 @@ const diagnosticCatalog = {
       '`output.clean` is enabled and `output.path` resolves to the project root or a parent of it, so cleaning would delete `kubb.config` and every source file.',
     fix: 'Point `output.path` at a subdirectory such as `./src/gen` so clean only removes generated code, or disable `output.clean`.',
   },
+  invalidConfig: {
+    code: 'KUBB_INVALID_CONFIG',
+    title: 'Invalid config',
+    cause: 'The config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
+    fix: "Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
+  },
   invalidPluginOptions: {
     code: 'KUBB_INVALID_PLUGIN_OPTIONS',
     title: 'Invalid plugin options',

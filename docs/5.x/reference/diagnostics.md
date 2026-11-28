@@ -150,6 +150,12 @@ The `input` has a syntax error, no `openapi` or `swagger` version, or a version 
 
 **Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec.
 
+### KUBB_INVALID_CONFIG {#kubb-invalid-config}
+
+The config has no `output.path`, or [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names a tool Kubb does not know, such as `'prettierr'`. Kubb stops before it generates.
+
+**Fix:** Set `output.path`, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.
+
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 
 A plugin's options cannot work as given, such as `group` or `sdk.mode: 'tag'` with file output. The message names the case.
