@@ -7,7 +7,9 @@ import { scanSchema } from '../schemaDiagnostics.ts'
 import type { ParameterObject, SchemaObject } from '../types.ts'
 import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from './content.ts'
 
-/** Converts one parameter into a `ParameterNode`, naming an inline schema after the operation and the parameter. */
+/**
+ * Converts one parameter into a `ParameterNode`, naming an inline schema after the operation and the parameter.
+ */
 export function parseParameter({
   param,
   pointer,
@@ -49,7 +51,9 @@ export function parseParameter({
   })
 }
 
-/** A form-encoded OpenAPI 3.2 `querystring` object becomes one query parameter per property; another content type stays whole. */
+/**
+ * Spreads a form-encoded OpenAPI 3.2 `querystring` object into one query parameter per property. Another content type stays whole.
+ */
 export function spreadQuerystring(param: ast.ParameterNode): Array<ast.ParameterNode> {
   if (param.in !== 'querystring') return [param]
   const schema = ast.ref.getSchema(param.schema)

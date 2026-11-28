@@ -53,7 +53,7 @@ export const parserMd = defineExtension({
           .map((text) => text.trimEnd())
           .join('\n\n')
 
-        const envelope = toFrontmatter((file.meta as MdMeta | undefined)?.frontmatter, stringify)
+        const envelope = toFrontmatter({ data: (file.meta as MdMeta | undefined)?.frontmatter, stringify })
 
         return [file.banner, envelope, body, file.footer]
           .filter((segment): segment is string => Boolean(segment))

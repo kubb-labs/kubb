@@ -29,5 +29,5 @@ export type FrontmatterProps = {
  * ```
  */
 export function Frontmatter({ data }: FrontmatterProps): KubbReactElement {
-  return <kubb-raw>{toFrontmatter(data, stringify)}</kubb-raw>
+  return <kubb-raw>{toFrontmatter({ data, stringify })}</kubb-raw>
 }

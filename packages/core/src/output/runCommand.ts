@@ -7,7 +7,9 @@ import { host } from '../host.ts'
 import type { Hookable } from '../hookable.ts'
 import type { KubbHooks } from '../types.ts'
 
-/** Outcome of one spawned command, also carried by the `kubb:command:end` event it emits. */
+/**
+ * Outcome of one spawned command, also carried by the `kubb:command:end` event it emits.
+ */
 export type CommandResult = { success: true; error: null } | { success: false; error: Error; stdout?: string; stderr?: string }
 
 export type RunCommandOptions = {
@@ -24,12 +26,14 @@ export type RunCommandOptions = {
 
 const KILL_GRACE_MS = 2_000
 
-/** Relays each stdout and stderr line of a child as `kubb:command:line`, then the deprecated `kubb:hook:line`. */
+type LineRelayOptions = { proc: Result; hooks: Hookable<KubbHooks>; id: string }
+
+// Each line fires `kubb:command:line`, then the deprecated `kubb:hook:line`.
 class LineRelay {
   #lines: Promise<void> = Promise.resolve()
   #error: Error | null = null
 
-  constructor(proc: Result, hooks: Hookable<KubbHooks>, id: string) {
+  constructor({ proc, hooks, id }: LineRelayOptions) {
     for (const input of [proc.process?.stdout, proc.process?.stderr]) {
       if (!input) continue
       createInterface({ input }).on('line', (line) => {
@@ -53,12 +57,12 @@ class LineRelay {
 }
 
 // Lines are only read when a logger listens, so a quiet host does not pay to iterate them.
-function createLineRelay(proc: Result, hooks: Hookable<KubbHooks>, id: string): LineRelay | undefined {
+function createLineRelay({ proc, hooks, id }: LineRelayOptions): LineRelay | undefined {
   if (hooks.listenerCount('kubb:command:line') === 0 && hooks.listenerCount('kubb:hook:line') === 0) return undefined
-  return new LineRelay(proc, hooks, id)
+  return new LineRelay({ proc, hooks, id })
 }
 
-function toResult(output: Output | null, error: Error | null, commandWithArgs: string): CommandResult {
+function toResult({ output, error, commandWithArgs }: { output: Output | null; error: Error | null; commandWithArgs: string }): CommandResult {
   if (error) return { success: false, error }
   if (output?.exitCode === 0) return { success: true, error: null }
   return { success: false, error: new Error(`Hook execute failed: ${commandWithArgs}`), stdout: output?.stdout, stderr: output?.stderr }
@@ -72,12 +76,12 @@ async function settle(proc: Result, hooks: Hookable<KubbHooks>, id: string, comm
     // An abort only asks the child to stop; one that swallows SIGTERM would otherwise hang the run.
     killTimer = setTimeout(() => proc.kill('SIGKILL'), KILL_GRACE_MS).unref()
   })
-  const relay = createLineRelay(proc, hooks, id)
+  const relay = createLineRelay({ proc, hooks, id })
   const output = await Promise.resolve(proc).catch(() => null)
   clearTimeout(killTimer)
   await relay?.settled()
 
-  return toResult(output, childError ?? relay?.error ?? null, commandWithArgs)
+  return toResult({ output, error: childError ?? relay?.error ?? null, commandWithArgs })
 }
 
 /**

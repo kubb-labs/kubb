@@ -34,19 +34,18 @@ import { emit, type Session } from './session.ts'
 // What Studio may send a managed agent as its spec. Not `file` or `object`: a path would read the container's disk.
 export const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
 
-/** Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`. */
+/**
+ * Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`.
+ */
 export function isFileInput(input: string, kind = getInputKind(input)): boolean {
   return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
 }
 
-// The mode a generation runs in, read once when it starts.
 export type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
 
 export type GenerationContext = {
-  // The fields of the agent's options a run reads, typed here so this module does not import connect.ts.
   options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
   session: Session
-  /** The size cap, in MB, of one kept output set. */
   maxSetMb: number
   // Studio shows the thrown message, and the host logs the same text.
   refuse: (input: { message: string; code?: ProblemCode }) => Promise<never>
@@ -79,7 +78,7 @@ export class GenerationRunTarget extends RpcTarget implements GenerationRun {
   }
 }
 
-/** Maps generated paths into a temporary directory while keeping the project root for input resolution. */
+// Paths stay relative to the project root, so inputs still resolve there.
 function stagingStorage({ root, directory }: { root: string; directory: string }): Storage {
   const storage = fsStorage()
   const target = (key: string) => {
@@ -98,7 +97,6 @@ function stagingStorage({ root, directory }: { root: string; directory: string }
   }
 }
 
-/** The entry Studio named by position or `name`, else the first. `undefined` for one the file does not have. */
 function pickConfig(configs: Array<Config>, ref: ConfigRef | undefined): Config | undefined {
   if (typeof ref === 'string') return configs.find((config) => config.name === ref)
   if (ref !== undefined && !Number.isSafeInteger(ref)) return undefined
@@ -148,7 +146,7 @@ type JobOptions = {
 }
 
 // A sandbox only generates from content Studio sends, and a managed agent refuses a file path: either would read host files.
-function refusedStudioInput(mode: GenerationMode, studioInput: string | undefined): AgentMessage | undefined {
+function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studioInput?: string }): AgentMessage | undefined {
   if (mode.sandbox && (typeof studioInput !== 'string' || !studioInput.trim() || getInputKind(studioInput) !== 'inline')) {
     return AgentMessage.SANDBOX_INPUT_ONLY
   }
@@ -186,7 +184,8 @@ function mergeStudioExtensions({
 }
 
 // A managed agent checks out any git input itself, the config's too, so the fetch stays on public addresses.
-function checkoutManagedInput({ input, mode, signal, context }: JobOptions, studioInput: string | undefined, config: Config) {
+function checkoutManagedInput({ job, studioInput, config }: { job: JobOptions; studioInput?: string; config: Config }) {
+  const { input, mode, signal, context } = job
   const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
   if (typeof managedInput !== 'string' || getInputKind(managedInput) !== 'git') return undefined
   return checkoutGitInput(managedInput, signal, { publicOnly: true, authorization: input.gitAuth?.authorization }).catch((error: unknown) =>
@@ -194,8 +193,9 @@ function checkoutManagedInput({ input, mode, signal, context }: JobOptions, stud
   )
 }
 
-/** Keeps the job's output, and its parsed input when `allowReadAst` lets `readInput` read it. */
-async function keepJob({ input, mode, context }: JobOptions, files: Awaited<ReturnType<typeof generate>>) {
+// The parsed input is kept only for `readInput`, which needs `allowReadAst`.
+async function keepJob({ job, files }: { job: JobOptions; files: Awaited<ReturnType<typeof generate>> }) {
+  const { input, mode, context } = job
   const { jobId } = input
   const output = await mode.generations.keep({ jobId, files, maxSetMb: context.maxSetMb })
   const inputBytes = await mode.generations.keepInput({ jobId, input: mode.permissions.allowReadAst ? files.input : null, maxSetMb: context.maxSetMb })
@@ -206,7 +206,7 @@ async function keepJob({ input, mode, context }: JobOptions, files: Awaited<Retu
   return output
 }
 
-function describeJob(mode: GenerationMode, pluginCount: number, fromStudio: boolean): string {
+function describeJob({ mode, pluginCount, fromStudio }: { mode: GenerationMode; pluginCount: number; fromStudio: boolean }): string {
   const plugins = `${pluginCount} plugin${pluginCount === 1 ? '' : 's'}`
   return `${plugins}, ${mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'}${fromStudio ? ', from a Studio spec' : ''}`
 }
@@ -222,10 +222,20 @@ async function warnIgnoredSpec({ input, mode, context }: JobOptions): Promise<vo
   })
 }
 
-function toBuildConfig(
-  { input, root, outputRoot }: JobOptions,
-  { config, studioInput, checkout, merged: [plugins, adapter, parsers] }: { config: Config; studioInput?: string; checkout?: Checkout; merged: Merged },
-): Config {
+function toBuildConfig({
+  job,
+  config,
+  studioInput,
+  checkout,
+  merged: [plugins, adapter, parsers],
+}: {
+  job: JobOptions
+  config: Config
+  studioInput?: string
+  checkout?: Checkout
+  merged: Merged
+}): Config {
+  const { input, root, outputRoot } = job
   return {
     ...config,
     root,
@@ -238,11 +248,19 @@ function toBuildConfig(
   }
 }
 
-/** Runs the build. A failed one drops the job's kept output and is logged as a failed `generate`. */
-function build(
-  job: JobOptions,
-  { configs, config, buildConfig, checkout }: { configs: Array<Config>; config: Config; buildConfig: Config; checkout?: Checkout },
-) {
+function build({
+  job,
+  configs,
+  config,
+  buildConfig,
+  checkout,
+}: {
+  job: JobOptions
+  configs: Array<Config>
+  config: Config
+  buildConfig: Config
+  checkout?: Checkout
+}) {
   const { input, mode, root, signal, context } = job
   const shared = mode.sandbox || mode.managed
   // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
@@ -272,13 +290,12 @@ function build(
     .finally(() => checkout?.dispose())
 }
 
-/** Merges Studio's config over the project config and confines generation to the configured output folder. */
 async function generateJob(job: JobOptions): Promise<GenerateResult> {
   const { input, mode, root, context } = job
   const { options } = context
   const patch = input.config
   const studioInput = mode.sandbox || mode.managed ? patch?.input : undefined
-  const refused = refusedStudioInput(mode, studioInput)
+  const refused = refusedStudioInput({ mode, studioInput })
   if (refused) return context.refuse({ message: refused })
 
   const [configs, extensions] = await Promise.all([options.loadConfigs(), readInstalledExtensions({ root: options.root, source: read(options.configFile) })])
@@ -287,12 +304,12 @@ async function generateJob(job: JobOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
   await warnIgnoredSpec(job)
 
-  const pending = checkoutManagedInput(job, studioInput, config)
+  const pending = checkoutManagedInput({ job, studioInput, config })
   const checkout = pending && (await pending)
-  const buildConfig = toBuildConfig(job, { config, studioInput, checkout, merged })
-  const files = await build(job, { configs, config, buildConfig, checkout })
-  const output = await keepJob(job, files)
-  await context.logCommand('generate', describeJob(mode, buildConfig.plugins.length, studioInput !== undefined), input.requestedBy)
+  const buildConfig = toBuildConfig({ job, config, studioInput, checkout, merged })
+  const files = await build({ job, configs, config, buildConfig, checkout })
+  const output = await keepJob({ job, files })
+  await context.logCommand('generate', describeJob({ mode, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
 
   return {
     status: 'success',

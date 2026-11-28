@@ -16,10 +16,11 @@ import {
 } from './protocol.ts'
 import { emit, type Session } from './session.ts'
 
-/** A save's edit once a `set-input` document is named, or why it was refused. */
 type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
 
-/** What `saveConfig` reads from the agent. Permissions and mode are read each time, as the session can change during a save. */
+/**
+ * What `saveConfig` reads from the agent. Permissions and mode are functions, since the session can change during a save.
+ */
 export type ConfigSaveContext = {
   root: string
   configFile: string
@@ -28,7 +29,9 @@ export type ConfigSaveContext = {
   session: Session
   permissions: () => AgentPermissions
   managed: () => boolean
-  /** Why a command that touches the project cannot start right now. */
+  /**
+   * Why a command that touches the project cannot start right now.
+   */
   busy: () => AgentMessage | undefined
   warn: (warning: { message: string; permission?: AgentPermission }) => Promise<void>
   logCommand: (command: 'saveConfig', info: string, requestedBy?: string) => Promise<void>
@@ -50,8 +53,7 @@ function isSetInputEdit(edit: ConfigEdit): edit is SetInputEdit {
   return edit?.operation === ConfigEditOperation.SET_INPUT && typeof edit.input === 'string' && !!edit.input.trim()
 }
 
-/** Why the input cannot be saved: a managed agent refuses a file path, and every agent refuses one outside the project. */
-async function refusedInput(input: string, kind: InputKind, context: ConfigSaveContext): Promise<AgentMessage | undefined> {
+async function refusedInput({ input, kind, context }: { input: string; kind: InputKind; context: ConfigSaveContext }): Promise<AgentMessage | undefined> {
   const isFilePath = isFileInput(input, kind)
   if (context.managed() && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return AgentMessage.MANAGED_INPUT_KIND
   // The next generation reads the file itself, outside the `$ref` limit, so a symlink must not lead outside the project.
@@ -61,14 +63,13 @@ async function refusedInput(input: string, kind: InputKind, context: ConfigSaveC
   return undefined
 }
 
-/** Points the edit at `openapi.yaml` (`openapi.json` for JSON), one file per config entry, and keeps the text to write. */
+// One `openapi.yaml` (or `openapi.json`) per config entry.
 function toDocumentEdit(edit: SetInputEdit): KeptEdit {
   const entry = edit.config === undefined || edit.config === 0 ? '' : `-${String(edit.config).replace(/[^\w.-]/g, '-')}`
   const fileName = `openapi${entry}.${isJson(edit.input) ? 'json' : 'yaml'}`
   return { ...edit, input: `./${fileName}`, document: { fileName, text: edit.input } }
 }
 
-/** Readies a `set-input` edit for `saveConfig`, or says why it was refused. */
 async function keepInput(edit: ConfigEdit, context: ConfigSaveContext): Promise<KeptEdit> {
   if (!isSetInputEdit(edit)) return edit
   if (!context.permissions().allowSaveInput) {
@@ -76,12 +77,14 @@ async function keepInput(edit: ConfigEdit, context: ConfigSaveContext): Promise<
     return { reason: AgentMessage.SAVE_INPUT_NOT_ALLOWED }
   }
   const kind = getInputKind(edit.input)
-  const reason = await refusedInput(edit.input, kind, context)
+  const reason = await refusedInput({ input: edit.input, kind, context })
   if (reason) return { reason }
   return kind === 'inline' ? toDocumentEdit(edit) : edit
 }
 
-/** Applies Studio's config edits, and writes the spec documents that `set-input` edits name. */
+/**
+ * Applies Studio's config edits, and writes the spec documents that `set-input` edits name.
+ */
 export async function saveConfig(input: SaveConfigInput, context: ConfigSaveContext): Promise<SaveResult> {
   const { configPath, configFile, session } = context
 

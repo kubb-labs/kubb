@@ -1,7 +1,6 @@
 import { defineWithTypes } from 'gunshi'
 import { dryRunId, type DryRunExtensions, yesArg } from './shared.ts'
 
-/** The runner is imported when the command runs, so listing `kubb --help` never loads it. */
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'update',
   description: 'Update installed extensions, regenerate, and summarize file changes.',
@@ -15,6 +14,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     ...yesArg,
   },
   async run({ values, extensions }) {
+    // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('../runners/update/run.ts')
     await run({ ids: values.ids ?? [], dryRun: extensions[dryRunId].enabled, yes: values.yes })
   },

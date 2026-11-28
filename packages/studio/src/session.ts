@@ -9,7 +9,9 @@ export type Rpc = { studio: StudioApi; opened: Promise<void>; closed: Promise<{ 
 // Tests swap in an in-process pair.
 export type OpenRpc = (input: { url: URL; token: string; instanceId: string; agent: AgentApi }) => Rpc
 
-/** The state of one socket, shared by the agent's commands and the connection loop. */
+/**
+ * The state of one socket, shared by the agent's commands and the connection loop.
+ */
 export type Session = {
   info?: AgentConnectInfo
   connected: PromiseWithResolvers<AgentConnectInfo>
@@ -28,7 +30,6 @@ export function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<Kub
 
 type WebSocketRpcInput = Parameters<OpenRpc>[0]
 
-/** One Cap'n Web session over a WebSocket to Studio. */
 class WebSocketRpc implements Rpc {
   readonly studio: RpcStub<StudioApi>
   readonly opened: Promise<void>
@@ -72,7 +73,9 @@ class WebSocketRpc implements Rpc {
   }
 }
 
-/** Opens the WebSocket session `connectAgent` uses. Matches {@link OpenRpc}. */
+/**
+ * Opens the WebSocket session `connectAgent` uses.
+ */
 export function createWebSocketRpc(input: Parameters<OpenRpc>[0]): Rpc {
   return new WebSocketRpc(input)
 }

@@ -11,7 +11,6 @@ import type { Hookable } from './hookable.ts'
 import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
-/** The directories a config may write to: `output.path`, plus `shared.path` when set. */
 function outputRoots(config: Config): Array<string> {
   const sharedDir = getSharedDir(config)
   return sharedDir ? [getOutputDir(config), sharedDir] : [getOutputDir(config)]

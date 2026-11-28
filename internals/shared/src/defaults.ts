@@ -5,8 +5,8 @@ import { parserTs, parserTsx } from '@kubb/parser-ts'
 import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
 
 /**
- * Fills what a user config leaves out: `adapterOas()`, the TS, TSX and Markdown parsers, the four reporters, `pluginBarrel()`,
- * and `output.barrel`, `output.format` and `output.lint` set to `false`. Shared by `defineConfig` and the unplugin.
+ * Fills what a user config leaves out: `adapterOas()`, the TypeScript, TSX and Markdown parsers, the reporters,
+ * `pluginBarrel()`, and `false` for `output.barrel`, `output.format` and `output.lint`.
  */
 export function applyDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TInput> {
   const plugins = config.plugins ?? []
