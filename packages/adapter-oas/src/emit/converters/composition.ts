@@ -131,7 +131,7 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
   // component registry — a registry-less fragment (e.g. a minimal `parse` call) parses refs
   // leniently, since the target is expected to live outside the fragment.
   // A circular ref still resolves, so only a `$ref` to a component the spec never declares is missing.
-  if (refPath && document.components && !refs.resolve(refPath, { report: false })) {
+  if (refPath && document.components && refs.resolve(refPath, { report: false }) === null) {
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 

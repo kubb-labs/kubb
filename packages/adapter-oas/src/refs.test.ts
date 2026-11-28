@@ -56,6 +56,30 @@ describe('refs.resolve', () => {
     )
   })
 
+  it('resolves a $ref to a boolean `false` schema as never, without a diagnostic', async () => {
+    const reported: Array<Diagnostic> = []
+    const { Order } = await Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () =>
+        parseSchemas({
+          Never: false as unknown as SchemaObject,
+          Order: { type: 'object', properties: { pet: { $ref: '#/components/schemas/Never' } } },
+        }),
+    )
+
+    expect(Order).toMatchObject({
+      type: 'object',
+      properties: [{ name: 'pet', schema: { type: 'ref', ref: '#/components/schemas/Never', schema: { type: 'never' } } }],
+    })
+    expect(reported.filter((diagnostic) => diagnostic.code === 'KUBB_REF_NOT_FOUND')).toStrictEqual([])
+  })
+
+  it.each([false, 0, ''])('returns a %j target instead of null', (target) => {
+    const refs = createRefs({ ...buildDocument({}), components: { schemas: { Value: target as unknown as SchemaObject } } })
+
+    expect(refs.resolve('#/components/schemas/Value')).toBe(target)
+  })
+
   it('unescapes ~1 and ~0 tokens and keeps an encoded slash inside its token', async () => {
     const document = buildDocument(
       {

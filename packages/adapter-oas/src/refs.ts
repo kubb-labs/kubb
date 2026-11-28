@@ -29,15 +29,19 @@ export class Refs {
     this.#document = document
   }
 
-  #walkPointer<T>($ref: string): { applicable: boolean; value: T | null } {
+  /**
+   * Walks a local pointer. `found` is true for any target that exists, including `false`, `0` and `''`,
+   * so a ref to a JSON Schema boolean `false` component resolves instead of reading as missing.
+   */
+  #walkPointer<T>($ref: string): { applicable: boolean; found: boolean; value: T | null } {
     const trimmed = $ref.trim()
     if (trimmed === '' || !trimmed.startsWith('#')) {
-      return { applicable: false, value: null }
+      return { applicable: false, found: false, value: null }
     }
     const pointer = trimmed.substring(1)
 
     if (this.#pointerCache.has(pointer)) {
-      return { applicable: true, value: this.#pointerCache.get(pointer) as T }
+      return { applicable: true, found: true, value: this.#pointerCache.get(pointer) as T }
     }
 
     // Split before decoding so an encoded `%2F` stays inside its token, then unescape `~1` and `~0` (RFC 6901).
@@ -56,22 +60,24 @@ export class Refs {
       current = undefined
     }
 
-    if (current) {
-      this.#pointerCache.set(pointer, current)
+    if (current === undefined) {
+      return { applicable: true, found: false, value: null }
     }
+    this.#pointerCache.set(pointer, current)
 
-    return { applicable: true, value: (current as T) ?? null }
+    return { applicable: true, found: true, value: current as T }
   }
 
   /**
-   * Resolves a local `#/...` JSON pointer. Returns `null` for an empty or non-local ref.
+   * Resolves a local `#/...` JSON pointer. Returns `null` for an empty, non-local or missing ref.
+   * A target that exists is returned as is, even when it is falsy, such as a boolean `false` schema.
    * `report: true` (default) reports a `refNotFound` diagnostic into the active build (or throws
    * outside one) when the pointer cannot be resolved. `report: false` resolves to `null` silently,
    * for a speculative lookup where a missing ref is not an error.
    */
   resolve<T = unknown>(refPath: string, options?: { report?: boolean }): T | null {
-    const { applicable, value } = this.#walkPointer<T>(refPath)
-    if (!applicable || value || options?.report === false) return value
+    const { applicable, found, value } = this.#walkPointer<T>(refPath)
+    if (!applicable || found || options?.report === false) return value
 
     const diagnostic: Diagnostic = {
       code: Diagnostics.code.refNotFound,
@@ -104,7 +110,7 @@ export class Refs {
         if (Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.refNotFound) return null
         throw error
       }
-      if (!referenced) return null
+      if (referenced === null) return null
       this.#resolvingRefs.add(refPath)
       try {
         return parse({ schema: referenced })
