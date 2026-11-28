@@ -99,14 +99,7 @@ export const generateTool = defineTool(
 
       let userConfig: Config
       try {
-        const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
-        if (!first)
-          throw new Diagnostics.Error({
-            code: Diagnostics.code.unknown,
-            severity: 'error',
-            message: 'The config file exports an empty array of configurations',
-          })
-        userConfig = first
+        userConfig = (await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } }))[0]
       } catch (error) {
         return failure(`Failed to load config ${file}`, [Diagnostics.from(error)])
       }

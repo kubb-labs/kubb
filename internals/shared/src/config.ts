@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
+import { Diagnostics } from '@kubb/core'
 import { CONFIG_EXTENSIONS } from './constants.ts'
+import { isPlainObject } from './editor/rules.ts'
 import { loadModule } from './loader.ts'
 
 // A config in one of these folders belongs to the folder above it.
@@ -32,10 +34,36 @@ export function findConfigFile(cwd: string = process.cwd()): string | undefined 
  * `root` resolves from the folder the config belongs to: the file's folder, or the folder above
  * `.config/` and `configs/`. A missing `root` becomes that folder, so the CLI, the bundler, and
  * an editor read the same paths wherever they run.
+ *
+ * @throws {Diagnostics.Error} When the export, or what its function returns, is not a plain object
+ * or a non-empty array of plain objects. The message names `file`.
  */
-export async function loadConfigFile<T extends { root?: string }>({ file, cli }: { file: string; cli: unknown }): Promise<Array<T>> {
+export async function loadConfigFile<T extends { root?: string }>({ file, cli }: { file: string; cli: unknown }): Promise<[T, ...Array<T>]> {
   const loaded = await loadModule<unknown>(file, { default: true })
-  const resolved = (await (typeof loaded === 'function' ? loaded(cli) : loaded)) as T | Array<T>
+  const resolved: unknown = await (typeof loaded === 'function' ? loaded(cli) : loaded)
+  const configs: Array<unknown> = Array.isArray(resolved) ? resolved : [resolved]
+  if (!isConfigList<T>(configs)) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.unknown,
+      severity: 'error',
+      message: `The config file ${file} must export a config object or a non-empty array of config objects, got ${describeExport(resolved)}.`,
+      help: 'Export `defineConfig({ ... })` as the default export, or a function that returns one.',
+      location: { kind: 'config' },
+    })
+  }
   const dir = CONFIG_FOLDERS.includes(basename(dirname(file))) ? dirname(dirname(file)) : dirname(file)
-  return (Array.isArray(resolved) ? resolved : [resolved]).map((config) => ({ ...config, root: resolve(dir, config.root ?? '.') }))
+  const withRoot = (config: T): T => ({ ...config, root: resolve(dir, config.root ?? '.') })
+  const [first, ...rest] = configs
+  return [withRoot(first), ...rest.map(withRoot)]
+}
+
+// Only checks the shape a config needs to be spread; the fields are checked where they are used.
+function isConfigList<T>(configs: Array<unknown>): configs is [T, ...Array<T>] {
+  return configs.length > 0 && configs.every(isPlainObject)
+}
+
+function describeExport(value: unknown): string {
+  if (Array.isArray(value)) return value.length === 0 ? 'an empty array' : 'an array with an entry that is not an object'
+  if (value === null) return 'null'
+  return typeof value === 'object' ? 'an object that is not a plain object' : typeof value
 }
