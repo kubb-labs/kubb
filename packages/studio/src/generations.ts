@@ -176,6 +176,13 @@ export async function listDisk({ root, outputPath, maxFiles }: { root: string; o
   return { storage, root, paths: new Set(paths) }
 }
 
+/**
+ * Writes `input` with each ref's `schema` copy left out, so a ref keeps only its `name` and `ref` and the target stays in `input.schemas`.
+ *
+ * `ast.json.stringify` is not used here on purpose. `readInput` hands the result to Studio over the socket as a plain
+ * `InputNode`, and that transport is plain JSON: refs that `ast.json.parse` points back at shared targets would be
+ * written out again at every ref there, which is the size blowup this snapshot avoids.
+ */
 function serializeInput(input: InputNode): string | null {
   try {
     return JSON.stringify(ast.node.transform(input, { schema: (node) => (node.type === 'ref' && node.schema ? { ...node, schema: undefined } : undefined) }))
