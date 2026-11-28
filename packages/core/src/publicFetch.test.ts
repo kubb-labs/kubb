@@ -20,6 +20,11 @@ async function serve(host: string, handler: http.RequestListener): Promise<strin
 const onlySecond = new net.BlockList()
 onlySecond.addAddress('127.0.0.2', 'ipv4')
 
+function stubEnv(values: Record<string, string>): Disposable {
+  for (const [name, value] of Object.entries(values)) vi.stubEnv(name, value)
+  return { [Symbol.dispose]: () => vi.unstubAllEnvs() }
+}
+
 afterEach(async () => {
   await Promise.all(
     servers.splice(0).map((server) => {
@@ -161,6 +166,38 @@ describe('createPublicFetch', () => {
     expect(response.status).toBe(204)
     expect(response.body).toBeNull()
     await expect(closed.promise).resolves.toBeUndefined()
+  })
+
+  it('rejects a status outside 200 to 599 instead of throwing outside the promise', async () => {
+    const url = await serve('127.0.0.1', (req) => req.socket.end('HTTP/1.1 600 Odd\r\ncontent-length: 0\r\n\r\n'))
+
+    await expect(createPublicFetch({ blocked: onlySecond })(url)).rejects.toThrow('HTTP 600')
+  })
+
+  it('rejects a switch to another protocol', async () => {
+    const url = await serve('127.0.0.1', (req) => req.socket.write('HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: websocket\r\n\r\n'))
+
+    await expect(createPublicFetch({ blocked: onlySecond })(url)).rejects.toThrow('switched protocols')
+  })
+
+  it('rejects a connection that closes before it answers', async () => {
+    const url = await serve('127.0.0.1', (req) => req.socket.destroy())
+
+    await expect(createPublicFetch({ blocked: onlySecond })(url)).rejects.toThrow()
+  })
+
+  it('checks the address itself when proxy variables are set', async () => {
+    const proxied = vi.fn()
+    const proxy = await serve('127.0.0.1', (_req, res) => {
+      proxied()
+      res.end('openapi: 3.1.0')
+    })
+    using _proxyEnv = stubEnv({ HTTP_PROXY: proxy, HTTPS_PROXY: proxy, NODE_USE_ENV_PROXY: '1' })
+    using requestSpy = vi.spyOn(http, 'request')
+
+    await expect(createPublicFetch()(`${proxy.replace('127.0.0.1', 'localhost')}/openapi.yaml`)).rejects.toThrow('not a public address')
+    expect(requestSpy.mock.calls[0]?.[1]).toMatchObject({ agent: false, lookup: expect.any(Function) })
+    expect(proxied).not.toHaveBeenCalled()
   })
 
   it('rethrows the reason of a caller that cancels', async () => {

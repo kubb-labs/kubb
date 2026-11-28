@@ -80,43 +80,63 @@ class Download {
 
     return new Promise((resolve, reject) => {
       signal.addEventListener('abort', this.#abort, { once: true })
+      const settle = (error: Error) => {
+        signal.removeEventListener('abort', this.#abort)
+        reject(error)
+      }
 
       const send = url.protocol === 'https:' ? https.request : http.request
       // The lookup runs for the connection itself, so a host cannot switch to a private address after a check.
-      const req = send(url, { method: 'GET', lookup: createLookup(this.#blocked), headers: { 'accept-encoding': 'identity' } }, (res) => {
-        const headers = new Headers()
-        for (const [key, value] of Object.entries(res.headers)) {
-          for (const item of [value].flat()) if (item !== undefined) headers.append(key, item)
-        }
-        let total = 0
-        const limit = new Transform({
-          transform(chunk: Buffer, _encoding, done) {
-            total += chunk.length
-            done(total > MAX_BYTES ? new Error('The response is larger than 50 MB') : null, chunk)
-          },
-        })
-        this.#body = limit
-        res.on('error', (error) => limit.destroy(error))
-        limit.on('close', () => {
-          signal.removeEventListener('abort', this.#abort)
+      // `agent: false` keeps an env proxy (NODE_USE_ENV_PROXY) from connecting instead and skipping the lookup.
+      const req = send(url, { method: 'GET', agent: false, lookup: createLookup(this.#blocked), headers: { 'accept-encoding': 'identity' } }, (res) => {
+        const status = res.statusCode ?? 0
+        // `new Response` throws for these, outside this promise.
+        if (status < 200 || status > 599) {
           res.destroy()
-        })
-        if (NO_BODY.has(res.statusCode ?? 0)) {
-          limit.destroy()
-          resolve(new Response(null, { status: res.statusCode, statusText: res.statusMessage, headers }))
-          return
+          return settle(new Error(`${url.host} answered with HTTP ${status}, which the public-only fetch does not support`))
         }
-        res.pipe(limit)
-        resolve(new Response(Readable.toWeb(limit) as unknown as ReadableStream, { status: res.statusCode, statusText: res.statusMessage, headers }))
+        resolve(this.#respond(res))
       })
       this.#req = req
       req.setTimeout(IDLE_TIMEOUT_MS, () => this.#fail(new Error(`${url.host} sent nothing for ${IDLE_TIMEOUT_MS / 1000} seconds`)))
-      req.on('error', (error) => {
-        signal.removeEventListener('abort', this.#abort)
-        reject(error)
+      req.on('upgrade', (_res, socket) => {
+        socket.destroy()
+        settle(new Error(`${url.host} switched protocols, which the public-only fetch does not support`))
+      })
+      req.on('error', settle)
+      // Without it, a connection that closes before a response never settles.
+      req.on('close', () => {
+        if (!this.#body) settle(new Error(`${url.host} closed the connection before it answered`))
       })
       req.end()
     })
+  }
+
+  #respond(res: http.IncomingMessage): Response {
+    const headers = new Headers()
+    for (const [key, value] of Object.entries(res.headers)) {
+      for (const item of [value].flat()) if (item !== undefined) headers.append(key, item)
+    }
+    let total = 0
+    const limit = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        total += chunk.length
+        done(total > MAX_BYTES ? new Error('The response is larger than 50 MB') : null, chunk)
+      },
+    })
+    this.#body = limit
+    res.on('error', (error) => limit.destroy(error))
+    limit.on('close', () => {
+      this.#signal.removeEventListener('abort', this.#abort)
+      res.destroy()
+    })
+    const init = { status: res.statusCode, statusText: res.statusMessage, headers }
+    if (NO_BODY.has(res.statusCode ?? 0)) {
+      limit.destroy()
+      return new Response(null, init)
+    }
+    res.pipe(limit)
+    return new Response(Readable.toWeb(limit) as unknown as ReadableStream, init)
   }
 }
 
