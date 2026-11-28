@@ -5,7 +5,8 @@
     "tsconfig.dts.json",
     "configs/base.json",
     "configs/bundler.json",
-    "globals.d.ts"
+    "globals.d.ts",
+    "env.d.ts"
   ],
   "globalEnv": [
     "NODE_ENV"
