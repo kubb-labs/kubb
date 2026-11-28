@@ -1,6 +1,6 @@
 import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
 import { afterAll, describe, expect, it } from 'vitest'
 import { callTool } from '../mocks/fakeKubb.ts'
@@ -114,16 +114,41 @@ describe('generate tool', () => {
     expect(text).toContain('Invalid outputPath')
   })
 
-  it('accepts a URL input, and fetches it from public hosts only', async () => {
-    const configPath = join(dir, 'kubb.url.config.ts')
+  it.each(['http://169.254.169.254/latest/meta-data', 'http:/169.254.169.254/latest/meta-data'])(
+    'accepts the URL input %s, and fetches it from public hosts only',
+    async (inputPath) => {
+      const configPath = join(dir, 'kubb.url.config.ts')
+      await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
+
+      const { isError, text } = await run({ configPath, inputPath, outputPath: join(dir, 'gen') })
+
+      expect(text).not.toContain('Invalid inputPath')
+      expect(text).not.toContain('Invalid outputPath')
+      expect(isError).toBe(true)
+      expect(text).toContain('169.254.169.254 is not a public address')
+    },
+  )
+
+  it.each([
+    ['a $ref URL on a host that is not public', () => 'http://169.254.169.254/latest/meta-data/pet.json'],
+    ['a $ref to a file outside the working directory', (outside: string) => relative(dir, join(outside, 'secret.json'))],
+  ])('refuses %s in a local spec the AI client supplies', async (_label, ref) => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
+    const configPath = join(dir, 'kubb.ref.config.ts')
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
+    const specPath = join(dir, 'with-ref.json')
+    const spec = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Leak: { $ref: ref(outside) } } } }
+    await writeFile(specPath, JSON.stringify(spec))
 
-    const { isError, text } = await run({ configPath, inputPath: 'http://169.254.169.254/latest/meta-data', outputPath: join(dir, 'gen') })
+    try {
+      const { isError, text } = await run({ configPath, inputPath: specPath, outputPath: join(dir, 'gen') })
 
-    expect(text).not.toContain('Invalid inputPath')
-    expect(text).not.toContain('Invalid outputPath')
-    expect(isError).toBe(true)
-    expect(text).toContain('169.254.169.254 is not a public address')
+      expect(isError).toBe(true)
+      expect(text).toContain('Refused an external `$ref`')
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 
   it('keeps the code and the config path when the config fails to load', async () => {

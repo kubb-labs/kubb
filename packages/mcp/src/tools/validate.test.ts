@@ -58,13 +58,16 @@ describe('validate tool', () => {
     expect(text).toContain('Invalid inputPath')
   })
 
-  it('refuses a URL on a host that is not public without fetching it', async () => {
-    const { isError, text } = await run('http://169.254.169.254/latest/meta-data')
+  it.each(['http://169.254.169.254/latest/meta-data', 'http:/169.254.169.254/latest/meta-data'])(
+    'refuses %s on a host that is not public without fetching it',
+    async (url) => {
+      const { isError, text } = await run(url)
 
-    expect(isError).toBe(true)
-    expect(text).toContain('KUBB_INPUT_UNREACHABLE')
-    expect(text).toContain('169.254.169.254 is not a public address')
-  })
+      expect(isError).toBe(true)
+      expect(text).toContain('KUBB_INPUT_UNREACHABLE')
+      expect(text).toContain('169.254.169.254 is not a public address')
+    },
+  )
 
   it('returns a coded diagnostic for a missing spec file', async () => {
     const { isError, text } = await run(join(dir, 'does-not-exist.yaml'))

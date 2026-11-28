@@ -133,7 +133,8 @@ export const generateTool = defineTool(
 
       notify('CONFIG_READY', 'Configuration ready')
 
-      const kubb = createKubb(config, { hooks, fetch: paths.fetch })
+      // A spec the AI client supplies may only read `$ref` files inside the working directory, and public hosts only.
+      const kubb = createKubb(config, { hooks, ...('fetch' in paths && { fileRefs: [base], fetch: paths.fetch }) })
       const result = await kubb.generate()
       notify('BUILD_END', `Build complete - Generated ${result.files.length} files`)
 

@@ -35,9 +35,10 @@ export async function checkConfigPath(configPath: string): Promise<{ file: strin
 /**
  * Checks a spec path or URL the AI client supplies, the same way for every tool that reads one. A local
  * path resolves from `root` and must stay inside the working directory `base` after symlinks resolve. An
- * http(s) URL is allowed, and the returned `fetch` must read it: it only reaches public hosts, so the client
- * cannot point Kubb at `localhost`, a private network, or a cloud metadata address. A git input is
- * refused. Returns the reason when the input is refused.
+ * http(s) URL is allowed, with any number of slashes after the scheme, as the adapter reads it. A git input
+ * is refused. Returns the reason when the input is refused, else the `fetch` to read the spec and its `$ref`
+ * URLs with: it only reaches public hosts, so the client cannot point Kubb at `localhost`, a private network,
+ * or a cloud metadata address.
  *
  * @example
  * ```ts
@@ -53,14 +54,15 @@ export async function checkInputPath({
   input: string
   root: string
   base: string
-}): Promise<{ error: string } | { fetch?: typeof fetch }> {
-  if (/^https?:\/\//i.test(input)) return { fetch: createPublicFetch() }
+}): Promise<{ error: string } | { fetch: typeof fetch }> {
+  // The adapter reads `http:/host` as a URL too, so a single slash must not pass as a local path.
+  if (/^https?:\/+/i.test(input)) return { fetch: createPublicFetch() }
   if (/^git\+/i.test(input))
     return { error: 'Invalid inputPath: a git input is not supported, pass an http(s) URL or a path within the current working directory' }
   if (!(await isRealPathInside({ target: path.resolve(root, input), base }))) {
     return { error: 'Invalid inputPath: must be an http(s) URL or within the current working directory' }
   }
-  return {}
+  return { fetch: createPublicFetch() }
 }
 
 /**
