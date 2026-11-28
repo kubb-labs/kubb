@@ -37,7 +37,7 @@ const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
  * await log.flush() // before `process.exit`, so the last lines are on disk
  * ```
  */
-export class WorkerLog {
+class WorkerLog {
   readonly #path: string
   readonly #maxBytes: number
   #size: number
@@ -104,7 +104,7 @@ export class WorkerLog {
 /**
  * Creates a {@link WorkerLog} for the file at `path`.
  */
-export function createWorkerLog(options: { path: string; maxBytes?: number }): WorkerLog {
+export function createWorkerLog(options: { path: string; maxBytes?: number }) {
   return new WorkerLog(options)
 }
 

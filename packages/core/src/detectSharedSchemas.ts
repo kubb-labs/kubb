@@ -159,6 +159,38 @@ async function parseSpec({
   }
 }
 
+// Adds each named schema of one spec to `byName` by shape, and returns the names each one references.
+function indexSchemas({
+  schemas,
+  specIndex,
+  byName,
+}: {
+  schemas: ReadonlyArray<SchemaNode>
+  specIndex: number
+  byName: Map<string, Map<string, Set<number>>>
+}): Map<string, ReadonlyArray<string>> {
+  const refs = new Map<string, ReadonlyArray<string>>()
+  for (const node of schemas) {
+    if (!node.name) continue
+    refs.set(node.name, ast.graph.getImportedNames(node))
+    const shape = toShape(node)
+    const byShape = byName.get(node.name) ?? new Map<string, Set<number>>()
+    byName.set(node.name, byShape.set(shape, (byShape.get(shape) ?? new Set<number>()).add(specIndex)))
+  }
+  return refs
+}
+
+// The largest group of specs that define a name the same shares it, the first group on a tie.
+function pickCandidates({ byName, conflicts }: { byName: Map<string, Map<string, Set<number>>>; conflicts: Set<string> }): SharedBy {
+  const candidates: SharedBy = new Map()
+  for (const [name, byShape] of byName) {
+    if (byShape.size > 1) conflicts.add(name)
+    const largest = [...byShape.values()].reduce((best, next) => (next.size > best.size ? next : best))
+    if (largest.size >= 2) candidates.set(name, largest)
+  }
+  return candidates
+}
+
 // Fills `names` on the entries of one shared directory, and adds the names its configs define differently to `conflicts`.
 async function detectGroup({
   group,
@@ -183,28 +215,10 @@ async function detectGroup({
     const { failed, ...spec } = parsed
     result[index]!.parsed = spec
     if (failed) return
-    const { input } = spec
-
-    const refs = new Map<string, ReadonlyArray<string>>()
-    for (const node of input.schemas) {
-      if (!node.name) continue
-      refs.set(node.name, ast.graph.getImportedNames(node))
-      const shape = toShape(node)
-      const byShape = byName.get(node.name) ?? new Map<string, Set<number>>()
-      byName.set(node.name, byShape.set(shape, (byShape.get(shape) ?? new Set<number>()).add(specIndex)))
-    }
-    refsBySpec.push(refs)
+    refsBySpec.push(indexSchemas({ schemas: spec.input.schemas, specIndex, byName }))
   }
 
-  // The largest group of specs that define a name the same shares it, the first group on a tie.
-  const candidates: SharedBy = new Map()
-  for (const [name, byShape] of byName) {
-    if (byShape.size > 1) conflicts.add(name)
-    const largest = [...byShape.values()].reduce((best, next) => (next.size > best.size ? next : best))
-    if (largest.size >= 2) candidates.set(name, largest)
-  }
-
-  for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: candidates, refsBySpec })) {
+  for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: pickCandidates({ byName, conflicts }), refsBySpec })) {
     for (const specIndex of specIndexes) result[group[specIndex]!.index]!.names.push(name)
   }
 }
