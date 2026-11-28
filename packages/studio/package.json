@@ -87,7 +87,6 @@
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*",
     "capnweb": "^0.13.1",
-    "diff": "^9.0.0",
     "ofetch": "^1.5.1",
     "tinyexec": "catalog:",
     "yuku": "^0.28.1"

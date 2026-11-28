@@ -590,9 +590,6 @@ importers:
       capnweb:
         specifier: ^0.13.1
         version: 0.13.1
-      diff:
-        specifier: ^9.0.0
-        version: 9.0.0
       ofetch:
         specifier: ^1.5.1
         version: 1.5.1
