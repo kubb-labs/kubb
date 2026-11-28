@@ -10,7 +10,7 @@ navigation:
 
 # Publish Kubb snapshots with GitLab CI
 
-A GitLab job runs `kubb studio snapshot` on each merge request and protected branch. Meet the [prerequisites](/docs/5.x/integrations/ci#prerequisites) first: Kubb 5.6.2 or later and a CI key stored as `KUBB_TOKEN`.
+A GitLab job runs `kubb studio snapshot` on each merge request and protected branch. Meet the [prerequisites](/docs/5.x/integrations/ci#prerequisites) first: Kubb 5.6.2 or later, `tsdown`, and a CI key stored as `KUBB_TOKEN`.
 
 ## Add the job
 
