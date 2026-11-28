@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
 import { createPublicFetch } from '@internals/utils'
-import { type Config, createKubb, type Diagnostic, Diagnostics, type KubbHooks, Hookable } from '@kubb/core'
+import { type Config, createKubb, type Diagnostic, Diagnostics, getInputKind, type KubbHooks, Hookable } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
@@ -36,6 +36,10 @@ const generateSchema = v.object({
  * Core resolves both against `config.root`, which the loader already made absolute, so the check does as well.
  * `file` is the config that holds `output` when the AI client did not pass it.
  */
+function specPath(input: Config['input']): string | undefined {
+  return typeof input === 'string' && getInputKind(input) !== 'inline' ? input : undefined
+}
+
 async function checkPaths({
   root,
   base,
@@ -120,7 +124,8 @@ export const generateTool = defineTool(
       const refusal = await checkPaths({
         root: userConfig.root ?? base,
         base,
-        input,
+        // The config's own input too: `kubb_init` may have written a path that a symlink now leads outside.
+        input: input ?? specPath(userConfig.input),
         output: output ?? userConfig.output?.path,
         file: output ? undefined : file,
       })

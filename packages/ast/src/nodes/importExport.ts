@@ -36,9 +36,9 @@ function withoutDerived<T extends object>(input: T): T {
  * Creates an `ImportNode` and fills the deprecated `name` and `isTypeOnly` from `names`. A deprecated field
  * that differs from the one `names` gives overrides it.
  *
- * A spread of a node `createImport` made keeps the record of its derived fields, so `{ ...imp, names }` uses
- * the new `names`. A JSON or `structuredClone` copy has no record: its `name` replaces new `names` and its
- * `isTypeOnly` sets their space, so leave out both before you pass new `names`.
+ * A spread keeps the record of the derived fields only when the original node has one, which a node made
+ * from `names` does. For a node made without `names`, or a JSON or `structuredClone` copy, leave out `name`
+ * and `isTypeOnly` before you pass new `names`, or they replace the new `names` and set their space.
  */
 export function createImport(input: ImportInput): ImportNode {
   if (!input.names) return { ...withoutDerived(input), name: input.name ?? [], kind: nodeKinds.import }
@@ -58,7 +58,8 @@ export function createImport(input: ImportInput): ImportNode {
 }
 
 /**
- * Creates an `ExportNode`, with the deprecated fields and copy rules of {@link createImport}.
+ * Creates an `ExportNode`, with the deprecated fields of {@link createImport}. For a node made without
+ * `names`, or a JSON or `structuredClone` copy, leave out `name` and `isTypeOnly` before you pass new `names`.
  */
 export function createExport(input: ExportInput): ExportNode {
   if (!input.names) return { ...withoutDerived(input), kind: nodeKinds.export }
