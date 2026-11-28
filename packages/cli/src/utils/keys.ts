@@ -20,7 +20,7 @@ export type KeyListenerOptions = {
  * map {@link CTRL_C} to keep it working. While it listens, clack's Ctrl+C alias is lifted: a spinner
  * reads stdin too and would otherwise exit the process before the caller can clean up.
  */
-export class KeyListener {
+class KeyListener {
   readonly #keys: Record<string, () => void>
   readonly #input: KeyInput
   readonly #cancelAlias: ReturnType<typeof prompts.settings.aliases.get>
@@ -44,9 +44,10 @@ export class KeyListener {
   }
 
   /**
-   * Turns raw mode back on. A clack spinner restores the terminal when it stops, so call it after each spinner.
+   * Turns raw mode back on. A clack spinner restores the terminal when it stops, so call it after each
+   * spinner. Bound, since watch mode keeps it apart from the listener.
    */
-  arm(): void {
+  readonly arm = (): void => {
     if (this.#restored) return
     this.#input.setRawMode(true)
     this.#input.resume()
@@ -72,7 +73,7 @@ export class KeyListener {
  *
  * @returns `undefined` when stdin is not a TTY, otherwise the listener.
  */
-export function createKeyListener(options: KeyListenerOptions): KeyListener | undefined {
+export function createKeyListener(options: KeyListenerOptions): { arm: () => void; restore: () => void } | undefined {
   if (!(options.input ?? process.stdin).isTTY) return undefined
   return new KeyListener(options)
 }
