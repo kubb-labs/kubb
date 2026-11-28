@@ -24,7 +24,6 @@ export default defineConfig({
         '**/types.ts',
         '**/jsx-runtime.ts',
         '**/bin/**',
-        // Excluded from coverage, so codecov.yml has no component for these two packages.
         '**/packages/cli/**',
         '**/packages/kubb/**',
         '**/tests/**',

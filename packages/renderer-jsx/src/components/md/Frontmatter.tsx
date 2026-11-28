@@ -15,7 +15,7 @@ export type FrontmatterProps = {
 /**
  * Emits a YAML frontmatter envelope at the top of a generated markdown file.
  *
- * Renders a raw source block (like `<Raw>`) containing `---\n<yaml>\n---`. Place it as
+ * Emits a `<Raw>` block containing `---\n<yaml>\n---`. Place it as
  * the first child of `<File>` so it appears at the top of the output. Pair with
  * `parserMd` to write `.md` files whose frontmatter downstream tooling can read.
  *

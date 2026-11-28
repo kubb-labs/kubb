@@ -1,5 +1,5 @@
-# actions/labeler v5+ schema. `all-globs-to-any-file` labels a pull request when one changed file
-# matches every glob, so a change to only the package.json (a version bump) adds no label.
+# `all-globs-to-any-file` labels a pull request when one changed file matches every glob, so a
+# change to only the package.json (a version bump) adds no label.
 'docs':
   - changed-files:
       - all-globs-to-any-file: ['docs/**', '!docs/**/package.json']

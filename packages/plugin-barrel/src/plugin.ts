@@ -76,7 +76,7 @@ function getState(config: Config): BarrelState {
  *
  * @example
  * ```ts
- * import { defineConfig } from 'kubb/config'
+ * import { defineConfig } from 'kubb'
  * import { pluginBarrel } from '@kubb/plugin-barrel'
  * import { pluginTs } from '@kubb/plugin-ts'
  * import { pluginZod } from '@kubb/plugin-zod'
