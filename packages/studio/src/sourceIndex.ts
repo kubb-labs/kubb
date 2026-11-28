@@ -113,33 +113,17 @@ function locateInSpec({
   if (!adapter?.locate) return undefined
   const starts = lineStarts(source)
   const positions: SourceIndexSpec['positions'] = {}
-  const locate = (pointer: string) => {
-    try {
-      return adapter.locate!(source, { kind: kindOf(pointer) === 'operation' ? 'operation' : 'schema', pointer })
-    } catch {
-      return undefined
+  try {
+    for (const pointer of pointers) {
+      const range = adapter.locate(source, { kind: kindOf(pointer) === 'operation' ? 'operation' : 'schema', pointer })
+      if (range) positions[pointer] = toPosition(starts, range.start)
     }
-  }
-  for (const pointer of pointers) {
-    const range = candidatePointers(pointer).reduce<ReturnType<typeof locate>>((found, candidate) => found ?? locate(candidate), undefined)
-    if (range) positions[pointer] = toPosition(starts, range.start)
+  } catch {
+    // A third-party adapter's `locate` must not fail a generation that already finished.
+    return undefined
   }
   if (!Object.keys(positions).length) return undefined
   return path ? { path, positions } : { positions }
-}
-
-/**
- * The pointers to try for `pointer`, best first. An adapter can point into a shape it built, such as the `allOf` it makes
- * from `oneOf` next to `properties`, so the same pointer without its `allOf` steps comes next, then each parent key.
- */
-export function candidatePointers(pointer: string): Array<string> {
-  const candidates = [pointer]
-  const flattened = pointer.replace(/\/allOf\/\d+(?=\/|$)/g, '')
-  if (flattened !== pointer) candidates.push(flattened)
-  // Parents of the flattened pointer, down to a top-level key such as `#/components/schemas/Pet`.
-  const segments = flattened.split('/')
-  for (let end = segments.length - 1; end > 3; end--) candidates.push(segments.slice(0, end).join('/'))
-  return [...new Set(candidates)]
 }
 
 function lineStarts(text: string): Array<number> {

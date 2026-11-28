@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import type { Adapter } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { buildSourceIndex, candidatePointers, createSourceIndexCollector } from './sourceIndex.ts'
+import { buildSourceIndex, createSourceIndexCollector } from './sourceIndex.ts'
 
 const { createContent, createFile, createInput, createOperation, createResponse, createSchema, createSource, createText } = ast.factory
 
@@ -128,17 +128,5 @@ describe('buildSourceIndex', () => {
     const index = buildSourceIndex({ files: collect().files, input, positions: false })
 
     expect(index.entries).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
-  })
-})
-
-describe('candidatePointers', () => {
-  it('tries the pointer, then without the allOf an adapter added, then each parent key', () => {
-    expect(candidatePointers('#/components/schemas/Pet/allOf/1/properties/status')).toEqual([
-      '#/components/schemas/Pet/allOf/1/properties/status',
-      '#/components/schemas/Pet/properties/status',
-      '#/components/schemas/Pet/properties',
-      '#/components/schemas/Pet',
-    ])
-    expect(candidatePointers('#/paths/~1pet/post')).toEqual(['#/paths/~1pet/post'])
   })
 })

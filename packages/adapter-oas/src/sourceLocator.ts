@@ -202,8 +202,13 @@ export function rememberEvents({ source, events }: { source: string; events: Rea
   indexes.set(source, indexEvents(events))
 }
 
+// The adapter merges `oneOf` or `anyOf` next to `properties` into an `allOf` the spec does not have, so its
+// pointers can step through `/allOf/<n>`. Without those steps the pointer names the key the user wrote.
+const withoutAllOf = (pointer: string) => pointer.replace(/\/allOf\/\d+(?=\/|$)/g, '')
+
 /**
- * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source.
+ * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source. A pointer through an `allOf`
+ * the spec does not have falls back to the same pointer without its `allOf` steps.
  */
 export const locate: NonNullable<Adapter['locate']> = (source, location) => {
   if (!('pointer' in location)) return undefined
@@ -212,5 +217,6 @@ export const locate: NonNullable<Adapter['locate']> = (source, location) => {
 
   const locator = createSourceLocator({ index, source })
   const ref = 'ref' in location ? location.ref : undefined
-  return locator.find(location.pointer) ?? (ref ? locator.findRef(ref) : undefined)
+  const flattened = withoutAllOf(location.pointer)
+  return locator.find(location.pointer) ?? (flattened === location.pointer ? undefined : locator.find(flattened)) ?? (ref ? locator.findRef(ref) : undefined)
 }
