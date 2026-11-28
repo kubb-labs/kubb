@@ -45,7 +45,7 @@ describe('parserMd', () => {
     })
     const renderer = jsxRenderer()
     await renderer.render(jsx(File, { baseName: 'post.md', path: '/post.md', children: [jsx(Frontmatter, { data }), jsx(Raw, { children: 'Body.' })] }))
-    const expected = "---\ntitle: Hi\ntags:\n  - a\n  - b\nnested:\n  key: \"value: with colon\"\n---\n\nBody."
+    const expected = '---\ntitle: Hi\ntags:\n  - a\n  - b\nnested:\n  key: "value: with colon"\n---\n\nBody.'
 
     expect(parserMd().parse(fromMeta)).toBe(expected)
     expect(parserMd().parse(renderer.files[0]!)).toBe(expected)
