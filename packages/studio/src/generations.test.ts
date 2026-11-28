@@ -104,6 +104,18 @@ describe('createGenerationStore', () => {
     expect((await storage.readKeys()).some((key) => key.endsWith('a.ts'))).toBe(false)
   })
 
+  it('keeps both of two generations added at the same time', async () => {
+    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 8, maxMb: 10 })
+    const [first, second] = await Promise.all(
+      ['job-1', 'job-2'].map((jobId) => store.keep({ jobId, files: sourceFiles({ 'a.ts': jobId }), maxSetMb: 1 })),
+    )
+
+    await Promise.all([store.add({ jobId: 'job-1', output: first! }), store.add({ jobId: 'job-2', output: second! })])
+
+    expect((await store.get('job-1'))?.jobId).toBe('job-1')
+    expect((await store.get('job-2'))?.jobId).toBe('job-2')
+  })
+
   it('drops the oldest past the count, and their files with them', async () => {
     const storage = memoryStorage()
     const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })

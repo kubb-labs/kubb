@@ -222,6 +222,8 @@ export class GenerationStore {
   readonly #ttlMs: number | undefined
   readonly #now: () => number
   #index: Array<KeptGeneration> | undefined
+  // Index mutations read, drop, and write across awaits, so they run one at a time.
+  #indexLock: Promise<void> = Promise.resolve()
 
   constructor({ storage, maxCount, maxMb, ttlMs, now = Date.now }: GenerationStoreOptions) {
     this.#storage = storage
@@ -279,7 +281,17 @@ export class GenerationStore {
     await this.#storage.empty(dirOf(jobId))
   }
 
-  async add(generation: KeptGeneration): Promise<void> {
+  /**
+   * Records `generation` in the index and drops what falls outside its budget. Calls run one after
+   * another, so two at once, such as a generation during a reconnect, never lose an index update.
+   */
+  add(generation: KeptGeneration): Promise<void> {
+    const next = this.#indexLock.catch(() => {}).then(() => this.#add(generation))
+    this.#indexLock = next
+    return next
+  }
+
+  async #add(generation: KeptGeneration): Promise<void> {
     const current = await this.#load()
     for (const expired of current.filter((entry) => !this.#isLive(entry))) await this.drop(expired.jobId)
     const live = current.filter((entry) => entry.jobId !== generation.jobId && this.#isLive(entry))
