@@ -150,7 +150,9 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
   }
   if (options.token) {
     // On stderr, so a `--json` run keeps stdout to its one JSON line.
-    console.error('⚠ --token is deprecated: it shows the CI API key in the process list and the shell history. Set KUBB_TOKEN instead.')
+    console.error(
+      `${styleText('yellow', 'Warning:')} --token is deprecated: it shows the CI API key in the process list and the shell history. Set KUBB_TOKEN instead.`,
+    )
   }
   const { configs } = await loadConfigs(options)
   const ci = resolveCiIdentity(options)

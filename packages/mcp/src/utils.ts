@@ -3,7 +3,7 @@ import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { CONFIG_EXTENSIONS } from '@internals/shared'
 import { isRealPathInside } from '@internals/utils'
-import { createPublicFetch, type Diagnostic, Diagnostics } from '@kubb/core'
+import { type Diagnostic, Diagnostics, getInputKind } from '@kubb/core'
 
 /**
  * Renders diagnostics as a plain-text block for an AI assistant, through the same
@@ -36,33 +36,23 @@ export async function checkConfigPath(configPath: string): Promise<{ file: strin
  * Checks a spec path or URL the AI client supplies, the same way for every tool that reads one. A local
  * path resolves from `root` and must stay inside the working directory `base` after symlinks resolve. An
  * http(s) URL is allowed, with any number of slashes after the scheme, as the adapter reads it. A git input
- * is refused. Returns the reason when the input is refused, else the `fetch` to read the spec and its `$ref`
- * URLs with: it only reaches public hosts, so the client cannot point Kubb at `localhost`, a private network,
- * or a cloud metadata address.
+ * is refused. Returns the reason when the input is refused.
  *
  * @example
  * ```ts
- * const checked = await checkInputPath({ input: './openapi.yaml', root: process.cwd(), base: process.cwd() })
- * if ('error' in checked) return tool.error(checked.error)
+ * const refusal = await checkInputPath({ input: './openapi.yaml', root: process.cwd(), base: process.cwd() })
+ * if (refusal) return tool.error(refusal)
  * ```
  */
-export async function checkInputPath({
-  input,
-  root,
-  base,
-}: {
-  input: string
-  root: string
-  base: string
-}): Promise<{ error: string } | { fetch: typeof fetch }> {
+export async function checkInputPath({ input, root, base }: { input: string; root: string; base: string }): Promise<string | undefined> {
   // The adapter reads `http:/host` as a URL too, so a single slash must not pass as a local path.
-  if (/^https?:\/+/i.test(input)) return { fetch: createPublicFetch() }
-  if (/^git\+/i.test(input))
-    return { error: 'Invalid inputPath: a git input is not supported, pass an http(s) URL or a path within the current working directory' }
+  if (/^https?:\/+/i.test(input)) return undefined
+  if (getInputKind(input) === 'git')
+    return 'Invalid inputPath: a git input is not supported, pass an http(s) URL or a path within the current working directory'
   if (!(await isRealPathInside({ target: path.resolve(root, input), base }))) {
-    return { error: 'Invalid inputPath: must be an http(s) URL or within the current working directory' }
+    return 'Invalid inputPath: must be an http(s) URL or within the current working directory'
   }
-  return { fetch: createPublicFetch() }
+  return undefined
 }
 
 /**

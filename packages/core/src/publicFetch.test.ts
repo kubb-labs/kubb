@@ -5,7 +5,7 @@ import net from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createLimitedPublicFetch, createPublicFetch, isNotPublicAddressError } from './publicFetch.ts'
+import { createPublicFetch, isNotPublicAddressError } from './publicFetch.ts'
 
 const servers: Array<http.Server> = []
 
@@ -91,40 +91,60 @@ describe('createPublicFetch', () => {
     expect(reached).not.toHaveBeenCalled()
   })
 
-  it('fails a body that stalls after the headers', async () => {
+  // Node runs socket timeouts and `AbortSignal.timeout` on its own timers, which fake timers do not reach,
+  // so these two tests take the timer callbacks and fire them by hand.
+  it('fails a body that stalls for 30 seconds after the headers', async () => {
     const url = await serve('127.0.0.1', (_req, res) => res.writeHead(200).write('openapi: '))
+    const idle: Array<[number, () => void]> = []
+    using _timeoutSpy = vi.spyOn(http.ClientRequest.prototype, 'setTimeout').mockImplementation(function (this: http.ClientRequest, ms, callback) {
+      idle.push([ms, callback!])
+      return this
+    })
 
-    const response = await createLimitedPublicFetch({ blocked: onlySecond, idleTimeoutMs: 50 })(url)
+    const response = await createPublicFetch({ blocked: onlySecond })(url)
+    const [[ms, fire] = [0, () => {}]] = idle
+    fire()
 
-    await expect(response.text()).rejects.toThrow('sent nothing')
+    expect(ms).toBe(30_000)
+    await expect(response.text()).rejects.toThrow('sent nothing for 30 seconds')
   })
 
-  it('fails a body that trickles past the total timeout', async () => {
+  it('fails a body still arriving after 60 seconds in total', async () => {
     const url = await serve('127.0.0.1', (_req, res) => {
       res.writeHead(200)
       const timer = setInterval(() => res.write(' '), 10)
       res.on('close', () => clearInterval(timer))
     })
+    const deadline = new AbortController()
+    using timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
 
-    const response = await createLimitedPublicFetch({ blocked: onlySecond, timeoutMs: 150, idleTimeoutMs: 1000 })(url)
+    const response = await createPublicFetch({ blocked: onlySecond })(url)
+    deadline.abort(new DOMException('The operation timed out.', 'TimeoutError'))
 
+    expect(timeoutSpy).toHaveBeenCalledWith(60_000)
     await expect(response.text()).rejects.toMatchObject({ name: 'TimeoutError' })
   })
 
-  it('stops reading from the host when the body passes the size limit', async () => {
+  it('stops reading from the host when the body passes 50 MB', async () => {
     const closed = Promise.withResolvers<void>()
+    const chunk = Buffer.alloc(1024 * 1024)
     const url = await serve('127.0.0.1', (_req, res) => {
       res.writeHead(200)
-      const timer = setInterval(() => res.write(Buffer.alloc(1024)), 5)
-      res.on('close', () => {
-        clearInterval(timer)
-        closed.resolve()
-      })
+      // 60 MB, more than the limit, written as fast as the connection takes it.
+      let sent = 0
+      const send = () => {
+        while (sent < 60 && !res.destroyed) {
+          sent++
+          if (!res.write(chunk)) return res.once('drain', send)
+        }
+      }
+      send()
+      res.on('close', () => closed.resolve())
     })
 
-    const response = await createLimitedPublicFetch({ blocked: onlySecond, maxBytes: 4096 })(url)
+    const response = await createPublicFetch({ blocked: onlySecond })(url)
 
-    await expect(response.text()).rejects.toThrow('larger than')
+    await expect(response.text()).rejects.toThrow('larger than 50 MB')
     await expect(closed.promise).resolves.toBeUndefined()
   })
 

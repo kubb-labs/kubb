@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { adapterOas } from '@kubb/adapter-oas'
-import { Diagnostics } from '@kubb/core'
+import { createPublicFetch, Diagnostics } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
@@ -27,11 +27,11 @@ export const validateTool = defineTool(
   async ({ inputPath }) => {
     const base = path.resolve(process.cwd())
     // The AI client supplies the spec, so it must stay inside the working directory or on a public host.
-    const checked = await checkInputPath({ input: inputPath, root: base, base })
-    if ('error' in checked) return tool.error(checked.error)
+    const refusal = await checkInputPath({ input: inputPath, root: base, base })
+    if (refusal) return tool.error(refusal)
     try {
       // A `$ref` may only read files inside the working directory, and fetch public hosts only.
-      await adapterOas().validate(inputPath, { throwOnError: true, fileRefs: [base], fetch: checked.fetch })
+      await adapterOas().validate(inputPath, { throwOnError: true, fileRefs: [base], fetch: createPublicFetch() })
       return tool.text(`Validation successful: ${inputPath}`)
     } catch (err) {
       const diagnostic = Diagnostics.from(err)

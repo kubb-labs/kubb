@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
-import { type Config, createKubb, type Diagnostic, Diagnostics, type KubbHooks, Hookable } from '@kubb/core'
+import { type Config, createKubb, createPublicFetch, type Diagnostic, Diagnostics, type KubbHooks, Hookable } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
@@ -30,10 +30,10 @@ const generateSchema = v.object({
 })
 
 /**
- * Checks the spec and the output folder against the working directory, and returns the reason when one is refused,
- * or the `fetch` to read a URL spec with. The AI client supplies them or wrote them to the config with `kubb_init`,
- * and `output.clean` empties the output folder. Core resolves both against `config.root`, which the loader already
- * made absolute, so the check does as well. `file` is the config that holds `output` when the AI client did not pass it.
+ * Checks the spec and the output folder against the working directory, and returns the reason when one is refused.
+ * The AI client supplies them or wrote them to the config with `kubb_init`, and `output.clean` empties the output folder.
+ * Core resolves both against `config.root`, which the loader already made absolute, so the check does as well.
+ * `file` is the config that holds `output` when the AI client did not pass it.
  */
 async function checkPaths({
   root,
@@ -47,10 +47,10 @@ async function checkPaths({
   input?: string
   output?: string
   file?: string
-}): Promise<{ error: string } | { fetch?: typeof fetch }> {
+}): Promise<string | undefined> {
   const refusal = output ? await checkOutputPath({ outputPath: output, root, base, source: file ? `output.path in ${file}` : undefined }) : undefined
-  if (refusal) return { error: refusal }
-  return input ? checkInputPath({ input, root, base }) : {}
+  if (refusal) return refusal
+  return input ? checkInputPath({ input, root, base }) : undefined
 }
 
 export const generateTool = defineTool(
@@ -111,14 +111,14 @@ export const generateTool = defineTool(
         return failure(`Failed to load config ${file}`, [Diagnostics.from(error)])
       }
 
-      const paths = await checkPaths({
+      const refusal = await checkPaths({
         root: userConfig.root ?? base,
         base,
         input,
         output: output ?? userConfig.output?.path,
         file: output ? undefined : file,
       })
-      if ('error' in paths) return tool.error(paths.error)
+      if (refusal) return tool.error(refusal)
 
       const config: Config = {
         ...userConfig,
@@ -134,7 +134,7 @@ export const generateTool = defineTool(
       notify('CONFIG_READY', 'Configuration ready')
 
       // A spec the AI client supplies may only read `$ref` files inside the working directory, and public hosts only.
-      const kubb = createKubb(config, { hooks, ...('fetch' in paths && { fileRefs: [base], fetch: paths.fetch }) })
+      const kubb = createKubb(config, { hooks, ...(input && { fileRefs: [base], fetch: createPublicFetch() }) })
       const result = await kubb.generate()
       notify('BUILD_END', `Build complete - Generated ${result.files.length} files`)
 
