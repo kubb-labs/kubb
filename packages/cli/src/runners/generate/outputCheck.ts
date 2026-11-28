@@ -1,6 +1,7 @@
 import { join, relative, resolve } from 'node:path'
 import { diffHunks, inParallel, listFiles, read, toPosixPath } from '@internals/utils'
 import {
+  assertValidConfig,
   type Config,
   createLockfile,
   Diagnostics,
@@ -114,6 +115,9 @@ export class OutputCheck {
           help: 'Run --check on a config that uses the default fs storage.',
         })
       }
+
+      // The overrides below hide `output.format` and `output.lint`, so check them first.
+      assertValidConfig(config)
 
       return {
         ...config,
