@@ -89,9 +89,14 @@ export async function getWorkerStatus(): Promise<{ running: boolean; state: Work
   }
 }
 
-export async function stopWorker(): Promise<void> {
+/**
+ * Stops this project's background worker through its authenticated control port.
+ *
+ * @returns `true` when a running worker was stopped, `false` when none was running.
+ */
+export async function stopWorker(): Promise<boolean> {
   const record = await readWorker()
-  if (!record) return
+  if (!record) return false
   try {
     await requestWorker(record, 'stop')
   } catch (error) {
@@ -108,14 +113,14 @@ export async function stopWorker(): Promise<void> {
         help: 'Check `worker.log`, then stop the process by hand if it is still running.',
       })
     }
-    return
+    return false
   }
   const deadline = Date.now() + 15_000
   while (Date.now() < deadline) {
     try {
       await requestWorker(record, 'status')
     } catch {
-      return
+      return true
     }
     await delay(100)
   }

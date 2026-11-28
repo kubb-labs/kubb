@@ -50,7 +50,7 @@ it('allows one simultaneous owner and stops only through authenticated control',
     },
     { once: true },
   )
-  await stopWorker()
+  expect(await stopWorker()).toBe(true)
   expect(signals[ownerIndex]!.signal.aborted).toBe(true)
   expect(await getWorkerStatus()).toEqual({ running: false, state: 'stopped' })
 })
@@ -63,7 +63,7 @@ it('reclaims stale state without signaling its PID and retains login-required st
   const record = JSON.parse(await readFile(file, 'utf8')) as { port: number }
   // PID reuse is harmless: ownership comes from the listener and nonce.
   await writeFile(file, JSON.stringify({ ...record, pid: process.pid, state: 'connected' }))
-  await expect(stopWorker()).resolves.toBeUndefined()
+  await expect(stopWorker()).resolves.toBe(false)
   const listener = createServer((socket) => socket.once('data', () => socket.end('{}')))
   await new Promise<void>((resolve) => listener.listen(record.port, '127.0.0.1', resolve))
   try {
@@ -76,7 +76,11 @@ it('reclaims stale state without signaling its PID and retains login-required st
   await next.state('authentication required')
   await next.close()
   expect(await getWorkerStatus()).toEqual({ running: false, state: 'authentication required' })
-  await expect(stopWorker()).resolves.toBeUndefined()
+  await expect(stopWorker()).resolves.toBe(false)
+})
+
+it('reports that no worker was running when there is no record', async () => {
+  await expect(stopWorker()).resolves.toBe(false)
 })
 
 it('keeps saving worker state after one write fails', async () => {

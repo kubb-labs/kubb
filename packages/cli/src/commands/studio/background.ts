@@ -18,7 +18,7 @@ export const stopCommand = define({
   description: "Stop this project's background connection and keep its pairing.",
   async run() {
     const { stopWorker } = await import('../../runners/studio/background.ts')
-    await stopWorker()
-    console.log('Background connection stopped.')
+    const stopped = await stopWorker()
+    console.log(stopped ? 'Background connection stopped.' : 'No background connection is running.')
   },
 })
