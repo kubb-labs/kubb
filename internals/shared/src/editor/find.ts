@@ -15,6 +15,7 @@ import {
   type VariableDeclaration,
   commentTypes,
   nodeTypes,
+  parseExpression,
   parseSource,
   propertyKinds,
   unaryOperators,
@@ -24,7 +25,7 @@ import { getPosition, quotes, type Quote } from './text.ts'
 import { type ConfigRef, extensionKinds, type OptionValue } from './types.ts'
 
 /** The marker `disable-plugin` writes, with the block's line count so `enable-plugin` restores exactly those lines. */
-const DISABLED_MARKER_PATTERN = /^kubb:disabled (.+)\s+(\d+)$/
+const DISABLED_MARKER_PATTERN = /^kubb:disabled ((?:@[\w.~-]+\/)?[\w.~-]+)\s+(\d+)$/
 
 /** Identifiers the editor matches by name. */
 const identifiers = { defineConfig: 'defineConfig', require: 'require', module: 'module', exports: 'exports' } as const
@@ -36,7 +37,10 @@ export type ParsedConfig = { program: Program; comments: ReadonlyArray<Comment>;
 export type ValueNode = Expression | SpreadElement | null | undefined
 export type Import = { from: string; exported: string }
 export type FactoryCall = { importName: string; exportName: string; packageName: string; call: CallExpression }
-export type DisabledBlock = { packageName: string; line: number; end: number; code: Array<string> }
+/**
+ * One `disable-plugin` block. `invalid` says why an edit must not restore or delete it.
+ */
+export type DisabledBlock = { packageName: string; line: number; end: number; code: Array<string>; invalid?: string }
 
 // Finding the config
 
@@ -258,18 +262,44 @@ function startsLine(source: string, offset: number): boolean {
   return source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset).trim() === ''
 }
 
-/** The `disable-plugin` blocks in this config, read from marker comments since the call is no longer a node. */
-export function findDisabled(source: string, comments: ReadonlyArray<Comment>, config: ObjectExpression): Array<DisabledBlock> {
+function checkDisabled({
+  lines,
+  line,
+  end,
+  code,
+  packageName,
+  program,
+}: Omit<DisabledBlock, 'invalid'> & { lines: Array<string>; program: Program }): string | undefined {
+  if (end <= line) return 'its marker counts no lines'
+  if (lines.slice(line, end).some((text) => !text.trimStart().startsWith('//'))) return 'a line its marker counts is not a comment'
+  const call = parseExpression(code.join('\n').trim().replace(/,$/, ''))
+  const callee = call?.type === nodeTypes.callExpression && call.callee.type === nodeTypes.identifier ? call.callee.name : undefined
+  if (!callee || getImports(program).get(callee)?.from !== packageName) return `the lines its marker counts are not a call of ${packageName}`
+  return undefined
+}
+
+/**
+ * The `disable-plugin` blocks in this config, read from marker comments since the call is no longer a node.
+ * A block that is not all comments inside the entry, or not a call of the marker's package, is `invalid`.
+ */
+export function findDisabled(
+  source: string,
+  { program, comments }: Pick<ParsedConfig, 'program' | 'comments'>,
+  config: ObjectExpression,
+): Array<DisabledBlock> {
   const lines = source.split('\n')
+  const lastLine = getPosition(source, config.end).line
 
   return comments.flatMap((comment) => {
     const match = comment.type === commentTypes.line ? comment.value.trim().match(DISABLED_MARKER_PATTERN) : null
     // Only markers inside this entry, on a line of their own, so another entry or a trailing comment never matches.
     if (!match || comment.start < config.start || comment.end > config.end || !startsLine(source, comment.start)) return []
 
+    const packageName = match[1]!
     const line = getPosition(source, comment.start).line
-    const end = line + Number(match[2])
+    const end = Math.min(line + Number(match[2]), lastLine)
     const code = lines.slice(line, end).map((text) => text.replace(/^(\s*)\/\/ ?/, '$1').replace(/^\s+$/, ''))
-    return [{ packageName: match[1]!, line, end, code }]
+    const invalid = checkDisabled({ lines, line, end, code, packageName, program })
+    return [{ packageName, line, end, code, ...(invalid && { invalid }) }]
   })
 }

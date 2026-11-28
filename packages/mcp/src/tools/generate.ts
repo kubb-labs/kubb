@@ -1,11 +1,12 @@
 import path from 'node:path'
 import process from 'node:process'
 import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
-import { type Config, createKubb, type Diagnostic, Diagnostics, type KubbHooks, Hookable } from '@kubb/core'
+import { createPublicFetch } from '@internals/utils'
+import { type Config, createKubb, type Diagnostic, Diagnostics, getInputKind, type KubbHooks, Hookable } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
-import { checkConfigPath, checkOutputPath, formatDiagnostics, isRealPathInside } from '../utils.ts'
+import { checkConfigPath, checkInputPath, checkOutputPath, formatDiagnostics } from '../utils.ts'
 import { configPathSchema } from './shared.ts'
 
 const generateSchema = v.object({
@@ -14,7 +15,7 @@ const generateSchema = v.object({
     v.pipe(
       v.string(),
       v.minLength(1),
-      v.description('Path inside the working directory, or http(s) URL, of the OpenAPI/Swagger spec. Overrides `input` in the config'),
+      v.description('Path inside the working directory, or http(s) URL on a public host, of the OpenAPI/Swagger spec. Overrides `input` in the config'),
     ),
   ),
   outputPath: v.optional(
@@ -35,6 +36,10 @@ const generateSchema = v.object({
  * Core resolves both against `config.root`, which the loader already made absolute, so the check does as well.
  * `file` is the config that holds `output` when the AI client did not pass it.
  */
+function specPath(input: Config['input']): string | undefined {
+  return typeof input === 'string' && getInputKind(input) !== 'inline' ? input : undefined
+}
+
 async function checkPaths({
   root,
   base,
@@ -50,10 +55,32 @@ async function checkPaths({
 }): Promise<string | undefined> {
   const refusal = output ? await checkOutputPath({ outputPath: output, root, base, source: file ? `output.path in ${file}` : undefined }) : undefined
   if (refusal) return refusal
-  if (input && !/^https?:\/\//i.test(input) && !(await isRealPathInside({ target: path.resolve(root, input), base }))) {
-    return 'Invalid inputPath: must be a URL or within the current working directory'
+  return input ? checkInputPath({ input, root, base }) : undefined
+}
+
+async function findConfig({ configPath, base }: { configPath?: string; base: string }): Promise<{ file: string } | { error: string }> {
+  if (configPath) return checkConfigPath(configPath)
+  const file = findConfigFile(base)
+  if (file) return { file }
+  return {
+    error: `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
   }
-  return undefined
+}
+
+async function loadFirstConfig({ file, logLevel, configPath }: { file: string; logLevel?: string; configPath?: string }): Promise<Config> {
+  const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
+  if (!first) {
+    throw new Diagnostics.Error({ code: Diagnostics.code.unknown, severity: 'error', message: 'The config file exports an empty array of configurations' })
+  }
+  return first
+}
+
+function withOverrides({ userConfig, input, output }: { userConfig: Config; input?: string; output?: string }): Config {
+  return {
+    ...userConfig,
+    input: input ?? userConfig.input,
+    output: output ? { ...userConfig.output, path: output } : userConfig.output,
+  }
 }
 
 export const generateTool = defineTool(
@@ -91,25 +118,13 @@ export const generateTool = defineTool(
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
 
       const base = path.resolve(process.cwd())
-      const checked = configPath ? await checkConfigPath(configPath) : undefined
-      if (checked && 'error' in checked) return tool.error(checked.error)
-      const file = checked?.file ?? findConfigFile(base)
-      if (!file) {
-        return tool.error(
-          `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
-        )
-      }
+      const found = await findConfig({ configPath, base })
+      if ('error' in found) return tool.error(found.error)
+      const { file } = found
 
       let userConfig: Config
       try {
-        const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
-        if (!first)
-          throw new Diagnostics.Error({
-            code: Diagnostics.code.unknown,
-            severity: 'error',
-            message: 'The config file exports an empty array of configurations',
-          })
-        userConfig = first
+        userConfig = await loadFirstConfig({ file, logLevel, configPath })
       } catch (error) {
         return failure(`Failed to load config ${file}`, [Diagnostics.from(error)])
       }
@@ -117,26 +132,19 @@ export const generateTool = defineTool(
       const refusal = await checkPaths({
         root: userConfig.root ?? base,
         base,
-        input,
+        // The config's own input too: `kubb_init` may have written a path that a symlink now leads outside.
+        input: input ?? specPath(userConfig.input),
         output: output ?? userConfig.output?.path,
         file: output ? undefined : file,
       })
       if (refusal) return tool.error(refusal)
 
-      const config: Config = {
-        ...userConfig,
-        input: input ?? userConfig.input,
-        output: output
-          ? {
-              ...userConfig.output,
-              path: output,
-            }
-          : userConfig.output,
-      }
+      const config = withOverrides({ userConfig, input, output })
 
       notify('CONFIG_READY', 'Configuration ready')
 
-      const kubb = createKubb(config, { hooks })
+      // The client may have written the config's input too, so every spec reads `$ref` files inside the working directory and public hosts only.
+      const kubb = createKubb(config, { hooks, fileRefs: [base], fetch: createPublicFetch() })
       const result = await kubb.generate()
       notify('BUILD_END', `Build complete - Generated ${result.files.length} files`)
 

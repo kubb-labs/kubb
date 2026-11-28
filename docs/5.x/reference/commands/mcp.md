@@ -59,7 +59,7 @@ Every tool sets the MCP [tool annotations](https://modelcontextprotocol.io/speci
 | `kubb_generate` | `false`        | `true`            | `true`           | `true`          |
 | `kubb_validate` | `true`         |                   | `true`           | `true`          |
 | `kubb_diff`     | `true`         |                   | `true`           | `true`          |
-| `kubb_init`     | `false`        | `false`           | `true`           | `false`         |
+| `kubb_init`     | `false`        | `false`           | `true`           | `true`          |
 | `kubb_add`      | `false`        | `false`           | `true`           | `true`          |
 | `kubb_update`   | `false`        | `true`            | `true`           | `true`          |
 | `kubb_remove`   | `false`        | `true`            | `true`           | `true`          |
@@ -92,7 +92,7 @@ Path to a `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, or `.cjs` config file inside the
 :::
 
 :::field{name="inputPath" type="string"}
-Spec path or URL. Overrides the config's `input`.
+Spec path inside the [working directory](#working-directory), or an `http:` or `https:` URL on a public host. Overrides the config's `input`.
 :::
 
 :::field{name="outputPath" type="string"}
@@ -127,24 +127,24 @@ Set to `false` to compare with the generated text alone, as `--no-lockfile` does
 
 ### `kubb_validate` {#kubb-validate}
 
-Validates an OpenAPI or Swagger document with the bundled OpenAPI adapter. It does not read the config, and it writes nothing. A `$ref` may read local files only inside the [working directory](#working-directory), and fetch URLs only on public hosts.
+Validates an OpenAPI or Swagger document with the bundled OpenAPI adapter. It does not read the config, and it writes nothing. The spec must be a file inside the [working directory](#working-directory) or a URL on a public host. A `$ref` may read local files only inside the working directory, and fetch URLs only on public hosts.
 
 ::field-group
 
 :::field{name="inputPath" type="string" required}
-Path or URL of the spec.
+Path inside the [working directory](#working-directory), or `http:` or `https:` URL on a public host, of the spec.
 :::
 
 ::
 
 ### `kubb_init` {#kubb-init}
 
-Writes a `kubb.config.ts` with an empty `plugins` array to the working directory, and fails when one exists. It installs nothing. Its reply tells the agent to call `kubb_add` for each plugin.
+Writes a `kubb.config.ts` with an empty `plugins` array to the working directory, and fails when one exists. It installs nothing. When the spec already exists, it reads the spec first with the limits of `kubb_validate`, and writes nothing if a `$ref` leaves the working directory or the spec or a `$ref` is on a host that is not public. Its reply tells the agent to call `kubb_add` for each plugin.
 
 ::field-group
 
 :::field{name="inputPath" type="string"}
-Spec path written to the config. Default: `./openapi.yaml`.
+Spec path inside the [working directory](#working-directory), or `http:` or `https:` URL, written to the config. Default: `./openapi.yaml`.
 :::
 
 :::field{name="outputPath" type="string"}
@@ -226,7 +226,9 @@ Runs [`kubb list`](/docs/5.x/reference/commands/list) and returns the installed 
 The server runs in the folder the client starts it in:
 
 - `kubb_generate` looks for the config there, then in each parent folder.
-- `kubb_generate` rejects a `configPath` or `outputPath` outside that folder, and an `inputPath` outside it unless `inputPath` is an `http:` or `https:` URL. The check follows symlinks, and resolves `outputPath` and `inputPath` from the config's `root`.
+- `kubb_generate`, `kubb_validate`, and `kubb_init` reject a git `inputPath`, and a local `inputPath` outside that folder. An `http:` or `https:` `inputPath` is fetched from public hosts only, so `localhost`, a private network address, or a cloud metadata address fails.
+- `kubb_generate` and `kubb_validate` read every spec with the same limits, including the `input` a config names: the spec and its `$ref` URLs come from public hosts only, and a `$ref` reads local files only inside that folder.
+- `kubb_generate` rejects a `configPath` or `outputPath` outside that folder, and a config whose own `input` is a git input or a path outside it. The checks follow symlinks, and resolve `outputPath` and `inputPath` from the config's `root`.
 - `kubb_generate` also rejects a config whose own `output.path` is outside that folder, since `output.clean` empties it.
 - `kubb_diff`, `kubb_add`, and `kubb_remove` reject a `configPath` outside that folder too.
 - Every tool that runs the CLI runs it there.

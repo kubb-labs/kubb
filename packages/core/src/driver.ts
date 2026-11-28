@@ -24,6 +24,10 @@ export type DriverOptions = {
   signal?: AbortSignal
   fileRefs?: Array<string>
   /**
+   * The `fetch` the adapter reads URLs with. Unset, the adapter uses the global `fetch`.
+   */
+  fetch?: typeof fetch
+  /**
    * Passed to `fileManager.write` so files the output passes already normalized are left alone.
    */
   lockfile?: Lockfile
@@ -278,6 +282,7 @@ export class Driver {
       source: this.#adapterSource,
       signal: this.options.signal,
       fileRefs: this.options.fileRefs,
+      fetch: this.options.fetch,
     })
   }
 

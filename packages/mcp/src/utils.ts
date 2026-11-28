@@ -1,10 +1,10 @@
-import { lstat, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { CONFIG_EXTENSIONS } from '@internals/shared'
-import { isPathInside } from '@internals/utils'
-import { type Diagnostic, Diagnostics } from '@kubb/core'
+import { createPublicFetch, isRealPathInside } from '@internals/utils'
+import { adapterOas } from '@kubb/adapter-oas'
+import { type Diagnostic, Diagnostics, getInputKind } from '@kubb/core'
 
 /**
  * Renders diagnostics as a plain-text block for an AI assistant, through the same
@@ -14,38 +14,6 @@ import { type Diagnostic, Diagnostics } from '@kubb/core'
  */
 export function formatDiagnostics(diagnostics: ReadonlyArray<Diagnostic>): string {
   return diagnostics.map((diagnostic) => stripVTControlCharacters(Diagnostics.format(diagnostic, { audience: 'agent' }).join('\n'))).join('\n\n')
-}
-
-/**
- * The path with every symlink resolved. A path that does not exist yet resolves through its nearest existing parent.
- * Returns `undefined`, so the check fails closed, for a dangling symlink or any error other than a missing path.
- */
-async function realPath(target: string): Promise<string | undefined> {
-  const missing: Array<string> = []
-  for (let current = target; ; current = path.dirname(current)) {
-    try {
-      return path.join(await realpath(current), ...missing)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return undefined
-      // `realpath` also reports ENOENT for a symlink whose target is gone; that link could later point anywhere.
-      const isDanglingLink = await lstat(current).then(
-        (stats) => stats.isSymbolicLink(),
-        () => false,
-      )
-      if (isDanglingLink) return undefined
-      if (path.dirname(current) === current) return undefined
-      missing.unshift(path.basename(current))
-    }
-  }
-}
-
-/**
- * Whether `target`, after resolving symlinks, stays inside `base`. Fails closed when either path
- * cannot be resolved.
- */
-export async function isRealPathInside({ target, base }: { target: string; base: string }): Promise<boolean> {
-  const [real, realBase] = await Promise.all([realPath(target), realPath(base)])
-  return real !== undefined && realBase !== undefined && isPathInside(real, realBase)
 }
 
 /**
@@ -63,6 +31,29 @@ export async function checkConfigPath(configPath: string): Promise<{ file: strin
     return { error: 'Invalid config file path: must be within the current working directory' }
   }
   return { file }
+}
+
+/**
+ * The reason to refuse a spec the AI client supplies: a git input, or a local path outside `base`.
+ */
+export async function checkInputPath({ input, root, base }: { input: string; root: string; base: string }): Promise<string | undefined> {
+  // The adapter reads `http:/host` as a URL too, so a single slash must not pass as a local path.
+  if (/^https?:\/+/i.test(input)) return undefined
+  if (getInputKind(input) === 'git')
+    return 'Invalid inputPath: a git input is not supported, pass an http(s) URL or a path within the current working directory'
+  if (!(await isRealPathInside({ target: path.resolve(root, input), base }))) {
+    return 'Invalid inputPath: must be an http(s) URL or within the current working directory'
+  }
+  return undefined
+}
+
+/**
+ * Reads a spec the AI client supplies, so its `$ref`s may only read files inside `base` and fetch public hosts.
+ * Throws when it cannot be read within those limits, and with `throwOnError` also when it is invalid.
+ */
+export function readClientSpec({ input, base, throwOnError = false }: { input: string; base: string; throwOnError?: boolean }): Promise<void> {
+  const source = /^https?:\/+/i.test(input) ? input : path.resolve(base, input)
+  return adapterOas().validate(source, { throwOnError, fileRefs: [base], fetch: createPublicFetch() })
 }
 
 /**

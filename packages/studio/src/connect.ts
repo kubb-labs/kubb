@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
+import { createPublicFetch, getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -66,7 +66,6 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
-import { withPublicFetch } from './publicFetch.ts'
 import { runTool } from './runTool.ts'
 import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveFileRefs } from './resolveConfig.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
@@ -599,7 +598,7 @@ class Agent extends RpcTarget implements AgentApi {
     }
     // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
     const buildConfigs = mode.sandbox || mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
-    const run = () =>
+    const run = (fetch?: typeof globalThis.fetch) =>
       generate({
         configs: buildConfigs,
         only: buildConfigs.indexOf(buildConfig),
@@ -615,9 +614,10 @@ class Agent extends RpcTarget implements AgentApi {
           input: config.input,
           checkoutDir: checkout?.dir,
         }),
+        fetch,
       })
-    // The adapter fetches the URL and every `$ref` in it, so a shared or hosted agent limits the fetch itself to public addresses.
-    const files = await (mode.sandbox || mode.managed ? withPublicFetch(run) : run())
+    // A shared or hosted agent limits the adapter's fetch to public addresses, for this generation only.
+    const files = await run(mode.sandbox || mode.managed ? createPublicFetch() : undefined)
       .catch(async (error: unknown) => {
         await mode.generations.drop(jobId)
         await this.#logCommand('generate', getErrorMessage(error), input.requestedBy, true)
@@ -732,8 +732,9 @@ class Agent extends RpcTarget implements AgentApi {
     const kind = getInputKind(edit.input)
     const isFilePath = isFileInput(edit.input, kind)
     if (this.#managed && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return { reason: AgentMessage.MANAGED_INPUT_KIND }
-    // The next generation reads the input file itself, and the `$ref` limit does not cover it.
-    if (isFilePath && !isPathInside(path.resolve(this.#options.root, edit.input), this.#options.root)) {
+    // The next generation reads the input file itself, and the `$ref` limit does not cover it. Studio sends the
+    // path, so a symlink inside the project must not lead outside it.
+    if (isFilePath && !(await isRealPathInside({ target: path.resolve(this.#options.root, edit.input), base: this.#options.root }))) {
       return { reason: 'the input is a file outside the project' }
     }
     if (kind !== 'inline') return edit

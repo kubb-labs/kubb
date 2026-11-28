@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { callTool } from '../mocks/fakeKubb.ts'
 import { validateTool } from './validate.ts'
 
-const dir = await mkdtemp(join(tmpdir(), 'kubb-mcp-validate-'))
+// The validate tool only reads a spec inside the current working directory, so the fixture dir is created under the package.
+const dir = await mkdtemp(join(process.cwd(), 'kubb-mcp-validate-'))
 
 const validSpec = JSON.stringify({
   openapi: '3.0.3',
@@ -32,17 +33,41 @@ describe('validate tool', () => {
   })
 
   it('refuses a $ref to a local file outside the working directory', async () => {
-    await writeFile(join(dir, 'secret.json'), JSON.stringify({ type: 'string' }))
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
     const spec = JSON.parse(validSpec)
-    spec.components.schemas.Secret = { $ref: './secret.json' }
+    spec.components.schemas.Secret = { $ref: join(outside, 'secret.json') }
     const path = join(dir, 'with-ref.json')
     await writeFile(path, JSON.stringify(spec))
 
     const { isError, text } = await run(path)
 
+    await rm(outside, { recursive: true, force: true })
     expect(isError).toBe(true)
     expect(text).toContain('KUBB_REF_NOT_FOUND')
   })
+
+  it.each([
+    ['an absolute path outside the working directory', '/etc/hosts'],
+    ['a relative path that leaves the working directory', '../../secrets/spec.yaml'],
+    ['a git input', 'git+https://example.com/api.git#main:openapi.yaml'],
+  ])('refuses %s before reading it', async (_label, inputPath) => {
+    const { isError, text } = await run(inputPath)
+
+    expect(isError).toBe(true)
+    expect(text).toContain('Invalid inputPath')
+  })
+
+  it.each(['http://169.254.169.254/latest/meta-data', 'http:/169.254.169.254/latest/meta-data'])(
+    'refuses %s on a host that is not public without fetching it',
+    async (url) => {
+      const { isError, text } = await run(url)
+
+      expect(isError).toBe(true)
+      expect(text).toContain('KUBB_INPUT_UNREACHABLE')
+      expect(text).toContain('169.254.169.254 is not a public address')
+    },
+  )
 
   it('returns a coded diagnostic for a missing spec file', async () => {
     const { isError, text } = await run(join(dir, 'does-not-exist.yaml'))

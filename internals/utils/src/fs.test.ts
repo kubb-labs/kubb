@@ -1,8 +1,8 @@
-import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
-import { isPathInside, listFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
+import { isPathInside, isRealPathInside, listFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
 
 const rwTestDir = path.join(os.tmpdir(), 'kubb-test-read-write')
 const rwFilePath = path.join(rwTestDir, 'helloWorld.js')
@@ -99,5 +99,27 @@ describe('isPathInside', () => {
   it('keeps a child whose name starts with two dots inside', () => {
     expect(isPathInside('/repo/gen/..cache', '/repo/gen')).toBe(true)
     expect(isPathInside('/repo/gen/../x', '/repo/gen')).toBe(false)
+  })
+})
+
+describe('isRealPathInside', () => {
+  it('follows symlinks, and fails closed on a dangling one', async () => {
+    const base = await mkdtemp(path.join(os.tmpdir(), 'kubb-real-inside-'))
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'kubb-real-outside-'))
+    try {
+      await mkdir(path.join(base, 'src'))
+      await symlink(outside, path.join(base, 'linked'), 'dir')
+      await symlink(path.join(outside, 'gone'), path.join(base, 'dangling'), 'dir')
+
+      // `isPathInside` only compares the text, so it lets the link through.
+      expect(isPathInside(path.join(base, 'linked/spec.yaml'), base)).toBe(true)
+      await expect(isRealPathInside({ target: path.join(base, 'linked/spec.yaml'), base })).resolves.toBe(false)
+      await expect(isRealPathInside({ target: path.join(base, 'dangling/spec.yaml'), base })).resolves.toBe(false)
+      await expect(isRealPathInside({ target: path.join(base, 'src/missing/spec.yaml'), base })).resolves.toBe(true)
+      await expect(isRealPathInside({ target: path.join(base, '../spec.yaml'), base })).resolves.toBe(false)
+    } finally {
+      await rm(base, { recursive: true, force: true })
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 })

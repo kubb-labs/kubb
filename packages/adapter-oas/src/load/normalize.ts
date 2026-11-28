@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, getErrorMessage, isPathInside, memo, toError } from '@internals/utils'
+import { createPublicFetch, escapePointerToken, getErrorMessage, isNotPublicAddressError, isPathInside, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic } from '@kubb/kit'
 import type { APIDocument } from '@readme/openapi-parser'
@@ -12,7 +12,7 @@ import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, isPrivateHost, parseYaml, resolveSource, urlRegExp } from './source.ts'
+import { assertInputExists, parseYaml, resolveSource, urlRegExp } from './source.ts'
 
 // The scan of each document returned unbundled, so a later step can skip a walk it answers.
 const scans = new WeakMap<object, DocumentScan>()
@@ -122,9 +122,10 @@ async function isInsideFolders(filePath: string, folders: Array<string>): Promis
  * including one that fails, lands in `sources`. A `$ref` that cannot be read reports
  * `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning when it sits inside an `x-` extension.
  * So does any local file from a URL input, and a local file outside every `fileRefs` folder.
- * With `fileRefs` set, a `$ref` URL on a host that is not public is refused too, and a redirect
- * fails, so a document sent to a sandboxed host cannot make it request internal addresses.
- * `signal` cancels every request.
+ * Every URL is read with `fetch`, the global `fetch` when unset. With `fileRefs` set and no
+ * `fetch`, a `$ref` URL goes through a public-only fetch, which refuses a host,
+ * or a redirect to a host, that is not public. A document sent to a sandboxed host then cannot
+ * make it request internal addresses. `signal` cancels every request.
  *
  * @example Local file
  * `const document = await bundleDocument('./openapi.yaml')`
@@ -134,7 +135,13 @@ async function isInsideFolders(filePath: string, folders: Array<string>): Promis
  */
 export async function bundleDocument(
   pathOrUrl: string,
-  { document, sources = [], fileRefs, signal }: { document?: Document; sources?: Array<string>; fileRefs?: Array<string>; signal?: AbortSignal } = {},
+  {
+    document,
+    sources = [],
+    fileRefs,
+    signal,
+    fetch,
+  }: { document?: Document; sources?: Array<string>; fileRefs?: Array<string>; signal?: AbortSignal; fetch?: typeof globalThis.fetch } = {},
 ): Promise<Document> {
   const cache = memo.create<string, Promise<object | string>>()
   // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
@@ -144,7 +151,7 @@ export async function bundleDocument(
   // `$self`, so a `$ref` cannot read a stored token elsewhere. A URL input has none.
   const folders = urlRegExp.test(pathOrUrl) ? [] : fileRefs
   // A host that limits local files also runs documents it does not trust, so their URLs stay public.
-  const publicOnly = fileRefs !== undefined
+  const refFetch = fetch ?? (fileRefs !== undefined ? createPublicFetch() : undefined)
   const refused = new Set<string>()
   const refusedHelp = (refusedPath: string): string => {
     if (urlRegExp.test(refusedPath)) {
@@ -165,17 +172,16 @@ export async function bundleDocument(
     const key = toKey(sourcePath)
     const isRef = key !== toKey(pathOrUrl)
     const isUrl = urlRegExp.test(sourcePath)
-    const refusedUrl = isRef && isUrl && publicOnly && (await isPrivateHost(new URL(sourcePath), { signal }))
-    const refusedFile = isRef && !isUrl && folders !== undefined && !(await isInsideFolders(sourcePath, folders))
-    if (refusedUrl || refusedFile) {
+    const refuse = () => {
       // api-ref-bundler drops the rejection's message, so `onError` looks the path up here.
       refused.add(sourcePath)
       throw new Error(`Refused ${sourcePath}`)
     }
+    if (isRef && !isUrl && folders !== undefined && !(await isInsideFolders(sourcePath, folders))) refuse()
     return memo(cache, key, () => {
       sources.push(key)
-      return resolveSource(sourcePath, { remember: !isRef, signal, publicOnly: publicOnly && isRef })
-    })
+      return resolveSource(sourcePath, { remember: !isRef, signal, fetch: isRef ? refFetch : fetch })
+    }).catch((error: unknown) => (isRef && isUrl && isNotPublicAddressError(error) ? refuse() : Promise.reject(error)))
   }
 
   // api-ref-bundler swallows resolver errors and leaves refs unresolved, so surface an
@@ -239,7 +245,7 @@ const inlineInputName = '<inline input>'
 export async function parseFromConfig(
   source: AdapterSource,
   sources: Array<string> = [],
-  { fileRefs, signal }: { fileRefs?: Array<string>; signal?: AbortSignal } = {},
+  { fileRefs, signal, fetch }: { fileRefs?: Array<string>; signal?: AbortSignal; fetch?: typeof globalThis.fetch } = {},
 ): Promise<Document> {
   const raw = await (async (): Promise<Document> => {
     // YAML parsing also handles JSON.
@@ -253,13 +259,13 @@ export async function parseFromConfig(
           : structuredClone(source.data as Document)
       const isObject = Boolean(data) && typeof data === 'object'
       // `bundleDocument` returns the document as is when it has no external ref.
-      if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, fileRefs, signal })
+      if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, fileRefs, signal, fetch })
       const scan = resolveTargets(data)
       if (isObject) scans.set(data, scan)
       return data
     }
     await assertInputExists(source.path)
-    return bundleDocument(source.path, { sources, fileRefs, signal })
+    return bundleDocument(source.path, { sources, fileRefs, signal, fetch })
   })()
 
   return upgradeDocument(raw, { pathRefs: scans.get(raw)?.pathRefs ?? true })

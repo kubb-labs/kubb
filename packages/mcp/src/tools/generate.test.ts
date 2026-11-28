@@ -1,9 +1,10 @@
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { callTool } from '../mocks/fakeKubb.ts'
+import { initTool } from './init.ts'
 import { generateTool } from './generate.ts'
 
 // The generate tool only loads a config that lives inside the current working directory,
@@ -55,6 +56,8 @@ describe('generate tool', () => {
     ['an output outside the working directory', { outputPath: '../../outside-gen' }, 'Invalid outputPath'],
     ['an absolute output outside the working directory', { outputPath: '/tmp/kubb-outside-gen' }, 'Invalid outputPath'],
     ['an input file outside the working directory', { inputPath: '../../secrets/spec.yaml' }, 'Invalid inputPath'],
+    ['an absolute input outside the working directory', { inputPath: '/etc/hosts' }, 'Invalid inputPath'],
+    ['a git input', { inputPath: 'git+https://example.com/api.git#main:openapi.yaml' }, 'Invalid inputPath'],
   ])('refuses %s before generating', async (_label, args, message) => {
     const configPath = join(dir, 'kubb.paths.config.ts')
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
@@ -112,14 +115,90 @@ describe('generate tool', () => {
     expect(text).toContain('Invalid outputPath')
   })
 
-  it('accepts a URL input and an output inside the working directory', async () => {
-    const configPath = join(dir, 'kubb.url.config.ts')
+  it.each(['http://169.254.169.254/latest/meta-data', 'http:/169.254.169.254/latest/meta-data'])(
+    'accepts the URL input %s, and fetches it from public hosts only',
+    async (inputPath) => {
+      const configPath = join(dir, 'kubb.url.config.ts')
+      await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
+
+      const { isError, text } = await run({ configPath, inputPath, outputPath: join(dir, 'gen') })
+
+      expect(text).not.toContain('Invalid inputPath')
+      expect(text).not.toContain('Invalid outputPath')
+      expect(isError).toBe(true)
+      expect(text).toContain('169.254.169.254 is not a public address')
+    },
+  )
+
+  it.each([
+    ['a $ref URL on a host that is not public', () => 'http://169.254.169.254/latest/meta-data/pet.json'],
+    ['a $ref to a file outside the working directory', (outside: string) => relative(dir, join(outside, 'secret.json'))],
+  ])('refuses %s in a local spec the AI client supplies', async (_label, ref) => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
+    const configPath = join(dir, 'kubb.ref.config.ts')
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
+    const specPath = join(dir, 'with-ref.json')
+    const spec = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Leak: { $ref: ref(outside) } } } }
+    await writeFile(specPath, JSON.stringify(spec))
 
-    const { text } = await run({ configPath, inputPath: 'http://127.0.0.1:1/openapi.yaml', outputPath: join(dir, 'gen') })
+    try {
+      const { isError, text } = await run({ configPath, inputPath: specPath, outputPath: join(dir, 'gen') })
 
-    expect(text).not.toContain('Invalid inputPath')
-    expect(text).not.toContain('Invalid outputPath')
+      expect(isError).toBe(true)
+      expect(text).toContain('Refused an external `$ref`')
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a private URL that the config names as its input', async () => {
+    const configPath = join(dir, 'kubb.private.config.ts')
+    await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: 'http://169.254.169.254/latest/spec.yaml' }\n`)
+
+    const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+    expect(isError).toBe(true)
+    expect(text).toContain('169.254.169.254 is not a public address')
+  })
+
+  it.each([
+    ['refuses a config input whose $ref leaves the working directory', (outside: string) => relative(dir, join(outside, 'secret.json')), true],
+    ['generates from a config input whose $ref stays inside the working directory', () => './pet.json', false],
+  ])('%s', async (_label, ref, refused) => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
+    await writeFile(join(dir, 'pet.json'), JSON.stringify({ type: 'string' }))
+    const spec = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Pet: { $ref: ref(outside) } } } }
+    await writeFile(join(dir, 'config-spec.json'), JSON.stringify(spec))
+    const configPath = join(dir, 'kubb.spec.config.ts')
+    await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: ${JSON.stringify(join(dir, 'config-spec.json'))} }\n`)
+
+    try {
+      const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+      expect(isError).toBe(refused)
+      expect(text.includes('Refused an external `$ref`')).toBe(refused)
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a config input that kubb_init wrote and a symlink later leads outside the working directory', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    await writeFile(join(outside, 'secret.yaml'), 'openapi: 3.1.0\ninfo: { title: Secret, version: 1.0.0 }\npaths: {}\n')
+    const configPath = join(dir, 'kubb.linked.config.ts')
+    await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: './linked-openapi.yaml' }\n`)
+    await symlink(join(outside, 'secret.yaml'), join(dir, 'linked-openapi.yaml'))
+
+    try {
+      const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+      expect(isError).toBe(true)
+      expect(text).toContain('Invalid inputPath')
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 
   it('keeps the code and the config path when the config fails to load', async () => {
@@ -132,5 +211,41 @@ describe('generate tool', () => {
     expect(text).toContain(`Failed to load config ${configPath}`)
     expect(text).toContain('error KUBB_UNKNOWN: boom')
     expect(text).toContain('"stack"')
+  })
+})
+
+describe('kubb_init then kubb_generate', () => {
+  // `kubb_init` writes `import { defineConfig } from 'kubb/config'`, so the project gets a stand-in for that import.
+  async function initProject(): Promise<string> {
+    const project = await mkdtemp(join(tmpdir(), 'kubb-mcp-init-generate-'))
+    const kubb = join(project, 'node_modules', 'kubb')
+    await mkdir(kubb, { recursive: true })
+    await writeFile(join(kubb, 'package.json'), JSON.stringify({ name: 'kubb', type: 'module', exports: { './config': './config.js' } }))
+    await writeFile(join(kubb, 'config.js'), 'export const defineConfig = (config) => config\n')
+    return project
+  }
+
+  it.each([
+    ['refuses a missing spec that a symlink later leads outside the working directory', true],
+    ['accepts a missing spec that a symlink later leads to a file inside it', false],
+  ])('%s', async (_label, leaves) => {
+    const project = await initProject()
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(project)
+    try {
+      const init = await callTool(initTool, {})
+      const target = join(leaves ? outside : project, 'spec.yaml')
+      await writeFile(target, 'openapi: 3.1.0\ninfo: { title: Pets, version: 1.0.0 }\npaths: {}\n')
+      await symlink(target, join(project, 'openapi.yaml'))
+
+      const { isError, text } = await run({})
+
+      expect(init.isError).toBe(false)
+      expect(isError).toBe(leaves)
+      expect(text.includes('Invalid inputPath')).toBe(leaves)
+    } finally {
+      await rm(project, { recursive: true, force: true })
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 })

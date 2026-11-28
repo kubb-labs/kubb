@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { type Config, memoryStorage, type Plugin } from '@kubb/core'
 import { addGenerator, defineExtension, type TemplateContext } from '@kubb/kit'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -159,6 +159,39 @@ describe('generate', () => {
 
     expect(placed).toStrictEqual(['/project/gen/common/types/name.ts', '/project/gen/Animal/types/animal.ts'])
     expect(await animals.storage.readItem('/project/gen/common/types/fruit.ts')).toBe('kept')
+  })
+})
+
+describe('generate code index input positions', () => {
+  it('places pointers in an input file inside the project, but not in one behind a symlink that leads outside it', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'kubb-index-input-'))
+    const outside = await mkdtemp(path.join(tmpdir(), 'kubb-index-outside-'))
+    try {
+      await writeFile(path.join(root, 'spec.yaml'), 'openapi: 3.1.0\n')
+      await writeFile(path.join(outside, 'spec.yaml'), 'secret: true\n')
+      await symlink(outside, path.join(root, 'linked'), 'dir')
+      const operations = [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet', pointer: '#/paths/~1pet/get' })]
+      const pet = defineExtension({ kind: 'plugin', meta: { name: 'pet' }, hooks: {} })()
+      const config = (input: string): Config => ({
+        root,
+        input,
+        output: { path: './gen' },
+        parsers: [],
+        reporters: [],
+        adapter: Object.assign(createMockedAdapter({ parse: async () => ast.factory.createInput({ operations }) }), { locate: () => ({ start: 0, end: 1 }) }),
+        plugins: [pet],
+        storage: memoryStorage(),
+      })
+
+      const inside = await generate({ configs: [config('./spec.yaml')], allowExec: false, codeIndex: true })
+      const linked = await generate({ configs: [config('./linked/spec.yaml')], allowExec: false, codeIndex: true })
+
+      expect(inside.codeIndex?.inputPositions?.path).toBe('spec.yaml')
+      expect(linked.codeIndex?.inputPositions).toBeUndefined()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 })
 

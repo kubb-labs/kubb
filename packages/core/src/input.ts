@@ -112,17 +112,20 @@ export async function parseAdapterSource({
   source,
   signal,
   fileRefs,
+  fetch,
 }: {
   adapter: Adapter
   source: AdapterSource
   signal?: AbortSignal
   fileRefs?: Array<string>
+  fetch?: typeof globalThis.fetch
 }): Promise<InputNode> {
   const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal) : undefined
   try {
     return await adapter.parse(checkout ? { type: 'path', path: checkout.path } : source, {
       signal,
       fileRefs: checkout && fileRefs ? [...fileRefs, checkout.dir] : fileRefs,
+      fetch,
     })
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))

@@ -22,6 +22,8 @@ export async function readConfigFileView({
   }
 }
 
+const credentialParam = /token|key|secret|sig|auth|pass|credential|session|^code$|^x-amz-|^x-goog-/i
+
 /** The input path or URL Studio may show: no inline document, and no credentials from a URL. */
 function reportedInput(input: Config['input']): string | undefined {
   if (typeof input !== 'string') return undefined
@@ -32,6 +34,10 @@ function reportedInput(input: Config['input']): string | undefined {
   const url = new URL(input)
   url.username = ''
   url.password = ''
+  for (const name of [...url.searchParams.keys()]) {
+    if (credentialParam.test(name)) url.searchParams.delete(name)
+  }
+  if (kind === 'url') url.hash = ''
   return url.href
 }
 

@@ -27,7 +27,7 @@ import type { AdapterOas, AdapterOasResolvedOptions, Document, SchemaObject } fr
  */
 export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
-type InputCacheEntry = { promise: Promise<ast.InputNode>; sources: Array<string>; document: Document | null }
+type InputCacheEntry = { promise: Promise<ast.InputNode>; sources: Array<string>; document: Document | null; fetch?: typeof fetch; fileRefs?: string }
 
 type AdapterSettings = Pick<AdapterOasResolvedOptions, 'validate' | 'contentType' | 'server' | 'discriminator' | 'enums' | 'pathParamsCasing'>
 
@@ -76,7 +76,7 @@ class Adapter {
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
   validate = async (input: string, options?: AdapterValidateOptions): Promise<void> => {
-    const document = await parseFromConfig({ type: 'path', path: input }, [], { fileRefs: options?.fileRefs })
+    const document = await parseFromConfig({ type: 'path', path: input }, [], { fileRefs: options?.fileRefs, fetch: options?.fetch })
     assertDocument(document)
     await validateDocument(document, options)
   }
@@ -85,9 +85,9 @@ class Adapter {
     await Promise.all(this.#pendingValidations.splice(0))
   }
 
-  parse = async (source: AdapterSource, { signal, fileRefs }: AdapterParseOptions = {}): Promise<ast.InputNode> => {
+  parse = async (source: AdapterSource, { signal, fileRefs, fetch }: AdapterParseOptions = {}): Promise<ast.InputNode> => {
     signal?.throwIfAborted()
-    const cached = this.#inputCache.get(source)
+    const cached = this.#cached({ source, fetch, fileRefs })
     if (cached) {
       this.#sources = cached.sources
       this.#document = cached.document
@@ -96,9 +96,9 @@ class Adapter {
 
     const read: Array<string> = []
     this.#sources = read
-    const entry = { sources: read, document: null as Document | null }
+    const entry = { sources: read, document: null as Document | null, fetch, fileRefs: JSON.stringify(fileRefs ?? null) }
     const promise = (async () => {
-      const document = await parseFromConfig(source, read, { fileRefs, signal })
+      const document = await parseFromConfig(source, read, { fileRefs, signal, fetch })
       signal?.throwIfAborted()
       assertDocument(document)
       if (this.#settings.validate) this.#pendingValidations.push(validateDocumentInWorker(document))
@@ -117,6 +117,12 @@ class Adapter {
       if (signal?.aborted) this.#inputCache.delete(source)
       throw error
     })
+  }
+
+  // A parse with another `fetch` or `fileRefs` may read different sources, so it does not reuse the cached one.
+  #cached({ source, fetch, fileRefs }: { source: AdapterSource } & Pick<AdapterParseOptions, 'fetch' | 'fileRefs'>): InputCacheEntry | undefined {
+    const cached = this.#inputCache.get(source)
+    return cached?.fetch === fetch && cached?.fileRefs === JSON.stringify(fileRefs ?? null) ? cached : undefined
   }
 
   /**

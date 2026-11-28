@@ -14,9 +14,12 @@ import type { DiagnosticLocation } from './diagnostics.ts'
  */
 export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
 
-export type AdapterParseOptions = { signal?: AbortSignal; fileRefs?: Array<string> }
+/**
+ * `fetch` reads the URL input and every `$ref` URL. Unset, the adapter uses the global `fetch`, and with `fileRefs` a public-only one for `$ref` URLs.
+ */
+export type AdapterParseOptions = { signal?: AbortSignal; fileRefs?: Array<string>; fetch?: typeof fetch }
 
-export type AdapterValidateOptions = { throwOnError?: boolean; fileRefs?: Array<string> }
+export type AdapterValidateOptions = { throwOnError?: boolean; fileRefs?: Array<string>; fetch?: typeof fetch }
 
 export type SourceRange = { start: number; end: number }
 
@@ -96,7 +99,7 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    */
   parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<InputNode>
   /**
-   * Validate the document at the given path or URL. `fileRefs` limits the local files a `$ref` may read, as in `parse`.
+   * Validate the document at the given path or URL. `fileRefs` and `fetch` work as in `parse`.
    */
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**

@@ -1,6 +1,7 @@
 import { parseArgs, resolveArgs } from 'gunshi'
 import { describe, expect, it } from 'vitest'
 import { command as connectCommand } from './connect.ts'
+import { command as snapshotCommand } from './snapshot.ts'
 import { routeStudioFlags } from './index.ts'
 
 describe('routeStudioFlags', () => {
@@ -34,5 +35,10 @@ describe('studio connect flags', () => {
     const { values } = resolveArgs(connectCommand.args!, tokens, { toKebab: true })
 
     expect(values).toMatchObject({ allowWrite: true, open: false, url: 'https://kubb.studio', allowRead: false, allowExec: false, allowConfigEdit: false })
+  })
+
+  it('offers --token on snapshot only, the one command that reads the CI API key', () => {
+    expect(connectCommand.args).not.toHaveProperty('token')
+    expect(snapshotCommand.args).toHaveProperty('token')
   })
 })

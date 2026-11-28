@@ -1,11 +1,23 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
-import { cacheStorage, checkoutGitInput, type Config, defineExtension, fsStorage, Hookable, type KubbHooks, resolveCacheDir, type Storage } from '@kubb/core'
+import {
+  type Adapter,
+  type AdapterParseOptions,
+  cacheStorage,
+  checkoutGitInput,
+  type Config,
+  defineExtension,
+  fsStorage,
+  Hookable,
+  type KubbHooks,
+  resolveCacheDir,
+  type Storage,
+} from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -239,7 +251,7 @@ describe('the handshake', () => {
   })
 
   it('reports every entry of a config array, with the credentials left out of a URL input', async () => {
-    const pets = { ...projectConfig(), input: 'https://alice:secret@example.com/openapi.json?v=2' }
+    const pets = { ...projectConfig(), input: 'https://alice:secret@example.com/openapi.json?v=2&token=t1&api_key=k1&X-Amz-Signature=s1#access_token=t2' }
     const admin = { ...projectConfig(), name: 'admin', input: './admin.yaml', output: { path: 'src/admin' } }
     const { agent } = await connectStudio({ loadConfigs: async () => [pets, admin] })
 
@@ -251,6 +263,15 @@ describe('the handshake', () => {
       { input: 'https://example.com/openapi.json?v=2', output: 'src/gen', outputOptions: { clean: false }, plugins, adapter, parsers: [] },
       { name: 'admin', input: './admin.yaml', output: 'src/admin', outputOptions: {}, plugins, adapter, parsers: [] },
     ])
+  })
+
+  it('keeps the ref and the spec path of a git input, and leaves out its credentials', async () => {
+    const input = 'git+https://bot:secret@example.com/api.git?access_token=t1&depth=1#main:specs/openapi.yaml'
+    const { agent } = await connectStudio({ loadConfigs: async () => [{ ...projectConfig(), input }] })
+
+    const { config } = await agent.connect(info)
+
+    expect(config.configs[0]!.input).toBe('git+https://example.com/api.git?depth=1#main:specs/openapi.yaml')
   })
 
   it('announces the connection once per socket, with what Studio sent', async () => {
@@ -473,25 +494,42 @@ describe('a sandbox job', () => {
   it.each([
     ['a managed', { managed: true }, {}],
     ['a sandbox', { sandbox: true }, { input: 'openapi: 3.1.0' }],
-  ])('limits the fetch of %s agent to public addresses, and only while it generates', async (_label, kind, config) => {
+  ])('limits the fetch of %s agent to public addresses, and leaves the global fetch alone', async (_label, kind, config) => {
     const original = globalThis.fetch
-    const parse = async () => {
+    let global: typeof fetch | undefined
+    const parse: Adapter['parse'] = async (_source, options) => {
+      global = globalThis.fetch
       // What the adapter does for a URL input, or for a `$ref` inside the document.
-      await fetch('http://169.254.169.254/latest/meta-data')
+      await options!.fetch!('http://169.254.169.254/latest/meta-data')
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, ...kind } })
 
     await expect(agent.startGeneration({ jobId: 'job-1', config }).result()).rejects.toThrow('not a public address')
-    expect(globalThis.fetch).toBe(original)
+    // The token refresh runs in the same process and posts through the global fetch, so it must not be swapped.
+    expect(global).toBe(original)
+  })
+
+  it('passes no fetch to the adapter of a cli agent', async () => {
+    let options: AdapterParseOptions | undefined
+    const parse: Adapter['parse'] = async (_source, parseOptions) => {
+      options = parseOptions
+      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+    }
+    const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
+    const { agent } = await connectStudio({ loadConfigs })
+
+    await agent.startGeneration({ jobId: 'job-1', config: {} }).result()
+
+    expect(options).toBeDefined()
+    expect(options?.fetch).toBeUndefined()
   })
 
   it('keeps the mode a generation started with when Studio connects again during it', async () => {
-    const original = globalThis.fetch
     let publicOnly: boolean | undefined
-    const parse = async () => {
-      publicOnly = globalThis.fetch !== original
+    const parse: Adapter['parse'] = async (_source, options) => {
+      publicOnly = options?.fetch !== undefined
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     }
     const gate = Promise.withResolvers<void>()
@@ -1055,6 +1093,21 @@ describe('saveConfig', () => {
     const result = await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input }] })
     expect(result.outcomes[0]).toMatchObject({ applied })
     expect((await read(join(project, 'kubb.config.ts'))).includes(input)).toBe(applied)
+  })
+
+  it('refuses a file input behind a symlink in the project that points outside it', async () => {
+    const project = await projectWithConfig()
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-studio-outside-'))
+    await symlink(outside, join(project, 'linked'), 'dir')
+    const { agent } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowSaveInput: true } })
+
+    try {
+      const result = await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: './linked/openapi.yaml' }] })
+
+      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: 'the input is a file outside the project' })
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 
   it('keeps a pasted JSON spec in openapi.json', async () => {

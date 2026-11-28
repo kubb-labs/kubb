@@ -121,7 +121,7 @@ Runs a Kubb build from your config. A successful build returns the build events,
 Parameters:
 
 - `configPath` (string, optional): Path to a config file inside the working directory. Defaults to `kubb.config.ts` (or `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`) in the working directory
-- `inputPath` (string, optional): Path or URL of the OpenAPI/Swagger spec (overrides config file setting)
+- `inputPath` (string, optional): Path inside the working directory, or http(s) URL on a public host, of the OpenAPI/Swagger spec (overrides config file setting)
 - `outputPath` (string, optional): Output directory path (overrides config file setting)
 - `logLevel` (enum, optional): One of `'silent'`, `'info'`, `'verbose'` (default: 'info'), passed to a config that exports a function
 
@@ -160,7 +160,7 @@ Validates an OpenAPI/Swagger specification from a path or URL.
 
 Parameters:
 
-- `inputPath` (string, required): Path or URL to the OpenAPI/Swagger specification
+- `inputPath` (string, required): Path inside the working directory, or http(s) URL on a public host, of the OpenAPI/Swagger specification
 
 #### `kubb_init`
 
@@ -168,7 +168,7 @@ Writes a `kubb.config.ts` in the working directory without prompts. It does not 
 
 Parameters:
 
-- `inputPath` (string, optional): Path to the OpenAPI spec (default: `./openapi.yaml`)
+- `inputPath` (string, optional): Path inside the working directory, or http(s) URL, of the OpenAPI spec (default: `./openapi.yaml`)
 - `outputPath` (string, optional): Output directory inside the working directory (default: `./src/gen`)
 
 #### `kubb_diff`, `kubb_add`, `kubb_update`, `kubb_remove`, and `kubb_list`
