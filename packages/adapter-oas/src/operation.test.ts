@@ -223,7 +223,9 @@ describe('parseOperation keysToOmit', () => {
         '/pets': {
           post: {
             requestBody: json({ $ref: '#/components/schemas/Pet', properties: { draft: { type: 'string', readOnly: true } } }),
-            responses: { '200': { description: 'OK', ...json({ $ref: '#/components/schemas/Pet', properties: { token: { type: 'string', writeOnly: true } } }) } },
+            responses: {
+              '200': { description: 'OK', ...json({ $ref: '#/components/schemas/Pet', properties: { token: { type: 'string', writeOnly: true } } }) },
+            },
           },
         },
       },
