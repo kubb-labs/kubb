@@ -10,19 +10,13 @@
   "license": "MIT",
   "author": "stijnvanhulle",
   "type": "module",
-  "workspaces": {
-    "packages": [
-      "packages/*",
-      "internals/*"
-    ]
-  },
   "scripts": {
     "build": "NODE_OPTIONS='--max-old-space-size=8192' turbo run build --filter=./packages/*",
     "changeset": "changeset",
     "clean": "pnpm -r exec node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "deps:upgrade": "taze -r -w --exclude pnpm --maturity-period 3",
     "fallow": "fallow",
-    "format": "oxfmt -c oxfmt.config.ts packages internals configs",
+    "format": "oxfmt -c oxfmt.config.ts packages internals configs scripts",
     "lint": "oxlint -c oxlint.config.ts ./packages ./internals ./configs ./scripts",
     "lint:fix": "oxlint -c oxlint.config.ts --fix ./packages ./internals ./configs ./scripts",
     "release:version": "changeset version && node scripts/sync-plugin-version.mjs",
