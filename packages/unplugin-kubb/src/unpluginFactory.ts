@@ -1,24 +1,7 @@
 import path from 'node:path'
-import { adapterOas } from '@kubb/adapter-oas'
-import {
-  cliReporter,
-  createCliReporter,
-  type Diagnostic,
-  Diagnostics,
-  fileReporter,
-  Hookable,
-  htmlReporter,
-  jsonReporter,
-  Kubb,
-  type KubbHooks,
-  logLevel,
-  type ProblemDiagnostic,
-  type UserConfig,
-} from '@kubb/core'
-import { parserMd } from '@kubb/parser-md'
-import { parserTs, parserTsx } from '@kubb/parser-ts'
-import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
+import { createCliReporter, type Diagnostic, Diagnostics, Hookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
 import { findConfigFile, loadConfigFile } from '@internals/shared'
+import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
 import { generateModule, resolveInput, selectConfig } from './generateModule.ts'
 import { stripTypes } from './stripTypes.ts'
@@ -35,29 +18,6 @@ export type UnpluginKubbOptions = {
  * @deprecated Use `UnpluginKubbOptions` instead.
  */
 export type Options = UnpluginKubbOptions
-
-/**
- * Applies the defaults `defineConfig` and the unplugin share to a single user config when not set.
- *
- * - `adapter` defaults to `adapterOas()`
- * - `parsers` defaults to `[parserTs(), parserTsx(), parserMd()]`
- * - `reporters` defaults to `[cliReporter, jsonReporter, fileReporter, htmlReporter]`
- * - `plugins` gets `pluginBarrel()` appended when none is already present
- * - `output.barrel` defaults to `false` when not set (only the root barrel is off: plugins whose default `output` carries `barrel: { type: 'named' }` still get their own barrel)
- * - `output.format` and `output.lint` default to `false`
- */
-export function applyDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TInput> {
-  const plugins = config.plugins ?? []
-
-  return {
-    ...config,
-    adapter: config.adapter ?? adapterOas(),
-    parsers: config.parsers?.length ? config.parsers : [parserTs(), parserTsx(), parserMd()],
-    reporters: config.reporters?.length ? config.reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter],
-    plugins: plugins.some((plugin) => plugin.name === pluginBarrelName) ? plugins : [...plugins, pluginBarrel()],
-    output: { barrel: false, format: false, lint: false, ...config.output },
-  }
-}
 
 /** Spec files an import loads as a module, the extensions `openapi-import` registers too. A config's `input` file loads whatever its name. */
 const specFilePattern = /\.openapi\.ya?ml$/

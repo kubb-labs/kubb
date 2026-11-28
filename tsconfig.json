@@ -8,6 +8,7 @@
       "@kubb/core/mocks": ["./packages/core/src/mocks.ts"],
       "@internals/utils": ["./internals/utils/src/index.ts"],
       "@internals/shared": ["./internals/shared/src/index.ts"],
+      "@internals/shared/defaults": ["./internals/shared/src/defaults.ts"],
       "@kubb/ast": ["./packages/ast/src/index.ts"],
       "@kubb/core": ["./packages/core/src/index.ts"],
       "@kubb/kit": ["./packages/kit/src/index.ts"],
