@@ -327,7 +327,6 @@ class Agent extends RpcTarget implements AgentApi {
   readonly #limits = resolveGenerationLimits()
   #store: GenerationStore | undefined
   readonly #sandboxCacheRoot = path.join(tmpdir(), `kubb-studio-${randomUUID()}`)
-  // Kept sets never change, so a diff is computed once and its pages are cut from it.
 
   constructor({ options, session }: AgentOptions) {
     super()
