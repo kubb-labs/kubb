@@ -179,7 +179,32 @@ export async function bundleDocument(
   entry = getBaseUri(pathOrUrl, root)
   entryDocument = root
 
-  // api-ref-bundler types a source as a non-null value. An empty source rejects, which it reports as an unresolved `$ref`, as it does for `null`.
+  const findRefused = (value: unknown, baseFile: string): string | undefined => {
+    const ref = (value as { $ref?: unknown } | undefined)?.$ref
+    const target = typeof ref === 'string' ? toKey(parseRef(ref, baseFile).filePath) : undefined
+    return target !== undefined && refused.has(target) ? target : undefined
+  }
+  const toRefDiagnostic = ({
+    message,
+    path,
+    pointer,
+    refusedPath,
+  }: {
+    message: string
+    path: ReadonlyArray<string | number>
+    pointer: string | undefined
+    refusedPath: string | undefined
+  }): Diagnostic => ({
+    code: Diagnostics.code.refNotFound,
+    severity: isExtensionPath(path) ? 'warning' : 'error',
+    message: refusedPath
+      ? `Refused an external \`$ref\` to ${urlRegExp.test(refusedPath) ? 'a host that is not public' : 'the local file'} ${refusedPath}.`
+      : `Could not bundle an external \`$ref\`. ${message}.`,
+    help: refusedPath ? refusedHelp(refusedPath) : 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
+    ...(pointer && { location: { kind: 'schema', pointer } }),
+  })
+
+  // The bundler takes no `null`. Rejecting reports an empty source as an unresolved `$ref`, as `null` did.
   const bundleResolver = async (sourcePath: string): Promise<NonNullable<YamlValue>> =>
     (await resolver(sourcePath)) ?? Promise.reject(new Error(`Empty ${sourcePath}`))
 
@@ -190,19 +215,7 @@ export async function bundleDocument(
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
         const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
-        // The bundler passes the resolver `parseRef(...).filePath`, so the same call finds the path a refusal was stored under.
-        const ref = (value as { $ref?: unknown } | undefined)?.$ref
-        const target = typeof ref === 'string' ? toKey(parseRef(ref, state.baseFile).filePath) : undefined
-        const refusedPath = target !== undefined && refused.has(target) ? target : undefined
-        const diagnostic: Diagnostic = {
-          code: Diagnostics.code.refNotFound,
-          severity: isExtensionPath(path) ? 'warning' : 'error',
-          message: refusedPath
-            ? `Refused an external \`$ref\` to ${urlRegExp.test(refusedPath) ? 'a host that is not public' : 'the local file'} ${refusedPath}.`
-            : `Could not bundle an external \`$ref\`. ${message}.`,
-          help: refusedPath ? refusedHelp(refusedPath) : 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
-          ...(pointer && { location: { kind: 'schema', pointer } }),
-        }
+        const diagnostic = toRefDiagnostic({ message, path, pointer, refusedPath: findRefused(value, state.baseFile) })
         if (!Diagnostics.report(diagnostic) && diagnostic.severity === 'error') {
           throw new Diagnostics.Error(diagnostic)
         }
@@ -369,13 +382,10 @@ function reportInvalidSpec(message: string): void {
 
 /**
  * Validates an OpenAPI document using `@readme/openapi-parser`. Throws with `throwOnError`, otherwise warns.
- * Both modes read the same {@link WorkerResult}: a warning per problem in a build, or one `KUBB_INVALID_SPEC`
- * error that lists every problem for `kubb validate`.
  *
  * @example
  * ```ts
  * await validateDocument(document)
- * await validateDocument(document, { throwOnError: true })
  * ```
  */
 export async function validateDocument(document: Document, { throwOnError = false }: { throwOnError?: boolean } = {}): Promise<void> {
@@ -388,7 +398,6 @@ export async function validateDocument(document: Document, { throwOnError = fals
   reportResult(result)
 }
 
-/** Throws one `KUBB_INVALID_SPEC` error that lists every problem in `result`, each with its code frame. */
 function throwResult(result: WorkerResult): void {
   if ('valid' in result && result.valid) return
   const problems =

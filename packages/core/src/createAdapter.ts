@@ -55,24 +55,11 @@ export type AdapterValidateOptions = {
 export type SourceRange = { start: number; end: number }
 
 /**
- * What one `parseWithMeta` call returns: the AST, with the document and the files that same call read.
- * Each call gets its own, so two parses on one adapter instance never see each other's values.
- *
- * @example
- * ```ts
- * const { input, sources } = await adapter.parseWithMeta!({ type: 'path', path: './openapi.yaml' })
- * ```
+ * What one `parseWithMeta` call returns: the AST, the document, and the files and URLs that same call read.
  */
 export type AdapterParseResult<TDocument = unknown> = {
   input: InputNode
-  /**
-   * The parsed source document.
-   */
   document: TDocument | null
-  /**
-   * The files and URLs this parse read, such as the ones external `$ref`s point at, including any that could not be read.
-   * Inline data is not listed. `undefined` when the adapter does not track them.
-   */
   sources?: Array<string>
 }
 
@@ -131,22 +118,18 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
   options: TOptions['options']
   /**
    * Parsed source document of the last `parse()` call. `null` before parsing.
-   *
-   * @deprecated Read `document` from the result of `parseWithMeta`. Two parses on one adapter overwrite this. Removed in Kubb v6.
+   * @deprecated Read `document` from the result of `parseWithMeta`. Removed in Kubb v6.
    */
   document: TOptions['document'] | null
   /**
    * The files and URLs the last `parse()` read, such as the ones external `$ref`s point at, including
    * any that could not be read. Inline data is not listed. A tool that watches files can use the list.
    * `kubb generate --watch` does not read it.
-   *
-   * @deprecated Read `sources` from the result of `parseWithMeta`. Two parses on one adapter overwrite this. Removed in Kubb v6.
+   * @deprecated Read `sources` from the result of `parseWithMeta`. Removed in Kubb v6.
    */
   sources?: Array<string>
   /**
-   * Parses like `parse`, and also returns the document and the files this call read. Kubb calls it instead of `parse`
-   * when an adapter has it, so the lockfile records the files of the right parse. Without it, Kubb falls back to
-   * `document` and `sources` right after `parse`.
+   * Parses like `parse`, and also returns the document and sources of this call. Kubb prefers it over `parse`.
    */
   parseWithMeta?: (source: AdapterSource, options?: AdapterParseOptions) => Promise<AdapterParseResult<TOptions['document']>>
   /**
