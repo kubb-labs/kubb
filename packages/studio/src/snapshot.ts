@@ -45,7 +45,7 @@ function splitEntryPath(path: string): { name: string; prefix: string } {
     if (Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) return { name, prefix }
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.snapshotFailed,
     severity: 'error',
     message: `Snapshot path is too long for a tar entry: ${path}`,
     help: 'Shorten the output path or the generated file names.',
@@ -78,7 +78,7 @@ export type BuildDist = (input: { configFile: string }) => Promise<void>
 async function buildWithPath({ configFile }: { configFile: string }): Promise<void> {
   const { failed, output } = await runTool({ label: 'tsdown', command: 'tsdown', args: ['--config', configFile, '--logLevel', 'error'], cwd: process.cwd() })
   if (failed)
-    throw new Diagnostics.Error({ code: Diagnostics.code.unknown, severity: 'error', message: `Could not build the snapshot's dist files: ${output}` })
+    throw new Diagnostics.Error({ code: Diagnostics.code.snapshotFailed, severity: 'error', message: `Could not build the snapshot's dist files: ${output}` })
 }
 
 /**
@@ -113,7 +113,7 @@ export async function createSnapshotPackage({ files, packageInfo }: { files: Sna
     const owner = sources.get(path)?.name
     if (owner)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.snapshotFailed,
         severity: 'error',
         message: `Snapshot has two generated files that sanitize to the same path "package/${path}": "${owner}" and "${name}"`,
         help: 'Rename one of the generated files, for example with a plugin resolver.',
@@ -217,7 +217,7 @@ export async function createSnapshot({
       const owner = sources.get(path)
       if (owner && owner !== source)
         throw new Diagnostics.Error({
-          code: Diagnostics.code.unknown,
+          code: Diagnostics.code.snapshotFailed,
           severity: 'error',
           message: `Snapshot has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',
@@ -266,7 +266,7 @@ export async function createSnapshot({
   const bytes = await createSnapshotPackage({ files, packageInfo: { name: metadata.packageName, version: metadata.version, peerDependencies } })
   if (bytes.length > MAX_SNAPSHOT_BYTES) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.snapshotFailed,
       severity: 'error',
       message: `The snapshot is ${Math.ceil(bytes.length / 1024 / 1024)} MB, over the ${MAX_SNAPSHOT_BYTES / 1024 / 1024} MB limit`,
       help: 'Generate fewer files, for example with `include` or `exclude` on the plugins.',

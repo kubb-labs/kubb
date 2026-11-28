@@ -919,6 +919,7 @@ describe('readFiles', () => {
     const { agent } = await connectStudio({ hooks })
 
     await expect(agent.readFiles({ jobId: 'job-1', paths: ['src/gen/pet.ts'] })).rejects.toThrow(AgentMessage.READ_NOT_ALLOWED)
+    await expect(agent.readFiles({ jobId: 'job-1', paths: ['src/gen/pet.ts'] })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_COMMAND_REFUSED' } })
     expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowRead' })
   })
 

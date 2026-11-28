@@ -20,7 +20,7 @@ export function secureUrl({ studioUrl, path, socket = false }: { studioUrl: stri
 
   if (!isSecureUrl(url)) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.insecureUrl,
       severity: 'error',
       message: `Refusing to reach Kubb Studio at ${url.origin}: use an https:// URL, or a loopback host for local development`,
     })
@@ -48,7 +48,7 @@ export function publicApiUrl({ studioUrl, path }: { studioUrl: string; path: str
     // An IP address has no `api.` name to put in front of it, and the URL setter would keep the Studio origin.
     if (IP_HOST.test(url.hostname)) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.insecureUrl,
         severity: 'error',
         message: `Kubb Studio at ${url.origin} has no api. hostname for its public API`,
         help: 'Pass the Studio hostname as --url, such as https://kubb.studio, not an IP address.',

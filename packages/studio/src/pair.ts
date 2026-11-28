@@ -150,7 +150,7 @@ export async function startPairing({
     })
     if (typeof pairing?.device_code !== 'string')
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.studioProtocol,
         severity: 'error',
         message: 'Kubb Studio returned no pairing code',
         help: 'Try again later. If it keeps failing, check the Kubb Studio status.',
@@ -229,7 +229,7 @@ async function requestPairingToken({
 function nextPollInterval({ response, intervalMs }: { response: PollResponse; intervalMs: number }): number {
   if (!('error' in response) || typeof response.error !== 'string') {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.studioProtocol,
       severity: 'error',
       message: 'Kubb Studio returned an empty pairing response, pair again',
     })
@@ -240,7 +240,7 @@ function nextPollInterval({ response, intervalMs }: { response: PollResponse; in
   if (response.error === 'expired_token' || response.error === 'invalid_grant') throw new PairingExpiredError(response.error_description)
 
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioRefused,
     severity: 'error',
     message: response.error_description ?? `Pairing failed (${response.error})`,
     help: 'Pair again with `kubb studio login`.',
@@ -396,7 +396,7 @@ export async function renewAgentToken({
       help: 'The token is unchanged. Try again later.',
     })
   if (typeof _data?.token !== 'string' || !_data.token)
-    throw new Diagnostics.Error({ code: Diagnostics.code.unknown, severity: 'error', message: 'Kubb Studio answered the token refresh without a token' })
+    throw new Diagnostics.Error({ code: Diagnostics.code.studioProtocol, severity: 'error', message: 'Kubb Studio answered the token refresh without a token' })
 
   return { token: _data.token, expiresIn: toExpiresIn(_data.expires_in) }
 }

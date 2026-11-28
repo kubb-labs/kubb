@@ -384,7 +384,7 @@ class Agent extends RpcTarget implements AgentApi {
   async #refuse({
     message,
     permission,
-    code = Diagnostics.code.unknown,
+    code = Diagnostics.code.studioCommandRefused,
   }: {
     message: string
     permission?: AgentPermission
