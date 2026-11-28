@@ -5,13 +5,12 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeAtomic } from '@internals/utils'
+import { createPublicFetch, getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeAtomic } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
   checkoutGitInput,
   type Config,
-  createPublicFetch,
   fsStorage,
   getInputKind,
   type InputKind,
@@ -222,8 +221,7 @@ export type ConnectAgentOptions = {
    */
   maxRetryDelay?: number
   /**
-   * Milliseconds between keep-alive pings, from 1000 to 60000. A value outside that range is
-   * clamped to it.
+   * Milliseconds between keep-alive pings, clamped to 1000 to 60000.
    * @default 30000
    */
   heartbeatInterval?: number
@@ -261,6 +259,17 @@ type Session = {
 // A throwing host listener must not break the connection.
 function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<KubbHooks>, name: TName, ...args: KubbHooks[TName]): Promise<void> {
   return Promise.resolve(hooks.callHook(name, ...args)).catch(() => {})
+}
+
+// The peer can send any value, `null` included, so the input is not trusted to be an object.
+function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['edits'] | undefined {
+  return Array.isArray(input?.edits) ? input.edits : undefined
+}
+
+function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
+  if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) return AgentMessage.FILE_REQUEST_INVALID
+  if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
+  return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
 
 function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>): boolean {
@@ -612,25 +621,26 @@ class Agent extends RpcTarget implements AgentApi {
     }
     // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
     const buildConfigs = mode.sandbox || mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
-    const files = await generate({
-      configs: buildConfigs,
-      only: buildConfigs.indexOf(buildConfig),
-      hooks: this.#options.hooks,
-      signal,
-      allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
-      // Only `allowReadAst` sends the code index, so every other generation skips building it.
-      codeIndex: mode.permissions.allowReadAst,
-      fileRefs: resolveFileRefs({
-        agentType: mode.agentType,
-        allowFileRefs: mode.permissions.allowFileRefs,
-        root: this.#options.root,
-        input: config.input,
-        checkoutDir: checkout?.dir,
-      }),
-      // The adapter fetches the URL and every `$ref` in it, so a shared or hosted agent limits that fetch to public addresses.
-      // Only this generation gets it: the global `fetch`, which the token refresh uses, stays as it is.
-      fetch: mode.sandbox || mode.managed ? createPublicFetch() : undefined,
-    })
+    const run = (fetch?: typeof globalThis.fetch) =>
+      generate({
+        configs: buildConfigs,
+        only: buildConfigs.indexOf(buildConfig),
+        hooks: this.#options.hooks,
+        signal,
+        allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
+        // Only `allowReadAst` sends the code index, so every other generation skips building it.
+        codeIndex: mode.permissions.allowReadAst,
+        fileRefs: resolveFileRefs({
+          agentType: mode.agentType,
+          allowFileRefs: mode.permissions.allowFileRefs,
+          root: this.#options.root,
+          input: config.input,
+          checkoutDir: checkout?.dir,
+        }),
+        fetch,
+      })
+    // A shared or hosted agent limits the adapter's fetch to public addresses, for this generation only.
+    const files = await run(mode.sandbox || mode.managed ? createPublicFetch() : undefined)
       .catch(async (error: unknown) => {
         await mode.generations.drop(jobId)
         await this.#logCommand('generate', getErrorMessage(error), input.requestedBy, true)
@@ -665,13 +675,12 @@ class Agent extends RpcTarget implements AgentApi {
     this.#assertConnected()
     const { configPath, configFile } = this.#options
 
-    // The peer can send any value, `null` included, so the input is not trusted to be an object.
-    if (!Array.isArray(input?.edits)) {
+    const edits = editsOf(input)
+    if (!edits) {
       await this.#warn({ message: 'Ignored save: the message carried no edits' })
       return { outcomes: [], changed: false }
     }
 
-    const edits = input.edits
     const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
     if (!this.#permissions.allowConfigEdit) {
@@ -788,7 +797,7 @@ class Agent extends RpcTarget implements AgentApi {
     }
   }
 
-  /** Why a command that touches the project cannot start right now, with the message a refused generation gives too. */
+  // Gives the same message for every command, so Studio matches one refusal per condition.
   #busy(): AgentMessage | undefined {
     if (this.#session.active) return AgentMessage.GENERATION_IN_PROGRESS
     if (this.#session.install) return AgentMessage.INSTALL_IN_PROGRESS
@@ -833,12 +842,9 @@ class Agent extends RpcTarget implements AgentApi {
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
-    if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) {
-      return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
-    }
+    const problem = fileRequestProblem(input)
+    if (problem) return this.#refuse({ message: problem })
     const { paths } = input
-    if (paths.length > MAX_FILES_PER_REQUEST) return this.#refuse({ message: AgentMessage.TOO_MANY_FILES })
-    if (!isValidPage(input)) return this.#refuse({ message: AgentMessage.INVALID_PAGE })
 
     const generation = await this.#generations.get(input.jobId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })

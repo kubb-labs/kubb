@@ -316,6 +316,30 @@ describe('telemetry', () => {
 })
 
 describe('generate', () => {
+  const config = (output: Partial<Config['output']> = {}) =>
+    ({
+      root: process.cwd(),
+      input: { openapi: '3.0.3', info: { title: 'pets', version: '1' }, paths: {} },
+      output: { path: './gen/pets', format: false, lint: false, ...output },
+      adapter: adapterOas(),
+      plugins: [],
+      storage: memoryStorage(),
+    }) satisfies UserConfig as unknown as Config
+  // An unknown formatter fails the config before `kubb:generation:end`.
+  const invalid = () => config({ format: 'unknown' as never })
+
+  it.each([
+    ['one config fails early and one succeeds', () => [invalid(), config()]],
+    ['every config fails early', () => [invalid(), invalid()]],
+  ])('sends one failed telemetry event when %s', async (_name, configs) => {
+    const report = vi.fn(async () => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+
+    expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>() })).toBe(false)
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
+  })
+
   it('sends no telemetry with track: false', async () => {
     using trackRun = vi.spyOn(telemetry, 'trackRun')
     const config = {

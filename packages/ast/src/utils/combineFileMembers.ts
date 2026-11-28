@@ -14,10 +14,7 @@ import { getNames, getSpace, isExported } from './moduleNames.ts'
 const IDENTIFIER_RUN = /[\p{ID_Continue}$\u200C\u200D]+/gu
 const IDENTIFIER_CHAR = /[\p{ID_Continue}$\u200C\u200D]/u
 
-/**
- * Whether `name` occurs in `source` as a whole identifier, not only inside a longer one.
- */
-function occursAsIdentifier(source: string, name: string): boolean {
+function occursAsIdentifier({ source, name }: { source: string; name: string }): boolean {
   const isPart = (char: string | undefined) => char !== undefined && IDENTIFIER_CHAR.test(char)
   for (let index = source.indexOf(name); index !== -1; index = source.indexOf(name, index + 1)) {
     if (!isPart(source[index - 1]) && !isPart(source[index + name.length])) return true
@@ -164,7 +161,7 @@ export function combineImports(imports: Array<ImportNode>, exports: Array<Export
   const identifiers = source && imports.length > INDEX_ABOVE_IMPORTS ? new Set(source.match(IDENTIFIER_RUN)) : null
 
   const isUsed = (importName: string): boolean =>
-    !source || exportedNames.has(importName) || (identifiers ? identifiers.has(importName) : occursAsIdentifier(source, importName))
+    !source || exportedNames.has(importName) || (identifiers ? identifiers.has(importName) : occursAsIdentifier({ source, name: importName }))
 
   const statements = toStatements(
     imports.filter((node) => node.path !== node.root),

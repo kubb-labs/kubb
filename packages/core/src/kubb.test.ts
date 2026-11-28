@@ -10,7 +10,7 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './defineExtension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './createAdapter.ts'
-import type { Plugin } from './definePlugin.ts'
+import type { Filter, Plugin } from './definePlugin.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { Hookable } from './hookable.ts'
@@ -265,6 +265,25 @@ describe('createKubb', () => {
         severity: 'error',
         plugin: 'plugin-filter',
         message: expect.stringContaining('Plugin "plugin-filter" has an invalid `exclude` pattern "(" for type "tag"'),
+      },
+    ])
+  })
+
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
+    const filtered = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-filter' },
+      // A JavaScript config can pass a string where a filter object belongs.
+      setup: () => ({ include: ['pet'] as unknown as Array<Filter> }),
+    })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      {
+        code: Diagnostics.code.invalidPluginOptions,
+        plugin: 'plugin-filter',
+        message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
       },
     ])
   })
@@ -653,7 +672,6 @@ describe('Kubb#generate', () => {
     ['an empty string', ''],
   ])('treats %s as off for output.format and output.lint', async (_name, value) => {
     hooks = new Hookable<KubbHooks>()
-    // A JavaScript config can hold values the types reject.
     const output = { path: './gen', format: value, lint: value } as unknown as Config['output']
 
     const result = await createKubb(makeConfig({ root: tempRoot(), output }), { hooks }).generate({ processOutput: async () => [] })

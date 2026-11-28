@@ -3,12 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { getErrorMessage, toError } from '@internals/utils'
+import { getErrorMessage, isPublicAddress, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
 import { host } from './host.ts'
 import type { DiagnosticError } from './diagnostics.ts'
-import { isPublicAddress } from './publicAddress.ts'
 
 /**
  * A git `input` split into its parts: `git+<repo>#<ref>:<path>`, where `<ref>:` is optional.

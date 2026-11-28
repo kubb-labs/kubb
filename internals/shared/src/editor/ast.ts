@@ -52,7 +52,6 @@ const diagnosticSeverities = { error: 'error' } as const
 /** A parsed file: its statements and every comment in it, or why it could not be parsed. */
 export type ParsedSource = { program: Program; comments: ReadonlyArray<Comment> } | { reason: string }
 
-/** Whether `error` is the native parser binding failing to load, as opposed to the parser crashing on the file. */
 function isBindingLoadError(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException | undefined)?.code
   return code === 'ERR_DLOPEN_FAILED' || code === 'MODULE_NOT_FOUND' || /native binding/i.test(getErrorMessage(error))

@@ -22,14 +22,9 @@ export async function readConfigFileView({
   }
 }
 
-// Query parameters that often carry a credential, such as `?token=`, `?api_key=`, or a signed URL's `X-Amz-Signature`.
 const credentialParam = /token|key|secret|sig|auth|pass|credential|session|^code$|^x-amz-|^x-goog-/i
 
-/**
- * The input path or URL Studio may show: no inline document, and no credentials from a URL. A URL loses
- * its user name, its password, every query parameter whose name looks like a credential, and its fragment.
- * A git input keeps its fragment, which holds the ref and the spec path.
- */
+/** The input path or URL Studio may show: no inline document, and no credentials from a URL. */
 function reportedInput(input: Config['input']): string | undefined {
   if (typeof input !== 'string') return undefined
   const kind = getInputKind(input)

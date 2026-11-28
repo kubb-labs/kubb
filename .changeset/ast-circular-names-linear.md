@@ -2,4 +2,4 @@
 '@kubb/ast': patch
 ---
 
-Find circular schemas in linear time, so `ast.graph.getCircularNames` stays linear on large specs. The result does not change.
+`ast.graph.getCircularNames` runs in linear time, so it stays fast on large specs.

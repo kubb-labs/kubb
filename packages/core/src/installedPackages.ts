@@ -9,7 +9,7 @@ export type InstalledPackage = { package: string; version?: string; manifest?: E
 /** Reads and parses a JSON file. Throws when it is missing or not JSON. */
 const readJSON = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8'))
 
-/** The first of `dirs` that holds a `package.json`. Checked one at a time, so a near hit stops the search. */
+// Checked one at a time, so a near hit stops the search.
 async function findPackageDir(dirs: Array<string>): Promise<string | undefined> {
   for (const dir of dirs) {
     if (await exists(path.join(dir, 'package.json'))) return dir

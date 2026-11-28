@@ -2,14 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readInstalledPackages } from './installedPackages.ts'
+import * as installedPackages from './installedPackages.ts'
 import { serializeConfig, hashInputs } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
-
-vi.mock('./installedPackages.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./installedPackages.ts')>()
-  return { ...actual, readInstalledPackages: vi.fn(actual.readInstalledPackages) }
-})
 
 const makeConfig = (config: Partial<Config> & Record<string, unknown> = {}) =>
   ({ root: '/project', output: { path: './gen' }, plugins: [], ...config }) as Config
@@ -156,7 +151,7 @@ describe('hashInputs', () => {
 
   it('reads the installed packages once while no package.json and no install changes', async () => {
     const root = project()
-    vi.mocked(readInstalledPackages).mockClear()
+    using readInstalledPackages = vi.spyOn(installedPackages, 'readInstalledPackages')
 
     const first = await hashInputs({ root, configText: '{}', sources: [] })
     const second = await hashInputs({ root, configText: '{}', sources: [] })

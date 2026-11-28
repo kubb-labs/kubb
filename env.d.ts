@@ -1,14 +1,6 @@
-/**
- * Environment variables the Kubb packages read. The root `tsconfig.json` includes this file, so
- * every package sees the same types. Keep it in sync with the table in
- * `docs/5.x/reference/commands/index.md`.
- */
 declare global {
   namespace NodeJS {
     interface ProcessEnv {
-      /**
-       * Set by the host tool or the user. Kubb does not set it and does not rely on it.
-       */
       NODE_ENV?: 'development' | 'production' | 'test'
 
       /**
@@ -25,49 +17,38 @@ declare global {
        * @example "1"
        */
       KUBB_DISABLE_TELEMETRY?: string
-
       /**
-       * Set to "1" or "true" to turn on source maps in CLI stack traces. Slows startup.
-       * @example "1"
+       * "1" or "true" turns on source maps in CLI stack traces.
        */
       KUBB_DEBUG?: string
-
       /**
-       * Folder for the update check and the Studio credentials, worker state, and log.
-       * @default "~/.kubb"
+       * Folder for the update check and Studio state. Defaults to `~/.kubb`.
        */
       KUBB_HOME?: string
-
       /**
-       * Registry base URL for `kubb init`, `add`, `update`, `list`, and `remove`. Use `https://`,
-       * or `http://` only for `localhost`, `127.0.0.1`, or `[::1]`.
-       * @default "https://kubb.dev/registry"
+       * Registry base URL. Defaults to `https://kubb.dev/registry`.
        */
       KUBB_REGISTRY?: string
-
       /**
-       * Organization CI API key for `kubb studio snapshot`, the default for `--token`.
+       * Organization CI API key for `kubb studio snapshot`.
        */
       KUBB_TOKEN?: string
-
       /**
-       * One-time pairing code from the `kubb_studio_connect` MCP tool. Pairs without a browser.
+       * One-time pairing code from the `kubb_studio_connect` MCP tool.
        */
       KUBB_STUDIO_PAIRING_CODE?: string
-
       /**
-       * How many recent generations the Studio agent keeps.
-       * @default "8"
+       * How many recent generations the Studio agent keeps. Defaults to 8.
        */
       KUBB_AGENT_MAX_GENERATIONS?: string
-
       /**
-       * Size cap in MB for the generations the Studio agent keeps.
-       * @default "100"
+       * Size cap in MB for the generations the Studio agent keeps. Defaults to 100.
        */
       KUBB_AGENT_MAX_GENERATIONS_MB?: string
 
-      /** Enables CI-specific behavior, such as plain output and no update check. */
+      /**
+       * Enables CI-specific behavior, such as plain output and no update check.
+       */
       CI?: string
 
       // CI environment detection variables

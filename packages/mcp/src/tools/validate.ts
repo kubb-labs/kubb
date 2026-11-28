@@ -1,7 +1,8 @@
 import path from 'node:path'
 import process from 'node:process'
 import { adapterOas } from '@kubb/adapter-oas'
-import { createPublicFetch, Diagnostics } from '@kubb/core'
+import { createPublicFetch } from '@internals/utils'
+import { Diagnostics } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
@@ -11,7 +12,9 @@ const validateSchema = v.object({
   inputPath: v.pipe(
     v.string(),
     v.minLength(1),
-    v.description('Path or http(s) URL of the OpenAPI/Swagger specification, such as ./openapi.yaml or https://petstore3.swagger.io/api/v3/openapi.json'),
+    v.description(
+      'Path inside the working directory, or http(s) URL on a public host, of the OpenAPI/Swagger specification, such as ./openapi.yaml or https://petstore3.swagger.io/api/v3/openapi.json',
+    ),
   ),
 })
 

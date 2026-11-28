@@ -83,16 +83,7 @@ export function createDiscriminantNode({ propertyName, values }: { propertyName:
   })
 }
 
-/**
- * Turns a discriminator mapping value into a `$ref`. OpenAPI allows a bare schema name, which points at
- * `#/components/schemas/<name>`. A value with a `/` is already a reference.
- *
- * @example
- * ```ts
- * toMappingRef('Dog') // '#/components/schemas/Dog'
- * toMappingRef('#/components/schemas/Dog') // '#/components/schemas/Dog'
- * ```
- */
+// OpenAPI allows a bare schema name, such as `Dog`, as a mapping value.
 function toMappingRef(value: string): string {
   return value.includes('/') ? value : `${SCHEMA_REF_PREFIX}${value}`
 }
