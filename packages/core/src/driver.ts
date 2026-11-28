@@ -18,6 +18,7 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './createAdapter.ts'
 import type { Hookable } from './hookable.ts'
+import { getOutputDir } from './outputPaths.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
@@ -458,7 +459,7 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
-          const outputRoot = resolve(config.root, config.output.path)
+          const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.inputNode`.
           await this.#parseInput(diagnostics)
@@ -752,7 +753,7 @@ export class Driver {
       config: driver.config,
       signal: driver.options.signal,
       get root(): string {
-        return resolve(driver.config.root, driver.config.output.path)
+        return getOutputDir(driver.config)
       },
       hooks: driver.hooks,
       plugin,

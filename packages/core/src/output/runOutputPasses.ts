@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { detectTool, FORMATTER_PREFERENCE, formatters, isPathInside, LINTER_PREFERENCE, linters, type ToolCommand, tokenize } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
@@ -7,6 +6,7 @@ import type { Hookable } from '../hookable.ts'
 import type { Config, KubbHooks } from '../types.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics.ts'
 import { runHook } from './runHook.ts'
+import { getSharedDir } from '../outputPaths.ts'
 
 export type RunOutputPassesOptions = {
   config: Config
@@ -91,7 +91,7 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
     await Diagnostics.emit(hooks, diagnostic)
   }
 
-  const sharedPath = config.shared && resolve(config.root, config.shared.path)
+  const sharedPath = getSharedDir(config)
   const roots = [...new Set(sharedPath ? [outputPath, sharedPath] : [outputPath])]
   // A directory inside another target is covered by it, so each tool runs over it once.
   const targets = roots.filter((target) => !roots.some((other) => other !== target && isPathInside(target, other)))

@@ -12,6 +12,7 @@ import { fsStorage } from './storages/fsStorage.ts'
 import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
+import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
@@ -265,7 +266,7 @@ export class Kubb {
     const lockfile = await createLockfile({ storage: config.storage, root: config.root })
     if (!(await satisfiesLockfile({ config, lockfile }))) return false
 
-    return lockfile.verify({ cleanDir: config.output.clean ? resolve(config.root, config.output.path) : undefined })
+    return lockfile.verify({ cleanDir: config.output.clean ? getOutputDir(config) : undefined })
   }
 
   /**
@@ -321,8 +322,9 @@ export class Kubb {
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const dirsToClean: Array<[option: string, dir: string]> = []
-    if (config.output.clean) dirsToClean.push(['output.path', resolve(config.root, config.output.path)])
-    if (config.shared && this.#sharedSchemas?.clean) dirsToClean.push(['shared.path', resolve(config.root, config.shared.path)])
+    const sharedDir = getSharedDir(config)
+    if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
+    if (sharedDir && this.#sharedSchemas?.clean) dirsToClean.push(['shared.path', sharedDir])
 
     // clean only removes generated code. Refuse when the output resolves to the project root or
     // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
@@ -459,7 +461,7 @@ export class Kubb {
     // Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh files to run over.
     // A memory storage would leave them formatting whatever an earlier run left there.
     const outputDiagnostics = writesToDisk(config.storage)
-      ? await processOutput({ config: passesConfig, outputPath: resolve(config.root, config.output.path), hooks, signal })
+      ? await processOutput({ config: passesConfig, outputPath: getOutputDir(config), hooks, signal })
       : await reportSkippedPasses({ config, hooks })
 
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
