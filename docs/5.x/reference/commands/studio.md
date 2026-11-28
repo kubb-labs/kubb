@@ -84,7 +84,7 @@ The first argument picks the action, `connect` by default.
 
 ## Background connection
 
-Run `start`, `status`, and `stop` from the same project folder. `start` asks its questions, then returns while the worker connects. `status` reports its state:
+Run `start`, `status`, and `stop` from the project folder or any folder inside it. `start` asks its questions, then returns while the worker connects. `status` reports its state:
 
 ```mermaid
 stateDiagram-v2
@@ -257,6 +257,8 @@ Studio also lists [extension registry](/extensions) plugins. A plugin the agent 
 ### Studio credentials {#studio-credentials}
 
 When you pair a machine, the CLI stores the credentials, worker state, and worker log in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `status` prints the log path.
+
+- The CLI keeps one pairing per project. The project is the folder of the Kubb config it finds from the current folder, walking up like `kubb generate`, or the current folder when there is no config. A pairing an older CLI made from a subfolder moves to the project on the next run from that subfolder.
 
 - Approve the pairing code before it expires. The CLI copies it with `pbcopy`, `clip.exe`, `xclip`, or `wl-copy` when one is available.
 - A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) lasts an hour and renews before it expires.

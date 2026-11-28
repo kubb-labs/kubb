@@ -3,10 +3,21 @@ import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/pr
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { findConfigFile, getConfigFolder } from '@internals/shared'
 import { kubbStorage, resolveKubbDir } from '@kubb/core'
 import type { AgentPermission } from '@kubb/studio/protocol'
 
-const projectBase = (project = process.cwd()) => path.join('projects', hash('sha256', project))
+/**
+ * The folder that identifies a Studio project: the folder of the Kubb config that `findConfigFile`
+ * finds from `cwd`, walking up like `kubb generate` does. Falls back to `cwd` when there is no config.
+ * Every subfolder of a project so shares one pairing, machine secret, and background worker.
+ */
+export function getProjectRoot(cwd = process.cwd()): string {
+  const file = findConfigFile(cwd)
+  return file ? getConfigFolder(file) : path.resolve(cwd)
+}
+
+const projectBase = (project = getProjectRoot()) => path.join('projects', hash('sha256', project))
 
 /**
  * Root for the credential and machine identity of the current project, inside `KUBB_HOME`.
@@ -14,11 +25,62 @@ const projectBase = (project = process.cwd()) => path.join('projects', hash('sha
  * Studio agents are project connections, so two projects on one machine must not share the same
  * persisted token or machine secret.
  */
-export function getProjectKubbHome(project = process.cwd()): string {
+export function getProjectKubbHome(project = getProjectRoot()): string {
   return resolveKubbDir(projectBase(project))
 }
 
 const projectStorage = () => kubbStorage({ base: projectBase() })
+
+const keychainService = 'kubb-studio'
+
+const migrations = new Map<string, Promise<void>>()
+
+/**
+ * Moves the folder an older CLI keyed by the working directory to the project root's folder, with
+ * its keychain item, so a project first paired from a subfolder keeps its agent. Runs once per
+ * folder pair and never replaces a folder the project root already has.
+ */
+export function migrateLegacyProjectHome(): Promise<void> {
+  // Joined by hand: `getProjectKubbHome` creates the folder, which would hide whether the project root has one.
+  const projects = resolveKubbDir('projects')
+  const legacy = path.join(projects, hash('sha256', path.resolve(process.cwd())))
+  const current = path.join(projects, hash('sha256', getProjectRoot()))
+  if (legacy === current) return Promise.resolve()
+  const key = `${legacy}\0${current}`
+  const pending = migrations.get(key) ?? moveProjectHome({ legacy, current })
+  migrations.set(key, pending)
+  return pending
+}
+
+async function moveProjectHome({ legacy, current }: { legacy: string; current: string }): Promise<void> {
+  const has = (dir: string) =>
+    stat(dir).then(
+      () => true,
+      () => false,
+    )
+  if ((await has(current)) || !(await has(legacy))) return
+  await mkdir(path.dirname(current), { recursive: true, mode: 0o700 })
+  // Another process may move it first, which leaves nothing to do here.
+  if (!(await rename(legacy, current).then(
+    () => true,
+    () => false,
+  )))
+    return
+
+  // The keychain account is the folder path, so the agent key follows the folder.
+  const keyring = await import('@napi-rs/keyring').catch(() => null)
+  if (!keyring) return
+  const options = { linux: { store: 'secret-service' } } as const
+  const from = new keyring.AsyncEntry(keychainService, legacy, options)
+  try {
+    const key = await from.getPassword()
+    if (!key) return
+    await new keyring.AsyncEntry(keychainService, current, options).setPassword(key)
+    await from.deletePassword()
+  } catch {
+    // Without a keychain the key sits in the credential file, which moved with the folder.
+  }
+}
 
 const CREDENTIALS_FILENAME = 'credentials.json'
 
@@ -58,8 +120,8 @@ export type Credentials = {
    */
   organizationSlug?: string
   /**
-   * Permissions the user has already granted, keyed by absolute project path, so the CLI asks
-   * once per project instead of on every run.
+   * Permissions the user has already granted, keyed by the absolute {@link getProjectRoot} path, so
+   * the CLI asks once per project instead of on every run. An older CLI keyed them by the working directory.
    */
   projects?: Record<string, Partial<Record<AgentPermission, boolean>>>
 }
@@ -70,6 +132,7 @@ export type Credentials = {
  * overwrite it rather than the CLI dying on it.
  */
 export async function readCredentials(): Promise<Credentials | null> {
+  await migrateLegacyProjectHome()
   const stored = await projectStorage()
     .getItem<Credentials>(CREDENTIALS_FILENAME)
     .catch(() => null)
@@ -87,6 +150,7 @@ export async function readCredentials(): Promise<Credentials | null> {
  * The Studio this project paired with, read without the keychain, so a command can default to it.
  */
 export async function readPairedStudioUrl(): Promise<string | undefined> {
+  await migrateLegacyProjectHome()
   const stored = await projectStorage()
     .getItem<Partial<Credentials>>(CREDENTIALS_FILENAME)
     .catch(() => null)
@@ -127,7 +191,7 @@ async function keychainEntry() {
   const keyring = await import('@napi-rs/keyring').catch(() => null)
 
   // Without Secret Service, Linux would fall back to the kernel keyring, which a reboot empties.
-  return keyring ? new keyring.AsyncEntry('kubb-studio', getProjectKubbHome(), { linux: { store: 'secret-service' } }) : null
+  return keyring ? new keyring.AsyncEntry(keychainService, getProjectKubbHome(), { linux: { store: 'secret-service' } }) : null
 }
 
 const LOCK_STALE_MS = 10_000
@@ -190,6 +254,7 @@ export function updateCredentials<T extends Credentials | null | undefined>(upda
  * from an older read never lands on top of the newer owner's.
  */
 async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>): Promise<T> {
+  await migrateLegacyProjectHome()
   const home = getProjectKubbHome()
   const lock = path.join(home, 'credentials.lock')
   const ownerFile = path.join(lock, 'owner')
@@ -240,6 +305,7 @@ export function clearCredentials(token?: string): Promise<void> {
  * apart from the credential, which {@link clearCredentials} deletes.
  */
 export async function getMachineId(): Promise<string> {
+  await migrateLegacyProjectHome()
   const storage = projectStorage()
   const stored = await storage.getItem('machine-secret').catch(() => null)
   if (typeof stored === 'string' && stored.trim()) return stored.trim()

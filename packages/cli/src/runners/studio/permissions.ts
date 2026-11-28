@@ -6,7 +6,7 @@ import { isCIEnvironment } from '@internals/utils'
 import { AgentPermission } from '@kubb/studio/protocol'
 import { toPermissionFlag } from '../../ui/text.ts'
 import { canUseTTY } from '../../utils/env.ts'
-import { type Credentials, updateCredentials } from './credentials.ts'
+import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
 import type { StudioOptions } from './run.ts'
 
 /**
@@ -76,8 +76,9 @@ export async function resolvePermissions(
   configPath: string = KUBB_CONFIG_FILENAME,
   { edit = false }: { edit?: boolean } = {},
 ): Promise<Record<AgentPermission, boolean>> {
-  const project = process.cwd()
-  const remembered = credentials.projects?.[project]
+  const project = getProjectRoot()
+  // An older CLI keyed the answers by the working directory.
+  const remembered = credentials.projects?.[project] ?? credentials.projects?.[process.cwd()]
   const granted = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, options.permission[key] || remembered?.[key] === true])) as Record<
     AgentPermission,
     boolean

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import { format } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const keychain = vi.hoisted(() => ({
@@ -37,6 +38,7 @@ import {
   getCredentialsPath,
   getMachineId,
   getProjectKubbHome,
+  getProjectRoot,
   readCredentials,
   redactSecrets,
   updateCredentials,
@@ -212,5 +214,47 @@ describe('redactSecrets', () => {
 
     expect(redacted).not.toContain(body)
     expect(redacted).toContain('token-abc')
+  })
+})
+
+describe('project identity', () => {
+  let project: string
+
+  beforeEach(async () => {
+    project = await mkdtemp(path.join(tmpdir(), 'kubb-project-'))
+    await mkdir(path.join(project, 'src/api'), { recursive: true })
+    await writeFile(path.join(project, 'kubb.config.ts'), 'export default {}\n')
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await rm(project, { recursive: true, force: true })
+  })
+
+  it('uses the folder of the discovered config, so a subfolder shares the pairing', async () => {
+    vi.spyOn(process, 'cwd').mockReturnValue(project)
+    const fromRoot = getProjectKubbHome()
+    const secret = await getMachineId()
+
+    vi.spyOn(process, 'cwd').mockReturnValue(path.join(project, 'src/api'))
+
+    expect(getProjectRoot()).toBe(project)
+    expect(getProjectKubbHome()).toBe(fromRoot)
+    expect(await getMachineId()).toBe(secret)
+  })
+
+  it('moves the folder and keychain item an older CLI keyed by the subfolder', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    await mkdir(legacy, { recursive: true })
+    await writeFile(path.join(legacy, 'machine-secret'), 'legacy-secret')
+    keychain.items.set(legacy, 'legacy-key')
+    vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
+
+    expect(await getMachineId()).toBe('legacy-secret')
+    expect(getProjectKubbHome()).toBe(getProjectKubbHome(project))
+    await expect(stat(legacy)).rejects.toThrow()
+    expect(keychain.items.get(getProjectKubbHome(project))).toBe('legacy-key')
+    expect(keychain.items.has(legacy)).toBe(false)
   })
 })

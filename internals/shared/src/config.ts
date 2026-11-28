@@ -29,6 +29,13 @@ export function findConfigFile(cwd: string = process.cwd()): string | undefined 
 }
 
 /**
+ * The project folder a config file belongs to: its own folder, or the folder above `.config/` and `configs/`.
+ */
+export function getConfigFolder(file: string): string {
+  return CONFIG_FOLDERS.includes(basename(dirname(file))) ? dirname(dirname(file)) : dirname(file)
+}
+
+/**
  * Loads a Kubb config module, calls it with `cli` when it exports a function, and returns its
  * configs as a list, so a single config and a `defineConfig([...])` array read the same. Each
  * `root` resolves from the folder the config belongs to: the file's folder, or the folder above
@@ -51,7 +58,7 @@ export async function loadConfigFile<T extends { root?: string }>({ file, cli }:
       location: { kind: 'config' },
     })
   }
-  const dir = CONFIG_FOLDERS.includes(basename(dirname(file))) ? dirname(dirname(file)) : dirname(file)
+  const dir = getConfigFolder(file)
   const withRoot = (config: T): T => ({ ...config, root: resolve(dir, config.root ?? '.') })
   const [first, ...rest] = configs
   return [withRoot(first), ...rest.map(withRoot)]
