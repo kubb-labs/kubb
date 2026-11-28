@@ -54,12 +54,14 @@ function formatDate() {
  * Reports a changelog problem on stderr and fails the release command, so a release never ships
  * with a missing or incomplete changelog without anyone noticing.
  */
-function fail(message, error) {
+function fail({ message, error }) {
   console.error(`[changelog] ${message}${error ? `: ${error instanceof Error ? error.message : String(error)}` : ''}`)
   process.exitCode = 1
 }
 
-/** Renders the root CHANGELOG.md block for one release. */
+/**
+ * Renders the root CHANGELOG.md block for one release.
+ */
 export function buildBlock({ version, byPackage, contributors, typeOrder = DEFAULTS.typeOrder, typeHeaders = DEFAULTS.typeHeaders }) {
   const lines = [`## v${version} — ${formatDate()}`, '']
 
@@ -113,7 +115,9 @@ export function aggregate(entries) {
   return { byPackage, contributors: [...contributors].sort() }
 }
 
-/** Writes the pending release lines into the root CHANGELOG.md once. Runs on process exit. */
+/**
+ * Writes the pending release lines into the root CHANGELOG.md once. Runs on process exit.
+ */
 export function flush() {
   if (!pending.length) return
   const entries = pending.splice(0)
@@ -127,11 +131,11 @@ export function flush() {
   try {
     version = JSON.parse(fs.readFileSync(versionPackage, 'utf8')).version
   } catch (error) {
-    fail(`Could not read the version from ${versionPackage}, so ${rootChangelog} was not written`, error)
+    fail({ message: `Could not read the version from ${versionPackage}, so ${rootChangelog} was not written`, error })
     return
   }
   if (!version) {
-    fail(`${versionPackage} has no version, so ${rootChangelog} was not written`)
+    fail({ message: `${versionPackage} has no version, so ${rootChangelog} was not written` })
     return
   }
 
@@ -167,7 +171,7 @@ export async function getReleaseLine(changeset, type, options = {}) {
   try {
     line = await changelogGithub.getReleaseLine(changeset, type, options)
   } catch (error) {
-    fail(`Could not fetch the GitHub links for changeset ${changeset.id}, so its entry has no PR or commit links`, error)
+    fail({ message: `Could not fetch the GitHub links for changeset ${changeset.id}, so its entry has no PR or commit links`, error })
     line = `- ${changeset.summary}`
   }
   const packages = Object.fromEntries(changeset.releases.map((r) => [r.name, r.type]))

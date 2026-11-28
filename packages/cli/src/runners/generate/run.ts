@@ -355,7 +355,7 @@ async function loadConfigs({
   const bannerCut = new AbortController()
   const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
   const loading = getConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'], reporters: cliReporters })
-  // A rejection is handled below; this also keeps it from counting as unhandled during the banner.
+  // Handles a rejection here too, so it does not count as unhandled while the banner plays.
   void loading.then(
     () => bannerCut.abort(),
     () => bannerCut.abort(),

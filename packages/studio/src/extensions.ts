@@ -47,7 +47,7 @@ function findKubbBin(root: string): string | undefined {
 // Not cached: the user can install a plugin while the agent runs. Keeps each project
 // dependency, config import and built-in that resolves and ships a valid `kubb-extension.json`.
 export async function readInstalledExtensions({ root, source }: { root: string; source: Promise<string> }): Promise<InstalledExtensions> {
-  // A config that cannot be read or parsed contributes no imports; the built-ins are still listed.
+  // A config that cannot be read or parsed adds no imports, and the built-ins are still listed.
   const imports = await source.then(
     (text) => {
       const result = readImports(text)

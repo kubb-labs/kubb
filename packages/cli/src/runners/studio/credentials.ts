@@ -80,7 +80,6 @@ async function moveProjectHome({ legacy, current, cwd, root }: { legacy: string;
   }
 }
 
-/** Saves the permissions an older CLI keyed by the subfolder under the project root too, so a run from the root keeps them. */
 async function rekeyPermissions({ file, from, to }: { file: string; from: string; to: string }): Promise<void> {
   try {
     const stored = JSON.parse(await readFile(file, 'utf8')) as Partial<Credentials>
@@ -131,7 +130,7 @@ export type Credentials = {
   organizationSlug?: string
   /**
    * Permissions the user has already granted, keyed by the absolute {@link getProjectRoot} path, so
-   * the CLI asks once per project instead of on every run. An older CLI keyed them by the working directory.
+   * the CLI asks once per project instead of on every run.
    */
   projects?: Record<string, Partial<Record<AgentPermission, boolean>>>
 }

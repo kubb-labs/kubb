@@ -112,21 +112,15 @@ export function tokenize(command: string): Array<string> {
   let started = false
 
   for (let index = 0; index < command.length; index++) {
-    const char = command[index]!
-    if (char === '"' || char === "'") {
-      const quoted = readQuoted({ command, start: index + 1, quote: char })
-      current += quoted.text
-      index = quoted.end
-    } else if (isEscape(command, index)) {
-      current += command[++index]
-    } else if (/\s/.test(char)) {
+    if (/\s/.test(command[index]!)) {
       if (started) tokens.push(current)
       current = ''
       started = false
       continue
-    } else {
-      current += char
     }
+    const piece = readPiece({ command, index })
+    current += piece.text
+    index = piece.end
     started = true
   }
   if (started) tokens.push(current)
@@ -134,7 +128,14 @@ export function tokenize(command: string): Array<string> {
   return tokens
 }
 
-/** Reads up to the closing `quote`, or to the end of an unclosed one. Inside double quotes `\"` is a quote. */
+function readPiece({ command, index }: { command: string; index: number }): { text: string; end: number } {
+  const char = command[index]!
+  if (char === '"' || char === "'") return readQuoted({ command, start: index + 1, quote: char })
+  // Only a quote or whitespace is escaped, so a backslash in a Windows path stays.
+  if (char === '\\' && /^["'\s]$/.test(command[index + 1] ?? '')) return { text: command[index + 1]!, end: index + 1 }
+  return { text: char, end: index }
+}
+
 function readQuoted({ command, start, quote }: { command: string; start: number; quote: '"' | "'" }): { text: string; end: number } {
   let text = ''
   for (let index = start; index < command.length; index++) {
@@ -145,6 +146,3 @@ function readQuoted({ command, start, quote }: { command: string; start: number;
   }
   return { text, end: command.length }
 }
-
-/** A backslash outside quotes escapes a quote or whitespace; before anything else it is a plain character. */
-const isEscape = (command: string, index: number): boolean => command[index] === '\\' && /^["'\s]$/.test(command[index + 1] ?? '')

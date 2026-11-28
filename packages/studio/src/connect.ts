@@ -789,7 +789,7 @@ class Agent extends RpcTarget implements AgentApi {
     }
   }
 
-  /** Why a command that touches the project cannot start right now, with the message a refused generation gives too. */
+  // Gives the same message for every command, so Studio matches one refusal per condition.
   #busy(): AgentMessage | undefined {
     if (this.#session.active) return AgentMessage.GENERATION_IN_PROGRESS
     if (this.#session.install) return AgentMessage.INSTALL_IN_PROGRESS

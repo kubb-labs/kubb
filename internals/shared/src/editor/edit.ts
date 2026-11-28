@@ -338,7 +338,7 @@ function splitPlugins(source: string, config: ObjectExpression): string | undefi
   return replaceText(source, start, end, `[\n${lines.join('\n')}\n${indent}]`)
 }
 
-/** A refusal of {@link disablePlugin}. `shared-line` means splitting the plugins array onto separate lines can fix it. */
+// `shared-line` means splitting the plugins array onto separate lines can fix the refusal.
 type DisableResult = { source: string } | { reason: string; code?: 'shared-line' }
 
 function disablePlugin(source: string, program: Program, config: ObjectExpression, plugin: string): DisableResult {
