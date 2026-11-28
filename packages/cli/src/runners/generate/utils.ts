@@ -282,6 +282,43 @@ export function createChangeTally(): ChangeTally {
 }
 
 /**
+ * Compares each generated file in `paths` with its copy from before generation, 50 at a time, and
+ * counts the unchanged ones. `onChange` gets each changed file with both texts and its index in
+ * `paths`. A path `readAfter` has no text for is skipped. Shared by `--dry-run` and `--check`.
+ */
+export async function compareOutputs({
+  paths,
+  readAfter,
+  readBefore,
+  lockfile,
+  onChange,
+}: {
+  paths: ReadonlySet<string>
+  readAfter: (path: string) => Promise<string | null>
+  readBefore: (path: string) => Promise<string | null>
+  lockfile?: Pick<Lockfile, 'matches'>
+  onChange: (changed: { change: FileChange; before: string | null; after: string; index: number }) => void
+}): Promise<{ unchanged: number; fromLockfile: number }> {
+  const counts = { unchanged: 0, fromLockfile: 0 }
+  await inParallel({
+    items: [...paths],
+    limit: 50,
+    run: async (filePath, index) => {
+      const [after, before] = await Promise.all([readAfter(filePath), readBefore(filePath)])
+      if (after === null) return
+      const change = diffFile({ path: filePath, next: after, previous: before, lockfile })
+      if (change === undefined || change === 'lockfile') {
+        counts.unchanged++
+        if (change === 'lockfile') counts.fromLockfile++
+        return
+      }
+      onChange({ change, before, after, index })
+    },
+  })
+  return counts
+}
+
+/**
  * Compares generated output with the files captured before generation. The lockfile recognizes
  * output rewritten by a formatter, and `clean` includes files the run would delete.
  */
@@ -301,22 +338,18 @@ export async function diffOutput({
    */
   previousFiles: ReadonlyMap<string, string>
 }): Promise<{ files: Array<FileChange>; unchanged: number; fromLockfile: number }> {
-  // `null` marks an unchanged file. A path the storage does not hold leaves a hole, which `filter` skips.
-  const results: Array<FileChange | null> = []
-  let fromLockfile = 0
-  await inParallel({
-    items: [...paths],
-    limit: 50,
-    run: async (filePath, index) => {
-      const next = await storage.readItem(filePath)
-      if (next === null) return
-      const change = diffFile({ path: filePath, next, previous: previousFiles.get(filePath) ?? null, lockfile })
-      if (change === 'lockfile') fromLockfile++
-      results[index] = typeof change === 'object' ? change : null
+  // Indexed by path order, so the files keep the order of `paths`. `filter` skips the holes.
+  const changes: Array<FileChange> = []
+  const { unchanged, fromLockfile } = await compareOutputs({
+    paths,
+    readAfter: (filePath) => storage.readItem(filePath),
+    readBefore: async (filePath) => previousFiles.get(filePath) ?? null,
+    lockfile,
+    onChange: ({ change, index }) => {
+      changes[index] = change
     },
   })
-  const files = results.filter((result) => result !== null)
-  const unchanged = results.filter((result) => result === null).length
+  const files = changes.filter(Boolean)
   if (clean) {
     for (const [filePath, source] of previousFiles) {
       if (!paths.has(filePath)) files.push({ status: 'D', path: filePath, added: 0, removed: splitLines(source.trimEnd()).length })

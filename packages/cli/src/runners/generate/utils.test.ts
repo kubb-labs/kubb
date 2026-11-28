@@ -6,6 +6,7 @@ import type { OperationNode, SchemaNode } from '@kubb/ast'
 import { Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  compareOutputs,
   createBuildTracker,
   diffBuilds,
   diffFile,
@@ -78,6 +79,33 @@ describe('createBuildTracker and diffBuilds', () => {
       schemas: { added: 1, removed: 1 },
       operations: { added: 2, removed: 0 },
     })
+  })
+})
+
+describe('compareOutputs', () => {
+  it('counts unchanged and lockfile matches, skips paths without output, and passes both texts of a change', async () => {
+    const after = new Map([
+      ['same.ts', 'same'],
+      ['formatted.ts', 'raw'],
+      ['changed.ts', 'b'],
+    ])
+    const before = new Map([
+      ['same.ts', 'same'],
+      ['formatted.ts', 'pretty'],
+      ['changed.ts', 'a'],
+    ])
+    const changes: Array<unknown> = []
+
+    const counts = await compareOutputs({
+      paths: new Set(['same.ts', 'formatted.ts', 'changed.ts', 'missing.ts']),
+      readAfter: async (path) => after.get(path) ?? null,
+      readBefore: async (path) => before.get(path) ?? null,
+      lockfile: { matches: ({ key }) => key === 'formatted.ts' },
+      onChange: ({ change, before, after, index }) => void changes.push({ path: change.path, before, after, index }),
+    })
+
+    expect(counts).toStrictEqual({ unchanged: 2, fromLockfile: 1 })
+    expect(changes).toStrictEqual([{ path: 'changed.ts', before: 'a', after: 'b', index: 2 }])
   })
 })
 

@@ -1,5 +1,5 @@
 import { join, relative, resolve } from 'node:path'
-import { diffHunks, inParallel, listFiles, read, toPosixPath } from '@internals/utils'
+import { diffHunks, listFiles, read, toPosixPath } from '@internals/utils'
 import {
   type Config,
   createLockfile,
@@ -12,7 +12,7 @@ import {
   writesToDisk,
 } from '@kubb/core'
 import { formatPatch } from 'diff'
-import { diffFile, type FileChange, fingerprintFile, statusKeys } from './utils.ts'
+import { compareOutputs, type FileChange, fingerprintFile, statusKeys } from './utils.ts'
 
 type Origin = { config: Config; root: string }
 
@@ -148,22 +148,14 @@ export class OutputCheck {
     const noLockfile = !lockfile?.exists && hasOutputPasses({ output: origin.config.output, storage: disk })
     this.#missingLockfile ||= noLockfile
     const stale: Array<StaleFile> = []
-    let unchanged = 0
-    let fromLockfile = 0
 
     // One pass: each file is read from both sides, compared and dropped, so only the stale ones stay in memory.
-    await inParallel({
-      items: [...paths],
-      limit: 50,
-      run: async (filePath) => {
-        const [after, before] = await Promise.all([storage.readItem(filePath), read(filePath).catch(() => null)])
-        if (after === null) return
-        const change = diffFile({ path: filePath, next: after, previous: before, lockfile })
-        if (change === undefined || change === 'lockfile') {
-          unchanged++
-          if (change === 'lockfile') fromLockfile++
-          return
-        }
+    const { unchanged, fromLockfile } = await compareOutputs({
+      paths,
+      readAfter: (filePath) => storage.readItem(filePath),
+      readBefore: (filePath) => read(filePath).catch(() => null),
+      lockfile,
+      onChange: ({ change, before, after }) => {
         stale.push(toStaleFile({ change, root: origin.root, texts: diff ? { before: before ?? '', after } : undefined }))
       },
     })
