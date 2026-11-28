@@ -116,6 +116,8 @@ function* collectNestedDefinitions(
   }
 
   for (const keyword of schemaChildKeywords) {
+    // Kubb has never read `$defs` under `dependentSchemas` as components, so the shared keyword list does not change that.
+    if (keyword === 'dependentSchemas') continue
     const child = value[keyword]
     if (!child || typeof child !== 'object') continue
     if (Array.isArray(child)) {

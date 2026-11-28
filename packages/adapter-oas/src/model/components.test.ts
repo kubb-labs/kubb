@@ -212,6 +212,23 @@ describe('getSchemas', () => {
     expect(Object.keys(getSchemas(document, {}, createRefs(document)).schemas).sort()).toStrictEqual(['A', 'B'])
   })
 
+  it('does not collect $defs under dependentSchemas as components', () => {
+    const document: Document = {
+      ...base,
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Pet: { type: 'object', dependentSchemas: { name: { $defs: { Tag: { type: 'string' } } } } },
+        },
+      },
+    } as Document
+
+    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+
+    expect(Object.keys(schemas)).toStrictEqual(['Pet'])
+    expect(renames.size).toBe(0)
+  })
+
   it('collects nested $defs and maps their references to unique emitted schema names', () => {
     const document: Document = {
       ...base,
