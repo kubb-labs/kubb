@@ -96,6 +96,18 @@ export const formatMap = {
 } as const satisfies Record<string, ast.SchemaType>
 
 /**
+ * The `formatMap` entry for `format`, or `undefined` when it has none. Reads own keys only, so a
+ * spec `format` such as `constructor` or `toString` never resolves to an `Object.prototype` member.
+ */
+export function getFormatType(format: string): (typeof formatMap)[keyof typeof formatMap] | undefined {
+  return isFormatMapKey(format) ? formatMap[format] : undefined
+}
+
+function isFormatMapKey(format: string): format is keyof typeof formatMap {
+  return Object.hasOwn(formatMap, format)
+}
+
+/**
  * Vendor extension keys that attach human-readable labels to enum values, checked in priority order.
  */
 export const enumExtensionKeys = ['x-enumNames', 'x-enum-varnames'] as const

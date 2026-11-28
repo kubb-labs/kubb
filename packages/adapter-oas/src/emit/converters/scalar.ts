@@ -1,5 +1,5 @@
 import { ast } from '@kubb/kit'
-import { enumDescriptionKeys, enumExtensionKeys, formatMap, numericFormats } from '../../constants.ts'
+import { enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
 import { pickExtensions } from '../../oas.ts'
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
@@ -152,7 +152,7 @@ export function convertFormat(context: ConvertContext): ast.SchemaNode {
     })
   }
 
-  const specialType = formatMap[schema.format as keyof typeof formatMap]
+  const specialType = getFormatType(schema.format!)
   if (specialType === 'blob') return convertBlob(context)
   if (specialType === 'string') {
     // A numeric schema keeps its type, such as `type: integer, format: duration` in seconds.

@@ -1,4 +1,4 @@
-import { formatMap, specialCasedFormats, structuralKeys } from '../constants.ts'
+import { getFormatType, specialCasedFormats, structuralKeys } from '../constants.ts'
 import { isReference } from '../oas.ts'
 import type { ReferenceObject, SchemaObject } from '../types.ts'
 import type { DateOnlyTypeValue, DateTimeTypeValue, ParserOptions } from '../parserOptions.ts'
@@ -7,7 +7,7 @@ import type { DateOnlyTypeValue, DateTimeTypeValue, ParserOptions } from '../par
  * Whether `format` maps to a dedicated type; `false` is what `KUBB_UNSUPPORTED_FORMAT` flags.
  */
 export function isHandledFormat(format: string): boolean {
-  return formatMap[format as keyof typeof formatMap] !== undefined || specialCasedFormats.has(format)
+  return getFormatType(format) !== undefined || specialCasedFormats.has(format)
 }
 
 /**

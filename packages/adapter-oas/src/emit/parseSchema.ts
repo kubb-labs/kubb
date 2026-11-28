@@ -1,5 +1,5 @@
 import type { ast } from '@kubb/kit'
-import { enumExtensionKeys, formatMap } from '../constants.ts'
+import { enumExtensionKeys, getFormatType } from '../constants.ts'
 import { isBinary, isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
 import type { Document, SchemaObject } from '../types.ts'
@@ -76,7 +76,7 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
   const format = schema.format!
   if (format === 'date-time' || format === 'date' || format === 'time') return resolveDateTypeValue(options.dateType, format) !== 'date'
   if ((format === 'int64' || format === 'uint64') && type !== 'string') return options.integerType !== 'bigint'
-  return formatMap[format as keyof typeof formatMap] !== 'blob'
+  return getFormatType(format) !== 'blob'
 }
 
 /**
