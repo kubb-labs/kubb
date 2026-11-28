@@ -61,6 +61,19 @@ describe('pollForPairingToken', () => {
     await expect(promise).resolves.toEqual(result)
   })
 
+  it.each([
+    ['no agent', { token: 'agent-token' }],
+    ['an agent without a slug', { token: 'agent-token', agent: { id: '1', name: 'demo' } }],
+  ])('throws the empty pairing response error on an approval with %s', async (_label, response) => {
+    fetchMock.mockResolvedValueOnce(createMockResponse(response))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toThrow('Kubb Studio returned an empty pairing response, pair again')
+  })
+
   it("surfaces Studio's error_description on access_denied", async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'access_denied', error_description: 'agent limit reached' }, 403))
 

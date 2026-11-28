@@ -247,8 +247,9 @@ function nextPollInterval({ response, intervalMs }: { response: PollResponse; in
   })
 }
 
+// The agent crosses the network too, so an approval without a valid one ends the pairing in `nextPollInterval`.
 function isPairingResult(response: PollResponse): response is PairingResult {
-  return 'token' in response && typeof response.token === 'string'
+  return 'token' in response && typeof response.token === 'string' && 'agent' in response && isAgent(response.agent)
 }
 
 /**
