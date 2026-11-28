@@ -6,10 +6,10 @@ import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
+import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
-const OPERATION_FILTER_TYPES: ReadonlySet<string> = new Set(['tag', 'operationId', 'path', 'method', 'contentType', 'extension'])
 const NO_NAMES: ReadonlySet<string> = new Set()
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
@@ -125,7 +125,7 @@ function skippedSchemaNames(ctx: PluginVisitContext, state: VisitState): Readonl
   const { resolver } = state.context
   const { include, exclude } = pluginOptions(ctx)
   const byExclude = hasSchemaName(exclude)
-  const byOperation = !hasSchemaName(include) && include?.some(({ type }) => OPERATION_FILTER_TYPES.has(type))
+  const byOperation = !hasSchemaName(include) && include?.some(({ type }) => operationFilterTypes.has(type))
   // Most configs set neither, and then no schema or operation is read here.
   if (!byExclude && !byOperation) return NO_NAMES
 

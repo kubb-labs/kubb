@@ -29,7 +29,8 @@ function testMethod(method: string, pattern: string | RegExp): boolean {
   return method.match(pattern.ignoreCase ? pattern : new RegExp(pattern.source, `${pattern.flags}i`)) !== null
 }
 
-const operationMatchers: Partial<Record<Filter['type'], (node: OperationNode, pattern: string | RegExp) => boolean>> = {
+// Every filter type with a `pattern` that matches operations, so a new one cannot miss its matcher.
+const operationMatchers: Record<Exclude<Filter['type'], 'schemaName' | 'extension'>, (node: OperationNode, pattern: string | RegExp) => boolean> = {
   tag: (node, pattern) => node.tags.some((tag) => testPattern(tag, pattern)),
   operationId: (node, pattern) => testPattern(node.operationId, pattern),
   path: (node, pattern) => node.path !== undefined && testPattern(node.path, pattern),
@@ -41,9 +42,15 @@ function matchesExtension({ extensions }: OperationNode, { key, value }: Extract
   return extensions !== undefined && Object.hasOwn(extensions, key) && (value === undefined || extensions[key] === value)
 }
 
+/**
+ * The filter types that match operations rather than schemas: every type except `schemaName`.
+ */
+export const operationFilterTypes: ReadonlySet<Filter['type']> = new Set([...(Object.keys(operationMatchers) as Array<Filter['type']>), 'extension'])
+
 function matchesOperation(node: OperationNode, filter: Filter): boolean {
   if (filter.type === 'extension') return matchesExtension(node, filter)
-  return operationMatchers[filter.type]?.(node, filter.pattern) ?? false
+  if (filter.type === 'schemaName') return false
+  return operationMatchers[filter.type](node, filter.pattern)
 }
 
 function matchesSchema(node: SchemaNode, filter: Filter): boolean | null {
