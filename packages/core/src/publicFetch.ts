@@ -10,27 +10,26 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const NO_BODY = new Set([204, 205, 304])
 
 /**
- * Limits for {@link createPublicFetch}.
+ * Options for {@link createPublicFetch}.
  */
 export type PublicFetchOptions = {
   /**
    * The addresses the fetch refuses. Defaults to the ranges {@link isPublicAddress} refuses.
    */
   blocked?: net.BlockList
-  /**
-   * How long one call may take in total, redirects and the body included.
-   * @default 60_000
-   */
+}
+
+/**
+ * The limits of {@link createPublicFetch}, lowered by tests. Not exported from `@kubb/core`.
+ *
+ * @internal
+ */
+export type PublicFetchLimits = PublicFetchOptions & {
+  /** How long one call may take in total, redirects and the body included. */
   timeoutMs?: number
-  /**
-   * How long the connection may stay silent before the call fails.
-   * @default 30_000
-   */
+  /** How long the connection may stay silent before the call fails. */
   idleTimeoutMs?: number
-  /**
-   * The largest body the fetch reads.
-   * @default 52_428_800 (50 MB)
-   */
+  /** The largest body the fetch reads. */
   maxBytes?: number
 }
 
@@ -104,9 +103,14 @@ function request({ url, blocked, signal, idleTimeoutMs, maxBytes }: RequestOptio
         signal.removeEventListener('abort', abort)
         res.destroy()
       })
+      if (NO_BODY.has(res.statusCode ?? 0)) {
+        // Nothing reads a body for these statuses, so close it now instead of leaving the response open until a timeout.
+        limit.destroy()
+        resolve(new Response(null, { status: res.statusCode, statusText: res.statusMessage, headers }))
+        return
+      }
       res.pipe(limit)
-      const stream = NO_BODY.has(res.statusCode ?? 0) ? null : (Readable.toWeb(limit) as unknown as ReadableStream)
-      resolve(new Response(stream, { status: res.statusCode, statusText: res.statusMessage, headers }))
+      resolve(new Response(Readable.toWeb(limit) as unknown as ReadableStream, { status: res.statusCode, statusText: res.statusMessage, headers }))
     })
     // The socket timeout also covers the body, so a host that sends its headers and then stalls fails too.
     req.setTimeout(idleTimeoutMs, () => fail(new Error(`${url.host} sent nothing for ${idleTimeoutMs / 1000} seconds`)))
@@ -124,16 +128,32 @@ function request({ url, blocked, signal, idleTimeoutMs, maxBytes }: RequestOptio
  * private one. It follows redirects itself, checks every hop, and refuses a redirect from https to
  * http. It takes GET requests by URL only, since that is all a spec load needs.
  *
- * One call fails after `timeoutMs` in total, or after `idleTimeoutMs` without data. A body larger
- * than `maxBytes` fails and closes the connection. A refused host fails with an error that
+ * One call fails after 60 seconds in total, or after 30 seconds without data. A body larger than
+ * 50 MB fails and closes the connection. A refused host fails with an error that
  * {@link isNotPublicAddressError} recognizes.
+ *
+ * It connects directly and does not use HTTP_PROXY or HTTPS_PROXY.
  *
  * @example
  * ```ts
  * const response = await createPublicFetch()('https://petstore3.swagger.io/api/v3/openapi.json')
  * ```
  */
-export function createPublicFetch({ blocked, timeoutMs = 60_000, idleTimeoutMs = 30_000, maxBytes = 50 * 1024 * 1024 }: PublicFetchOptions = {}): typeof fetch {
+export function createPublicFetch({ blocked }: PublicFetchOptions = {}): typeof fetch {
+  return createLimitedPublicFetch({ blocked })
+}
+
+/**
+ * {@link createPublicFetch} with its limits as options, so a test can lower them. Not exported from `@kubb/core`.
+ *
+ * @internal
+ */
+export function createLimitedPublicFetch({
+  blocked,
+  timeoutMs = 60_000,
+  idleTimeoutMs = 30_000,
+  maxBytes = 50 * 1024 * 1024,
+}: PublicFetchLimits = {}): typeof fetch {
   const publicFetch = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     if (typeof input !== 'string' && !(input instanceof URL)) throw new TypeError('The public-only fetch takes a URL, not a Request')
     if (init?.method && init.method.toUpperCase() !== 'GET') throw new TypeError('The public-only fetch only sends GET requests')

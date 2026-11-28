@@ -5,7 +5,7 @@ import net from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPublicFetch, isNotPublicAddressError } from './publicFetch.ts'
+import { createLimitedPublicFetch, createPublicFetch, isNotPublicAddressError } from './publicFetch.ts'
 
 const servers: Array<http.Server> = []
 
@@ -94,7 +94,7 @@ describe('createPublicFetch', () => {
   it('fails a body that stalls after the headers', async () => {
     const url = await serve('127.0.0.1', (_req, res) => res.writeHead(200).write('openapi: '))
 
-    const response = await createPublicFetch({ blocked: onlySecond, idleTimeoutMs: 50 })(url)
+    const response = await createLimitedPublicFetch({ blocked: onlySecond, idleTimeoutMs: 50 })(url)
 
     await expect(response.text()).rejects.toThrow('sent nothing')
   })
@@ -106,7 +106,7 @@ describe('createPublicFetch', () => {
       res.on('close', () => clearInterval(timer))
     })
 
-    const response = await createPublicFetch({ blocked: onlySecond, timeoutMs: 150, idleTimeoutMs: 1000 })(url)
+    const response = await createLimitedPublicFetch({ blocked: onlySecond, timeoutMs: 150, idleTimeoutMs: 1000 })(url)
 
     await expect(response.text()).rejects.toMatchObject({ name: 'TimeoutError' })
   })
@@ -122,9 +122,24 @@ describe('createPublicFetch', () => {
       })
     })
 
-    const response = await createPublicFetch({ blocked: onlySecond, maxBytes: 4096 })(url)
+    const response = await createLimitedPublicFetch({ blocked: onlySecond, maxBytes: 4096 })(url)
 
     await expect(response.text()).rejects.toThrow('larger than')
+    await expect(closed.promise).resolves.toBeUndefined()
+  })
+
+  it('closes the connection of a response that has no body', async () => {
+    const closed = Promise.withResolvers<void>()
+    const url = await serve('127.0.0.1', (_req, res) => {
+      // Headers only, never ended: the host would keep the connection open.
+      res.writeHead(204).flushHeaders()
+      res.on('close', () => closed.resolve())
+    })
+
+    const response = await createPublicFetch({ blocked: onlySecond })(url)
+
+    expect(response.status).toBe(204)
+    expect(response.body).toBeNull()
     await expect(closed.promise).resolves.toBeUndefined()
   })
 
