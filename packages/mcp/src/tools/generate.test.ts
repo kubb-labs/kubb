@@ -151,6 +151,38 @@ describe('generate tool', () => {
     }
   })
 
+  it('refuses a private URL that the config names as its input', async () => {
+    const configPath = join(dir, 'kubb.private.config.ts')
+    await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: 'http://169.254.169.254/latest/spec.yaml' }\n`)
+
+    const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+    expect(isError).toBe(true)
+    expect(text).toContain('169.254.169.254 is not a public address')
+  })
+
+  it.each([
+    ['refuses a config input whose $ref leaves the working directory', (outside: string) => relative(dir, join(outside, 'secret.json')), true],
+    ['generates from a config input whose $ref stays inside the working directory', () => './pet.json', false],
+  ])('%s', async (_label, ref, refused) => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
+    await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
+    await writeFile(join(dir, 'pet.json'), JSON.stringify({ type: 'string' }))
+    const spec = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Pet: { $ref: ref(outside) } } } }
+    await writeFile(join(dir, 'config-spec.json'), JSON.stringify(spec))
+    const configPath = join(dir, 'kubb.spec.config.ts')
+    await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: ${JSON.stringify(join(dir, 'config-spec.json'))} }\n`)
+
+    try {
+      const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+      expect(isError).toBe(refused)
+      expect(text.includes('Refused an external `$ref`')).toBe(refused)
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
   it('keeps the code and the config path when the config fails to load', async () => {
     const configPath = join(dir, 'kubb.broken.config.ts')
     await writeFile(configPath, `throw new Error('boom')\n`)
