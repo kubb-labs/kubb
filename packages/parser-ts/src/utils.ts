@@ -60,7 +60,7 @@ function loadCompiler(): Compiler {
         break
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') failure ??= toError(error)
+      if ((error as NodeJS.ErrnoException | null | undefined)?.code !== 'MODULE_NOT_FOUND') failure ??= toError(error)
     }
   }
   if (!typescript) {
