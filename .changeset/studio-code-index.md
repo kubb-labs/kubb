@@ -1,8 +1,8 @@
 ---
 '@kubb/adapter-oas': patch
-'@kubb/core': minor
-'@kubb/parser-ts': minor
-'@kubb/studio': minor
+'@kubb/core': patch
+'@kubb/parser-ts': patch
+'@kubb/studio': patch
 ---
 
 Link each schema and operation of the input to where it was generated.
