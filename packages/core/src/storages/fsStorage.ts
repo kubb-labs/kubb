@@ -8,7 +8,7 @@ import { createStorage } from '../createStorage.ts'
  * Built-in filesystem storage driver.
  *
  * This is the default storage when no `storage` option is configured in the root config.
- * Keys are resolved against `process.cwd()`, so root-relative paths such as
+ * Keys are resolved against `host.cwd()`, which is `process.cwd()` in Node.js, so root-relative paths such as
  * `src/gen/api/getPets.ts` are written to the correct location without extra configuration.
  *
  * Writes are deduplicated and directory-safe:
@@ -35,13 +35,13 @@ export const fsStorage = createStorage(() => ({
   name: 'fs',
   writesToDisk: true,
   async readItem(key: string) {
-    return readIfExists(resolve(key))
+    return readIfExists(resolve(host.cwd(), key))
   },
   async writeItem(key: string, value: string, options?: { stored?: string | null }) {
-    await write(resolve(key), value, { sanity: false, stored: options?.stored })
+    await write(resolve(host.cwd(), key), value, { sanity: false, stored: options?.stored })
   },
   async removeItem(key: string) {
-    await rm(resolve(key), { force: true })
+    await rm(resolve(host.cwd(), key), { force: true })
   },
   async readKeys(base?: string) {
     // An empty list when the base directory does not exist yet.
@@ -52,7 +52,7 @@ export const fsStorage = createStorage(() => ({
       return
     }
 
-    const dir = resolve(base)
+    const dir = resolve(host.cwd(), base)
     // Renaming is near instant, so the slow recursive delete of a large previous output runs
     // alongside the next write instead of before it. Falls back to deleting in place when the
     // rename fails (missing directory, Windows file locks).

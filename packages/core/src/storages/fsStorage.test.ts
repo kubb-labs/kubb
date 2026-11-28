@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FileManager } from '../fileManager.ts'
 import { Hookable } from '../hookable.ts'
 import type { KubbHooks } from '../types.ts'
+import { host } from '../host.ts'
 import { fsStorage } from './fsStorage.ts'
 
 function makeFile(path: string, text: string) {
@@ -35,6 +36,19 @@ describe('fsStorage', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'kubb-fs-storage-'))
+  })
+
+  it('resolves relative keys against host.cwd(), like readKeys', async () => {
+    using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
+    const storage = fsStorage()
+
+    await storage.writeItem('gen/pet.ts', 'export {}')
+
+    expect(readFileSync(join(dir, 'gen/pet.ts'), 'utf8').trim()).toBe('export {}')
+    expect((await storage.readItem('gen/pet.ts'))?.trim()).toBe('export {}')
+    expect(await storage.readKeys()).toStrictEqual([join('gen', 'pet.ts')])
+    await storage.removeItem('gen/pet.ts')
+    expect(await storage.readItem('gen/pet.ts')).toBeNull()
   })
 
   afterEach(() => {
