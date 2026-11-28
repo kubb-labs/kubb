@@ -134,6 +134,12 @@ describe('a copy made without object spread', () => {
     expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
   })
 
+  it.each(clones)('applies the isTypeOnly of a %s copy to the space of new names', (_label, clone) => {
+    const { name: _name, ...copy } = clone(createImport({ names: [{ name: 'Pet', space: 'type' }], path: './pet' }))
+
+    expect(createImport({ ...copy, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'type' }])
+  })
+
   it.each(clones)('keeps the stale name of a %s copy of an export unless the copy drops it', (_label, clone) => {
     const copy = clone(createExport({ names: [{ name: 'Pet' }], path: './pet' }))
     const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = copy

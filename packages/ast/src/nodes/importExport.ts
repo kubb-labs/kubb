@@ -2,7 +2,6 @@ import { nodeKinds } from '../constants.ts'
 import { toDeprecatedExport, toDeprecatedImport } from '../utils/moduleNames.ts'
 import type { ExportInput, ExportNode, ImportInput, ImportNode, ModuleName } from './file.ts'
 
-// A spread node carries the deprecated fields derived from its `names`, so only a value that differs is an override.
 type Override<TValue> = { value: TValue | null | undefined; derived: TValue | null | undefined }
 
 function overrideSpace(names: Array<ModuleName>, { value, derived }: Override<boolean>): Array<ModuleName> {
@@ -19,7 +18,6 @@ const DERIVED = Symbol.for('kubb.ast.derived')
 type Derived = { name: string | undefined; isTypeOnly?: boolean | null }
 type WithDerived = { [DERIVED]?: Derived }
 
-/** The deprecated fields the caller set: a value equal to the one the spread node derived is dropped, so `names` decides it. */
 function ownFields<TName>(input: { name?: TName; isTypeOnly?: boolean | null } & WithDerived): { name?: TName; isTypeOnly?: boolean | null } {
   const snapshot = input[DERIVED]
   if (!snapshot) return { name: input.name, isTypeOnly: input.isTypeOnly }
@@ -35,18 +33,12 @@ function withoutDerived<T extends object>(input: T): T {
 }
 
 /**
- * Creates an `ImportNode`. A node built from `names` also gets the deprecated fields. A deprecated `name` or
- * `isTypeOnly` that differs from the one `names` gives overrides it, so `{ ...imp, isTypeOnly: true }` still works.
- * Fields a spread copies over unchanged are not overrides, so `{ ...imp, names }` uses the new `names`.
+ * Creates an `ImportNode` and fills the deprecated `name` and `isTypeOnly` from `names`. A deprecated field
+ * that differs from the one `names` gives overrides it.
  *
- * Copy a node with object spread: a JSON or `structuredClone` copy keeps its old `name` over new `names`
- * unless you leave out `name` and `isTypeOnly` first.
- *
- * @example Named import
- * ```ts
- * createImport({ names: [{ name: 'useState' }], path: 'react' })
- * // import { useState } from 'react'
- * ```
+ * A spread of a node `createImport` made keeps the record of its derived fields, so `{ ...imp, names }` uses
+ * the new `names`. A JSON or `structuredClone` copy has no record: its `name` replaces new `names` and its
+ * `isTypeOnly` sets their space, so leave out both before you pass new `names`.
  */
 export function createImport(input: ImportInput): ImportNode {
   if (!input.names) return { ...withoutDerived(input), name: input.name ?? [], kind: nodeKinds.import }
@@ -66,15 +58,7 @@ export function createImport(input: ImportInput): ImportNode {
 }
 
 /**
- * Creates an `ExportNode`. A node built from `names` also gets the deprecated fields. A deprecated `name` or
- * `isTypeOnly` that differs from the one `names` gives overrides it. Fields a spread copies over unchanged are not
- * overrides, so `{ ...exp, names }` uses the new `names`.
- *
- * @example Named export
- * ```ts
- * createExport({ names: [{ name: 'Pet' }], path: './Pet' })
- * // export { Pet } from './Pet'
- * ```
+ * Creates an `ExportNode`, with the deprecated fields and copy rules of {@link createImport}.
  */
 export function createExport(input: ExportInput): ExportNode {
   if (!input.names) return { ...withoutDerived(input), kind: nodeKinds.export }
