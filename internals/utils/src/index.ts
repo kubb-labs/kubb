@@ -6,7 +6,22 @@ export { isCIEnvironment } from './isCIEnvironment.ts'
 export { escapePointerToken, unescapePointerToken } from './jsonPointer.ts'
 export { copyToClipboard } from './copyToClipboard.ts'
 export { openInBrowser } from './openInBrowser.ts'
-export { exists, existsSync, isPathInside, listFiles, matchesStored, mkdir, mkdtemp, read, readIfExists, rm, toPosixPath, write, writeRaw } from './fs.ts'
+export {
+  exists,
+  existsSync,
+  isPathInside,
+  isRealPathInside,
+  listFiles,
+  matchesStored,
+  mkdir,
+  mkdtemp,
+  read,
+  readIfExists,
+  rm,
+  toPosixPath,
+  write,
+  writeRaw,
+} from './fs.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo } from './promise.ts'
 export type { LiteralUnion, ValueOf } from './types.ts'

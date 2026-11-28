@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
+import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -732,8 +732,9 @@ class Agent extends RpcTarget implements AgentApi {
     const kind = getInputKind(edit.input)
     const isFilePath = isFileInput(edit.input, kind)
     if (this.#managed && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return { reason: AgentMessage.MANAGED_INPUT_KIND }
-    // The next generation reads the input file itself, and the `$ref` limit does not cover it.
-    if (isFilePath && !isPathInside(path.resolve(this.#options.root, edit.input), this.#options.root)) {
+    // The next generation reads the input file itself, and the `$ref` limit does not cover it. Studio sends the
+    // path, so a symlink inside the project must not lead outside it.
+    if (isFilePath && !(await isRealPathInside({ target: path.resolve(this.#options.root, edit.input), base: this.#options.root }))) {
       return { reason: 'the input is a file outside the project' }
     }
     if (kind !== 'inline') return edit

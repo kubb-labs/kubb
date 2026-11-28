@@ -1,9 +1,8 @@
-import { lstat, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { CONFIG_EXTENSIONS } from '@internals/shared'
-import { isPathInside } from '@internals/utils'
+import { isRealPathInside } from '@internals/utils'
 import { createPublicFetch, type Diagnostic, Diagnostics } from '@kubb/core'
 
 /**
@@ -14,38 +13,6 @@ import { createPublicFetch, type Diagnostic, Diagnostics } from '@kubb/core'
  */
 export function formatDiagnostics(diagnostics: ReadonlyArray<Diagnostic>): string {
   return diagnostics.map((diagnostic) => stripVTControlCharacters(Diagnostics.format(diagnostic, { audience: 'agent' }).join('\n'))).join('\n\n')
-}
-
-/**
- * The path with every symlink resolved. A path that does not exist yet resolves through its nearest existing parent.
- * Returns `undefined`, so the check fails closed, for a dangling symlink or any error other than a missing path.
- */
-async function realPath(target: string): Promise<string | undefined> {
-  const missing: Array<string> = []
-  for (let current = target; ; current = path.dirname(current)) {
-    try {
-      return path.join(await realpath(current), ...missing)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return undefined
-      // `realpath` also reports ENOENT for a symlink whose target is gone; that link could later point anywhere.
-      const isDanglingLink = await lstat(current).then(
-        (stats) => stats.isSymbolicLink(),
-        () => false,
-      )
-      if (isDanglingLink) return undefined
-      if (path.dirname(current) === current) return undefined
-      missing.unshift(path.basename(current))
-    }
-  }
-}
-
-/**
- * Whether `target`, after resolving symlinks, stays inside `base`. Fails closed when either path
- * cannot be resolved.
- */
-export async function isRealPathInside({ target, base }: { target: string; base: string }): Promise<boolean> {
-  const [real, realBase] = await Promise.all([realPath(target), realPath(base)])
-  return real !== undefined && realBase !== undefined && isPathInside(real, realBase)
 }
 
 /**

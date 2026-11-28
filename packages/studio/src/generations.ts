@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 import process from 'node:process'
-import { inParallel, isPathInside } from '@internals/utils'
+import { inParallel, isPathInside, isRealPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
 import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
 import { createCodeIndexer } from './codeIndex.ts'
@@ -152,7 +152,8 @@ export async function generate({
 async function readInputSource({ input, root }: { input: Config['input']; root: string }): Promise<{ text: string; path: string } | undefined> {
   if (typeof input !== 'string' || getInputKind(input) !== 'file') return undefined
   const filePath = resolve(root, input)
-  if (!isPathInside(filePath, root)) return undefined
+  // Its text goes to Studio, so a symlink inside the project must not lead to a file outside it.
+  if (!(await isRealPathInside({ target: filePath, base: root }))) return undefined
   const text = await readFile(filePath, 'utf8').catch(() => undefined)
   return text === undefined ? undefined : { text, path: relativeStoragePath({ root, filePath }) }
 }

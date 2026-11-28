@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -1093,6 +1093,21 @@ describe('saveConfig', () => {
     const result = await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input }] })
     expect(result.outcomes[0]).toMatchObject({ applied })
     expect((await read(join(project, 'kubb.config.ts'))).includes(input)).toBe(applied)
+  })
+
+  it('refuses a file input behind a symlink in the project that points outside it', async () => {
+    const project = await projectWithConfig()
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-studio-outside-'))
+    await symlink(outside, join(project, 'linked'), 'dir')
+    const { agent } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowSaveInput: true } })
+
+    try {
+      const result = await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: './linked/openapi.yaml' }] })
+
+      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: 'the input is a file outside the project' })
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 
   it('keeps a pasted JSON spec in openapi.json', async () => {
