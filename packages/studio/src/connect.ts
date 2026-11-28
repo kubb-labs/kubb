@@ -5,13 +5,12 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
+import { createPublicFetch, getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
   checkoutGitInput,
   type Config,
-  createPublicFetch,
   fsStorage,
   getInputKind,
   type InputKind,

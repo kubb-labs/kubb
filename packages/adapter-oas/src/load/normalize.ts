@@ -1,8 +1,7 @@
 import { realpath } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, getErrorMessage, isPathInside, memo, toError } from '@internals/utils'
-import { createPublicFetch, isNotPublicAddressError } from '@kubb/core'
+import { createPublicFetch, escapePointerToken, getErrorMessage, isNotPublicAddressError, isPathInside, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic } from '@kubb/kit'
 import type { APIDocument } from '@readme/openapi-parser'
@@ -124,7 +123,7 @@ async function isInsideFolders(filePath: string, folders: Array<string>): Promis
  * `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning when it sits inside an `x-` extension.
  * So does any local file from a URL input, and a local file outside every `fileRefs` folder.
  * Every URL is read with `fetch`, the global `fetch` when unset. With `fileRefs` set and no
- * `fetch`, a `$ref` URL goes through `createPublicFetch` from `@kubb/core`, which refuses a host,
+ * `fetch`, a `$ref` URL goes through a public-only fetch, which refuses a host,
  * or a redirect to a host, that is not public. A document sent to a sandboxed host then cannot
  * make it request internal addresses. `signal` cancels every request.
  *

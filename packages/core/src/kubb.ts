@@ -109,8 +109,8 @@ export type KubbOptions = {
    */
   fileRefs?: Array<string>
   /**
-   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as one from
-   * `createPublicFetch` for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
+   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as a public-only one
+   * for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
    */
   fetch?: typeof fetch
 }

@@ -29,10 +29,13 @@ class NotPublicAddressError extends Error {
 
 /**
  * Whether `error`, or an error on its `cause` chain, is a {@link createPublicFetch} refusal of a host that is not public.
+ * It checks the `name`, since each package bundles its own copy of this module.
  */
 export function isNotPublicAddressError(error: unknown): boolean {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if (current.name === 'NotPublicAddressError') return true
+  let current = error
+  for (let depth = 0; depth < 16 && typeof current === 'object' && current !== null; depth++) {
+    if ((current as { name?: unknown }).name === 'NotPublicAddressError') return true
+    current = (current as { cause?: unknown }).cause
   }
   return false
 }

@@ -54,6 +54,13 @@ describe('createPublicFetch', () => {
     expect(isNotPublicAddressError(new Error('wrapped', { cause: error }))).toBe(true)
   })
 
+  it('recognizes a refusal from another copy of this module by its name', () => {
+    const fromOtherCopy = Object.assign(new Error('10.0.0.1 is not a public address'), { name: 'NotPublicAddressError' })
+
+    expect(isNotPublicAddressError({ message: 'wrapped', cause: fromOtherCopy })).toBe(true)
+    expect(isNotPublicAddressError(new Error('wrapped', { cause: new Error('other') }))).toBe(false)
+  })
+
   it('refuses an IP literal and a name that resolves to a private address', async () => {
     const url = await serve('127.0.0.1', (_req, res) => res.end('secret'))
 
