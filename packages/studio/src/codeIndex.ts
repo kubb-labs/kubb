@@ -104,7 +104,17 @@ function collectUsedBy(operations: ReadonlyArray<OperationNode & { pointer: stri
 }
 
 /** One declaration per source of `file` that names an input key, placed where `parser` finds its name. */
-function placeFileDeclarations({ file, text, path, parser }: { file: FileNode; text: string; path: string; parser: Parser | undefined }): Array<PlacedDeclaration> {
+function placeFileDeclarations({
+  file,
+  text,
+  path,
+  parser,
+}: {
+  file: FileNode
+  text: string
+  path: string
+  parser: Parser | undefined
+}): Array<PlacedDeclaration> {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
   const written = text.trimStart()
   const offsets = new Map((parser?.find?.(written) ?? []).toReversed().map((item) => [item.name, item.offset]))
