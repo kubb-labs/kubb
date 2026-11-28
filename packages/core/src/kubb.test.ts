@@ -373,6 +373,29 @@ describe('createKubb', () => {
     ])
   })
 
+  it.each(['kubb:build:start', 'kubb:plugins:end'] as const)('still writes the other plugins files when a %s listener throws', async (event) => {
+    const storage = memoryStorage()
+    const throwing = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-throwing' },
+      hooks: {
+        [event]() {
+          throw new Error('listener crashed')
+        },
+      },
+    })()
+
+    const result = await createKubb(makeConfig({ ...config, storage, plugins: [plugin, throwing] as unknown as Array<Plugin> }), {
+      hooks: new Hookable<KubbHooks>(),
+    }).generate()
+
+    expect(result.success).toBe(false)
+    expect(result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([
+      expect.objectContaining({ code: Diagnostics.code.pluginFailed, plugin: 'plugin-throwing', message: expect.stringContaining('listener crashed') }),
+    ])
+    expect(await storage.readKeys()).toContainEqual(expect.stringMatching(/hello\/world\.json$/))
+  })
+
   it('leaves no plugin listener behind when setup fails on an invalid input', async () => {
     const hooks = new Hookable<KubbHooks>()
     const onBuildEnd = vi.fn()

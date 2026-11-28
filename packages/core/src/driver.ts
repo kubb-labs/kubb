@@ -330,7 +330,8 @@ export class Driver {
    *
    * Each listener runs through `withContext`: an event fired inside a hook keeps that hook's context,
    * an event the driver fires gets the plugin's own visit context. A listener that throws is
-   * attributed to its plugin, so the run counts it as that plugin's failure.
+   * attributed to its plugin. During a build its error is reported as that plugin's failure and the
+   * build goes on, so one plugin's listener cannot stop the others' output from being written.
    *
    * @internal
    */
@@ -349,8 +350,14 @@ export class Driver {
     } = hooks
 
     const ctx = this.getContext(plugin)
-    const attribute = (error: unknown): never => {
-      throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'plugin', extension: plugin }))
+    const attribute = (error: unknown): undefined => {
+      // An abort is the run being canceled, so it stops every listener.
+      if (toError(error).name === 'AbortError') throw error
+      const diagnostic = Diagnostics.fromExtension(error, { kind: 'plugin', extension: plugin })
+      // Inside a build the failure counts against this plugin only, as a visit hook failure does, so
+      // the other plugins still run and their files are still written. Outside a build it is thrown.
+      if (Diagnostics.report(diagnostic)) return undefined
+      throw new Diagnostics.Error(diagnostic)
     }
     const wrapped = Object.fromEntries(
       Object.entries(configHooks).map(([name, hook]) => [

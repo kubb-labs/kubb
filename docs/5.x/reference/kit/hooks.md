@@ -128,6 +128,7 @@ When your plugin listens through its `hooks` map, it gets the hooks from `kubb:s
 - `kubb:plugin:setup` fires once per plugin, after its `setup` and before `kubb:build:start`. Kubb calls the plugin's own handler directly.
 - Each listener runs with a context as `this`, the same object `useKubb()` returns. For a hook Kubb fires, such as `kubb:build:start` or `kubb:plugins:end`, that is the plugin's own visit context, the `ctx` its visit hooks get. For a hook fired inside another hook, it is the context of the hook that fired it. The `kubb:generate:*` hooks run with the template context, so `this` is the `ctx` argument.
 - `kubb:lifecycle:start` fires when `kubb generate` starts, before the first config. `.generate()` and the bundler plugins skip it.
+- When a listener throws during the build, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/5.x/reference/diagnostics#kubb-plugin-failed) for its plugin and goes on, as for a visit hook. The other plugins still run and their files are still written.
 
 ### Visit hooks {#visit-hooks}
 
