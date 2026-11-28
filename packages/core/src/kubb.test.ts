@@ -901,4 +901,18 @@ describe('Kubb.generate', () => {
     expect(results.map((result) => result.success)).toStrictEqual([false, true])
     expect(results.map((result) => result.kubb.config.adapter)).toStrictEqual([broken.adapter, expect.anything()])
   })
+  it('reports KUBB_INVALID_CONFIG for a shared config without output', async () => {
+    // A JavaScript config can leave out `output` without a type error.
+    const config = {
+      root: '/project',
+      input: './spec.json',
+      shared: { path: './gen/common' },
+      adapter: createMockedAdapter(),
+      storage: memoryStorage(),
+    } as unknown as UserConfig
+
+    const [result] = await Array.fromAsync(Kubb.generate([config]))
+
+    expect(result?.diagnostics).toMatchObject([{ code: 'KUBB_INVALID_CONFIG' }])
+  })
 })

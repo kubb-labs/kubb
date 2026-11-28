@@ -7,7 +7,8 @@
 import path from 'node:path'
 import process from 'node:process'
 import { memo } from '@internals/utils'
-import { createExport, createImport, type ExportNode, type ImportNode, type ModuleName, type SourceNode, type Space } from '../nodes/file.ts'
+import type { ExportNode, ImportNode, ModuleName, SourceNode, Space } from '../nodes/file.ts'
+import { createExport, createImport } from '../nodes/importExport.ts'
 import { getNames, getSpace, isExported } from './moduleNames.ts'
 
 // The characters that continue a JavaScript identifier, so `éPet` and `PetStatus` are one identifier each, not a use of `Pet`.

@@ -113,6 +113,18 @@ describe.each(storages)('Storage contract: $name', ({ create, written }) => {
     expect(await storage.readItem(join(dir, 'generated', 'z.ts'))).toBe(written('const z = 3'))
   })
 
+  it('reads and empties a base with a trailing separator like one without', async () => {
+    await storage.writeItem(join(dir, 'gen', 'x.ts'), 'const x = 1')
+    await storage.writeItem(join(dir, 'gen2', 'y.ts'), 'const y = 2')
+
+    expect(await storage.readKeys(`${join(dir, 'gen')}/`)).toStrictEqual(['x.ts'])
+
+    await storage.empty(`${join(dir, 'gen')}/`)
+
+    expect(await storage.readItem(join(dir, 'gen', 'x.ts'))).toBeNull()
+    expect(await storage.readItem(join(dir, 'gen2', 'y.ts'))).toBe(written('const y = 2'))
+  })
+
   it('returns an empty array from readKeys for a missing base', async () => {
     expect(await storage.readKeys(join(dir, 'missing'))).toStrictEqual([])
   })

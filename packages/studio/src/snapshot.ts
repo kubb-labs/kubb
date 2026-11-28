@@ -339,7 +339,7 @@ const optional =
     value === undefined || guard(value)
 
 function hasRequiredFields(value: Record<string, unknown>): boolean {
-  return [value.id, value.url, value.snapshotIdUrl].every(isString) && isRecord(value.agent) && isString(value.agent.id)
+  return [value.id, value.url, value.snapshotIdUrl, value.expiresAt].every(isString) && isRecord(value.agent) && isString(value.agent.id)
 }
 
 function hasValidOptionalFields(value: Record<string, unknown>): boolean {

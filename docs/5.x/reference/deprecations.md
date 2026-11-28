@@ -44,6 +44,8 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 | `isStringType`       | `ast.schema.is(node, 'string')`                    |
 | `macroSimplifyUnion` | `macroDedupeUnion`                                 |
 
+In Kubb v6, `ctx.printer` in a template is typed as possibly `undefined`, as it is at runtime when the plugin registers no printer. Check it before you use it, for example with `if (!ctx.printer) return null`.
+
 ## @kubb/ast {#kubb-ast}
 
 | Deprecated                                                | Use instead                                       |

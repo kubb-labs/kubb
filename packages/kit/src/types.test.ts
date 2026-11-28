@@ -21,7 +21,7 @@ describe('PluginType', () => {
     type Plugin = PluginType<'plugin-a', Options, Options, MyResolver, MyPrinter>
 
     expectTypeOf<TemplateContext<Plugin>['resolver']>().toEqualTypeOf<MyResolver>()
-    expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter | undefined>()
+    expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter>()
   })
 })
 

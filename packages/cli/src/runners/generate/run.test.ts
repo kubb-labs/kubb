@@ -625,6 +625,17 @@ describe('check', () => {
     ])
   })
 
+  it('exits 2 with KUBB_INVALID_CONFIG for an unknown output.format tool', async () => {
+    const { config } = project()
+    // A JavaScript config can name a tool the types reject.
+    const typo = { ...config, output: { ...config.output, format: 'prettierr' } } as unknown as Config
+
+    const lines = await bootstrap({ configs: [typo], check: true })
+
+    expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG') && line.includes('"prettierr"'))).toBe(true)
+    expect(lines.at(-1)).toBe('exit 2')
+  })
+
   it('exits 2 and writes nothing for a storage other than fs', async () => {
     const { config, root } = project()
 

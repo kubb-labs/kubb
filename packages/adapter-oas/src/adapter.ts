@@ -117,7 +117,7 @@ class Adapter {
 
     const read: Array<string> = []
     this.#sources = read
-    const entry = { sources: read, document: null as Document | null, fetch, fileRefs: fileRefs?.join('\0') }
+    const entry = { sources: read, document: null as Document | null, fetch, fileRefs: JSON.stringify(fileRefs ?? null) }
     const promise = (async () => {
       const document = await parseFromConfig(source, read, { fileRefs, signal, fetch })
       signal?.throwIfAborted()
@@ -144,7 +144,7 @@ class Adapter {
   // A parse with another `fetch` or `fileRefs` may read different sources, so it does not reuse the cached one.
   #cached({ source, fetch, fileRefs }: { source: AdapterSource } & Pick<AdapterParseOptions, 'fetch' | 'fileRefs'>): InputCacheEntry | undefined {
     const cached = this.#inputCache.get(source)
-    return cached?.fetch === fetch && cached?.fileRefs === fileRefs?.join('\0') ? cached : undefined
+    return cached?.fetch === fetch && cached?.fileRefs === JSON.stringify(fileRefs ?? null) ? cached : undefined
   }
 
   /**
