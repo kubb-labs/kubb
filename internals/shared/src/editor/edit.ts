@@ -1,4 +1,4 @@
-import { getErrorMessage, memo, read, writeRaw } from '@internals/utils'
+import { getErrorMessage, memo, read, writeAtomic } from '@internals/utils'
 import { type CallExpression, type Expression, type ObjectExpression, type Program, nodeTypes, parseSource } from './ast.ts'
 import { findEscapingOutputPath, isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isSafeKey, toExportName } from './rules.ts'
 import { appendItem, getPosition, IDENTIFIER_PATTERN, printKey, printValue, quotes, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
@@ -518,10 +518,13 @@ export function editConfig({ source, edits, extensions = new Map() }: { source: 
   return { source: current, outcomes, changed: current !== source }
 }
 
-/** Applies `edits` to `filePath`, writing only when something changed. */
+/**
+ * Applies `edits` to `filePath`, writing only when something changed. The write goes through a
+ * temporary file, so an interrupted edit never leaves a truncated config.
+ */
 export async function editConfigFile({ filePath, edits, extensions }: { filePath: string; edits: Array<ConfigEdit>; extensions?: InstalledExtensions }) {
   const current = await read(filePath)
   const result = editConfig({ source: current, edits, extensions })
-  if (result.changed) await writeRaw(filePath, result.source)
+  if (result.changed) await writeAtomic(filePath, result.source)
   return result
 }

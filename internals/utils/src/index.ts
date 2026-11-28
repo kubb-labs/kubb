@@ -21,6 +21,7 @@ export {
   rm,
   toPosixPath,
   write,
+  writeAtomic,
   writeRaw,
 } from './fs.ts'
 export type { PossiblePromise } from './promise.ts'

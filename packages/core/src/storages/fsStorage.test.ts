@@ -38,6 +38,15 @@ describe('fsStorage', () => {
     dir = mkdtempSync(join(tmpdir(), 'kubb-fs-storage-'))
   })
 
+  it('writes an atomic item verbatim through a temporary file', async () => {
+    using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
+
+    await fsStorage().writeItem('kubb-lock.json', '{}\n', { atomic: true })
+
+    expect(readFileSync(join(dir, 'kubb-lock.json'), 'utf8')).toBe('{}\n')
+    expect(await readdir(dir)).toStrictEqual(['kubb-lock.json'])
+  })
+
   it('resolves relative keys against host.cwd(), like readKeys', async () => {
     using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
     const storage = fsStorage()

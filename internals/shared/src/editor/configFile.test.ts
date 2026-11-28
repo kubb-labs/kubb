@@ -1,7 +1,9 @@
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { read } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
-import { editConfig, readConfig } from './configFile.ts'
+import { editConfig, editConfigFile, readConfig } from './configFile.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigFileView, extensionKinds, type PluginView } from './types.ts'
 
 const advanced = await read(join(import.meta.dirname, 'advanced.config.txt'))
@@ -193,6 +195,27 @@ describe('readConfig', () => {
       output: { literal: false, value: { nested: { a: 1 } }, locked: [['path'], ['footer'], ['banner'], ['nested', 'b']] },
       group: { literal: false },
     })
+  })
+})
+
+describe('editConfigFile', () => {
+  it('writes the edited config in place and leaves no temporary file next to it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'kubb-edit-config-'))
+    try {
+      const filePath = join(dir, 'kubb.config.ts')
+      await writeFile(filePath, `import { defineConfig } from 'kubb/config'\nimport { pluginTs } from '@kubb/plugin-ts'\n\nexport default defineConfig({\n  plugins: [pluginTs({ enum: { type: 'asConst' } })],\n})\n`)
+
+      const result = await editConfigFile({
+        filePath,
+        edits: [{ operation: ConfigEditOperation.SET_OPTION, plugin: '@kubb/plugin-ts', path: ['enum', 'type'], value: 'enum' }],
+      })
+
+      expect(result.changed).toBe(true)
+      expect(await read(filePath)).toContain(`type: 'enum'`)
+      expect(await readdir(dir)).toStrictEqual(['kubb.config.ts'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })
 

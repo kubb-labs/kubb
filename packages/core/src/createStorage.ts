@@ -32,8 +32,10 @@ export type Storage = {
    *
    * Pass `stored` when the caller already read the previous value to avoid
    * reading it again in storage implementations that support the optimization.
+   * Pass `atomic` for a file a person owns, such as `kubb-lock.json`: a file storage then writes a
+   * temporary file and renames it into place, so a crash never leaves it half written. Other storages can ignore it.
    */
-  writeItem(key: string, value: string, options?: { stored?: string | null }): Promise<void>
+  writeItem(key: string, value: string, options?: { stored?: string | null; atomic?: boolean }): Promise<void>
   /**
    * Deletes the entry for `key`. No-op when the key does not exist.
    */

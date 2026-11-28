@@ -1,5 +1,6 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
-import { access, glob as globNode, lstat, mkdir, realpath } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { access, chmod, glob as globNode, lstat, mkdir, realpath, rename, rm, stat, writeFile as writeFilePromise } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
@@ -155,6 +156,34 @@ export async function writeRaw(path: string, content: string): Promise<void> {
     await new Promise<void>((resolvePromise, reject) =>
       writeFile(resolved, content, { encoding: 'utf-8' }, (error) => (error ? reject(error) : resolvePromise())),
     )
+  }
+}
+
+/**
+ * Writes UTF-8 content verbatim through a temporary file in the same folder, then renames it into
+ * place. A crash or a full disk mid-write leaves the old file whole instead of truncated. Keeps the
+ * mode of a file it replaces and creates missing parent directories. Use it for files a person
+ * owns, such as `kubb.config.ts` or `kubb-lock.json`.
+ *
+ * @example
+ * await writeAtomic('./kubb.config.ts', source)
+ */
+export async function writeAtomic(path: string, content: string): Promise<void> {
+  const resolved = resolve(path)
+  const directory = dirname(resolved)
+  await mkdir(directory, { recursive: true })
+  const mode = await stat(resolved).then(
+    ({ mode }) => mode & 0o777,
+    () => undefined,
+  )
+  const temporary = join(directory, `.${basename(resolved)}.${randomUUID()}.tmp`)
+  try {
+    await writeFilePromise(temporary, content, { encoding: 'utf-8', flag: 'wx' })
+    if (mode !== undefined) await chmod(temporary, mode)
+    await rename(temporary, resolved)
+  } catch (error) {
+    await rm(temporary, { force: true })
+    throw error
   }
 }
 

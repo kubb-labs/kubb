@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
-import { isPathInside, isRealPathInside, listFiles, read, readIfExists, toPosixPath, write, writeRaw } from './fs.ts'
+import { isPathInside, isRealPathInside, listFiles, read, readIfExists, toPosixPath, write, writeAtomic, writeRaw } from './fs.ts'
 
 const rwTestDir = path.join(os.tmpdir(), 'kubb-test-read-write')
 const rwFilePath = path.join(rwTestDir, 'helloWorld.js')
@@ -60,6 +60,48 @@ describe('read / write', () => {
     const text = `export const hallo = 'world with sanity'`
 
     expect(await write(rwFilePath, text, { sanity: true })).toBe(`${text}\n`)
+  })
+})
+
+describe('writeAtomic', () => {
+  const dir = path.join(os.tmpdir(), 'kubb-test-write-atomic')
+
+  beforeAll(async () => {
+    await mkdir(dir, { recursive: true })
+  })
+
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('replaces the file verbatim, keeps its mode, and leaves no temporary file', async () => {
+    const file = path.join(dir, 'kubb.config.ts')
+    await writeFile(file, 'old')
+    await chmod(file, 0o640)
+
+    await writeAtomic(file, '  new\n\n')
+
+    expect(await read(file)).toBe('  new\n\n')
+    expect((await stat(file)).mode & 0o777).toBe(0o640)
+    expect(await readdir(dir)).toStrictEqual(['kubb.config.ts'])
+  })
+
+  it('leaves the old file whole and cleans up when the rename fails', async () => {
+    // A folder at the target path makes the rename fail after the temporary file was written.
+    const target = path.join(dir, 'blocked')
+    await mkdir(path.join(target, 'inside'), { recursive: true })
+
+    await expect(writeAtomic(target, 'content')).rejects.toThrow()
+
+    expect((await readdir(dir)).filter((name) => name.endsWith('.tmp'))).toStrictEqual([])
+  })
+
+  it('creates missing parent folders', async () => {
+    const file = path.join(dir, 'nested', 'kubb-lock.json')
+
+    await writeAtomic(file, '{}\n')
+
+    expect(await read(file)).toBe('{}\n')
   })
 })
 
