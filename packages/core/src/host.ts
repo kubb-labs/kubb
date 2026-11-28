@@ -7,7 +7,7 @@ import process from 'node:process'
  */
 export type Host = {
   cwd(): string
-  env(): Record<string, string | undefined>
+  env(): NodeJS.ProcessEnv
 }
 
 export const host: Host = {
