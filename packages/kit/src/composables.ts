@@ -1,5 +1,5 @@
 import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
-import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, useKubb } from '@kubb/core'
+import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import type {
@@ -39,9 +39,15 @@ export function providedResolver(name: string, memo: Memo): Resolver | undefined
   return provided.resolver
 }
 
+// Default resolvers `getResolver` handed out before the plugin set its own, so `setResolver` can tell it replaces one in use.
+const defaultResolvers = new WeakSet<Resolver>()
+
 /**
  * Returns the resolver a plugin keeps in memo, or for a provided name such as `'types'`, the resolver of its provider. Without one, it stores and returns a default resolver for
  * that plugin, so the build keeps one resolver per plugin. Reads the memo of the running hook unless you pass one.
+ *
+ * Inside a plugin hook, a name that is neither provided nor a plugin in the config throws `KUBB_PLUGIN_NOT_FOUND`, so a typo does not
+ * silently get a default resolver.
  *
  * @example
  * `getResolver('plugin-ts').file({ name: 'pet', extname: '.ts', root, output })`
@@ -51,7 +57,9 @@ export function getResolver<TName extends PluginName | ProvideName>(pluginName: 
   const stored = providedResolver(pluginName, memo) ?? (memo.get(key) as Resolver | undefined)
   if (stored) return stored as ResolverFor<TName>
 
+  tryUseKubb<KubbContext>()?.requirePlugin(pluginName as PluginName)
   const resolver = new Resolver({ pluginName, shared: memo.get('kubb:sharedSchemas') })
+  defaultResolvers.add(resolver)
   memo.set(key, resolver)
   return resolver as ResolverFor<TName>
 }
@@ -138,10 +146,23 @@ export function addGenerator<TFactory extends PluginType = PluginType, TElement 
 /**
  * Sets the resolver of the plugin being set up. Overrides merge over the default resolver, so a
  * partial patch replaces only the methods it names.
+ *
+ * Warns when `getResolver` already handed out a default resolver for this plugin, such as to a plugin set up
+ * earlier: that copy does not follow this resolver, and its name reservations stay apart from it.
  */
 export function setResolver<TResolver extends Resolver = Resolver>(resolver: ResolverInput<TResolver>): void {
   const ctx = kitContext('setResolver')
   const { name } = ctx.plugin
+  const current = ctx.memo.get(slot.resolver(name)) as Resolver | undefined
+  if (current && defaultResolvers.has(current)) {
+    Diagnostics.report({
+      code: Diagnostics.code.pluginWarning,
+      severity: 'warning',
+      plugin: name,
+      message: `The resolver of "${name}" was read with \`getResolver\` before \`setResolver\` ran, so that reader keeps the default resolver.`,
+      help: `Read \`getResolver('${name}')\` in a generator or a later hook, not in a setup that runs before "${name}" is set up.`,
+    })
+  }
   const shared = ctx.memo.get('kubb:sharedSchemas')
   const parts = (Array.isArray(resolver) ? resolver : [resolver]) as Array<Resolver>
   ctx.memo.set(slot.resolver(name), Resolver.merge(new Resolver({ pluginName: name, shared }), ...parts))

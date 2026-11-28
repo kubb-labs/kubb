@@ -311,6 +311,46 @@ describe('generatorVisitor', () => {
     expect(seen).toStrictEqual(['schema:ApiPet', 'end:ApiPet'])
   })
 
+  it('throws KUBB_PLUGIN_NOT_FOUND from getResolver(name) for a plugin the config does not have', async () => {
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-typo' },
+      setup(options) {
+        addTemplate(
+          defineTemplate({
+            kind: 'Schema',
+            render() {
+              getResolver('plugin-exampel')
+              return null
+            },
+          }),
+        )
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([examplePlugin([]), reader])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-exampel') }))
+  })
+
+  it('warns when setResolver replaces a default resolver another plugin already read', async () => {
+    const early = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-early' },
+      setup(options) {
+        getResolver('plugin-example')
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([early, examplePlugin([])])
+
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ severity: 'warning', message: expect.stringContaining('The resolver of "plugin-example" was read with `getResolver`') }),
+    )
+  })
+
   it("runs templates of a plugin defined with kit's definePlugin", async () => {
     const log: Array<string> = []
     const plugin = definePlugin({
