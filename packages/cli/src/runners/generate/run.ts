@@ -92,11 +92,12 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
   } finally {
     untrack()
     // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
-    if (track && results.length) {
+    // A config that fails before `kubb:generation:end`, such as an invalid config, is missing from `results`.
+    if (track && (results.length > 0 || !succeeded)) {
       void trackRun({ command: 'generate', hrStart })({
         plugins: results.flatMap((result) => result.plugins),
         filesCreated: results.reduce((total, result) => total + result.filesCreated, 0),
-        status: results.every((result) => result.status === 'success') ? 'success' : 'failed',
+        status: succeeded && results.every((result) => result.status === 'success') ? 'success' : 'failed',
         diagnostics: results.flatMap((result) => result.diagnostics),
       })
     }
