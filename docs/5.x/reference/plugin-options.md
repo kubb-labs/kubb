@@ -410,7 +410,7 @@ const macroUntagged = defineMacro({
   },
 })
 
-pluginTs({ macros: [macroUntagged] })
+pluginTs({ macros: [macroUntagged], include: [{ type: 'tag', pattern: '^untagged$' }] })
 ```
 
 See [Macros](/docs/5.x/how-to/customize#macros) for a walkthrough, and [`ast.macro`](/docs/5.x/reference/kit/ast#macros) for callbacks and built-in macros.
