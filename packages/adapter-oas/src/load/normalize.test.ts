@@ -764,11 +764,11 @@ describe('remote refs on a host that limits files', () => {
 
   it('reads every URL through the given fetch, the input and its refs', async () => {
     using globalSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pet())
-    const scoped = vi.fn<typeof fetch>(async (input) =>
+    const scoped = vi.fn(async (input: string | URL, _init?: RequestInit) =>
       String(input).endsWith('openapi.json') ? new Response(JSON.stringify(documentWith('https://specs.example.com/x.json'))) : pet(),
     )
 
-    await bundleDocument('https://specs.example.com/openapi.json', { fileRefs: [], fetch: scoped })
+    await bundleDocument('https://specs.example.com/openapi.json', { fileRefs: [], fetch: scoped as unknown as typeof fetch })
 
     expect(scoped.mock.calls.map(([input]) => String(input))).toStrictEqual(['https://specs.example.com/openapi.json', 'https://specs.example.com/x.json'])
     expect(globalSpy).not.toHaveBeenCalled()

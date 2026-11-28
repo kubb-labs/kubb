@@ -84,9 +84,9 @@ describe('resolveSource requests', () => {
 
   it('requests through the given fetch instead of the global one', async () => {
     using globalSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok())
-    const scoped = vi.fn<typeof fetch>(async () => ok())
+    const scoped = vi.fn(async (_input: string | URL, _init?: RequestInit) => ok())
 
-    await expect(resolveSource(url, { fetch: scoped })).resolves.toStrictEqual({ openapi: '3.1.0' })
+    await expect(resolveSource(url, { fetch: scoped as unknown as typeof fetch })).resolves.toStrictEqual({ openapi: '3.1.0' })
 
     expect(scoped).toHaveBeenCalledOnce()
     expect(globalSpy).not.toHaveBeenCalled()
