@@ -244,7 +244,10 @@ describe('parseOperation keysToOmit', () => {
           post: {
             requestBody: json({ allOf: [{ $ref: '#/components/schemas/Base', properties: { draft: { type: 'string', readOnly: true } } }] }),
             responses: {
-              '200': { description: 'OK', ...json({ allOf: [{ $ref: '#/components/schemas/Base', properties: { token: { type: 'string', writeOnly: true } } }] }) },
+              '200': {
+                description: 'OK',
+                ...json({ allOf: [{ $ref: '#/components/schemas/Base', properties: { token: { type: 'string', writeOnly: true } } }] }),
+              },
             },
           },
         },
