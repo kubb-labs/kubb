@@ -33,6 +33,7 @@ import {
   ConfigEditOperation,
   type ConfigRef,
   type GenerateInput,
+  MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
 } from './protocol.ts'
 import type { GenerationRun } from './protocol.ts'
@@ -939,6 +940,21 @@ describe('readFiles', () => {
     await expect(agent.readFiles({ jobId: 'job-1', paths: ['src/gen/pet.ts'], cursor: 0, limit: MAX_PAGE_LINES + 1 })).rejects.toThrow(
       AgentMessage.INVALID_PAGE,
     )
+  })
+
+  it.each([
+    ['no job id', { jobId: '', paths: ['src/gen/pet.ts'] }, AgentMessage.FILE_REQUEST_INVALID],
+    ['paths that are not an array', { jobId: 'job-1', paths: 'src/gen/pet.ts' }, AgentMessage.FILE_REQUEST_INVALID],
+    [
+      'too many paths',
+      { jobId: 'job-1', paths: Array.from({ length: MAX_FILES_PER_REQUEST + 1 }, (_, index) => `src/gen/${index}.ts`) },
+      AgentMessage.TOO_MANY_FILES,
+    ],
+  ])('refuses a request with %s', async (_label, input, message) => {
+    const { agent } = await connectStudio({ permissions: { allowRead: true } })
+
+    // The socket carries any value, so a malformed request reaches the method despite its types.
+    await expect(agent.readFiles(input as never)).rejects.toThrow(message)
   })
 })
 

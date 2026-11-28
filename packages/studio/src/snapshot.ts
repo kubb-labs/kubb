@@ -326,19 +326,19 @@ function isSnapshotChanges(value: unknown): boolean {
   )
 }
 
-/**
- * Checks the fields of a network response that `kubb studio snapshot` prints, so a malformed answer
- * fails here and not as a `TypeError` while printing.
- */
+// Checks the fields `kubb studio snapshot` prints, so a malformed answer fails here and not while printing.
 function isPublishedSnapshot(value: unknown): value is PublishedSnapshot {
-  if (!isRecord(value) || !isRecord(value.agent)) return false
-  return (
-    typeof value.id === 'string' &&
-    typeof value.url === 'string' &&
-    typeof value.snapshotIdUrl === 'string' &&
-    typeof value.agent.id === 'string' &&
-    (value.webUrl === undefined || typeof value.webUrl === 'string') &&
-    (value.changes === undefined || isSnapshotChanges(value.changes)) &&
-    (value.branchChanges === undefined || isSnapshotChanges(value.branchChanges))
-  )
+  return isRecord(value) && hasRequiredFields(value) && hasValidOptionalFields(value)
+}
+
+const isString = (value: unknown): value is string => typeof value === 'string'
+
+const isOptional = (value: unknown, guard: (value: unknown) => boolean): boolean => value === undefined || guard(value)
+
+function hasRequiredFields(value: Record<string, unknown>): boolean {
+  return [value.id, value.url, value.snapshotIdUrl].every(isString) && isRecord(value.agent) && isString(value.agent.id)
+}
+
+function hasValidOptionalFields(value: Record<string, unknown>): boolean {
+  return isOptional(value.webUrl, isString) && isOptional(value.changes, isSnapshotChanges) && isOptional(value.branchChanges, isSnapshotChanges)
 }

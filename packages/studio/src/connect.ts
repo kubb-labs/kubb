@@ -212,8 +212,7 @@ export type ConnectAgentOptions = {
    */
   maxRetryDelay?: number
   /**
-   * Milliseconds between keep-alive pings, from 1000 to 60000. A value outside that range is
-   * clamped to it.
+   * Milliseconds between keep-alive pings, clamped to 1000 to 60000.
    * @default 30000
    */
   heartbeatInterval?: number
@@ -251,6 +250,17 @@ type Session = {
 // A throwing host listener must not break the connection.
 function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<KubbHooks>, name: TName, ...args: KubbHooks[TName]): Promise<void> {
   return Promise.resolve(hooks.callHook(name, ...args)).catch(() => {})
+}
+
+// The peer can send any value, `null` included, so the input is not trusted to be an object.
+function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['edits'] | undefined {
+  return Array.isArray(input?.edits) ? input.edits : undefined
+}
+
+function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
+  if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) return AgentMessage.FILE_REQUEST_INVALID
+  if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
+  return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
 
 function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>): boolean {
@@ -656,13 +666,12 @@ class Agent extends RpcTarget implements AgentApi {
     this.#assertConnected()
     const { configPath, configFile } = this.#options
 
-    // The peer can send any value, `null` included, so the input is not trusted to be an object.
-    if (!Array.isArray(input?.edits)) {
+    const edits = editsOf(input)
+    if (!edits) {
       await this.#warn({ message: 'Ignored save: the message carried no edits' })
       return { outcomes: [], changed: false }
     }
 
-    const edits = input.edits
     const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
     if (!this.#permissions.allowConfigEdit) {
@@ -823,12 +832,9 @@ class Agent extends RpcTarget implements AgentApi {
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
-    if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) {
-      return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
-    }
+    const problem = fileRequestProblem(input)
+    if (problem) return this.#refuse({ message: problem })
     const { paths } = input
-    if (paths.length > MAX_FILES_PER_REQUEST) return this.#refuse({ message: AgentMessage.TOO_MANY_FILES })
-    if (!isValidPage(input)) return this.#refuse({ message: AgentMessage.INVALID_PAGE })
 
     const generation = await this.#generations.get(input.jobId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
