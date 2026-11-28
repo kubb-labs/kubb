@@ -33,7 +33,7 @@ describe('generate tool', () => {
     expect(isError).toBe(true)
     expect(text).toContain('KUBB_INPUT_NOT_FOUND')
     // The same diagnostic is included as a JSON payload, with a docs link for the code.
-    const [json] = JSON.parse(text.slice(text.indexOf('```json\n') + 8, text.indexOf('\n```', text.indexOf('```json\n'))))
+    const [json] = JSON.parse(text.slice(text.indexOf('```json\n') + 8, text.indexOf('\n```', text.indexOf('```json\n')))) as Array<unknown>
     expect(json).toMatchObject({
       code: 'KUBB_INPUT_NOT_FOUND',
       severity: 'error',

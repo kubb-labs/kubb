@@ -81,7 +81,7 @@ describe('kubb init', () => {
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`path: 'src/api'`)
     expect(config).toContain('plugins: [pluginTs(), pluginZod()]')
-    expect(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).scripts).toStrictEqual({ generate: 'kubb generate' })
+    expect(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'))).toMatchObject({ scripts: { generate: 'kubb generate' } })
     expect(output.slice(0, 2)).toStrictEqual([
       expect.stringContaining('Installed kubb @acme/kubb-plugin-ts @acme/kubb-plugin-zod with npm'),
       expect.stringContaining('Wrote kubb.config.ts'),

@@ -24,10 +24,13 @@ function refsOf(input: InputNode): Array<RefSchemaNode> {
 
 describe('stringify', () => {
   it('writes a schema that two refs point at once', () => {
-    const document = JSON.parse(stringify(createPetInput()))
+    const document = JSON.parse(stringify(createPetInput())) as {
+      targets: Array<unknown>
+      input: { schemas: Array<{ properties: Array<{ schema: { schema: number } }> }> }
+    }
 
     expect(document.targets).toHaveLength(1)
-    expect(document.input.schemas[0].properties.map((property: { schema: { schema: number } }) => property.schema.schema)).toStrictEqual([0, 0])
+    expect(document.input.schemas[0]!.properties.map((property) => property.schema.schema)).toStrictEqual([0, 0])
   })
 
   it('writes a ref target that points back at itself', () => {

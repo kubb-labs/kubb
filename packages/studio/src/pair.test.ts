@@ -232,7 +232,7 @@ describe('renewAgentToken', () => {
 
     await renewAgentToken({ ...options, privateKey })
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body))
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string }
     expect(body).toStrictEqual({ machine_id: 'secret', signed_at: Date.now(), signature: expect.any(String) })
     const payload = getTokenRefreshPayload({ token: 'old-token', signedAt: body.signed_at })
     const publicKey = getAgentPublicKey(privateKey)
@@ -304,7 +304,7 @@ describe('redeemPairingCode', () => {
     expect(String(url)).toBe('https://studio.test/api/agent/token')
     expect(init.method).toBe('POST')
     expect(init.redirect).toBe('error')
-    const body = JSON.parse(String(init.body))
+    const body = JSON.parse(String(init.body)) as { public_key: string }
     expect(body).toStrictEqual({
       pairing_code: pairingCode,
       machine_token: hash('sha256', 'secret'),

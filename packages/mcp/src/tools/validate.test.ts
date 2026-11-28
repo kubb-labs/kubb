@@ -35,7 +35,7 @@ describe('validate tool', () => {
   it('refuses a $ref to a local file outside the working directory', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
     await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
-    const spec = JSON.parse(validSpec)
+    const spec = JSON.parse(validSpec) as { components: { schemas: Record<string, unknown> } }
     spec.components.schemas.Secret = { $ref: join(outside, 'secret.json') }
     const path = join(dir, 'with-ref.json')
     await writeFile(path, JSON.stringify(spec))
