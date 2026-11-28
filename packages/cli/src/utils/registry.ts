@@ -21,7 +21,7 @@ export function registryUrl(): string {
   // The registry decides which packages get installed, so plain http is allowed only to this machine.
   if (!URL.canParse(url) || !isSecureUrl(new URL(url)))
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.insecureUrl,
       severity: 'error',
       message: `KUBB_REGISTRY must be an https URL, or http on localhost, got "${withoutCredentials(url)}".`,
       help: 'Set `KUBB_REGISTRY` to an https URL, or unset it to use https://kubb.dev/registry.',
@@ -37,7 +37,7 @@ export function registryUrl(): string {
 export function toRegistryId(input: string): string {
   if (!REGISTRY_ID_PATTERN.test(input))
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `"${input}" is not a registry id. Use owner/slug, such as kubb-labs/plugin-zod, or a slug, such as plugin-zod.`,
     })

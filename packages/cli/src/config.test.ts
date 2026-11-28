@@ -57,6 +57,7 @@ describe('getConfigs', () => {
 
     await expect(getConfigs({ configPath: join(dir, 'missing.config.ts') })).rejects.toThrow(/Config/)
     await expect(getConfigs({})).rejects.toThrow('No Kubb config found')
+    await expect(getConfigs({})).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_NOT_FOUND' } })
   })
 
   it('wraps a config that fails to load', async () => {
@@ -65,6 +66,7 @@ describe('getConfigs', () => {
     await writeFile(configPath, `throw new Error('boom')\n`)
 
     await expect(getConfigs({ configPath })).rejects.toThrow(`Config failed loading: ${configPath}`)
+    await expect(getConfigs({ configPath })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_CONFIG_FAILED' } })
   })
 
   it.each([

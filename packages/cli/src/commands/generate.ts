@@ -16,7 +16,7 @@ function parseReporters(value: string): Array<ReporterName> {
   for (const name of names) {
     if (!REPORTER_NAMES.includes(name as ReporterName)) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.invalidArgument,
         severity: 'error',
         message: `must be one of cli, json, file, html (got "${name}")`,
         help: 'Use one of cli, json, file, html.',

@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
 import { toError } from '@internals/utils'
-import { type Config, checkoutGitInput, getInputKind } from '@kubb/core'
+import { type Config, checkoutGitInput, Diagnostics, getInputKind } from '@kubb/core'
 import { trackRun } from '../../telemetry.ts'
 import { getConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
@@ -47,10 +47,16 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       }),
     )
     const targets: Array<{ adapter: Config['adapter']; input: string }> = loaded ? [...unique.values()] : await fallback()
-    if (!targets.length) throw new Error('The Kubb config contains no configurations to validate.')
+    if (!targets.length)
+      throw new Diagnostics.Error({ code: Diagnostics.code.configFailed, severity: 'error', message: 'The Kubb config contains no configurations to validate.' })
     for (const target of targets) {
       adapterName = target.adapter?.name
-      if (!target.adapter) throw new Error('No adapter is configured. Set adapter in your Kubb config to validate this specification.')
+      if (!target.adapter)
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.adapterRequired,
+          severity: 'error',
+          message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
+        })
       const checkout = getInputKind(target.input) === 'git' ? await checkoutGitInput(target.input) : undefined
       try {
         await target.adapter.validate(checkout?.path ?? target.input, { throwOnError: true })

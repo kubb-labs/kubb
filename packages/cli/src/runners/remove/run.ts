@@ -59,7 +59,7 @@ export async function run({ id: input, configPath, yes, uninstall, dryRun = fals
     const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
     if (!configFile)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.configNotFound,
         severity: 'error',
         message: 'No kubb.config.ts found. Pass its path with --config.',
         help: 'Run `kubb remove <id> --config <path>`.',

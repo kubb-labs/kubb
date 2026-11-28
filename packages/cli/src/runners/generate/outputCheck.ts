@@ -108,7 +108,7 @@ export class OutputCheck {
       // A config without `storage` gets the fs storage from core.
       if (config.storage && !writesToDisk(config.storage)) {
         throw new Diagnostics.Error({
-          code: Diagnostics.code.unknown,
+          code: Diagnostics.code.invalidArgument,
           severity: 'error',
           message: `--check compares files on disk, but this config uses the "${config.storage.name}" storage.`,
           help: 'Run --check on a config that uses the default fs storage.',

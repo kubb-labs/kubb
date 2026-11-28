@@ -207,7 +207,7 @@ export function takePairingCode(): string | undefined {
   if (!code.startsWith(PAIRING_CODE_PREFIX)) {
     // The value is not echoed: it may be a secret set in the wrong variable.
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
       help: 'Ask the MCP client for a new code with the kubb_studio_connect tool.',
@@ -272,7 +272,7 @@ export async function loadConfigs(options: Pick<StudioOptions, 'configPath' | 'l
 
   if (!configs.length) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.configNotFound,
       severity: 'error',
       message: 'Config not defined, create a kubb.config.ts or pass it with --config',
     })
@@ -301,7 +301,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
     if (stored?.studioUrl === options.studioUrl) return stored
     if (isCIEnvironment()) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.studioNotPaired,
         severity: 'error',
         message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio login\` on a machine with a browser.`,
       })
@@ -468,7 +468,7 @@ async function assertNoBackgroundWorker(): Promise<void> {
   const { getWorkerStatus } = await import('./background.ts')
   if (!(await getWorkerStatus()).running) return
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioWorkerFailed,
     severity: 'error',
     message: 'This project is running in the background. Run `kubb studio stop` first.',
   })

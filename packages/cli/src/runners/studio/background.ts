@@ -107,7 +107,7 @@ export async function stopWorker(): Promise<boolean> {
       record.state !== 'authentication required'
     ) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.studioWorkerFailed,
         severity: 'error',
         message: 'Cannot verify the background worker. No process was signaled.',
         help: 'Check `worker.log`, then stop the process by hand if it is still running.',
@@ -125,7 +125,7 @@ export async function stopWorker(): Promise<boolean> {
     await delay(100)
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioWorkerFailed,
     severity: 'error',
     message: 'The worker has not finished shutting down. Check worker.log and try again.',
   })
@@ -141,7 +141,7 @@ export function controlPort(): number {
     const port = Number(override)
     if (!Number.isInteger(port) || port < 1024 || port > 65535)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.invalidArgument,
         severity: 'error',
         message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
       })
@@ -261,7 +261,7 @@ export async function startWorkerServer(options: WorkerServerOptions): Promise<W
     }
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioWorkerFailed,
     severity: 'error',
     message: `The project control port ${port} is occupied or another worker is starting.`,
     help: 'Stop the program on that port, or set `KUBB_STUDIO_CONTROL_PORT` to a free port.',
@@ -284,7 +284,7 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
   }).process
   if (!child)
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.studioWorkerFailed,
       severity: 'error',
       message: 'Background worker failed to start',
       help: 'Run `kubb studio` in the foreground to see why it fails.',

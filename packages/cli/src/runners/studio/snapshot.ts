@@ -23,7 +23,7 @@ async function findPackageJson(directory: string): Promise<{ name: string; versi
   const parent = dirname(directory)
   if (parent === directory)
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `No package.json with a name and a version found above ${process.cwd()}`,
       help: 'Pass `--name` and `--package-version`, or run from a package with a package.json.',
@@ -39,7 +39,7 @@ function resolveCiIdentity(options: SnapshotOptions): CiContext {
 
   if (!ci) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: 'Could not detect a supported CI provider (GitHub Actions, GitLab CI, Bitbucket Pipelines, CircleCI). Pass --id.',
     })
@@ -143,7 +143,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
   const token = options.token ?? process.env.KUBB_TOKEN
   if (!token) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: 'An organization CI API key is required. Set KUBB_TOKEN.',
     })

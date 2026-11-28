@@ -29,7 +29,7 @@ export async function getConfigs({ configPath, input, watch, logLevel, reporters
   const file = configPath ? resolve(configPath) : findConfigFile()
   if (!file) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.configNotFound,
       severity: 'error',
       message: `No Kubb config found. Looked for kubb.config.* and .kubbrc.* (${CONFIG_EXTENSIONS.join(', ')}) in ${process.cwd()}, its .config/ and configs/ folders, and each parent folder.`,
       help: 'Run `kubb init` to create one, or pass a path with `--config`.',
@@ -45,7 +45,7 @@ export async function getConfigs({ configPath, input, watch, logLevel, reporters
     })
   } catch (error) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.configFailed,
       severity: 'error',
       message: `Config failed loading: ${file}`,
       help: 'Fix the error the config file throws, shown under `caused by:`.',
