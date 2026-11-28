@@ -161,20 +161,7 @@ function collectPropertyKeysByFlag(schema: SchemaObject | null, flag: 'readOnly'
   return keys.length ? keys : null
 }
 
-/**
- * Builds the fields of a request or response content node for one media type of a `content` map: the parsed
- * schema, the properties to omit, encoding, examples, the stream item, and extensions. `parse` turns the body
- * schema into a node, and returning `null` drops the entry. The schema is scanned at its source pointer.
- */
-export function parseContentEntry({
-  content,
-  contentType,
-  contentPointer,
-  omit,
-  refs,
-  document,
-  parse,
-}: {
+type ContentEntryOptions = {
   content: ContentMap
   contentType: string | undefined
   /** Pointer of the `content` map, used when the media type entry is not a `$ref`. */
@@ -183,8 +170,26 @@ export function parseContentEntry({
   omit: 'readOnly' | 'writeOnly'
   refs: Refs
   document: Document
-  parse: (schema: SchemaObject | null) => ast.SchemaNode | null
-}): Omit<ast.ContentNode, 'kind' | 'contentType'> | null {
+}
+
+type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
+
+/**
+ * Builds the fields of a request or response content node for one media type of a `content` map: the parsed
+ * schema, the properties to omit, encoding, examples, the stream item, and extensions. `parse` turns the body
+ * schema into a node, and returning `null` drops the entry. The schema is scanned at its source pointer.
+ */
+export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode }): ContentEntry
+export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode | null }): ContentEntry | null
+export function parseContentEntry({
+  content,
+  contentType,
+  contentPointer,
+  omit,
+  refs,
+  document,
+  parse,
+}: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode | null }): ContentEntry | null {
   const schema = getBodySchema({ content, contentType, refs, document })
   const node = parse(schema)
   if (!node) return null

@@ -20,7 +20,7 @@ import { emit, type Session } from './session.ts'
 type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
 
 /** What `saveConfig` reads from the agent. Permissions and mode are read each time, as the session can change during a save. */
-export type ConfigSaveContext = {
+type ConfigSaveContext = {
   root: string
   configFile: string
   configPath: string

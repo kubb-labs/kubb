@@ -283,7 +283,7 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
         document,
         parse: (schema) =>
           schema && Object.keys(schema).length > 0 ? parseSchema({ schema, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType }),
-      })!
+      })
 
     const declaredContentTypes = Object.keys(response?.content ?? {})
     // The adapter `contentType` only narrows a response that has a body.

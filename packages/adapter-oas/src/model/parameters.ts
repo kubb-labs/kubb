@@ -49,7 +49,7 @@ export function parseParameter({
   })
 }
 
-// A form-encoded OpenAPI 3.2 `querystring` object becomes one query parameter per property; another content type stays whole.
+/** A form-encoded OpenAPI 3.2 `querystring` object becomes one query parameter per property; another content type stays whole. */
 export function spreadQuerystring(param: ast.ParameterNode): Array<ast.ParameterNode> {
   if (param.in !== 'querystring') return [param]
   const schema = ast.ref.getSchema(param.schema)

@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
@@ -18,7 +17,7 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './createAdapter.ts'
 import type { Hookable } from './hookable.ts'
-import { getOutputDir } from './outputPaths.ts'
+import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
@@ -197,10 +196,10 @@ export class Driver {
   }
 
   get #shared(): { path: string; schemas: Array<string>; written: Map<string, string> } | undefined {
-    const { root, shared } = this.config
+    const path = getSharedDir(this.config)
     const { sharedSchemas } = this.options
-    if (!shared || !sharedSchemas) return undefined
-    return { path: resolve(root, shared.path), schemas: sharedSchemas.names, written: sharedSchemas.written }
+    if (!path || !sharedSchemas) return undefined
+    return { path, schemas: sharedSchemas.names, written: sharedSchemas.written }
   }
 
   /**

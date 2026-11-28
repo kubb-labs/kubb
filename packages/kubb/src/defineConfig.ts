@@ -14,9 +14,9 @@ function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TIn
 }
 
 /**
- * Defines a Kubb build configuration and fills in defaults for any omitted fields, the ones
- * `applyDefaults` lists: the OpenAPI adapter, the TypeScript and Markdown parsers, the reporters,
- * `pluginBarrel()`, and `output.barrel`, `output.format` and `output.lint` set to `false`.
+ * Defines a Kubb build configuration and fills in defaults for any omitted fields: the OpenAPI adapter,
+ * the TypeScript and Markdown parsers, the reporters, `pluginBarrel()`, and `output.barrel`,
+ * `output.format` and `output.lint` set to `false`.
  *
  * Accepts a config object, an array of configs, a Promise resolving to one,
  * or a function that receives the parsed CLI options and returns any of the

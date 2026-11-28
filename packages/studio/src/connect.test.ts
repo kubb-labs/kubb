@@ -21,7 +21,8 @@ import {
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ConnectAgentOptions, connectAgent, IncompatibleAgentError, InvalidAgentTokenError, type OpenRpc, runAgent } from './connect.ts'
+import { type ConnectAgentOptions, connectAgent, IncompatibleAgentError, InvalidAgentTokenError, runAgent } from './connect.ts'
+import type { OpenRpc } from './session.ts'
 import {
   AGENT_INSTANCE_HEADER,
   type AgentApi,

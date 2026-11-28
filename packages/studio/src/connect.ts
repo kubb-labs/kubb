@@ -49,10 +49,8 @@ import {
 } from './protocol.ts'
 import { runTool } from './runTool.ts'
 import { isStudioConfigPatch } from './resolveConfig.ts'
-import { emit, openWebSocketRpc, type OpenRpc, runSession, type Session } from './session.ts'
+import { createWebSocketRpc, emit, type OpenRpc, type Session } from './session.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
-
-export type { OpenRpc, Rpc } from './session.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
 const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
@@ -60,6 +58,9 @@ const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000
 // A shorter cadence sends pings back to back, each racing its own timeout.
 const MIN_HEARTBEAT_INTERVAL_MS = 1_000
+const PING_TIMEOUT_MS = 10_000
+// How long Studio has to call connect() once the socket is opened.
+const CONNECT_TIMEOUT_MS = 30_000
 const MAX_RETRY_DELAY_MS = 30_000
 const DISK_SNAPSHOT_MAX_FILES = 10_000
 const MAX_REQUESTED_BY_LENGTH = 64
@@ -203,7 +204,7 @@ export type ConnectAgentOptions = {
   debug?: boolean
 }
 
-export type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
+type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
   signal?: AbortSignal
   kubbBin?: string
   privateKey?: string
@@ -535,6 +536,71 @@ class Agent extends RpcTarget implements AgentApi {
   }
 }
 
+async function runSession({ options, openRpc, url, instanceId }: { options: ResolvedConnectAgentOptions; openRpc: OpenRpc; url: URL; instanceId: string }) {
+  const { hooks, signal, heartbeatInterval, studioUrl, version } = options
+  const token = typeof options.token === 'function' ? await options.token() : options.token
+  if (signal?.aborted) return { code: 1000, reason: '', connected: false }
+  const session: Session = { connected: Promise.withResolvers(), closed: false }
+  const agent = new Agent({ options, session })
+  const rpc = openRpc({ url, token, instanceId, agent })
+  signal?.addEventListener('abort', rpc.close, { once: true })
+  // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  void rpc.opened.then(() => {
+    if (session.closed || session.info) return
+    timer = setTimeout(() => {
+      if (session.info) session.closeIfFailed = rpc.close
+      else rpc.close()
+    }, CONNECT_TIMEOUT_MS)
+  })
+
+  // Races each ping against a deadline, so a half-open socket can't hang it forever.
+  const heartbeat = async (): Promise<void> => {
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<boolean>((resolve) => (deadline = setTimeout(resolve, PING_TIMEOUT_MS, true)))
+    const failed = await Promise.race([
+      Promise.resolve(rpc.studio.ping()).then(
+        () => false,
+        () => true,
+      ),
+      timedOut,
+    ])
+    clearTimeout(deadline)
+    if (failed) return rpc.close()
+    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+  }
+
+  void session.connected.promise.then(
+    async (info) => {
+      clearTimeout(timer)
+      // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
+      session.closeIfFailed = undefined
+      await emit(hooks, 'studio:connected', { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, agent: version } })
+      if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
+    },
+    () => {},
+  )
+
+  const close = await rpc.closed
+  session.closed = true
+  clearTimeout(timer)
+  signal?.removeEventListener('abort', rpc.close)
+  session.connected.reject(new Error('The socket closed before Studio called connect()'))
+  // Captured and aborted before the warning, so a slow listener neither keeps the run going nor
+  // sees it finish and clear `session.active` first.
+  const active = session.active
+  if (active) {
+    active.abort()
+    await emit(hooks, 'studio:warn', { message: 'Canceled the running generation: the connection to Kubb Studio closed' })
+  }
+  await active?.settled
+  session.install?.abort()
+  await session.install?.settled
+  await agent.clear()
+
+  return { ...close, connected: session.info !== undefined }
+}
+
 /**
  * The connection loop with a swappable transport. {@link connectAgent} passes a real WebSocket.
  */
@@ -571,13 +637,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
   let attempt = 0
 
   while (!signal?.aborted) {
-    const { code, reason, connected } = await runSession({
-      options: resolved,
-      openRpc,
-      url,
-      instanceId,
-      createAgent: (session) => new Agent({ options: resolved, session }),
-    })
+    const { code, reason, connected } = await runSession({ options: resolved, openRpc, url, instanceId })
     if (signal?.aborted) return
     await emit(hooks, 'studio:disconnected', { code, reason })
 
@@ -607,5 +667,5 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
  * ```
  */
 export function connectAgent(options: ConnectAgentOptions): Promise<void> {
-  return runAgent({ options, openRpc: openWebSocketRpc })
+  return runAgent({ options, openRpc: createWebSocketRpc })
 }

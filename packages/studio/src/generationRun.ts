@@ -8,13 +8,14 @@ import {
   createPublicFetch,
   fsStorage,
   getInputKind,
+  type Hookable,
+  type KubbHooks,
   type InputKind,
   type ProblemCode,
   type Storage,
   resolveCacheDir,
 } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
-import type { ResolvedConnectAgentOptions } from './connect.ts'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore } from './generations.ts'
 import {
@@ -43,7 +44,8 @@ export type GenerationMode = { sandbox: boolean; managed: boolean; agentType: Ag
 
 /** What a generation reads from the agent. */
 export type GenerationContext = {
-  options: ResolvedConnectAgentOptions
+  // The fields of the agent's options a run reads, typed here so this module does not import connect.ts.
+  options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
   session: Session
   /** The size cap, in MB, of one kept output set. */
   maxSetMb: number
