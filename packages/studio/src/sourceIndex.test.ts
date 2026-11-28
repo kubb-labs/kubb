@@ -103,6 +103,27 @@ describe('buildSourceIndex', () => {
     expect(index.spec).toBeUndefined()
   })
 
+  it('counts positions in the written text when the printed text starts with whitespace', () => {
+    const collector = createSourceIndexCollector()
+    const source = '\n\nexport type Pet = number'
+    collector.onFileProcessed({
+      file: createFile({
+        baseName: 'Pet.ts',
+        path: '/project/src/gen/Pet.ts',
+        sources: [{ ...createSource({ name: 'Pet', nodes: [createText('')] }), pointer: '#/components/schemas/Pet' }],
+        imports: [],
+        exports: [],
+      }),
+      source,
+      spans: [{ start: 2, end: source.length, name: source.indexOf('Pet') }],
+    })
+
+    const [entry] = buildSourceIndex({ root: '/project', files: collector.files, input, positions: true }).entries
+
+    // The storage writes `export type Pet = number`, so `Pet` is on line 1.
+    expect(entry).toMatchObject({ line: 1, column: 13 })
+  })
+
   it('leaves out positions when the written files were rewritten after printing', () => {
     const index = buildSourceIndex({ root: '/project', files: collect().files, input, positions: false })
 

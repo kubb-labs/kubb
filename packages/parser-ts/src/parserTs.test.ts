@@ -201,6 +201,20 @@ describe('parserTs', () => {
       expect(text.slice(spans[2]!.name!).startsWith('Pet = { id: number }')).toBe(true)
     })
 
+    it('skips a declaration-like phrase inside a string', () => {
+      const file = ast.factory.createFile({
+        baseName: 'pet.ts',
+        path: '/pet.ts',
+        sources: [ast.factory.createSource({ name: 'Pet', nodes: [ast.factory.createText('const example = " type Pet = {}"\nexport type Pet = {}')] })],
+        imports: [],
+        exports: [],
+      })
+
+      const { text, spans } = parserTs().render!(file)
+
+      expect(text.slice(spans[0]!.name!)).toBe('Pet = {}')
+    })
+
     it('leaves the name unset when the source declares something else', () => {
       const file = ast.factory.createFile({
         baseName: 'pet.ts',

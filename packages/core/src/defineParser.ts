@@ -25,11 +25,7 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    * Serialize the file's AST into source code.
    */
   parse(file: FileNode<TMeta>): string
-  /**
-   * Prints the file the same way as `parse`, and also returns where each of `file.sources` ends up in the text. Kubb
-   * calls it instead of `parse` when it is set, and passes the spans on `kubb:file:processed`. Omit it when the parser
-   * cannot tell.
-   */
+  /** Prints like `parse` and returns where each source lands. Kubb prefers it and passes the spans on `kubb:file:processed`. */
   render?(file: FileNode<TMeta>): RenderedFile
   /**
    * Turn the content of a `copy` file into a file node that `parse` prints. Omit to copy the file verbatim.
@@ -51,37 +47,11 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
   inline?: InlineHook | InlineLanguage
 }
 
-/**
- * Where one of a file's sources sits in the printed text, as UTF-16 offsets.
- */
-export type SourceSpan = {
-  /**
-   * Offset of the first character of the source, including a leading JSDoc comment.
-   */
-  start: number
-  /**
-   * Offset just past the last character of the source.
-   */
-  end: number
-  /**
-   * Offset of the declared name, such as `Pet` in `export type Pet = {`. Unset when the parser cannot find it.
-   */
-  name?: number
-}
+/** Where a source sits in the printed text, as UTF-16 offsets. `name` is the declared name, such as `Pet` in `export type Pet = {`. */
+export type SourceSpan = { start: number; end: number; name?: number }
 
-/**
- * What a parser's `render` returns.
- */
-export type RenderedFile = {
-  /**
-   * The printed file, the same text `parse` returns.
-   */
-  text: string
-  /**
-   * One entry per item of `file.sources`, in the same order. `null` for a source that printed nothing.
-   */
-  spans: Array<SourceSpan | null>
-}
+/** What `render` returns: the text `parse` prints, and one span per `file.sources` entry, `null` for one that printed nothing. */
+export type RenderedFile = { text: string; spans: Array<SourceSpan | null> }
 
 /**
  * A parser's `inline` hook. `@kubb/parser-ts` also sets the `InlineLanguage` members on it, so a `@kubb/core` from before

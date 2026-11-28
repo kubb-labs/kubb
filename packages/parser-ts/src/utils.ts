@@ -359,7 +359,7 @@ function printCodeNode(node: ast.CodeNode): string {
  */
 /**
  * Finds the offset of `name` where `text` declares it, such as `Pet` in `export type Pet = {`. Only a declaration keyword
- * followed by the name matches, and comments are skipped.
+ * followed by the name matches, and comments and strings are skipped.
  */
 export function findDeclaredName(text: string, name: string): number | undefined {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -367,8 +367,10 @@ export function findDeclaredName(text: string, name: string): number | undefined
     `(^|[\\s;])(?:export\\s+)?(?:default\\s+)?(?:declare\\s+)?(?:abstract\\s+)?(?:async\\s+)?(?:type|interface|const|let|var|function\\*?|class|enum|namespace)\\s+(${escaped})(?![\\w$])`,
     'm',
   )
-  // Blank out comments, keeping their length, so a name in a JSDoc `@example` does not match.
-  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (comment) => comment.replace(/[^\n]/g, ' '))
+  // Blank out comments and string literals, keeping their length, so a name in a JSDoc `@example` or a string does not match.
+  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, (skipped) =>
+    skipped.replace(/[^\n]/g, ' '),
+  )
   const match = pattern.exec(code)
   if (!match) return undefined
   return match.index + match[0].length - name.length

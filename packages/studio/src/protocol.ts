@@ -209,80 +209,31 @@ export type GenerateResult = {
    * Content fingerprint per file in `files`, to tell changed files apart without reading them.
    */
   hashes: Record<string, string>
-  /**
-   * Where each schema and operation of the spec was generated. Sent only with `allowReadAst`.
-   */
+  /** Where each schema and operation of the spec was generated. Sent only with `allowReadAst`. */
   index?: SourceIndex
 }
 
 /**
- * One generated declaration, linked to the spec key it came from.
+ * A generated declaration and the spec key (JSON pointer) it came from. `path` is relative to the project root, as in
+ * `files`. `line` and `column` are 1-based (UTF-16), unset when a formatter, linter or `output.postGenerate` ran.
  */
-export type SourceIndexEntry = {
-  /**
-   * Declared name, such as `Pet` or `petStatusEnum`.
-   */
-  name: string
-  /**
-   * JSON pointer of the spec key, such as `#/components/schemas/Pet` or `#/paths/~1pet/post`.
-   */
-  pointer: string
-  kind: 'schema' | 'operation' | 'other'
-  /**
-   * File path, relative to the project root, as in `files`.
-   */
-  path: string
-  /**
-   * 1-based line of the declared name, or of the declaration when the name was not found. Unset when the formatter,
-   * the linter, or `output.postGenerate` ran, since they move the code after Kubb printed it.
-   */
-  line?: number
-  /**
-   * 1-based column, in UTF-16 code units, on `line`.
-   */
-  column?: number
-}
+export type SourceIndexEntry = { name: string; pointer: string; kind: 'schema' | 'operation' | 'other'; path: string; line?: number; column?: number }
+
+export type SourceIndexOperation = { pointer: string; operationId?: string; method?: string; path?: string }
 
 /**
- * An operation of the spec, for showing it by its method and path.
- */
-export type SourceIndexOperation = {
-  pointer: string
-  operationId?: string
-  method?: string
-  path?: string
-}
-
-/**
- * Links the spec to the generated code. Holds names, pointers, paths and positions, but no file contents.
+ * Links the spec to the generated code, without file contents. `usedBy` maps a schema pointer to the operations that use
+ * it, directly or through other schemas. `spec` places each pointer in the spec, unset for a URL or git input.
  */
 export type SourceIndex = {
   entries: Array<SourceIndexEntry>
   operations: Array<SourceIndexOperation>
-  /**
-   * Schema pointer to the pointers of the operations that use the schema, directly or through other schemas.
-   */
   usedBy: Record<string, Array<string>>
-  /**
-   * Where each pointer sits in the spec, to jump from generated code back to its key. Unset when the agent cannot read the
-   * spec text, such as for a URL or git input, or when the adapter cannot place pointers.
-   */
   spec?: SourceIndexSpec
 }
 
-/**
- * Positions in the spec, by JSON pointer.
- */
-export type SourceIndexSpec = {
-  /**
-   * The spec file, relative to the project root. Unset for a spec that is not a file, such as one Studio sent.
-   */
-  path?: string
-  /**
-   * 1-based line and column, in UTF-16 code units, of the key each pointer names.
-   */
-  positions: Record<string, { line: number; column: number }>
-}
+/** 1-based positions of each pointer's key in the spec. `path` is unset for a spec that is not a file. */
+export type SourceIndexSpec = { path?: string; positions: Record<string, { line: number; column: number }> }
 
 /**
  * Asks the agent to apply a batch of edits to the config file on disk. `requestedBy` as for {@link GenerateInput}.
