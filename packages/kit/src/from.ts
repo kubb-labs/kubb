@@ -2,7 +2,7 @@ import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb
 import type { PluginName } from '@kubb/core'
 import { type FileContext, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver } from './composables.ts'
+import { providedResolver, slot } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -65,7 +65,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
-  const schemas = ctx.memo('kit:from:schemas', () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
+  const schemas = ctx.memo(slot.fromSchemas(), () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
   if (typeof arg === 'string') return schemas.get(arg) ?? null
   if (!isNamespace(arg)) return null
   if (arg.kind === 'Operation') return arg as unknown as OperationNode

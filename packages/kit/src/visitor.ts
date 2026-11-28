@@ -33,15 +33,13 @@ type VisitState = {
   printers: WeakMap<object, unknown>
 }
 
-const stateKey = (name: string) => `${name}:visit`
-
 // The driver hands visit hooks the normalized plugin, so its options are filled in.
 function pluginOptions(ctx: PluginVisitContext): NormalizedPlugin['options'] {
   return (ctx.plugin as NormalizedPlugin).options
 }
 
 function getState(ctx: PluginVisitContext): VisitState | undefined {
-  return ctx.memo.get(stateKey(ctx.plugin.name)) as VisitState | undefined
+  return ctx.memo.get(slot.visit(ctx.plugin.name)) as VisitState | undefined
 }
 
 function isEmpty(filters: ReadonlyArray<unknown> | undefined): boolean {
@@ -272,7 +270,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
       }
-      ctx.memo.set(stateKey(name), state)
+      ctx.memo.set(slot.visit(name), state)
 
       if (!state.templates.Schema.length) return
 
