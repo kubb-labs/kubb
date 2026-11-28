@@ -12,6 +12,17 @@ export type Storage = {
    */
   readonly name: string
   /**
+   * Set to `true` when `writeItem` puts each file at its key on disk, so the files under
+   * `output.path` are the ones this build wrote. Kubb then runs `output.format`, `output.lint`,
+   * and `output.postGenerate` and keeps `kubb-lock.json`. `fsStorage` sets it.
+   *
+   * When it is not set, Kubb still treats a storage named `'fs'` as one that writes to disk.
+   * That fallback goes away in v6.
+   *
+   * @default false
+   */
+  readonly writesToDisk?: boolean
+  /**
    * Reads the stored string. Returns `null` when the key is missing.
    */
   readItem(key: string): Promise<string | null>

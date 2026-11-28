@@ -96,7 +96,7 @@ export class OutputCheck {
   prepare(configs: ReadonlyArray<Config>): Array<Config> {
     return configs.map((config): CheckConfig => {
       // A config without `storage` gets the fs storage from core.
-      if (config.storage && config.storage.name !== 'fs') {
+      if (config.storage && !(config.storage.writesToDisk ?? config.storage.name === 'fs')) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.unknown,
           severity: 'error',

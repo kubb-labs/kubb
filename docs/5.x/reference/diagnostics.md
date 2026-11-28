@@ -268,9 +268,9 @@ The spec fails OpenAPI schema validation, so the output can be incomplete or wro
 
 ### KUBB_OUTPUT_PASSES_SKIPPED {#kubb-output-passes-skipped}
 
-`output.format`, `output.lint`, or `output.postGenerate` is set, but the `storage` is not named `fs`, so Kubb cannot tell that the files are on disk. It skips those passes and the output manifest.
+`output.format`, `output.lint`, or `output.postGenerate` is set, but the `storage` does not set `writesToDisk: true`, so Kubb cannot tell that the files are on disk. It skips those passes and the output manifest.
 
-**Fix:** Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can set `name: 'fs'`.
+**Fix:** Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can set `writesToDisk: true`.
 
 ### KUBB_OUTSIDE_OUTPUT {#kubb-outside-output}
 

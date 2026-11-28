@@ -537,8 +537,25 @@ describe('Kubb#generate', () => {
     expect(processOutput).toHaveBeenCalledTimes(calls)
     expect(formatStarted).not.toHaveBeenCalled()
     expect(result.diagnostics).toMatchObject([
-      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because storage "memory" is not "fs".' },
+      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because storage "memory" does not write to disk.' },
     ])
+  })
+
+  it.each([
+    ['sets writesToDisk', { name: 'staging', writesToDisk: true }],
+    ['is named fs without the flag', { name: 'fs' }],
+  ])('runs processOutput when a custom storage %s', async (_name, overrides) => {
+    hooks = new Hookable<KubbHooks>()
+    const processOutput = vi.fn(async () => [])
+    const storage = { ...memoryStorage(), ...overrides }
+
+    const result = await createKubb(makeConfig({ root: tempRoot(), storage, output: { path: './gen', format: 'prettier' } }), { hooks }).generate({
+      processOutput,
+    })
+
+    expect(result.success).toBe(true)
+    expect(processOutput).toHaveBeenCalledTimes(1)
+    expect(result.diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === 'KUBB_OUTPUT_PASSES_SKIPPED')).toStrictEqual([])
   })
 
   it('does not warn about skipped output passes when the code is ignored', async () => {

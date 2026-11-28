@@ -31,11 +31,12 @@ function resolveConfig(userConfig: UserConfig): Config {
 }
 
 /**
- * Only the fs storage writes `output.path`, so only then do the passes have fresh files to run
- * over; a memory or custom storage would leave them formatting whatever an earlier run left there.
+ * Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh
+ * files to run over; a memory storage would leave them formatting whatever an earlier run left there.
+ * A storage named `'fs'` without the flag still counts, as the docs once told custom storages to do.
  */
 function writesOutputDirectory(storage: Storage): boolean {
-  return storage.name === 'fs'
+  return storage.writesToDisk ?? storage.name === 'fs'
 }
 
 // The output path sets unnamed configs apart.
@@ -88,7 +89,7 @@ async function reportSkippedPasses({ config, hooks }: { config: Config; hooks: H
   const diagnostic: Diagnostic = {
     code,
     severity: 'warning',
-    message: `Skipped ${skipped.join(', ')} because storage "${config.storage.name}" is not "fs".`,
+    message: `Skipped ${skipped.join(', ')} because storage "${config.storage.name}" does not write to disk.`,
     location: { kind: 'config' },
   }
   await Diagnostics.emit(hooks, diagnostic)

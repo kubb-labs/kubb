@@ -33,6 +33,7 @@ import { createStorage } from '../createStorage.ts'
  */
 export const fsStorage = createStorage(() => ({
   name: 'fs',
+  writesToDisk: true,
   async readItem(key: string) {
     return readIfExists(resolve(key))
   },

@@ -25,7 +25,7 @@ Both ship from `kubb/kit` and go straight into `storage`.
 | `memoryStorage()` | `'memory'` | A `Map` in memory, so nothing reaches disk. Suits plugin tests, CI checks, and dry runs.          |
 
 > [!NOTE]
-> `output.format`, `output.lint`, and `output.postGenerate` run only when the backend's `name` is `'fs'`.
+> `output.format`, `output.lint`, and `output.postGenerate` run only when the backend sets `writesToDisk: true`, as `fsStorage()` does. A backend named `'fs'` without the flag still counts until v6.
 
 ## `createStorage`
 
@@ -61,11 +61,12 @@ export const memoryStorage = createStorage(() => {
 
 ## `Storage` interface {#storage-interface}
 
-Every member is required. Keys are the files' absolute paths. The build result exposes the backend as `storage`.
+Every member except `writesToDisk` is required. Keys are the files' absolute paths. The build result exposes the backend as `storage`.
 
 | Member         | Params                                                              | Returns                   | Does                                                                                                                   |
 | -------------- | ------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `name`         |                                                                     | `string`                  | Names the backend in logs and diagnostics.                                                                             |
+| `writesToDisk` |                                                                     | `boolean \| undefined`    | Optional. `true` when each file lands at its key on disk, so Kubb runs the output passes and keeps `kubb-lock.json`.  |
 | `readItem()`   | `key: string`                                                       | `Promise<string \| null>` | Returns an item's content, or `null` for a missing key.                                                                |
 | `writeItem()`  | `key: string, value: string, options?: { stored?: string \| null }` | `Promise<void>`           | Writes an item. `stored` is the previous content when Kubb already read it.                                            |
 | `removeItem()` | `key: string`                                                       | `Promise<void>`           | Deletes an item. Does nothing for a missing key.                                                                       |
