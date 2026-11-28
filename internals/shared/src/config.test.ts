@@ -42,7 +42,7 @@ describe('loadConfigFile', () => {
     const file = await writeConfig(`invalid-${label.replaceAll(' ', '-')}.config.ts`, source)
 
     await expect(loadConfigFile({ file, cli: {} })).rejects.toMatchObject({
-      diagnostic: { location: { kind: 'config' }, message: expect.stringContaining(file) },
+      diagnostic: { code: 'KUBB_INVALID_CONFIG', location: { kind: 'config' }, message: expect.stringContaining(file) },
     })
     await expect(loadConfigFile({ file, cli: {} })).rejects.toThrow(reason)
   })

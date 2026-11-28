@@ -152,9 +152,13 @@ The `input` has a syntax error, no `openapi` or `swagger` version, or a version 
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
-The config has no `output.path`, or [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names a tool Kubb does not know, such as `'prettierr'`. Kubb stops before it generates.
+One of these is wrong, and Kubb stops before it generates:
 
-**Fix:** Set `output.path`, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.
+- The config file exports something other than a config object or a non-empty array of them, such as `null` from a config function. The message names the file.
+- The config has no `output.path`.
+- [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names a tool Kubb does not know, such as `'prettierr'`.
+
+**Fix:** Export `defineConfig({ ... })`, or a function that returns one. Set `output.path`, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.
 
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 

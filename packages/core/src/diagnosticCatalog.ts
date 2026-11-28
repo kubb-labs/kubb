@@ -204,8 +204,9 @@ const diagnosticCatalog = {
   invalidConfig: {
     code: 'KUBB_INVALID_CONFIG',
     title: 'Invalid config',
-    cause: 'The config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
-    fix: "Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
+    cause:
+      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
+    fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
   },
   invalidPluginOptions: {
     code: 'KUBB_INVALID_PLUGIN_OPTIONS',

@@ -44,7 +44,7 @@ export async function loadConfigFile<T extends { root?: string }>({ file, cli }:
   const configs: Array<unknown> = Array.isArray(resolved) ? resolved : [resolved]
   if (!isConfigList<T>(configs)) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidConfig,
       severity: 'error',
       message: `The config file ${file} must export a config object or a non-empty array of config objects, got ${describeExport(resolved)}.`,
       help: 'Export `defineConfig({ ... })` as the default export, or a function that returns one.',
