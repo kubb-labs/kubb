@@ -14,10 +14,20 @@ import { getNames, getSpace, isExported } from './moduleNames.ts'
 const IDENTIFIER_RUN = /[\p{ID_Continue}$\u200C\u200D]+/gu
 const IDENTIFIER_CHAR = /[\p{ID_Continue}$\u200C\u200D]/u
 
+// Whole code points, so a surrogate pair such as `𐐀` counts as the one character it is.
+function codePointBefore({ source, index }: { source: string; index: number }): string | undefined {
+  return [...source.slice(Math.max(0, index - 2), index)].at(-1)
+}
+
+function codePointAt({ source, index }: { source: string; index: number }): string | undefined {
+  const point = source.codePointAt(index)
+  return point === undefined ? undefined : String.fromCodePoint(point)
+}
+
 function occursAsIdentifier({ source, name }: { source: string; name: string }): boolean {
   const isPart = (char: string | undefined) => char !== undefined && IDENTIFIER_CHAR.test(char)
   for (let index = source.indexOf(name); index !== -1; index = source.indexOf(name, index + 1)) {
-    if (!isPart(source[index - 1]) && !isPart(source[index + name.length])) return true
+    if (!isPart(codePointBefore({ source, index })) && !isPart(codePointAt({ source, index: index + name.length }))) return true
   }
   return false
 }
