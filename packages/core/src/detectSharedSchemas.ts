@@ -59,9 +59,9 @@ export type SharedSchemas = {
  */
 export type DetectedSchemas = SharedSchemas & {
   /**
-   * The spec as detection parsed it. Set only when no other config uses the same adapter instance, because the
-   * adapter keeps the `document` and `sources` of its last parse, and the build reads them. `Kubb.generate` takes it
-   * out before the build, so it is not kept for the rest of the run.
+   * The spec as detection parsed it, with the `document` and `sources` of that parse, so configs that share one adapter
+   * instance each keep their own. `Kubb.generate` takes it out before the build, so it is not kept for the rest of the
+   * run.
    */
   parsed?: ParsedSpec
 }
@@ -149,14 +149,12 @@ async function detectGroup({
   conflicts,
   fileRefs,
   fetch,
-  sharedAdapters,
 }: {
   group: Array<GroupMember>
   result: Array<DetectedSchemas | undefined>
   conflicts: Set<string>
   fileRefs?: Array<string>
   fetch?: typeof globalThis.fetch
-  sharedAdapters: ReadonlySet<UserConfig['adapter']>
 }) {
   // Each schema name, with the specs that define it grouped by shape.
   const byName = new Map<string, Map<string, Set<number>>>()
@@ -166,7 +164,7 @@ async function detectGroup({
     const parsed = await parseSpec({ config, root, fileRefs, fetch })
     if (!parsed) return
     const { failed, ...spec } = parsed
-    if (!sharedAdapters.has(config.adapter)) result[index]!.parsed = spec
+    result[index]!.parsed = spec
     if (failed) return
     const { input } = spec
 
@@ -201,8 +199,7 @@ async function detectGroup({
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
  * reported as `kubb:warn`. When any config of a shared directory sets `output.clean`, the first one empties it.
  *
- * Each entry carries the spec it parsed in `parsed`, so the build does not parse it a second time. A config whose adapter
- * instance another config also uses parses again in its build.
+ * Each entry carries the spec it parsed in `parsed`, so the build does not parse it a second time.
  */
 export async function detectSharedSchemas({
   configs,
@@ -225,8 +222,6 @@ export async function detectSharedSchemas({
 
   const result: Array<DetectedSchemas | undefined> = configs.map(() => undefined)
   const conflicts = new Set<string>()
-  const adapters = configs.map((config) => config.adapter)
-  const sharedAdapters = new Set(adapters.filter((adapter, index) => adapters.indexOf(adapter) !== index))
   for (const group of groups.values()) {
     // Only the first config empties the shared directory, so a later one never deletes what an earlier one wrote.
     const clean = group.some(({ config }) => config.output.clean)
@@ -235,7 +230,7 @@ export async function detectSharedSchemas({
       result[index] = { names: [], clean: clean && i === 0, written }
     })
     if (group.length < 2) continue
-    await detectGroup({ group, result, conflicts, fileRefs, fetch, sharedAdapters })
+    await detectGroup({ group, result, conflicts, fileRefs, fetch })
   }
 
   if (conflicts.size > 0) {

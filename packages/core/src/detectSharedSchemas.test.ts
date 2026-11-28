@@ -169,13 +169,13 @@ describe('detectSharedSchemas', () => {
     expect(reported).toStrictEqual([missing])
   })
 
-  it('leaves the parse to the build when configs share one adapter instance', async () => {
+  it('hands over each parse when configs share one adapter instance', async () => {
     const pets = makeConfig([object('Tag', { label: string() })])
     const shop = { ...makeConfig([]), adapter: pets.adapter }
 
     const { result } = await detect([pets, shop])
 
-    expect(result.map((entry) => entry?.parsed)).toStrictEqual([undefined, undefined])
+    expect(result.map((entry) => entry?.parsed?.input.kind)).toStrictEqual(['Input', 'Input'])
   })
 
   it('drops a long chain of schemas whose last link is defined differently', async () => {
