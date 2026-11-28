@@ -16,16 +16,17 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 
 ## @kubb/core {#kubb-core}
 
-| Deprecated                                                                                                                                                | Use instead                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `definePlugin`                                                                                                                                            | `defineExtension` with `kind: 'plugin'`                                                   |
-| `defineParser`                                                                                                                                            | `defineExtension` with `kind: 'parser'`                                                   |
-| `createAdapter`                                                                                                                                           | `defineExtension` with `kind: 'adapter'`                                                  |
-| `BuildOutput.driver`                                                                                                                                      | `files`, `input` and `storage` on the same result, and `kubb.config` for the plugins     |
-| `ctx.driver` in plugin hooks                                                                                                                              | `schemas`, `getPlugin` and `memo`                                                         |
-| `Parser.inline` as an `InlineLanguage` object                                                                                                             | `Parser.inline` as a function, `(files) => InlineResult`                                  |
-| `driver.getResolver(pluginName)`                                                                                                                          | `ctx.getResolver(pluginName)` in a template, or `getResolver(pluginName)` from `kubb/kit` |
-| `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver` from `@kubb/core` | The same names from `kubb/kit`                                                            |
+| Deprecated                                                                                                                                                | Use instead                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `definePlugin`                                                                                                                                            | `defineExtension` with `kind: 'plugin'`                                                            |
+| `defineParser`                                                                                                                                            | `defineExtension` with `kind: 'parser'`                                                            |
+| `createAdapter`                                                                                                                                           | `defineExtension` with `kind: 'adapter'`                                                           |
+| `BuildOutput.driver`                                                                                                                                      | `files`, `input` and `storage` on the same result, and `kubb.config` for the plugins               |
+| `ctx.driver` in plugin hooks                                                                                                                              | `schemas`, `getPlugin` and `memo`                                                                  |
+| `Parser.inline` as an `InlineLanguage` object                                                                                                             | `Parser.inline` as a function, `(files) => InlineResult`                                           |
+| `driver.getResolver(pluginName)`                                                                                                                          | `ctx.getResolver(pluginName)` in a template, or `getResolver(pluginName)` from `kubb/kit`          |
+| `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver` from `@kubb/core` | The same names from `kubb/kit`                                                                     |
+| `adapter.document` and `adapter.sources`, which follow the last `parse()`                                                                                 | `document` and `sources` on the result of `adapter.parseWithMeta()`, which belong to that one call |
 
 ## @kubb/kit {#kubb-kit}
 

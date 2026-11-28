@@ -45,6 +45,20 @@ describe('adapterOas.parse', () => {
     expect(adapter.document).toBe(withRefDocument)
   })
 
+  it('gives two overlapping parses on one instance their own sources and document', async () => {
+    const mocks = path.resolve(import.meta.dirname, '../mocks')
+    const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
+    const petStore = { type: 'path', path: path.join(mocks, 'petStore.yaml') } as const
+    const adapter = adapterOas({ validate: false })
+
+    const [first, second] = await Promise.all([adapter.parseWithMeta(withRef), adapter.parseWithMeta(petStore)])
+
+    expect(first.sources).toStrictEqual([withRef.path, path.join(mocks, 'external/pet.yaml')])
+    expect(second.sources).toStrictEqual([petStore.path])
+    expect(first.document).not.toBe(second.document)
+    expect(first.input).toBe(await adapter.parse(withRef))
+  })
+
   it('returns a tree that ast.json writes smaller than plain JSON and reads back unchanged', async () => {
     const input = await adapterOas({ validate: false }).parse({ type: 'path', path: path.resolve(import.meta.dirname, '../mocks/petStore.yaml') })
 

@@ -1,8 +1,7 @@
 import { resolve } from 'node:path'
 import { Diagnostics } from './diagnostics.ts'
-import type { InputNode } from '@kubb/ast'
 import type { Config, Input } from './types.ts'
-import type { Adapter, AdapterSource } from './createAdapter.ts'
+import type { Adapter, AdapterParseResult, AdapterSource } from './createAdapter.ts'
 import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
 
 /**
@@ -105,7 +104,8 @@ export function inputToAdapterSource(config: Pick<Config, 'input' | 'root'>): Ad
 
 /**
  * Parses `source` with `adapter`. A git input is checked out first and deleted afterwards, and a parse failure throws
- * as a diagnostic that names the adapter.
+ * as a diagnostic that names the adapter. Returns the document and sources of this call: from `parseWithMeta` when the
+ * adapter has it, otherwise from the deprecated `document` and `sources` right after `parse`.
  */
 export async function parseAdapterSource({
   adapter,
@@ -119,14 +119,14 @@ export async function parseAdapterSource({
   signal?: AbortSignal
   fileRefs?: Array<string>
   fetch?: typeof globalThis.fetch
-}): Promise<InputNode> {
+}): Promise<AdapterParseResult> {
   const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal) : undefined
   try {
-    return await adapter.parse(checkout ? { type: 'path', path: checkout.path } : source, {
-      signal,
-      fileRefs: checkout && fileRefs ? [...fileRefs, checkout.dir] : fileRefs,
-      fetch,
-    })
+    const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
+    const options = { signal, fileRefs: checkout && fileRefs ? [...fileRefs, checkout.dir] : fileRefs, fetch }
+    if (adapter.parseWithMeta) return await adapter.parseWithMeta(target, options)
+    const input = await adapter.parse(target, options)
+    return { input, document: adapter.document, sources: adapter.sources }
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))
   } finally {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import { getInputKind, inputToAdapterSource } from './input.ts'
+import { ast } from '@kubb/ast'
+import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
+import type { Adapter } from './createAdapter.ts'
 import type { Config } from './types.ts'
 
 function createConfig(input: Config['input'], root = '/project'): Config {
@@ -55,5 +57,32 @@ describe('inputToAdapterSource', () => {
     ['a v4 array of path wrappers', [{ path: './petStore.yaml' }]],
   ])('throws a legacy diagnostic for %s', (_name, input) => {
     expect(diagnosticCode(() => inputToAdapterSource(createConfig(input as Config['input'])))).toBe(Diagnostics.code.legacyInput)
+  })
+})
+
+describe('parseAdapterSource', () => {
+  const source = { type: 'data', data: '' } as const
+
+  it('reads the document and sources from parseWithMeta, not from the last-parse getters', async () => {
+    const input = ast.factory.createInput()
+    const adapter = {
+      document: 'stale',
+      sources: ['/stale.yaml'],
+      parse: async () => input,
+      parseWithMeta: async () => ({ input, document: 'own', sources: ['/own.yaml'] }),
+    } as unknown as Adapter
+
+    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ input, document: 'own', sources: ['/own.yaml'] })
+  })
+
+  it('falls back to the getters right after parse for an adapter without parseWithMeta', async () => {
+    const input = ast.factory.createInput()
+    const adapter = { document: null, sources: [] as Array<string>, parse: async () => input } as unknown as Adapter & { sources: Array<string> }
+    adapter.parse = async () => {
+      adapter.sources = ['/spec.yaml']
+      return input
+    }
+
+    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ input, document: null, sources: ['/spec.yaml'] })
   })
 })

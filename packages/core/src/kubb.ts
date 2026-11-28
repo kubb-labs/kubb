@@ -65,13 +65,13 @@ function invalidConfigError(message: string): DiagnosticError {
 const lockfileKey = ({ name, root, output }: Pick<Config, 'name' | 'root' | 'output'>): string =>
   name ?? toPosixPath(relative(root, resolve(root, output.path)))
 
-// `null` when the adapter lists no files for a spec that is a file.
-function readSources({ adapter, input }: Pick<Config, 'adapter' | 'input'>): Array<string> | null {
+// `null` when the adapter lists no files for a spec that is a file. `sources` are the ones this run's parse returned.
+function readSources({ adapter, input, sources }: Pick<Config, 'adapter' | 'input'> & { sources: Array<string> | undefined }): Array<string> | null {
   if (!adapter) return []
-  if (!adapter.sources) return null
-  if (!adapter.sources.length && typeof input === 'string') return null
+  if (!sources) return null
+  if (!sources.length && typeof input === 'string') return null
 
-  return adapter.sources
+  return sources
 }
 
 // `undefined` for a run without `kubb-lock.json`, or a storage that writes no output directory.
@@ -374,7 +374,7 @@ export class Kubb {
     const storage = self.storage
     const { diagnostics } = await driver.run()
 
-    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.inputNode }
+    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.inputNode, sources: driver.inputSources }
   }
 
   /**
@@ -410,7 +410,7 @@ export class Kubb {
 
     // A setup failure, such as an invalid plugin entry, becomes a diagnostic like any build
     // problem, so reporters still get a failed `kubb:generation:end` for this config.
-    let output: Pick<BuildOutput, 'files' | 'diagnostics' | 'input'>
+    let output: Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>
     try {
       await hooks.callHook('kubb:setup:start')
       await this.setup({ lockfile: options.lockfile })
@@ -421,7 +421,7 @@ export class Kubb {
       if (signal?.aborted) throw caughtError
       output = { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
     }
-    const { files, diagnostics, input } = output
+    const { files, diagnostics, input, sources } = output
     const storage = this.storage
     signal?.throwIfAborted()
 
@@ -437,7 +437,7 @@ export class Kubb {
     }
 
     const processOutput = options.processOutput ?? runOutputPasses
-    const inputs = await this.#hashInputs({ configText, since: startedAt })
+    const inputs = await this.#hashInputs({ configText, since: startedAt, sources })
     const passesConfig = this.#passesConfig({ inputs, force: options.force })
     // Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh files to run over.
     // A memory storage would leave them formatting whatever an earlier run left there.
@@ -466,9 +466,17 @@ export class Kubb {
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
-  async #hashInputs({ configText, since }: { configText: string | null; since: number }): Promise<LockfileInputs | null> {
+  async #hashInputs({
+    configText,
+    since,
+    sources: parsed,
+  }: {
+    configText: string | null
+    since: number
+    sources: Array<string> | undefined
+  }): Promise<LockfileInputs | null> {
     const { config } = this
-    const sources = readSources(config)
+    const sources = readSources({ ...config, sources: parsed })
     if (!this.#lockfile || !configText || !sources) return null
 
     return hashInputs({ root: config.root, configText, sources, since })

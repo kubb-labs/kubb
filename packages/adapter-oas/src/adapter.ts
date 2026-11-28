@@ -1,5 +1,5 @@
 import { defineExtension } from '@kubb/core'
-import type { AdapterParseOptions, AdapterValidateOptions } from '@kubb/core'
+import type { AdapterParseOptions, AdapterParseResult, AdapterValidateOptions } from '@kubb/core'
 import { ast, Diagnostics } from '@kubb/kit'
 import type { AdapterSource } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
@@ -66,10 +66,16 @@ class Adapter {
     this.#parserOptions = parserOptions
   }
 
+  /**
+   * @deprecated Read `document` from the result of `parseWithMeta`. It follows the last parse. Removed in Kubb v6.
+   */
   get document(): Document | null {
     return this.#document
   }
 
+  /**
+   * @deprecated Read `sources` from the result of `parseWithMeta`. It follows the last parse. Removed in Kubb v6.
+   */
   get sources(): Array<string> {
     return this.#sources
   }
@@ -85,13 +91,28 @@ class Adapter {
     await Promise.all(this.#pendingValidations.splice(0))
   }
 
-  parse = async (source: AdapterSource, { signal, fileRefs, fetch }: AdapterParseOptions = {}): Promise<ast.InputNode> => {
+  parse = async (source: AdapterSource, options?: AdapterParseOptions): Promise<ast.InputNode> => {
+    return this.#start(source, options).promise
+  }
+
+  /**
+   * Parses like `parse`, and returns the document and the files this call read, so two overlapping parses on one
+   * instance each get their own.
+   */
+  parseWithMeta = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<Document>> => {
+    const entry = this.#start(source, options)
+    const input = await entry.promise
+    return { input, document: entry.document, sources: entry.sources }
+  }
+
+  // Starts a parse, or returns the cached one for `source`. The deprecated `document` and `sources` getters follow the last call.
+  #start(source: AdapterSource, { signal, fileRefs, fetch }: AdapterParseOptions = {}): InputCacheEntry {
     signal?.throwIfAborted()
     const cached = this.#inputCache.get(source)
     if (cached) {
       this.#sources = cached.sources
       this.#document = cached.document
-      return cached.promise
+      return cached
     }
 
     const read: Array<string> = []
@@ -110,13 +131,14 @@ class Adapter {
       const parseSchema = createSchemaParser({ document, refs, renames, options: this.#parserOptions }).parse
 
       return groupUnsupportedFormats(() => this.#parseInput({ document, refs, schemas, pointers, parseSchema }))
-    })()
-    this.#inputCache.set(source, Object.assign(entry, { promise }))
-    return promise.catch((error: unknown) => {
+    })().catch((error: unknown) => {
       // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
       if (signal?.aborted) this.#inputCache.delete(source)
       throw error
     })
+    const started = Object.assign(entry, { promise })
+    this.#inputCache.set(source, started)
+    return started
   }
 
   /**

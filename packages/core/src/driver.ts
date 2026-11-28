@@ -152,6 +152,11 @@ export class Driver {
    * The `InputNode` produced by the adapter. Set after adapter setup.
    */
   inputNode: InputNode | null = null
+  /**
+   * The files and URLs the parse of this run read, from that parse call itself. `undefined` before parsing, or when the
+   * adapter does not track them.
+   */
+  inputSources: Array<string> | undefined = undefined
   adapter: Adapter | null = null
   /**
    * Raw adapter source so `adapter.parse()` can run lazily.
@@ -306,13 +311,15 @@ export class Driver {
     if (this.inputNode || !this.adapter || !this.#adapterSource) return
 
     this.options.signal?.throwIfAborted()
-    this.inputNode = await parseAdapterSource({
+    const { input, sources } = await parseAdapterSource({
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
       fileRefs: this.options.fileRefs,
       fetch: this.options.fetch,
     })
+    this.inputNode = input
+    this.inputSources = sources
   }
 
   /**
