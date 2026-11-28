@@ -145,6 +145,33 @@ describe('createGenerationStore', () => {
     expect((await storage.readKeys()).some((key) => key.endsWith('b.ts'))).toBe(true)
   })
 
+  it('keeps an entry an add committed while a slower index read was still waiting', async () => {
+    const base = memoryStorage()
+    const slow = Promise.withResolvers<void>()
+    let first = true
+    const storage = {
+      ...base,
+      async readItem(key: string) {
+        // The first index read returns what was on disk before the add, but only after the add committed.
+        const value = await base.readItem(key)
+        if (key.endsWith('generations.json') && first) {
+          first = false
+          await slow.promise
+        }
+        return value
+      },
+    }
+    const store = createGenerationStore({ storage, maxCount: 8, maxMb: 10 })
+    const output = await store.keep({ jobId: 'job-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
+
+    const reading = store.get('job-1')
+    await store.add({ jobId: 'job-1', output })
+    slow.resolve()
+
+    expect((await reading)?.jobId).toBe('job-1')
+    expect((await store.get('job-1'))?.jobId).toBe('job-1')
+  })
+
   it('drops the oldest past the count, and their files with them', async () => {
     const storage = memoryStorage()
     const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })
