@@ -84,17 +84,32 @@ export function createDiscriminantNode({ propertyName, values }: { propertyName:
 }
 
 /**
+ * Turns a discriminator mapping value into a `$ref`. OpenAPI allows a bare schema name, which points at
+ * `#/components/schemas/<name>`. A value with a `/` is already a reference.
+ *
+ * @example
+ * ```ts
+ * toMappingRef('Dog') // '#/components/schemas/Dog'
+ * toMappingRef('#/components/schemas/Dog') // '#/components/schemas/Dog'
+ * ```
+ */
+function toMappingRef(value: string): string {
+  return value.includes('/') ? value : `${SCHEMA_REF_PREFIX}${value}`
+}
+
+/**
  * Returns the `$ref` of an OpenAPI 3.2 `defaultMapping`, written as a schema name or a `$ref`; `undefined` when none.
  */
 export function getDefaultMappingRef(discriminator: DiscriminatorObject | undefined): string | undefined {
   const value = discriminator?.defaultMapping
   if (!value) return undefined
 
-  return value.includes('/') ? value : `${SCHEMA_REF_PREFIX}${value}`
+  return toMappingRef(value)
 }
 
 /**
  * Returns every discriminator key whose mapping value matches `ref`, in mapping order.
+ * A bare schema name in the mapping matches its `#/components/schemas/<name>` ref.
  *
  * A mapping may point several keys at the same schema, in which case the member has to be
  * narrowed to all of them — keeping only the first would drop the rest from the union.
@@ -107,7 +122,7 @@ export function getDefaultMappingRef(discriminator: DiscriminatorObject | undefi
 export function findDiscriminators({ mapping, ref }: { mapping: Record<string, string> | undefined; ref: string | undefined }): Array<string> {
   if (!mapping || !ref) return []
   return Object.entries(mapping)
-    .filter(([, value]) => value === ref)
+    .filter(([, value]) => toMappingRef(value) === ref)
     .map(([key]) => key)
 }
 
@@ -131,7 +146,8 @@ export function getMappingKeys({
   refs: Refs
   seen?: Set<string>
 }): Array<string> {
-  return Object.entries(mapping ?? {}).flatMap(([key, target]) => {
+  return Object.entries(mapping ?? {}).flatMap(([key, value]) => {
+    const target = toMappingRef(value)
     if (seen.has(target)) return [key]
     seen.add(target)
 
