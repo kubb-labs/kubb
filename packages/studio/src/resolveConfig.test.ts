@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { getErrorChain } from '@internals/utils'
 import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
@@ -193,6 +194,23 @@ describe('resolvePlugins', () => {
     ['the package ships no manifest', '@acme/kubb-plugin-x', 'is not an installed Kubb plugin'],
   ])('throws when %s', async (_label, name, message) => {
     await expect(resolvePlugins({ plugins: [{ name, options: {} }], root: process.cwd() })).rejects.toThrow(message)
+  })
+
+  it('reports the load error of an installed plugin that fails to evaluate, instead of retrying', async () => {
+    vi.doMock('@acme/kubb-plugin-broken', () => {
+      throw Object.assign(new SyntaxError('Unexpected token in plugin-broken'), { code: 'ERR_SYNTAX' })
+    })
+    const { resolvePlugins: resolve } = await import('./resolveConfig.ts')
+
+    const error = await resolve({
+      plugins: [{ name: '@acme/kubb-plugin-broken' }],
+      extensions: new Map([['@acme/kubb-plugin-broken', extension('@acme/kubb-plugin-broken', { kind: 'plugin', name: 'plugin-broken', export: 'pluginBroken' })]]),
+      root: process.cwd(),
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toHaveProperty('message', expect.stringContaining('is installed but failed to load'))
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.pluginFailed })
+    expect(getErrorChain(error).map(({ message }) => message).join('\n')).toContain('Unexpected token in plugin-broken')
   })
 
   it('refuses an installed extension that is not a plugin', async () => {

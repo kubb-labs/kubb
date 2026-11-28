@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Adapter, type Config, Diagnostics, type ExtensionKind, getInputKind, type Parser, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
-import { isPathInside, toError } from '@internals/utils'
+import { getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
 
 /**
@@ -16,6 +16,12 @@ import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.
  * module the payload names.
  */
 
+/** Whether `import()` or `require.resolve` failed because the package or its entry was not found. */
+function isNotFound(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  return code === 'ERR_MODULE_NOT_FOUND' || code === 'ERR_PACKAGE_PATH_NOT_EXPORTED' || code === 'MODULE_NOT_FOUND'
+}
+
 /**
  * Imports a package, falling back to how the user's project would resolve it.
  *
@@ -26,7 +32,9 @@ import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.
 async function importFromProject(packageName: string, root: string): Promise<Record<string, unknown>> {
   try {
     return await import(packageName)
-  } catch {
+  } catch (error) {
+    // A package that resolved but failed to evaluate, such as on a syntax error, is the real cause; a retry would hide it.
+    if (!isNotFound(error)) throw error
     const requireModule = createRequire(pathToFileURL(`${root}/`))
     // `requireModule.resolve` picks the package's `require` condition, so prefer the ESM build sitting
     // next to it. Loading the CJS copy would pull in a second `@kubb/core` instance.
@@ -104,10 +112,13 @@ async function loadFactory({
   try {
     mod = await importFromProject(packageName, root)
   } catch (cause) {
+    const failedCode = { plugin: Diagnostics.code.pluginFailed, adapter: Diagnostics.code.adapterFailed, parser: Diagnostics.code.parserFailed }[kind]
     throw new Diagnostics.Error({
-      code: kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.unknown,
+      code: isNotFound(cause) ? (kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.unknown) : failedCode,
       severity: 'error',
-      message: `${label} "${packageName}" could not be loaded. Make sure it is installed: \`npm install ${packageName}\``,
+      message: isNotFound(cause)
+        ? `${label} "${packageName}" could not be loaded. Make sure it is installed: \`npm install ${packageName}\``
+        : `${label} "${packageName}" is installed but failed to load: ${getErrorMessage(cause)}`,
       cause: toError(cause),
     })
   }
