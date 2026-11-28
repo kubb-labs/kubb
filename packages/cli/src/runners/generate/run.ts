@@ -68,7 +68,7 @@ export type GenerateOptions = {
 
 /**
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
- * with the plugins, files and diagnostics of every config that finished. It fails when any config failed.
+ * with the plugins, files and diagnostics of every config that finished. Its status is `failed` when any config failed.
  */
 export async function generate({ configs, hooks, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
@@ -179,8 +179,8 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
   let tracked = false
   const build = async () => {
     const hrStart = process.hrtime()
-    // Every config builds again, since an edited spec can change what the configs share. Only the first build sends
-    // telemetry, so a long session does not start a process per rebuild.
+    // Every config builds again, since an edited spec can change what the configs share. `--watch` sends one event, for
+    // its first build.
     const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
     tracked = true
     const snapshot = tracker.take()
