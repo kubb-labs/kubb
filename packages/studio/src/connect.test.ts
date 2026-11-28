@@ -389,6 +389,18 @@ describe('heartbeat', () => {
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
   })
 
+  it.each([0, -5])('waits at least 1000 ms between pings when heartbeatInterval is %i', async (heartbeatInterval) => {
+    vi.useFakeTimers()
+    const { socket } = await connectStudio({ heartbeatInterval })
+    socket.ping.mockResolvedValue(undefined)
+
+    await vi.advanceTimersByTimeAsync(999)
+    expect(socket.ping).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(socket.ping).toHaveBeenCalledOnce()
+  })
+
   it('closes a socket Studio never calls connect() on, then reconnects', async () => {
     vi.useFakeTimers()
     const start = Date.now()

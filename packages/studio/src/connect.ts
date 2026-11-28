@@ -75,6 +75,8 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
 // Studio marks an agent offline after its liveness window, so a slower cadence would look dead.
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000
+// A shorter cadence sends pings back to back, each racing its own timeout.
+const MIN_HEARTBEAT_INTERVAL_MS = 1_000
 const PING_TIMEOUT_MS = 10_000
 // How long Studio has to call connect() once the socket is opened.
 const CONNECT_TIMEOUT_MS = 30_000
@@ -210,7 +212,8 @@ export type ConnectAgentOptions = {
    */
   maxRetryDelay?: number
   /**
-   * Milliseconds between keep-alive pings, at most 60000.
+   * Milliseconds between keep-alive pings, from 1000 to 60000. A value outside that range is
+   * clamped to it.
    * @default 30000
    */
   heartbeatInterval?: number
@@ -984,7 +987,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     },
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
-    heartbeatInterval: Math.min(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MAX_HEARTBEAT_INTERVAL_MS),
+    heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
     debug: options.debug ?? false,
   }
   const { studioUrl, hooks, signal, maxRetryDelay } = resolved
