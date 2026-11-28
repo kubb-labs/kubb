@@ -29,10 +29,7 @@ export class Refs {
     this.#document = document
   }
 
-  /**
-   * Walks a local pointer. `found` is true for any target that exists, including `false`, `0` and `''`,
-   * so a ref to a JSON Schema boolean `false` component resolves instead of reading as missing.
-   */
+  // `found` is true for a falsy target too, such as a boolean `false` schema.
   #walkPointer<T>($ref: string): { applicable: boolean; found: boolean; value: T | null } {
     const trimmed = $ref.trim()
     if (trimmed === '' || !trimmed.startsWith('#')) {

@@ -14,6 +14,18 @@ function createInput(isTTY: boolean) {
 }
 
 describe('createKeyListener', () => {
+  it('re-arms through arm and restore taken off the listener, as watch mode calls them after a rebuild', () => {
+    const input = createInput(true)
+    const listener = createKeyListener({ keys: {}, input: input as unknown as KeyInput })
+    const { arm, restore } = listener!
+    input.setRawMode.mockClear()
+
+    expect(() => arm()).not.toThrow()
+    expect(input.setRawMode).toHaveBeenLastCalledWith(true)
+    expect(() => restore()).not.toThrow()
+    expect(input.setRawMode).toHaveBeenLastCalledWith(false)
+  })
+
   it('returns undefined without a TTY', () => {
     expect(createKeyListener({ keys: {}, input: createInput(false) as unknown as KeyInput })).toBeUndefined()
   })

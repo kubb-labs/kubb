@@ -779,6 +779,16 @@ describe('editConfig', () => {
       }
     })
 
+    it('refuses to remove a plugin that also has an invalid disabled block, and leaves its active call', () => {
+      const disabled = editConfig({ source, edits: [{ operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] }).source
+      const both = disabled.replace('plugin-zod 4', 'plugin-zod 9').replace('    pluginTs({', '    pluginZod(),\n    pluginTs({')
+
+      const result = editConfig({ source: both, edits: [{ operation: ConfigEditOperation.REMOVE_EXTENSION, plugin: '@kubb/plugin-zod' }] })
+
+      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: expect.stringContaining('cannot be removed safely') })
+      expect(result.source).toBe(both)
+    })
+
     it('reads no disabled plugin from a marker whose package is no package name', () => {
       const marked = source.replace('    pluginZod({', '    // kubb:disabled ../../etc 1\n    // pluginZod({ inferred: true }),\n    pluginZod({')
       const view = readConfig(marked)

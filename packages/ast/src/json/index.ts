@@ -4,7 +4,6 @@ import { isRecord } from '../utils/isRecord.ts'
 
 const version = 1
 
-// Cheap structural checks, so a truncated or hand-edited file fails here and not deep inside a plugin.
 function isInputNode(value: unknown): value is InputNode {
   return isRecord(value) && value.kind === nodeKinds.input && Array.isArray(value.schemas) && Array.isArray(value.operations)
 }
@@ -47,16 +46,8 @@ export function stringify(input: InputNode): string {
   return `{"version":${version},"input":${root},"targets":[${encoded.join(',')}]}`
 }
 
-/**
- * Reads the text `stringify` wrote back into an `InputNode`. Refs to one schema share one object again.
- * Throws on another format version, on a missing or malformed `input` or `targets`, or on a ref whose
- * target is missing.
- */
-export function parse(text: string): InputNode {
-  // Plain `JSON.parse` and one loop over the tree: a reviver made this about 5 times slower on a large spec.
-  const parsed: unknown = JSON.parse(text)
+function readDocument(parsed: unknown): { input: InputNode; targets: Array<unknown> } {
   const document = isRecord(parsed) ? parsed : {}
-
   if (document.version !== version) {
     throw new Error(`Cannot read this AST JSON: expected format version ${version}, got ${JSON.stringify(document.version)}.`)
   }
@@ -72,6 +63,16 @@ export function parse(text: string): InputNode {
   if (badTarget !== -1) {
     throw new Error(`Cannot read this AST JSON: target ${badTarget} is not an object.`)
   }
+  return { input, targets }
+}
+
+/**
+ * Reads the text `stringify` wrote back into an `InputNode`. Refs to one schema share one object again.
+ * Throws on another format version, a malformed `input` or `targets`, or a ref whose target is missing.
+ */
+export function parse(text: string): InputNode {
+  // Plain `JSON.parse` and one loop over the tree: a reviver made this about 5 times slower on a large spec.
+  const { input, targets } = readDocument(JSON.parse(text))
 
   const stack: Array<unknown> = [input, ...targets]
   while (stack.length) {

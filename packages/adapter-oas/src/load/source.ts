@@ -151,21 +151,7 @@ export function parseYaml(
       // Not JSON, so YAML parses it below.
     }
   }
-  let documents: Array<unknown>
-  try {
-    const events = parseEvents(data, {})
-    documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
-    if (remember && documents.length === 1) rememberEvents({ source: data, events })
-  } catch (error) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidDocument,
-      severity: 'error',
-      message: `Cannot parse ${origin} as JSON or YAML: ${describeYamlError(error)}`,
-      help,
-      location: { kind: 'config' },
-      cause: toError(error),
-    })
-  }
+  const documents = parseYamlDocuments({ data, origin, help, remember })
   if (documents.length > 1) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidDocument,
@@ -180,9 +166,25 @@ export function parseYaml(
   return isYamlValue(document) ? document : null
 }
 
-/**
- * Formats a `js-yaml` error as its reason and a 1-based line and column, without the source snippet.
- */
+function parseYamlDocuments({ data, origin, help, remember }: { data: string; origin: string; help: string; remember: boolean }): Array<unknown> {
+  try {
+    const events = parseEvents(data, {})
+    const documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
+    if (remember && documents.length === 1) rememberEvents({ source: data, events })
+    return documents
+  } catch (error) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidDocument,
+      severity: 'error',
+      message: `Cannot parse ${origin} as JSON or YAML: ${describeYamlError(error)}`,
+      help,
+      location: { kind: 'config' },
+      cause: toError(error),
+    })
+  }
+}
+
+// The reason and a 1-based line and column, without the source snippet.
 function describeYamlError(error: unknown): string {
   if (!(error instanceof YAMLException) || !error.mark) return getErrorMessage(error)
   return `${error.reason} at line ${error.mark.line + 1}, column ${error.mark.column + 1}`

@@ -265,13 +265,17 @@ export type InstallExtensionResult = { installed: boolean; reason?: string; perm
 /** Asks the agent to run `kubb update [ids] --yes`. Empty `ids` updates every installed extension the registry lists. */
 export type UpdateExtensionsInput = { ids?: Array<string>; requestedBy?: string }
 
-/** `updated` is false when the agent refused or `kubb update` failed. `reason` and `permission` as for {@link InstallExtensionResult}. */
+/**
+ * `updated` is false when the agent refused or `kubb update` failed. `reason` and `permission` as for {@link InstallExtensionResult}.
+ */
 export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: AgentPermission }
 
 /** Asks the agent to run `kubb remove <id> --yes`. `requestedBy` as for {@link GenerateInput}. */
 export type RemoveExtensionInput = { id: string; requestedBy?: string }
 
-/** `removed` is false when the agent refused or `kubb remove` failed. `reason` and `permission` as for {@link InstallExtensionResult}. */
+/**
+ * `removed` is false when the agent refused or `kubb remove` failed. `reason` and `permission` as for {@link InstallExtensionResult}.
+ */
 export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: AgentPermission }
 
 /**

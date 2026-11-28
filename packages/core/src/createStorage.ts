@@ -12,14 +12,7 @@ export type Storage = {
    */
   readonly name: string
   /**
-   * Set to `true` when `writeItem` puts each file at its key on disk, so the files under
-   * `output.path` are the ones this build wrote. Kubb then runs `output.format`, `output.lint`,
-   * and `output.postGenerate` and keeps `kubb-lock.json`. `fsStorage` sets it.
-   *
-   * When it is not set, Kubb still treats a storage named `'fs'` as one that writes to disk
-   * until v6. See {@link writesToDisk}.
-   *
-   * @default false
+   * `true` when each file lands at its key on disk, so Kubb runs the output passes and keeps `kubb-lock.json`.
    */
   readonly writesToDisk?: boolean
   /**
@@ -41,15 +34,11 @@ export type Storage = {
    */
   removeItem(key: string): Promise<void>
   /**
-   * Returns the stored keys. Pass `base`, a folder, to list only the keys inside it: each comes back
-   * as a posix path relative to `base`, such as `models/pet.ts`, and a key outside it, such as
-   * one under `${base}2/`, is left out. Without `base`, every key comes back in a form `readItem`
-   * accepts.
+   * Returns the stored keys. With `base`, a folder, returns the keys inside it as posix paths relative to it.
    */
   readKeys(base?: string): Promise<Array<string>>
   /**
-   * Removes stored entries. Pass `base`, a folder, to remove only the keys inside it, with the
-   * same matching as `readKeys`.
+   * Removes stored entries. Pass `base`, a folder, to remove only the keys inside it.
    *
    * Omitting `base` is implementation-defined: in-memory stores wipe every
    * entry, while filesystem-backed stores treat a missing `base` as a no-op so
@@ -59,16 +48,7 @@ export type Storage = {
 }
 
 /**
- * Whether `storage` writes each file to its key on disk, so the files under `output.path` are the
- * ones the build wrote. Reads `storage.writesToDisk`.
- *
- * Deprecated fallback: a storage without `writesToDisk` that is named `'fs'` still counts as
- * writing to disk. Kubb v6 drops the fallback and reads only `writesToDisk`.
- *
- * @example
- * ```ts
- * if (writesToDisk(config.storage)) await runFormatter(config.output.path)
- * ```
+ * Whether `storage` writes to disk. A storage named `'fs'` without `writesToDisk` still counts until v6.
  */
 export function writesToDisk(storage: Storage): boolean {
   return storage.writesToDisk ?? storage.name === 'fs'
@@ -100,7 +80,6 @@ export function writesToDisk(storage: Storage): boolean {
  *     },
  *     async readKeys(base) {
  *       const keys = [...store.keys()]
- *       // Keys inside `base`, relative to it.
  *       return base ? keys.filter((k) => k.startsWith(`${base}/`)).map((k) => k.slice(base.length + 1)) : keys
  *     },
  *     async empty(base) {

@@ -190,9 +190,7 @@ function sortSchemas(schemas: Record<string, SchemaObject>, renames: Map<string,
   return result
 }
 
-/**
- * Hands out collision-free schema names. Names are compared in PascalCase, the form the generated identifiers use.
- */
+// Names are compared in PascalCase, the form the generated identifiers use.
 class SchemaNames {
   readonly #taken: Set<string>
 
@@ -200,10 +198,8 @@ class SchemaNames {
     this.#taken = new Set(reserved)
   }
 
-  /**
-   * Reserves and returns the first free name: `base`, then `base2`, `base3`, … A `from` number skips the plain `base`.
-   */
-  claim(base: string, from?: number): string {
+  // The first free name of `base`, `base2`, `base3`, … A `from` number skips the plain `base`.
+  claim({ base, from }: { base: string; from?: number }): string {
     let n = from ?? 1
     let name = from ? `${base}${n}` : base
     while (this.#taken.has(pascalCase(name))) {
@@ -215,9 +211,6 @@ class SchemaNames {
   }
 }
 
-/**
- * Creates a {@link SchemaNames} with `reserved` already taken, such as every original component name in PascalCase.
- */
 function createSchemaNames(reserved: Iterable<string>): SchemaNames {
   return new SchemaNames(reserved)
 }
@@ -320,12 +313,13 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
     const hasMultipleSources = !isSingle && new Set(items.map((item) => item.source)).size > 1
 
     items.forEach((item, index) => {
-      // Unique names keep theirs. A collision across sources gets a semantic suffix, within one source a numeric one.
-      // A suffixed name that is already taken counts up until it is free.
-      let uniqueName = item.originalName
-      if (!isSingle && (hasMultipleSources || index)) {
-        uniqueName = hasMultipleSources ? names.claim(item.originalName + semanticSuffixes[item.source]) : names.claim(item.originalName, index + 1)
-      }
+      // A collision across sources gets a semantic suffix, within one source a numeric one, counting up while taken.
+      const uniqueName = (() => {
+        if (isSingle || (!hasMultipleSources && !index)) return item.originalName
+        return hasMultipleSources
+          ? names.claim({ base: item.originalName + semanticSuffixes[item.source] })
+          : names.claim({ base: item.originalName, from: index + 1 })
+      })()
       schemas[uniqueName] = item.schema
       pointers.set(uniqueName, item.pointer ?? item.ref)
       if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)

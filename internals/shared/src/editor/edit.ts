@@ -3,7 +3,7 @@ import { type CallExpression, type Expression, type ObjectExpression, type Progr
 import { findEscapingOutputPath, isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isSafeKey, toExportName } from './rules.ts'
 import { appendItem, getPosition, IDENTIFIER_PATTERN, printKey, printValue, quotes, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, extensionKinds, type InstalledExtensions, type OptionValue } from './types.ts'
-import type { ParsedConfig } from './find.ts'
+import type { DisabledBlock, ParsedConfig } from './find.ts'
 import {
   detectQuote,
   findCalls,
@@ -338,7 +338,7 @@ function splitPlugins(source: string, config: ObjectExpression): string | undefi
   return replaceText(source, start, end, `[\n${lines.join('\n')}\n${indent}]`)
 }
 
-/** A refusal of {@link disablePlugin}. `shared-line` means splitting the plugins array onto separate lines can fix it. */
+// `shared-line` means splitting the plugins array onto separate lines can fix the refusal.
 type DisableResult = { source: string } | { reason: string; code?: 'shared-line' }
 
 function disablePlugin(source: string, program: Program, config: ObjectExpression, plugin: string): DisableResult {
@@ -428,13 +428,43 @@ function removeUnusedImports(source: string, packageName: string): string {
   }, source)
 }
 
+function removeDisabled({ source, block, plugin }: { source: string; block: DisabledBlock; plugin: string }): EditResult {
+  if (block.invalid) return { reason: `${plugin} cannot be removed safely: ${block.invalid}` }
+  const lines = source.split('\n')
+  lines.splice(block.line - 1, block.end - block.line + 1)
+  return { source: lines.join('\n') }
+}
+
+function removeNext({
+  source,
+  parsed,
+  config,
+  edit,
+}: {
+  source: string
+  parsed: ParsedConfig
+  config: ObjectExpression
+  edit: RemoveExtensionEdit
+}): EditResult | undefined {
+  const kind = edit.kind ?? extensionKinds.plugin
+  const array = getValue(config, `${kind}s`)
+  const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
+
+  if (calls[0] && array?.type === nodeTypes.arrayExpression) {
+    const elements = array.elements.filter((element) => element !== null)
+    if (kind === extensionKinds.parser && elements.length === calls.length) return { reason: `${edit.plugin} is the last parser in the parsers array` }
+    return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
+  }
+  const block = kind === extensionKinds.plugin ? findDisabled(source, parsed, config).find((entry) => entry.packageName === edit.plugin) : undefined
+  return block && removeDisabled({ source, block, plugin: edit.plugin })
+}
+
 /**
  * Removes every call of a plugin or parser package, and the block `disable-plugin` commented out,
  * then its unused imports. Removing what the config does not hold is a no-op. Refuses to empty
  * `parsers`, since a config with no parser cannot print files.
  */
 function removeExtension(source: string, edit: RemoveExtensionEdit): EditResult {
-  const kind = edit.kind ?? extensionKinds.plugin
   let current = source
 
   // One call at a time, re-parsing in between, since each removal moves the ones after it.
@@ -444,24 +474,10 @@ function removeExtension(source: string, edit: RemoveExtensionEdit): EditResult 
     const config = findConfigEntry(parsed.configs, edit.config)
     if (!config) return { reason: `no config entry found for ${JSON.stringify(edit.config)}` }
 
-    const array = getValue(config, `${kind}s`)
-    const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
-    const block = findDisabled(current, parsed, config).find((entry) => entry.packageName === edit.plugin)
-
-    if (calls[0] && array?.type === nodeTypes.arrayExpression) {
-      const elements = array.elements.filter((element) => element !== null)
-      if (kind === extensionKinds.parser && elements.length === calls.length) return { reason: `${edit.plugin} is the last parser in the parsers array` }
-      current = removeItem(current, array, elements.indexOf(calls[0].call))
-      continue
-    }
-    if (block && kind === extensionKinds.plugin) {
-      if (block.invalid) return { reason: `${edit.plugin} cannot be removed safely: ${block.invalid}` }
-      const lines = current.split('\n')
-      lines.splice(block.line - 1, block.end - block.line + 1)
-      current = lines.join('\n')
-      continue
-    }
-    return { source: current === source ? source : removeUnusedImports(current, edit.plugin) }
+    const removed = removeNext({ source: current, parsed, config, edit })
+    if (!removed) return { source: current === source ? source : removeUnusedImports(current, edit.plugin) }
+    if ('reason' in removed) return removed
+    current = removed.source
   }
 }
 

@@ -168,7 +168,7 @@ Writes a `kubb.config.ts` in the working directory without prompts. It does not 
 
 Parameters:
 
-- `inputPath` (string, optional): Path to the OpenAPI spec (default: `./openapi.yaml`)
+- `inputPath` (string, optional): Path inside the working directory, or http(s) URL, of the OpenAPI spec (default: `./openapi.yaml`)
 - `outputPath` (string, optional): Output directory inside the working directory (default: `./src/gen`)
 
 #### `kubb_diff`, `kubb_add`, `kubb_update`, `kubb_remove`, and `kubb_list`

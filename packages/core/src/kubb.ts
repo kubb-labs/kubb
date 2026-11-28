@@ -30,12 +30,7 @@ function resolveConfig(userConfig: UserConfig): Config {
   }
 }
 
-/**
- * The problem with the config fields a JavaScript config can get wrong without a type error and that
- * would otherwise fail late or not at all, or `undefined` when there is none: a missing `output.path`
- * throws a raw `TypeError` from `path.resolve`, and an unknown `output.format` or `output.lint` tool
- * is skipped without a word.
- */
+// The problem with config fields a JavaScript config can get wrong without a type error, or `undefined`.
 function configProblem(config: Config): string | undefined {
   if (typeof config.output.path !== 'string' || config.output.path === '') return '`output.path` is required: set it to the folder to generate into.'
   const tools = [
@@ -50,7 +45,6 @@ function configProblem(config: Config): string | undefined {
   return undefined
 }
 
-/** The `KUBB_INVALID_CONFIG` error for a {@link configProblem} message. */
 function invalidConfigError(message: string): DiagnosticError {
   return new Diagnostics.Error({
     code: Diagnostics.code.invalidConfig,
@@ -153,8 +147,8 @@ export type KubbOptions = {
    */
   fileRefs?: Array<string>
   /**
-   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as one from
-   * `createPublicFetch` for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
+   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as a public-only one
+   * for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
    */
   fetch?: typeof fetch
 }
@@ -278,7 +272,6 @@ export class Kubb {
    */
   static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
     const config = resolveConfig(userConfig)
-    // An invalid config is never up to date, so the build runs and reports `KUBB_INVALID_CONFIG`.
     if (configProblem(config)) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
@@ -437,14 +430,8 @@ export class Kubb {
       return { success: false, files, diagnostics, input }
     }
 
-    const processOutput = options.processOutput ?? runOutputPasses
     const inputs = await this.#hashInputs({ configText, since: this.#inputReadAt ?? startedAt, sources })
-    const passesConfig = this.#passesConfig({ inputs, force: options.force })
-    // Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh files to run over.
-    // A memory storage would leave them formatting whatever an earlier run left there.
-    const outputDiagnostics = writesToDisk(config.storage)
-      ? await processOutput({ config: passesConfig, outputPath: resolve(config.root, config.output.path), hooks, signal })
-      : await reportSkippedPasses({ config, hooks })
+    const outputDiagnostics = await this.#processOutput({ config: this.#passesConfig({ inputs, force: options.force }), processOutput: options.processOutput })
 
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
     const failed = Diagnostics.hasError(outputDiagnostics)
@@ -492,6 +479,19 @@ export class Kubb {
       if (this.#signal?.aborted) throw caughtError
       return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
     }
+  }
+
+  // A memory storage leaves `output.path` as an earlier run left it, so the passes would format stale files.
+  async #processOutput({
+    config,
+    processOutput = runOutputPasses,
+  }: {
+    config: Config
+    processOutput?: GenerateOptions['processOutput']
+  }): Promise<Array<Diagnostic>> {
+    const { hooks } = this
+    if (!writesToDisk(this.config.storage)) return reportSkippedPasses({ config: this.config, hooks })
+    return processOutput({ config, outputPath: resolve(this.config.root, this.config.output.path), hooks, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
