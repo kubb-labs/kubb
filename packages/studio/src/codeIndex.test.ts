@@ -89,18 +89,20 @@ const petFiles = () => [
 ]
 
 describe('CodeIndexer', async () => {
-  it('links each declaration to its file and line, and each schema to the operations that use it', async () => {
+  it('links each declaration to its file and line, and lists the schemas each key references directly', async () => {
     const codeIndex = await index(petFiles())
 
-    expect(codeIndex.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
+    expect(codeIndex.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
     expect(codeIndex.operations).toEqual([
       { pointer: '#/paths/~1pet~1{petId}/get', operationId: 'getPetById', method: 'GET', path: '/pet/{petId}' },
       { pointer: '#/paths/~1user~1logout/get', operationId: 'logout', method: 'GET', path: '/user/logout' },
     ])
-    // Every schema is listed, and `Tag` is used through `Pet`.
-    expect(codeIndex.usedBy).toEqual({
-      '#/components/schemas/Pet': ['#/paths/~1pet~1{petId}/get'],
-      '#/components/schemas/Tag': ['#/paths/~1pet~1{petId}/get'],
+    // Only direct references: the operation names `Pet`, and `Pet` names `Tag`.
+    expect(codeIndex.refs).toEqual({
+      '#/paths/~1pet~1{petId}/get': ['#/components/schemas/Pet'],
+      '#/paths/~1user~1logout/get': [],
+      '#/components/schemas/Pet': ['#/components/schemas/Tag'],
+      '#/components/schemas/Tag': [],
     })
   })
 
@@ -142,39 +144,19 @@ describe('CodeIndexer', async () => {
     })
 
     expect((await index([{ file: json, source: '{ "Pet": {} }' }])).declarations).toEqual([
-      { name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/pet.json' },
+      { name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/pet.json' },
     ])
   })
 
   it('places no declaration when the parser of the file has no find', async () => {
     const { declarations } = await index(petFiles(), { withParsers: [{ extNames: ['.ts'] } as unknown as Parser] })
 
-    expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
+    expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })
 
   it('leaves out positions when the written files were rewritten after printing', async () => {
     expect((await index(petFiles(), { placeDeclarations: false })).declarations).toEqual([
-      { name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' },
-    ])
-  })
-
-  it('tells operations from schemas by the input AST, whatever the pointers look like', async () => {
-    const file = createFile({
-      baseName: 'Pet.ts',
-      path: 'src/gen/Pet.ts',
-      sources: [
-        { ...createSource({ name: 'GetPetByIdPathParams', nodes: [createText('')] }), pointer: '#/paths/~1pet~1{petId}/get/parameters/0' },
-        { ...createSource({ name: 'Legacy', nodes: [createText('')] }), pointer: '#/definitions/Legacy' },
-      ],
-      imports: [],
-      exports: [],
-    })
-
-    const kinds = (await index([{ file, source: '' }])).declarations.map((item) => [item.name, item.kind])
-
-    expect(kinds).toEqual([
-      ['GetPetByIdPathParams', 'operation'],
-      ['Legacy', 'schema'],
+      { name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' },
     ])
   })
 })

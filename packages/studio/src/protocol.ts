@@ -218,18 +218,19 @@ export type GenerateResult = {
  * `files`. `line` and `column` are 1-based (UTF-16), unset when the parser cannot place the name or a formatter, linter
  * or `output.postGenerate` ran.
  */
-export type CodeDeclaration = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
+export type CodeDeclaration = { name: string; pointer: string; path: string; line?: number; column?: number }
 
 export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string }
 
 /**
- * Links the input to the generated code, without file contents. `usedBy` maps every schema pointer to the operations
- * that use it, directly or through other schemas. `inputPositions` places each pointer in a local spec file, unset otherwise.
+ * Links the input to the generated code, without file contents. `refs` maps each operation pointer and each named
+ * schema pointer to the schema pointers it references directly. Studio derives the kinds and the usage from it.
+ * `inputPositions` places each pointer in a local spec file, unset otherwise.
  */
 export type CodeIndex = {
   declarations: Array<CodeDeclaration>
   operations: Array<InputOperation>
-  usedBy: Record<string, Array<string>>
+  refs: Record<string, Array<string>>
   inputPositions?: InputPositions
 }
 
