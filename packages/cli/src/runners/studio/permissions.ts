@@ -66,8 +66,8 @@ export function formatPermissionRows(granted: Partial<Record<AgentPermission, bo
 
 /**
  * Resolves Studio permissions for the current project.
- * Flags win, saved answers are reused, and the rest are asked in one list whose answers are stored
- * in `~/.kubb/credentials.json`.
+ * Flags win, saved answers are reused, and the rest are asked in one list. The answers are stored in
+ * the project's credential file, `KUBB_HOME/projects/<sha256 of the project folder>/credentials.json`.
  */
 export async function resolvePermissions(
   options: StudioOptions,
