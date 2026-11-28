@@ -5,7 +5,7 @@ import process from 'node:process'
 import { inParallel, isPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
 import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
-import { buildCodeIndex, createCodeIndexCollector } from './codeIndex.ts'
+import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
 const READ_CONCURRENCY = 50
@@ -113,18 +113,15 @@ export async function generate({
   const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
-  const collector = codeIndex
-    ? createCodeIndexCollector({ placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
-    : undefined
   const buildHooks = hooks ?? new Hookable<KubbHooks>()
-  const unhooks = collector
-    ? [buildHooks.hook('kubb:build:start', collector.onBuildStart), buildHooks.hook('kubb:file:processed', collector.onFileProcessed)]
-    : []
+  const indexer = codeIndex
+    ? createCodeIndexer({ hooks: buildHooks, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
+    : undefined
   // With `only`, exactly one result is yielded.
   const result = (
-    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(() => {
-      for (const unhook of unhooks) unhook()
-    })
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(() =>
+      indexer?.close(),
+    )
   )[0]!
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)
@@ -136,9 +133,8 @@ export async function generate({
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
-    ...(collector && {
-      codeIndex: buildCodeIndex({
-        declarations: collector.declarations,
+    ...(indexer && {
+      codeIndex: indexer.build({
         input: result.input,
         inputFile: await readInputSource({ input: config.input, root }).then((file) => file && { ...file, adapter: result.kubb.config.adapter }),
       }),

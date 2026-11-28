@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
-import type { Adapter, KubbBuildStartContext, Parser } from '@kubb/core'
+import { type Adapter, Hookable, type KubbHooks, type Parser } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { buildCodeIndex, createCodeIndexCollector } from './codeIndex.ts'
+import { type CodeIndexer, createCodeIndexer } from './codeIndex.ts'
 
 const { createContent, createFile, createInput, createOperation, createResponse, createSchema, createSource, createText } = ast.factory
 
@@ -56,12 +56,21 @@ const petFile = (path = 'src/gen/Pet.ts') =>
     exports: [],
   })
 
-/** Runs a collector the way a build does: the build starts, then Kubb writes each file. */
-function collect(files: Array<{ file: ReturnType<typeof createFile>; source: string }>, { placeDeclarations = true, withParsers = parsers } = {}) {
-  const collector = createCodeIndexCollector({ placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
-  collector.onBuildStart({ config: { root: '/project', parsers: withParsers } } as unknown as KubbBuildStartContext)
-  for (const { file, source } of files) collector.onFileProcessed({ file, source })
-  return collector.declarations
+/** Runs an indexer the way a build does: the build starts, then Kubb writes each file. */
+async function index(
+  files: Array<{ file: ReturnType<typeof createFile>; source: string }>,
+  {
+    placeDeclarations = true,
+    withParsers = parsers,
+    inputFile,
+  }: { placeDeclarations?: boolean; withParsers?: Array<Parser>; inputFile?: Parameters<CodeIndexer['build']>[0]['inputFile'] } = {},
+) {
+  const hooks = new Hookable<KubbHooks>()
+  const indexer = createCodeIndexer({ hooks, placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
+  await hooks.callHook('kubb:build:start', { config: { root: '/project', parsers: withParsers } } as unknown as KubbHooks['kubb:build:start'][0])
+  for (const { file, source } of files) await hooks.callHook('kubb:file:processed', { file, source } as KubbHooks['kubb:file:processed'][0])
+  indexer.close()
+  return indexer.build({ input, inputFile })
 }
 
 const petFiles = () => [
@@ -79,23 +88,23 @@ const petFiles = () => [
   },
 ]
 
-describe('buildCodeIndex', () => {
-  it('links each declaration to its file and line, and each schema to the operations that use it', () => {
-    const index = buildCodeIndex({ declarations: collect(petFiles()), input })
+describe('CodeIndexer', async () => {
+  it('links each declaration to its file and line, and each schema to the operations that use it', async () => {
+    const codeIndex = await index(petFiles())
 
-    expect(index.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
-    expect(index.operations).toEqual([
+    expect(codeIndex.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
+    expect(codeIndex.operations).toEqual([
       { pointer: '#/paths/~1pet~1{petId}/get', operationId: 'getPetById', method: 'GET', path: '/pet/{petId}' },
       { pointer: '#/paths/~1user~1logout/get', operationId: 'logout', method: 'GET', path: '/user/logout' },
     ])
     // Every schema is listed, and `Tag` is used through `Pet`.
-    expect(index.usedBy).toEqual({
+    expect(codeIndex.usedBy).toEqual({
       '#/components/schemas/Pet': ['#/paths/~1pet~1{petId}/get'],
       '#/components/schemas/Tag': ['#/paths/~1pet~1{petId}/get'],
     })
   })
 
-  it('places each pointer in the input with the adapter', () => {
+  it('places each pointer in the input with the adapter', async () => {
     const text = ['components:', '  schemas:', '    Pet:', '      type: object'].join('\n')
     const adapter = {
       locate: (source: string, location: { pointer: string }) => {
@@ -105,25 +114,25 @@ describe('buildCodeIndex', () => {
       },
     } as unknown as Adapter
 
-    const index = buildCodeIndex({ declarations: collect(petFiles()), input, inputFile: { adapter, text, path: 'petStore.yaml' } })
+    const codeIndex = await index(petFiles(), { inputFile: { adapter, text, path: 'petStore.yaml' } })
 
-    expect(index.inputPositions).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
+    expect(codeIndex.inputPositions).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
   })
 
-  it('has no input positions when the adapter cannot place pointers', () => {
-    const index = buildCodeIndex({ declarations: collect(petFiles()), input, inputFile: { adapter: undefined, text: '', path: 'petStore.yaml' } })
+  it('has no input positions when the adapter cannot place pointers', async () => {
+    const codeIndex = await index(petFiles(), { inputFile: { adapter: undefined, text: '', path: 'petStore.yaml' } })
 
-    expect(index.inputPositions).toBeUndefined()
+    expect(codeIndex.inputPositions).toBeUndefined()
   })
 
-  it('counts positions in the written text when the printed text starts with whitespace', () => {
-    const [declaration] = collect([{ file: petFile(), source: '\n\nexport type Pet = number' }])
+  it('counts positions in the written text when the printed text starts with whitespace', async () => {
+    const [declaration] = (await index([{ file: petFile(), source: '\n\nexport type Pet = number' }])).declarations
 
     // The storage writes `export type Pet = number`, so `Pet` is on line 1.
     expect(declaration).toMatchObject({ line: 1, column: 13 })
   })
 
-  it('keeps a declaration without a position when no parser claims the file', () => {
+  it('keeps a declaration without a position when no parser claims the file', async () => {
     const json = createFile({
       baseName: 'pet.json',
       path: 'src/gen/pet.json',
@@ -132,20 +141,24 @@ describe('buildCodeIndex', () => {
       exports: [],
     })
 
-    expect(collect([{ file: json, source: '{ "Pet": {} }' }])).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/pet.json' }])
+    expect((await index([{ file: json, source: '{ "Pet": {} }' }])).declarations).toEqual([
+      { name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/pet.json' },
+    ])
   })
 
-  it('places no declaration when the parser of the file has no find', () => {
-    const declarations = collect(petFiles(), { withParsers: [{ extNames: ['.ts'] } as unknown as Parser] })
+  it('places no declaration when the parser of the file has no find', async () => {
+    const { declarations } = await index(petFiles(), { withParsers: [{ extNames: ['.ts'] } as unknown as Parser] })
 
-    expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
+    expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
   })
 
-  it('leaves out positions when the written files were rewritten after printing', () => {
-    expect(collect(petFiles(), { placeDeclarations: false })).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
+  it('leaves out positions when the written files were rewritten after printing', async () => {
+    expect((await index(petFiles(), { placeDeclarations: false })).declarations).toEqual([
+      { name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' },
+    ])
   })
 
-  it('tells operations from schemas by the input AST, whatever the pointers look like', () => {
+  it('tells operations from schemas by the input AST, whatever the pointers look like', async () => {
     const file = createFile({
       baseName: 'Pet.ts',
       path: 'src/gen/Pet.ts',
@@ -157,7 +170,7 @@ describe('buildCodeIndex', () => {
       exports: [],
     })
 
-    const kinds = buildCodeIndex({ declarations: collect([{ file, source: '' }]), input }).declarations.map((item) => [item.name, item.kind])
+    const kinds = (await index([{ file, source: '' }])).declarations.map((item) => [item.name, item.kind])
 
     expect(kinds).toEqual([
       ['GetPetByIdPathParams', 'operation'],
