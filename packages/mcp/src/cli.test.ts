@@ -52,6 +52,20 @@ describe('runCli', () => {
   })
 })
 
+describe('runCli spawn failure', () => {
+  it('rejects and leaves no timer armed when the child cannot start', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(join(root, 'missing-folder'))
+
+    try {
+      await expect(runCli({ bin, args: [] })).rejects.toThrow()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('runKubb', () => {
   it('returns an error for a non-zero exit', async () => {
     vi.stubEnv('FAKE_KUBB_EXIT', '1')
