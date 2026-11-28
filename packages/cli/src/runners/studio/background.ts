@@ -181,12 +181,17 @@ class WorkerServer {
   #save(): Promise<void> {
     const record = this.#record
     const value = JSON.stringify(record)
-    this.#saving = this.#saving.then(async () => {
-      const temporary = `${statePath()}.${record.id}`
-      await writeFile(temporary, value, { mode: 0o600 })
-      await rename(temporary, statePath())
-    })
-    return this.#saving
+    // Recover from an earlier failed write so one error does not freeze the record on disk.
+    // The caller still gets its own write's result.
+    const write = this.#saving
+      .catch(() => {})
+      .then(async () => {
+        const temporary = `${statePath()}.${record.id}`
+        await writeFile(temporary, value, { mode: 0o600 })
+        await rename(temporary, statePath())
+      })
+    this.#saving = write
+    return write
   }
 
   #accept(socket: Socket): void {

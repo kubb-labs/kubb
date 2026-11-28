@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { connect as connectSocket, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -77,4 +77,18 @@ it('reclaims stale state without signaling its PID and retains login-required st
   await next.close()
   expect(await getWorkerStatus()).toEqual({ running: false, state: 'authentication required' })
   await expect(stopWorker()).resolves.toBeUndefined()
+})
+
+it('keeps saving worker state after one write fails', async () => {
+  const owner = await startWorkerServer({ shutdown: new AbortController() })
+  if ('existing' in owner) throw new Error('Unexpected owner')
+  owners.push(owner)
+  const file = path.join(getProjectKubbHome(), 'worker.json')
+  // A non-empty folder at the record path makes the rename fail once.
+  await rm(file, { force: true })
+  await mkdir(path.join(file, 'blocker'), { recursive: true })
+  await expect(owner.state('connected')).rejects.toThrow()
+  await rm(file, { recursive: true, force: true })
+  await owner.state('reconnecting')
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ state: 'reconnecting' })
 })
