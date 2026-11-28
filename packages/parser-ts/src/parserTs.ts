@@ -1,9 +1,9 @@
 import { ast } from '@kubb/ast'
-import { defineExtension } from '@kubb/core'
+import { defineExtension, type RenderedFile, type SourceSpan } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
-import { print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations, type TsNode } from './utils.ts'
+import { findDeclaredName, print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations, type TsNode } from './utils.ts'
 
 const DEFAULT_EXTENSION: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''> = { '.ts': '' }
 
@@ -28,6 +28,70 @@ export type ParserTsOptions = {
    * ```
    */
   extension?: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
+}
+
+/**
+ * Prints `file` as TypeScript and records where each of its sources lands in the text.
+ */
+function render(file: ast.FileNode, extension: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>): RenderedFile {
+  const extname = extension[file.extname] || undefined
+
+  // Each printed source with its offset inside the joined source block. Same steps as joining with
+  // `filter(Boolean)`, `trimEnd()` and `'\n\n'`, so the text matches what `parse` always printed.
+  const relative: Array<{ start: number; end: number } | null> = []
+  let source = ''
+  let first = true
+  for (const item of file.sources) {
+    const raw = printSource(item)
+    if (!raw) {
+      relative.push(null)
+      continue
+    }
+    if (!first) source += '\n\n'
+    first = false
+    const text = raw.trimEnd()
+    relative.push({ start: source.length, end: source.length + text.length })
+    source += text
+  }
+
+  const importLines = file.imports.map((item) =>
+    printImport({
+      names: ast.file.getNames(item),
+      path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
+    }),
+  )
+
+  const exportLines = file.exports.map((item) =>
+    printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
+  )
+
+  const importExportBlock = [...importLines, ...exportLines].join('\n')
+
+  const segments = [file.banner, importExportBlock, source, file.footer]
+  const parts: Array<string> = []
+  // Where the source block starts in the text, or -1 when it printed nothing.
+  let offset = -1
+  let length = 0
+  for (const [position, segment] of segments.entries()) {
+    if (!segment) continue
+    if (parts.length) length += 2
+    if (position === 2) offset = length
+    const trimmed = segment.trimEnd()
+    parts.push(trimmed)
+    length += trimmed.length
+  }
+  const text = parts.join('\n\n')
+
+  const spans = relative.map((span, index): SourceSpan | null => {
+    if (!span || offset < 0) return null
+    const start = offset + span.start
+    const end = Math.min(offset + span.end, text.length)
+    const name = file.sources[index]?.name
+    const at = name ? findDeclaredName(text.slice(start, end), name) : undefined
+    return at === undefined ? { start, end } : { start, end, name: start + at }
+  })
+
+  return { text, spans }
 }
 
 /**
@@ -62,30 +126,10 @@ export const parserTs = defineExtension<ParserTsOptions, object, string | TsNode
       print,
       inline: createInline({ lang: 'ts', extNames: ['.ts', '.js'] }),
       parse(file) {
-        const extname = extension[file.extname] || undefined
-
-        const source = file.sources
-          .map((item) => printSource(item))
-          .filter(Boolean)
-          .map((text) => text.trimEnd())
-          .join('\n\n')
-
-        const importLines = file.imports.map((item) =>
-          printImport({
-            names: ast.file.getNames(item),
-            path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
-          }),
-        )
-
-        const exportLines = file.exports.map((item) =>
-          printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
-        )
-
-        const importExportBlock = [...importLines, ...exportLines].join('\n')
-
-        const parts = [file.banner, importExportBlock, source, file.footer].filter((segment): segment is string => Boolean(segment)).map((s) => s.trimEnd())
-
-        return parts.join('\n\n')
+        return render(file, extension).text
+      },
+      render(file) {
+        return render(file, extension)
       },
       copy(file, source) {
         const { header, imports, exports, body } = splitModuleDeclarations(source, file.path)

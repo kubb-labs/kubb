@@ -3,8 +3,9 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { inParallel, isPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
-import { type Config, type Diagnostic, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
-import { type FilePage, type ReadFilesResult } from './protocol.ts'
+import { type Config, type Diagnostic, Diagnostics, fsStorage, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { type FilePage, type ReadFilesResult, type SourceIndex } from './protocol.ts'
+import { buildSourceIndex, createSourceIndexCollector } from './sourceIndex.ts'
 
 const READ_CONCURRENCY = 50
 const MB = 1024 * 1024
@@ -103,21 +104,29 @@ export async function generate({
   signal?: AbortSignal
   allowExec: boolean
   fileRefs?: Array<string>
-}): Promise<SourceFiles & { input: InputNode | null }> {
+}): Promise<SourceFiles & { input: InputNode | null; index: SourceIndex }> {
   const config = configs[only]!
   const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
+  const collector = createSourceIndexCollector()
+  const buildHooks = hooks ?? new Hookable<KubbHooks>()
+  const unhook = buildHooks.hook('kubb:file:processed', collector.onFileProcessed)
   // With `only`, exactly one result is yielded.
-  const result = (await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks, signal, fileRefs, only })))[0]!
+  const result = (
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(unhook)
+  )[0]!
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)
 
   // The instance's config carries the defaults, such as the fs storage a config loaded by the CLI leaves unset.
   const { storage, root } = result.kubb.config
+  // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
+  const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
   return {
     storage,
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
+    index: buildSourceIndex({ root, files: collector.files, input: result.input, positions: !rewritten }),
   }
 }
 

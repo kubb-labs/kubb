@@ -209,6 +209,60 @@ export type GenerateResult = {
    * Content fingerprint per file in `files`, to tell changed files apart without reading them.
    */
   hashes: Record<string, string>
+  /**
+   * Where each schema and operation of the spec was generated. Sent only with `allowReadAst`.
+   */
+  index?: SourceIndex
+}
+
+/**
+ * One generated declaration, linked to the spec key it came from.
+ */
+export type SourceIndexEntry = {
+  /**
+   * Declared name, such as `Pet` or `petStatusEnum`.
+   */
+  name: string
+  /**
+   * JSON pointer of the spec key, such as `#/components/schemas/Pet` or `#/paths/~1pet/post`.
+   */
+  pointer: string
+  kind: 'schema' | 'operation' | 'other'
+  /**
+   * File path, relative to the project root, as in `files`.
+   */
+  path: string
+  /**
+   * 1-based line of the declared name, or of the declaration when the name was not found. Unset when the formatter,
+   * the linter, or `output.postGenerate` ran, since they move the code after Kubb printed it.
+   */
+  line?: number
+  /**
+   * 1-based column, in UTF-16 code units, on `line`.
+   */
+  column?: number
+}
+
+/**
+ * An operation of the spec, for showing it by its method and path.
+ */
+export type SourceIndexOperation = {
+  pointer: string
+  operationId?: string
+  method?: string
+  path?: string
+}
+
+/**
+ * Links the spec to the generated code. Holds names, pointers, paths and positions, but no file contents.
+ */
+export type SourceIndex = {
+  entries: Array<SourceIndexEntry>
+  operations: Array<SourceIndexOperation>
+  /**
+   * Schema pointer to the pointers of the operations that use the schema, directly or through other schemas.
+   */
+  usedBy: Record<string, Array<string>>
 }
 
 /**

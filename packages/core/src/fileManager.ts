@@ -5,7 +5,7 @@ import { inParallel, isPathInside, matchesStored, toError } from '@internals/uti
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import type { RendererFactory } from './createRenderer.ts'
 import type { Storage } from './createStorage.ts'
-import type { Parser } from './defineParser.ts'
+import type { Parser, RenderedFile } from './defineParser.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
@@ -50,7 +50,7 @@ function joinSources(file: FileNode): string {
 }
 
 /** Runs a parser call and turns a crash into a `KUBB_PARSER_FAILED` diagnostic that names the parser. */
-function runParser(parser: Parser, print: () => string): string {
+function runParser<T>(parser: Parser, print: () => T): T {
   try {
     return print()
   } catch (error) {
@@ -328,6 +328,20 @@ export class FileManager {
   }
 
   /**
+   * Like `parse`, and also returns where each source sits in the text when the file's parser has `render`.
+   */
+  async #render(file: FileNode, { parsers }: ParseOptions = {}): Promise<Partial<RenderedFile> & { text: string }> {
+    const parser = parsers?.get(file.extname)
+
+    if (!file.copy && parser?.render) {
+      const render = parser.render.bind(parser)
+      return runParser(parser, () => render(file))
+    }
+
+    return { text: await this.parse(file, { parsers }) }
+  }
+
+  /**
    * Parses and writes every file through a bounded pool of workers. A small spec runs all its files
    * at once; a spec with thousands of files keeps at most {@link FILE_CONCURRENCY} parsed sources in
    * memory rather than holding every source, while still overlapping each file's write with the
@@ -355,7 +369,7 @@ export class FileManager {
       limit: FILE_CONCURRENCY,
       run: async (file, index) => {
         signal?.throwIfAborted()
-        const source = await this.parse(file, { parsers })
+        const { text: source, spans } = await this.#render(file, { parsers })
         if (source) {
           if (shared && isPathInside(file.path, shared.path)) {
             // A digest, so a run does not hold every shared file's source until its last config has built.
@@ -367,7 +381,7 @@ export class FileManager {
           if (roots.length > 0 && !roots.some((root) => isPathInside(file.path, root))) outside.push(file.path)
           const { written, stored } = await writeChanged({ storage, lockfile, file, source, signal, cleaned })
           if (!written) unchanged.push(file.path)
-          await hooks?.callHook('kubb:file:processed', { file, source, stored })
+          await hooks?.callHook('kubb:file:processed', { file, source, spans, stored })
         }
         await progress?.(index)
       },

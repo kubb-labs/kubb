@@ -160,6 +160,60 @@ describe('parserTs', () => {
     expect(await parserTs(options).parse(file)).toBe(expected)
   })
 
+  describe('render', () => {
+    it('prints the same text as parse and places each source by its declared name', async () => {
+      const file = ast.factory.createFile({
+        baseName: 'pet.ts',
+        path: '/pet.ts',
+        banner: '/** Generated */',
+        sources: [
+          ast.factory.createSource({
+            name: 'petStatusEnum',
+            nodes: [ast.factory.createConst({ name: 'petStatusEnum', export: true, nodes: [ast.factory.createText("{ sold: 'sold' } as const")] })],
+          }),
+          ast.factory.createSource({ name: 'Empty', nodes: [] }),
+          ast.factory.createSource({
+            name: 'Pet',
+            nodes: [
+              ast.factory.createType({
+                name: 'Pet',
+                export: true,
+                JSDoc: { comments: ['@example type Pet = {}'] },
+                nodes: [ast.factory.createText('{ id: number }')],
+              }),
+            ],
+          }),
+        ],
+        imports: [ast.factory.createImport({ name: ['Tag'], path: './Tag.ts', isTypeOnly: true })],
+        exports: [],
+      })
+
+      const parser = parserTs()
+      const { text, spans } = parser.render!(file)
+
+      expect(text).toBe(await parser.parse(file))
+      expect(spans).toHaveLength(3)
+      expect(spans[1]).toBeNull()
+      expect(text.slice(spans[0]!.name, spans[0]!.name! + 'petStatusEnum'.length)).toBe('petStatusEnum')
+      expect(text.slice(spans[0]!.start, spans[0]!.end)).toBe("export const petStatusEnum = { sold: 'sold' } as const")
+      // The name in the JSDoc `@example` is skipped, so the cursor lands on the declaration.
+      expect(text.slice(spans[2]!.start, spans[2]!.start + 3)).toBe('/**')
+      expect(text.slice(spans[2]!.name!).startsWith('Pet = { id: number }')).toBe(true)
+    })
+
+    it('leaves the name unset when the source declares something else', () => {
+      const file = ast.factory.createFile({
+        baseName: 'pet.ts',
+        path: '/pet.ts',
+        sources: [ast.factory.createSource({ name: 'Pet', nodes: [ast.factory.createText('// nothing to see')] })],
+        imports: [],
+        exports: [],
+      })
+
+      expect(parserTs().render!(file).spans).toEqual([{ start: 0, end: 17 }])
+    })
+  })
+
   describe('copy', () => {
     const file = ast.factory.createFile({ baseName: 'client.ts', path: '/src/client.ts', copy: '/templates/client.ts' })
     const template = [

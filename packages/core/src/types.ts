@@ -4,7 +4,7 @@ import type { Adapter } from './createAdapter.ts'
 import type { Reporter, ReporterName } from './createReporter.ts'
 import type { Storage } from './createStorage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
-import type { Parser } from './defineParser.ts'
+import type { Parser, SourceSpan } from './defineParser.ts'
 import type {
   ExtractRegistryKey,
   KubbPluginEndContext,
@@ -656,6 +656,10 @@ export type KubbFileProcessedContext = {
   file: FileNode
   /** The parsed content handed to the storage, before it trims the content or an output pass such as a formatter rewrites it. */
   source: string
+  /**
+   * Where each of `file.sources` sits in `source`, one entry per source. Set only when the file's parser has `render`.
+   */
+  spans?: Array<SourceSpan | null>
   /** What the storage held at `file.path` before the write, or `null` when the path was missing or `output.clean` emptied its folder. */
   stored?: string | null
 }

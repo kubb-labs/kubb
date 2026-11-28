@@ -645,6 +645,8 @@ class Agent extends RpcTarget implements AgentApi {
       files: [...files.paths],
       fileCount: files.paths.size,
       hashes: output.hashes,
+      // Names, pointers and paths of the spec, so it needs the same permission as the parsed spec.
+      ...(mode.permissions.allowReadAst ? { index: files.index } : {}),
     }
   }
 

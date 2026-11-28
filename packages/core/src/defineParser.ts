@@ -26,6 +26,12 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    */
   parse(file: FileNode<TMeta>): string
   /**
+   * Prints the file the same way as `parse`, and also returns where each of `file.sources` ends up in the text. Kubb
+   * calls it instead of `parse` when it is set, and passes the spans on `kubb:file:processed`. Omit it when the parser
+   * cannot tell.
+   */
+  render?(file: FileNode<TMeta>): RenderedFile
+  /**
    * Turn the content of a `copy` file into a file node that `parse` prints. Omit to copy the file verbatim.
    */
   copy?(file: FileNode<TMeta>, source: string): UserFileNode<TMeta>
@@ -43,6 +49,38 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    * removed in v6.
    */
   inline?: InlineHook | InlineLanguage
+}
+
+/**
+ * Where one of a file's sources sits in the printed text, as UTF-16 offsets.
+ */
+export type SourceSpan = {
+  /**
+   * Offset of the first character of the source, including a leading JSDoc comment.
+   */
+  start: number
+  /**
+   * Offset just past the last character of the source.
+   */
+  end: number
+  /**
+   * Offset of the declared name, such as `Pet` in `export type Pet = {`. Unset when the parser cannot find it.
+   */
+  name?: number
+}
+
+/**
+ * What a parser's `render` returns.
+ */
+export type RenderedFile = {
+  /**
+   * The printed file, the same text `parse` returns.
+   */
+  text: string
+  /**
+   * One entry per item of `file.sources`, in the same order. `null` for a source that printed nothing.
+   */
+  spans: Array<SourceSpan | null>
 }
 
 /**
