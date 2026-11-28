@@ -264,6 +264,7 @@ describe('installReporters', () => {
     installReporters({ hooks, logLevel: logLevel.info, reporters: [jsonReporter] })
 
     expect(hooks.listenerCount('kubb:hook:line')).toBe(0)
+    expect(hooks.listenerCount('kubb:command:line')).toBe(0)
     expect(hooks.listenerCount('kubb:generation:end')).toBeGreaterThan(0)
   })
 

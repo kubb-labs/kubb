@@ -5,7 +5,7 @@ import { Diagnostics } from '../diagnostics.ts'
 import type { Hookable } from '../hookable.ts'
 import type { Config, KubbHooks } from '../types.ts'
 import type { Diagnostic, ProblemDiagnostic } from '../diagnostics.ts'
-import { runHook } from './runHook.ts'
+import { runCommand } from './runCommand.ts'
 import { getSharedDir } from '../outputPaths.ts'
 
 export type RunOutputPassesOptions = {
@@ -57,7 +57,7 @@ async function runToolPass({ pass, setting, targets, hooks, cwd, signal }: ToolP
   // Nothing to run over when a directory was never written: the tool would fail on an
   // empty target (oxlint with --no-ignore reports "No files found to lint").
   for (const target of targets.filter((target) => existsSync(target))) {
-    const result = await runHook({ hooks, command: tool.command, args: tool.args(target), cwd, signal })
+    const result = await runCommand({ hooks, command: tool.command, args: tool.args(target), cwd, signal })
     if (!result.success) return result.error
     await hooks.callHook('kubb:success', { message: `${pass.verb} with ${styleText('dim', detected)} on ${styleText('dim', target)} successfully` })
   }
@@ -110,6 +110,8 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
   const commands = config.output.postGenerate ?? []
   if (commands.length === 0) return diagnostics
 
+  await hooks.callHook('kubb:commands:start')
+  // The deprecated name fires too, until Kubb v6.
   await hooks.callHook('kubb:hooks:start')
   try {
     for (const entry of commands) {
@@ -117,13 +119,14 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
       const [executable, ...args] = tokenize(command)
       if (!executable) continue
 
-      const result = await runHook({ hooks, command: executable, args, name, cwd: config.root, signal })
+      const result = await runCommand({ hooks, command: executable, args, name, cwd: config.root, signal })
       if (result.success) await hooks.callHook('kubb:success', { message: `${styleText('dim', name ?? command)} successfully executed` })
       if (!result.success) await report(Diagnostics.code.postGenerateFailed, 'Post-generate command', result.error)
       signal?.throwIfAborted()
     }
   } finally {
     // Fires on an abort too, so a listener that opened a phase on start can close it.
+    await hooks.callHook('kubb:commands:end')
     await hooks.callHook('kubb:hooks:end')
   }
 

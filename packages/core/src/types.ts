@@ -15,7 +15,7 @@ import type {
   ResolvePluginOptions,
 } from './definePlugin.ts'
 import type { Driver } from './driver.ts'
-import type { HookResult } from './output/runHook.ts'
+import type { CommandResult } from './output/runCommand.ts'
 
 /**
  * Source to generate from. Kubb detects what it was given:
@@ -424,11 +424,37 @@ declare global {
       'kubb:format:end': []
       'kubb:lint:start': []
       'kubb:lint:end': []
+      /**
+       * Before the `postGenerate` commands run.
+       */
+      'kubb:commands:start': []
+      /**
+       * After every `postGenerate` command. Also fires when the run is aborted between them.
+       */
+      'kubb:commands:end': []
+      'kubb:command:start': [ctx: KubbCommandStartContext]
+      'kubb:command:line': [ctx: KubbCommandLineContext]
+      'kubb:command:end': [ctx: KubbCommandEndContext]
+      /**
+       * @deprecated Use `kubb:commands:start` instead. Still fires. Removed in Kubb v6.
+       */
       'kubb:hooks:start': []
+      /**
+       * @deprecated Use `kubb:commands:end` instead. Still fires. Removed in Kubb v6.
+       */
       'kubb:hooks:end': []
-      'kubb:hook:start': [ctx: KubbHookStartContext]
-      'kubb:hook:line': [ctx: KubbHookLineContext]
-      'kubb:hook:end': [ctx: KubbHookEndContext]
+      /**
+       * @deprecated Use `kubb:command:start` instead. Still fires. Removed in Kubb v6.
+       */
+      'kubb:hook:start': [ctx: KubbCommandStartContext]
+      /**
+       * @deprecated Use `kubb:command:line` instead. Still fires. Removed in Kubb v6.
+       */
+      'kubb:hook:line': [ctx: KubbCommandLineContext]
+      /**
+       * @deprecated Use `kubb:command:end` instead. Still fires. Removed in Kubb v6.
+       */
+      'kubb:hook:end': [ctx: KubbCommandEndContext]
       'kubb:info': [ctx: KubbMessageContext]
       'kubb:error': [ctx: KubbErrorContext]
       'kubb:success': [ctx: KubbMessageContext]
@@ -671,7 +697,8 @@ export type KubbFilesProcessingEndContext = {
   unchanged: Array<string>
 }
 
-export type KubbHookStartContext = {
+/** Emitted before a spawned command, such as a `postGenerate` step, runs. */
+export type KubbCommandStartContext = {
   /**
    * Optional identifier for correlating start/end hooks.
    */
@@ -691,12 +718,12 @@ export type KubbHookStartContext = {
 }
 
 /**
- * Emitted for each line streamed from a hook's stdout while it runs.
+ * Emitted for each line streamed from a command's stdout or stderr while it runs.
  * A logger correlates the line to its active UI element via `id`.
  */
-export type KubbHookLineContext = {
+export type KubbCommandLineContext = {
   /**
-   * Identifier matching the corresponding `kubb:hook:start` hook.
+   * Identifier matching the corresponding `kubb:command:start` event.
    */
   id: string
   /**
@@ -705,8 +732,23 @@ export type KubbHookLineContext = {
   line: string
 }
 
-/** Emitted when a hook subprocess ends: its `kubb:hook:start` context plus the outcome. */
-export type KubbHookEndContext = KubbHookStartContext & HookResult
+/** Emitted when a spawned command ends: its `kubb:command:start` context plus the outcome. */
+export type KubbCommandEndContext = KubbCommandStartContext & CommandResult
+
+/**
+ * @deprecated Use `KubbCommandStartContext` instead. Removed in Kubb v6.
+ */
+export type KubbHookStartContext = KubbCommandStartContext
+
+/**
+ * @deprecated Use `KubbCommandLineContext` instead. Removed in Kubb v6.
+ */
+export type KubbHookLineContext = KubbCommandLineContext
+
+/**
+ * @deprecated Use `KubbCommandEndContext` instead. Removed in Kubb v6.
+ */
+export type KubbHookEndContext = KubbCommandEndContext
 
 /**
  * CLI options derived from command-line flags.

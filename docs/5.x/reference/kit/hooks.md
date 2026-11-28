@@ -60,7 +60,7 @@ A full generation run fires the hooks in this order.
 | `kubb:lifecycle:start`    | `{ version }`                                                     | When `kubb generate` starts, before the first config. CLI only.                          |
 | `kubb:generation:start`   | `{ config }`                                                      | When a run begins, before setup.                                                         |
 | `kubb:setup:start`        | none                                                              | Before the driver and storage are set up.                                                |
-| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline. Also fires when setup fails.                   |
+| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline. Also fires when setup fails.                     |
 | `kubb:generation:end`     | `{ config, storage, status, diagnostics, filesCreated, hrStart }` | When the run finishes, after the output passes.                                          |
 | `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status }`                  | Right after `kubb:generation:end`, with the run's totals. `duration` is in milliseconds. |
 | `kubb:lifecycle:end`      | none                                                              | After the last config. CLI only.                                                         |
@@ -91,17 +91,19 @@ Kit fires the `kubb:generate:*` hooks, not core: only plugins defined with `defi
 
 These hooks fire after a build without errors, only from `.generate()` with `fsStorage`. Each group fires only when the config sets `output.format`, `output.lint`, or `output.postGenerate`.
 
-| Hook                | Payload                                       | Fires                                                                                           |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `kubb:format:start` | none                                          | Before the formatter runs.                                                                      |
-| `kubb:format:end`   | none                                          | After formatting.                                                                               |
-| `kubb:lint:start`   | none                                          | Before the linter runs.                                                                         |
-| `kubb:lint:end`     | none                                          | After linting.                                                                                  |
-| `kubb:hooks:start`  | none                                          | Before the `postGenerate` commands run.                                                         |
-| `kubb:hook:start`   | `{ id, command, name, args }`                 | Before one `postGenerate` command runs.                                                         |
-| `kubb:hook:line`    | `{ id, line }`                                | For each output line of a `postGenerate` command.                                               |
-| `kubb:hook:end`     | `{ id, command, name, args, success, error }` | After one `postGenerate` command finishes. A failed command also carries `stdout` and `stderr`. |
-| `kubb:hooks:end`    | none                                          | After every `postGenerate` command. Also fires when the run is aborted between them.            |
+| Hook                  | Payload                                       | Fires                                                                                           |
+| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `kubb:format:start`   | none                                          | Before the formatter runs.                                                                      |
+| `kubb:format:end`     | none                                          | After formatting.                                                                               |
+| `kubb:lint:start`     | none                                          | Before the linter runs.                                                                         |
+| `kubb:lint:end`       | none                                          | After linting.                                                                                  |
+| `kubb:commands:start` | none                                          | Before the `postGenerate` commands run.                                                         |
+| `kubb:command:start`  | `{ id, command, name, args }`                 | Before one `postGenerate` command runs.                                                         |
+| `kubb:command:line`   | `{ id, line }`                                | For each output line of a `postGenerate` command.                                               |
+| `kubb:command:end`    | `{ id, command, name, args, success, error }` | After one `postGenerate` command finishes. A failed command also carries `stdout` and `stderr`. |
+| `kubb:commands:end`   | none                                          | After every `postGenerate` command. Also fires when the run is aborted between them.            |
+
+The `postGenerate` events also fire under their old names, `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end` and `kubb:hooks:end`. Those names are deprecated and Kubb v6 removes them. See [Deprecations](/docs/5.x/reference/deprecations#kubb-core).
 
 ## Messaging
 

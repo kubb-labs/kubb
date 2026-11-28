@@ -67,7 +67,7 @@ function trimBlankEdges(lines: ReadonlyArray<string>): Array<string> {
 }
 
 // Even when silent, surface a failed hook's captured output. `stdout` and `stderr` only exist on a failed result.
-function printFailedOutput(result: KubbHooks['kubb:hook:end'][0]): void {
+function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
   if (result.success) {
     return
   }
@@ -93,12 +93,12 @@ export class Phases {
     onRun('kubb:format:end', () => this.#endPhase())
     onRun('kubb:lint:start', () => this.#startPhase(PHASES.lint))
     onRun('kubb:lint:end', () => this.#endPhase())
-    onRun('kubb:hooks:start', () => this.#startPhase(PHASES.hooks))
-    onRun('kubb:hooks:end', () => this.#endPhase())
+    onRun('kubb:commands:start', () => this.#startPhase(PHASES.hooks))
+    onRun('kubb:commands:end', () => this.#endPhase())
 
-    onRun('kubb:hook:end', (result) => this.#endHook(result))
+    onRun('kubb:command:end', (result) => this.#endHook(result))
 
-    // Not registered at silent: the missing `kubb:hook:line` listener is also what tells the runner not to stream.
+    // Not registered at silent: the missing `kubb:command:line` listener is also what tells the runner not to stream.
     if (silent) {
       return
     }
@@ -127,7 +127,7 @@ export class Phases {
       writer.success(formatted)
     })
 
-    onRun('kubb:hook:start', ({ id, command, name, args }) => {
+    onRun('kubb:command:start', ({ id, command, name, args }) => {
       if (!id) {
         return
       }
@@ -135,7 +135,7 @@ export class Phases {
       spinner.message(text(`Running ${styleText('dim', formatHookLabel({ command, name, args }))}`))
     })
 
-    onRun('kubb:hook:line', ({ id, line: hookLine }) => {
+    onRun('kubb:command:line', ({ id, line: hookLine }) => {
       const active = this.#hooks.get(id)
       if (!active) {
         return
@@ -185,7 +185,7 @@ export class Phases {
     }
   }
 
-  #endHook(result: KubbHooks['kubb:hook:end'][0]): void {
+  #endHook(result: KubbHooks['kubb:command:end'][0]): void {
     const { id, command, name, args, success, error } = result
     if (!id) {
       return
