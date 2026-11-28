@@ -124,7 +124,11 @@ describe('writeAtomic', () => {
 
     await writeAtomic(file, 'new')
 
-    expect(fsPromises.writeFile).toHaveBeenCalledWith(expect.stringMatching(/\.private\.config\.ts\..+\.tmp$/), 'new', expect.objectContaining({ mode: 0o600, flag: 'wx' }))
+    expect(fsPromises.writeFile).toHaveBeenCalledWith(
+      expect.stringMatching(/\.private\.config\.ts\..+\.tmp$/),
+      'new',
+      expect.objectContaining({ mode: 0o600, flag: 'wx' }),
+    )
     expect((await stat(file)).mode & 0o777).toBe(0o600)
   })
 

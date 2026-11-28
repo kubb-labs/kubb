@@ -291,7 +291,10 @@ describe('project identity', () => {
     const current = getProjectKubbHome(project)
     await writeFile(path.join(current, 'machine-secret'), 'legacy-secret')
     await writeFile(path.join(current, 'migrated-from'), legacy)
-    await writeFile(path.join(legacy, 'credentials.json'), JSON.stringify({ studioUrl: 'https://kubb.studio', token: 'legacy-token', agentId: 'a', agentSlug: 'a' }))
+    await writeFile(
+      path.join(legacy, 'credentials.json'),
+      JSON.stringify({ studioUrl: 'https://kubb.studio', token: 'legacy-token', agentId: 'a', agentSlug: 'a' }),
+    )
     vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
 
     await migrateLegacyProjectHome()
