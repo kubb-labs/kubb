@@ -117,6 +117,37 @@ describe('hashInputs', () => {
   })
 
   it.each([
+    ['a .git directory', (dir: string) => mkdirSync(join(dir, '.git'))],
+    ['a pnpm-workspace.yaml', (dir: string) => writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'packages: []')],
+    ['a package.json that sets workspaces', (dir: string) => writeFileSync(join(dir, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))],
+  ])('leaves out a package.json above the workspace root marked by %s', async (_name, mark) => {
+    const outside = project()
+    const root = join(outside, 'repo')
+    mkdirSync(root)
+    writeFileSync(join(root, 'package.json'), '{}')
+    mark(root)
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    writeFileSync(join(outside, 'package.json'), JSON.stringify({ dependencies: { vitest: '*' } }))
+
+    expect(before).not.toBeNull()
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(before?.hash)
+  })
+
+  it('changes when an install changes the version of a dependency', async () => {
+    const root = project()
+    const installed = join(root, 'node_modules', 'left-pad')
+    mkdirSync(installed, { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { 'left-pad': '^1.0.0' } }))
+    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.0.0' }))
+    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.0.0"}')
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.1.0' }))
+    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.1.0"}')
+
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
+  it.each([
     ['a URL', 'https://example.com/openapi.yaml', undefined],
     ['a file saved after the build started', 'openapi.yaml', 0],
   ])('returns null for %s, which cannot be compared', async (_name, source, since) => {

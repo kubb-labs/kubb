@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { access, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { type ExtensionManifest, isExtensionManifest, isPackageName } from './manifest.ts'
@@ -8,6 +7,20 @@ export type InstalledPackage = { package: string; version?: string; manifest?: E
 
 /** Reads and parses a JSON file. Throws when it is missing or not JSON. */
 const readJSON = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8'))
+
+/** The first of `dirs` that holds a `package.json`. Checked one at a time, so a near hit stops the search. */
+async function findPackageDir(dirs: Array<string>): Promise<string | undefined> {
+  for (const dir of dirs) {
+    if (
+      await access(path.join(dir, 'package.json')).then(
+        () => true,
+        () => false,
+      )
+    )
+      return dir
+  }
+  return undefined
+}
 
 /**
  * The `dependencies` and `devDependencies` of the project at `root`, plus `packages`, with the
@@ -43,10 +56,7 @@ export async function readInstalledPackages({
   return Promise.all(
     [...new Set([...dependencies, ...packages])].filter(isPackageName).map(async (name): Promise<InstalledPackage> => {
       // Found on disk rather than resolved, because an `exports` map may hide `package.json` and the manifest.
-      const dir = requires
-        .flatMap((require) => require.resolve.paths(name) ?? [])
-        .map((dir) => path.join(dir, name))
-        .find((dir) => existsSync(path.join(dir, 'package.json')))
+      const dir = await findPackageDir(requires.flatMap((require) => require.resolve.paths(name) ?? []).map((dir) => path.join(dir, name)))
       if (!dir) return { package: name }
       try {
         const { version } = (await readJSON(path.join(dir, 'package.json'))) as { version?: unknown }

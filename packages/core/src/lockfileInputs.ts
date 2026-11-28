@@ -1,6 +1,5 @@
 import { hash } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { access, readFile, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { readIfExists, toPosixPath } from '@internals/utils'
 import { version as kubbVersion } from '../package.json'
@@ -49,21 +48,95 @@ export function serializeConfig(config: Config): string | null {
   }
 }
 
+// A directory with one of these is the root of the workspace or repository, so the walk up stops there.
+const workspaceMarkers = ['pnpm-workspace.yaml', '.git']
+
+// What an install rewrites, per package root. While none of them and no `package.json` changes, the installed versions
+// are the same, so they are read from the cache.
+const installState = [
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+  'node_modules/.modules.yaml',
+  'node_modules/.package-lock.json',
+  'node_modules/.yarn-state.yml',
+  'node_modules/.yarn-integrity',
+]
+
+// The installed versions per walk for the life of the process, keyed by the directories it found, with the state they
+// were read in. One entry per walk, so a long watch session does not grow it.
+const packageVersionsCache = new Map<string, { state: string; versions: Promise<Array<string>> }>()
+
+const exists = (file: string): Promise<boolean> =>
+  access(file).then(
+    () => true,
+    () => false,
+  )
+
+function hasWorkspaces(packageJSON: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(packageJSON)
+    return typeof parsed === 'object' && parsed !== null && 'workspaces' in parsed
+  } catch {
+    return false
+  }
+}
+
 /**
- * The installed version of every package the project depends on, read from each `package.json` from
- * `root` up, so a workspace root counts too. `null` when there is none to read.
+ * Each directory from `root` up that holds a `package.json`, with its text. Stops at the workspace or repository root:
+ * the first directory with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`. Without one,
+ * the walk goes up to the filesystem root.
  */
-async function readPackageVersions(root: string): Promise<Array<string> | null> {
-  const roots: Array<string> = []
+async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
+  const roots: Array<{ dir: string; packageJSON: string }> = []
   for (let dir = resolve(root); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, 'package.json'))) roots.push(dir)
+    const packageJSON = await readFile(join(dir, 'package.json'), 'utf8').catch(() => null)
+    if (packageJSON !== null) roots.push({ dir, packageJSON })
+    if (packageJSON !== null && hasWorkspaces(packageJSON)) break
+    if ((await Promise.all(workspaceMarkers.map((marker) => exists(join(dir, marker))))).includes(true)) break
     if (dir === dirname(dir)) break
   }
+  return roots
+}
+
+// The `mtime` and size of each install state file of `dir`, so a cache entry ends when an install changes one.
+async function readInstallState(dir: string): Promise<Array<string | null>> {
+  return Promise.all(
+    installState.map((file) =>
+      stat(join(dir, file)).then(
+        ({ mtimeMs, size }) => `${mtimeMs}:${size}`,
+        () => null,
+      ),
+    ),
+  )
+}
+
+/**
+ * The installed version of every package the project depends on, read from each `package.json` from
+ * `root` up to the workspace root, so a workspace root counts too, and a stray `package.json` above it does not.
+ * `null` when there is none to read. Cached per process until a `package.json` or an install changes.
+ */
+async function readPackageVersions(root: string): Promise<Array<string> | null> {
+  const roots = await findPackageRoots(root)
   if (!roots.length) return null
 
-  const packages = await Promise.all(roots.map((dir) => readInstalledPackages({ root: dir })))
+  const key = JSON.stringify(roots.map(({ dir }) => dir))
+  const state = JSON.stringify(await Promise.all(roots.map(async ({ packageJSON, dir }) => [packageJSON, ...(await readInstallState(dir))])))
+  const cached = packageVersionsCache.get(key)
+  if (cached?.state === state) return cached.versions
 
-  return [...new Set(packages.flat().map(({ package: name, version }) => `${name}@${version}`))].sort()
+  const versions = Promise.all(roots.map(({ dir }) => readInstalledPackages({ root: dir }))).then((packages) =>
+    [...new Set(packages.flat().map(({ package: name, version }) => `${name}@${version}`))].sort(),
+  )
+  const entry = { state, versions }
+  packageVersionsCache.set(key, entry)
+  versions.catch(() => {
+    if (packageVersionsCache.get(key) === entry) packageVersionsCache.delete(key)
+  })
+
+  return versions
 }
 
 // `null` when the file cannot be read, or changed after `since`.
