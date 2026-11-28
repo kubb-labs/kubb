@@ -185,22 +185,22 @@ in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. 
 
 #### Options
 
-| Flag                  | Short | Type    | Default               | Description                                                                                   |
-| --------------------- | ----- | ------- | --------------------- | --------------------------------------------------------------------------------------------- |
-| `--config <path>`     | `-c`  | string  |                       | Path to the Kubb config file                                                                  |
-| `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance. Defaults to the one this project paired with            |
-| `--allow-read`        |       | boolean | `false`               | Read the source of generated files. Asked for once per project when omitted                   |
-| `--allow-read-ast`    |       | boolean | `false`               | Read the parsed spec (the Kubb AST). Asked for once per project when omitted                  |
-| `--allow-write`       |       | boolean | `false`               | Write generated files to disk. Asked for once per project when omitted                        |
-| `--allow-config-edit` |       | boolean | `false`               | Edit plugin options in `kubb.config.ts`. Asked for once per project when omitted              |
-| `--allow-install`     |       | boolean | `false`               | Let Studio install extensions with `kubb add`; needs `--allow-config-edit` too. Asked once    |
-| `--allow-update`      |       | boolean | `false`               | Let Studio update installed extensions with `kubb update`. Asked once                         |
-| `--allow-remove`      |       | boolean | `false`               | Let Studio remove extensions with `kubb remove`; needs `--allow-config-edit` too. Asked once  |
-| `--allow-save-input`  |       | boolean | `false`               | Let Studio save the spec it sends as `input`; needs `--allow-config-edit` too. Asked once     |
+| Flag                  | Short | Type    | Default               | Description                                                                                                                        |
+| --------------------- | ----- | ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <path>`     | `-c`  | string  |                       | Path to the Kubb config file                                                                                                       |
+| `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance. Defaults to the one this project paired with                                                 |
+| `--allow-read`        |       | boolean | `false`               | Read the source of generated files. Asked for once per project when omitted                                                        |
+| `--allow-read-ast`    |       | boolean | `false`               | Read the parsed spec (the Kubb AST). Asked for once per project when omitted                                                       |
+| `--allow-write`       |       | boolean | `false`               | Write generated files to disk. Asked for once per project when omitted                                                             |
+| `--allow-config-edit` |       | boolean | `false`               | Edit plugin options in `kubb.config.ts`. Asked for once per project when omitted                                                   |
+| `--allow-install`     |       | boolean | `false`               | Let Studio install extensions with `kubb add`; needs `--allow-config-edit` too. Asked once                                         |
+| `--allow-update`      |       | boolean | `false`               | Let Studio update installed extensions with `kubb update`. Asked once                                                              |
+| `--allow-remove`      |       | boolean | `false`               | Let Studio remove extensions with `kubb remove`; needs `--allow-config-edit` too. Asked once                                       |
+| `--allow-save-input`  |       | boolean | `false`               | Let Studio save the spec it sends as `input`; needs `--allow-config-edit` too. Asked once                                          |
 | `--allow-file-refs`   |       | boolean | `false`               | Let a `$ref` read a local file outside the project, or a URL on a host that is not public. Asked for once per project when omitted |
-| `--allow-exec`        |       | boolean | `false`               | Run the formatter, the linter, and `output.postGenerate`. Asked once per project when omitted |
-| `--no-open`           |       | boolean |                       | Do not open the approval page in a browser while pairing                                      |
-| `--log-level <level>` | `-l`  | string  | `info`                | Log level: `silent`, `info`, or `verbose`                                                     |
+| `--allow-exec`        |       | boolean | `false`               | Run the formatter, the linter, and `output.postGenerate`. Asked once per project when omitted                                      |
+| `--no-open`           |       | boolean |                       | Do not open the approval page in a browser while pairing                                                                           |
+| `--log-level <level>` | `-l`  | string  | `info`                | Log level: `silent`, `info`, or `verbose`                                                                                          |
 
 The old camelCase spelling of a flag (`--allowWrite`, `--logLevel`, `--dryRun`) still works and
 prints a deprecation warning on stderr. Support for it will be removed in a future major version.
