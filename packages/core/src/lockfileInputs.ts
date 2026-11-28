@@ -70,10 +70,7 @@ const installState = [
 class VersionCache {
   readonly #entries = new Map<string, { state: string; versions: Promise<Array<string>> }>()
 
-  /**
-   * The versions cached for `key` while `state` is unchanged, otherwise the ones `read` returns. A read that fails is
-   * not kept.
-   */
+  /** The cached versions while `state` is unchanged, otherwise what `read` returns. */
   get({ key, state, read }: { key: string; state: string; read: () => Promise<Array<string>> }): Promise<Array<string>> {
     const cached = this.#entries.get(key)
     if (cached?.state === state) return cached.versions

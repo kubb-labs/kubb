@@ -309,7 +309,6 @@ export class Kubb {
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
       kubb.#parsed = parsedByConfig[index]
-      // Released here, so a parsed spec is held only until its own build takes it.
       parsedByConfig[index] = undefined
       try {
         yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }

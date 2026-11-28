@@ -19,19 +19,11 @@ function toShape(node: SchemaNode): string {
   return hash('sha256', json)
 }
 
-/**
- * A spec that `detectSharedSchemas` already parsed, so the build of its config skips its own parse. It carries the
- * `input`, `document` and `sources` of that one parse, so the build hashes the files this parse read.
- */
+/** A spec detection already parsed, handed to its build with the `document` and `sources` of that parse. */
 export type ParsedSpec = AdapterParseResult & {
-  /**
-   * When the parse started, in milliseconds. A source saved later is not what the build read.
-   */
+  /** When the parse started, in milliseconds. */
   startedAt: number
-  /**
-   * Sends the diagnostics the parse reported to `sink`, and every one it reports later, such as the result of a
-   * validation that runs in the background.
-   */
+  /** Sends the diagnostics of the parse, and any it reports later, to `sink`. */
   attach: (sink: (diagnostic: Diagnostic) => void) => void
 }
 
@@ -55,15 +47,9 @@ export type SharedSchemas = {
   written: Map<string, string>
 }
 
-/**
- * What `detectSharedSchemas` returns per config: what it shares, plus the spec detection parsed.
- */
+/** What `detectSharedSchemas` returns per config: what it shares, plus the spec it parsed. */
 export type DetectedSchemas = SharedSchemas & {
-  /**
-   * The spec as detection parsed it, with the `document` and `sources` of that parse, so configs that share one adapter
-   * instance each keep their own. `Kubb.generate` takes it out before the build, so it is not kept for the rest of the
-   * run.
-   */
+  /** The spec as detection parsed it. `Kubb.generate` takes it out before the build. */
   parsed?: ParsedSpec
 }
 
@@ -77,7 +63,6 @@ type SharedBy = Map<string, Set<number>>
 // that spec that reference it, and a name that falls below two specs drops for the rest of them.
 function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBySpec: Array<Map<string, ReadonlyArray<string>>> }): SharedBy {
   const kept: SharedBy = new Map([...sharedBy].map(([name, specIndexes]) => [name, new Set(specIndexes)]))
-  // Per spec, each name with the names that reference it.
   const referencedBy = refsBySpec.map((refs) => {
     const index = new Map<string, Array<string>>()
     for (const [name, targets] of refs) {
@@ -107,10 +92,7 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   return kept
 }
 
-/**
- * Holds the diagnostics a parse reports until a build attaches its sink, then forwards every later one to that sink.
- * `report` and `attach` are bound, so they can be passed on as plain functions.
- */
+// Holds the diagnostics of a parse until a build attaches its sink. `report` and `attach` are bound, to pass on as is.
 class Relay {
   readonly #buffered: Array<Diagnostic> = []
   #target: ((diagnostic: Diagnostic) => void) | undefined
@@ -125,9 +107,6 @@ class Relay {
     for (const diagnostic of this.#buffered.splice(0)) sink(diagnostic)
   }
 
-  /**
-   * Whether a held diagnostic is an error.
-   */
   get hasError(): boolean {
     return this.#buffered.some((diagnostic) => Diagnostics.isProblem(diagnostic) && diagnostic.severity === 'error')
   }
@@ -137,9 +116,8 @@ function createRelay(): Relay {
   return new Relay()
 }
 
-// `undefined` when the spec does not parse: the build parses it again and reports why it failed. The parse runs in its
-// own diagnostics scope, so the build that takes it over reports what it found. `failed` marks a parse that reported an
-// error: the spec is not complete enough to compare.
+// `undefined` when the spec does not parse, so the build parses it again and reports why. `failed` marks a parse that
+// reported an error, which leaves the spec too incomplete to compare.
 async function parseSpec({
   config,
   root,
@@ -159,7 +137,6 @@ async function parseSpec({
   }
 }
 
-// Adds each named schema of one spec to `byName` by shape, and returns the names each one references.
 function indexSchemas({
   schemas,
   specIndex,

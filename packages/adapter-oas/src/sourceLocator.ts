@@ -22,10 +22,8 @@ const flowGap = /(?:[\s,]|#[^\n]*)*/y
  */
 export const INDEX_IDLE_MS = 60_000
 
-// Diagnostics of one run share a source, so its index is kept for the next call. Detection of shared schemas parses
-// every spec of a run before the builds report on them, so the last few are kept. A long-lived host, such as the Studio
-// agent or the MCP server, drops them once nothing used them for `INDEX_IDLE_MS`, so a large spec does not stay in
-// memory after its build. A later call parses the source again.
+// Shared schema detection parses every spec before the builds report, so the last few indexes are kept. They are
+// dropped after `INDEX_IDLE_MS` unused, so a long-lived host does not hold a large spec.
 class IndexCache {
   #indexes = IndexCache.#createStore()
   #lastUsed = 0
@@ -35,18 +33,12 @@ class IndexCache {
     return memo.create<string, EventIndex | undefined>({ max: 8 })
   }
 
-  /**
-   * The index of `source`, from `compute` the first time.
-   */
   get(source: string, compute: () => EventIndex | undefined): EventIndex | undefined {
     const index = memo(this.#indexes, source, compute)
     this.#keep()
     return index
   }
 
-  /**
-   * Keeps `index` for `source`.
-   */
   set(source: string, index: EventIndex): void {
     this.#indexes.set(source, index)
     this.#keep()

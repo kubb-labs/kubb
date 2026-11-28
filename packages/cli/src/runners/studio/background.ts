@@ -25,18 +25,7 @@ const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'au
 export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
 const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
 
-/**
- * An append-only log file for the background worker. Lines go through one write stream, so logging never blocks the
- * event loop that runs the Studio socket and the generations. The size is tracked in memory. When the next line would
- * pass `maxBytes`, the file moves to `<path>.1`, replacing an older one, and a new file starts.
- *
- * @example
- * ```ts
- * const log = createWorkerLog({ path: getWorkerLogPath() })
- * log.write('Background connection starting\n')
- * await log.flush() // before `process.exit`, so the last lines are on disk
- * ```
- */
+// The worker log, written through one stream so logging never blocks the worker. A full log moves to `<path>.1`.
 class WorkerLog {
   readonly #path: string
   readonly #maxBytes: number
@@ -67,9 +56,6 @@ class WorkerLog {
     if (this.#pending === 0) for (const resolve of this.#waiting.splice(0)) resolve()
   }
 
-  /**
-   * Appends `line`, moving a full log to `<path>.1` first.
-   */
   write(line: string): void {
     // A log that could not open, such as a missing `KUBB_HOME`, is tried again on the next line.
     this.#stream ??= this.#open()
@@ -93,17 +79,12 @@ class WorkerLog {
     this.#stream.write(bytes, this.#settle)
   }
 
-  /**
-   * Resolves once every line written so far is on disk.
-   */
   flush(): Promise<void> {
     return new Promise((resolve) => (this.#pending === 0 ? resolve() : this.#waiting.push(resolve)))
   }
 }
 
-/**
- * Creates a {@link WorkerLog} for the file at `path`.
- */
+/** Creates the background worker log at `path`. Call `flush()` before `process.exit` so the last lines are on disk. */
 export function createWorkerLog(options: { path: string; maxBytes?: number }) {
   return new WorkerLog(options)
 }
