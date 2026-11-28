@@ -15,7 +15,7 @@ export type MacroEnumNameProps = {
  * @example
  * ```ts
  * const macro = macroEnumName({ parentName: 'Pet', propName: 'status', enumSuffix: 'enum' })
- * const named = applyMacros(propSchema, [macro], { depth: 'shallow' })
+ * const named = ast.macro.apply(propSchema, [macro], { depth: 'shallow' })
  * ```
  */
 export function macroEnumName({ parentName, propName, enumSuffix }: MacroEnumNameProps) {
