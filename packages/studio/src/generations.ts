@@ -137,20 +137,15 @@ export async function generate({
 }
 
 /**
- * The text of a local or inline spec, to place pointers in it. `undefined` for a URL, git, or object input, or a file
- * that cannot be read: the index then has no spec positions.
+ * The text of a spec file inside the project, to place pointers in it. `undefined` for any other input, such as a URL,
+ * git, inline or object input: the index then has no spec positions.
  */
-async function readSpecSource({ input, root }: { input: Config['input']; root: string }): Promise<{ source: string; path?: string } | undefined> {
-  if (typeof input !== 'string') return undefined
-  const kind = getInputKind(input)
-  if (kind === 'inline') return { source: input }
-  if (kind !== 'file') return undefined
-
+async function readSpecSource({ input, root }: { input: Config['input']; root: string }): Promise<{ source: string; path: string } | undefined> {
+  if (typeof input !== 'string' || getInputKind(input) !== 'file') return undefined
   const filePath = resolve(root, input)
+  if (!isPathInside(filePath, root)) return undefined
   const source = await readFile(filePath, 'utf8').catch(() => undefined)
-  if (source === undefined) return undefined
-  // A git checkout sits outside the project, so only a spec inside it gets a path.
-  return isPathInside(filePath, root) ? { source, path: relativeStoragePath({ root, filePath }) } : { source }
+  return source === undefined ? undefined : { source, path: relativeStoragePath({ root, filePath }) }
 }
 
 /**

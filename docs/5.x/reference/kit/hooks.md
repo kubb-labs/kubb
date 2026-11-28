@@ -149,5 +149,5 @@ When you listen to `kubb:file:processed`, you get `{ file, source, spans, stored
 | Field | Holds |
 | --- | --- |
 | `source` | The text before any output pass. |
-| `spans` | Where each of `file.sources` sits in `source`: `{ start, end, name? }` as UTF-16 offsets, where `name` is the offset of the declared name. Set only when the file's parser has [`render`](/docs/5.x/reference/kit/parsers), such as `parserTs`. Read with `file.sources[i].pointer`, it links a spec key to a position in the output. A formatter or linter that runs later can move the code. |
+| `spans` | Where each of `file.sources` starts in `source`: `{ start, name? }` as UTF-16 offsets, where `name` is the offset of the declared name. Set only when the file's parser has [`render`](/docs/5.x/reference/kit/parsers), such as `parserTs`. Read with `file.sources[i].pointer`, it links a spec key to a position in the output. A formatter or linter that runs later can move the code. |
 | `stored` | What the storage held at that path, or `null` when the path was empty or `output.clean` emptied its folder. |

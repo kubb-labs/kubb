@@ -50,7 +50,7 @@ function collect() {
       exports: [],
     }),
     source: petText,
-    spans: [{ start: 18, end: petText.length, name: petText.indexOf('Pet =') }],
+    spans: [{ start: 18, name: petText.indexOf('Pet =') }],
   })
   // A file without pointers, such as a barrel, is not indexed.
   collector.onFileProcessed({
@@ -98,7 +98,7 @@ describe('buildSourceIndex', () => {
   })
 
   it('has no spec positions when the adapter cannot place pointers', () => {
-    const index = buildSourceIndex({ files: collect().files, input, positions: true, spec: { adapter: undefined, source: '' } })
+    const index = buildSourceIndex({ files: collect().files, input, positions: true, spec: { adapter: undefined, source: '', path: 'petStore.yaml' } })
 
     expect(index.spec).toBeUndefined()
   })
@@ -115,7 +115,7 @@ describe('buildSourceIndex', () => {
         exports: [],
       }),
       source,
-      spans: [{ start: 2, end: source.length, name: source.indexOf('Pet') }],
+      spans: [{ start: 2, name: source.indexOf('Pet') }],
     })
 
     const [entry] = buildSourceIndex({ files: collector.files, input, positions: true }).entries

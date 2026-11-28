@@ -47,8 +47,8 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
   inline?: InlineHook | InlineLanguage
 }
 
-/** Where a source sits in the printed text, as UTF-16 offsets. `name` is the declared name, such as `Pet` in `export type Pet = {`. */
-export type SourceSpan = { start: number; end: number; name?: number }
+/** Where a source starts in the printed text, as a UTF-16 offset. `name` is where its declared name starts, such as `Pet` in `export type Pet = {`. */
+export type SourceSpan = { start: number; name?: number }
 
 /** What `render` returns: the text `parse` prints, and one span per `file.sources` entry, `null` for one that printed nothing. */
 export type RenderedFile = { text: string; spans: Array<SourceSpan | null> }

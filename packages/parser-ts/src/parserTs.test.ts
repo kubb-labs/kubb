@@ -195,7 +195,7 @@ describe('parserTs', () => {
       expect(spans).toHaveLength(3)
       expect(spans[1]).toBeNull()
       expect(text.slice(spans[0]!.name, spans[0]!.name! + 'petStatusEnum'.length)).toBe('petStatusEnum')
-      expect(text.slice(spans[0]!.start, spans[0]!.end)).toBe("export const petStatusEnum = { sold: 'sold' } as const")
+      expect(spans[0]!.start).toBe(text.indexOf('export const petStatusEnum'))
       // The name in the JSDoc `@example` is skipped, so the cursor lands on the declaration.
       expect(text.slice(spans[2]!.start, spans[2]!.start + 3)).toBe('/**')
       expect(text.slice(spans[2]!.name!).startsWith('Pet = { id: number }')).toBe(true)
@@ -224,7 +224,7 @@ describe('parserTs', () => {
         exports: [],
       })
 
-      expect(parserTs().render!(file).spans).toEqual([{ start: 0, end: 17 }])
+      expect(parserTs().render!(file).spans).toEqual([{ start: 0 }])
     })
   })
 

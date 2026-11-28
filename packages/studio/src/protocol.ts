@@ -217,13 +217,13 @@ export type GenerateResult = {
  * A generated declaration and the spec key (JSON pointer) it came from. `path` is relative to the project root, as in
  * `files`. `line` and `column` are 1-based (UTF-16), unset when a formatter, linter or `output.postGenerate` ran.
  */
-export type SourceIndexEntry = { name: string; pointer: string; kind: 'schema' | 'operation' | 'other'; path: string; line?: number; column?: number }
+export type SourceIndexEntry = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
 
 export type SourceIndexOperation = { pointer: string; operationId?: string; method?: string; path?: string }
 
 /**
  * Links the spec to the generated code, without file contents. `usedBy` maps a schema pointer to the operations that use
- * it, directly or through other schemas. `spec` places each pointer in the spec, unset for a URL or git input.
+ * it, directly or through other schemas. `spec` places each pointer in a local spec file, unset for any other input.
  */
 export type SourceIndex = {
   entries: Array<SourceIndexEntry>
@@ -232,8 +232,8 @@ export type SourceIndex = {
   spec?: SourceIndexSpec
 }
 
-/** 1-based positions of each pointer's key in the spec. `path` is unset for a spec that is not a file. */
-export type SourceIndexSpec = { path?: string; positions: Record<string, { line: number; column: number }> }
+/** 1-based positions of each pointer's key in the spec file at `path`. */
+export type SourceIndexSpec = { path: string; positions: Record<string, { line: number; column: number }> }
 
 /**
  * Asks the agent to apply a batch of edits to the config file on disk. `requestedBy` as for {@link GenerateInput}.

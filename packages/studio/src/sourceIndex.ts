@@ -9,8 +9,6 @@ export type ProcessedFile = {
   spans: Array<SourceSpan | null> | undefined
 }
 
-type KindOf = (pointer: string) => SourceIndexEntry['kind']
-
 /**
  * Collects each file Kubb writes during a build, so {@link buildSourceIndex} can link the spec to the generated code.
  * Pass `onFileProcessed` to the `kubb:file:processed` hook.
@@ -41,20 +39,22 @@ export function buildSourceIndex({
   files: ReadonlyArray<ProcessedFile>
   input: InputNode | null
   positions: boolean
-  spec?: { adapter: Adapter | undefined; source: string; path?: string }
+  spec?: { adapter: Adapter | undefined; source: string; path: string }
 }): SourceIndex {
-  const { operations, usedBy, kindOf } = indexInput(input)
-  const entries = files.flatMap((file) => indexFile({ ...file, positions, kindOf }))
+  const { operations, usedBy } = indexInput(input)
+  const entries = files.flatMap((file) => indexFile({ ...file, positions }))
   const pointers = [...new Set([...entries.map((entry) => entry.pointer), ...operations.map((operation) => operation.pointer)])]
-  const located = spec && locateInSpec({ ...spec, pointers, kindOf })
+  const located = spec && locateInSpec({ ...spec, pointers })
 
   return { entries, operations, usedBy, ...(located ? { spec: located } : {}) }
 }
 
-/** The operations of the input, the operations that use each schema, and how to tell a pointer's kind. */
-function indexInput(input: InputNode | null): { operations: Array<SourceIndexOperation>; usedBy: Record<string, Array<string>>; kindOf: KindOf } {
+/** An operation sits under `paths` or `webhooks`; any other pointer the adapter sets names a schema. */
+const kindOf = (pointer: string): SourceIndexEntry['kind'] => (/^#\/(paths|webhooks)\//.test(pointer) ? 'operation' : 'schema')
+
+/** The operations of the input, and for each schema the operations that use it. */
+function indexInput(input: InputNode | null): { operations: Array<SourceIndexOperation>; usedBy: Record<string, Array<string>> } {
   const schemas = input?.schemas ?? []
-  const schemaPointers = new Set(schemas.flatMap((schema) => (schema.pointer ? [schema.pointer] : [])))
   const pointerByName = new Map(schemas.flatMap((schema) => (schema.name && schema.pointer ? [[schema.name, schema.pointer] as const] : [])))
 
   const operations: Array<SourceIndexOperation> = []
@@ -68,18 +68,11 @@ function indexInput(input: InputNode | null): { operations: Array<SourceIndexOpe
     }
   }
 
-  const operationPointers = new Set(operations.map((operation) => operation.pointer))
-  const kindOf: KindOf = (pointer) => {
-    if (operationPointers.has(pointer) || pointer.startsWith('#/paths/') || pointer.startsWith('#/webhooks/')) return 'operation'
-    if (schemaPointers.has(pointer) || pointer.startsWith('#/components/')) return 'schema'
-    return 'other'
-  }
-
-  return { operations, usedBy, kindOf }
+  return { operations, usedBy }
 }
 
 /** One entry per source of `file` that names a spec key, placed in the file when `positions` is set. */
-function indexFile({ file, text, spans, positions, kindOf }: ProcessedFile & { positions: boolean; kindOf: KindOf }): Array<SourceIndexEntry> {
+function indexFile({ file, text, spans, positions }: ProcessedFile & { positions: boolean }): Array<SourceIndexEntry> {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
   const lead = text.length - text.trimStart().length
   const lines = positions && spans ? lineStarts(text.slice(lead)) : undefined
@@ -102,20 +95,18 @@ function locateInSpec({
   source,
   path,
   pointers,
-  kindOf,
 }: {
   adapter: Adapter | undefined
   source: string
-  path?: string
+  path: string
   pointers: ReadonlyArray<string>
-  kindOf: KindOf
 }): SourceIndexSpec | undefined {
   if (!adapter?.locate) return undefined
   const starts = lineStarts(source)
   const positions: SourceIndexSpec['positions'] = {}
   try {
     for (const pointer of pointers) {
-      const range = adapter.locate(source, { kind: kindOf(pointer) === 'operation' ? 'operation' : 'schema', pointer })
+      const range = adapter.locate(source, { kind: kindOf(pointer), pointer })
       if (range) positions[pointer] = toPosition(starts, range.start)
     }
   } catch {
@@ -123,7 +114,7 @@ function locateInSpec({
     return undefined
   }
   if (!Object.keys(positions).length) return undefined
-  return path ? { path, positions } : { positions }
+  return { path, positions }
 }
 
 function lineStarts(text: string): Array<number> {
