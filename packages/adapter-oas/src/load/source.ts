@@ -1,7 +1,4 @@
-import { lookup } from 'node:dns/promises'
-import { isIP } from 'node:net'
 import { exists, getErrorMessage, read, toError } from '@internals/utils'
-import { isPublicAddress } from '@kubb/core'
 import { Diagnostics } from '@kubb/kit'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { parse } from 'yaml'
@@ -13,32 +10,10 @@ export const urlRegExp = /^https?:\/+/i
 const FETCH_TIMEOUT_MS = 30_000
 
 /**
- * Options for reading a source. `signal` cancels the request. `publicOnly` makes a redirect fail,
- * so a public URL cannot forward the request to a private host.
+ * Options for reading a source. `signal` cancels the request. `fetch` makes the request, the global
+ * `fetch` when unset.
  */
-export type ReadSourceOptions = { signal?: AbortSignal; publicOnly?: boolean }
-
-/**
- * Whether `url` names a host that is loopback, private, link-local, or another address that is not
- * public. A host that does not resolve, or not within the request timeout, counts as not public,
- * because the check cannot prove it public. `signal` cancels the lookup.
- *
- * shortcut: the name is resolved again when `fetch` connects, so a host that changes its answer in
- * between can still reach a private address. Upgrade to a pinned lookup, like `@kubb/studio`'s
- * `publicFetch`, if a sandbox needs that guarantee.
- */
-export async function isPrivateHost(url: URL, { signal }: { signal?: AbortSignal } = {}): Promise<boolean> {
-  const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (isIP(host)) return !isPublicAddress(host)
-  // `dns.lookup` takes no signal, so the race settles a lookup that stalls.
-  const deadline = withTimeout(signal)
-  // An abort that already happened fires no event, so check it before waiting.
-  deadline.throwIfAborted()
-  const stopped = new Promise<never>((_, reject) => deadline.addEventListener('abort', () => reject(deadline.reason), { once: true }))
-  const addresses = await Promise.race([lookup(host, { all: true }), stopped]).catch(() => [])
-  signal?.throwIfAborted()
-  return addresses.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))
-}
+export type ReadSourceOptions = { signal?: AbortSignal; fetch?: typeof fetch }
 
 function withTimeout(signal: AbortSignal | undefined): AbortSignal {
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
@@ -75,10 +50,10 @@ function helpForStatus(status: number): string {
   return 'Open the URL in a browser or with `curl` to see what the server returns, then point `input` at a URL that serves the OpenAPI document.'
 }
 
-async function fetchSource(url: URL, { signal, publicOnly }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
+async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
   const deadline = withTimeout(signal)
   try {
-    const response = await fetch(url, { signal: deadline, redirect: publicOnly ? 'error' : 'follow' })
+    const response = await fetch(url, { signal: deadline })
     // The body is read here too, so a server that stalls after its headers also hits the timeout.
     return { response, body: response.ok ? await response.text() : '' }
   } catch (error) {

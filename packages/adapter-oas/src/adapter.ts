@@ -76,7 +76,7 @@ class Adapter {
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
   validate = async (input: string, options?: AdapterValidateOptions): Promise<void> => {
-    const document = await parseFromConfig({ type: 'path', path: input }, [], { fileRefs: options?.fileRefs })
+    const document = await parseFromConfig({ type: 'path', path: input }, [], { fileRefs: options?.fileRefs, fetch: options?.fetch })
     assertDocument(document)
     await validateDocument(document, options)
   }
@@ -85,7 +85,7 @@ class Adapter {
     await Promise.all(this.#pendingValidations.splice(0))
   }
 
-  parse = async (source: AdapterSource, { signal, fileRefs }: AdapterParseOptions = {}): Promise<ast.InputNode> => {
+  parse = async (source: AdapterSource, { signal, fileRefs, fetch }: AdapterParseOptions = {}): Promise<ast.InputNode> => {
     signal?.throwIfAborted()
     const cached = this.#inputCache.get(source)
     if (cached) {
@@ -98,7 +98,7 @@ class Adapter {
     this.#sources = read
     const entry = { sources: read, document: null as Document | null }
     const promise = (async () => {
-      const document = await parseFromConfig(source, read, { fileRefs, signal })
+      const document = await parseFromConfig(source, read, { fileRefs, signal, fetch })
       signal?.throwIfAborted()
       assertDocument(document)
       if (this.#settings.validate) this.#pendingValidations.push(validateDocumentInWorker(document))

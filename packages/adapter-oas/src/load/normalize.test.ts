@@ -1,10 +1,14 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import net from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
 import * as yaml from 'yaml'
+import { createPublicFetch } from '@kubb/core'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import { assertDocument, bundleDocument, getBaseUri, parseFromConfig, validateDocument, validateDocumentInWorker } from './normalize.ts'
 import { scanDocument } from './schemaIds.ts'
@@ -758,11 +762,38 @@ describe('remote refs on a host that limits files', () => {
     expect(fetchSpy).toHaveBeenCalledOnce()
   })
 
-  it('fetches a public ref with fileRefs, and fails its redirects', async () => {
-    using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pet())
+  it('reads every URL through the given fetch, the input and its refs', async () => {
+    using globalSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pet())
+    const scoped = vi.fn<typeof fetch>(async (input) =>
+      String(input).endsWith('openapi.json') ? new Response(JSON.stringify(documentWith('https://specs.example.com/x.json'))) : pet(),
+    )
 
-    await bundleDocument('/project/openapi.yaml', { document: documentWith('https://93.184.216.34/x.json'), fileRefs: [] })
+    await bundleDocument('https://specs.example.com/openapi.json', { fileRefs: [], fetch: scoped })
 
-    expect(fetchSpy.mock.calls[0]?.[1]?.redirect).toBe('error')
+    expect(scoped.mock.calls.map(([input]) => String(input))).toStrictEqual(['https://specs.example.com/openapi.json', 'https://specs.example.com/x.json'])
+    expect(globalSpy).not.toHaveBeenCalled()
+  })
+
+  it('refuses a ref that redirects to a host that is not public', async () => {
+    const servers: Array<http.Server> = []
+    const serve = async (host: string, handler: http.RequestListener) => {
+      const server = http.createServer(handler)
+      servers.push(server)
+      await new Promise<void>((resolve) => server.listen(0, host, resolve))
+      return `http://${host}:${(server.address() as AddressInfo).port}`
+    }
+    // Only 127.0.0.2 is blocked, so two loopback servers play a public host and a private one.
+    const blocked = new net.BlockList()
+    blocked.addAddress('127.0.0.2', 'ipv4')
+    try {
+      const secret = await serve('127.0.0.2', (_req, res) => res.end('{"type":"object"}'))
+      const ref = await serve('127.0.0.1', (_req, res) => res.writeHead(302, { location: `${secret}/x.json` }).end())
+
+      await expect(
+        bundleDocument('/project/openapi.yaml', { document: documentWith(`${ref}/x.json`), fileRefs: [], fetch: createPublicFetch({ blocked }) }),
+      ).rejects.toThrow(/Refused an external `\$ref` to a host that is not public/)
+    } finally {
+      await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))))
+    }
   })
 })

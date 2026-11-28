@@ -161,7 +161,6 @@
   "packages/studio/src/generationStream.test.ts": "Branchy stream: drops progress but keeps errors under backpressure, strips ANSI, maps hook events.",
   "packages/studio/src/generations.test.ts": "Branchy store: eviction by count, size, TTL; paging over mixed line endings; ref schema stripping.",
   "packages/studio/src/pair.test.ts": "Golden path for kubb studio device-code pairing and token refresh; CLI tests mock both, so nothing else covers them.",
-  "packages/studio/src/publicFetch.test.ts": "Pins that the global fetch swap is restored, also when two runs overlap.",
   "packages/studio/src/resolveConfig.test.ts": "Branchy merge of Studio config: prototype pollution, path traversal, manifest lookup, JSON-lossy values.",
   "packages/studio/src/snapshot.test.ts": "Golden path for kubb studio snapshot upload: tarball layout, hashes, peer deps, 402 message; CLI mocks createSnapshot.",
   "packages/studio/src/codeIndex.test.ts": "Branchy code index for Studio: positions from the parser in trimmed text, the direct references of each key, and input positions.",

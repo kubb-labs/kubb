@@ -98,6 +98,7 @@ export async function generate({
   signal,
   allowExec,
   fileRefs,
+  fetch,
   codeIndex,
 }: {
   configs: Array<Config>
@@ -106,6 +107,8 @@ export async function generate({
   signal?: AbortSignal
   allowExec: boolean
   fileRefs?: Array<string>
+  /** The `fetch` the adapter reads URLs with. Unset, it uses the global `fetch`. */
+  fetch?: typeof globalThis.fetch
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean
 }): Promise<SourceFiles & { input: InputNode | null; codeIndex?: CodeIndex }> {
@@ -119,7 +122,7 @@ export async function generate({
     : undefined
   // With `only`, exactly one result is yielded.
   const result = (
-    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(() =>
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, fetch, only })).finally(() =>
       indexer?.close(),
     )
   )[0]!

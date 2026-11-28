@@ -5,7 +5,19 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
-import { cacheStorage, checkoutGitInput, type Config, defineExtension, fsStorage, Hookable, type KubbHooks, resolveCacheDir, type Storage } from '@kubb/core'
+import {
+  type Adapter,
+  type AdapterParseOptions,
+  cacheStorage,
+  checkoutGitInput,
+  type Config,
+  defineExtension,
+  fsStorage,
+  Hookable,
+  type KubbHooks,
+  resolveCacheDir,
+  type Storage,
+} from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -473,25 +485,42 @@ describe('a sandbox job', () => {
   it.each([
     ['a managed', { managed: true }, {}],
     ['a sandbox', { sandbox: true }, { input: 'openapi: 3.1.0' }],
-  ])('limits the fetch of %s agent to public addresses, and only while it generates', async (_label, kind, config) => {
+  ])('limits the fetch of %s agent to public addresses, and leaves the global fetch alone', async (_label, kind, config) => {
     const original = globalThis.fetch
-    const parse = async () => {
+    let global: typeof fetch | undefined
+    const parse: Adapter['parse'] = async (_source, options) => {
+      global = globalThis.fetch
       // What the adapter does for a URL input, or for a `$ref` inside the document.
-      await fetch('http://169.254.169.254/latest/meta-data')
+      await options!.fetch!('http://169.254.169.254/latest/meta-data')
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, ...kind } })
 
     await expect(agent.startGeneration({ jobId: 'job-1', config }).result()).rejects.toThrow('not a public address')
-    expect(globalThis.fetch).toBe(original)
+    // The token refresh runs in the same process and posts through the global fetch, so it must not be swapped.
+    expect(global).toBe(original)
+  })
+
+  it('passes no fetch to the adapter of a cli agent', async () => {
+    let options: AdapterParseOptions | undefined
+    const parse: Adapter['parse'] = async (_source, parseOptions) => {
+      options = parseOptions
+      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+    }
+    const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
+    const { agent } = await connectStudio({ loadConfigs })
+
+    await agent.startGeneration({ jobId: 'job-1', config: {} }).result()
+
+    expect(options).toBeDefined()
+    expect(options?.fetch).toBeUndefined()
   })
 
   it('keeps the mode a generation started with when Studio connects again during it', async () => {
-    const original = globalThis.fetch
     let publicOnly: boolean | undefined
-    const parse = async () => {
-      publicOnly = globalThis.fetch !== original
+    const parse: Adapter['parse'] = async (_source, options) => {
+      publicOnly = options?.fetch !== undefined
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     }
     const gate = Promise.withResolvers<void>()

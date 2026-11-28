@@ -14,9 +14,43 @@ import type { DiagnosticLocation } from './diagnostics.ts'
  */
 export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
 
-export type AdapterParseOptions = { signal?: AbortSignal; fileRefs?: Array<string> }
+/**
+ * Options Kubb passes to an adapter's `parse`.
+ */
+export type AdapterParseOptions = {
+  /**
+   * Stops the parse and every request it makes.
+   */
+  signal?: AbortSignal
+  /**
+   * The only folders a `$ref` may read local files from. Unset, a `$ref` reads any file.
+   */
+  fileRefs?: Array<string>
+  /**
+   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as one from
+   * `createPublicFetch` for a host that does not trust the spec. Unset, the adapter uses the global
+   * `fetch`, and with `fileRefs` a public-only fetch for `$ref` URLs.
+   */
+  fetch?: typeof fetch
+}
 
-export type AdapterValidateOptions = { throwOnError?: boolean; fileRefs?: Array<string> }
+/**
+ * Options for an adapter's `validate`.
+ */
+export type AdapterValidateOptions = {
+  /**
+   * Throw on the first invalid document instead of reporting a warning.
+   */
+  throwOnError?: boolean
+  /**
+   * The only folders a `$ref` may read local files from, as in `parse`.
+   */
+  fileRefs?: Array<string>
+  /**
+   * The `fetch` the adapter reads URLs with, as in `parse`.
+   */
+  fetch?: typeof fetch
+}
 
 export type SourceRange = { start: number; end: number }
 
@@ -92,11 +126,13 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    * last segment need no stamp.
    *
    * With `fileRefs`, a `$ref` may only read local files inside those folders, for a host that does
-   * not trust the spec. An empty list allows none. Unset, a `$ref` reads any file.
+   * not trust the spec. An empty list allows none. Unset, a `$ref` reads any file. With `fetch`,
+   * every URL is read through it instead of the global `fetch`.
    */
   parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<InputNode>
   /**
-   * Validate the document at the given path or URL. `fileRefs` limits the local files a `$ref` may read, as in `parse`.
+   * Validate the document at the given path or URL. `fileRefs` limits the local files a `$ref` may read, and `fetch`
+   * reads the URLs, as in `parse`.
    */
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**

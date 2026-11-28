@@ -447,9 +447,9 @@ Some runs refuse local files:
 
 To fix a refused file, move it into the project, start your agent with [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), or inline the schema.
 
-A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a `$ref` URL that redirects. `--allow-file-refs` lifts this limit too.
+A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a redirect to such a host. It checks the address each connection uses, so a host name cannot switch to a private address after the check. `--allow-file-refs` lifts this limit too. A sandbox or managed agent applies the same limit to a URL input.
 
-Every request for a URL input or a `$ref` URL stops after 30 seconds. On a Kubb Studio agent, the host check before a `$ref` request has its own 30-second limit.
+Every request for a URL input or a `$ref` URL stops after 30 seconds.
 
 ### Git input {#git-input}
 
