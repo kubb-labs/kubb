@@ -31,7 +31,7 @@ flowchart LR
 ## Prerequisites
 
 - A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
-- Access to your npm registry from CI. Snapshots build their `dist` files with the project's `tsdown` when it has one, and otherwise run a pinned tsdown through `npx`. An older Kubb stops with `Missing dependency: tsdown` instead: upgrade Kubb, or run `npm i -D tsdown`.
+- Access to your npm registry from CI. Snapshots build their `dist` files with the project's `tsdown` when it has one, and otherwise run a pinned tsdown through `npx`, which installs it outside your lockfile. Add `tsdown` to the dev dependencies to keep the build locked. Kubb 5.28.5 and earlier stop with `Missing dependency: tsdown`: upgrade Kubb, or run `npm i -D tsdown`.
 - Two Studio API keys, created under **Settings › Developers › Tokens**:
 
 | Key type | Store it as                                               | Used for                                       |

@@ -5,18 +5,16 @@ import { gzipSync } from 'node:zlib'
 import { getErrorMessage, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
 import { type Config, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
 import { ofetch } from 'ofetch'
-import { x } from 'tinyexec'
 import { generationFailure, hashOf, relativeStoragePath } from './generations.ts'
 import { MAX_SNAPSHOT_BYTES, type PublishedSnapshot, type SnapshotUploadMetadata } from './protocol.ts'
 import { toPackageName } from './resolveConfig.ts'
+import { runTool } from './runTool.ts'
 import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const UPLOAD_TIMEOUT_MS = 120_000
 
 /** The tsdown a snapshot runs through `npx` when the project has none. Keep it inside the `tsdown` peer range. */
 export const TSDOWN_VERSION = '0.23.7'
-const TSDOWN_TIMEOUT_MS = 5 * 60_000
-const TSDOWN_OUTPUT_LINES = 20
 
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
 const BUILD_OPTIONS = { format: ['esm', 'cjs'], dts: false, sourcemap: false, unbundle: true, report: false, logLevel: 'silent', fixedExtension: true }
@@ -79,28 +77,23 @@ function header(path: string, size: number): Buffer {
 /** Builds a snapshot's `dist` from the tsdown config file at `configFile`. */
 export type BuildDist = (input: { configFile: string }) => Promise<void>
 
-/** Runs {@link TSDOWN_VERSION} through `npx` in the project, so the project's `.npmrc` picks the registry. */
+/** Runs {@link TSDOWN_VERSION} through `npx` in the project, so the project's npm settings pick the registry. */
 async function buildWithNpx({ configFile }: { configFile: string }): Promise<void> {
-  const fail = (detail: string) =>
-    new Diagnostics.Error({
-      code: Diagnostics.code.missingDependency,
-      severity: 'error',
-      message: `Could not build the snapshot with tsdown ${TSDOWN_VERSION} from npm: ${detail}`,
-      help: 'Check that this machine can reach the npm registry, or install tsdown in the project with `npm i -D tsdown`.',
-    })
-  const args = ['--yes', `tsdown@${TSDOWN_VERSION}`, '--config', configFile, '--logLevel', 'error']
-  let result: { exitCode: number | undefined; stdout: string; stderr: string }
-  try {
-    result = await x('npx', args, { throwOnError: false, timeout: TSDOWN_TIMEOUT_MS, nodeOptions: { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] } })
-  } catch (error) {
-    // tinyexec still throws when the timeout hits or `npx` cannot start.
-    throw fail(getErrorMessage(error))
-  }
-  if (result.exitCode === 0) return
-  // Without the stack frames, the build error itself stays in the kept lines.
-  const lines = `${result.stdout}\n${result.stderr}`.split('\n').filter((line) => line.trim() && !/^\s+at /.test(line))
-  const output = lines.slice(-TSDOWN_OUTPUT_LINES).join('\n')
-  throw fail(output || `npx exited with ${result.exitCode ?? 'a signal'}`)
+  const { failed, output } = await runTool({
+    label: 'npx tsdown',
+    command: 'npx',
+    args: ['--yes', `tsdown@${TSDOWN_VERSION}`, '--config', configFile, '--logLevel', 'error'],
+    cwd: process.cwd(),
+    // Its dependencies come from outside the lockfile, so they run no install scripts and never see the Studio key.
+    env: { npm_config_ignore_scripts: 'true', npm_config_update_notifier: 'false', KUBB_TOKEN: undefined },
+  })
+  if (!failed) return
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.unknown,
+    severity: 'error',
+    message: `Could not build the snapshot with tsdown ${TSDOWN_VERSION} from npm: ${output}`,
+    help: 'If npx could not download tsdown, check that this machine can reach the npm registry, or run `npm i -D tsdown` in the project. Otherwise, fix the build error in the message.',
+  })
 }
 
 /** Builds `dist` with the project's tsdown, else with {@link TSDOWN_VERSION} through `npx`, which sets `fetched`. */
@@ -162,9 +155,9 @@ export async function createSnapshotPackage({
       if (tsdown.fetched) {
         await hooks?.callHook('kubb:info', { message: `tsdown is not installed in the project, so the snapshot builds with tsdown ${TSDOWN_VERSION} from npm` })
       }
-      // Next to the package folder, and in place of any `tsdown.config.ts` the project has.
+      // In place of any `tsdown.config.ts` the project has. `cwd` keeps the project's tsconfig and build target.
       const configFile = join(workDir, 'tsdown.config.mjs')
-      await writeRaw(configFile, `export default ${JSON.stringify({ ...BUILD_OPTIONS, entry, outDir: dist })}\n`)
+      await writeRaw(configFile, `export default ${JSON.stringify({ ...BUILD_OPTIONS, cwd: process.cwd(), entry, outDir: dist })}\n`)
       await tsdown.build({ configFile })
     }
     const built = await fsStorage().readKeys(dist)

@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
 import { defineExtension, resolveCacheDir } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
@@ -121,19 +122,34 @@ describe('createSnapshotPackage', () => {
     expect(paths).toContain('package/dist/nested/helper.cjs')
   })
 
-  it('builds with the pinned tsdown through npx when the project has none', async () => {
+  it('ignores a tsdown config in the project', async () => {
+    const project = await mkdtemp(join(tmpdir(), 'kubb-snapshot-tsdown-'))
+    projectRoots.push(project)
+    await writeFile(join(project, 'tsdown.config.mjs'), "export default { outExtensions: () => ({ js: '.js' }) }\n")
+    using _ = vi.spyOn(process, 'cwd').mockReturnValue(project)
+
+    const bytes = await createSnapshotPackage({
+      files: { 'src/index.ts': 'export const answer = 42' },
+      packageInfo: { name: '@kubb/snapshot-test', version: '1.2.3', peerDependencies: {} },
+    })
+
+    expect(readTarEntries(gunzipSync(bytes)).map((entry) => entry.path)).toContain('package/dist/index.mjs')
+  })
+
+  it('builds with the pinned tsdown through npx when the project has none, without install scripts or the Studio key', async () => {
     const missing = Object.assign(new Error("Cannot find package 'tsdown' imported from /project"), { code: 'ERR_MODULE_NOT_FOUND' })
+    vi.stubEnv('KUBB_TOKEN', 'kubb_secret')
     vi.mocked(x).mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' } as never)
 
     const tsdown = await loadTsdown(() => Promise.reject(missing))
     await tsdown.build({ configFile: '/work/tsdown.config.mjs' })
+    vi.unstubAllEnvs()
 
     expect(tsdown.fetched).toBe(true)
-    expect(vi.mocked(x)).toHaveBeenCalledWith(
-      'npx',
-      ['--yes', `tsdown@${TSDOWN_VERSION}`, '--config', '/work/tsdown.config.mjs', '--logLevel', 'error'],
-      expect.objectContaining({ throwOnError: false }),
-    )
+    const [command, args, options] = vi.mocked(x).mock.lastCall!
+    expect([command, args]).toStrictEqual(['npx', ['--yes', `tsdown@${TSDOWN_VERSION}`, '--config', '/work/tsdown.config.mjs', '--logLevel', 'error']])
+    expect(options?.nodeOptions?.env).toMatchObject({ npm_config_ignore_scripts: 'true', NO_COLOR: '1' })
+    expect(options?.nodeOptions?.env?.KUBB_TOKEN).toBeUndefined()
   })
 
   it('names the build error when the npx build fails, without its stack', async () => {
@@ -147,6 +163,7 @@ describe('createSnapshotPackage', () => {
       message: `Could not build the snapshot with tsdown ${TSDOWN_VERSION} from npm:  ERROR  Error: Build failed with 1 error:\n[PARSE_ERROR] Unexpected token`,
     })
   })
+
   it('keeps other load errors, such as a dependency tsdown itself misses', async () => {
     const missing = Object.assign(new Error("Cannot find package 'rolldown' imported from /node_modules/tsdown/dist/index.mjs"), {
       code: 'ERR_MODULE_NOT_FOUND',
