@@ -26,7 +26,7 @@ type VisitState = {
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
-  // Each operation after its macros and rules, from the schema pruning at visit start, so the operation visit agrees with it.
+  // Each operation after its macros and rules, shared by the schema pruning and the operation visit.
   resolvedOperations: Map<OperationNode, Resolved<OperationNode> | null | Error>
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
@@ -70,8 +70,7 @@ function hasSchemaName(filters: ReadonlyArray<{ type: string }> | undefined): bo
   return filters?.some(({ type }) => type === 'schemaName') ?? false
 }
 
-// Resolves an operation once per walk, with the plugin's macros, so the schema pruning and the operation visit see the same node.
-function resolveOperation(ctx: PluginVisitContext, state: VisitState, node: OperationNode): Resolved<OperationNode> | null {
+function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: OperationNode }): Resolved<OperationNode> | null {
   const cached = state.resolvedOperations.get(node)
   if (cached instanceof Error) throw cached
   if (cached !== undefined) return cached
@@ -86,11 +85,10 @@ function resolveOperation(ctx: PluginVisitContext, state: VisitState, node: Oper
   }
 }
 
-// The operations the rules keep, read after the plugin's macros ran, as the operation visit reads them.
-function keptOperations(ctx: PluginVisitContext, state: VisitState): Array<OperationNode> {
+function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode> {
   return ctx.operations.flatMap((operation) => {
     try {
-      const resolved = resolveOperation(ctx, state, operation)
+      const resolved = resolveOperation({ ctx, state, node: operation })
       return resolved ? [resolved.transformedNode] : []
     } catch {
       return []
@@ -121,7 +119,7 @@ function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operatio
 }
 
 // Names the walk leaves out: schemas only an excluded schema uses, and schemas an operation-based include does not use.
-function skippedSchemaNames(ctx: PluginVisitContext, state: VisitState): ReadonlySet<string> {
+function skippedSchemaNames({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): ReadonlySet<string> {
   const { resolver } = state.context
   const { include, exclude } = pluginOptions(ctx)
   const byExclude = hasSchemaName(exclude)
@@ -129,7 +127,7 @@ function skippedSchemaNames(ctx: PluginVisitContext, state: VisitState): Readonl
   // Most configs set neither, and then no schema or operation is read here.
   if (!byExclude && !byOperation) return NO_NAMES
 
-  const operations = keptOperations(ctx, state)
+  const operations = keptOperations({ ctx, state })
   const skipped = byExclude ? unusedSchemaNames(ctx, resolver, operations) : new Set<string>()
   if (!byOperation) return skipped
   const used = ast.graph.getUsedNames(operations, ctx.schemas)
@@ -277,7 +275,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!state.templates.Schema.length) return
 
       // Reserve names before generation, with the same macros and filters, so later collisions get suffixes.
-      state.skipped = skippedSchemaNames(ctx, state)
+      state.skipped = skippedSchemaNames({ ctx, state })
       for (const node of ctx.schemas) retainSchema(ctx, state, node)
 
       followSchemaNameRules(ctx, state)
@@ -296,7 +294,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     async 'kubb:plugin:visit:operation'(node, ctx) {
       const state = getState(ctx)
       if (!state || (!state.templates.Operation.length && !state.templates.Operations.length)) return
-      const resolved = resolveOperation(ctx, state, node)
+      const resolved = resolveOperation({ ctx, state, node })
       if (!resolved) return
 
       state.operations.push(resolved.transformedNode)

@@ -114,7 +114,7 @@ function operationFile(
   }
   let schemaPaths = byGroup.get(group)
   if (!schemaPaths) {
-    // Named the way `resolveLocation` names a schema file, so a resolver with `file.name` compares the paths it really writes.
+    // Named the way `resolveLocation` names a schema file.
     schemaPaths = new Set(
       ctx.schemas.flatMap((schema) => {
         const schemaName = resolver.fileName(schema) ?? schema.name

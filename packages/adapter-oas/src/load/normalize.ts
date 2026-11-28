@@ -179,7 +179,7 @@ export async function bundleDocument(
   entry = getBaseUri(pathOrUrl, root)
   entryDocument = root
 
-  const findRefused = (value: unknown, baseFile: string): string | undefined => {
+  const findRefused = ({ value, baseFile }: { value: unknown; baseFile: string }): string | undefined => {
     const ref = (value as { $ref?: unknown } | undefined)?.$ref
     const target = typeof ref === 'string' ? toKey(parseRef(ref, baseFile).filePath) : undefined
     return target !== undefined && refused.has(target) ? target : undefined
@@ -204,7 +204,7 @@ export async function bundleDocument(
     ...(pointer && { location: { kind: 'schema', pointer } }),
   })
 
-  // The bundler takes no `null`. Rejecting reports an empty source as an unresolved `$ref`, as `null` did.
+  // The bundler takes no `null`, and reports a rejected empty source as an unresolved `$ref`.
   const bundleResolver = async (sourcePath: string): Promise<NonNullable<YamlValue>> =>
     (await resolver(sourcePath)) ?? Promise.reject(new Error(`Empty ${sourcePath}`))
 
@@ -215,7 +215,7 @@ export async function bundleDocument(
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
         const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
-        const diagnostic = toRefDiagnostic({ message, path, pointer, refusedPath: findRefused(value, state.baseFile) })
+        const diagnostic = toRefDiagnostic({ message, path, pointer, refusedPath: findRefused({ value, baseFile: state.baseFile }) })
         if (!Diagnostics.report(diagnostic) && diagnostic.severity === 'error') {
           throw new Diagnostics.Error(diagnostic)
         }
@@ -224,10 +224,7 @@ export async function bundleDocument(
   })) as Document
 }
 
-/**
- * Returns the JSON pointer of the first key whose value is one of its own ancestors, or `undefined`
- * when `value` has no cycle. An object shared in several places is fine; only a loop is reported.
- */
+// An object shared in several places is not a cycle. Only a key whose value is one of its own ancestors is.
 function findCycle(value: unknown): string | undefined {
   const ancestors = new WeakSet<object>()
   const checked = new WeakSet<object>()
@@ -246,10 +243,7 @@ function findCycle(value: unknown): string | undefined {
   return visit(value, '#')
 }
 
-/**
- * Throws `KUBB_INVALID_DOCUMENT` when an inline `input` object loops back on itself. That happens when
- * another tool dereferenced a circular `$ref` into an object cycle, which every later walk would follow forever.
- */
+// A spec that another tool dereferenced can turn a circular `$ref` into an object cycle, which every later walk follows forever.
 function assertNoCycle(data: unknown): void {
   const pointer = findCycle(data)
   if (!pointer) return

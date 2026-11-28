@@ -5,7 +5,9 @@ export type DiscriminatorTarget = {
   enumValues: Array<string | number | boolean>
 }
 
-// Case 1: the schema is a discriminated union. Case 2: an intersection wraps one, as for a union with shared properties.
+type ChildDiscriminant = { name: string; enumValues: DiscriminatorTarget['enumValues'] }
+
+// Case 2 is an intersection that wraps the union, as for a union with shared properties.
 function findUnion(schema: ast.SchemaNode): ast.SchemaNodeByType['union'] | null | undefined {
   return (
     ast.schema.narrow(schema, 'union') ??
@@ -16,21 +18,19 @@ function findUnion(schema: ast.SchemaNode): ast.SchemaNodeByType['union'] | null
   )
 }
 
-// The enum values `objNode` pins `propertyName` to, without `null`.
-function pinnedValues(objNode: ast.SchemaNodeByType['object'], propertyName: string): DiscriminatorTarget['enumValues'] {
+function pinnedValues({ objNode, propertyName }: { objNode: ast.SchemaNodeByType['object']; propertyName: string }): DiscriminatorTarget['enumValues'] {
   const prop = objNode.properties.find((p) => p.name === propertyName)
   const enumNode = prop ? ast.schema.narrow(prop.schema, 'enum') : null
   return enumNode?.enumValues?.filter((v): v is string | number | boolean => v !== null) ?? []
 }
 
-// A member with a discriminant value is an intersection of its ref and an object that pins the property.
-function memberDiscriminant(member: ast.SchemaNode, propertyName: string): { name: string; enumValues: DiscriminatorTarget['enumValues'] } | null {
+function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; propertyName: string }): ChildDiscriminant | null {
   const members = ast.schema.narrow(member, 'intersection')?.members ?? []
   const refNode = members.map((m) => ast.schema.narrow(m, 'ref')).find(Boolean)
   const objNode = members.map((m) => ast.schema.narrow(m, 'object')).find(Boolean)
   if (!refNode?.name || !objNode) return null
 
-  const enumValues = pinnedValues(objNode, propertyName)
+  const enumValues = pinnedValues({ objNode, propertyName })
   // A child renamed by a name collision is emitted, and looked up, under its unique name.
   return enumValues.length ? { name: refNode.targetName ?? refNode.name, enumValues } : null
 }
@@ -51,12 +51,11 @@ export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<
     const propertyName = unionNode.discriminatorPropertyName
 
     for (const member of unionNode.members) {
-      const child = memberDiscriminant(member, propertyName)
+      const child = memberDiscriminant({ member, propertyName })
       if (!child) continue
       const existing = childMap.get(child.name)
       const enumValues = [...new Set([...(existing?.enumValues ?? []), ...child.enumValues])]
-      if (existing) existing.enumValues = enumValues
-      else childMap.set(child.name, { propertyName, enumValues })
+      childMap.set(child.name, { propertyName: existing?.propertyName ?? propertyName, enumValues })
     }
   }
 

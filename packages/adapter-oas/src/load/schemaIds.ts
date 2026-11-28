@@ -5,21 +5,21 @@ const DATA_KEYS = new Set(['example', 'examples', 'const', 'enum', 'default'])
 const TARGET_KEYS = ['$id', '$anchor', '$dynamicAnchor'] as const
 
 // A named map's keys are entry names, so an `x-` or `default` key there is a real entry.
-function isNamedMap(node: object, keyword: string | undefined): boolean {
+function isNamedMap({ node, keyword }: { node: object; keyword: string | undefined }): boolean {
   return keyword !== undefined && !Array.isArray(node) && namedEntryKeys.has(keyword)
 }
 
-function childKeyword(node: object, key: string, named: boolean): string | undefined {
+function childKeyword({ node, key, named }: { node: object; key: string; named: boolean }): string | undefined {
   return named || Array.isArray(node) ? undefined : key
 }
 
 function walk(node: unknown, pointer: string, visit: (node: Record<string, unknown>, pointer: string) => void, keyword?: string): void {
   if (!node || typeof node !== 'object') return
   if (!Array.isArray(node)) visit(node as Record<string, unknown>, pointer)
-  const named = isNamedMap(node, keyword)
+  const named = isNamedMap({ node, keyword })
   for (const [key, value] of Object.entries(node)) {
     if (!named && (DATA_KEYS.has(key) || key.startsWith('x-'))) continue
-    walk(value, `${pointer}/${escapePointerToken(key)}`, visit, childKeyword(node, key, named))
+    walk(value, `${pointer}/${escapePointerToken(key)}`, visit, childKeyword({ node, key, named }))
   }
 }
 
@@ -43,10 +43,10 @@ export function scanDocument(document: unknown): DocumentScan {
     if (typeof ref === 'string' && !ref.startsWith('#')) scan.externalRef = true
     if (typeof ref === 'string' && ref.startsWith('#/paths/')) scan.pathRefs = true
     if (readsIds && !isArray && TARGET_KEYS.some((key) => typeof record[key] === 'string')) scan.schemaIds = true
-    const named = isNamedMap(node, keyword)
+    const named = isNamedMap({ node, keyword })
     for (const key in record) {
       const childReadsIds = readsIds && (named || !(DATA_KEYS.has(key) || key.startsWith('x-')))
-      visit({ node: record[key], readsIds: childReadsIds, keyword: childKeyword(node, key, named) })
+      visit({ node: record[key], readsIds: childReadsIds, keyword: childKeyword({ node, key, named }) })
     }
   }
   visit({ node: document, readsIds: true })
