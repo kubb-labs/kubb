@@ -33,7 +33,8 @@ import { getConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import { createOutputCheck, type OutputCheck } from './outputCheck.ts'
-import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, listenForKeys, startWatcher } from './utils.ts'
+import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
+import { CTRL_C, listenForKeys } from '../../utils/keys.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
 type FormatterName = Exclude<NonNullable<Config['output']['format']>, 'auto' | false>
@@ -185,12 +186,12 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
       .catch((error) => void Diagnostics.emit(hooks, error))
     return queue
   }
-  const armKeys = quiet
-    ? undefined
-    : listenForKeys({
-        rebuild: () => void rebuild(),
-        quit: (code) => void Promise.resolve(hooks.callHook('kubb:lifecycle:end')).finally(() => process.exit(code)),
-      })
+  const quit = (code: number) => {
+    keys?.restore()
+    void Promise.resolve(hooks.callHook('kubb:lifecycle:end')).finally(() => process.exit(code))
+  }
+  const keys = quiet ? undefined : listenForKeys({ keys: { r: () => void rebuild(), q: () => quit(0), [CTRL_C]: () => quit(130) } })
+  const armKeys = keys?.arm
 
   // The watcher ignores its startup state, so run the first build here. A failing one keeps watching so the user can fix the input.
   await rebuild()
