@@ -50,7 +50,17 @@ function formatDate() {
   return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-function buildBlock({ version, byPackage, contributors, typeOrder, typeHeaders }) {
+/**
+ * Reports a changelog problem on stderr and fails the release command, so a release never ships
+ * with a missing or incomplete changelog without anyone noticing.
+ */
+function fail(message, error) {
+  console.error(`[changelog] ${message}${error ? `: ${error instanceof Error ? error.message : String(error)}` : ''}`)
+  process.exitCode = 1
+}
+
+/** Renders the root CHANGELOG.md block for one release. */
+export function buildBlock({ version, byPackage, contributors, typeOrder = DEFAULTS.typeOrder, typeHeaders = DEFAULTS.typeHeaders }) {
   const lines = [`## v${version} — ${formatDate()}`, '']
 
   for (const pkg of [...byPackage.keys()].sort()) {
@@ -103,23 +113,29 @@ export function aggregate(entries) {
   return { byPackage, contributors: [...contributors].sort() }
 }
 
-function flush() {
+/** Writes the pending release lines into the root CHANGELOG.md once. Runs on process exit. */
+export function flush() {
   if (!pending.length) return
+  const entries = pending.splice(0)
 
   const { rootChangelog, versionPackage, typeOrder, typeHeaders } = {
     ...DEFAULTS,
-    ...(pending[0]?.options ?? {}),
+    ...(entries[0]?.options ?? {}),
   }
 
   let version
   try {
     version = JSON.parse(fs.readFileSync(versionPackage, 'utf8')).version
-  } catch {
+  } catch (error) {
+    fail(`Could not read the version from ${versionPackage}, so ${rootChangelog} was not written`, error)
     return
   }
-  if (!version) return
+  if (!version) {
+    fail(`${versionPackage} has no version, so ${rootChangelog} was not written`)
+    return
+  }
 
-  const { byPackage, contributors } = aggregate(pending)
+  const { byPackage, contributors } = aggregate(entries)
 
   const existing = fs.existsSync(rootChangelog) ? fs.readFileSync(rootChangelog, 'utf8') : ''
   const body = existing.startsWith('---') ? existing.replace(/^---[\s\S]*?---\n\n?/, '') : existing
@@ -150,7 +166,9 @@ export async function getReleaseLine(changeset, type, options = {}) {
   let line
   try {
     line = await changelogGithub.getReleaseLine(changeset, type, options)
-  } catch {
+  } catch (error) {
+    // The entry still lands, without its PR, commit, and contributor links, and the command fails so the release is checked.
+    fail(`Could not fetch the GitHub links for changeset ${changeset.id}, so its entry has no PR or commit links`, error)
     line = `- ${changeset.summary}`
   }
   const packages = Object.fromEntries(changeset.releases.map((r) => [r.name, r.type]))
