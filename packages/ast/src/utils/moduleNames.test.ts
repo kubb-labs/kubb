@@ -121,8 +121,8 @@ describe('createImport', () => {
 
 describe('a copy made without object spread', () => {
   const clones = [
-    ['JSON', <T,>(node: T): T => JSON.parse(JSON.stringify(node)) as T],
-    ['structuredClone', <T,>(node: T): T => structuredClone(node)],
+    ['JSON', <T>(node: T): T => JSON.parse(JSON.stringify(node)) as T],
+    ['structuredClone', <T>(node: T): T => structuredClone(node)],
   ] as const
 
   it.each(clones)('keeps the stale name of a %s copy of an import unless the copy drops it', (_label, clone) => {

@@ -728,7 +728,9 @@ describe('Kubb#generate', () => {
     const project = createProject({ format: false })
     await project.generate()
 
-    const lockfile = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')) as { inputs: Record<string, unknown> }
+    const lockfile = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')) as {
+      inputs: Record<string, unknown>
+    }
 
     expect(Object.keys(lockfile.inputs)).toStrictEqual(['gen'])
   })

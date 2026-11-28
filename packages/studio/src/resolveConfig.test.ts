@@ -129,7 +129,10 @@ describe('mergeOptions', () => {
   })
 
   it('drops unsafe keys at any depth from a value the disk does not have', () => {
-    const merged = mergeOptions({}, JSON.parse('{"group":{"__proto__":{"polluted":true},"type":"tag"},"exclude":[{"constructor":1,"type":"tag"}]}') as Record<string, unknown>)
+    const merged = mergeOptions(
+      {},
+      JSON.parse('{"group":{"__proto__":{"polluted":true},"type":"tag"},"exclude":[{"constructor":1,"type":"tag"}]}') as Record<string, unknown>,
+    )
 
     expect(merged).toStrictEqual({ group: { type: 'tag' }, exclude: [{ type: 'tag' }] })
     expect(Object.getPrototypeOf(merged.group)).toBe(Object.prototype)

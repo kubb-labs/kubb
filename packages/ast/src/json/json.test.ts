@@ -88,7 +88,11 @@ describe('parse', () => {
     ['an input that is not an Input node', '{"version":1,"input":{"kind":"Schema"},"targets":[]}', '`input` is not an Input node'],
     ['an input without a schemas array', '{"version":1,"input":{"kind":"Input","operations":[]},"targets":[]}', '`input` is not an Input node'],
     ['an input without an operations array', '{"version":1,"input":{"kind":"Input","schemas":[]},"targets":[]}', '`input` is not an Input node'],
-    ['a target that is not an object', '{"version":1,"input":{"kind":"Input","schemas":[],"operations":[]},"targets":[{"kind":"Schema"},3]}', 'target 1 is not an object'],
+    [
+      'a target that is not an object',
+      '{"version":1,"input":{"kind":"Input","schemas":[],"operations":[]},"targets":[{"kind":"Schema"},3]}',
+      'target 1 is not an object',
+    ],
   ])('throws on %s', (_label, text, message) => {
     expect(() => parse(text)).toThrow(`Cannot read this AST JSON: ${message}`)
   })
