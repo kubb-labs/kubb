@@ -45,8 +45,6 @@ type StorageCase = {
   create(): Storage
   /** What `readItem` returns after `writeItem(key, value)`; the filesystem driver appends a newline. */
   written(value: string): string
-  /** What `readKeys(base)` returns for `names` under `base`: relative on disk, full keys in memory. */
-  keysUnder(base: string, names: Array<string>): Array<string>
 }
 
 const storages: Array<StorageCase> = [
@@ -54,18 +52,16 @@ const storages: Array<StorageCase> = [
     name: 'memoryStorage',
     create: memoryStorage,
     written: (value) => value,
-    keysUnder: (base, names) => names.map((name) => join(base, name)),
   },
   {
     name: 'fsStorage',
     create: fsStorage,
     written: (value) => `${value}\n`,
-    keysUnder: (_base, names) => names,
   },
 ]
 
 // Every key lives under a temp dir that is removed afterwards, so the filesystem driver never touches the package.
-describe.each(storages)('Storage contract: $name', ({ create, written, keysUnder }) => {
+describe.each(storages)('Storage contract: $name', ({ create, written }) => {
   let dir: string
   let storage: Storage
 
@@ -95,12 +91,26 @@ describe.each(storages)('Storage contract: $name', ({ create, written, keysUnder
     expect(await storage.readItem(key)).toBeNull()
   })
 
-  it('returns every key under a base from readKeys', async () => {
+  it('returns every key under a base from readKeys, as posix paths relative to the base', async () => {
     await storage.writeItem(join(dir, 'a.ts'), 'const a = 1')
     await storage.writeItem(join(dir, 'b.ts'), 'const b = 2')
     await storage.writeItem(join(dir, 'sub', 'c.ts'), 'const c = 3')
 
-    expect((await storage.readKeys(dir)).toSorted()).toStrictEqual(keysUnder(dir, ['a.ts', 'b.ts', 'sub/c.ts']))
+    expect((await storage.readKeys(dir)).toSorted()).toStrictEqual(['a.ts', 'b.ts', 'sub/c.ts'])
+  })
+
+  it('leaves out keys of a sibling folder that shares the base as a prefix', async () => {
+    await storage.writeItem(join(dir, 'gen', 'x.ts'), 'const x = 1')
+    await storage.writeItem(join(dir, 'gen2', 'y.ts'), 'const y = 2')
+    await storage.writeItem(join(dir, 'generated', 'z.ts'), 'const z = 3')
+
+    expect(await storage.readKeys(join(dir, 'gen'))).toStrictEqual(['x.ts'])
+
+    await storage.empty(join(dir, 'gen'))
+
+    expect(await storage.readItem(join(dir, 'gen', 'x.ts'))).toBeNull()
+    expect(await storage.readItem(join(dir, 'gen2', 'y.ts'))).toBe(written('const y = 2'))
+    expect(await storage.readItem(join(dir, 'generated', 'z.ts'))).toBe(written('const z = 3'))
   })
 
   it('returns an empty array from readKeys for a missing base', async () => {

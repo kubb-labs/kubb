@@ -64,16 +64,7 @@ const disk = vi.hoisted(() => ({
 }))
 vi.mock('@kubb/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@kubb/core')>()
-  const createDisk = (): Storage => {
-    const store = core.memoryStorage()
-    return {
-      ...store,
-      async readKeys(base?: string) {
-        const keys = await store.readKeys(base)
-        return base ? keys.map((key) => key.slice(base.length + 1)) : keys
-      },
-    }
-  }
+  const createDisk = (): Storage => core.memoryStorage()
   return {
     ...core,
     checkoutGitInput: vi.fn(core.checkoutGitInput),

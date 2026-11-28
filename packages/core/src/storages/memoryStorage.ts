@@ -1,4 +1,17 @@
+import { toPosixPath } from '@internals/utils'
 import { createStorage } from '../createStorage.ts'
+
+/**
+ * The part of `key` after the folder `base`, as a posix path, or `undefined` when `key` is not
+ * inside `base`. A key equal to `base` gives `''`. Matching stops at a path separator, so
+ * `/p/gen2/a.ts` is not inside `/p/gen`.
+ */
+function relativeTo(key: string, base: string): string | undefined {
+  const path = toPosixPath(key)
+  const folder = toPosixPath(base).replace(/\/+$/, '')
+  if (path === folder) return ''
+  return path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : undefined
+}
 
 /**
  * In-memory storage driver. Useful for testing and dry-run scenarios where
@@ -35,11 +48,12 @@ export const memoryStorage = createStorage(() => {
     },
     async readKeys(base?: string) {
       const keys = [...store.keys()]
-      return base ? keys.filter((k) => k.startsWith(base)) : keys
+      if (!base) return keys
+      return keys.map((key) => relativeTo(key, base)).filter((name): name is string => !!name)
     },
     async empty(base?: string) {
       for (const key of store.keys()) {
-        if (!base || key.startsWith(base)) store.delete(key)
+        if (!base || relativeTo(key, base) !== undefined) store.delete(key)
       }
     },
   }
