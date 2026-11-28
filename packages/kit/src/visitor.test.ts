@@ -359,6 +359,30 @@ describe('generatorVisitor', () => {
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
   })
 
+  it('throws KUBB_PLUGIN_NOT_FOUND after setup for a name that setup already cached a default resolver for', async () => {
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-ghost-reader' },
+      setup(options) {
+        getResolver('plugin-ghost')
+        addTemplate(
+          defineTemplate({
+            kind: 'Schema',
+            render() {
+              getResolver('plugin-ghost')
+              return null
+            },
+          }),
+        )
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([examplePlugin([]), reader])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-ghost') }))
+  })
+
   it('warns when setResolver replaces a default resolver another plugin already read', async () => {
     const early = defineExtension({
       kind: 'plugin',
