@@ -493,7 +493,6 @@ export class Kubb {
     }
   }
 
-
   // A memory storage leaves `output.path` as an earlier run left it, so the passes would format stale files.
   async #processOutput({
     config,
