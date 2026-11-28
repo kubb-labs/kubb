@@ -251,7 +251,7 @@ describe('the handshake', () => {
   })
 
   it('reports every entry of a config array, with the credentials left out of a URL input', async () => {
-    const pets = { ...projectConfig(), input: 'https://alice:secret@example.com/openapi.json?v=2' }
+    const pets = { ...projectConfig(), input: 'https://alice:secret@example.com/openapi.json?v=2&token=t1&api_key=k1&X-Amz-Signature=s1#access_token=t2' }
     const admin = { ...projectConfig(), name: 'admin', input: './admin.yaml', output: { path: 'src/admin' } }
     const { agent } = await connectStudio({ loadConfigs: async () => [pets, admin] })
 
@@ -263,6 +263,15 @@ describe('the handshake', () => {
       { input: 'https://example.com/openapi.json?v=2', output: 'src/gen', outputOptions: { clean: false }, plugins, adapter, parsers: [] },
       { name: 'admin', input: './admin.yaml', output: 'src/admin', outputOptions: {}, plugins, adapter, parsers: [] },
     ])
+  })
+
+  it('keeps the ref and the spec path of a git input, and leaves out its credentials', async () => {
+    const input = 'git+https://bot:secret@example.com/api.git?access_token=t1&depth=1#main:specs/openapi.yaml'
+    const { agent } = await connectStudio({ loadConfigs: async () => [{ ...projectConfig(), input }] })
+
+    const { config } = await agent.connect(info)
+
+    expect(config.configs[0]!.input).toBe('git+https://example.com/api.git?depth=1#main:specs/openapi.yaml')
   })
 
   it('announces the connection once per socket, with what Studio sent', async () => {
