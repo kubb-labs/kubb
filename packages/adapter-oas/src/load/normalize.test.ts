@@ -233,7 +233,7 @@ describe('validateDocument', () => {
     const error = Diagnostics.from(await validateDocument(invalidSchema, { throwOnError: true }).catch((caught: unknown) => caught))
 
     expect(error).toMatchObject({ code: Diagnostics.code.invalidSpec, severity: 'error' })
-    expect(error.message).not.toMatch(/\u001b\[/)
+    expect(error.message).not.toContain('\u001b[')
     for (const warning of warnings) expect(error.message).toContain(warning.message)
   })
 
