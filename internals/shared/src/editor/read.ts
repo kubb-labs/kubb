@@ -80,15 +80,18 @@ function readPlugins({ source, parsed, config }: { source: string; parsed: Parse
   const importNames = new Map([...getImports(parsed.program)].map(([local, { from }]) => [from, local]))
 
   const active = findCalls(parsed.program, config).map((call) => ({ line: getPosition(source, call.call.start).line, plugin: toPluginView(call) }))
-  const disabled = findDisabled(source, parsed.comments, config).map(({ packageName, line, code }) => ({
-    line,
-    plugin: {
-      importName: importNames.get(packageName) ?? toExportName(packageName),
-      packageName,
-      options: readDisabledOptions(code),
-      disabled: true as const,
-    },
-  }))
+  // A block an edit would refuse is not shown as a disabled plugin.
+  const disabled = findDisabled(source, parsed, config)
+    .filter((block) => !block.invalid)
+    .map(({ packageName, line, code }) => ({
+      line,
+      plugin: {
+        importName: importNames.get(packageName) ?? toExportName(packageName),
+        packageName,
+        options: readDisabledOptions(code),
+        disabled: true as const,
+      },
+    }))
 
   return [...active, ...disabled].sort((a, b) => a.line - b.line).map(({ plugin }) => plugin)
 }

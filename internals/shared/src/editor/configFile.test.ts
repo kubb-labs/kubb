@@ -718,6 +718,31 @@ describe('editConfig', () => {
       const enabled = editConfig({ source: disabled, edits: [{ operation: ConfigEditOperation.ENABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] }).source
       expect(enabled).toBe(source)
     })
+
+    it.each([
+      ['a line count larger than the block', (disabled: string) => disabled.replace('plugin-zod 4', 'plugin-zod 9'), 'is not a comment'],
+      [
+        'a line added inside the block',
+        (disabled: string) => disabled.replace('//   inferred: true,', '//   inferred: true,\n    //   extra: 1,'),
+        'not a call of',
+      ],
+      ['a line removed from the block', (disabled: string) => disabled.replace('    // }),\n', ''), 'is not a comment'],
+      ['a block that calls another package', (disabled: string) => disabled.replace('// pluginZod({', '// pluginTs({'), 'not a call of @kubb/plugin-zod'],
+    ])('refuses to enable or remove a block with %s, and leaves the file as it is', (_label, tamper, reason) => {
+      const disabled = tamper(editConfig({ source, edits: [{ operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] }).source)
+
+      for (const operation of [ConfigEditOperation.ENABLE_PLUGIN, ConfigEditOperation.REMOVE_EXTENSION] as const) {
+        const result = editConfig({ source: disabled, edits: [{ operation, plugin: '@kubb/plugin-zod' }] })
+        expect(result.outcomes[0]).toMatchObject({ applied: false, reason: expect.stringContaining(reason) })
+        expect(result.source).toBe(disabled)
+      }
+    })
+
+    it('reads no disabled plugin from a marker whose package is no package name', () => {
+      const marked = source.replace('    pluginZod({', '    // kubb:disabled ../../etc 1\n    // pluginZod({ inferred: true }),\n    pluginZod({')
+      const view = readConfig(marked)
+      expect(view.managed && view.configs[0]!.plugins.map((plugin) => plugin.packageName)).toStrictEqual(['@kubb/plugin-ts', '@kubb/plugin-zod'])
+    })
   })
 
   describe('edits Studio sends malformed', () => {

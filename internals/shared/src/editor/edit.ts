@@ -1,5 +1,5 @@
 import { getErrorMessage, memo, read, writeRaw } from '@internals/utils'
-import { type CallExpression, type Comment, type Expression, type ObjectExpression, type Program, nodeTypes, parseSource } from './ast.ts'
+import { type CallExpression, type Expression, type ObjectExpression, type Program, nodeTypes, parseSource } from './ast.ts'
 import { findEscapingOutputPath, isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isSafeKey, toExportName } from './rules.ts'
 import { appendItem, getPosition, IDENTIFIER_PATTERN, printKey, printValue, quotes, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, extensionKinds, type InstalledExtensions, type OptionValue } from './types.ts'
@@ -183,7 +183,7 @@ function editOption({
 
   if (!call) {
     if (kind === extensionKinds.adapter) return { reason: `${edit.plugin} is not the config's adapter` }
-    const disabled = kind === extensionKinds.plugin && findDisabled(source, parsed.comments, config).some((block) => block.packageName === edit.plugin)
+    const disabled = kind === extensionKinds.plugin && findDisabled(source, parsed, config).some((block) => block.packageName === edit.plugin)
     return { reason: disabled ? `${edit.plugin} is disabled, enable it first` : `${edit.plugin} is not in the ${kind}s array` }
   }
 
@@ -387,9 +387,10 @@ function disablePluginInConfig({
   return disablePlugin(split, reparsed.program, reparsedConfig, edit.plugin)
 }
 
-function enablePlugin(source: string, comments: ReadonlyArray<Comment>, config: ObjectExpression, plugin: string): EditResult {
-  const block = findDisabled(source, comments, config).find((entry) => entry.packageName === plugin)
+function enablePlugin(source: string, parsed: ParsedConfig, config: ObjectExpression, plugin: string): EditResult {
+  const block = findDisabled(source, parsed, config).find((entry) => entry.packageName === plugin)
   if (!block) return { reason: `${plugin} is not disabled` }
+  if (block.invalid) return { reason: `${plugin} cannot be enabled safely: ${block.invalid}` }
 
   const lines = source.split('\n')
   lines.splice(block.line - 1, block.end - block.line + 1, ...block.code)
@@ -442,7 +443,7 @@ function removeExtension(source: string, edit: RemoveExtensionEdit): EditResult 
 
     const array = getValue(config, `${kind}s`)
     const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
-    const block = findDisabled(current, parsed.comments, config).find((entry) => entry.packageName === edit.plugin)
+    const block = findDisabled(current, parsed, config).find((entry) => entry.packageName === edit.plugin)
 
     if (calls[0] && array?.type === nodeTypes.arrayExpression) {
       const elements = array.elements.filter((element) => element !== null)
@@ -451,6 +452,7 @@ function removeExtension(source: string, edit: RemoveExtensionEdit): EditResult 
       continue
     }
     if (block && kind === extensionKinds.plugin) {
+      if (block.invalid) return { reason: `${edit.plugin} cannot be removed safely: ${block.invalid}` }
       const lines = current.split('\n')
       lines.splice(block.line - 1, block.end - block.line + 1)
       current = lines.join('\n')
@@ -480,7 +482,7 @@ function applyEdit({ source, edit, extensions }: { source: string; edit: ConfigE
     case ConfigEditOperation.DISABLE_PLUGIN:
       return disablePluginInConfig({ source, parsed, config, edit })
     case ConfigEditOperation.ENABLE_PLUGIN:
-      return enablePlugin(source, parsed.comments, config, edit.plugin)
+      return enablePlugin(source, parsed, config, edit.plugin)
     case ConfigEditOperation.ADD_PLUGIN:
       return addPlugin({ source, parsed, config, edit, quote, extensions })
     case ConfigEditOperation.REMOVE_EXTENSION:
