@@ -142,11 +142,8 @@ export function findCircularSchemas(schemas: ReadonlyArray<SchemaNode>): Set<str
 
 type Frame = { name: string; edges: Iterator<string> }
 
-/**
- * Tarjan's algorithm with an explicit stack, so a long ref chain cannot overflow the call stack.
- * A name is circular when its component has more than one member or it references itself. Edges to
- * names outside `graph` are ignored.
- */
+// Tarjan's algorithm with an explicit stack, so a long ref chain cannot overflow the call stack.
+// A name is circular when its component has more than one member or it references itself.
 class CycleFinder {
   readonly #graph: ReadonlyMap<string, ReadonlySet<string>>
   readonly #index = new Map<string, number>()
@@ -172,8 +169,11 @@ class CycleFinder {
     while (this.#frames.length > 0) {
       const frame = this.#frames[this.#frames.length - 1]!
       const step = frame.edges.next()
-      if (step.done) this.#leave(frame)
-      else this.#follow(frame, step.value)
+      if (step.done) {
+        this.#leave(frame)
+        continue
+      }
+      this.#follow({ frame, next: step.value })
     }
   }
 
@@ -185,20 +185,21 @@ class CycleFinder {
     this.#frames.push({ name, edges: this.#graph.get(name)!.values() })
   }
 
-  #follow(frame: Frame, next: string): void {
+  // Edges to names outside the graph are ignored.
+  #follow({ frame, next }: { frame: Frame; next: string }): void {
     if (!this.#graph.has(next)) return
     if (!this.#index.has(next)) return this.#enter(next)
-    if (this.#onStack.has(next)) this.#lower(frame.name, this.#index.get(next)!)
+    if (this.#onStack.has(next)) this.#lower({ name: frame.name, value: this.#index.get(next)! })
   }
 
-  #lower(name: string, value: number): void {
+  #lower({ name, value }: { name: string; value: number }): void {
     this.#lowLink.set(name, Math.min(this.#lowLink.get(name)!, value))
   }
 
   #leave(frame: Frame): void {
     this.#frames.pop()
     const parent = this.#frames[this.#frames.length - 1]
-    if (parent) this.#lower(parent.name, this.#lowLink.get(frame.name)!)
+    if (parent) this.#lower({ name: parent.name, value: this.#lowLink.get(frame.name)! })
     if (this.#lowLink.get(frame.name) === this.#index.get(frame.name)) this.#closeComponent(frame.name)
   }
 

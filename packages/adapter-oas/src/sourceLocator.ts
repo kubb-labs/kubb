@@ -33,13 +33,13 @@ class IndexCache {
     return memo.create<string, EventIndex | undefined>({ max: 8 })
   }
 
-  get(source: string, compute: () => EventIndex | undefined): EventIndex | undefined {
+  get({ source, compute }: { source: string; compute: () => EventIndex | undefined }): EventIndex | undefined {
     const index = memo(this.#indexes, source, compute)
     this.#keep()
     return index
   }
 
-  set(source: string, index: EventIndex): void {
+  set({ source, index }: { source: string; index: EventIndex }): void {
     this.#indexes.set(source, index)
     this.#keep()
   }
@@ -252,7 +252,7 @@ function parse(source: string): EventIndex | undefined {
  * Keeps the event index of a source the adapter already parsed, so `locate` does not parse it again.
  */
 export function rememberEvents({ source, events }: { source: string; events: ReadonlyArray<Event> }): void {
-  indexes.set(source, indexEvents(events))
+  indexes.set({ source, index: indexEvents(events) })
 }
 
 // The adapter merges `oneOf` or `anyOf` next to `properties` into an `allOf` the spec does not have, so its
@@ -266,7 +266,7 @@ const withoutAllOf = (pointer: string) => pointer.replace(/\/allOf\/\d+(?=\/|$)/
  */
 export const locate: NonNullable<Adapter['locate']> = (source, location) => {
   if (!('pointer' in location)) return undefined
-  const index = indexes.get(source, () => parse(source))
+  const index = indexes.get({ source, compute: () => parse(source) })
   if (!index) return undefined
 
   const locator = createSourceLocator({ index, source })

@@ -51,6 +51,17 @@ class WorkerLog {
     }
   }
 
+  #rotate(): boolean {
+    try {
+      // The old stream keeps its file handle, so lines still in flight land in `<path>.1`.
+      renameSync(this.#path, `${this.#path}.1`)
+      return true
+    } catch {
+      // Logging must not stop generation, so a log that cannot move is emptied instead.
+      return false
+    }
+  }
+
   readonly #settle = (): void => {
     this.#pending--
     if (this.#pending === 0) for (const resolve of this.#waiting.splice(0)) resolve()
@@ -61,14 +72,7 @@ class WorkerLog {
     this.#stream ??= this.#open()
     const bytes = Buffer.from(line).subarray(-this.#maxBytes)
     if (this.#size > 0 && this.#size + bytes.length > this.#maxBytes) {
-      let rotated = true
-      try {
-        // The old stream keeps its file handle, so lines still in flight land in `<path>.1`.
-        renameSync(this.#path, `${this.#path}.1`)
-      } catch {
-        // Logging must not stop generation, so a log that cannot move is emptied instead.
-        rotated = false
-      }
+      const rotated = this.#rotate()
       this.#stream?.end()
       this.#stream = this.#open(rotated ? 'a' : 'w')
       this.#size = 0
@@ -84,7 +88,9 @@ class WorkerLog {
   }
 }
 
-/** Creates the background worker log at `path`. Call `flush()` before `process.exit` so the last lines are on disk. */
+/**
+ * Creates the background worker log at `path`. Call `flush()` before `process.exit` so the last lines are on disk.
+ */
 export function createWorkerLog(options: { path: string; maxBytes?: number }) {
   return new WorkerLog(options)
 }

@@ -89,9 +89,7 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
   return (await hashInputs({ root: config.root, configText, sources: recorded.sources }))?.hash === recorded.hash
 }
 
-/**
- * The directories `output.clean` empties. Throws `KUBB_CLEAN_ROOT` when one is the project root or a parent of it.
- */
+// Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
 function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
   const dirsToClean: Array<[option: string, dir: string]> = []
   if (config.output.clean) dirsToClean.push(['output.path', resolve(config.root, config.output.path)])

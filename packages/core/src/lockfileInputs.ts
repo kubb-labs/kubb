@@ -70,7 +70,6 @@ const installState = [
 class VersionCache {
   readonly #entries = new Map<string, { state: string; versions: Promise<Array<string>> }>()
 
-  /** The cached versions while `state` is unchanged, otherwise what `read` returns. */
   get({ key, state, read }: { key: string; state: string; read: () => Promise<Array<string>> }): Promise<Array<string>> {
     const cached = this.#entries.get(key)
     if (cached?.state === state) return cached.versions
@@ -99,11 +98,7 @@ function hasWorkspaces(packageJSON: string): boolean {
   }
 }
 
-/**
- * Each directory from `root` up that holds a `package.json`, with its text. Stops at the workspace or repository root:
- * the first directory with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`. Without one,
- * the walk goes up to the filesystem root.
- */
+// Without a workspace or repository root, the walk goes up to the filesystem root.
 async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
   const roots: Array<{ dir: string; packageJSON: string }> = []
   for (let dir = resolve(root); ; dir = dirname(dir)) {

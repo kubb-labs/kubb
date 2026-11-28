@@ -19,11 +19,17 @@ function toShape(node: SchemaNode): string {
   return hash('sha256', json)
 }
 
-/** A spec detection already parsed, handed to its build with the `document` and `sources` of that parse. */
+/**
+ * A spec detection already parsed, handed to its build with the `document` and `sources` of that parse.
+ */
 export type ParsedSpec = AdapterParseResult & {
-  /** When the parse started, in milliseconds. */
+  /**
+   * When the parse started, in milliseconds.
+   */
   startedAt: number
-  /** Sends the diagnostics of the parse, and any it reports later, to `sink`. */
+  /**
+   * Sends the diagnostics of the parse, and any it reports later, to `sink`.
+   */
   attach: (sink: (diagnostic: Diagnostic) => void) => void
 }
 
@@ -47,9 +53,13 @@ export type SharedSchemas = {
   written: Map<string, string>
 }
 
-/** What `detectSharedSchemas` returns per config: what it shares, plus the spec it parsed. */
+/**
+ * What `detectSharedSchemas` returns per config: what it shares, plus the spec it parsed.
+ */
 export type DetectedSchemas = SharedSchemas & {
-  /** The spec as detection parsed it. `Kubb.generate` takes it out before the build. */
+  /**
+   * The spec as detection parsed it. `Kubb.generate` takes it out before the build.
+   */
   parsed?: ParsedSpec
 }
 
