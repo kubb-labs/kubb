@@ -1,7 +1,6 @@
 import { exists, getErrorMessage, read, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
-import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
-import { parse } from 'yaml'
+import { CORE_SCHEMA, YAMLException, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents } from '../sourceLocator.ts'
 
 export const urlRegExp = /^https?:\/+/i
@@ -127,9 +126,9 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
  * value, as every JSON parser does. YAML flow syntax also starts with `{`, so a parse failure falls
  * through to YAML. Pass `json: false` for a source known to be YAML.
  *
- * `js-yaml` parses about ten times faster than `yaml`, and rejects duplicate keys instead of
- * keeping the last one. Its core schema keeps timestamps as strings and `<<` as a plain key, as
- * `yaml` does for YAML 1.2.
+ * `js-yaml` rejects duplicate keys instead of keeping the last one. Its core schema keeps
+ * timestamps as strings and `<<` as a plain key, as YAML 1.2 does. A source with several YAML
+ * documents throws, and an empty one returns `null`.
  */
 export function parseYaml(
   data: string,
@@ -142,28 +141,40 @@ export function parseYaml(
       // Not JSON, so YAML parses it below.
     }
   }
+  let documents: Array<unknown>
   try {
     const events = parseEvents(data, {})
-    const documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
-    if (documents.length === 1 && documents[0] !== undefined) {
-      if (remember) rememberEvents({ source: data, events })
-      return documents[0] as object
-    }
-  } catch {
-    // `yaml` parses it again below to report the error with its line and column.
-  }
-  try {
-    return parse(data) as object
+    documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
+    if (remember && documents.length === 1) rememberEvents({ source: data, events })
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidDocument,
       severity: 'error',
-      message: `Cannot parse ${origin} as JSON or YAML: ${getErrorMessage(error)}`,
+      message: `Cannot parse ${origin} as JSON or YAML: ${describeYamlError(error)}`,
       help,
       location: { kind: 'config' },
       cause: toError(error),
     })
   }
+  if (documents.length > 1) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidDocument,
+      severity: 'error',
+      message: `Cannot parse ${origin}: it holds ${documents.length} YAML documents separated by \`---\`, and a spec is one document.`,
+      help,
+      location: { kind: 'config' },
+    })
+  }
+  // An empty source has no document. `null` lets `assertDocument` report that it is not a spec.
+  return (documents[0] ?? null) as object
+}
+
+/**
+ * Formats a `js-yaml` error as its reason and a 1-based line and column, without the source snippet.
+ */
+function describeYamlError(error: unknown): string {
+  if (!(error instanceof YAMLException) || !error.mark) return getErrorMessage(error)
+  return `${error.reason} at line ${error.mark.line + 1}, column ${error.mark.column + 1}`
 }
 
 /**

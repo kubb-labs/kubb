@@ -7,7 +7,6 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
-import * as yaml from 'yaml'
 import { createPublicFetch } from '@kubb/core'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import { assertDocument, bundleDocument, getBaseUri, parseFromConfig, validateDocument, validateDocumentInWorker } from './normalize.ts'
@@ -30,11 +29,6 @@ vi.mock('node:worker_threads', async (importOriginal) => {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-vi.mock('yaml', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('yaml')>()
-  return { ...actual, parse: vi.fn(actual.parse) }
-})
-
 vi.mock('js-yaml', async (importOriginal) => {
   const actual = await importOriginal<typeof import('js-yaml')>()
   return { ...actual, parseEvents: vi.fn(actual.parseEvents) }
@@ -54,7 +48,7 @@ const petSchema: Document = {
 describe('parseFromConfig', () => {
   it('bundles the external refs of inline data from root and lists the files it read', async () => {
     const mocks = path.resolve(__dirname, '../../mocks')
-    const data = yaml.parse(await readFile(path.join(mocks, 'withExternalFileRef.yaml'), 'utf8'))
+    const data = jsYaml.load(await readFile(path.join(mocks, 'withExternalFileRef.yaml'), 'utf8'))
     const sources: Array<string> = []
     const doc = await parseFromConfig({ type: 'data', data, root: mocks }, sources)
 
@@ -110,15 +104,18 @@ describe('parseFromConfig', () => {
     expect(response.content['application/json']!.schema.properties?.second).toStrictEqual({ type: 'string' })
   })
 
-  it('parses inline JSON and YAML without the slower `yaml` parser', async () => {
-    const parse = vi.mocked(yaml.parse)
-    parse.mockClear()
-
-    await parseFromConfig({ type: 'data', data: JSON.stringify(petSchema) })
+  it('parses inline JSON and YAML', async () => {
+    const json = await parseFromConfig({ type: 'data', data: JSON.stringify(petSchema) })
     const doc = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.3\ninfo: { title: Pets API, version: 1.0.0 }\npaths: {}\n' })
 
+    expect(json.info.title).toBe('Pets API')
     expect(doc.info.title).toBe('Pets API')
-    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it('throws KUBB_INVALID_DOCUMENT for inline YAML with several documents', async () => {
+    const error = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.3\n---\nopenapi: 3.1.0\n' }).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidDocument, message: expect.stringContaining('2 YAML documents') })
   })
 
   it('throws KUBB_INVALID_DOCUMENT for an inline object with a reference cycle', async () => {
@@ -193,7 +190,7 @@ describe('parseFromConfig', () => {
     const error = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.0\ninfo:\n  title: [unclosed\n' }).catch((caught: unknown) => caught)
 
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidDocument, location: { kind: 'config' } })
-    expect(Diagnostics.from(error).message).toMatch(/^Cannot parse the inline `input` string as JSON or YAML: .*line \d+, column \d+/s)
+    expect(Diagnostics.from(error).message).toBe('Cannot parse the inline `input` string as JSON or YAML: deficient indentation at line 4, column 1')
     expect(Diagnostics.from(error).cause).toBeInstanceOf(Error)
   })
 
