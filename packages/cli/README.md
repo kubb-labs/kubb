@@ -165,15 +165,17 @@ npx kubb studio
 ```
 
 The first run pairs the project. The CLI prints a short code, and you approve it in Studio. The
-CLI then stores the token per project, in `~/.kubb/projects/<hash>/credentials.json`, where
-`<hash>` is the SHA-256 of the project folder. Later runs reuse it. The pairing key goes to the
-system keychain when one is available, and into the same file otherwise. Set `KUBB_HOME` to
-store this somewhere other than `~/.kubb`.
+CLI then stores the token per project, in `~/.kubb/projects/<hash>/credentials.json`. `<hash>` is
+the SHA-256 of the folder that holds `kubb.config.ts`, which the CLI finds by walking up from the
+current folder. Without a config, it is the current folder. Later runs reuse the token. The pairing
+key goes to the system keychain when one is available, and into the same file otherwise. Set
+`KUBB_HOME` to store the credential files somewhere other than `~/.kubb`.
 
 Each permission is off by default. On the first connect to a project, the CLI shows one checklist
 of the permissions that no flag grants. It saves your answers for that project. Each `--allow-*`
-flag grants its permission and skips it in the checklist. Run `kubb studio permissions` to change
-the saved answers.
+flag grants its permission and skips it in the checklist. Outside an interactive terminal, such as
+in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. Run
+`kubb studio permissions` to change the saved answers.
 
 #### Arguments
 
