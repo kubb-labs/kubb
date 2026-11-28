@@ -121,6 +121,31 @@ describe('CodeIndexer', async () => {
     expect(codeIndex.inputPositions).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
   })
 
+  it('asks the adapter for a key under an operation as an operation', async () => {
+    const file = createFile({
+      baseName: 'Pet.ts',
+      path: 'src/gen/Pet.ts',
+      sources: [
+        { ...createSource({ name: 'GetPetByIdPathParams', nodes: [createText('')] }), pointer: '#/paths/~1pet~1{petId}/get/parameters/0' },
+        { ...createSource({ name: 'Legacy', nodes: [createText('')] }), pointer: '#/definitions/Legacy' },
+      ],
+      imports: [],
+      exports: [],
+    })
+    const kinds: Record<string, string> = {}
+    const adapter = {
+      locate: (_source: string, location: { kind: string; pointer: string }) => {
+        kinds[location.pointer] = location.kind
+        return undefined
+      },
+    } as unknown as Adapter
+
+    await index([{ file, source: '' }], { inputFile: { adapter, text: '', path: 'petStore.yaml' } })
+
+    expect(kinds['#/paths/~1pet~1{petId}/get/parameters/0']).toBe('operation')
+    expect(kinds['#/definitions/Legacy']).toBe('schema')
+  })
+
   it('has no input positions when the adapter cannot place pointers', async () => {
     const codeIndex = await index(petFiles(), { inputFile: { adapter: undefined, text: '', path: 'petStore.yaml' } })
 

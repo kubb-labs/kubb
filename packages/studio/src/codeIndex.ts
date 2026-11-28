@@ -44,8 +44,7 @@ export class CodeIndexer {
     const { operations, refs } = indexInput(input)
     const declarations = this.#declarations
     const pointers = [...new Set([...declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
-    const operationPointers = new Set(operations.map((operation) => operation.pointer))
-    const inputPositions = inputFile && locate({ ...inputFile, pointers, kindOf: (pointer) => (operationPointers.has(pointer) ? 'operation' : 'schema') })
+    const inputPositions = inputFile && locate({ ...inputFile, pointers, kindOf: createKindOf(operations) })
 
     return { declarations, operations, refs, ...(inputPositions && { inputPositions }) }
   }
@@ -64,6 +63,17 @@ export class CodeIndexer {
 
 export function createCodeIndexer(options: CodeIndexerOptions): CodeIndexer {
   return new CodeIndexer(options)
+}
+
+/** For the adapter's `locate`: an operation when the pointer is one of the input's operations or sits under one; a schema otherwise. */
+function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: string) => 'schema' | 'operation' {
+  const pointers = new Set(operations.map((operation) => operation.pointer))
+  return (pointer) => {
+    for (let at = pointer; at.includes('/'); at = at.slice(0, at.lastIndexOf('/'))) {
+      if (pointers.has(at)) return 'operation'
+    }
+    return 'schema'
+  }
 }
 
 /** The operations of the input, and for each operation and named schema the schema pointers it references directly. */
