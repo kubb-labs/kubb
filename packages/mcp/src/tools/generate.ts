@@ -53,6 +53,34 @@ async function checkPaths({
   return input ? checkInputPath({ input, root, base }) : undefined
 }
 
+/** The config file `configPath` names, or the one found from `base`, or the reason there is none. */
+async function findConfig({ configPath, base }: { configPath?: string; base: string }): Promise<{ file: string } | { error: string }> {
+  if (configPath) return checkConfigPath(configPath)
+  const file = findConfigFile(base)
+  if (file) return { file }
+  return {
+    error: `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
+  }
+}
+
+/** The first entry of the config in `file`. Throws when it exports an empty array. */
+async function loadFirstConfig({ file, logLevel, configPath }: { file: string; logLevel?: string; configPath?: string }): Promise<Config> {
+  const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
+  if (!first) {
+    throw new Diagnostics.Error({ code: Diagnostics.code.unknown, severity: 'error', message: 'The config file exports an empty array of configurations' })
+  }
+  return first
+}
+
+/** `userConfig` with the `inputPath` and `outputPath` the AI client passed. */
+function withOverrides(userConfig: Config, { input, output }: { input?: string; output?: string }): Config {
+  return {
+    ...userConfig,
+    input: input ?? userConfig.input,
+    output: output ? { ...userConfig.output, path: output } : userConfig.output,
+  }
+}
+
 export const generateTool = defineTool(
   {
     name: 'kubb_generate',
@@ -88,25 +116,13 @@ export const generateTool = defineTool(
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
 
       const base = path.resolve(process.cwd())
-      const checked = configPath ? await checkConfigPath(configPath) : undefined
-      if (checked && 'error' in checked) return tool.error(checked.error)
-      const file = checked?.file ?? findConfigFile(base)
-      if (!file) {
-        return tool.error(
-          `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
-        )
-      }
+      const found = await findConfig({ configPath, base })
+      if ('error' in found) return tool.error(found.error)
+      const { file } = found
 
       let userConfig: Config
       try {
-        const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
-        if (!first)
-          throw new Diagnostics.Error({
-            code: Diagnostics.code.unknown,
-            severity: 'error',
-            message: 'The config file exports an empty array of configurations',
-          })
-        userConfig = first
+        userConfig = await loadFirstConfig({ file, logLevel, configPath })
       } catch (error) {
         return failure(`Failed to load config ${file}`, [Diagnostics.from(error)])
       }
@@ -120,16 +136,7 @@ export const generateTool = defineTool(
       })
       if (refusal) return tool.error(refusal)
 
-      const config: Config = {
-        ...userConfig,
-        input: input ?? userConfig.input,
-        output: output
-          ? {
-              ...userConfig.output,
-              path: output,
-            }
-          : userConfig.output,
-      }
+      const config = withOverrides(userConfig, { input, output })
 
       notify('CONFIG_READY', 'Configuration ready')
 
