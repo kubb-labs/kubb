@@ -297,12 +297,48 @@ export async function createSnapshot({
       help: 'Check the API key and your plan, then try again.',
     })
   }
-  if (!_data?.snapshot)
+  const snapshot: unknown = _data?.snapshot
+  if (!isPublishedSnapshot(snapshot))
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
       message: `Kubb Studio returned no snapshot (status ${status})`,
       help: 'Try again later.',
     })
-  return _data.snapshot
+  return snapshot
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isStringArray(value: unknown): value is Array<string> {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isSnapshotChanges(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.base === null || isRecord(value.base)) &&
+    isStringArray(value.added) &&
+    isStringArray(value.changed) &&
+    isStringArray(value.removed)
+  )
+}
+
+/**
+ * Checks the fields of a network response that `kubb studio snapshot` prints, so a malformed answer
+ * fails here and not as a `TypeError` while printing.
+ */
+function isPublishedSnapshot(value: unknown): value is PublishedSnapshot {
+  if (!isRecord(value) || !isRecord(value.agent)) return false
+  return (
+    typeof value.id === 'string' &&
+    typeof value.url === 'string' &&
+    typeof value.snapshotIdUrl === 'string' &&
+    typeof value.agent.id === 'string' &&
+    (value.webUrl === undefined || typeof value.webUrl === 'string') &&
+    (value.changes === undefined || isSnapshotChanges(value.changes)) &&
+    (value.branchChanges === undefined || isSnapshotChanges(value.branchChanges))
+  )
 }
