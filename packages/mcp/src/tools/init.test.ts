@@ -31,6 +31,17 @@ describe('init tool', () => {
     expect(existsSync(join(root, 'kubb.config.ts'))).toBe(false)
   })
 
+  it.each(['../outside/spec.yaml', '/etc/hosts', 'git+https://example.com/api.git#main:openapi.yaml'])(
+    'refuses the inputPath %s, and writes nothing',
+    async (inputPath) => {
+      const { isError, text } = await callTool(initTool, { inputPath })
+
+      expect(isError).toBe(true)
+      expect(text).toContain('Invalid inputPath')
+      expect(existsSync(join(root, 'kubb.config.ts'))).toBe(false)
+    },
+  )
+
   it('returns an error, and keeps the file, when kubb.config.ts exists', async () => {
     const existing = 'export default {}\n'
     await writeFile(join(root, 'kubb.config.ts'), existing)

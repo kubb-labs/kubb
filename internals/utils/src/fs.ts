@@ -198,10 +198,7 @@ export function toPosixPath(filePath: string): string {
  * Resolves to `true` when `path` is `parent` itself or nested inside it. Both sides are resolved
  * to absolute paths first, so relative and `..`-containing inputs compare correctly.
  *
- * The check is lexical: it ignores symlinks, so a link inside `parent` that points outside it
- * passes. Use it for paths Kubb builds itself, such as before wiping an output directory, to check
- * that it does not contain the project root. For a path a caller supplied, use
- * {@link isRealPathInside}.
+ * It ignores symlinks, so check a path a caller supplied with {@link isRealPathInside}.
  *
  * @example
  * isPathInside('./src/gen', '.')   // true  — nested inside the root
@@ -222,10 +219,7 @@ export function isPathInside(path: string, parent: string): boolean {
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }
 
-/**
- * The path with every symlink resolved. A path that does not exist yet resolves through its nearest existing parent.
- * Returns `undefined`, so a check fails closed, for a dangling symlink or any error other than a missing path.
- */
+// A missing path resolves through its nearest existing parent. `undefined` for a dangling symlink or another error.
 async function realPath(target: string): Promise<string | undefined> {
   const missing: Array<string> = []
   for (let current = resolve(target); ; current = dirname(current)) {
@@ -233,7 +227,7 @@ async function realPath(target: string): Promise<string | undefined> {
       return join(await realpath(current), ...missing)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return undefined
-      // `realpath` also reports ENOENT for a symlink whose target is gone; that link could later point anywhere.
+      // `realpath` also reports ENOENT for a symlink whose target is gone, and that link could later point anywhere.
       const isDanglingLink = await lstat(current).then(
         (stats) => stats.isSymbolicLink(),
         () => false,
@@ -246,17 +240,7 @@ async function realPath(target: string): Promise<string | undefined> {
 }
 
 /**
- * Resolves to `true` when `target`, after resolving symlinks, is `base` itself or nested inside it.
- * A path that does not exist yet is checked through its nearest existing parent. Fails closed when
- * either path cannot be resolved, such as through a dangling symlink.
- *
- * Guards a path a caller supplied, such as an AI client or Kubb Studio, before Kubb reads or writes
- * it, so a symlink inside `base` cannot lead outside it.
- *
- * @example
- * ```ts
- * if (!(await isRealPathInside({ target: path.resolve(root, input), base: root }))) throw new Error('Outside the project')
- * ```
+ * Like {@link isPathInside}, after resolving symlinks. Fails closed when a path cannot be resolved.
  */
 export async function isRealPathInside({ target, base }: { target: string; base: string }): Promise<boolean> {
   const [real, realBase] = await Promise.all([realPath(target), realPath(base)])

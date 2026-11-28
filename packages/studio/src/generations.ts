@@ -107,7 +107,6 @@ export async function generate({
   signal?: AbortSignal
   allowExec: boolean
   fileRefs?: Array<string>
-  /** The `fetch` the adapter reads URLs with. Unset, it uses the global `fetch`. */
   fetch?: typeof globalThis.fetch
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean

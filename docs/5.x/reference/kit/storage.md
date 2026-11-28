@@ -49,7 +49,6 @@ export const memoryStorage = createStorage(() => {
     },
     async readKeys(base) {
       const keys = [...store.keys()]
-      // Keys inside the folder `base`, relative to it.
       return base ? keys.filter((k) => k.startsWith(`${base}/`)).map((k) => k.slice(base.length + 1)) : keys
     },
     async empty(base) {
@@ -80,7 +79,7 @@ Every member except `writesToDisk` is required. Keys are the files' absolute pat
 
 ### Storage keys {#storage-keys}
 
-`readKeys(base)` returns the keys inside the folder `base` as posix paths relative to it, such as `models/pet.ts`, on every backend. A key under a sibling folder, such as `${base}2/`, is not inside `base`. `empty(base)` removes the same keys. Kubb relies on this shape to check `kubb-lock.json`, so a custom backend must follow it too.
+`readKeys(base)` returns the keys inside the folder `base` as posix paths relative to it, such as `models/pet.ts`, on every backend. A key under a sibling folder, such as `${base}2/`, is not inside `base`. `empty(base)` removes the same keys. A custom backend must return the same shape.
 
 Without `base`, the result depends on the backend.
 

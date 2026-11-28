@@ -1,7 +1,8 @@
 import path from 'node:path'
 import process from 'node:process'
 import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
-import { type Config, createKubb, createPublicFetch, type Diagnostic, Diagnostics, type KubbHooks, Hookable } from '@kubb/core'
+import { createPublicFetch } from '@internals/utils'
+import { type Config, createKubb, type Diagnostic, Diagnostics, type KubbHooks, Hookable } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
@@ -53,6 +54,23 @@ async function checkPaths({
   return input ? checkInputPath({ input, root, base }) : undefined
 }
 
+async function findConfig({ configPath, base }: { configPath?: string; base: string }): Promise<{ file: string } | { error: string }> {
+  if (configPath) return checkConfigPath(configPath)
+  const file = findConfigFile(base)
+  if (file) return { file }
+  return {
+    error: `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
+  }
+}
+
+function withOverrides({ userConfig, input, output }: { userConfig: Config; input?: string; output?: string }): Config {
+  return {
+    ...userConfig,
+    input: input ?? userConfig.input,
+    output: output ? { ...userConfig.output, path: output } : userConfig.output,
+  }
+}
+
 export const generateTool = defineTool(
   {
     name: 'kubb_generate',
@@ -88,14 +106,9 @@ export const generateTool = defineTool(
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
 
       const base = path.resolve(process.cwd())
-      const checked = configPath ? await checkConfigPath(configPath) : undefined
-      if (checked && 'error' in checked) return tool.error(checked.error)
-      const file = checked?.file ?? findConfigFile(base)
-      if (!file) {
-        return tool.error(
-          `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
-        )
-      }
+      const found = await findConfig({ configPath, base })
+      if ('error' in found) return tool.error(found.error)
+      const { file } = found
 
       let userConfig: Config
       try {
@@ -113,16 +126,7 @@ export const generateTool = defineTool(
       })
       if (refusal) return tool.error(refusal)
 
-      const config: Config = {
-        ...userConfig,
-        input: input ?? userConfig.input,
-        output: output
-          ? {
-              ...userConfig.output,
-              path: output,
-            }
-          : userConfig.output,
-      }
+      const config = withOverrides({ userConfig, input, output })
 
       notify('CONFIG_READY', 'Configuration ready')
 

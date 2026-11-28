@@ -62,7 +62,7 @@ The function gets the CLI context:
 
 Pass an array to generate from several specs in one run. A config function can return an array too.
 
-The array needs at least one config. Kubb stops with an error that names the file when the config, or what its function returns, is not an object or a non-empty array of objects.
+The array needs at least one config. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array of them.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -449,7 +449,7 @@ Some runs refuse local files:
 
 To fix a refused file, move it into the project, start your agent with [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), or inline the schema.
 
-A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a redirect to such a host. It checks the address each connection uses, so a host name cannot switch to a private address after the check. It connects directly and does not use HTTP_PROXY or HTTPS_PROXY. `--allow-file-refs` lifts this limit too. A sandbox or managed agent applies the same limit to a URL input.
+A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a redirect to such a host. It connects directly and does not use HTTP_PROXY or HTTPS_PROXY. `--allow-file-refs` lifts this limit too. A sandbox or managed agent applies the same limit to a URL input.
 
 Every request for a URL input or a `$ref` URL stops after 30 seconds.
 
