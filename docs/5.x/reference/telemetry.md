@@ -36,12 +36,12 @@ sequenceDiagram
 
 A detached process sends the request, so the CLI exits without waiting. The request fails silently after 5 seconds, so an offline machine never interrupts a run.
 
-| Command         | Sends one event                                                |
-| --------------- | -------------------------------------------------------------- |
-| `kubb generate` | Per config, when that config finishes or fails                 |
-| `kubb validate` | When validation finishes or fails                              |
-| `kubb mcp`      | When an MCP client connects, or when the server fails to start |
-| `kubb studio`   | When the Studio command finishes or fails                      |
+| Command         | Sends one event                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `kubb generate` | Per run, once every config finishes, with the plugins of each. `--watch` sends one for its first build only |
+| `kubb validate` | When validation finishes or fails                                                                           |
+| `kubb mcp`      | When an MCP client connects, or when the server fails to start                                              |
+| `kubb studio`   | When the Studio command finishes or fails                                                                   |
 
 Each command prints a telemetry notice to stderr when it starts. `--help`, `-h`, `--version`, `-v`, and `--json` skip it.
 

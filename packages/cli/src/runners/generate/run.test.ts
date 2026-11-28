@@ -7,6 +7,7 @@ import { ast } from '@kubb/ast'
 import { type Config, defineExtension, Diagnostics, fsStorage, memoryStorage, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../config.ts'
+import * as telemetry from '../../telemetry.ts'
 import * as mascot from '../../ui/mascot.ts'
 import * as env from '../../utils/env.ts'
 import { run } from './run.ts'
@@ -266,6 +267,39 @@ describe('shared schemas', () => {
 
     expect(await storage.readItem(shared('stale.ts'))).toBe(expected)
     expect(await storage.readItem(shared('animals.ts'))).toBe('animals')
+  })
+})
+
+describe('telemetry', () => {
+  it('sends one event for a run of several configs, failed when one of them failed', async () => {
+    const report = vi.fn(async () => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const spec = (name: string, ref: string) =>
+      ({
+        root: process.cwd(),
+        input: {
+          openapi: '3.0.3',
+          info: { title: name, version: '1' },
+          paths: {},
+          components: { schemas: { Pet: { type: 'object', properties: { name: { $ref: ref } } } } },
+        },
+        output: { path: `./gen/${name}`, format: false, lint: false },
+        adapter: adapterOas(),
+        plugins: [defineExtension({ kind: 'plugin', meta: { name: `plugin-${name}` }, hooks: {} })()],
+        storage: memoryStorage(),
+      }) satisfies UserConfig as unknown as Config
+
+    await bootstrap({ configs: [spec('pets', '#/components/schemas/Pet'), spec('shop', '#/components/schemas/Missing')] })
+
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        plugins: [expect.objectContaining({ name: 'plugin-pets' }), expect.objectContaining({ name: 'plugin-shop' })],
+        diagnostics: expect.arrayContaining([expect.objectContaining({ code: Diagnostics.code.refNotFound })]),
+      }),
+    )
   })
 })
 

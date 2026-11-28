@@ -21,7 +21,7 @@ import {
   type ReporterName,
 } from '@kubb/core'
 import { version } from '../../../package.json'
-import { trackRun } from '../../telemetry.ts'
+import { type RunResult, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
 import installReporters, { selectReporters } from '../../loggers/reporters.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
@@ -59,15 +59,22 @@ export type GenerateOptions = {
   hooks: Hookable<KubbHooks>
   force?: boolean
   lockfile?: boolean
+  /**
+   * Sends the telemetry event for this run. Watch mode sets it on the first build only, so a session sends one.
+   * @default true
+   */
+  track?: boolean
 }
 
 /**
- * Generates the configs and returns whether every build succeeded.
+ * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
+ * with the plugins, files and diagnostics of every config that finished. It fails when any config failed.
  */
-export async function generate({ configs, hooks, force, lockfile }: GenerateOptions): Promise<boolean> {
-  // Not awaited: a detached process sends each request, so it never delays the summary or the exit.
-  const untrack = hooks.hook('kubb:generation:end', ({ config, filesCreated = 0, status = 'success', hrStart = process.hrtime(), diagnostics }) => {
-    void trackRun({ command: 'generate', hrStart })({
+export async function generate({ configs, hooks, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
+  const hrStart = process.hrtime()
+  const results: Array<Required<Pick<RunResult, 'plugins' | 'filesCreated' | 'diagnostics' | 'status'>>> = []
+  const untrack = hooks.hook('kubb:generation:end', ({ config, filesCreated = 0, status = 'success', diagnostics = [] }) => {
+    results.push({
       plugins: config.plugins.flatMap((p) =>
         p && typeof p === 'object' ? [{ name: p.meta?.name ?? p.name ?? '', options: (p.options ?? {}) as Record<string, unknown> }] : [],
       ),
@@ -84,6 +91,15 @@ export async function generate({ configs, hooks, force, lockfile }: GenerateOpti
     }
   } finally {
     untrack()
+    // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
+    if (track && results.length) {
+      void trackRun({ command: 'generate', hrStart })({
+        plugins: results.flatMap((result) => result.plugins),
+        filesCreated: results.reduce((total, result) => total + result.filesCreated, 0),
+        status: results.every((result) => result.status === 'success') ? 'success' : 'failed',
+        diagnostics: results.flatMap((result) => result.diagnostics),
+      })
+    }
   }
   return succeeded
 }
@@ -160,10 +176,13 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
   // Don't removeAll() between builds, that would also drop logger and lifecycle
   // listeners. Plugin listeners are already disposed by safeBuild's dispose()
   // in its finally block, so re-running generate() on the same hooks emitter is safe.
+  let tracked = false
   const build = async () => {
     const hrStart = process.hrtime()
-    // Every config builds again, since an edited spec can change what the configs share.
-    const succeeded = await generate({ configs, hooks, lockfile })
+    // Every config builds again, since an edited spec can change what the configs share. Only the first build sends
+    // telemetry, so a long session does not start a process per rebuild.
+    const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
+    tracked = true
     const snapshot = tracker.take()
     if (previous) logRebuild({ diff: diffBuilds(previous, snapshot), durationMs: getElapsedMs(hrStart) })
     previous = snapshot
