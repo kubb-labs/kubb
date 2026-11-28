@@ -113,7 +113,9 @@ export async function run({ id: input, configPath, yes, uninstall, dryRun = fals
     // Bundled extensions leave the config but stay installed.
     const bundled = BUNDLED_PACKAGES.includes(artifact.package)
     // Another `defineConfig` entry can still import it, and uninstalling it then breaks the config.
-    const stillImported = readImports(preview.source).includes(artifact.package)
+    // An edited config that cannot be read back counts as still importing it, so nothing is uninstalled on a guess.
+    const imports = readImports(preview.source)
+    const stillImported = !('imports' in imports) || imports.imports.includes(artifact.package)
     const uninstalls = uninstall && !bundled && !stillImported && versions.has(artifact.package)
     if (!preview.changed && !uninstalls) {
       summary(`${manifest.name} is not in the project`, 'success', ['  No changes made'])

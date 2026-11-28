@@ -225,8 +225,13 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
     const preview = configFile && configSource !== undefined ? previewConfig({ details: targets, source: configSource }) : undefined
     // The default parsers written next to a new parser come with `kubb`. A strict node_modules layout
     // only lets the config import direct dependencies, so they are installed at the project's `kubb` version.
-    const before = readImports(configSource ?? '')
-    const added = preview && 'lines' in preview ? readImports(preview.source).filter((name) => !before.includes(name)) : []
+    // A preview with lines parsed both sources, so both import lists are known here.
+    const importsOf = (source: string) => {
+      const result = readImports(source)
+      return 'imports' in result ? result.imports : []
+    }
+    const before = importsOf(configSource ?? '')
+    const added = preview && 'lines' in preview ? importsOf(preview.source).filter((name) => !before.includes(name)) : []
     const bundled = BUNDLED_PACKAGES.filter(
       (name) => added.includes(name) && !versions.has(name) && !targets.some((target) => target.artifact.package === name),
     )
