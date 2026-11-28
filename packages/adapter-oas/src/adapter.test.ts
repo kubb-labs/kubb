@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { ast, type Diagnostic, Diagnostics } from '@kubb/kit'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
 
 const minimalSpec = {
@@ -30,6 +30,22 @@ const minimalSpec = {
 } as const
 
 describe('adapterOas.parse', () => {
+  it('reuses a cached parse only for the same fetch and fileRefs', async () => {
+    const source = { type: 'path', path: 'https://specs.example.com/openapi.json' } as const
+    const serve = () => vi.fn(async (_input: string | URL, _init?: RequestInit) => new Response(JSON.stringify(minimalSpec)))
+    const first = serve()
+    const second = serve()
+    const adapter = adapterOas({ validate: false })
+
+    await adapter.parse(source, { fetch: first as unknown as typeof fetch })
+    await adapter.parse(source, { fetch: first as unknown as typeof fetch })
+    await adapter.parse(source, { fetch: second as unknown as typeof fetch })
+    await adapter.parse(source, { fetch: second as unknown as typeof fetch, fileRefs: [] })
+
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenCalledTimes(2)
+  })
+
   it('restores the sources and document of a cached parse', async () => {
     const mocks = path.resolve(import.meta.dirname, '../mocks')
     const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
