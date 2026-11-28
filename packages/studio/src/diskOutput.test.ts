@@ -67,8 +67,8 @@ it('reviews disk output, stages a run, and retains both across reconnects within
     await expect(reconnected.readFiles({ jobId: 'generated', paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'export const pet = 1\n' },
     })
-    const diff = await reconnected.readDiff({ jobId: 'generated', path: 'src/gen/pet.ts', base: { jobId: output.jobId }, limit: 100 })
-    expect(diff.hunks.flatMap((hunk) => hunk.lines)).toContain('-  // local note')
+    const kept = await reconnected.readFiles({ jobId: output.jobId, paths: ['src/gen/pet.ts'] })
+    expect(kept.files['src/gen/pet.ts']).toContain('  // local note')
 
     await writeFile(join(root, 'src/gen/pet.ts'), 'changed local output\n')
     const changed = (await reconnected.connect(info)).config.configs[0]!.disk!

@@ -3,9 +3,6 @@ import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/as
 import type { Adapter, Hookable, KubbHooks, Parser } from '@kubb/core'
 import type { CodeDeclaration, CodeIndex, InputOperation, InputPositions } from './protocol.ts'
 
-/** A generated declaration before its kind is known: kinds come from the input AST once the build ends. */
-type PlacedDeclaration = Omit<CodeDeclaration, 'kind'>
-
 export type CodeIndexerOptions = {
   /** The hooks of the build to index. */
   hooks: Hookable<KubbHooks>
@@ -19,7 +16,7 @@ export type CodeIndexerOptions = {
 export class CodeIndexer {
   readonly #placeDeclarations: boolean
   readonly #relativePath: CodeIndexerOptions['relativePath']
-  readonly #declarations: Array<PlacedDeclaration> = []
+  readonly #declarations: Array<CodeDeclaration> = []
   readonly #unhook: () => void
   #root = '.'
   #parsers = new Map<string, Parser>()
@@ -44,13 +41,11 @@ export class CodeIndexer {
 
   /** The {@link CodeIndex} of the build. The adapter's `locate` places the keys in `inputFile`, the spec file. */
   build({ input, inputFile }: { input: InputNode | null; inputFile?: { adapter: Adapter | undefined; text: string; path: string } }): CodeIndex {
-    const { operations, usedBy } = indexInput(input)
-    const kindOf = createKindOf(operations)
-    const declarations = this.#declarations.map((declaration) => ({ ...declaration, kind: kindOf(declaration.pointer) }))
-    const pointers = [...new Set([...declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
-    const inputPositions = inputFile && locate({ ...inputFile, pointers, kindOf })
+    const { operations, refs } = indexInput(input)
+    const pointers = [...new Set([...this.#declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
+    const inputPositions = inputFile && locate({ ...inputFile, pointers, kindOf: createKindOf(operations) })
 
-    return { declarations, operations, usedBy, ...(inputPositions && { inputPositions }) }
+    return { declarations: this.#declarations, operations, refs, ...(inputPositions && { inputPositions }) }
   }
 
   /** One declaration per source of `file` that names an input key, placed where the file's parser finds its name. */
@@ -69,8 +64,8 @@ export function createCodeIndexer(options: CodeIndexerOptions): CodeIndexer {
   return new CodeIndexer(options)
 }
 
-/** An operation when the pointer is one of the input's operations or sits under one; a schema otherwise. */
-function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: string) => CodeDeclaration['kind'] {
+/** For the adapter's `locate`: an operation when the pointer is one of the input's operations or sits under one; a schema otherwise. */
+function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: string) => 'schema' | 'operation' {
   const pointers = new Set(operations.map((operation) => operation.pointer))
   return (pointer) => {
     for (let at = pointer; at.includes('/'); at = at.slice(0, at.lastIndexOf('/'))) {
@@ -80,27 +75,21 @@ function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: stri
   }
 }
 
-/** The operations of the input, and for each schema the operations that use it. */
-function indexInput(input: InputNode | null): { operations: Array<InputOperation>; usedBy: Record<string, Array<string>> } {
-  if (!input) return { operations: [], usedBy: {} }
+/** The operations of the input, and for each operation and named schema the schema pointers it references directly. */
+function indexInput(input: InputNode | null): { operations: Array<InputOperation>; refs: Record<string, Array<string>> } {
+  if (!input) return { operations: [], refs: {} }
   const located = input.operations.filter((operation): operation is OperationNode & { pointer: string } => Boolean(operation.pointer))
   const operations = located.map(({ pointer, operationId, method, path }) => ({ pointer, operationId: operationId || undefined, method, path }))
-
-  return { operations, usedBy: collectUsedBy(located, input.schemas) }
-}
-
-/** Every schema pointer of the input, with the pointers of the operations that use it, directly or through other schemas. */
-function collectUsedBy(operations: ReadonlyArray<OperationNode & { pointer: string }>, schemas: InputNode['schemas']): Record<string, Array<string>> {
-  const named = schemas.filter((schema) => schema.name && schema.pointer)
+  const named = input.schemas.filter((schema) => schema.name && schema.pointer)
   const pointerByName = new Map(named.map((schema) => [schema.name!, schema.pointer!]))
-  const usedBy: Record<string, Array<string>> = Object.fromEntries(named.map((schema) => [schema.pointer!, []]))
-  for (const operation of operations) {
-    for (const name of ast.graph.getUsedNames([operation], schemas)) {
-      const pointer = pointerByName.get(name)
-      if (pointer) usedBy[pointer]!.push(operation.pointer)
-    }
-  }
-  return usedBy
+  const toPointers = (names: Iterable<string>) => [...names].flatMap((name) => pointerByName.get(name) ?? [])
+
+  const refs: Record<string, Array<string>> = {}
+  // Without the schema list the walk stops at the schemas an operation names itself.
+  for (const operation of located) refs[operation.pointer] = toPointers(ast.graph.getUsedNames([operation], []))
+  for (const schema of named) refs[schema.pointer!] = toPointers(ast.graph.getRefNames(schema))
+
+  return { operations, refs }
 }
 
 /** Places each pointer in the input text with the adapter's `locate`. `undefined` when it places none. */
@@ -115,7 +104,7 @@ function locate({
   text: string
   path: string
   pointers: ReadonlyArray<string>
-  kindOf: (pointer: string) => CodeDeclaration['kind']
+  kindOf: (pointer: string) => 'schema' | 'operation'
 }): InputPositions | undefined {
   if (!adapter?.locate) return undefined
   const starts = lineStarts(text)

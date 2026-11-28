@@ -5,8 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { diffHunks, getErrorMessage, isPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
-import type { DiffResult } from '@internals/utils'
+import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -26,7 +25,6 @@ import { version as kubbVersion } from '../package.json'
 import { editConfig } from '@internals/shared'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { signAgentPayload } from './agentKey.ts'
-import { pageHunks } from './diff.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, runKubb, updateExtensions } from './extensions.ts'
 import { createGenerationStream } from './generationStream.ts'
 import { createGenerationStore, generate, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
@@ -54,8 +52,6 @@ import {
   MAX_CONNECT_CHALLENGE_LENGTH,
   MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
-  type ReadDiffInput,
-  type ReadDiffResult,
   type ReadFilesInput,
   type ReadFilesResult,
   type ReadInputInput,
@@ -140,7 +136,7 @@ declare global {
        */
       'studio:command': [
         ctx: {
-          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDiff'
+          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput'
           info: string
           /**
            * The Studio user who asked for the command, when Studio names one.
@@ -317,7 +313,6 @@ class Agent extends RpcTarget implements AgentApi {
   #store: GenerationStore | undefined
   readonly #sandboxCacheRoot = path.join(tmpdir(), `kubb-studio-${randomUUID()}`)
   // Kept sets never change, so a diff is computed once and its pages are cut from it.
-  readonly #diffs = new Map<string, DiffResult>()
 
   constructor({ options, session }: AgentOptions) {
     super()
@@ -836,48 +831,6 @@ class Agent extends RpcTarget implements AgentApi {
     await this.#logCommand('readFiles', `read ${Object.keys(result.files).length}/${paths.length} requested file${paths.length === 1 ? '' : 's'}`)
 
     return result
-  }
-
-  /**
-   * Returns one page of the line diff of a file between two kept sets. Refused without `allowRead`.
-   */
-  async readDiff(input: ReadDiffInput): Promise<ReadDiffResult> {
-    this.#assertConnected()
-    if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
-    const { jobId, path, base, cursor = 0, limit } = input
-    if (typeof jobId !== 'string' || !jobId || typeof path !== 'string' || !path || typeof base?.jobId !== 'string' || !base.jobId) {
-      return this.#refuse({ message: AgentMessage.DIFF_REQUEST_INVALID })
-    }
-    if (!isValidPage({ cursor, limit })) {
-      return this.#refuse({ message: AgentMessage.INVALID_PAGE })
-    }
-
-    const [generation, baseGeneration] = await Promise.all([this.#generations.get(jobId), this.#generations.get(base.jobId)])
-    if (!generation || !baseGeneration) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
-
-    // Only paths the sets hold are read, never an arbitrary path.
-    const [after, before] = await Promise.all([
-      this.#generations.read({ generation, paths: [path] }),
-      this.#generations.read({ generation: baseGeneration, paths: [path] }),
-    ])
-    const afterContent = after.files[path]
-    // Over the size cap only hashes are kept, which must not read as a deleted file.
-    if (afterContent === undefined && path in generation.output.hashes) return this.#refuse({ message: AgentMessage.HASHES_ONLY })
-    const beforeContent = before.files[path]
-    if (beforeContent === undefined)
-      return { hunks: [], nextCursor: null, hasBase: false, stats: { additions: 0, deletions: 0, hunks: 0, lines: 0, coarse: false } }
-
-    const key = JSON.stringify([jobId, base.jobId, path])
-    let diff = this.#diffs.get(key)
-    if (!diff) {
-      diff = diffHunks(beforeContent, afterContent ?? '')
-      this.#diffs.set(key, diff)
-      // A few recent diffs cover paging through the open file and switching back to the last one.
-      if (this.#diffs.size > 4) this.#diffs.delete(this.#diffs.keys().next().value!)
-    }
-    await this.#logCommand('readDiff', `read the diff of ${path}`)
-
-    return { ...pageHunks({ hunks: diff.hunks, cursor, limit }), hasBase: true, stats: diff.stats }
   }
 }
 

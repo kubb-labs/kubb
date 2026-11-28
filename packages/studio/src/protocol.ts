@@ -218,18 +218,19 @@ export type GenerateResult = {
  * `files`. `line` and `column` are 1-based (UTF-16), unset when the parser cannot place the name or a formatter, linter
  * or `output.postGenerate` ran.
  */
-export type CodeDeclaration = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
+export type CodeDeclaration = { name: string; pointer: string; path: string; line?: number; column?: number }
 
 export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string }
 
 /**
- * Links the input to the generated code, without file contents. `usedBy` maps every schema pointer to the operations
- * that use it, directly or through other schemas. `inputPositions` places each pointer in a local spec file, unset otherwise.
+ * Links the input to the generated code, without file contents. `refs` maps each operation pointer and each named
+ * schema pointer to the schema pointers it references directly. Studio derives the kinds and the usage from it.
+ * `inputPositions` places each pointer in a local spec file, unset otherwise.
  */
 export type CodeIndex = {
   declarations: Array<CodeDeclaration>
   operations: Array<InputOperation>
-  usedBy: Record<string, Array<string>>
+  refs: Record<string, Array<string>>
   inputPositions?: InputPositions
 }
 
@@ -291,40 +292,6 @@ export type FilePage = { nextCursor: number | null; totalLines: number }
 export type ReadFilesResult = { files: Record<string, string>; pages?: Record<string, FilePage> }
 
 /**
- * Asks for one page of a file's line diff between two kept sets, so a large file never leaves the agent whole.
- * `jobId`'s `output` is the newer side, `base` the older one. `cursor` and `limit` page the patch lines.
- */
-export type ReadDiffInput = { jobId: string; path: string; base: { jobId: string }; cursor?: number; limit: number }
-
-/**
- * One hunk of a diff page, with its `@@` header. Pages hold whole hunks, and only a hunk longer than a page is
- * split: its parts keep `index` and the header.
- */
-export type DiffHunk = { index: number; oldStart: number; oldLines: number; newStart: number; newLines: number; lines: Array<string> }
-
-/**
- * The size of the whole diff, sent with every page, so a viewer can summarize it before reading every page.
- */
-export type DiffStats = {
-  additions: number
-  deletions: number
-  hunks: number
-  /**
-   * Patch lines in all hunks, the range `cursor` pages through.
-   */
-  lines: number
-  /**
-   * True when part of the diff ran out of time and shows as one block that replaces those lines.
-   */
-  coarse: boolean
-}
-
-/**
- * One page of a diff. `hasBase` is false, and the page empty, when the base set does not hold the path.
- */
-export type ReadDiffResult = { hunks: Array<DiffHunk>; nextCursor: number | null; hasBase: boolean; stats: DiffStats }
-
-/**
  * Asks for the Kubb AST one job parsed its spec into. A job the agent no longer keeps fails with {@link AgentMessage.GENERATION_GONE}.
  */
 export type ReadInputInput = { jobId: string }
@@ -349,8 +316,6 @@ export const AgentMessage = {
   FILE_REQUEST_INVALID: 'The request must name an output set and carry paths',
   TOO_MANY_FILES: 'Too many paths were requested at once',
   INVALID_PAGE: 'The requested file page is invalid',
-  DIFF_REQUEST_INVALID: 'The request must name a job, a base, and a path',
-  HASHES_ONLY: 'This agent kept only the hashes of that job',
   /**
    * A read for a job whose files the agent no longer keeps.
    */
@@ -450,10 +415,6 @@ export type AgentApi = {
    * Refused unless the agent was granted `allowRead`, like {@link AgentApi.readFiles}.
    */
   readInput: (input: ReadInputInput) => Promise<ReadInputResult>
-  /**
-   * Refused unless the agent was granted `allowRead`, like {@link AgentApi.readFiles}.
-   */
-  readDiff: (input: ReadDiffInput) => Promise<ReadDiffResult>
 }
 
 /**
