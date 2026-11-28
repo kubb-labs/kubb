@@ -1,9 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readInstalledPackages } from './installedPackages.ts'
 import { serializeConfig, hashInputs } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
+
+vi.mock('./installedPackages.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./installedPackages.ts')>()
+  return { ...actual, readInstalledPackages: vi.fn(actual.readInstalledPackages) }
+})
 
 const makeConfig = (config: Partial<Config> & Record<string, unknown> = {}) =>
   ({ root: '/project', output: { path: './gen' }, plugins: [], ...config }) as Config
@@ -142,9 +148,21 @@ describe('hashInputs', () => {
     writeFileSync(join(root, 'package-lock.json'), '{"version":"1.0.0"}')
     const before = await hashInputs({ root, configText: '{}', sources: [] })
     writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.1.0' }))
-    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.1.0"}')
+    // A different length, so the change shows even where file times are coarse.
+    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.10.0"}')
 
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
+  it('reads the installed packages once while no package.json and no install changes', async () => {
+    const root = project()
+    vi.mocked(readInstalledPackages).mockClear()
+
+    const first = await hashInputs({ root, configText: '{}', sources: [] })
+    const second = await hashInputs({ root, configText: '{}', sources: [] })
+
+    expect(second).toStrictEqual(first)
+    expect(readInstalledPackages).toHaveBeenCalledTimes(1)
   })
 
   it.each([
