@@ -57,9 +57,9 @@ describe('jsonReporter', () => {
     await jsonReporter.drain?.(context)
 
     expect(stdout).toHaveBeenCalledOnce()
-    const reports = JSON.parse(String(stdout.mock.calls[0]?.[0]))
+    const reports = JSON.parse(String(stdout.mock.calls[0]?.[0])) as Array<{ check: { files: Array<unknown> } }>
     expect(reports).toHaveLength(2)
-    expect(reports[0].check.files[0]).toStrictEqual({ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 })
+    expect(reports[0]?.check.files[0]).toStrictEqual({ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 })
   })
 })
 

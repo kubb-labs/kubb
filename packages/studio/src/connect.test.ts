@@ -1146,7 +1146,7 @@ describe('saveConfig', () => {
     try {
       const result = await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: './linked/openapi.yaml' }] })
 
-      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: 'the input is a file outside the project' })
+      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: AgentMessage.INPUT_OUTSIDE_PROJECT })
     } finally {
       await rm(outside, { recursive: true, force: true })
     }
