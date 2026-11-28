@@ -1,7 +1,15 @@
 import { chmod, lstat, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, test, vi } from 'vitest'
+
+const fsPromises = vi.hoisted(() => ({ writeFile: undefined as unknown as ReturnType<typeof vi.fn> }))
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs/promises')>()
+  fsPromises.writeFile = vi.fn(original.writeFile)
+  return { ...original, writeFile: fsPromises.writeFile }
+})
 import { isPathInside, isRealPathInside, listFiles, read, readIfExists, toPosixPath, write, writeAtomic, writeRaw } from './fs.ts'
 
 const rwTestDir = path.join(os.tmpdir(), 'kubb-test-read-write')
@@ -106,6 +114,29 @@ describe('writeAtomic', () => {
 
     expect((await lstat(link)).isSymbolicLink()).toBe(true)
     expect(await read(target)).toBe('new')
+  })
+
+  it('creates the temporary file with the mode of the file it replaces', async () => {
+    const file = path.join(dir, 'private.config.ts')
+    await writeFile(file, 'old')
+    await chmod(file, 0o600)
+    fsPromises.writeFile.mockClear()
+
+    await writeAtomic(file, 'new')
+
+    expect(fsPromises.writeFile).toHaveBeenCalledWith(expect.stringMatching(/\.private\.config\.ts\..+\.tmp$/), 'new', expect.objectContaining({ mode: 0o600, flag: 'wx' }))
+    expect((await stat(file)).mode & 0o777).toBe(0o600)
+  })
+
+  it('keeps a symlink whose target does not exist yet, and creates the target', async () => {
+    await mkdir(path.join(dir, 'targets'), { recursive: true })
+    const link = path.join(dir, 'dangling.config.ts')
+    await symlink('targets/missing.config.ts', link)
+
+    await writeAtomic(link, 'created')
+
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+    expect(await read(path.join(dir, 'targets/missing.config.ts'))).toBe('created')
   })
 
   it('creates missing parent folders', async () => {
