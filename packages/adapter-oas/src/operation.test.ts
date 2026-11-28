@@ -178,3 +178,49 @@ describe('camelCasePathParams', () => {
     expect({ path: node.path, names: node.parameters.map((param) => param.name) }).toStrictEqual(expected)
   })
 })
+
+describe('parseOperation keysToOmit', () => {
+  const components = {
+    schemas: {
+      Id: { type: 'string', readOnly: true },
+      Secret: { type: 'string', writeOnly: true },
+      Base: { type: 'object', properties: { id: { type: 'string', readOnly: true }, createdAt: { type: 'string', readOnly: true } } },
+      Pet: {
+        allOf: [
+          { $ref: '#/components/schemas/Base' },
+          { type: 'object', properties: { name: { type: 'string' }, tag: { $ref: '#/components/schemas/Id' }, password: { $ref: '#/components/schemas/Secret' } } },
+        ],
+      },
+    },
+  }
+  const json = (schema: unknown) => ({ content: { 'application/json': { schema } } })
+
+  it('omits readOnly keys from allOf members and property refs in the request, and writeOnly keys in the response', () => {
+    const document = documentWith(
+      {
+        '/pets': {
+          post: {
+            operationId: 'createPet',
+            requestBody: json({ $ref: '#/components/schemas/Pet' }),
+            responses: { '200': { description: 'OK', ...json({ $ref: '#/components/schemas/Pet' }) } },
+          },
+        },
+      },
+      components,
+    )
+    const [operation] = parseOperations(document)
+
+    expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['id', 'createdAt', 'tag'])
+    expect(operation?.responses[0]?.content?.[0]?.keysToOmit).toStrictEqual(['password'])
+  })
+
+  it('reads a flag set next to a property $ref', () => {
+    const document = documentWith(
+      { '/pets': { post: { requestBody: json({ type: 'object', properties: { owner: { $ref: '#/components/schemas/Base', readOnly: true } } }), responses } } },
+      components,
+    )
+    const [operation] = parseOperations(document)
+
+    expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['owner'])
+  })
+})

@@ -4,6 +4,7 @@ import { pascalCase } from '@kubb/core'
 import { ast, Diagnostics, macroEnumName, Url } from '@kubb/kit'
 import { SUPPORTED_METHODS } from './constants.ts'
 import type { ParseFn } from './emit/parseSchema.ts'
+import { collectSiblingProperties } from './emit/converters/composition.ts'
 import { getItemSchema, getItemShape, isEventStream, isStream } from './model/mediaType.ts'
 import { toAuthRequirements } from './model/security.ts'
 import { toInputServers } from './model/server.ts'
@@ -369,14 +370,18 @@ function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> 
   })
 }
 
-/** Property names whose schema has a truthy `readOnly` or `writeOnly` flag; `$ref` entries are skipped. */
-function collectPropertyKeysByFlag(schema: SchemaObject | null, flag: 'readOnly' | 'writeOnly'): Array<string> | null {
-  if (!schema?.properties) return null
+/**
+ * Property names whose schema has a truthy `readOnly` or `writeOnly` flag. Properties come from the schema,
+ * its `$ref` and its `allOf` members, and a property `$ref` counts when the flag sits next to it or on its target.
+ */
+function collectPropertyKeysByFlag(schema: SchemaObject | null, flag: 'readOnly' | 'writeOnly', refs: Refs): Array<string> | null {
+  if (!schema) return null
 
   const keys: Array<string> = []
-  for (const key in schema.properties) {
-    const prop = schema.properties[key]
-    if (prop && !isReference(prop) && (prop as Record<string, unknown>)[flag]) {
+  for (const [key, prop] of Object.entries(collectSiblingProperties([schema], refs))) {
+    if (!prop || typeof prop !== 'object') continue
+    const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
+    if ((prop as Record<string, unknown>)[flag] || (target && typeof target === 'object' && target[flag])) {
       keys.push(key)
     }
   }
@@ -475,7 +480,7 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
       ast.factory.createContent({
         contentType: ct,
         schema: node,
-        keysToOmit: collectPropertyKeysByFlag(schema, 'readOnly'),
+        keysToOmit: collectPropertyKeysByFlag(schema, 'readOnly', refs),
         ...(mediaType && getEncodingFields(mediaType)),
         ...(mediaType && getExamples(mediaType, refs)),
         ...getStreamField({ contentType: ct, mediaType, refs, document, node }),
@@ -513,7 +518,7 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
       }
       return {
         schema: node,
-        keysToOmit: collectPropertyKeysByFlag(raw, 'writeOnly'),
+        keysToOmit: collectPropertyKeysByFlag(raw, 'writeOnly', refs),
         ...(mediaType && getEncodingFields(mediaType)),
         ...(mediaType && getExamples(mediaType, refs)),
         ...(ct ? getStreamField({ contentType: ct, mediaType, refs, document, node }) : {}),

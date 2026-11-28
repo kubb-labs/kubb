@@ -18,9 +18,15 @@ import { convertAnnotatedEnum } from './annotatedEnum.ts'
 
 /**
  * Collects property schemas from all `allOf` members and outer schema properties,
- * recursively resolving `$ref` pointers.
+ * recursively resolving `$ref` pointers. A later member's property replaces an earlier one with the same name.
+ *
+ * @example
+ * ```ts
+ * collectSiblingProperties([{ $ref: '#/components/schemas/Base' }, { properties: { name: { type: 'string' } } }], refs)
+ * // { id: ..., name: { type: 'string' } }
+ * ```
  */
-function collectSiblingProperties(
+export function collectSiblingProperties(
   allOfMembers: Array<SchemaObject | ReferenceObject>,
   refs: Refs,
   outerProperties?: Record<string, unknown>,
