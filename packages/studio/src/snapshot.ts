@@ -76,7 +76,8 @@ function header(path: string, size: number): Buffer {
   return value
 }
 
-type BuildDist = (input: { configFile: string }) => Promise<void>
+/** Builds a snapshot's `dist` from the tsdown config file at `configFile`. */
+export type BuildDist = (input: { configFile: string }) => Promise<void>
 
 /** Runs {@link TSDOWN_VERSION} through `npx` in the project, so the project's `.npmrc` picks the registry. */
 async function buildWithNpx({ configFile }: { configFile: string }): Promise<void> {
