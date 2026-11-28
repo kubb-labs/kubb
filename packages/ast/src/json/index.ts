@@ -1,13 +1,15 @@
 import { nodeKinds, schemaTypes } from '../constants.ts'
 import type { InputNode } from '../nodes/input.ts'
-import type { SchemaNode } from '../nodes/schema.ts'
 
 const version = 1
 
-type JsonDocument = {
-  version: number
-  input: InputNode
-  targets: Array<SchemaNode>
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Cheap structural checks, so a truncated or hand-edited file fails here and not deep inside a plugin.
+function isInputNode(value: unknown): value is InputNode {
+  return isRecord(value) && value.kind === nodeKinds.input && Array.isArray(value.schemas) && Array.isArray(value.operations)
 }
 
 function isRef(value: unknown): value is { schema: unknown } {
@@ -50,21 +52,31 @@ export function stringify(input: InputNode): string {
 
 /**
  * Reads the text `stringify` wrote back into an `InputNode`. Refs to one schema share one object again.
- * Throws on another format version, or on a ref whose target is missing.
+ * Throws on another format version, on a missing or malformed `input` or `targets`, or on a ref whose
+ * target is missing.
  */
 export function parse(text: string): InputNode {
   // Plain `JSON.parse` and one loop over the tree: a reviver made this about 5 times slower on a large spec.
-  const document = JSON.parse(text) as Partial<JsonDocument> | null
+  const parsed: unknown = JSON.parse(text)
+  const document = isRecord(parsed) ? parsed : {}
 
-  if (document?.version !== version) {
-    throw new Error(`Cannot read this AST JSON: expected format version ${version}, got ${JSON.stringify(document?.version)}.`)
+  if (document.version !== version) {
+    throw new Error(`Cannot read this AST JSON: expected format version ${version}, got ${JSON.stringify(document.version)}.`)
   }
-  if (!document.input || !Array.isArray(document.targets)) {
+  const { input, targets } = document
+  if (!input || !Array.isArray(targets)) {
     throw new Error('Cannot read this AST JSON: `input` or `targets` is missing.')
   }
+  if (!isInputNode(input)) {
+    throw new Error('Cannot read this AST JSON: `input` is not an Input node with `schemas` and `operations` arrays.')
+  }
+  // A target is usually a Schema node, but spec data shaped like a ref, such as an example, writes a plain object.
+  const badTarget = targets.findIndex((target) => !isRecord(target))
+  if (badTarget !== -1) {
+    throw new Error(`Cannot read this AST JSON: target ${badTarget} is not an object.`)
+  }
 
-  const targets = document.targets
-  const stack: Array<unknown> = [document.input, ...targets]
+  const stack: Array<unknown> = [input, ...targets]
   while (stack.length) {
     const value = stack.pop() as Record<string, unknown>
     const ref = isRef(value)
@@ -86,5 +98,5 @@ export function parse(text: string): InputNode {
     }
   }
 
-  return document.input
+  return input
 }

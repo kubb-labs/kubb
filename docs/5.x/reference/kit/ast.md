@@ -205,6 +205,8 @@ const text = ast.json.stringify(root)
 ast.json.parse(text) // InputNode, equal to root
 ```
 
+`ast.json.parse` throws `Cannot read this AST JSON` when the text has another format version, when `input` is not an `Input` node with `schemas` and `operations` arrays, or when a ref points at a missing target. A truncated or hand-edited file fails there, not later in a plugin.
+
 A `FileNode` holds no refs, so plain `JSON.stringify(file)` and `JSON.parse` are enough for files.
 
 ## `ast.ref` {#ast-ref}
