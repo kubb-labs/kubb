@@ -189,6 +189,17 @@ describe('reporters', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
+  it.each([[false], [true]])('reports KUBB_INVALID_CONFIG for a config without output.path (check: %s)', async (check) => {
+    // A JavaScript config can leave out `output.path` without a type error.
+    const withoutPath = { ...config, output: { format: false, lint: false } } as unknown as Config
+
+    const lines = await bootstrap({ configs: [withoutPath], check })
+
+    expect(lines.some((line) => line.includes('KUBB_INVALID_CONFIG'))).toBe(true)
+    expect(lines.some((line) => line.includes('TypeError'))).toBe(false)
+    expect(lines.at(-1)).toBe(check ? 'exit 2' : 'exit 1')
+  })
+
   it('writes the run log to stderr, not stdout, when json owns stdout', async () => {
     const lines = await bootstrap({ configs: [config as unknown as Config], reporters: ['json'] })
 

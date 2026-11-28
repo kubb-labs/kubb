@@ -584,6 +584,8 @@ describe('Kubb#generate', () => {
   ])('fails with a config diagnostic for %s', async (_name, output, message) => {
     hooks = new Hookable<KubbHooks>()
     const processOutput = vi.fn(async () => [])
+    const started = vi.fn()
+    hooks.hook('kubb:generation:start', started)
     // A JavaScript config can hold values the types reject.
     const config = makeConfig({ root: tempRoot(), output: output as unknown as Config['output'] })
 
@@ -591,6 +593,8 @@ describe('Kubb#generate', () => {
 
     expect(result.success).toBe(false)
     expect(processOutput).not.toHaveBeenCalled()
+    // Its listeners read `output.path`, so an invalid config never reaches them.
+    expect(started).not.toHaveBeenCalled()
     expect(result.diagnostics).toMatchObject([
       { code: 'KUBB_INVALID_CONFIG', severity: 'error', location: { kind: 'config' }, message: expect.stringContaining(message) },
     ])

@@ -257,6 +257,12 @@ export class Kubb {
    */
   static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
     const config = resolveConfig(userConfig)
+    // An invalid config is never up to date, so the build runs and reports `KUBB_INVALID_CONFIG`.
+    try {
+      validateConfig(config)
+    } catch {
+      return false
+    }
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesOutputDirectory(config.storage) || config.output.postGenerate?.length) return false
 
@@ -395,6 +401,15 @@ export class Kubb {
     signal?.throwIfAborted()
     const { hooks, config } = this
     const hrStart = process.hrtime()
+
+    // Checked before `kubb:generation:start`, since its listeners, such as the CLI reporter, read `output.path`.
+    try {
+      validateConfig(config)
+    } catch (caughtError) {
+      const diagnostics = [Diagnostics.from(caughtError)]
+      for (const diagnostic of diagnostics) await Diagnostics.emit(hooks, diagnostic)
+      return { success: false, files: [], diagnostics, input: null }
+    }
 
     await hooks.callHook('kubb:generation:start', { config })
     const startedAt = Date.now()
