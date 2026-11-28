@@ -160,6 +160,28 @@ describe('parserTs', () => {
     expect(await parserTs(options).parse(file)).toBe(expected)
   })
 
+  describe('declarations', () => {
+    it('lists each top-level declared name with its offset, through export, and skips comments and strings', () => {
+      const text = [
+        '/** type Pet in a comment */',
+        "const example = ' type Pet = {}'",
+        'export type Pet = { id: number }',
+        'export const petStatusEnum = {} as const',
+        'export interface Tag {}',
+        'export function getPet() {}',
+      ].join('\n')
+
+      const names = parserTs().declarations!(text)
+
+      expect(names.map((item) => item.name)).toEqual(['example', 'Pet', 'petStatusEnum', 'Tag', 'getPet'])
+      for (const { name, offset } of names) expect(text.slice(offset, offset + name.length)).toBe(name)
+    })
+
+    it('returns nothing for text that does not parse', () => {
+      expect(parserTs().declarations!('{ "not": typescript')).toEqual([])
+    })
+  })
+
   describe('copy', () => {
     const file = ast.factory.createFile({ baseName: 'client.ts', path: '/src/client.ts', copy: '/templates/client.ts' })
     const template = [

@@ -5,8 +5,8 @@ import process from 'node:process'
 import { inParallel, isPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
 import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
-import { type FilePage, type ReadFilesResult, type SourceIndex } from './protocol.ts'
-import { buildSourceIndex, createSourceIndexCollector } from './sourceIndex.ts'
+import { buildCodeIndex, createCodeIndexCollector } from './codeIndex.ts'
+import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
 const READ_CONCURRENCY = 50
 const MB = 1024 * 1024
@@ -105,10 +105,10 @@ export async function generate({
   signal?: AbortSignal
   allowExec: boolean
   fileRefs?: Array<string>
-}): Promise<SourceFiles & { input: InputNode | null; index: SourceIndex }> {
+}): Promise<SourceFiles & { input: InputNode | null; codeIndex: CodeIndex }> {
   const config = configs[only]!
   const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
-  const collector = createSourceIndexCollector()
+  const collector = createCodeIndexCollector()
   const buildHooks = hooks ?? new Hookable<KubbHooks>()
   const unhook = buildHooks.hook('kubb:file:processed', collector.onFileProcessed)
   // With `only`, exactly one result is yielded.
@@ -127,25 +127,26 @@ export async function generate({
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
-    index: buildSourceIndex({
+    codeIndex: buildCodeIndex({
       files: collector.files.map((item) => ({ ...item, file: { ...item.file, path: relativeStoragePath({ root, filePath: item.file.path }) } })),
+      parsers: result.kubb.config.parsers,
       input: result.input,
       positions: !rewritten,
-      spec: await readSpecSource({ input: config.input, root }).then((spec) => spec && { ...spec, adapter: result.kubb.config.adapter }),
+      source: await readInputSource({ input: config.input, root }).then((source) => source && { ...source, adapter: result.kubb.config.adapter }),
     }),
   }
 }
 
 /**
- * The text of a spec file inside the project, to place pointers in it. `undefined` for any other input, such as a URL,
- * git, inline or object input: the index then has no spec positions.
+ * The text of an input file inside the project, to place pointers in it. `undefined` for any other input, such as a URL,
+ * git, inline or object input: the index then has no input positions.
  */
-async function readSpecSource({ input, root }: { input: Config['input']; root: string }): Promise<{ source: string; path: string } | undefined> {
+async function readInputSource({ input, root }: { input: Config['input']; root: string }): Promise<{ text: string; path: string } | undefined> {
   if (typeof input !== 'string' || getInputKind(input) !== 'file') return undefined
   const filePath = resolve(root, input)
   if (!isPathInside(filePath, root)) return undefined
-  const source = await readFile(filePath, 'utf8').catch(() => undefined)
-  return source === undefined ? undefined : { source, path: relativeStoragePath({ root, filePath }) }
+  const text = await readFile(filePath, 'utf8').catch(() => undefined)
+  return text === undefined ? undefined : { text, path: relativeStoragePath({ root, filePath }) }
 }
 
 /**

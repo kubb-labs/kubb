@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
-import type { Adapter } from '@kubb/core'
+import type { Adapter, Parser } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { buildSourceIndex, createSourceIndexCollector } from './sourceIndex.ts'
+import { buildCodeIndex, createCodeIndexCollector } from './codeIndex.ts'
 
 const { createContent, createFile, createInput, createOperation, createResponse, createSchema, createSource, createText } = ast.factory
 
@@ -37,10 +37,19 @@ const input = createInput({
   meta: { title: 'Pets' },
 })
 
+// A stand-in for a parser's `declarations`: it finds `<name> =` after `type`, so any parser shape works here.
+const parsers = [
+  {
+    extNames: ['.ts'],
+    declarations: (text: string) =>
+      [...text.matchAll(/^export type (\w+) =/gm)].map((match) => ({ name: match[1]!, offset: match.index + 'export type '.length })),
+  } as unknown as Parser,
+]
+
 const petText = ['/** Generated */', '', '/**', ' * type Pet in a comment', ' */', 'export type Pet = { id: number }'].join('\n')
 
 function collect() {
-  const collector = createSourceIndexCollector()
+  const collector = createCodeIndexCollector()
   collector.onFileProcessed({
     file: createFile({
       baseName: 'Pet.ts',
@@ -65,11 +74,11 @@ function collect() {
   return collector
 }
 
-describe('buildSourceIndex', () => {
+describe('buildCodeIndex', () => {
   it('links each declaration to its file and line, and each schema to the operations that use it', () => {
-    const index = buildSourceIndex({ files: collect().files, input, positions: true })
+    const index = buildCodeIndex({ parsers, files: collect().files, input, positions: true })
 
-    expect(index.entries).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
+    expect(index.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
     expect(index.operations).toEqual([
       { pointer: '#/paths/~1pet~1{petId}/get', operationId: 'getPetById', method: 'GET', path: '/pet/{petId}' },
       { pointer: '#/paths/~1user~1logout/get', operationId: 'logout', method: 'GET', path: '/user/logout' },
@@ -91,19 +100,19 @@ describe('buildSourceIndex', () => {
       },
     } as unknown as Adapter
 
-    const index = buildSourceIndex({ files: collect().files, input, positions: true, spec: { adapter, source, path: 'petStore.yaml' } })
+    const index = buildCodeIndex({ parsers, files: collect().files, input, positions: true, source: { adapter, text: source, path: 'petStore.yaml' } })
 
-    expect(index.spec).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
+    expect(index.input).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
   })
 
   it('has no spec positions when the adapter cannot place pointers', () => {
-    const index = buildSourceIndex({ files: collect().files, input, positions: true, spec: { adapter: undefined, source: '', path: 'petStore.yaml' } })
+    const index = buildCodeIndex({ parsers, files: collect().files, input, positions: true, source: { adapter: undefined, text: '', path: 'petStore.yaml' } })
 
-    expect(index.spec).toBeUndefined()
+    expect(index.input).toBeUndefined()
   })
 
   it('counts positions in the written text when the printed text starts with whitespace', () => {
-    const collector = createSourceIndexCollector()
+    const collector = createCodeIndexCollector()
     const source = '\n\nexport type Pet = number'
     collector.onFileProcessed({
       file: createFile({
@@ -116,14 +125,14 @@ describe('buildSourceIndex', () => {
       source,
     })
 
-    const [entry] = buildSourceIndex({ files: collector.files, input, positions: true }).entries
+    const [entry] = buildCodeIndex({ parsers, files: collector.files, input, positions: true }).declarations
 
     // The storage writes `export type Pet = number`, so `Pet` is on line 1.
     expect(entry).toMatchObject({ line: 1, column: 13 })
   })
 
   it('keeps an entry without a position when the file is not TypeScript', () => {
-    const collector = createSourceIndexCollector()
+    const collector = createCodeIndexCollector()
     collector.onFileProcessed({
       file: createFile({
         baseName: 'pet.json',
@@ -135,14 +144,44 @@ describe('buildSourceIndex', () => {
       source: '{ "Pet": {} }',
     })
 
-    const [entry] = buildSourceIndex({ files: collector.files, input, positions: true }).entries
+    const [entry] = buildCodeIndex({ parsers, files: collector.files, input, positions: true }).declarations
 
     expect(entry).toEqual({ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/pet.json' })
   })
 
-  it('leaves out positions when the written files were rewritten after printing', () => {
-    const index = buildSourceIndex({ files: collect().files, input, positions: false })
+  it('tells operations from schemas by the input AST, whatever the pointers look like', () => {
+    const collector = createCodeIndexCollector()
+    collector.onFileProcessed({
+      file: createFile({
+        baseName: 'Pet.ts',
+        path: 'src/gen/Pet.ts',
+        sources: [
+          { ...createSource({ name: 'GetPetByIdPathParams', nodes: [createText('')] }), pointer: '#/paths/~1pet~1{petId}/get/parameters/0' },
+          { ...createSource({ name: 'Legacy', nodes: [createText('')] }), pointer: '#/definitions/Legacy' },
+        ],
+        imports: [],
+        exports: [],
+      }),
+      source: '',
+    })
 
-    expect(index.entries).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
+    const kinds = buildCodeIndex({ parsers, files: collector.files, input, positions: true }).declarations.map((item) => [item.name, item.kind])
+
+    expect(kinds).toEqual([
+      ['GetPetByIdPathParams', 'operation'],
+      ['Legacy', 'schema'],
+    ])
+  })
+
+  it('places no declaration when the parser of the file has no declarations', () => {
+    const index = buildCodeIndex({ parsers: [{ extNames: ['.ts'] } as unknown as Parser], files: collect().files, input, positions: true })
+
+    expect(index.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
+  })
+
+  it('leaves out positions when the written files were rewritten after printing', () => {
+    const index = buildCodeIndex({ parsers, files: collect().files, input, positions: false })
+
+    expect(index.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
   })
 })

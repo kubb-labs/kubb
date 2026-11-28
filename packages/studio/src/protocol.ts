@@ -209,31 +209,32 @@ export type GenerateResult = {
    * Content fingerprint per file in `files`, to tell changed files apart without reading them.
    */
   hashes: Record<string, string>
-  /** Where each schema and operation of the spec was generated. Sent only with `allowReadAst`. */
-  index?: SourceIndex
+  /** Where each schema and operation of the input was generated. Sent only with `allowReadAst`. */
+  codeIndex?: CodeIndex
 }
 
 /**
- * A generated declaration and the spec key (JSON pointer) it came from. `path` is relative to the project root, as in
- * `files`. `line` and `column` are 1-based (UTF-16), unset when a formatter, linter or `output.postGenerate` ran.
+ * A generated declaration and the input key (JSON pointer) it came from. `path` is relative to the project root, as in
+ * `files`. `line` and `column` are 1-based (UTF-16), unset when the parser cannot place the name or a formatter, linter
+ * or `output.postGenerate` ran.
  */
-export type SourceIndexEntry = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
+export type CodeDeclaration = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
 
-export type SourceIndexOperation = { pointer: string; operationId?: string; method?: string; path?: string }
+export type CodeOperation = { pointer: string; operationId?: string; method?: string; path?: string }
 
 /**
- * Links the spec to the generated code, without file contents. `usedBy` maps a schema pointer to the operations that use
- * it, directly or through other schemas. `spec` places each pointer in a local spec file, unset for any other input.
+ * Links the input to the generated code, without file contents. `usedBy` maps every schema pointer to the operations
+ * that use it, directly or through other schemas. `input` places each pointer in a local input file, unset otherwise.
  */
-export type SourceIndex = {
-  entries: Array<SourceIndexEntry>
-  operations: Array<SourceIndexOperation>
+export type CodeIndex = {
+  declarations: Array<CodeDeclaration>
+  operations: Array<CodeOperation>
   usedBy: Record<string, Array<string>>
-  spec?: SourceIndexSpec
+  input?: InputPositions
 }
 
-/** 1-based positions of each pointer's key in the spec file at `path`. */
-export type SourceIndexSpec = { path: string; positions: Record<string, { line: number; column: number }> }
+/** 1-based positions of each pointer's key in the input file at `path`. */
+export type InputPositions = { path: string; positions: Record<string, { line: number; column: number }> }
 
 /**
  * Asks the agent to apply a batch of edits to the config file on disk. `requestedBy` as for {@link GenerateInput}.
