@@ -53,31 +53,58 @@ export async function migrateLegacyProjectHome(): Promise<void> {
 }
 
 const IDENTITY_FILES = ['credentials.json', 'machine-secret']
+// Names the legacy folder a migration started from, so a later run can finish a partial one.
+const MIGRATION_MARKER = 'migrated-from'
+const LOCK_NAME = 'credentials.lock'
 
 async function moveProjectHome({ legacy, current, cwd, root }: { legacy: string; current: string; cwd: string; root: string }): Promise<void> {
-  const paired = async (dir: string) => (await Promise.all(IDENTITY_FILES.map((name) => exists(path.join(dir, name))))).some(Boolean)
-  if ((await paired(current)) || !(await paired(legacy))) return
-  await mkdir(current, { recursive: true, mode: 0o700 })
-  // Entry by entry, so an empty root folder made by an earlier status or stop call does not block the move.
-  for (const name of await readdir(legacy).catch(() => [])) {
-    await rename(path.join(legacy, name), path.join(current, name)).catch(() => undefined)
-  }
-  await rm(legacy, { recursive: true, force: true }).catch(() => undefined)
-  await rekeyPermissions({ file: path.join(current, CREDENTIALS_FILENAME), from: cwd, to: root })
+  if (!(await exists(legacy))) return
+  await withLock(async () => {
+    const marker = path.join(current, MIGRATION_MARKER)
+    const resuming = (await readFile(marker, 'utf8').catch(() => undefined)) === legacy
+    const paired = async (dir: string) => (await Promise.all(IDENTITY_FILES.map((name) => exists(path.join(dir, name))))).some(Boolean)
+    // Checked again under the lock, since another process may have moved the folder meanwhile.
+    if (!resuming && ((await paired(current)) || !(await paired(legacy)))) return
+    await writeFile(marker, legacy, { mode: 0o600 })
+    if (!(await moveEntries({ from: legacy, to: current }))) return
+    await rekeyPermissions({ file: path.join(current, CREDENTIALS_FILENAME), from: cwd, to: root })
+    if (!(await moveKey({ from: legacy, to: current }))) return
+    await rm(legacy, { recursive: true, force: true })
+    await rm(marker, { force: true })
+  })
+}
 
-  // The keychain account is the folder path, so the agent key follows the folder.
-  const keyring = await import('@napi-rs/keyring').catch(() => null)
-  if (!keyring) return
-  const options = { linux: { store: 'secret-service' } } as const
-  const from = new keyring.AsyncEntry(keychainService, legacy, options)
-  try {
-    const key = await from.getPassword()
-    if (!key) return
-    await new keyring.AsyncEntry(keychainService, current, options).setPassword(key)
-    await from.deletePassword()
-  } catch {
-    // Without a keychain the key sits in the credential file, which moved with the folder.
+// Entry by entry, so an empty root folder made by an earlier status or stop call does not block the move.
+async function moveEntries({ from, to }: { from: string; to: string }): Promise<boolean> {
+  for (const name of await readdir(from).catch(() => [])) {
+    if (name === LOCK_NAME) continue
+    const moved = await rename(path.join(from, name), path.join(to, name)).then(
+      () => true,
+      () => false,
+    )
+    if (!moved) return false
   }
+  return true
+}
+
+// The keychain account is the folder path, so the agent key moves with the folder. Resolves `false` when
+// the key could not be stored under the new account yet, so a later run tries again.
+async function moveKey({ from, to }: { from: string; to: string }): Promise<boolean> {
+  const keyring = await import('@napi-rs/keyring').catch(() => null)
+  if (!keyring) return true
+  const options = { linux: { store: 'secret-service' } } as const
+  const source = new keyring.AsyncEntry(keychainService, from, options)
+  // Without a readable keychain the key sits in the credential file, which already moved.
+  const key = await source.getPassword().catch(() => null)
+  if (!key) return true
+  const target = new keyring.AsyncEntry(keychainService, to, options)
+  const stored = await target
+    .setPassword(key)
+    .then(() => target.getPassword())
+    .catch(() => null)
+  if (stored !== key) return false
+  await source.deletePassword().catch(() => undefined)
+  return true
 }
 
 async function rekeyPermissions({ file, from, to }: { file: string; from: string; to: string }): Promise<void> {
@@ -262,7 +289,7 @@ export function updateCredentials<T extends Credentials | null | undefined>(upda
  */
 async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>): Promise<T> {
   const home = getProjectKubbHome()
-  const lock = path.join(home, 'credentials.lock')
+  const lock = path.join(home, LOCK_NAME)
   const ownerFile = path.join(lock, 'owner')
   await mkdir(home, { recursive: true, mode: 0o700 })
   while (!(await tryLock(lock))) await sleep(LOCK_RETRY_MS)
