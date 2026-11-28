@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, test } from 'vitest'
@@ -94,6 +94,18 @@ describe('writeAtomic', () => {
     await expect(writeAtomic(target, 'content')).rejects.toThrow()
 
     expect((await readdir(dir)).filter((name) => name.endsWith('.tmp'))).toStrictEqual([])
+  })
+
+  it('writes through a symlink and keeps the link', async () => {
+    const target = path.join(dir, 'real.config.ts')
+    const link = path.join(dir, 'linked.config.ts')
+    await writeFile(target, 'old')
+    await symlink(target, link)
+
+    await writeAtomic(link, 'new')
+
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+    expect(await read(target)).toBe('new')
   })
 
   it('creates missing parent folders', async () => {
