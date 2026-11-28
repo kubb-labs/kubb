@@ -9,7 +9,7 @@
   "internals/shared/src/init.test.ts": "Only check of the kubb init config text; packages/cli init run.test.ts mocks the writer.",
   "internals/shared/src/loader.test.ts": "Regression: config reload across .js, .mjs, .cjs, .ts and imported helpers, which Node's import cache broke.",
   "internals/utils/src/casing.test.ts": "camelCase and pascalCase normalizer with acronym, digit, separator and cache branches that drive every generated name.",
-  "internals/utils/src/diff.test.ts": "Branchy differ shared by Studio and kubb generate --diff: segment cuts, timeout fallback, and a property test that rebuilds files from the hunks.",
+  "internals/utils/src/diff.test.ts": "Branchy differ behind kubb generate --diff: segment cuts, timeout fallback, and a property test that rebuilds files from the hunks.",
   "internals/utils/src/fs.test.ts": "write newline and no-rewrite rules against formatters, listFiles filtering and isPathInside path checks are branchy.",
   "internals/utils/src/isCIEnvironment.test.ts": "Small predicate, but the CI=false and CI=0 opt-out branch has no other test in the repo.",
   "internals/utils/src/openInBrowser.test.ts": "Pins the http(s)-or-absolute-path allowlist and the Windows rundll32 call, which keep a server-supplied URL away from a shell.",
