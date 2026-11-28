@@ -537,6 +537,23 @@ describe('adapterOas options', () => {
     expect(dog?.properties[1]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['dog'] } })
   })
 
+  it('patches a child renamed by a name collision for discriminator: propagate', async () => {
+    const spec = {
+      ...discriminatedSpec,
+      components: {
+        ...discriminatedSpec.components,
+        responses: { Cat: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'integer' } } } } } } },
+      },
+    }
+    const node = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+    const cat = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'CatSchema'),
+      'object',
+    )
+
+    expect(cat?.properties[0]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['cat'] } })
+  })
+
   it.each([{ type: 'integer', keys: ['1', '2'], expected: [[1], [2]] }])(
     'coerces mapping keys to the discriminator property type $type $keys',
     async ({ type, keys, expected }) => {

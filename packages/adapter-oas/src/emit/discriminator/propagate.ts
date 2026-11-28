@@ -6,7 +6,7 @@ export type DiscriminatorTarget = {
 }
 
 /**
- * Maps each child schema name to its discriminator patch data by scanning the given
+ * Maps each child schema's emitted name to its discriminator patch data by scanning the given
  * top-level AST schema nodes for union schemas that carry a `discriminatorPropertyName`.
  *
  * Called on a small pre-parsed subset of schemas (only the discriminator parents)
@@ -51,9 +51,11 @@ export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<
       const enumValues = enumNode.enumValues.filter((v): v is string | number | boolean => v !== null)
       if (!enumValues.length) continue
 
-      const existing = childMap.get(refNode.name)
+      // A child renamed by a name collision is emitted, and looked up, under its unique name.
+      const childName = refNode.targetName ?? refNode.name
+      const existing = childMap.get(childName)
       if (!existing) {
-        childMap.set(refNode.name, { propertyName: discriminatorPropertyName, enumValues: [...new Set(enumValues)] })
+        childMap.set(childName, { propertyName: discriminatorPropertyName, enumValues: [...new Set(enumValues)] })
         continue
       }
       existing.enumValues = [...new Set([...existing.enumValues, ...enumValues])]
