@@ -14,7 +14,9 @@ import type { DiagnosticLocation } from './diagnostics.ts'
  */
 export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
 
-/** `fetch` reads the URL input and every `$ref` URL. Unset, the adapter uses the global `fetch`, and with `fileRefs` a public-only one for `$ref` URLs. */
+/**
+ * `fetch` reads the URL input and every `$ref` URL. Unset, the adapter uses the global `fetch`, and with `fileRefs` a public-only one for `$ref` URLs.
+ */
 export type AdapterParseOptions = { signal?: AbortSignal; fileRefs?: Array<string>; fetch?: typeof fetch }
 
 export type AdapterValidateOptions = { throwOnError?: boolean; fileRefs?: Array<string>; fetch?: typeof fetch }

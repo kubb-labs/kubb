@@ -12,9 +12,10 @@ const TIMEOUT_MS = 60_000
 const IDLE_TIMEOUT_MS = 30_000
 const MAX_BYTES = 50 * 1024 * 1024
 
-/** Options for {@link createPublicFetch}. */
 export type PublicFetchOptions = {
-  /** The addresses to refuse. Defaults to the ranges {@link isPublicAddress} refuses. */
+  /**
+   * The addresses to refuse. Defaults to the ranges {@link isPublicAddress} refuses.
+   */
   blocked?: net.BlockList
 }
 
@@ -26,7 +27,9 @@ class NotPublicAddressError extends Error {
   }
 }
 
-/** Whether `error`, or an error on its `cause` chain, is a {@link createPublicFetch} refusal of a host that is not public. */
+/**
+ * Whether `error`, or an error on its `cause` chain, is a {@link createPublicFetch} refusal of a host that is not public.
+ */
 export function isNotPublicAddressError(error: unknown): boolean {
   for (let current = error; current instanceof Error; current = current.cause) {
     if (current.name === 'NotPublicAddressError') return true
@@ -61,8 +64,8 @@ class Download {
 
   // After the headers, `req.destroy` and the `signal` option drop the body silently, so a cut body would read as complete.
   #fail(error: Error): void {
-    if (this.#body) this.#body.destroy(error)
-    else this.#req?.destroy(error)
+    const target = this.#body ?? this.#req
+    target?.destroy(error)
   }
 
   readonly #abort = (): void => this.#fail(this.#signal.reason)
@@ -125,21 +128,21 @@ class PublicFetch {
   }
 
   readonly fetch = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
-    let url = toGetUrl(input, init)
+    let url = toGetUrl({ input, init })
     const signal = withDeadline(init?.signal)
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const response = await new Download({ url, blocked: this.#blocked, signal }).start()
-      const next = redirectOf(response, url)
+      const next = redirectOf({ response, url })
       if (!next) return response
       await response.body?.cancel()
-      assertNoDowngrade(url, next)
+      assertNoDowngrade({ url, next })
       url = next
     }
     throw new Error(`Stopped after ${MAX_REDIRECTS} redirects from ${String(input)}`)
   }
 }
 
-function toGetUrl(input: Parameters<typeof fetch>[0], init?: RequestInit): URL {
+function toGetUrl({ input, init }: { input: Parameters<typeof fetch>[0]; init?: RequestInit }): URL {
   if (typeof input !== 'string' && !(input instanceof URL)) throw new TypeError('The public-only fetch takes a URL, not a Request')
   if (init?.method && init.method.toUpperCase() !== 'GET') throw new TypeError('The public-only fetch only sends GET requests')
   return new URL(input)
@@ -150,12 +153,12 @@ function withDeadline(signal: AbortSignal | null | undefined): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout
 }
 
-function redirectOf(response: Response, url: URL): URL | undefined {
+function redirectOf({ response, url }: { response: Response; url: URL }): URL | undefined {
   const location = response.headers.get('location')
   return REDIRECTS.has(response.status) && location ? new URL(location, url) : undefined
 }
 
-function assertNoDowngrade(url: URL, next: URL): void {
+function assertNoDowngrade({ url, next }: { url: URL; next: URL }): void {
   if (url.protocol === 'https:' && next.protocol === 'http:') throw new Error(`Refused a redirect from https to http: ${next.href}`)
 }
 

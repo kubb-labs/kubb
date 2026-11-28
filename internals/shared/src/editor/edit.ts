@@ -425,15 +425,13 @@ function removeUnusedImports(source: string, packageName: string): string {
   }, source)
 }
 
-/** Deletes a `disable-plugin` block, or refuses one whose marker does not match its lines. */
-function removeDisabled(source: string, block: DisabledBlock, plugin: string): EditResult {
+function removeDisabled({ source, block, plugin }: { source: string; block: DisabledBlock; plugin: string }): EditResult {
   if (block.invalid) return { reason: `${plugin} cannot be removed safely: ${block.invalid}` }
   const lines = source.split('\n')
   lines.splice(block.line - 1, block.end - block.line + 1)
   return { source: lines.join('\n') }
 }
 
-/** Removes the first call or disabled block of the package from `config`, or `undefined` when it holds none. */
 function removeNext({
   source,
   parsed,
@@ -455,7 +453,7 @@ function removeNext({
     return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
   }
   const block = kind === extensionKinds.plugin ? findDisabled(source, parsed, config).find((entry) => entry.packageName === edit.plugin) : undefined
-  return block && removeDisabled(source, block, edit.plugin)
+  return block && removeDisabled({ source, block, plugin: edit.plugin })
 }
 
 /**

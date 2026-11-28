@@ -227,7 +227,7 @@ async function realPath(target: string): Promise<string | undefined> {
       return join(await realpath(current), ...missing)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return undefined
-      // `realpath` also reports ENOENT for a symlink whose target is gone; that link could later point anywhere.
+      // `realpath` also reports ENOENT for a symlink whose target is gone, and that link could later point anywhere.
       const isDanglingLink = await lstat(current).then(
         (stats) => stats.isSymbolicLink(),
         () => false,
@@ -239,7 +239,9 @@ async function realPath(target: string): Promise<string | undefined> {
   }
 }
 
-/** Like {@link isPathInside}, after resolving symlinks. Fails closed when a path cannot be resolved. */
+/**
+ * Like {@link isPathInside}, after resolving symlinks. Fails closed when a path cannot be resolved.
+ */
 export async function isRealPathInside({ target, base }: { target: string; base: string }): Promise<boolean> {
   const [real, realBase] = await Promise.all([realPath(target), realPath(base)])
   return real !== undefined && realBase !== undefined && isPathInside(real, realBase)

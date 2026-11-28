@@ -32,7 +32,9 @@ export async function checkConfigPath(configPath: string): Promise<{ file: strin
   return { file }
 }
 
-/** The reason to refuse a spec the AI client supplies: a git input, or a local path outside `base`. */
+/**
+ * The reason to refuse a spec the AI client supplies: a git input, or a local path outside `base`.
+ */
 export async function checkInputPath({ input, root, base }: { input: string; root: string; base: string }): Promise<string | undefined> {
   // The adapter reads `http:/host` as a URL too, so a single slash must not pass as a local path.
   if (/^https?:\/+/i.test(input)) return undefined

@@ -53,7 +53,6 @@ async function checkPaths({
   return input ? checkInputPath({ input, root, base }) : undefined
 }
 
-/** The config file `configPath` names, or the one found from `base`, or the reason there is none. */
 async function findConfig({ configPath, base }: { configPath?: string; base: string }): Promise<{ file: string } | { error: string }> {
   if (configPath) return checkConfigPath(configPath)
   const file = findConfigFile(base)
@@ -63,7 +62,6 @@ async function findConfig({ configPath, base }: { configPath?: string; base: str
   }
 }
 
-/** The first entry of the config in `file`. Throws when it exports an empty array. */
 async function loadFirstConfig({ file, logLevel, configPath }: { file: string; logLevel?: string; configPath?: string }): Promise<Config> {
   const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
   if (!first) {
@@ -72,8 +70,7 @@ async function loadFirstConfig({ file, logLevel, configPath }: { file: string; l
   return first
 }
 
-/** `userConfig` with the `inputPath` and `outputPath` the AI client passed. */
-function withOverrides(userConfig: Config, { input, output }: { input?: string; output?: string }): Config {
+function withOverrides({ userConfig, input, output }: { userConfig: Config; input?: string; output?: string }): Config {
   return {
     ...userConfig,
     input: input ?? userConfig.input,
@@ -136,7 +133,7 @@ export const generateTool = defineTool(
       })
       if (refusal) return tool.error(refusal)
 
-      const config = withOverrides(userConfig, { input, output })
+      const config = withOverrides({ userConfig, input, output })
 
       notify('CONFIG_READY', 'Configuration ready')
 

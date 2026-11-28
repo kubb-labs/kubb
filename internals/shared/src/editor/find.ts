@@ -37,7 +37,9 @@ export type ParsedConfig = { program: Program; comments: ReadonlyArray<Comment>;
 export type ValueNode = Expression | SpreadElement | null | undefined
 export type Import = { from: string; exported: string }
 export type FactoryCall = { importName: string; exportName: string; packageName: string; call: CallExpression }
-/** One `disable-plugin` block. `invalid` says why an edit must not restore or delete it. */
+/**
+ * One `disable-plugin` block. `invalid` says why an edit must not restore or delete it.
+ */
 export type DisabledBlock = { packageName: string; line: number; end: number; code: Array<string>; invalid?: string }
 
 // Finding the config
