@@ -203,6 +203,28 @@ describe('generatorVisitor', () => {
     expect(log).toStrictEqual(['macro:getPet', 'macro:getStore', 'operation:getPet:moved'])
   })
 
+  it('reports a macro failure from operation pruning in a plugin with only a schema template', async () => {
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-macro-fails' },
+      setup(options) {
+        addMacro({
+          name: 'fails',
+          operation: (node: OperationNode) => {
+            if (node.operationId === 'getPet') throw new Error('retag failed')
+            return node
+          },
+        })
+        addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
+        return { ...options, include: [{ type: 'tag', pattern: '^pet$' }] }
+      },
+    })()
+
+    const { diagnostics } = await build([plugin])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ severity: 'error', message: expect.stringContaining('retag failed') }))
+  })
+
   it('keeps the schemas a schemaName include references', async () => {
     const log: Array<string> = []
 
