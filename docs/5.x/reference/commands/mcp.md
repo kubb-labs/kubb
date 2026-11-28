@@ -228,7 +228,7 @@ The server runs in the folder the client starts it in:
 - `kubb_generate` looks for the config there, then in each parent folder.
 - `kubb_generate`, `kubb_validate`, and `kubb_init` reject a git `inputPath`, and a local `inputPath` outside that folder. An `http:` or `https:` `inputPath` is fetched from public hosts only, so `localhost`, a private network address, or a cloud metadata address fails.
 - `kubb_generate` and `kubb_validate` read every spec with the same limits, including the `input` a config names: the spec and its `$ref` URLs come from public hosts only, and a `$ref` reads local files only inside that folder.
-- `kubb_generate` rejects a `configPath` or `outputPath` outside that folder. The checks follow symlinks, and resolve `outputPath` and `inputPath` from the config's `root`.
+- `kubb_generate` rejects a `configPath` or `outputPath` outside that folder, and a config whose own `input` is a git input or a path outside it. The checks follow symlinks, and resolve `outputPath` and `inputPath` from the config's `root`.
 - `kubb_generate` also rejects a config whose own `output.path` is outside that folder, since `output.clean` empties it.
 - `kubb_diff`, `kubb_add`, and `kubb_remove` reject a `configPath` outside that folder too.
 - Every tool that runs the CLI runs it there.
