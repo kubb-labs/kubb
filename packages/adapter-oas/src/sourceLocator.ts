@@ -17,8 +17,24 @@ type EventIndex = {
 
 const flowGap = /(?:[\s,]|#[^\n]*)*/y
 
-// Diagnostics of one run share a source, so its index is kept for the next call.
-const indexes = memo.create<string, EventIndex | undefined>({ max: 1 })
+/**
+ * How long the index of the last source stays in memory after its last use, in milliseconds.
+ */
+export const INDEX_IDLE_MS = 60_000
+
+// Diagnostics of one run share a source, so its index is kept for the next call. A long-lived host, such as the Studio
+// agent or the MCP server, drops it once nothing used it for `INDEX_IDLE_MS`, so a large spec does not stay in memory
+// after its build. A later call parses the source again.
+let indexes = memo.create<string, EventIndex | undefined>({ max: 1 })
+let idleTimer: ReturnType<typeof setTimeout> | undefined
+function keepIndexes(): void {
+  clearTimeout(idleTimer)
+  idleTimer = setTimeout(() => {
+    indexes = memo.create<string, EventIndex | undefined>({ max: 1 })
+  }, INDEX_IDLE_MS)
+  // The timer must not keep a finished CLI run alive.
+  idleTimer.unref?.()
+}
 
 // A plain `1.50` or `~` is a number or null to `js-yaml`, so the document, and the pointer, spell it `1.5` or `null`.
 function toKeyText(text: string): string {
@@ -198,8 +214,12 @@ function parse(source: string): EventIndex | undefined {
   }
 }
 
+/**
+ * Keeps the event index of a source the adapter already parsed, so `locate` does not parse it again.
+ */
 export function rememberEvents({ source, events }: { source: string; events: ReadonlyArray<Event> }): void {
   indexes.set(source, indexEvents(events))
+  keepIndexes()
 }
 
 // The adapter merges `oneOf` or `anyOf` next to `properties` into an `allOf` the spec does not have, so its
@@ -208,11 +228,13 @@ const withoutAllOf = (pointer: string) => pointer.replace(/\/allOf\/\d+(?=\/|$)/
 
 /**
  * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source. A pointer through an `allOf`
- * the spec does not have falls back to the same pointer without its `allOf` steps.
+ * the spec does not have falls back to the same pointer without its `allOf` steps. The index of the last source is
+ * reused until it goes unused for `INDEX_IDLE_MS`.
  */
 export const locate: NonNullable<Adapter['locate']> = (source, location) => {
   if (!('pointer' in location)) return undefined
   const index = memo(indexes, source, () => parse(source))
+  keepIndexes()
   if (!index) return undefined
 
   const locator = createSourceLocator({ index, source })
