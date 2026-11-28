@@ -900,6 +900,47 @@ describe('Kubb.generate', () => {
     expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fetch: scoped }))
   })
 
+  it('builds each shared config from the spec detection parsed, with the diagnostics that parse reported', async () => {
+    const warning: Diagnostic = { code: Diagnostics.code.aliasCycle, severity: 'warning', message: 'Pet only refers to itself.' }
+    const config = () => {
+      const parse = vi.fn(async () => {
+        Diagnostics.report(warning)
+        return ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') })
+      })
+      return { parse, config: makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } }) }
+    }
+    const pets = config()
+    const shop = config()
+
+    const results = await Array.fromAsync(Kubb.generate([pets.config, shop.config]))
+
+    expect(pets.parse).toHaveBeenCalledTimes(1)
+    expect(shop.parse).toHaveBeenCalledTimes(1)
+    expect(results.map((result) => result.input?.schemas.map((schema) => schema.name))).toStrictEqual([['Pet0'], ['Pet0']])
+    for (const result of results) expect(result.diagnostics).toContainEqual(warning)
+  })
+
+  it('parses again in the build when shared configs use one adapter instance', async () => {
+    const parse = vi.fn(async () => ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') }))
+    const adapter = createMockedAdapter({ parse })
+    const config = (output: string) => makeConfig({ root: '/project', adapter, output: { path: output }, shared: { path: './gen/common' } })
+
+    await Array.fromAsync(Kubb.generate([config('./gen/pets'), config('./gen/shop')]))
+
+    expect(parse).toHaveBeenCalledTimes(4)
+  })
+
+  it('parses again when the same instance builds a second time', async () => {
+    const parse = vi.fn(async () => ast.factory.createInput())
+    const config = () => makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } })
+
+    const [first] = await Array.fromAsync(Kubb.generate([config(), config()]))
+    const callsAfterGenerate = parse.mock.calls.length
+    await first!.kubb.safeBuild()
+
+    expect(parse).toHaveBeenCalledTimes(callsAfterGenerate + 1)
+  })
+
   it('generates the configs after one that fails, and marks only that one failed', async () => {
     const config = (parse?: () => Promise<never>) =>
       ({

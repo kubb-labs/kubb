@@ -12,7 +12,7 @@ import { kubbContext, withContext } from './composables.ts'
 import { FileManager } from './fileManager.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
-import type { SharedSchemas } from './detectSharedSchemas.ts'
+import type { ParsedSpec, SharedSchemas } from './detectSharedSchemas.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, KubbHooks } from './types.ts'
@@ -40,6 +40,11 @@ export type DriverOptions = {
    * What `detectSharedSchemas` worked out for this config.
    */
   sharedSchemas?: SharedSchemas
+  /**
+   * The spec `detectSharedSchemas` already parsed for this config. The first `run` uses it instead of parsing the
+   * input again.
+   */
+  parsed?: ParsedSpec
 }
 
 export type RequirePluginContext = {
@@ -181,10 +186,13 @@ export class Driver {
    */
   readonly #unhooks: Array<() => void> = []
 
+  #parsed: ParsedSpec | undefined
+
   constructor(config: Config, options: DriverOptions) {
     this.config = config
     this.options = options
     this.adapter = config.adapter ?? null
+    this.#parsed = options.parsed
   }
 
   get #shared(): { path: string; schemas: Array<string>; written: Map<string, string> } | undefined {
@@ -305,12 +313,21 @@ export class Driver {
 
   /**
    * Parses the adapter source into `this.inputNode`. Idempotent, so repeated calls from
-   * `run` do not re-parse.
+   * `run` do not re-parse. A spec handed over in `options.parsed` is used once, and the
+   * diagnostics its parse reported go to `diagnostics`.
    */
-  async #parseInput(): Promise<void> {
+  async #parseInput(diagnostics: Array<Diagnostic>): Promise<void> {
     if (this.inputNode || !this.adapter || !this.#adapterSource) return
 
     this.options.signal?.throwIfAborted()
+    const parsed = this.#parsed
+    if (parsed) {
+      this.#parsed = undefined
+      parsed.attach((diagnostic) => diagnostics.push(diagnostic))
+      this.inputNode = parsed.input
+      this.inputSources = parsed.sources
+      return
+    }
     const { input, sources } = await parseAdapterSource({
       adapter: this.adapter,
       source: this.#adapterSource,
@@ -444,7 +461,7 @@ export class Driver {
           const outputRoot = resolve(config.root, config.output.path)
 
           // Parse the adapter source into `this.inputNode`.
-          await this.#parseInput()
+          await this.#parseInput(diagnostics)
           // Kit's resolver reads the shared-schema data from memo, so it has to be there before setup.
           this.memo.set('kubb:sharedSchemas', this.#shared)
           await this.setupHooks()

@@ -4,7 +4,7 @@ import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import { type Storage, writesToDisk } from './createStorage.ts'
-import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
+import { detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
@@ -230,6 +230,10 @@ export class Kubb {
   #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal | undefined
   #sharedSchemas: SharedSchemas | undefined
+  // The spec detection parsed, handed to the next driver only. A later build parses again.
+  #parsed: ParsedSpec | undefined
+  // When the current driver's spec was read, if that was before this build started.
+  #inputReadAt: number | undefined
   readonly #fileRefs: Array<string> | undefined
   readonly #fetch: typeof fetch | undefined
 
@@ -278,6 +282,7 @@ export class Kubb {
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
+      kubb.#parsed = detected?.parsed
       try {
         yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }
       } catch (error) {
@@ -335,9 +340,12 @@ export class Kubb {
       signal,
       cleanPaths: dirsToClean.map(([, dir]) => dir),
       sharedSchemas: this.#sharedSchemas,
+      parsed: this.#parsed,
       fileRefs: this.#fileRefs,
       fetch: this.#fetch,
     })
+    this.#inputReadAt = this.#parsed?.startedAt
+    this.#parsed = undefined
     await driver.setup()
 
     this.#driver = driver
@@ -441,7 +449,8 @@ export class Kubb {
     }
 
     const processOutput = options.processOutput ?? runOutputPasses
-    const inputs = await this.#hashInputs({ configText, since: startedAt, sources })
+    // A spec detection parsed was read before this build started.
+    const inputs = await this.#hashInputs({ configText, since: Math.min(startedAt, this.#inputReadAt ?? startedAt), sources })
     const passesConfig = this.#passesConfig({ inputs, force: options.force })
     // Only a storage that writes to disk fills `output.path`, so only then do the passes have fresh files to run over.
     // A memory storage would leave them formatting whatever an earlier run left there.
