@@ -223,7 +223,7 @@ export class GenerationStore {
   readonly #now: () => number
   #index: Array<KeptGeneration> | undefined
   // Index mutations read, drop, and write across awaits, so they run one at a time.
-  #indexLock: Promise<void> = Promise.resolve()
+  #indexLock: Promise<unknown> = Promise.resolve()
 
   constructor({ storage, maxCount, maxMb, ttlMs, now = Date.now }: GenerationStoreOptions) {
     this.#storage = storage
@@ -286,8 +286,16 @@ export class GenerationStore {
    * another, so two at once, such as a generation during a reconnect, never lose an index update.
    */
   add(generation: KeptGeneration): Promise<void> {
-    const next = this.#indexLock.catch(() => {}).then(() => this.#add(generation))
-    this.#indexLock = next
+    return this.#withIndexLock(() => this.#add(generation))
+  }
+
+  /** Runs `step` after every index change queued before it, so a read and the write that follows it see no other change in between. */
+  #withIndexLock<T>(step: () => Promise<T>): Promise<T> {
+    const next = this.#indexLock.catch(() => {}).then(step)
+    this.#indexLock = next.then(
+      () => undefined,
+      () => undefined,
+    )
     return next
   }
 
@@ -313,22 +321,25 @@ export class GenerationStore {
     const jobId = randomUUID()
     const output = await this.keep({ jobId, files, maxSetMb: this.#maxMb })
     const hashes = Object.entries(output.hashes)
-    const previous = (await this.#load()).findLast(
-      (entry) =>
-        entry.initial &&
-        this.#isLive(entry) &&
-        entry.output.paths.length === output.paths.length &&
-        Object.keys(entry.output.hashes).length === hashes.length &&
-        hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
-    )
-    if (previous) {
-      await this.drop(jobId)
-      await this.add(previous)
-      return previous
-    }
-    const generation = { jobId, output, initial: true }
-    await this.add(generation)
-    return generation
+    // The lookup and the add run as one locked step, so a queued add cannot evict the match in between.
+    return this.#withIndexLock(async () => {
+      const previous = (await this.#load()).findLast(
+        (entry) =>
+          entry.initial &&
+          this.#isLive(entry) &&
+          entry.output.paths.length === output.paths.length &&
+          Object.keys(entry.output.hashes).length === hashes.length &&
+          hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
+      )
+      if (previous) {
+        await this.drop(jobId)
+        await this.#add(previous)
+        return previous
+      }
+      const generation = { jobId, output, initial: true }
+      await this.#add(generation)
+      return generation
+    })
   }
 
   /**

@@ -114,6 +114,37 @@ describe('createGenerationStore', () => {
     expect((await store.get('job-2'))?.jobId).toBe('job-2')
   })
 
+  it('keeps the index whole when an add lands while keepInitial reuses an entry', async () => {
+    const base = memoryStorage()
+    let onEmpty: (() => void) | undefined
+    const storage = {
+      ...base,
+      async empty(prefix?: string) {
+        const callback = onEmpty
+        onEmpty = undefined
+        callback?.()
+        await base.empty(prefix)
+      },
+    }
+    const store = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
+    const files = sourceFiles({ 'a.ts': 'same' })
+    const first = await store.keepInitial(files)
+    const other = await store.keep({ jobId: 'job-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
+    let added: Promise<void> | undefined
+    // The reuse drops its candidate copy; an initial add that evicts the match starts right then.
+    onEmpty = () => {
+      added = store.add({ jobId: 'job-b', output: other, initial: true })
+    }
+
+    const reused = await store.keepInitial(files)
+    await added
+
+    expect(reused.jobId).toBe(first.jobId)
+    // The later add wins, and the index still points at files that exist.
+    expect((await store.get('job-b'))?.jobId).toBe('job-b')
+    expect((await storage.readKeys()).some((key) => key.endsWith('b.ts'))).toBe(true)
+  })
+
   it('drops the oldest past the count, and their files with them', async () => {
     const storage = memoryStorage()
     const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })
