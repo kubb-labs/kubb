@@ -327,6 +327,60 @@ async function generateOrSkip({
 }
 
 /**
+ * Loads the configs while the banner plays. A failure has no reporter installed yet, so it is reported
+ * through the default `cli` reporter, and the result is `undefined`.
+ */
+async function loadConfigs({
+  configPath,
+  input,
+  watchMode,
+  logLevelKey,
+  cliReporters,
+  hooks,
+  logLevel,
+  quiet,
+  json,
+}: {
+  configPath?: string
+  input?: string
+  watchMode: boolean
+  logLevelKey: string
+  cliReporters?: Array<ReporterName>
+  hooks: Hookable<KubbHooks>
+  logLevel: number
+  quiet: boolean
+  json: boolean
+}): Promise<Array<Config> | undefined> {
+  // Once the config settles the banner jumps to its last frame, so no frame lands between log lines.
+  const bannerCut = new AbortController()
+  const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
+  const loading = getConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'], reporters: cliReporters })
+  // A rejection is handled below; this also keeps it from counting as unhandled during the banner.
+  void loading.then(
+    () => bannerCut.abort(),
+    () => bannerCut.abort(),
+  )
+  await banner
+
+  if (!quiet) logIntro({ title: 'Configuration' })
+
+  const configSpinner = createSpinner()
+  try {
+    if (!quiet) configSpinner.start('Loading config')
+    const loaded = await loading
+    if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
+    return loaded.configs
+  } catch (error) {
+    if (!quiet) configSpinner.error('Config failed loading')
+    if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
+    // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
+    await Diagnostics.emit(hooks, error)
+    if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
+    return undefined
+  }
+}
+
+/**
  * Runs the full Kubb generation lifecycle for the given CLI options.
  * Loads configs, sets up the reporters (CLI `--reporter` picks which of `config.reporters` to trigger),
  * calls `generate` for each config entry, and prints an update notice when a newer version is known.
@@ -369,49 +423,8 @@ export async function run({
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
   if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
 
-  // The config loads while the banner plays. Once it settles the banner jumps to its last frame, so
-  // the build starts right away and no frame lands between log lines.
-  const bannerCut = new AbortController()
-  const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
-  const loading = getConfigs({
-    configPath,
-    input,
-    watch: watchMode,
-    logLevel: logLevelKey as CLIOptions['logLevel'],
-    reporters: cliReporters,
-  })
-  // A rejection is handled below; this also keeps it from counting as unhandled during the banner.
-  void loading.then(
-    () => bannerCut.abort(),
-    () => bannerCut.abort(),
-  )
-  await banner
-
-  if (!quiet) {
-    logIntro({ title: 'Configuration' })
-  }
-
-  // Load the config first so `config.reporters` can pick the reporters. A failure here has no
-  // reporter installed yet, so fall back to the default `cli` reporter to surface it.
-  const configSpinner = createSpinner()
-  let configs: Array<Config>
-  let resolvedConfigPath: string
-  try {
-    if (!quiet) configSpinner.start('Loading config')
-
-    const loaded = await loading
-    configs = loaded.configs
-    resolvedConfigPath = loaded.configPath
-
-    if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), resolvedConfigPath))}`)
-  } catch (error) {
-    if (!quiet) configSpinner.error('Config failed loading')
-
-    if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
-    // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
-    await Diagnostics.emit(hooks, error)
-
-    if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
+  const configs = await loadConfigs({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
+  if (!configs) {
     updateCheck.abort()
     process.exitCode = failureExitCode
     return

@@ -66,25 +66,68 @@ export async function readInstalledExtensions({ root, source }: { root: string; 
   )
 }
 
+type Refusal = { reason: AgentMessage; permission?: AgentPermission }
+
+/**
+ * Checks, in order, the registry ids, each grant, a running command, and the `kubb` bin. Returns the
+ * first refusal, already reported through `context.warn`, or the bin to run.
+ */
+async function checkCommand({
+  label,
+  validIds,
+  grants,
+  context,
+}: {
+  label: string
+  validIds: boolean
+  grants: Array<[granted: boolean, reason: AgentMessage, permission: AgentPermission]>
+  context: ExtensionCommandContext
+}): Promise<{ refusal: Refusal } | { bin: string }> {
+  const { root, kubbBin = findKubbBin(root) } = context
+  const checked = firstRefusal({ validIds, grants, busy: context.busy(), kubbBin })
+  if ('bin' in checked) return checked
+  await context.warn({ message: `Ignored ${label}: ${checked.reason}`, permission: checked.permission })
+  return { refusal: checked }
+}
+
+function firstRefusal({
+  validIds,
+  grants,
+  busy,
+  kubbBin,
+}: {
+  validIds: boolean
+  grants: Array<[granted: boolean, reason: AgentMessage, permission: AgentPermission]>
+  busy: AgentMessage | undefined
+  kubbBin: string | undefined
+}): Refusal | { bin: string } {
+  if (!validIds) return { reason: AgentMessage.REGISTRY_ID_INVALID }
+  const missing = grants.find(([granted]) => !granted)
+  if (missing) return { reason: missing[1], permission: missing[2] }
+  if (busy) return { reason: busy }
+  return kubbBin ? { bin: kubbBin } : { reason: AgentMessage.KUBB_NOT_INSTALLED }
+}
+
+const isRegistryId = (id: unknown): id is string => typeof id === 'string' && REGISTRY_ID.test(id)
+
 /**
  * Installs a registry extension into the project with `kubb add <id> --yes`, which also adds a
  * plugin to `kubb.config.ts`. Studio calls `connect()` again afterwards to see the result.
  */
 export async function installExtension(input: InstallExtensionInput, context: ExtensionCommandContext): Promise<InstallExtensionResult> {
-  const { root, configFile, kubbBin = findKubbBin(root), permissions } = context
-  const refuse = async (reason: AgentMessage, permission?: AgentPermission): Promise<InstallExtensionResult> => {
-    await context.warn({ message: `Ignored install: ${reason}`, permission })
-    return { installed: false, reason, ...(permission ? { permission } : {}) }
-  }
+  const { permissions } = context
+  const checked = await checkCommand({
+    label: 'install',
+    validIds: isRegistryId(input?.id),
+    grants: [
+      [permissions.allowInstall, AgentMessage.INSTALL_NOT_ALLOWED, AgentPermission.INSTALL],
+      [permissions.allowConfigEdit, AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT],
+    ],
+    context,
+  })
+  if ('refusal' in checked) return { installed: false, ...checked.refusal }
 
-  if (typeof input?.id !== 'string' || !REGISTRY_ID.test(input.id)) return refuse(AgentMessage.REGISTRY_ID_INVALID)
-  if (!permissions.allowInstall) return refuse(AgentMessage.INSTALL_NOT_ALLOWED, AgentPermission.INSTALL)
-  if (!permissions.allowConfigEdit) return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT)
-  const busy = context.busy()
-  if (busy) return refuse(busy)
-  if (!kubbBin) return refuse(AgentMessage.KUBB_NOT_INSTALLED)
-
-  const { failed, output } = await context.runKubb({ bin: kubbBin, args: ['add', input.id, '--yes', '--config', configFile] })
+  const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['add', input.id, '--yes', '--config', context.configFile] })
   await context.logCommand('installExtension', `${failed ? 'failed to install' : 'installed'} ${input.id}`, input.requestedBy, failed)
   return failed ? { installed: false, reason: output } : { installed: true }
 }
@@ -94,20 +137,16 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
  * installs packages and leaves `kubb.config.ts` alone. Studio calls `connect()` again afterwards.
  */
 export async function updateExtensions(input: UpdateExtensionsInput, context: ExtensionCommandContext): Promise<UpdateExtensionsResult> {
-  const { root, kubbBin = findKubbBin(root), permissions } = context
-  const refuse = async (reason: AgentMessage, permission?: AgentPermission): Promise<UpdateExtensionsResult> => {
-    await context.warn({ message: `Ignored update: ${reason}`, permission })
-    return { updated: false, reason, ...(permission ? { permission } : {}) }
-  }
-
   const ids = input?.ids ?? []
-  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && REGISTRY_ID.test(id))) return refuse(AgentMessage.REGISTRY_ID_INVALID)
-  if (!permissions.allowUpdate) return refuse(AgentMessage.UPDATE_NOT_ALLOWED, AgentPermission.UPDATE)
-  const busy = context.busy()
-  if (busy) return refuse(busy)
-  if (!kubbBin) return refuse(AgentMessage.KUBB_NOT_INSTALLED)
+  const checked = await checkCommand({
+    label: 'update',
+    validIds: Array.isArray(ids) && ids.every(isRegistryId),
+    grants: [[context.permissions.allowUpdate, AgentMessage.UPDATE_NOT_ALLOWED, AgentPermission.UPDATE]],
+    context,
+  })
+  if ('refusal' in checked) return { updated: false, ...checked.refusal }
 
-  const { failed, output } = await context.runKubb({ bin: kubbBin, args: ['update', ...ids, '--yes'] })
+  const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['update', ...ids, '--yes'] })
   await context.logCommand('updateExtensions', `${failed ? 'failed to update' : 'updated'} ${ids.join(', ') || 'all extensions'}`, input?.requestedBy, failed)
   return failed ? { updated: false, reason: output } : { updated: true }
 }
@@ -117,20 +156,19 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
  * uninstalls its package. Studio calls `connect()` again afterwards.
  */
 export async function removeExtension(input: RemoveExtensionInput, context: ExtensionCommandContext): Promise<RemoveExtensionResult> {
-  const { root, configFile, kubbBin = findKubbBin(root), permissions } = context
-  const refuse = async (reason: AgentMessage, permission?: AgentPermission): Promise<RemoveExtensionResult> => {
-    await context.warn({ message: `Ignored remove: ${reason}`, permission })
-    return { removed: false, reason, ...(permission ? { permission } : {}) }
-  }
+  const { permissions } = context
+  const checked = await checkCommand({
+    label: 'remove',
+    validIds: isRegistryId(input?.id),
+    grants: [
+      [permissions.allowRemove, AgentMessage.REMOVE_NOT_ALLOWED, AgentPermission.REMOVE],
+      [permissions.allowConfigEdit, AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT],
+    ],
+    context,
+  })
+  if ('refusal' in checked) return { removed: false, ...checked.refusal }
 
-  if (typeof input?.id !== 'string' || !REGISTRY_ID.test(input.id)) return refuse(AgentMessage.REGISTRY_ID_INVALID)
-  if (!permissions.allowRemove) return refuse(AgentMessage.REMOVE_NOT_ALLOWED, AgentPermission.REMOVE)
-  if (!permissions.allowConfigEdit) return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT)
-  const busy = context.busy()
-  if (busy) return refuse(busy)
-  if (!kubbBin) return refuse(AgentMessage.KUBB_NOT_INSTALLED)
-
-  const { failed, output } = await context.runKubb({ bin: kubbBin, args: ['remove', input.id, '--yes', '--config', configFile] })
+  const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['remove', input.id, '--yes', '--config', context.configFile] })
   await context.logCommand('removeExtension', `${failed ? 'failed to remove' : 'removed'} ${input.id}`, input.requestedBy, failed)
   return failed ? { removed: false, reason: output } : { removed: true }
 }

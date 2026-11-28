@@ -110,54 +110,41 @@ export function tokenize(command: string): Array<string> {
   let current = ''
   // `true` once the argument has a character or a pair of quotes, so `""` gives an empty argument.
   let started = false
-  let quote: '"' | "'" | null = null
 
   for (let index = 0; index < command.length; index++) {
     const char = command[index]!
-    const next = command[index + 1]
-
-    if (quote === "'" && char === "'") {
-      quote = null
-      continue
-    }
-    if (quote === "'") {
-      current += char
-      continue
-    }
-    if (quote === '"' && char === '\\' && next === '"') {
-      current += next
-      index++
-      continue
-    }
-    if (quote === '"' && char === '"') {
-      quote = null
-      continue
-    }
-    if (quote === '"') {
-      current += char
-      continue
-    }
-    if (char === '\\' && next !== undefined && (next === '"' || next === "'" || /\s/.test(next))) {
-      current += next
-      started = true
-      index++
-      continue
-    }
     if (char === '"' || char === "'") {
-      quote = char
-      started = true
-      continue
-    }
-    if (/\s/.test(char)) {
+      const quoted = readQuoted({ command, start: index + 1, quote: char })
+      current += quoted.text
+      index = quoted.end
+    } else if (isEscape(command, index)) {
+      current += command[++index]
+    } else if (/\s/.test(char)) {
       if (started) tokens.push(current)
       current = ''
       started = false
       continue
+    } else {
+      current += char
     }
-    current += char
     started = true
   }
   if (started) tokens.push(current)
 
   return tokens
 }
+
+/** Reads up to the closing `quote`, or to the end of an unclosed one. Inside double quotes `\"` is a quote. */
+function readQuoted({ command, start, quote }: { command: string; start: number; quote: '"' | "'" }): { text: string; end: number } {
+  let text = ''
+  for (let index = start; index < command.length; index++) {
+    const char = command[index]!
+    if (char === quote) return { text, end: index }
+    if (quote === '"' && char === '\\' && command[index + 1] === '"') index++
+    text += command[index]
+  }
+  return { text, end: command.length }
+}
+
+/** A backslash outside quotes escapes a quote or whitespace; before anything else it is a plain character. */
+const isEscape = (command: string, index: number): boolean => command[index] === '\\' && /^["'\s]$/.test(command[index + 1] ?? '')
