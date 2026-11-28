@@ -108,7 +108,13 @@ function operationFile(
   }
   let schemaPaths = byGroup.get(group)
   if (!schemaPaths) {
-    schemaPaths = new Set(ctx.schemas.flatMap((schema) => (schema.name ? [resolver.file({ name: schema.name, extname, ...location }).path.toLowerCase()] : [])))
+    // Named the way `resolveLocation` names a schema file, so a resolver with `file.name` compares the paths it really writes.
+    schemaPaths = new Set(
+      ctx.schemas.flatMap((schema) => {
+        const schemaName = resolver.fileName(schema) ?? schema.name
+        return schemaName ? [resolver.file({ name: schemaName, extname, ...location }).path.toLowerCase()] : []
+      }),
+    )
     byGroup.set(group, schemaPaths)
   }
   const withSuffix = (file: FileNode, nextName: string): FileNode => {
