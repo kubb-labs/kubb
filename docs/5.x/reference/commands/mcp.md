@@ -59,7 +59,7 @@ Every tool sets the MCP [tool annotations](https://modelcontextprotocol.io/speci
 | `kubb_generate` | `false`        | `true`            | `true`           | `true`          |
 | `kubb_validate` | `true`         |                   | `true`           | `true`          |
 | `kubb_diff`     | `true`         |                   | `true`           | `true`          |
-| `kubb_init`     | `false`        | `false`           | `true`           | `false`         |
+| `kubb_init`     | `false`        | `false`           | `true`           | `true`          |
 | `kubb_add`      | `false`        | `false`           | `true`           | `true`          |
 | `kubb_update`   | `false`        | `true`            | `true`           | `true`          |
 | `kubb_remove`   | `false`        | `true`            | `true`           | `true`          |
@@ -139,7 +139,7 @@ Path inside the [working directory](#working-directory), or `http:` or `https:` 
 
 ### `kubb_init` {#kubb-init}
 
-Writes a `kubb.config.ts` with an empty `plugins` array to the working directory, and fails when one exists. It installs nothing. Its reply tells the agent to call `kubb_add` for each plugin.
+Writes a `kubb.config.ts` with an empty `plugins` array to the working directory, and fails when one exists. It installs nothing. When the spec already exists, it reads the spec first with the limits of `kubb_validate`, and writes nothing if a `$ref` leaves the working directory or the spec or a `$ref` is on a host that is not public. Its reply tells the agent to call `kubb_add` for each plugin.
 
 ::field-group
 
@@ -227,7 +227,7 @@ The server runs in the folder the client starts it in:
 
 - `kubb_generate` looks for the config there, then in each parent folder.
 - `kubb_generate`, `kubb_validate`, and `kubb_init` reject a git `inputPath`, and a local `inputPath` outside that folder. An `http:` or `https:` `inputPath` is fetched from public hosts only, so `localhost`, a private network address, or a cloud metadata address fails.
-- With an `inputPath`, a `$ref` in the spec may read local files only inside that folder, and fetch URLs only on public hosts.
+- `kubb_generate` and `kubb_validate` read every spec with the same limits, including the `input` a config names: the spec and its `$ref` URLs come from public hosts only, and a `$ref` reads local files only inside that folder.
 - `kubb_generate` rejects a `configPath` or `outputPath` outside that folder. The checks follow symlinks, and resolve `outputPath` and `inputPath` from the config's `root`.
 - `kubb_generate` also rejects a config whose own `output.path` is outside that folder, since `output.clean` empties it.
 - `kubb_diff`, `kubb_add`, and `kubb_remove` reject a `configPath` outside that folder too.

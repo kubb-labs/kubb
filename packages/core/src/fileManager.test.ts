@@ -96,6 +96,7 @@ describe('FileManager', () => {
       ['/src/index.js', '/src/types.js'],
       ['/src/index.mts', '/src/types.mts'],
       ['/src/index.py', '/src/types.py'],
+      ['C:\\src\\index.ts', 'C:\\src\\types.ts'],
     ])('places a %s barrel last within the same length bucket', (barrel, other) => {
       const manager = new FileManager()
       manager.add(makeFile(barrel), makeFile(other))

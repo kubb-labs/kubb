@@ -197,6 +197,14 @@ export type GenerationStoreOptions = {
 // Hashed so a job id from the wire can never point outside the store.
 const dirOf = (jobId: string) => `studio/generations/${hashOf(jobId)}/`
 
+function parseIndex(stored: string | null): Array<KeptGeneration> {
+  try {
+    return stored ? (JSON.parse(stored) as Array<KeptGeneration>) : []
+  } catch {
+    return []
+  }
+}
+
 /**
  * Keeps recent generations by job id in `storage`, with an index next to them so a store on disk
  * survives a restart. A generation is only ever looked up by its job id, so on a pooled sandbox one
@@ -234,11 +242,8 @@ export class GenerationStore {
   async #load(): Promise<Array<KeptGeneration>> {
     if (this.#index) return this.#index
     const stored = await this.#storage.readItem(INDEX_KEY).catch(() => null)
-    try {
-      this.#index = stored ? (JSON.parse(stored) as Array<KeptGeneration>) : []
-    } catch {
-      this.#index = []
-    }
+    // An add that finished while this read waited wins over the older copy on disk.
+    this.#index ??= parseIndex(stored)
     return this.#index
   }
 
