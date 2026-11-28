@@ -370,6 +370,15 @@ export class Kubb {
     return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.inputNode, sources: driver.inputSources }
   }
 
+  // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
+  // start can close it. Returns every error, so a listener's failure never hides the setup's.
+  async #setupPhase({ lockfile }: { lockfile?: boolean }): Promise<Array<unknown>> {
+    const failures: Array<unknown> = []
+    await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
+    await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
+    return failures
+  }
+
   /**
    * Run one build and its output passes end to end, emitting the surrounding `kubb:generation:*`
    * hooks. Never throws on a build error: the outcome comes back in {@link GenerateResult} so the
@@ -406,14 +415,9 @@ export class Kubb {
     let output: Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>
     try {
       await hooks.callHook('kubb:setup:start')
-      try {
-        await this.setup({ lockfile: options.lockfile })
-      } finally {
-        // Fires on a failed setup too, so a listener that opened a phase on start can close it.
-        await hooks.callHook('kubb:setup:end')
-      }
-
-      output = await this.safeBuild()
+      const failures = await this.#setupPhase({ lockfile: options.lockfile })
+      if (failures.length && signal?.aborted) throw failures[0]
+      output = failures.length ? { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null } : await this.safeBuild()
     } catch (caughtError) {
       if (signal?.aborted) throw caughtError
       output = { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }

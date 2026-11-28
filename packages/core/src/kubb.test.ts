@@ -427,6 +427,19 @@ describe('createKubb', () => {
     expect(phases).toStrictEqual(['start', 'end'])
   })
 
+  it('keeps the setup diagnostic when a kubb:setup:end listener throws after a failed setup', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    hooks.hook('kubb:setup:end', () => {
+      throw new Error('spinner crashed')
+    })
+
+    const result = await createKubb(makeConfig({ ...config, input: undefined as unknown as string }), { hooks }).generate()
+
+    const problems = result.diagnostics.filter(Diagnostics.isProblem)
+    expect(problems.map((problem) => problem.code)).toContain(Diagnostics.code.inputRequired)
+    expect(problems.map((problem) => problem.message)).toContain('spinner crashed')
+  })
+
   it('leaves no plugin listener behind when setup fails on an invalid input', async () => {
     const hooks = new Hookable<KubbHooks>()
     const onBuildEnd = vi.fn()
