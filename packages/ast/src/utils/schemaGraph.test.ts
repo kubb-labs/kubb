@@ -80,7 +80,7 @@ describe('findCircularSchemas', () => {
     }
   })
 
-  it('stays linear on a 20,000 schema ref chain', () => {
+  it('does not overflow the stack on a 20,000 schema ref chain', () => {
     const size = 20_000
     const schemas = Array.from({ length: size }, (_, i) =>
       createSchema({

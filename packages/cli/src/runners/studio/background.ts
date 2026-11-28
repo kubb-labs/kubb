@@ -37,61 +37,75 @@ const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
  * await log.flush() // before `process.exit`, so the last lines are on disk
  * ```
  */
-export function createWorkerLog({ path: logPath, maxBytes = 1024 * 1024 }: { path: string; maxBytes?: number }): {
-  write: (line: string) => void
-  flush: () => Promise<void>
-} {
+export class WorkerLog {
+  readonly #path: string
+  readonly #maxBytes: number
+  #size: number
+  #stream: WriteStream | undefined
+  // Writes not on disk yet, across a rotation too, so `flush` waits for all of them.
+  #pending = 0
+  readonly #waiting: Array<() => void> = []
+
+  constructor({ path: logPath, maxBytes = 1024 * 1024 }: { path: string; maxBytes?: number }) {
+    this.#path = logPath
+    this.#maxBytes = maxBytes
+    this.#size = statSync(logPath, { throwIfNoEntry: false })?.size ?? 0
+    this.#stream = this.#open()
+  }
+
   // Opened here, not by the stream, so the stream holds this file even after a rotation renames it.
-  const open = (flags: 'a' | 'w' = 'a'): WriteStream | undefined => {
+  #open(flags: 'a' | 'w' = 'a'): WriteStream | undefined {
     try {
-      return createWriteStream(logPath, { fd: openSync(logPath, flags, 0o600) }).on('error', () => {})
+      return createWriteStream(this.#path, { fd: openSync(this.#path, flags, 0o600) }).on('error', () => {})
     } catch {
       return undefined
     }
   }
-  let size = (() => {
-    try {
-      return statSync(logPath).size
-    } catch {
-      return 0
-    }
-  })()
-  let stream = open()
-  // Writes not on disk yet, across a rotation too, so `flush` waits for all of them.
-  let pending = 0
-  const waiting: Array<() => void> = []
-  const settle = (): void => {
-    pending--
-    if (pending === 0) for (const resolve of waiting.splice(0)) resolve()
+
+  readonly #settle = (): void => {
+    this.#pending--
+    if (this.#pending === 0) for (const resolve of this.#waiting.splice(0)) resolve()
   }
 
-  return {
-    write(line) {
-      // A log that could not open, such as a missing `KUBB_HOME`, is tried again on the next line.
-      stream ??= open()
-      const bytes = Buffer.from(line).subarray(-maxBytes)
-      if (size > 0 && size + bytes.length > maxBytes) {
-        let rotated = true
-        try {
-          // The old stream keeps its file handle, so lines still in flight land in `<path>.1`.
-          renameSync(logPath, `${logPath}.1`)
-        } catch {
-          // Logging must not stop generation, so a log that cannot move is emptied instead.
-          rotated = false
-        }
-        stream?.end()
-        stream = open(rotated ? 'a' : 'w')
-        size = 0
+  /**
+   * Appends `line`, moving a full log to `<path>.1` first.
+   */
+  write(line: string): void {
+    // A log that could not open, such as a missing `KUBB_HOME`, is tried again on the next line.
+    this.#stream ??= this.#open()
+    const bytes = Buffer.from(line).subarray(-this.#maxBytes)
+    if (this.#size > 0 && this.#size + bytes.length > this.#maxBytes) {
+      let rotated = true
+      try {
+        // The old stream keeps its file handle, so lines still in flight land in `<path>.1`.
+        renameSync(this.#path, `${this.#path}.1`)
+      } catch {
+        // Logging must not stop generation, so a log that cannot move is emptied instead.
+        rotated = false
       }
-      if (!stream) return
-      size += bytes.length
-      pending++
-      stream.write(bytes, settle)
-    },
-    flush() {
-      return new Promise((resolve) => (pending === 0 ? resolve() : waiting.push(resolve)))
-    },
+      this.#stream?.end()
+      this.#stream = this.#open(rotated ? 'a' : 'w')
+      this.#size = 0
+    }
+    if (!this.#stream) return
+    this.#size += bytes.length
+    this.#pending++
+    this.#stream.write(bytes, this.#settle)
   }
+
+  /**
+   * Resolves once every line written so far is on disk.
+   */
+  flush(): Promise<void> {
+    return new Promise((resolve) => (this.#pending === 0 ? resolve() : this.#waiting.push(resolve)))
+  }
+}
+
+/**
+ * Creates a {@link WorkerLog} for the file at `path`.
+ */
+export function createWorkerLog(options: { path: string; maxBytes?: number }): WorkerLog {
+  return new WorkerLog(options)
 }
 
 async function readWorker(): Promise<WorkerRecord | null> {

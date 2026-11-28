@@ -1,5 +1,6 @@
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
+import { memo } from '@internals/utils'
 import { ast, type SchemaNode } from '@kubb/ast'
 import type { AdapterParseResult } from './createAdapter.ts'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
@@ -80,11 +81,7 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   const referencedBy = refsBySpec.map((refs) => {
     const index = new Map<string, Array<string>>()
     for (const [name, targets] of refs) {
-      for (const target of targets) {
-        const referrers = index.get(target)
-        if (referrers) referrers.push(name)
-        else index.set(target, [name])
-      }
+      for (const target of targets) memo(index, target, () => []).push(name)
     }
     return index
   })
@@ -110,6 +107,36 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   return kept
 }
 
+/**
+ * Holds the diagnostics a parse reports until a build attaches its sink, then forwards every later one to that sink.
+ * `report` and `attach` are bound, so they can be passed on as plain functions.
+ */
+class Relay {
+  readonly #buffered: Array<Diagnostic> = []
+  #target: ((diagnostic: Diagnostic) => void) | undefined
+
+  readonly report = (diagnostic: Diagnostic): void => {
+    if (this.#target) return this.#target(diagnostic)
+    this.#buffered.push(diagnostic)
+  }
+
+  readonly attach = (sink: (diagnostic: Diagnostic) => void): void => {
+    this.#target = sink
+    for (const diagnostic of this.#buffered.splice(0)) sink(diagnostic)
+  }
+
+  /**
+   * Whether a held diagnostic is an error.
+   */
+  get hasError(): boolean {
+    return this.#buffered.some((diagnostic) => Diagnostics.isProblem(diagnostic) && diagnostic.severity === 'error')
+  }
+}
+
+function createRelay(): Relay {
+  return new Relay()
+}
+
 // `undefined` when the spec does not parse: the build parses it again and reports why it failed. The parse runs in its
 // own diagnostics scope, so the build that takes it over reports what it found. `failed` marks a parse that reported an
 // error: the spec is not complete enough to compare.
@@ -121,22 +148,12 @@ async function parseSpec({
 }: Pick<GroupMember, 'config' | 'root'> & { fileRefs?: Array<string>; fetch?: typeof globalThis.fetch }): Promise<
   (ParsedSpec & { failed: boolean }) | undefined
 > {
-  const buffered: Array<Diagnostic> = []
-  let target: ((diagnostic: Diagnostic) => void) | undefined
-  const report = (diagnostic: Diagnostic): void => {
-    if (target) target(diagnostic)
-    else buffered.push(diagnostic)
-  }
-  const attach = (sink: (diagnostic: Diagnostic) => void): void => {
-    target = sink
-    for (const diagnostic of buffered.splice(0)) sink(diagnostic)
-  }
-
+  const relay = createRelay()
   const startedAt = Date.now()
   try {
     const source = inputToAdapterSource({ input: config.input, root })
-    const result = await Diagnostics.scope(report, () => parseAdapterSource({ adapter: config.adapter!, source, fileRefs, fetch }))
-    return { ...result, startedAt, attach, failed: buffered.some((diagnostic) => Diagnostics.isProblem(diagnostic) && diagnostic.severity === 'error') }
+    const result = await Diagnostics.scope(relay.report, () => parseAdapterSource({ adapter: config.adapter!, source, fileRefs, fetch }))
+    return { ...result, startedAt, attach: relay.attach, failed: relay.hasError }
   } catch {
     return undefined
   }

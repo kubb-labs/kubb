@@ -124,9 +124,8 @@ export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | Sche
  * Finds every schema that takes part in a circular dependency chain, including direct self-loops.
  *
  * Wrap the returned schema positions in a deferred construct (a lazy getter or `z.lazy(() => …)`) so
- * the generated code does not recurse forever. Refs are followed by name only, and one pass of
- * Tarjan's strongly connected components algorithm finds every cycle, so the cost stays linear in
- * the size of the schema graph. The result lists names in the order of `schemas`.
+ * the generated code does not recurse forever. Refs are followed by name only, so the cost stays linear in the size
+ * of the schema graph. The result lists names in the order of `schemas`.
  *
  * @note Call this once on the full graph, then check a schema's `ast.graph.getRefNames` against the result.
  */

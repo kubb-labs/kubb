@@ -1,6 +1,7 @@
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { exists } from '@internals/utils'
 import { type ExtensionManifest, isExtensionManifest, isPackageName } from './manifest.ts'
 
 export type InstalledPackage = { package: string; version?: string; manifest?: ExtensionManifest }
@@ -11,13 +12,7 @@ const readJSON = async (file: string): Promise<unknown> => JSON.parse(await read
 /** The first of `dirs` that holds a `package.json`. Checked one at a time, so a near hit stops the search. */
 async function findPackageDir(dirs: Array<string>): Promise<string | undefined> {
   for (const dir of dirs) {
-    if (
-      await access(path.join(dir, 'package.json')).then(
-        () => true,
-        () => false,
-      )
-    )
-      return dir
+    if (await exists(path.join(dir, 'package.json'))) return dir
   }
   return undefined
 }

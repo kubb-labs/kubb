@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
-import { access, readFile, stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
-import { readIfExists, toPosixPath } from '@internals/utils'
+import { exists, readIfExists, toPosixPath } from '@internals/utils'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledPackages } from './installedPackages.ts'
 import type { Config } from './types.ts'
@@ -67,13 +67,31 @@ const installState = [
 
 // The installed versions per walk for the life of the process, keyed by the directories it found, with the state they
 // were read in. One entry per walk, so a long watch session does not grow it.
-const packageVersionsCache = new Map<string, { state: string; versions: Promise<Array<string>> }>()
+class VersionCache {
+  readonly #entries = new Map<string, { state: string; versions: Promise<Array<string>> }>()
 
-const exists = (file: string): Promise<boolean> =>
-  access(file).then(
-    () => true,
-    () => false,
-  )
+  /**
+   * The versions cached for `key` while `state` is unchanged, otherwise the ones `read` returns. A read that fails is
+   * not kept.
+   */
+  get({ key, state, read }: { key: string; state: string; read: () => Promise<Array<string>> }): Promise<Array<string>> {
+    const cached = this.#entries.get(key)
+    if (cached?.state === state) return cached.versions
+
+    const entry = { state, versions: read() }
+    this.#entries.set(key, entry)
+    entry.versions.catch(() => {
+      if (this.#entries.get(key) === entry) this.#entries.delete(key)
+    })
+    return entry.versions
+  }
+}
+
+function createVersionCache(): VersionCache {
+  return new VersionCache()
+}
+
+const versionCache = createVersionCache()
 
 function hasWorkspaces(packageJSON: string): boolean {
   try {
@@ -124,19 +142,14 @@ async function readPackageVersions(root: string): Promise<Array<string> | null> 
 
   const key = JSON.stringify(roots.map(({ dir }) => dir))
   const state = JSON.stringify(await Promise.all(roots.map(async ({ packageJSON, dir }) => [packageJSON, ...(await readInstallState(dir))])))
-  const cached = packageVersionsCache.get(key)
-  if (cached?.state === state) return cached.versions
-
-  const versions = Promise.all(roots.map(({ dir }) => readInstalledPackages({ root: dir }))).then((packages) =>
-    [...new Set(packages.flat().map(({ package: name, version }) => `${name}@${version}`))].sort(),
-  )
-  const entry = { state, versions }
-  packageVersionsCache.set(key, entry)
-  versions.catch(() => {
-    if (packageVersionsCache.get(key) === entry) packageVersionsCache.delete(key)
+  return versionCache.get({
+    key,
+    state,
+    read: () =>
+      Promise.all(roots.map(({ dir }) => readInstalledPackages({ root: dir }))).then((packages) =>
+        [...new Set(packages.flat().map(({ package: name, version }) => `${name}@${version}`))].sort(),
+      ),
   })
-
-  return versions
 }
 
 // `null` when the file cannot be read, or changed after `since`.

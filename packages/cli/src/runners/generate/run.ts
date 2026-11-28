@@ -179,8 +179,7 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
   let tracked = false
   const build = async () => {
     const hrStart = process.hrtime()
-    // Every config builds again, since an edited spec can change what the configs share. `--watch` sends one event, for
-    // its first build.
+    // Every config builds again, since an edited spec can change what the configs share.
     const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
     tracked = true
     const snapshot = tracker.take()
