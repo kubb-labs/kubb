@@ -228,6 +228,11 @@ class Reporters {
       await this.#report({ result, cliResult: withChanges({ result, counted }), changesForAll })
     })
 
+    // A run aborted before `kubb:lifecycle:end` never drained, so its reports must not reach this one.
+    hooks.hook('kubb:lifecycle:start', () => {
+      for (const reporter of this.#selected) reporter.reset?.()
+    })
+
     hooks.hook('kubb:lifecycle:end', async () => {
       for (const reporter of this.#selected) await reporter.drain?.(this.#ctx)
     })

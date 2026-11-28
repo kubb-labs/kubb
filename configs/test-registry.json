@@ -87,6 +87,7 @@
   "packages/cli/src/utils/keys.test.ts": "Raw-mode key listener shared by watch mode and kubb studio: pins the clack Ctrl+C alias swap and the one-time restore.",
   "packages/cli/src/utils/registry.test.ts": "Trust-boundary validator: rejects path-like ids, non-http KUBB_REGISTRY, bad semver, non-JSON index.",
   "packages/cli/src/utils/updateCheck.test.ts": "Update check cache: CI skip, fresh and stale stored answers, and read or write errors never failing a run.",
+  "packages/core/src/createReporter.test.ts": "Reporter buffering and the json and file reporters: one JSON document per run, cleared on reset, and a plain-text log that respects silent.",
   "packages/core/src/diagnostics.test.ts": "Diagnostics.from is a branchy cause-chain resolver; the formatted output is what users read in the CLI.",
   "packages/core/src/fileManager.test.ts": "Merge, sort, copy, lockfile skip and write pool are branchy; pins the formatter-reflow rebuild bug.",
   "packages/core/src/hookable.test.ts": "Only test of callHook error wrapping with its cause and of removeAllHooks.",
