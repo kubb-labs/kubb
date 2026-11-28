@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as yaml from 'js-yaml'
 import { escapePointerToken } from '@internals/utils'
-import { INDEX_IDLE_MS, locate as locateIn, rememberEvents } from './sourceLocator.ts'
+import { locate as locateIn, rememberEvents } from './sourceLocator.ts'
 
 vi.mock('js-yaml', async (importOriginal) => {
   const actual = await importOriginal<typeof import('js-yaml')>()
@@ -125,23 +125,41 @@ describe('OpenAPI source locations', () => {
     expect(parseEvents).not.toHaveBeenCalled()
   })
 
-  it('drops the index of a source once it goes unused, and parses it again on the next call', () => {
+  it('keeps the indexes of several sources the adapter loaded', () => {
+    const parseEvents = vi.mocked(yaml.parseEvents)
+    const pointer = '#/components/schemas/Pet/properties/owner'
+    const pets = `${source}\npets: 1\n`
+    const shop = `${source}\nshop: 1\n`
+    rememberEvents({ source: pets, events: parseEvents(pets, {}) })
+    rememberEvents({ source: shop, events: parseEvents(shop, {}) })
+    parseEvents.mockClear()
+
+    expect(locateIn(pets, { kind: 'schema', pointer })).toBeDefined()
+    expect(parseEvents).not.toHaveBeenCalled()
+  })
+
+  it('drops the indexes once they go unused, and parses a source again on the next call', async () => {
     vi.useFakeTimers()
     try {
-      const parseEvents = vi.mocked(yaml.parseEvents)
+      // A fresh copy of the module, so no timer from an earlier test runs on the real clock.
+      vi.resetModules()
+      const { INDEX_IDLE_MS: idleMs, locate, rememberEvents: remember } = await import('./sourceLocator.ts')
+      const parseEvents = vi.mocked((await import('js-yaml')).parseEvents)
       const pointer = '#/components/schemas/Pet/properties/owner'
       const loaded = `${source}\nz: 3\n`
-      rememberEvents({ source: loaded, events: parseEvents(loaded, {}) })
+      remember({ source: loaded, events: parseEvents(loaded, {}) })
       parseEvents.mockClear()
 
-      vi.advanceTimersByTime(INDEX_IDLE_MS - 1)
-      const first = locateIn(loaded, { kind: 'schema', pointer })
-      vi.advanceTimersByTime(INDEX_IDLE_MS - 1)
-      expect(locateIn(loaded, { kind: 'schema', pointer })).toStrictEqual(first)
+      vi.advanceTimersByTime(idleMs - 1)
+      const first = locate(loaded, { kind: 'schema', pointer })
+      vi.advanceTimersByTime(idleMs - 1)
+      expect(locate(loaded, { kind: 'schema', pointer })).toStrictEqual(first)
       expect(parseEvents).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(1)
 
-      vi.advanceTimersByTime(INDEX_IDLE_MS)
-      expect(locateIn(loaded, { kind: 'schema', pointer })).toStrictEqual(first)
+      vi.advanceTimersByTime(idleMs)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(locate(loaded, { kind: 'schema', pointer })).toStrictEqual(first)
       expect(parseEvents).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()

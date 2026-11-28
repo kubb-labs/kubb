@@ -18,22 +18,36 @@ type EventIndex = {
 const flowGap = /(?:[\s,]|#[^\n]*)*/y
 
 /**
- * How long the index of the last source stays in memory after its last use, in milliseconds.
+ * How long the indexes of the last sources stay in memory after their last use, in milliseconds.
  */
 export const INDEX_IDLE_MS = 60_000
 
-// Diagnostics of one run share a source, so its index is kept for the next call. A long-lived host, such as the Studio
-// agent or the MCP server, drops it once nothing used it for `INDEX_IDLE_MS`, so a large spec does not stay in memory
-// after its build. A later call parses the source again.
-let indexes = memo.create<string, EventIndex | undefined>({ max: 1 })
+// Diagnostics of one run share a source, so its index is kept for the next call. Detection of shared schemas parses
+// every spec of a run before the builds report on them, so the last few are kept. A long-lived host, such as the Studio
+// agent or the MCP server, drops them once nothing used them for `INDEX_IDLE_MS`, so a large spec does not stay in
+// memory after its build. A later call parses the source again.
+const createIndexes = () => memo.create<string, EventIndex | undefined>({ max: 8 })
+let indexes = createIndexes()
+let lastUsed = 0
 let idleTimer: ReturnType<typeof setTimeout> | undefined
+function dropWhenIdle(): void {
+  const remaining = lastUsed + INDEX_IDLE_MS - Date.now()
+  if (remaining > 0) {
+    idleTimer = setTimeout(dropWhenIdle, remaining)
+    // The timer must not keep a finished CLI run alive.
+    idleTimer.unref?.()
+    return
+  }
+  indexes = createIndexes()
+  idleTimer = undefined
+}
+// Cheap on every call: one timer runs, and it schedules itself again for the time that is left.
 function keepIndexes(): void {
-  clearTimeout(idleTimer)
-  idleTimer = setTimeout(() => {
-    indexes = memo.create<string, EventIndex | undefined>({ max: 1 })
-  }, INDEX_IDLE_MS)
-  // The timer must not keep a finished CLI run alive.
-  idleTimer.unref?.()
+  lastUsed = Date.now()
+  if (!idleTimer) {
+    idleTimer = setTimeout(dropWhenIdle, INDEX_IDLE_MS)
+    idleTimer.unref?.()
+  }
 }
 
 // A plain `1.50` or `~` is a number or null to `js-yaml`, so the document, and the pointer, spell it `1.5` or `null`.
