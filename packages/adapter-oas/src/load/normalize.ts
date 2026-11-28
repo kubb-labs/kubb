@@ -7,7 +7,7 @@ import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic } from '@kubb/kit'
 import type { APIDocument } from '@readme/openapi-parser'
 import { upgrade } from '@scalar/openapi-upgrader'
-import { bundle } from 'api-ref-bundler'
+import { bundle, parseRef } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
 import { isOpenApi32, markLegacyDocument } from '../oas.ts'
 import { createRefs } from '../refs.ts'
@@ -156,8 +156,8 @@ export async function bundleDocument(
     const isRef = key !== toKey(pathOrUrl)
     const isUrl = urlRegExp.test(sourcePath)
     const refuse = () => {
-      // api-ref-bundler drops the rejection's message, so `onError` looks the path up here.
-      refused.add(sourcePath)
+      // api-ref-bundler drops the rejection's message, so `onError` looks the path up here by its key.
+      refused.add(key)
       throw new Error(`Refused ${sourcePath}`)
     }
     if (isRef && !isUrl && folders !== undefined && !(await isInsideFolders(sourcePath, folders))) refuse()
@@ -182,12 +182,15 @@ export async function bundleDocument(
 
   return (await bundle(entry, resolver, {
     hooks: {
-      onError: (message, { path, state }) => {
+      onError: (message, { path, state, value }) => {
         // api-ref-bundler also swallows a canceled request, so stop here instead of reporting it as a missing ref.
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
         const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
-        const refusedPath = [...refused].find((sourcePath) => message.includes(sourcePath))
+        // The bundler passes the resolver `parseRef(...).filePath`, so the same call finds the path a refusal was stored under.
+        const ref = (value as { $ref?: unknown } | undefined)?.$ref
+        const target = typeof ref === 'string' ? toKey(parseRef(ref, state.baseFile).filePath) : undefined
+        const refusedPath = target !== undefined && refused.has(target) ? target : undefined
         const diagnostic: Diagnostic = {
           code: Diagnostics.code.refNotFound,
           severity: isExtensionPath(path) ? 'warning' : 'error',

@@ -698,6 +698,25 @@ describe('bundleDocument file confinement', () => {
     })
   })
 
+  it('reports a missing file as not found when a refused path is a prefix of it', async () => {
+    await withSpecs(async (dir) => {
+      const document = {
+        ...documentWith('../sp'),
+        components: { schemas: { Leak: { $ref: '../sp' }, Missing: { $ref: './missing.yaml' } } },
+      } as unknown as Document
+      const reported: Array<Diagnostic> = []
+      await Diagnostics.scope(
+        (diagnostic) => reported.push(diagnostic),
+        () => bundle(dir, document),
+      )
+
+      expect(reported.map((diagnostic) => diagnostic.message)).toStrictEqual([
+        expect.stringMatching(/^Refused an external/),
+        expect.stringMatching(/^Could not bundle/),
+      ])
+    })
+  })
+
   it('refuses every local ref when fileRefs is empty', async () => {
     await withSpecs(async (dir) => {
       await expect(bundle(dir, documentWith('./pet.yaml'), [])).rejects.toThrow(/Refused an external/)
