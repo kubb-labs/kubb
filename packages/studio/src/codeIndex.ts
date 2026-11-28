@@ -42,11 +42,10 @@ export class CodeIndexer {
   /** The {@link CodeIndex} of the build. The adapter's `locate` places the keys in `inputFile`, the spec file. */
   build({ input, inputFile }: { input: InputNode | null; inputFile?: { adapter: Adapter | undefined; text: string; path: string } }): CodeIndex {
     const { operations, refs } = indexInput(input)
-    const declarations = this.#declarations
-    const pointers = [...new Set([...declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
+    const pointers = [...new Set([...this.#declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
     const inputPositions = inputFile && locate({ ...inputFile, pointers, kindOf: createKindOf(operations) })
 
-    return { declarations, operations, refs, ...(inputPositions && { inputPositions }) }
+    return { declarations: this.#declarations, operations, refs, ...(inputPositions && { inputPositions }) }
   }
 
   /** One declaration per source of `file` that names an input key, placed where the file's parser finds its name. */
