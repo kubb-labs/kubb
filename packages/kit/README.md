@@ -31,11 +31,11 @@
 Install `kubb` and import from the `kubb/kit` subpath, rather than depending on `@kubb/kit` directly.
 
 ```bash
-bun add kubb
+bun add -D kubb
 # or
-pnpm add kubb
+pnpm add -D kubb
 # or
-npm install kubb
+npm install -D kubb
 ```
 
 ## Usage

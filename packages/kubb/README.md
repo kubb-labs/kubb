@@ -34,11 +34,11 @@ Kubb turns an API spec, such as OpenAPI, into TypeScript types, API clients, hoo
 ## Installation
 
 ```bash
-bun add kubb
+bun add -D kubb
 # or
-pnpm add kubb
+pnpm add -D kubb
 # or
-npm install kubb
+npm install -D kubb
 ```
 
 ## Quick start
