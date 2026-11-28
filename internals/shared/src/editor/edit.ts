@@ -435,28 +435,25 @@ function removeDisabled({ source, block, plugin }: { source: string; block: Disa
   return { source: lines.join('\n') }
 }
 
-function removeNext({
-  source,
-  parsed,
-  config,
-  edit,
-}: {
-  source: string
-  parsed: ParsedConfig
-  config: ObjectExpression
-  edit: RemoveExtensionEdit
-}): EditResult | undefined {
+type RemoveStep = { source: string; parsed: ParsedConfig; config: ObjectExpression; edit: RemoveExtensionEdit }
+
+function removeCall({ source, parsed, config, edit }: RemoveStep): EditResult | undefined {
   const kind = edit.kind ?? extensionKinds.plugin
   const array = getValue(config, `${kind}s`)
   const calls = findCalls(parsed.program, config, kind).filter((entry) => entry.packageName === edit.plugin)
+  if (!calls[0] || array?.type !== nodeTypes.arrayExpression) return undefined
+  const elements = array.elements.filter((element) => element !== null)
+  if (kind === extensionKinds.parser && elements.length === calls.length) return { reason: `${edit.plugin} is the last parser in the parsers array` }
+  return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
+}
 
-  if (calls[0] && array?.type === nodeTypes.arrayExpression) {
-    const elements = array.elements.filter((element) => element !== null)
-    if (kind === extensionKinds.parser && elements.length === calls.length) return { reason: `${edit.plugin} is the last parser in the parsers array` }
-    return { source: removeItem(source, array, elements.indexOf(calls[0].call)) }
-  }
-  const block = kind === extensionKinds.plugin ? findDisabled(source, parsed, config).find((entry) => entry.packageName === edit.plugin) : undefined
-  return block && removeDisabled({ source, block, plugin: edit.plugin })
+function removeNext(step: RemoveStep): EditResult | undefined {
+  const { source, parsed, config, edit } = step
+  const isPlugin = (edit.kind ?? extensionKinds.plugin) === extensionKinds.plugin
+  const block = isPlugin ? findDisabled(source, parsed, config).find((entry) => entry.packageName === edit.plugin) : undefined
+  // Before the calls: removing the last call rewrites the array, and the marker with it.
+  if (block?.invalid) return removeDisabled({ source, block, plugin: edit.plugin })
+  return removeCall(step) ?? (block && removeDisabled({ source, block, plugin: edit.plugin }))
 }
 
 /**

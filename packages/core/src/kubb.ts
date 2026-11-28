@@ -31,7 +31,7 @@ function resolveConfig(userConfig: UserConfig): Config {
 }
 
 // The problem with config fields a JavaScript config can get wrong without a type error, or `undefined`.
-function configProblem(config: Config): string | undefined {
+function configProblem(config: Pick<Config, 'output'>): string | undefined {
   if (typeof config.output.path !== 'string' || config.output.path === '') return '`output.path` is required: set it to the folder to generate into.'
   const tools = [
     ['output.format', config.output.format, Object.keys(formatters)],
@@ -53,6 +53,14 @@ function invalidConfigError(message: string): DiagnosticError {
     help: "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.",
     location: { kind: 'config' },
   })
+}
+
+/**
+ * Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
+ */
+export function assertValidConfig(config: Pick<Config, 'output'>): void {
+  const problem = configProblem(config)
+  if (problem) throw invalidConfigError(problem)
 }
 
 // The output path sets unnamed configs apart.
@@ -299,8 +307,7 @@ export class Kubb {
     // A second setup replaces the driver, so the old one's plugin listeners must go first.
     this.dispose()
     const config = this.config
-    const problem = configProblem(config)
-    if (problem) throw invalidConfigError(problem)
+    assertValidConfig(config)
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const dirsToClean: Array<[option: string, dir: string]> = []

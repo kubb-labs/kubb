@@ -147,7 +147,7 @@ export async function detectSharedSchemas({
   const conflicts = new Set<string>()
   for (const group of groups.values()) {
     // Only the first config empties the shared directory, so a later one never deletes what an earlier one wrote.
-    const clean = group.some(({ config }) => config.output.clean)
+    const clean = group.some(({ config }) => config.output?.clean)
     const written = new Map<string, string>()
     group.forEach(({ index }, i) => {
       result[index] = { names: [], clean: clean && i === 0, written }

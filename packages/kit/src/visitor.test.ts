@@ -203,6 +203,28 @@ describe('generatorVisitor', () => {
     expect(log).toStrictEqual(['macro:getPet', 'macro:getStore', 'operation:getPet:moved'])
   })
 
+  it('reports a macro failure from operation pruning in a plugin with only a schema template', async () => {
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-macro-fails' },
+      setup(options) {
+        addMacro({
+          name: 'fails',
+          operation: (node: OperationNode) => {
+            if (node.operationId === 'getPet') throw new Error('retag failed')
+            return node
+          },
+        })
+        addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
+        return { ...options, include: [{ type: 'tag', pattern: '^pet$' }] }
+      },
+    })()
+
+    const { diagnostics } = await build([plugin])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ severity: 'error', message: expect.stringContaining('retag failed') }))
+  })
+
   it('keeps the schemas a schemaName include references', async () => {
     const log: Array<string> = []
 
@@ -357,6 +379,30 @@ describe('generatorVisitor', () => {
 
     expect(seen).toStrictEqual(['shared-types'])
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
+  })
+
+  it('throws KUBB_PLUGIN_NOT_FOUND after setup for a name that setup already cached a default resolver for', async () => {
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-ghost-reader' },
+      setup(options) {
+        getResolver('plugin-ghost')
+        addTemplate(
+          defineTemplate({
+            kind: 'Schema',
+            render() {
+              getResolver('plugin-ghost')
+              return null
+            },
+          }),
+        )
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([examplePlugin([]), reader])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-ghost') }))
   })
 
   it('warns when setResolver replaces a default resolver another plugin already read', async () => {
@@ -671,7 +717,7 @@ describe('generatorVisitor', () => {
           defineTemplate({
             kind: 'Schema',
             render(node, ctx) {
-              if (node.name === 'Pet') (ctx.printer as Printer<SubtreePrinterOptions> | undefined)?.print(node)
+              if (node.name === 'Pet') (ctx.printer as Printer<SubtreePrinterOptions>).print(node)
               return null
             },
           }),

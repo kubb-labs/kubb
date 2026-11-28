@@ -182,7 +182,7 @@ describe('schema diagnostics during parse', () => {
     const pet = input.schemas.find((schema) => schema.name === 'Pet')
 
     expect(reported.filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')).toHaveLength(formats.length)
-    expect(pet && 'properties' in pet ? pet.properties.map((property) => typeof property.schema.type) : []).toStrictEqual(formats.map(() => 'string'))
+    expect(pet && 'properties' in pet ? pet.properties.map((property) => property.schema.type) : []).toStrictEqual(formats.map(() => 'string'))
   })
 
   describe('duplicate discriminator values', () => {

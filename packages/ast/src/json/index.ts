@@ -59,7 +59,7 @@ function readDocument(parsed: unknown): { input: InputNode; targets: Array<unkno
     throw new Error('Cannot read this AST JSON: `input` is not an Input node with `schemas` and `operations` arrays.')
   }
   // A target is usually a Schema node, but spec data shaped like a ref, such as an example, writes a plain object.
-  const badTarget = targets.findIndex((target) => !isRecord(target))
+  const badTarget = targets.findIndex((target) => typeof target !== 'object' || target === null)
   if (badTarget !== -1) {
     throw new Error(`Cannot read this AST JSON: target ${badTarget} is not an object.`)
   }

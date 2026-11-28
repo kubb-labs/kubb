@@ -18,7 +18,7 @@ function walk(node: unknown, pointer: string, visit: (node: Record<string, unkno
   if (!Array.isArray(node)) visit(node as Record<string, unknown>, pointer)
   const named = isNamedMap({ node, keyword })
   for (const [key, value] of Object.entries(node)) {
-    if (!named && (DATA_KEYS.has(key) || key.startsWith('x-'))) continue
+    if (!named && isDataOrExtension(key)) continue
     walk(value, `${pointer}/${escapePointerToken(key)}`, visit, childKeyword({ node, key, named }))
   }
 }
@@ -32,21 +32,28 @@ export type DocumentScan = {
   pathRefs: boolean
 }
 
+function isDataOrExtension(key: string): boolean {
+  return DATA_KEYS.has(key) || key.startsWith('x-')
+}
+
+function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: object; readsIds: boolean }): void {
+  const record = node as Record<string, unknown>
+  const ref = record['$ref']
+  if (typeof ref === 'string' && !ref.startsWith('#')) scan.externalRef = true
+  if (typeof ref === 'string' && ref.startsWith('#/paths/')) scan.pathRefs = true
+  if (readsIds && !Array.isArray(node) && TARGET_KEYS.some((key) => typeof record[key] === 'string')) scan.schemaIds = true
+}
+
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
   const scan: DocumentScan = { externalRef: false, schemaIds: false, pathRefs: false }
   const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string }): void => {
     if (!node || typeof node !== 'object') return
-    const isArray = Array.isArray(node)
-    const record = node as Record<string, unknown>
-    const ref = record['$ref']
-    if (typeof ref === 'string' && !ref.startsWith('#')) scan.externalRef = true
-    if (typeof ref === 'string' && ref.startsWith('#/paths/')) scan.pathRefs = true
-    if (readsIds && !isArray && TARGET_KEYS.some((key) => typeof record[key] === 'string')) scan.schemaIds = true
+    scanNode({ scan, node, readsIds })
     const named = isNamedMap({ node, keyword })
+    const record = node as Record<string, unknown>
     for (const key in record) {
-      const childReadsIds = readsIds && (named || !(DATA_KEYS.has(key) || key.startsWith('x-')))
-      visit({ node: record[key], readsIds: childReadsIds, keyword: childKeyword({ node, key, named }) })
+      visit({ node: record[key], readsIds: readsIds && (named || !isDataOrExtension(key)), keyword: childKeyword({ node, key, named }) })
     }
   }
   visit({ node: document, readsIds: true })
