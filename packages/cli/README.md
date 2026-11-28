@@ -177,8 +177,8 @@ the saved answers.
 
 #### Arguments
 
-| Argument   | Required | Description                                        |
-| ---------- | -------- | -------------------------------------------------- |
+| Argument   | Required | Description                                                                                     |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------- |
 | `[action]` | No       | `connect` (default), `start`, `stop`, `login`, `logout`, `status`, `permissions`, or `snapshot` |
 
 #### Options
@@ -186,7 +186,7 @@ the saved answers.
 | Flag                  | Short | Type    | Default               | Description                                                                                   |
 | --------------------- | ----- | ------- | --------------------- | --------------------------------------------------------------------------------------------- |
 | `--config <path>`     | `-c`  | string  |                       | Path to the Kubb config file                                                                  |
-| `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance. Defaults to the one this project paired with             |
+| `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance. Defaults to the one this project paired with            |
 | `--allow-read`        |       | boolean | `false`               | Read the source of generated files. Asked for once per project when omitted                   |
 | `--allow-read-ast`    |       | boolean | `false`               | Read the parsed spec (the Kubb AST). Asked for once per project when omitted                  |
 | `--allow-write`       |       | boolean | `false`               | Write generated files to disk. Asked for once per project when omitted                        |
