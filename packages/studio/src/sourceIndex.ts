@@ -1,9 +1,8 @@
-import { isAbsolute, relative, resolve } from 'node:path'
 import { ast, type FileNode, type InputNode } from '@kubb/ast'
 import type { Adapter, KubbFileProcessedContext, SourceSpan } from '@kubb/core'
 import type { SourceIndex, SourceIndexEntry, SourceIndexOperation, SourceIndexSpec } from './protocol.ts'
 
-/** A file Kubb wrote, with its printed text and where each source sits in it. */
+/** A file Kubb wrote, with its printed text and where each source sits in it. `file.path` is relative to the project root. */
 export type ProcessedFile = {
   file: FileNode
   text: string
@@ -34,20 +33,18 @@ export function createSourceIndexCollector() {
  * the written files no longer match what Kubb printed. `spec` holds the spec text and its adapter, to place each pointer.
  */
 export function buildSourceIndex({
-  root,
   files,
   input,
   positions,
   spec,
 }: {
-  root: string
   files: ReadonlyArray<ProcessedFile>
   input: InputNode | null
   positions: boolean
   spec?: { adapter: Adapter | undefined; source: string; path?: string }
 }): SourceIndex {
   const { operations, usedBy, kindOf } = indexInput(input)
-  const entries = files.flatMap((file) => indexFile({ ...file, root, positions, kindOf }))
+  const entries = files.flatMap((file) => indexFile({ ...file, positions, kindOf }))
   const pointers = [...new Set([...entries.map((entry) => entry.pointer), ...operations.map((operation) => operation.pointer)])]
   const located = spec && locateInSpec({ ...spec, pointers, kindOf })
 
@@ -82,22 +79,14 @@ function indexInput(input: InputNode | null): { operations: Array<SourceIndexOpe
 }
 
 /** One entry per source of `file` that names a spec key, placed in the file when `positions` is set. */
-function indexFile({
-  file,
-  text,
-  spans,
-  root,
-  positions,
-  kindOf,
-}: ProcessedFile & { root: string; positions: boolean; kindOf: KindOf }): Array<SourceIndexEntry> {
-  const path = (isAbsolute(file.path) ? relative(resolve(root), file.path) : file.path).replaceAll('\\', '/')
+function indexFile({ file, text, spans, positions, kindOf }: ProcessedFile & { positions: boolean; kindOf: KindOf }): Array<SourceIndexEntry> {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
   const lead = text.length - text.trimStart().length
   const lines = positions && spans ? lineStarts(text.slice(lead)) : undefined
 
   return file.sources.flatMap((source, index): Array<SourceIndexEntry> => {
     if (!source.name || !source.pointer) return []
-    const entry: SourceIndexEntry = { name: source.name, pointer: source.pointer, kind: kindOf(source.pointer), path }
+    const entry: SourceIndexEntry = { name: source.name, pointer: source.pointer, kind: kindOf(source.pointer), path: file.path }
     const span = spans?.[index]
     const offset = span ? (span.name ?? span.start) - lead : -1
     return [lines && offset >= 0 ? { ...entry, ...toPosition(lines, offset) } : entry]

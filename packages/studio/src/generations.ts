@@ -128,8 +128,7 @@ export async function generate({
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
     index: buildSourceIndex({
-      root,
-      files: collector.files,
+      files: collector.files.map((item) => ({ ...item, file: { ...item.file, path: relativeStoragePath({ root, filePath: item.file.path }) } })),
       input: result.input,
       positions: !rewritten,
       spec: await readSpecSource({ input: config.input, root }).then((spec) => spec && { ...spec, adapter: result.kubb.config.adapter }),
