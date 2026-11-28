@@ -100,11 +100,8 @@ export const formatMap = {
  * spec `format` such as `constructor` or `toString` never resolves to an `Object.prototype` member.
  */
 export function getFormatType(format: string): (typeof formatMap)[keyof typeof formatMap] | undefined {
-  return isFormatMapKey(format) ? formatMap[format] : undefined
-}
-
-function isFormatMapKey(format: string): format is keyof typeof formatMap {
-  return Object.hasOwn(formatMap, format)
+  const formats: Record<string, (typeof formatMap)[keyof typeof formatMap]> = formatMap
+  return Object.hasOwn(formats, format) ? formats[format] : undefined
 }
 
 /**
