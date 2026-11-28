@@ -42,17 +42,24 @@ Defines the node tree, visitor pattern, factory functions, and type guards used 
 InputNode
 ├── schemas: SchemaNode[]
 └── operations: OperationNode[]
-    ├── parameters: ParameterNode[]   → SchemaNode
-    ├── requestBody?: SchemaNode
-    └── responses: ResponseNode[]     → SchemaNode?
+    ├── parameters: ParameterNode[]        → schema: SchemaNode
+    ├── requestBody?: RequestBodyNode      → content: ContentNode[]
+    └── responses: ResponseNode[]
+        ├── content?: ContentNode[]
+        └── headers?: ParameterNode[]
+
+ContentNode
+  schema?: SchemaNode
+  stream?: { schema?: SchemaNode }
 
 SchemaNode (discriminated union)
-  object        → properties: PropertyNode[] → SchemaNode
-  array | tuple → items: SchemaNode[]
-  union | intersection → members: SchemaNode[]
+  object        → properties: PropertyNode[] → schema: SchemaNode
+                  additionalProperties, patternProperties, propertyNames → SchemaNode
+  array | tuple → items: SchemaNode[], rest?: SchemaNode
+  union | intersection | not → members: SchemaNode[]
   enum | ref | string | number | integer | bigint
-  boolean | null | any | unknown | void
-  date | datetime | time | uuid | email | url | blob
+  boolean | null | any | unknown | void | never
+  date | datetime | time | uuid | email | url | ipv4 | ipv6 | blob
 ```
 
 ## Usage
@@ -132,9 +139,9 @@ ast.ref.getName({ kind: 'Schema', type: 'ref', ref: '#/components/schemas/Pet' }
 
 ## Adding a node
 
-Adding a node touches three files.
+Adding a node touches four files, and a fifth when the node has children or a visitor callback.
 
-1. Define the node type and its `createFoo` function in its own `src/nodes/*.ts` file, and add the kind to `NodeKind` in `src/nodes/base.ts`.
+1. Define the node type and its `createFoo` function in its own `src/nodes/*.ts` file. Add the kind to `nodeKinds` in `src/constants.ts`. `NodeKind` in `src/nodes/base.ts` derives from it.
 2. Add the type to the `Node` union and re-export `createFoo` in `src/nodes/index.ts`, and export the type from `src/types.ts`.
 3. When the node has children or a visitor callback, add it to `VISITOR_KEYS` and `VISITOR_KEY_BY_KIND` in `src/visitor.ts`.
 
