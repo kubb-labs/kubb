@@ -73,8 +73,10 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@internals/utils": "workspace:*",
     "@kubb/ast": "workspace:*",
-    "@kubb/core": "workspace:*"
+    "@kubb/core": "workspace:*",
+    "@kubb/renderer-jsx": "workspace:*"
   },
   "peerDependencies": {
     "@kubb/ast": "workspace:^",
