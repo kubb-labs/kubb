@@ -155,5 +155,7 @@ export type ResolverPatch<T extends Resolver = Resolver> = {
 /** One resolver or patch, or a list of them merged left to right. */
 export type ResolverInput<T extends Resolver = Resolver> = ResolverPatch<T> | T | ReadonlyArray<ResolverPatch<T> | T>
 
-/** Brand for a resolver's build options, owned by `@kubb/kit`. The key keeps its `@kubb/core` name for older copies. */
+/**
+ * Brand for a resolver's build options, owned by `@kubb/kit`. The key keeps its `@kubb/core` name for older copies.
+ */
 export const resolverOptions: unique symbol = Symbol.for('@kubb/core/resolver/options')

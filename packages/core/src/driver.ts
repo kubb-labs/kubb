@@ -78,12 +78,12 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
     const entryGroup = 'group' in entry.options ? (entry.options.group as Group | null | undefined) : group
     return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
   })
-  assertFilterPatterns(options, pluginName)
+  assertFilterPatterns({ options, pluginName })
   return options
 }
 
 // Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter string that is not a valid regular expression, before the walk.
-function assertFilterPatterns(options: NormalizedPlugin['options'], pluginName: string): void {
+function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
   const lists = { include: options.include, exclude: options.exclude, override: options.override }
   for (const [option, filters] of Object.entries(lists)) {
     for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
@@ -91,7 +91,7 @@ function assertFilterPatterns(options: NormalizedPlugin['options'], pluginName: 
 }
 
 function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
-  const fail = (message: string, help: string, cause?: Error): never => {
+  const fail = ({ message, help, cause }: { message: string; help: string; cause?: Error }): never => {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
@@ -103,7 +103,10 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
     })
   }
   if (typeof filter !== 'object' || filter === null) {
-    fail(`has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`, "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.")
+    fail({
+      message: `has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`,
+      help: "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.",
+    })
     return
   }
   if (!('pattern' in filter) || typeof filter.pattern !== 'string') return
@@ -112,11 +115,11 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
   } catch (error) {
     const cause = toError(error)
     const type = 'type' in filter ? String(filter.type) : 'unknown'
-    fail(
-      `has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${type}": ${cause.message}`,
-      'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
+    fail({
+      message: `has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${type}": ${cause.message}`,
+      help: 'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
       cause,
-    )
+    })
   }
 }
 

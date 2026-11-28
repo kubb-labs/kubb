@@ -95,7 +95,9 @@ export const formatMap = {
   double: 'number',
 } as const satisfies Record<string, ast.SchemaType>
 
-/** The `formatMap` entry for `format`, own keys only, so `constructor` or `toString` never match. */
+/**
+ * The `formatMap` entry for `format`. Reads own keys only, so `constructor` or `toString` never match.
+ */
 export function getFormatType(format: string): (typeof formatMap)[keyof typeof formatMap] | undefined {
   const formats: Record<string, (typeof formatMap)[keyof typeof formatMap]> = formatMap
   return Object.hasOwn(formats, format) ? formats[format] : undefined

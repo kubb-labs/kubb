@@ -1,4 +1,3 @@
-// Keep in sync with the table in docs/5.x/reference/commands/index.md.
 declare global {
   namespace NodeJS {
     interface ProcessEnv {
@@ -18,22 +17,38 @@ declare global {
        * @example "1"
        */
       KUBB_DISABLE_TELEMETRY?: string
-      /** "1" or "true" turns on source maps in CLI stack traces. */
+      /**
+       * "1" or "true" turns on source maps in CLI stack traces.
+       */
       KUBB_DEBUG?: string
-      /** Folder for the update check and Studio state. Defaults to `~/.kubb`. */
+      /**
+       * Folder for the update check and Studio state. Defaults to `~/.kubb`.
+       */
       KUBB_HOME?: string
-      /** Registry base URL. Defaults to `https://kubb.dev/registry`. */
+      /**
+       * Registry base URL. Defaults to `https://kubb.dev/registry`.
+       */
       KUBB_REGISTRY?: string
-      /** Organization CI API key for `kubb studio snapshot`. */
+      /**
+       * Organization CI API key for `kubb studio snapshot`.
+       */
       KUBB_TOKEN?: string
-      /** One-time pairing code from the `kubb_studio_connect` MCP tool. */
+      /**
+       * One-time pairing code from the `kubb_studio_connect` MCP tool.
+       */
       KUBB_STUDIO_PAIRING_CODE?: string
-      /** How many recent generations the Studio agent keeps. Defaults to 8. */
+      /**
+       * How many recent generations the Studio agent keeps. Defaults to 8.
+       */
       KUBB_AGENT_MAX_GENERATIONS?: string
-      /** Size cap in MB for the generations the Studio agent keeps. Defaults to 100. */
+      /**
+       * Size cap in MB for the generations the Studio agent keeps. Defaults to 100.
+       */
       KUBB_AGENT_MAX_GENERATIONS_MB?: string
 
-      /** Enables CI-specific behavior, such as plain output and no update check. */
+      /**
+       * Enables CI-specific behavior, such as plain output and no update check.
+       */
       CI?: string
 
       // CI environment detection variables

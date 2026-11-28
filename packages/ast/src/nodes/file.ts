@@ -373,8 +373,6 @@ export function createImport(input: ImportInput): ImportNode {
  * `isTypeOnly` that differs from the one `names` gives overrides it. Fields a spread copies over unchanged are not
  * overrides, so `{ ...exp, names }` uses the new `names`.
  *
- * Copy a node with object spread, as for {@link createImport}.
- *
  * @example Named export
  * ```ts
  * createExport({ names: [{ name: 'Pet' }], path: './Pet' })

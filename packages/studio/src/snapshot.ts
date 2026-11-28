@@ -333,12 +333,15 @@ function isPublishedSnapshot(value: unknown): value is PublishedSnapshot {
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 
-const isOptional = (value: unknown, guard: (value: unknown) => boolean): boolean => value === undefined || guard(value)
+const optional =
+  (guard: (value: unknown) => boolean) =>
+  (value: unknown): boolean =>
+    value === undefined || guard(value)
 
 function hasRequiredFields(value: Record<string, unknown>): boolean {
   return [value.id, value.url, value.snapshotIdUrl].every(isString) && isRecord(value.agent) && isString(value.agent.id)
 }
 
 function hasValidOptionalFields(value: Record<string, unknown>): boolean {
-  return isOptional(value.webUrl, isString) && isOptional(value.changes, isSnapshotChanges) && isOptional(value.branchChanges, isSnapshotChanges)
+  return optional(isString)(value.webUrl) && optional(isSnapshotChanges)(value.changes) && optional(isSnapshotChanges)(value.branchChanges)
 }
