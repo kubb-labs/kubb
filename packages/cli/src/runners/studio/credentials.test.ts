@@ -33,6 +33,7 @@ vi.mock('@napi-rs/keyring', () => ({
   },
 }))
 
+import { getWorkerStatus } from './background.ts'
 import {
   clearCredentials,
   getCredentialsPath,
@@ -256,5 +257,31 @@ describe('project identity', () => {
     await expect(stat(legacy)).rejects.toThrow()
     expect(keychain.items.get(getProjectKubbHome(project))).toBe('legacy-key')
     expect(keychain.items.has(legacy)).toBe(false)
+  })
+
+  it('still moves the legacy folder when a status call created an empty root folder first', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    await writeFile(path.join(legacy, 'credentials.json'), JSON.stringify({ studioUrl: 'https://kubb.studio', token: 'legacy-token', agentId: 'a', agentSlug: 'a' }))
+    // An empty root folder, as `getProjectKubbHome` leaves after a status or stop call by an earlier CLI.
+    getProjectKubbHome(project)
+    vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
+
+    expect(await getWorkerStatus()).toMatchObject({ running: false })
+    expect(await readCredentials()).toMatchObject({ token: 'legacy-token' })
+    await expect(stat(legacy)).rejects.toThrow()
+  })
+
+  it('keeps the permissions saved under the subfolder for a later run from the project root', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    const projects = { [subfolder]: { allowRead: true } }
+    await writeFile(path.join(legacy, 'credentials.json'), JSON.stringify({ studioUrl: 'https://kubb.studio', token: 't', agentId: 'a', agentSlug: 'a', projects }))
+    vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
+    await readCredentials()
+
+    vi.spyOn(process, 'cwd').mockReturnValue(project)
+
+    expect((await readCredentials())?.projects?.[project]).toStrictEqual({ allowRead: true })
   })
 })

@@ -1,5 +1,5 @@
 import { hash, randomBytes, randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -36,38 +36,43 @@ const keychainService = 'kubb-studio'
 const migrations = new Map<string, Promise<void>>()
 
 /**
- * Moves the folder an older CLI keyed by the working directory to the project root's folder, with
- * its keychain item, so a project first paired from a subfolder keeps its agent. Runs once per
- * folder pair and never replaces a folder the project root already has.
+ * Moves what an older CLI stored under the working directory's folder into the project root's
+ * folder, with its keychain item and saved permissions, so a project first paired from a subfolder
+ * keeps its agent. Runs once per folder pair. A root folder that already holds a credential or a
+ * machine secret is a paired project and is never touched. An empty one, which a status or stop
+ * call creates, does not count.
  */
 export function migrateLegacyProjectHome(): Promise<void> {
-  // Joined by hand: `getProjectKubbHome` creates the folder, which would hide whether the project root has one.
+  // Joined by hand: `getProjectKubbHome` creates the folder.
   const projects = resolveKubbDir('projects')
-  const legacy = path.join(projects, hash('sha256', path.resolve(process.cwd())))
-  const current = path.join(projects, hash('sha256', getProjectRoot()))
+  const cwd = path.resolve(process.cwd())
+  const root = getProjectRoot()
+  const legacy = path.join(projects, hash('sha256', cwd))
+  const current = path.join(projects, hash('sha256', root))
   if (legacy === current) return Promise.resolve()
   const key = `${legacy}\0${current}`
-  const pending = migrations.get(key) ?? moveProjectHome({ legacy, current })
+  const pending = migrations.get(key) ?? moveProjectHome({ legacy, current, cwd, root })
   migrations.set(key, pending)
   return pending
 }
 
-async function moveProjectHome({ legacy, current }: { legacy: string; current: string }): Promise<void> {
-  const has = (dir: string) =>
-    stat(dir).then(
+const IDENTITY_FILES = ['credentials.json', 'machine-secret']
+
+async function moveProjectHome({ legacy, current, cwd, root }: { legacy: string; current: string; cwd: string; root: string }): Promise<void> {
+  const has = (file: string) =>
+    stat(file).then(
       () => true,
       () => false,
     )
-  if ((await has(current)) || !(await has(legacy))) return
-  await mkdir(path.dirname(current), { recursive: true, mode: 0o700 })
-  // Another process may move it first, which leaves nothing to do here.
-  if (
-    !(await rename(legacy, current).then(
-      () => true,
-      () => false,
-    ))
-  )
-    return
+  const paired = async (dir: string) => (await Promise.all(IDENTITY_FILES.map((name) => has(path.join(dir, name))))).some(Boolean)
+  if ((await paired(current)) || !(await paired(legacy))) return
+  await mkdir(current, { recursive: true, mode: 0o700 })
+  // Entry by entry, so an empty root folder made by an earlier status or stop call does not block the move.
+  for (const name of await readdir(legacy).catch(() => [])) {
+    await rename(path.join(legacy, name), path.join(current, name)).catch(() => undefined)
+  }
+  await rm(legacy, { recursive: true, force: true }).catch(() => undefined)
+  await rekeyPermissions({ file: path.join(current, CREDENTIALS_FILENAME), from: cwd, to: root })
 
   // The keychain account is the folder path, so the agent key follows the folder.
   const keyring = await import('@napi-rs/keyring').catch(() => null)
@@ -81,6 +86,18 @@ async function moveProjectHome({ legacy, current }: { legacy: string; current: s
     await from.deletePassword()
   } catch {
     // Without a keychain the key sits in the credential file, which moved with the folder.
+  }
+}
+
+/** Saves the permissions an older CLI keyed by the subfolder under the project root too, so a run from the root keeps them. */
+async function rekeyPermissions({ file, from, to }: { file: string; from: string; to: string }): Promise<void> {
+  try {
+    const stored = JSON.parse(await readFile(file, 'utf8')) as Partial<Credentials>
+    const legacy = stored.projects?.[from]
+    if (!legacy || stored.projects?.[to]) return
+    await writeFile(file, JSON.stringify({ ...stored, projects: { ...stored.projects, [to]: legacy } }), { mode: 0o600 })
+  } catch {
+    // No credential, or an unreadable one, has no permissions to move.
   }
 }
 

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Diagnostics } from '@kubb/core'
 import { x } from 'tinyexec'
-import { getProjectKubbHome } from './credentials.ts'
+import { getProjectKubbHome, migrateLegacyProjectHome } from './credentials.ts'
 import type { PreparedConnection, StudioOptions, WorkerState } from './run.ts'
 
 export type WorkerRecord = {
@@ -25,6 +25,8 @@ export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.lo
 const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
 
 async function readWorker(): Promise<WorkerRecord | null> {
+  // A status or stop call before any credential read still finds the record a subfolder run left.
+  await migrateLegacyProjectHome()
   try {
     const value: unknown = JSON.parse(await readFile(statePath(), 'utf8'))
     if (!value || typeof value !== 'object') return null
@@ -247,6 +249,7 @@ export type WorkerServerResult = WorkerServer | { existing: WorkerRecord }
 
 /** The listening port is the project lock, so stale state never needs a PID-based takeover. */
 export async function startWorkerServer(options: WorkerServerOptions): Promise<WorkerServerResult> {
+  await migrateLegacyProjectHome()
   const worker = new WorkerServer(options)
   const port = controlPort()
   if (await worker.listen(port)) return worker
