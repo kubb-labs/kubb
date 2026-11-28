@@ -340,7 +340,7 @@ describe('generatorVisitor', () => {
       kind: 'plugin',
       meta: { name: 'plugin-early-reader' },
       setup(options) {
-        seen.push(getResolver('shared-types' as never).pluginName)
+        seen.push((getResolver('shared-types' as never) as Resolver).pluginName)
         return options
       },
     })()

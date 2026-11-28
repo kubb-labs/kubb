@@ -221,7 +221,7 @@ describe('getSchemas', () => {
           Pet: { type: 'object', dependentSchemas: { name: { $defs: { Tag: { type: 'string' } } } } },
         },
       },
-    } as Document
+    } as unknown as Document
 
     const { schemas, renames } = getSchemas(document, {}, createRefs(document))
 
