@@ -736,6 +736,14 @@ describe('editConfig', () => {
       )
     })
 
+    it('reports the shared line when the array cannot be split onto separate lines', () => {
+      const shared = `import { pluginTs } from '@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'\n\nexport default defineConfig({\n  plugins: [pluginTs(), pluginZod() /* keep */],\n})\n`
+      const result = editConfig({ source: shared, edits: [{ operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] })
+
+      expect(result.changed).toBe(false)
+      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: expect.stringContaining('shares a line with other code') })
+    })
+
     it('enabling returns the source byte-for-byte', () => {
       const disabled = editConfig({ source, edits: [{ operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] }).source
       const enabled = editConfig({ source: disabled, edits: [{ operation: ConfigEditOperation.ENABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] }).source
