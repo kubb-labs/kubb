@@ -1,9 +1,9 @@
 import { ast } from '@kubb/ast'
-import { defineExtension, type RenderedFile } from '@kubb/core'
+import { defineExtension } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
-import { findDeclaredName, print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations, type TsNode } from './utils.ts'
+import { print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations, type TsNode } from './utils.ts'
 
 const DEFAULT_EXTENSION: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''> = { '.ts': '' }
 
@@ -28,52 +28,6 @@ export type ParserTsOptions = {
    * ```
    */
   extension?: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
-}
-
-type Extension = Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
-
-function printFile(file: ast.FileNode, extension: Extension): string {
-  const extname = extension[file.extname] || undefined
-
-  const source = file.sources
-    .map((item) => printSource(item))
-    .filter(Boolean)
-    .map((text) => text.trimEnd())
-    .join('\n\n')
-
-  const importLines = file.imports.map((item) =>
-    printImport({
-      names: ast.file.getNames(item),
-      path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
-    }),
-  )
-
-  const exportLines = file.exports.map((item) =>
-    printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
-  )
-
-  const importExportBlock = [...importLines, ...exportLines].join('\n')
-
-  const parts = [file.banner, importExportBlock, source, file.footer].filter((segment): segment is string => Boolean(segment)).map((s) => s.trimEnd())
-
-  return parts.join('\n\n')
-}
-
-/**
- * Prints `file` and finds where each source landed, by searching the printed text for it in order.
- */
-function render(file: ast.FileNode, extension: Extension): RenderedFile {
-  const text = printFile(file, extension)
-  let cursor = 0
-  const spans = file.sources.map((source) => {
-    const printed = printSource(source).trimEnd()
-    const start = printed ? text.indexOf(printed, cursor) : -1
-    if (start < 0) return null
-    cursor = start + printed.length
-    const name = source.name ? findDeclaredName(printed, source.name) : undefined
-    return name === undefined ? { start } : { start, name: start + name }
-  })
-  return { text, spans }
 }
 
 /**
@@ -108,10 +62,30 @@ export const parserTs = defineExtension<ParserTsOptions, object, string | TsNode
       print,
       inline: createInline({ lang: 'ts', extNames: ['.ts', '.js'] }),
       parse(file) {
-        return printFile(file, extension)
-      },
-      render(file) {
-        return render(file, extension)
+        const extname = extension[file.extname] || undefined
+
+        const source = file.sources
+          .map((item) => printSource(item))
+          .filter(Boolean)
+          .map((text) => text.trimEnd())
+          .join('\n\n')
+
+        const importLines = file.imports.map((item) =>
+          printImport({
+            names: ast.file.getNames(item),
+            path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
+          }),
+        )
+
+        const exportLines = file.exports.map((item) =>
+          printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
+        )
+
+        const importExportBlock = [...importLines, ...exportLines].join('\n')
+
+        const parts = [file.banner, importExportBlock, source, file.footer].filter((segment): segment is string => Boolean(segment)).map((s) => s.trimEnd())
+
+        return parts.join('\n\n')
       },
       copy(file, source) {
         const { header, imports, exports, body } = splitModuleDeclarations(source, file.path)

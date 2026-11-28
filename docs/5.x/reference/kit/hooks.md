@@ -81,7 +81,7 @@ A full generation run fires the hooks in this order.
 | `kubb:plugins:end`             | `{ config, files, upsertFile }`                                       | After every plugin, before files reach the storage. Add aggregate files, such as a barrel, here.                                            |
 | `kubb:files:processing:start`  | `{ files }`                                                           | Before the generated files are written.                                                                                                     |
 | `kubb:files:processing:update` | `{ files }`                                                           | As files are written. `files` holds progress records (`{ processed, total, percentage, file, config }`), not `FileNode`s.                  |
-| `kubb:file:processed`          | `{ file, source, spans, stored }`                                     | After each file is printed and handed to the storage. `stored` is the previous content, or `null`. See [File hook payloads](#file-hook-payloads). |
+| `kubb:file:processed`          | `{ file, source, stored }`                                            | After each file is printed and handed to the storage. `stored` is the previous content, or `null`. See [File hook payloads](#file-hook-payloads). |
 | `kubb:files:processing:end`    | `{ files, unchanged }`                                                | After every file is written. `unchanged` lists the paths whose content did not change.                                                      |
 | `kubb:build:end`               | `{ files, config, outputDir }`                                        | After every file is written and the adapter has settled.                                                                                    |
 
@@ -144,10 +144,9 @@ A plugin's `hooks` map can also hold four visit hooks. Kubb calls them for that 
 
 ### File hook payloads {#file-hook-payloads}
 
-When you listen to `kubb:file:processed`, you get `{ file, source, spans, stored }` after each file is printed and handed to the storage.
+When you listen to `kubb:file:processed`, you get `{ file, source, stored }` after each file is printed and handed to the storage.
 
 | Field | Holds |
 | --- | --- |
 | `source` | The text before any output pass. |
-| `spans` | Where each of `file.sources` starts in `source`: `{ start, name? }` as UTF-16 offsets, where `name` is the offset of the declared name. Set only when the file's parser has [`render`](/docs/5.x/reference/kit/parsers), such as `parserTs`. Read with `file.sources[i].pointer`, it links a spec key to a position in the output. A formatter or linter that runs later can move the code. |
 | `stored` | What the storage held at that path, or `null` when the path was empty or `output.clean` emptied its folder. |

@@ -50,7 +50,6 @@ function collect() {
       exports: [],
     }),
     source: petText,
-    spans: [{ start: 18, name: petText.indexOf('Pet =') }],
   })
   // A file without pointers, such as a barrel, is not indexed.
   collector.onFileProcessed({
@@ -115,13 +114,30 @@ describe('buildSourceIndex', () => {
         exports: [],
       }),
       source,
-      spans: [{ start: 2, name: source.indexOf('Pet') }],
     })
 
     const [entry] = buildSourceIndex({ files: collector.files, input, positions: true }).entries
 
     // The storage writes `export type Pet = number`, so `Pet` is on line 1.
     expect(entry).toMatchObject({ line: 1, column: 13 })
+  })
+
+  it('keeps an entry without a position when the file is not TypeScript', () => {
+    const collector = createSourceIndexCollector()
+    collector.onFileProcessed({
+      file: createFile({
+        baseName: 'pet.json',
+        path: 'src/gen/pet.json',
+        sources: [{ ...createSource({ name: 'Pet', nodes: [createText('')] }), pointer: '#/components/schemas/Pet' }],
+        imports: [],
+        exports: [],
+      }),
+      source: '{ "Pet": {} }',
+    })
+
+    const [entry] = buildSourceIndex({ files: collector.files, input, positions: true }).entries
+
+    expect(entry).toEqual({ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/pet.json' })
   })
 
   it('leaves out positions when the written files were rewritten after printing', () => {

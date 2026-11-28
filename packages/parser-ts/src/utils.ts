@@ -357,25 +357,6 @@ function printCodeNode(node: ast.CodeNode): string {
 /**
  * Prints a {@link ast.SourceNode} with a blank line between its top-level nodes.
  */
-/**
- * Finds the offset of `name` where `text` declares it, such as `Pet` in `export type Pet = {`. Only a declaration keyword
- * followed by the name matches, and comments and strings are skipped.
- */
-export function findDeclaredName(text: string, name: string): number | undefined {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const pattern = new RegExp(
-    `(^|[\\s;])(?:export\\s+)?(?:default\\s+)?(?:declare\\s+)?(?:abstract\\s+)?(?:async\\s+)?(?:type|interface|const|let|var|function\\*?|class|enum|namespace)\\s+(${escaped})(?![\\w$])`,
-    'm',
-  )
-  // Blank out comments and string literals, keeping their length, so a name in a JSDoc `@example` or a string does not match.
-  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, (skipped) =>
-    skipped.replace(/[^\n]/g, ' '),
-  )
-  const match = pattern.exec(code)
-  if (!match) return undefined
-  return match.index + match[0].length - name.length
-}
-
 export function printSource(node: ast.SourceNode): string {
   return printNodes({ nodes: node.nodes, separator: '\n\n' })
 }

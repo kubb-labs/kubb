@@ -25,8 +25,6 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    * Serialize the file's AST into source code.
    */
   parse(file: FileNode<TMeta>): string
-  /** Prints like `parse` and returns where each source lands. Kubb prefers it and passes the spans on `kubb:file:processed`. */
-  render?(file: FileNode<TMeta>): RenderedFile
   /**
    * Turn the content of a `copy` file into a file node that `parse` prints. Omit to copy the file verbatim.
    */
@@ -46,12 +44,6 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    */
   inline?: InlineHook | InlineLanguage
 }
-
-/** Where a source starts in the printed text, as a UTF-16 offset. `name` is where its declared name starts, such as `Pet` in `export type Pet = {`. */
-export type SourceSpan = { start: number; name?: number }
-
-/** What `render` returns: the text `parse` prints, and one span per `file.sources` entry, `null` for one that printed nothing. */
-export type RenderedFile = { text: string; spans: Array<SourceSpan | null> }
 
 /**
  * A parser's `inline` hook. `@kubb/parser-ts` also sets the `InlineLanguage` members on it, so a `@kubb/core` from before

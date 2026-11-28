@@ -1,12 +1,12 @@
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
-import type { Adapter, KubbFileProcessedContext, SourceSpan } from '@kubb/core'
+import type { Adapter, KubbFileProcessedContext } from '@kubb/core'
+import { parse, type ProgramStatement } from 'yuku'
 import type { SourceIndex, SourceIndexEntry, SourceIndexOperation, SourceIndexSpec } from './protocol.ts'
 
-/** A file Kubb wrote, with its printed text and where each source sits in it. `file.path` is relative to the project root. */
+/** A file Kubb wrote, with its printed text. `file.path` is relative to the project root. */
 export type ProcessedFile = {
   file: FileNode
   text: string
-  spans: Array<SourceSpan | null> | undefined
 }
 
 /**
@@ -17,8 +17,8 @@ export function createSourceIndexCollector() {
   const files = new Map<string, ProcessedFile>()
 
   return {
-    onFileProcessed({ file, source, spans }: KubbFileProcessedContext): void {
-      if (file.sources.some((item) => item.pointer)) files.set(file.path, { file, text: source, spans })
+    onFileProcessed({ file, source }: KubbFileProcessedContext): void {
+      if (file.sources.some((item) => item.pointer)) files.set(file.path, { file, text: source })
     },
     get files(): ReadonlyArray<ProcessedFile> {
       return [...files.values()]
@@ -74,20 +74,43 @@ function collectUsedBy(operations: ReadonlyArray<OperationNode & { pointer: stri
   return usedBy
 }
 
-/** One entry per source of `file` that names a spec key, placed in the file when `positions` is set. */
-function indexFile({ file, text, spans, positions }: ProcessedFile & { positions: boolean }): Array<SourceIndexEntry> {
+/** One entry per source of `file` that names a spec key, placed at its declared name when `positions` is set. */
+function indexFile({ file, text, positions }: ProcessedFile & { positions: boolean }): Array<SourceIndexEntry> {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
-  const lead = text.length - text.trimStart().length
-  const lines = positions && spans ? lineStarts(text.slice(lead)) : undefined
+  const written = text.trimStart()
+  const names = positions ? declaredNames(written) : new Map<string, number>()
+  const lines = lineStarts(written)
 
-  return file.sources.flatMap((source, index): Array<SourceIndexEntry> => {
+  return file.sources.flatMap((source): Array<SourceIndexEntry> => {
     if (!source.name || !source.pointer) return []
     const entry: SourceIndexEntry = { name: source.name, pointer: source.pointer, kind: kindOf(source.pointer), path: file.path }
-    const span = spans?.[index]
-    const offset = span ? (span.name ?? span.start) - lead : -1
-    return [lines && offset >= 0 ? { ...entry, ...toPosition(lines, offset) } : entry]
+    const offset = names.get(source.name)
+    return [offset === undefined ? entry : { ...entry, ...toPosition(lines, offset) }]
   })
 }
+
+/** Where each top-level declaration's name starts in `text`, such as `Pet` in `export type Pet = {`. Empty when `text` is not TypeScript. */
+function declaredNames(text: string): Map<string, number> {
+  const names = new Map<string, number>()
+  try {
+    for (const id of parse(text, { lang: 'ts', sourceType: 'module' }).program.body.flatMap(declaredIds)) {
+      if (!names.has(id.name)) names.set(id.name, id.start)
+    }
+  } catch {
+    // A file that is not TypeScript, such as JSON or Markdown, has no declarations to place.
+  }
+  return names
+}
+
+/** The identifiers a top-level statement declares, looking through `export`. */
+function declaredIds(statement: ProgramStatement): Array<{ name: string; start: number }> {
+  const node = 'declaration' in statement && statement.declaration ? statement.declaration : statement
+  const ids: Array<unknown> = 'declarations' in node ? node.declarations.map((item) => item.id) : ['id' in node ? node.id : null]
+  return ids.filter(isIdentifier)
+}
+
+const isIdentifier = (node: unknown): node is { name: string; start: number } =>
+  typeof node === 'object' && node !== null && 'name' in node && typeof node.name === 'string'
 
 /**
  * Places each pointer in the spec text with the adapter's `locate`. `undefined` when the adapter has no `locate` or
