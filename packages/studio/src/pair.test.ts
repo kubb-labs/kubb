@@ -73,6 +73,17 @@ describe('pollForPairingToken', () => {
     await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', severity: 'error' } })
   })
 
+  it.each([null, '', '  '])('keeps the default message when Studio sends error_description %j', async (description) => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'expired_token', error_description: description }, 400))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toThrow('The pairing code expired before anyone approved it.')
+    await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED' } })
+  })
+
   it.each(['expired_token', 'invalid_grant'])('throws PairingExpiredError on %s', async (error) => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error }, 400))
 

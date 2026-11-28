@@ -74,11 +74,11 @@ function withPeriod(message: string): string {
 
 /** Thrown when the code expired unapproved. A fresh code can still succeed. */
 export class PairingExpiredError extends Diagnostics.Error {
-  constructor(message = 'The pairing code expired before anyone approved it.') {
+  constructor(message?: unknown) {
     super({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
-      message: withPeriod(message),
+      message: typeof message === 'string' && message.trim() ? withPeriod(message) : 'The pairing code expired before anyone approved it.',
       help: 'Run the command again for a new code, and approve it in Kubb Studio within 5 minutes.',
     })
     this.name = 'PairingExpiredError'
@@ -87,11 +87,11 @@ export class PairingExpiredError extends Diagnostics.Error {
 
 /** Thrown when the pairing was denied in the browser, including by the organization's agent limit. */
 export class PairingDeniedError extends Diagnostics.Error {
-  constructor(message = 'Pairing was denied in the browser.') {
+  constructor(message?: unknown) {
     super({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
-      message: withPeriod(message),
+      message: typeof message === 'string' && message.trim() ? withPeriod(message) : 'Pairing was denied in the browser.',
       help: 'Pair again and approve the code in Kubb Studio. When the plan reached its agent limit, remove an agent first.',
     })
     this.name = 'PairingDeniedError'
