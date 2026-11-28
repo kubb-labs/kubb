@@ -20,11 +20,15 @@ navigation:
 
 ::terminal
 ---
+
 command: kubb mcp
 output:
-  - ⏳ Starting MCP server...
-  - This feature is still under development, use with caution
+
+- ⏳ Starting MCP server...
+- This feature is still under development, use with caution
+
 ---
+
 ::
 
 The server uses the stdio transport, so the client starts it as a local process. Its own messages go to stderr, since stdout carries the protocol.
@@ -33,16 +37,16 @@ The server uses the stdio transport, so the client starts it as a local process.
 
 Each tool is named after its CLI command with a `kubb_` prefix and underscores, so the names stay unique next to the tools of other servers.
 
-| Tool | What it does | Writes |
-| --- | --- | --- |
-| [`kubb_generate`](#kubb-generate) | Runs the Kubb pipeline from the project's config. | Yes, overwrites generated files |
-| [`kubb_validate`](#kubb-validate) | Validates an OpenAPI or Swagger document. | No |
-| [`kubb_diff`](#kubb-diff) | Shows what `kubb_generate` would change, without writing files. | No |
-| [`kubb_init`](#kubb-init) | Writes a `kubb.config.ts` without prompts. | Yes, a new file only |
-| [`kubb_add`](#kubb-add) | Installs an extension from the registry and adds it to the config. | Yes |
-| [`kubb_update`](#kubb-update) | Updates installed extensions. | Yes, replaces installed versions |
-| [`kubb_remove`](#kubb-remove) | Removes an extension from the config and uninstalls it. | Yes, removes |
-| [`kubb_list`](#kubb-list) | Lists installed extensions and available updates. | No |
+| Tool                              | What it does                                                       | Writes                           |
+| --------------------------------- | ------------------------------------------------------------------ | -------------------------------- |
+| [`kubb_generate`](#kubb-generate) | Runs the Kubb pipeline from the project's config.                  | Yes, overwrites generated files  |
+| [`kubb_validate`](#kubb-validate) | Validates an OpenAPI or Swagger document.                          | No                               |
+| [`kubb_diff`](#kubb-diff)         | Shows what `kubb_generate` would change, without writing files.    | No                               |
+| [`kubb_init`](#kubb-init)         | Writes a `kubb.config.ts` without prompts.                         | Yes, a new file only             |
+| [`kubb_add`](#kubb-add)           | Installs an extension from the registry and adds it to the config. | Yes                              |
+| [`kubb_update`](#kubb-update)     | Updates installed extensions.                                      | Yes, replaces installed versions |
+| [`kubb_remove`](#kubb-remove)     | Removes an extension from the config and uninstalls it.            | Yes, removes                     |
+| [`kubb_list`](#kubb-list)         | Lists installed extensions and available updates.                  | No                               |
 
 `kubb_diff`, `kubb_add`, `kubb_update`, `kubb_remove`, and `kubb_list` run the `kubb` CLI and return its output and exit code. They use the project's own `kubb`, or the one that started the server when the project has none. `kubb_add`, `kubb_update`, and `kubb_remove` pass `--yes` and accept `dryRun`. `kubb studio` has no tool, since its login needs a browser.
 
@@ -50,16 +54,16 @@ Each tool is named after its CLI command with a `kubb_` prefix and underscores, 
 
 Every tool sets the MCP [tool annotations](https://modelcontextprotocol.io/specification/2025-11-25/server/tools), so a client can run a read-only tool without asking and confirm a destructive one.
 
-| Tool | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
-| --- | --- | --- | --- | --- |
-| `kubb_generate` | `false` | `true` | `true` | `true` |
-| `kubb_validate` | `true` | | `true` | `true` |
-| `kubb_diff` | `true` | | `true` | `true` |
-| `kubb_init` | `false` | `false` | `true` | `false` |
-| `kubb_add` | `false` | `false` | `true` | `true` |
-| `kubb_update` | `false` | `true` | `true` | `true` |
-| `kubb_remove` | `false` | `true` | `true` | `true` |
-| `kubb_list` | `true` | | `true` | `true` |
+| Tool            | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+| --------------- | -------------- | ----------------- | ---------------- | --------------- |
+| `kubb_generate` | `false`        | `true`            | `true`           | `true`          |
+| `kubb_validate` | `true`         |                   | `true`           | `true`          |
+| `kubb_diff`     | `true`         |                   | `true`           | `true`          |
+| `kubb_init`     | `false`        | `false`           | `true`           | `false`         |
+| `kubb_add`      | `false`        | `false`           | `true`           | `true`          |
+| `kubb_update`   | `false`        | `true`            | `true`           | `true`          |
+| `kubb_remove`   | `false`        | `true`            | `true`           | `true`          |
+| `kubb_list`     | `true`         |                   | `true`           | `true`          |
 
 `kubb_generate` is destructive because it overwrites generated files and, with `output.clean`, empties the output folder first. `openWorldHint` is `true` for a tool that can fetch a spec URL or reach the registry.
 

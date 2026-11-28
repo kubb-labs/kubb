@@ -37,12 +37,11 @@ const input = createInput({
   meta: { title: 'Pets' },
 })
 
-// A stand-in for a parser's `declarations`: it finds `<name> =` after `type`, so any parser shape works here.
+// A stand-in for a parser's `find`: it finds `<name> =` after `type`, so any parser shape works here.
 const parsers = [
   {
     extNames: ['.ts'],
-    declarations: (text: string) =>
-      [...text.matchAll(/^export type (\w+) =/gm)].map((match) => ({ name: match[1]!, offset: match.index + 'export type '.length })),
+    find: (text: string) => [...text.matchAll(/^export type (\w+) =/gm)].map((match) => ({ name: match[1]!, offset: match.index + 'export type '.length })),
   } as unknown as Parser,
 ]
 
@@ -58,8 +57,8 @@ const petFile = (path = 'src/gen/Pet.ts') =>
   })
 
 /** Runs a collector the way a build does: the build starts, then Kubb writes each file. */
-function collect(files: Array<{ file: ReturnType<typeof createFile>; source: string }>, { positions = true, withParsers = parsers } = {}) {
-  const collector = createCodeIndexCollector({ positions, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
+function collect(files: Array<{ file: ReturnType<typeof createFile>; source: string }>, { placeDeclarations = true, withParsers = parsers } = {}) {
+  const collector = createCodeIndexCollector({ placeDeclarations, relativePath: (root, filePath) => filePath.replace(`${root}/`, '') })
   collector.onBuildStart({ config: { root: '/project', parsers: withParsers } } as unknown as KubbBuildStartContext)
   for (const { file, source } of files) collector.onFileProcessed({ file, source })
   return collector.declarations
@@ -106,15 +105,15 @@ describe('buildCodeIndex', () => {
       },
     } as unknown as Adapter
 
-    const index = buildCodeIndex({ declarations: collect(petFiles()), input, source: { adapter, text, path: 'petStore.yaml' } })
+    const index = buildCodeIndex({ declarations: collect(petFiles()), input, inputFile: { adapter, text, path: 'petStore.yaml' } })
 
-    expect(index.input).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
+    expect(index.inputPositions).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
   })
 
   it('has no input positions when the adapter cannot place pointers', () => {
-    const index = buildCodeIndex({ declarations: collect(petFiles()), input, source: { adapter: undefined, text: '', path: 'petStore.yaml' } })
+    const index = buildCodeIndex({ declarations: collect(petFiles()), input, inputFile: { adapter: undefined, text: '', path: 'petStore.yaml' } })
 
-    expect(index.input).toBeUndefined()
+    expect(index.inputPositions).toBeUndefined()
   })
 
   it('counts positions in the written text when the printed text starts with whitespace', () => {
@@ -136,14 +135,14 @@ describe('buildCodeIndex', () => {
     expect(collect([{ file: json, source: '{ "Pet": {} }' }])).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/pet.json' }])
   })
 
-  it('places no declaration when the parser of the file has no declarations', () => {
+  it('places no declaration when the parser of the file has no find', () => {
     const declarations = collect(petFiles(), { withParsers: [{ extNames: ['.ts'] } as unknown as Parser] })
 
     expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })
 
   it('leaves out positions when the written files were rewritten after printing', () => {
-    expect(collect(petFiles(), { positions: false })).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
+    expect(collect(petFiles(), { placeDeclarations: false })).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })
 
   it('tells operations from schemas by the input AST, whatever the pointers look like', () => {

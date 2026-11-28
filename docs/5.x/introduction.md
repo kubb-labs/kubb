@@ -19,15 +19,15 @@ Generate [TypeScript types](/extensions/kubb-labs/plugin-ts), [Axios](/extension
 
 ## What Kubb generates
 
-| Output | Plugins |
-| --- | --- |
-| TypeScript types | [`plugin-ts`](/extensions/kubb-labs/plugin-ts) |
-| HTTP clients | [`plugin-axios`](/extensions/kubb-labs/plugin-axios), [`plugin-fetch`](/extensions/kubb-labs/plugin-fetch) |
-| Query hooks | [`plugin-react-query`](/extensions/kubb-labs/plugin-react-query), [`plugin-vue-query`](/extensions/kubb-labs/plugin-vue-query), [`plugin-swr`](/extensions/kubb-labs/plugin-swr) |
-| Validation schemas | [`plugin-zod`](/extensions/kubb-labs/plugin-zod) |
-| Mock data, request handlers, and tests | [`plugin-faker`](/extensions/kubb-labs/plugin-faker), [`plugin-msw`](/extensions/kubb-labs/plugin-msw), [`plugin-cypress`](/extensions/kubb-labs/plugin-cypress) |
-| An MCP server for your API | [`plugin-mcp`](/extensions/kubb-labs/plugin-mcp) |
-| API documentation | [`plugin-redoc`](/extensions/kubb-labs/plugin-redoc) |
+| Output                                 | Plugins                                                                                                                                                                          |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript types                       | [`plugin-ts`](/extensions/kubb-labs/plugin-ts)                                                                                                                                   |
+| HTTP clients                           | [`plugin-axios`](/extensions/kubb-labs/plugin-axios), [`plugin-fetch`](/extensions/kubb-labs/plugin-fetch)                                                                       |
+| Query hooks                            | [`plugin-react-query`](/extensions/kubb-labs/plugin-react-query), [`plugin-vue-query`](/extensions/kubb-labs/plugin-vue-query), [`plugin-swr`](/extensions/kubb-labs/plugin-swr) |
+| Validation schemas                     | [`plugin-zod`](/extensions/kubb-labs/plugin-zod)                                                                                                                                 |
+| Mock data, request handlers, and tests | [`plugin-faker`](/extensions/kubb-labs/plugin-faker), [`plugin-msw`](/extensions/kubb-labs/plugin-msw), [`plugin-cypress`](/extensions/kubb-labs/plugin-cypress)                 |
+| An MCP server for your API             | [`plugin-mcp`](/extensions/kubb-labs/plugin-mcp)                                                                                                                                 |
+| API documentation                      | [`plugin-redoc`](/extensions/kubb-labs/plugin-redoc)                                                                                                                             |
 
 The default [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) reads OpenAPI 2.0, 3.0, 3.1, and 3.2.
 
@@ -54,20 +54,20 @@ The adapter turns the spec into AST nodes, and each plugin generates files from 
 
 ## Start here
 
-| You want to | Read |
-| --- | --- |
-| Learn by generating a client from a sample spec | [Generate your first client](/docs/5.x/tutorials/quickstart) |
-| Add Kubb to your project | [Installation](/docs/5.x/introduction/installation) |
-| Set up a stack, such as React Query with Zod | [Configure generation](/docs/5.x/how-to/recipes) |
-| Rename files or change generated code | [Resolvers](/docs/5.x/how-to/customize#resolvers), [macros](/docs/5.x/how-to/customize#macros), and [printers](/docs/5.x/how-to/customize#printers) |
-| Generate during a build or in CI | [Build tools](/docs/5.x/integrations/build-tools) and [CI](/docs/5.x/integrations/ci) |
-| Use Kubb from a browser or an AI assistant | [Studio](/docs/5.x/integrations/studio) and [AI assistants](/docs/5.x/ai) |
-| Build a plugin | [Create a plugin](/docs/5.x/tutorials/creating-plugins) |
-| Look up an option, command, or API | [Configuration](/docs/5.x/reference/configuration), [commands](/docs/5.x/reference/commands/), and [Kit API](/docs/5.x/reference/kit) |
-| Understand the pipeline | [Architecture](/docs/5.x/introduction/architecture) |
-| Compare Kubb with other generators | [Comparison](/docs/5.x/introduction/comparison) |
-| Switch from another generator | Move from [orval](/docs/5.x/migrate/from-orval), [HeyAPI](/docs/5.x/migrate/from-hey-api), or [openapi-typescript](/docs/5.x/migrate/from-openapi-typescript) |
-| Upgrade from v4 | [Migration guide](/docs/5.x/migrate/from-v4) |
+| You want to                                     | Read                                                                                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Learn by generating a client from a sample spec | [Generate your first client](/docs/5.x/tutorials/quickstart)                                                                                                  |
+| Add Kubb to your project                        | [Installation](/docs/5.x/introduction/installation)                                                                                                           |
+| Set up a stack, such as React Query with Zod    | [Configure generation](/docs/5.x/how-to/recipes)                                                                                                              |
+| Rename files or change generated code           | [Resolvers](/docs/5.x/how-to/customize#resolvers), [macros](/docs/5.x/how-to/customize#macros), and [printers](/docs/5.x/how-to/customize#printers)           |
+| Generate during a build or in CI                | [Build tools](/docs/5.x/integrations/build-tools) and [CI](/docs/5.x/integrations/ci)                                                                         |
+| Use Kubb from a browser or an AI assistant      | [Studio](/docs/5.x/integrations/studio) and [AI assistants](/docs/5.x/ai)                                                                                     |
+| Build a plugin                                  | [Create a plugin](/docs/5.x/tutorials/creating-plugins)                                                                                                       |
+| Look up an option, command, or API              | [Configuration](/docs/5.x/reference/configuration), [commands](/docs/5.x/reference/commands/), and [Kit API](/docs/5.x/reference/kit)                         |
+| Understand the pipeline                         | [Architecture](/docs/5.x/introduction/architecture)                                                                                                           |
+| Compare Kubb with other generators              | [Comparison](/docs/5.x/introduction/comparison)                                                                                                               |
+| Switch from another generator                   | Move from [orval](/docs/5.x/migrate/from-orval), [HeyAPI](/docs/5.x/migrate/from-hey-api), or [openapi-typescript](/docs/5.x/migrate/from-openapi-typescript) |
+| Upgrade from v4                                 | [Migration guide](/docs/5.x/migrate/from-v4)                                                                                                                  |
 
 ## Community
 

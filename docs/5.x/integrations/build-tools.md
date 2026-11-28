@@ -30,17 +30,17 @@ sequenceDiagram
 
 Each tool page passes your `kubb.config.ts` as `config`. Without `config`, the plugin finds `kubb.config.ts` like the CLI does and builds every config in it that has an `input`.
 
-| Tool | Import | Config file |
-| --- | --- | --- |
-| [Vite](/docs/5.x/integrations/build-tools/vite) | `kubb/vite` | `vite.config.ts` |
-| [webpack](/docs/5.x/integrations/build-tools/webpack) | `kubb/webpack` | `webpack.config.ts` |
-| [Rspack](/docs/5.x/integrations/build-tools/rspack) | `kubb/rspack` | `rspack.config.ts` |
-| [Rollup](/docs/5.x/integrations/build-tools/rollup) | `kubb/rollup` | `rollup.config.ts` |
+| Tool                                                    | Import          | Config file          |
+| ------------------------------------------------------- | --------------- | -------------------- |
+| [Vite](/docs/5.x/integrations/build-tools/vite)         | `kubb/vite`     | `vite.config.ts`     |
+| [webpack](/docs/5.x/integrations/build-tools/webpack)   | `kubb/webpack`  | `webpack.config.ts`  |
+| [Rspack](/docs/5.x/integrations/build-tools/rspack)     | `kubb/rspack`   | `rspack.config.ts`   |
+| [Rollup](/docs/5.x/integrations/build-tools/rollup)     | `kubb/rollup`   | `rollup.config.ts`   |
 | [Rolldown](/docs/5.x/integrations/build-tools/rolldown) | `kubb/rolldown` | `rolldown.config.ts` |
-| [esbuild](/docs/5.x/integrations/build-tools/esbuild) | `kubb/esbuild` | `build.ts` |
-| [Farm](/docs/5.x/integrations/build-tools/farm) | `kubb/farm` | `farm.config.ts` |
-| [Nuxt](/docs/5.x/integrations/build-tools/nuxt) | `kubb/nuxt` | `nuxt.config.ts` |
-| [Astro](/docs/5.x/integrations/build-tools/astro) | `kubb/astro` | `astro.config.mjs` |
+| [esbuild](/docs/5.x/integrations/build-tools/esbuild)   | `kubb/esbuild`  | `build.ts`           |
+| [Farm](/docs/5.x/integrations/build-tools/farm)         | `kubb/farm`     | `farm.config.ts`     |
+| [Nuxt](/docs/5.x/integrations/build-tools/nuxt)         | `kubb/nuxt`     | `nuxt.config.ts`     |
+| [Astro](/docs/5.x/integrations/build-tools/astro)       | `kubb/astro`    | `astro.config.mjs`   |
 
 ## How the build runs Kubb
 

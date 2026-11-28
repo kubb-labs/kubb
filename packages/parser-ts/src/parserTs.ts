@@ -87,7 +87,7 @@ export const parserTs = defineExtension<ParserTsOptions, object, string | TsNode
 
         return parts.join('\n\n')
       },
-      declarations: findDeclarations,
+      find: findDeclarations,
       copy(file, source) {
         const { header, imports, exports, body } = splitModuleDeclarations(source, file.path)
 

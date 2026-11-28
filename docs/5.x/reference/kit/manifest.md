@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb-extension.json - Extension manifest reference
-description: "Reference for kubb-extension.json, the manifest a Kubb plugin, adapter, or parser ships on npm: its fields, Studio option entries, and validation."
+description: 'Reference for kubb-extension.json, the manifest a Kubb plugin, adapter, or parser ships on npm: its fields, Studio option entries, and validation.'
 outline:
   - 2
   - 3
@@ -163,19 +163,19 @@ The form fields Kubb Studio shows for the extension. See [Option entries](#optio
 
 Each `options` entry is one Studio form field that edits the value at `path` in the factory's options.
 
-| Field         | Type                                                    | Required          | Description                                                                                         |
-| ------------- | ------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
-| `key`         | `string`                                                | Yes               | A stable key, unique within the manifest, such as `enumType`.                                       |
+| Field         | Type                                                    | Required          | Description                                                                                                      |
+| ------------- | ------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `key`         | `string`                                                | Yes               | A stable key, unique within the manifest, such as `enumType`.                                                    |
 | `path`        | `Array<string>`                                         | Yes               | Where the value lives, such as `["enum", "type"]`. No segment may be `__proto__`, `constructor`, or `prototype`. |
-| `label`       | `string`                                                | Yes               | The field label.                                                                                    |
-| `type`        | `'select' \| 'boolean' \| 'text' \| 'number' \| 'list'` | Yes               | The field type.                                                                                     |
-| `description` | `string`                                                | No                | Help text under the field.                                                                          |
-| `default`     | any JSON value                                          | No                | The plugin's runtime default, shown when unset.                                                     |
-| `choices`     | `Array<{ label?: string; value: JSONValue }>`           | For `select`      | At least one. A `null` value leaves the option unset. A `default` must equal one of them.           |
-| `trueValue`   | any JSON value                                          | No, for `boolean` | The value written for `true`. Defaults to `true`.                                                   |
-| `falseValue`  | any JSON value                                          | No, for `boolean` | The value written for `false`. Defaults to `false`.                                                 |
-| `item`        | any JSON value                                          | No, for `list`    | A template for each entry, where every `"$item"` string becomes the entry. Without it, entries are strings. |
-| `itemCase`    | `'upper'`                                               | No, for `list`    | Uppercases each entry before writing it.                                                            |
+| `label`       | `string`                                                | Yes               | The field label.                                                                                                 |
+| `type`        | `'select' \| 'boolean' \| 'text' \| 'number' \| 'list'` | Yes               | The field type.                                                                                                  |
+| `description` | `string`                                                | No                | Help text under the field.                                                                                       |
+| `default`     | any JSON value                                          | No                | The plugin's runtime default, shown when unset.                                                                  |
+| `choices`     | `Array<{ label?: string; value: JSONValue }>`           | For `select`      | At least one. A `null` value leaves the option unset. A `default` must equal one of them.                        |
+| `trueValue`   | any JSON value                                          | No, for `boolean` | The value written for `true`. Defaults to `true`.                                                                |
+| `falseValue`  | any JSON value                                          | No, for `boolean` | The value written for `false`. Defaults to `false`.                                                              |
+| `item`        | any JSON value                                          | No, for `list`    | A template for each entry, where every `"$item"` string becomes the entry. Without it, entries are strings.      |
+| `itemCase`    | `'upper'`                                               | No, for `list`    | Uppercases each entry before writing it.                                                                         |
 
 ## Validation
 
@@ -212,28 +212,28 @@ Keep `name` as a typed constant, because a JSON import widens it to `string`.
 
 When Kubb skips your manifest or the registry review fails, see what each reader checks.
 
-| Reader | Checks | On failure |
-| --- | --- | --- |
-| `kubb add`, `kubb init`, `kubb update`, `kubb list`, the Studio agent | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped. |
-| The registry | The JSON Schema, unique option keys, `choices` on every `select`, and a `select` default that equals one of its choices. | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| Reader                                                                | Checks                                                                                                                                                                                                                             | On failure                                                                             |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `kubb add`, `kubb init`, `kubb update`, `kubb list`, the Studio agent | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
+| The registry                                                          | The JSON Schema, unique option keys, `choices` on every `select`, and a `select` default that equals one of its choices.                                                                                                           | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
 
 To run Kubb's checks in your own code, call `isExtensionManifest(value)` from `kubb/kit`. `manifestProblems(manifest)` lists the option problems of a well-formed manifest.
 
-| Field | Rule |
-| --- | --- |
-| [`name`](#name) | Kubb skips a manifest whose `name` is not shaped like an npm package name: lowercase letters, digits, `.`, `_`, `~`, and `-`, with an optional `@scope/`. |
-| [`compatibility`](#compatibility) | Any key other than `kubb` or `node` makes the manifest invalid, so a typo such as `nodejs` cannot skip a check. |
-| Option [`default`](#option-entries) | Studio does not write a value equal to it. |
+| Field                               | Rule                                                                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`name`](#name)                     | Kubb skips a manifest whose `name` is not shaped like an npm package name: lowercase letters, digits, `.`, `_`, `~`, and `-`, with an optional `@scope/`. |
+| [`compatibility`](#compatibility)   | Any key other than `kubb` or `node` makes the manifest invalid, so a typo such as `nodejs` cannot skip a check.                                           |
+| Option [`default`](#option-entries) | Studio does not write a value equal to it.                                                                                                                |
 
 ### Manifest readers {#manifest-readers}
 
 When you fill in a manifest field, this is what reads it.
 
-| Field | Who reads it |
-| --- | --- |
-| `kind` | Studio builds a form for every kind and lets users switch plugins on and off. |
-| `export` | `kubb add` imports it, and the Studio agent calls it. |
-| `icon` | Studio shows a generic icon when the manifest has none. |
-| `maintainers` | Each entry needs a `name` and can add a `github` username. |
-| `dependencies` | kubb.dev lists them. |
+| Field                  | Who reads it                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`                 | Studio builds a form for every kind and lets users switch plugins on and off.                                                                                       |
+| `export`               | `kubb add` imports it, and the Studio agent calls it.                                                                                                               |
+| `icon`                 | Studio shows a generic icon when the manifest has none.                                                                                                             |
+| `maintainers`          | Each entry needs a `name` and can add a `github` username.                                                                                                          |
+| `dependencies`         | kubb.dev lists them.                                                                                                                                                |
 | `optionalDependencies` | They match the runtime `dependencies` marked `optional: true` or picked from the options, such as `["plugin-faker"]` for `@kubb/plugin-msw` with `parser: 'faker'`. |

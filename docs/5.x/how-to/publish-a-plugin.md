@@ -174,13 +174,13 @@ Commit the manifest, the docs, and the build, then create a GitHub release from 
 
 Open a [submission issue](https://github.com/kubb-labs/registry/issues/new?template=submit-extension.yml) on kubb-labs/registry. In **Source**, enter one of these:
 
-| You have | Enter |
-| --- | --- |
-| An npm package (pins `latest`) | `kubb-plugin-example` |
-| A specific npm version | `kubb-plugin-example@1.0.0` |
-| An npm page | `https://www.npmjs.com/package/kubb-plugin-example` |
+| You have                                             | Enter                                                             |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| An npm package (pins `latest`)                       | `kubb-plugin-example`                                             |
+| A specific npm version                               | `kubb-plugin-example@1.0.0`                                       |
+| An npm page                                          | `https://www.npmjs.com/package/kubb-plugin-example`               |
 | A package on npm, by its folder in a GitHub monorepo | `https://github.com/acme/kubb-plugins/tree/main/packages/example` |
-| A GitHub release, package not on npm | `https://github.com/acme/kubb-plugin-example/tree/v1.0.0` |
+| A GitHub release, package not on npm                 | `https://github.com/acme/kubb-plugin-example/tree/v1.0.0`         |
 
 In **Categories**, tick every category that fits. The first tick is the main one.
 

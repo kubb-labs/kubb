@@ -34,21 +34,21 @@ flowchart LR
 - `tsdown` next to `kubb` in the dev dependencies (`npm i -D tsdown`). Snapshots build their `dist` files with it.
 - Two Studio API keys, created under **Settings › Developers › Tokens**:
 
-| Key type | Store it as | Used for |
-| --- | --- | --- |
-| CI | `KUBB_TOKEN`, in a secret only trusted pipelines can read | Publishing snapshots |
-| Registry | `KUBB_REGISTRY_TOKEN`, which `.npmrc` reads | [Installing a snapshot](#install-the-snapshot) |
+| Key type | Store it as                                               | Used for                                       |
+| -------- | --------------------------------------------------------- | ---------------------------------------------- |
+| CI       | `KUBB_TOKEN`, in a secret only trusted pipelines can read | Publishing snapshots                           |
+| Registry | `KUBB_REGISTRY_TOKEN`, which `.npmrc` reads               | [Installing a snapshot](#install-the-snapshot) |
 
 When the config exports an [array](/docs/5.x/reference/configuration#multiple-configurations-array), the snapshot packs every entry's output into one package.
 
 ## Supported providers
 
-| Provider | Agent identity | Compares with the base branch | Setup |
-| --- | --- | --- | --- |
-| GitHub Actions | Detected | Detected | [GitHub Actions](/docs/5.x/integrations/github-actions) |
-| GitLab CI | Detected | Detected | [GitLab CI](/docs/5.x/integrations/gitlab) |
-| Bitbucket Pipelines, CircleCI | Detected | Pass `--base-id` | Run `kubb studio snapshot` with `KUBB_TOKEN` set |
-| Other | Pass `--id` | Pass `--base-id` | [Other providers](#other-ci-providers) |
+| Provider                      | Agent identity | Compares with the base branch | Setup                                                   |
+| ----------------------------- | -------------- | ----------------------------- | ------------------------------------------------------- |
+| GitHub Actions                | Detected       | Detected                      | [GitHub Actions](/docs/5.x/integrations/github-actions) |
+| GitLab CI                     | Detected       | Detected                      | [GitLab CI](/docs/5.x/integrations/gitlab)              |
+| Bitbucket Pipelines, CircleCI | Detected       | Pass `--base-id`              | Run `kubb studio snapshot` with `KUBB_TOKEN` set        |
+| Other                         | Pass `--id`    | Pass `--base-id`              | [Other providers](#other-ci-providers)                  |
 
 ### Other CI providers
 

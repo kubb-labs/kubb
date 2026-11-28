@@ -80,31 +80,31 @@ export default defineConfig({
 
 ### Config options
 
-| orval | Kubb |
-| --- | --- |
-| `output.schemas` | [`pluginTs`](/extensions/kubb-labs/plugin-ts) |
-| `httpClient: 'fetch'` | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch) |
-| `httpClient: 'axios'` | [`pluginAxios`](/extensions/kubb-labs/plugin-axios) |
-| `output.baseUrl` | [`baseURL`](/extensions/kubb-labs/plugin-fetch/options#baseurl) on `pluginFetch` |
-| `mode: 'tags-split'` | [`group: { type: 'tag' }`](/docs/5.x/reference/plugin-options#group) on each plugin. It needs directory output, so remove the `output` option from `pluginTs` first |
-| A custom `mutator` | `client.setConfig()` and `client.interceptors` |
-| `client: 'react-query'` | [`pluginReactQuery({ hooks: true })`](/extensions/kubb-labs/plugin-react-query/options#hooks) |
-| `client: 'zod'` | [`pluginZod`](/extensions/kubb-labs/plugin-zod) |
-| `mock: true` | [`pluginMsw`](/extensions/kubb-labs/plugin-msw) and [`pluginFaker`](/extensions/kubb-labs/plugin-faker) |
+| orval                   | Kubb                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output.schemas`        | [`pluginTs`](/extensions/kubb-labs/plugin-ts)                                                                                                                       |
+| `httpClient: 'fetch'`   | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch)                                                                                                                 |
+| `httpClient: 'axios'`   | [`pluginAxios`](/extensions/kubb-labs/plugin-axios)                                                                                                                 |
+| `output.baseUrl`        | [`baseURL`](/extensions/kubb-labs/plugin-fetch/options#baseurl) on `pluginFetch`                                                                                    |
+| `mode: 'tags-split'`    | [`group: { type: 'tag' }`](/docs/5.x/reference/plugin-options#group) on each plugin. It needs directory output, so remove the `output` option from `pluginTs` first |
+| A custom `mutator`      | `client.setConfig()` and `client.interceptors`                                                                                                                      |
+| `client: 'react-query'` | [`pluginReactQuery({ hooks: true })`](/extensions/kubb-labs/plugin-react-query/options#hooks)                                                                       |
+| `client: 'zod'`         | [`pluginZod`](/extensions/kubb-labs/plugin-zod)                                                                                                                     |
+| `mock: true`            | [`pluginMsw`](/extensions/kubb-labs/plugin-msw) and [`pluginFaker`](/extensions/kubb-labs/plugin-faker)                                                             |
 
 ### Generated code
 
-| orval | Kubb |
-| --- | --- |
-| `Pet` from `./api/model` | `Pet` from `./gen/types` |
-| `PetStatus` | `petStatusEnum` and `PetStatusEnumKey` |
-| `getPetById(1)` | `getPetById({ path: { petId: 1 } })` |
-| `useGetPetById(1)` | `useGetPetById({ path: { petId: 1 } })` |
-| `mutate({ data: pet })` | `mutate({ body: pet })` |
-| `GetPetByIdResponse` (Zod) | `petSchema` |
-| `getGetPetByIdMockHandler()` | `getPetByIdHandler()` |
-| `getPetMock()` | `handlers` |
-| `getGetPetByIdResponseMock()` | `createPet()` |
+| orval                         | Kubb                                    |
+| ----------------------------- | --------------------------------------- |
+| `Pet` from `./api/model`      | `Pet` from `./gen/types`                |
+| `PetStatus`                   | `petStatusEnum` and `PetStatusEnumKey`  |
+| `getPetById(1)`               | `getPetById({ path: { petId: 1 } })`    |
+| `useGetPetById(1)`            | `useGetPetById({ path: { petId: 1 } })` |
+| `mutate({ data: pet })`       | `mutate({ body: pet })`                 |
+| `GetPetByIdResponse` (Zod)    | `petSchema`                             |
+| `getGetPetByIdMockHandler()`  | `getPetByIdHandler()`                   |
+| `getPetMock()`                | `handlers`                              |
+| `getGetPetByIdResponseMock()` | `createPet()`                           |
 
 ::steps{level="2"}
 

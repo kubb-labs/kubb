@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Engine - Run Kubb from code with createKubb
-description: "The programmatic engine in the kubb package: createKubb, the Kubb instance and its build methods, Kubb.generate, BuildOutput, and Diagnostics."
+description: 'The programmatic engine in the kubb package: createKubb, the Kubb instance and its build methods, Kubb.generate, BuildOutput, and Diagnostics.'
 outline:
   - 2
   - 3
@@ -19,10 +19,10 @@ navigation:
 
 `createKubb(config, options?)` returns a `Kubb` instance with the same defaults as `defineConfig`, so a config generates the same files from the CLI and from a script. `createKubb` from `@kubb/core` skips those defaults.
 
-| Option     | Type                  | Does                                                              |
-| ---------- | --------------------- | ----------------------------------------------------------------- |
-| `hooks`    | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds. |
-| `signal`   | `AbortSignal`         | Stops the build at the next safe checkpoint.                      |
+| Option     | Type                  | Does                                                                                 |
+| ---------- | --------------------- | ------------------------------------------------------------------------------------ |
+| `hooks`    | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.             |
+| `signal`   | `AbortSignal`         | Stops the build at the next safe checkpoint.                                         |
 | `fileRefs` | `Array<string>`       | The only folders a `$ref` may read local files from. Unset, a `$ref` reads any file. |
 
 This script builds `petStore.yaml` and exits on any error:
@@ -71,17 +71,17 @@ flowchart LR
   safeBuild -->|when needed| setup[".setup()"]
 ```
 
-| Member         | Type                                    | Description                                                                                                                                      |
-| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Member         | Type                                    | Description                                                                                                                                                                                                            |
+| -------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.safeBuild()` | `() => Promise<BuildOutput>`            | The main call. Runs the pipeline and collects its problems in `diagnostics` instead of throwing. Setup can still reject, for example when a plugin's `dependencies` callback throws or the signal aborts, so catch it. |
-| `.build()`     | `() => Promise<BuildOutput>`            | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                    |
-| `.generate()`  | `(options?) => Promise<GenerateResult>` | Runs one full generation: the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes. Returns `{ success, files, diagnostics, input }` and never throws on a build error. |
-| `.setup()`     | `() => Promise<void>`                   | Sets up the driver and storage. The build methods call it when needed.                                                                          |
-| `.dispose()`   | `() => void`                            | Releases the driver. The next build sets up a new one. `using kubb = createKubb(config)` disposes it too.                                        |
-| `.hooks`       | `Hookable<KubbHooks>`                   | Read-only. The hook emitter. Call `.hook(name, handler)` before a build.                                                                         |
-| `.config`      | `Config`                                | Read-only. The resolved config, available right after `createKubb`.                                                                              |
-| `.storage`     | `Storage`                               | Read-only. The [storage](/docs/5.x/reference/kit/storage) backend, keyed by absolute path.                                                        |
-| `.driver`      | driver handle                           | The plugin driver, from `setup()` until the build ends. Throws outside that window.                                                              |
+| `.build()`     | `() => Promise<BuildOutput>`            | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                                                         |
+| `.generate()`  | `(options?) => Promise<GenerateResult>` | Runs one full generation: the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes. Returns `{ success, files, diagnostics, input }` and never throws on a build error.                      |
+| `.setup()`     | `() => Promise<void>`                   | Sets up the driver and storage. The build methods call it when needed.                                                                                                                                                 |
+| `.dispose()`   | `() => void`                            | Releases the driver. The next build sets up a new one. `using kubb = createKubb(config)` disposes it too.                                                                                                              |
+| `.hooks`       | `Hookable<KubbHooks>`                   | Read-only. The hook emitter. Call `.hook(name, handler)` before a build.                                                                                                                                               |
+| `.config`      | `Config`                                | Read-only. The resolved config, available right after `createKubb`.                                                                                                                                                    |
+| `.storage`     | `Storage`                               | Read-only. The [storage](/docs/5.x/reference/kit/storage) backend, keyed by absolute path.                                                                                                                             |
+| `.driver`      | driver handle                           | The plugin driver, from `setup()` until the build ends. Throws outside that window.                                                                                                                                    |
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
@@ -104,13 +104,13 @@ for await (const { success, files, kubb } of Kubb.generate(configs)) {
 
 ### `BuildOutput` fields {#buildoutput-fields}
 
-| Field         | Type                | Description                                                                     |
-| ------------- | ------------------- | ------------------------------------------------------------------------------- |
-| `files`       | `Array<FileNode>`   | The generated files.                                                            |
-| `storage`     | `Storage`           | The storage backend.                                                            |
-| `driver`      | driver handle       | The plugin driver, for introspection.                                           |
-| `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin.            |
-| `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.                        |
+| Field         | Type                | Description                                                          |
+| ------------- | ------------------- | -------------------------------------------------------------------- |
+| `files`       | `Array<FileNode>`   | The generated files.                                                 |
+| `storage`     | `Storage`           | The storage backend.                                                 |
+| `driver`      | driver handle       | The plugin driver, for introspection.                                |
+| `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin. |
+| `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.             |
 
 A problem diagnostic has a `code`, a `severity` (`error`, `warning`, or `info`), a `message`, and the `plugin` that produced it. It can add a `location`, `help`, and an `issues` URL. A failed plugin keeps its original error on `cause`.
 
@@ -118,19 +118,19 @@ A problem diagnostic has a `code`, a `severity` (`error`, `warning`, or `info`),
 
 `Diagnostics` from `kubb/kit` creates and narrows the problems a build collects. To give an error a stable code, a severity, and a location, throw a `Diagnostics.Error` instead of a bare `Error`. [Diagnostics](/docs/5.x/reference/diagnostics) lists every code.
 
-| Member                      | Does                                                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `Diagnostics.Error`         | Error class that carries a problem diagnostic.                                                               |
-| `Diagnostics.code`          | The code catalog, such as `Diagnostics.code.refNotFound`.                                                    |
-| `Diagnostics.report`        | Adds a diagnostic to the running build without throwing. Returns `false` outside a build.                    |
-| `Diagnostics.from`          | Turns any thrown value into a problem diagnostic, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`.         |
-| `Diagnostics.hasError`      | `true` when any diagnostic has `severity: 'error'`.                                                          |
-| `Diagnostics.isProblem`     | Narrows to the `problem` kind.                                                                               |
-| `Diagnostics.isPerformance` | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds.                             |
-| `Diagnostics.isUpdate`      | Narrows to the `update` kind, emitted when a newer Kubb version exists.                                      |
-| `Diagnostics.count`         | Counts errors, warnings, and infos.                                                                          |
-| `Diagnostics.explain`       | Returns a code's catalog entry: `title`, `cause`, and `fix`.                                                 |
-| `Diagnostics.docsUrl`       | Returns a code's kubb.dev URL.                                                                               |
+| Member                      | Does                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `Diagnostics.Error`         | Error class that carries a problem diagnostic.                                                       |
+| `Diagnostics.code`          | The code catalog, such as `Diagnostics.code.refNotFound`.                                            |
+| `Diagnostics.report`        | Adds a diagnostic to the running build without throwing. Returns `false` outside a build.            |
+| `Diagnostics.from`          | Turns any thrown value into a problem diagnostic, `KUBB_UNKNOWN` unless it is a `Diagnostics.Error`. |
+| `Diagnostics.hasError`      | `true` when any diagnostic has `severity: 'error'`.                                                  |
+| `Diagnostics.isProblem`     | Narrows to the `problem` kind.                                                                       |
+| `Diagnostics.isPerformance` | Narrows to the `performance` kind, with a per-plugin `duration` in milliseconds.                     |
+| `Diagnostics.isUpdate`      | Narrows to the `update` kind, emitted when a newer Kubb version exists.                              |
+| `Diagnostics.count`         | Counts errors, warnings, and infos.                                                                  |
+| `Diagnostics.explain`       | Returns a code's catalog entry: `title`, `cause`, and `fix`.                                         |
+| `Diagnostics.docsUrl`       | Returns a code's kubb.dev URL.                                                                       |
 
 An adapter throws this error when a `$ref` has no target:
 

@@ -26,8 +26,8 @@ kubb update plugin-zod plugin-ts --yes   # two extensions, no prompt
 
 ## Arguments
 
-| Argument | What it does |
-| --- | --- |
+| Argument   | What it does                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `[ids...]` | The [registry ids](/docs/5.x/reference/commands#ids) to update. Without ids, it checks every installed extension the registry lists. |
 
 ## Pick the updates
@@ -55,20 +55,20 @@ An extension gets an update when its installed version is older than the pinned 
 
 ## Options {#options}
 
-| Flag | Alias | Default | What it does |
-| --- | --- | --- | --- |
-| `--yes` | `-y` | `false` | Skip the prompts. Installs every update except majors you did not name, and does not regenerate. |
-| `--dry-run` | | `false` | List the updates, then stop. Nothing changes. |
+| Flag        | Alias | Default | What it does                                                                                     |
+| ----------- | ----- | ------- | ------------------------------------------------------------------------------------------------ |
+| `--yes`     | `-y`  | `false` | Skip the prompts. Installs every update except majors you did not name, and does not regenerate. |
+| `--dry-run` |       | `false` | List the updates, then stop. Nothing changes.                                                    |
 
 > [!TIP]
 > Pass `--yes` in scripts and CI, where no one can answer the prompt.
 
 ## Exit codes {#exit-codes}
 
-| Code | When |
-| --- | --- |
-| `0` | The updates are installed, nothing is outdated, or you canceled a prompt. Also when the generation after the install fails. |
-| `1` | An id is malformed (nothing updates) or not installed (the other ids still update), a named extension's update is not compatible, the registry cannot be read, or the install fails. |
+| Code | When                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | The updates are installed, nothing is outdated, or you canceled a prompt. Also when the generation after the install fails.                                                          |
+| `1`  | An id is malformed (nothing updates) or not installed (the other ids still update), a named extension's update is not compatible, the registry cannot be read, or the install fails. |
 
 ## Less common cases {#less-common-cases}
 
@@ -76,9 +76,9 @@ An extension gets an update when its installed version is older than the pinned 
 
 After the install, `kubb update` finds the config like [`kubb generate`](/docs/5.x/reference/commands/generate) and asks whether to generate again. The summary lists installed and skipped packages and changed files.
 
-| Case | Result |
-| --- | --- |
-| An update does not support your Kubb or Node.js version | Skipped with `Skipped <id>: <reason>`. |
-| A named id matches no installed extension | `<id> is not installed, or not in the registry.` Other ids still update, and the exit code is 1. |
-| Nothing is outdated | The summary says `Already up to date`. |
-| The generation after the install fails | The summary says `Extensions updated; generation failed`, and the exit code stays 0. |
+| Case                                                    | Result                                                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| An update does not support your Kubb or Node.js version | Skipped with `Skipped <id>: <reason>`.                                                           |
+| A named id matches no installed extension               | `<id> is not installed, or not in the registry.` Other ids still update, and the exit code is 1. |
+| Nothing is outdated                                     | The summary says `Already up to date`.                                                           |
+| The generation after the install fails                  | The summary says `Extensions updated; generation failed`, and the exit code stays 0.             |

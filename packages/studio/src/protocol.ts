@@ -220,20 +220,20 @@ export type GenerateResult = {
  */
 export type CodeDeclaration = { name: string; pointer: string; kind: 'schema' | 'operation'; path: string; line?: number; column?: number }
 
-export type CodeOperation = { pointer: string; operationId?: string; method?: string; path?: string }
+export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string }
 
 /**
  * Links the input to the generated code, without file contents. `usedBy` maps every schema pointer to the operations
- * that use it, directly or through other schemas. `input` places each pointer in a local input file, unset otherwise.
+ * that use it, directly or through other schemas. `inputPositions` places each pointer in a local spec file, unset otherwise.
  */
 export type CodeIndex = {
   declarations: Array<CodeDeclaration>
-  operations: Array<CodeOperation>
+  operations: Array<InputOperation>
   usedBy: Record<string, Array<string>>
-  input?: InputPositions
+  inputPositions?: InputPositions
 }
 
-/** 1-based positions of each pointer's key in the input file at `path`. */
+/** 1-based positions of each pointer's key in the spec file at `path`. */
 export type InputPositions = { path: string; positions: Record<string, { line: number; column: number }> }
 
 /**

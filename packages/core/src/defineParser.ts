@@ -26,11 +26,11 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    */
   parse(file: FileNode<TMeta>): string
   /**
-   * The names `text` declares at its top level, each with the UTF-16 offset where the name starts, such as `Pet` in
-   * `export type Pet = {`. Kubb Studio uses it to link generated code to the spec. Omit it when the language has no
-   * declarations to place.
+   * Finds the declarations in `text`: each name declared at the top level, with the UTF-16 offset where the name starts,
+   * such as `Pet` in `export type Pet = {`. Kubb Studio uses it to link generated code to the spec. Omit it when the
+   * language has no declarations to place.
    */
-  declarations?(text: string): Array<{ name: string; offset: number }>
+  find?(text: string): Array<{ name: string; offset: number }>
   /**
    * Turn the content of a `copy` file into a file node that `parse` prints. Omit to copy the file verbatim.
    */

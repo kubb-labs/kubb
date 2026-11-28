@@ -15,10 +15,10 @@ navigation:
 
 An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, not an older version. Pick the option your assistant supports.
 
-| Option | Works with | Context it loads |
-| --- | --- | --- |
-| [Context7](#context7) | Assistants with the Context7 MCP server or skill | The pages that match your prompt |
-| [`llms.txt`](#llms-txt) | Any assistant that reads URLs or pasted text | An index, or the full docs in one file |
+| Option                  | Works with                                       | Context it loads                       |
+| ----------------------- | ------------------------------------------------ | -------------------------------------- |
+| [Context7](#context7)   | Assistants with the Context7 MCP server or skill | The pages that match your prompt       |
+| [`llms.txt`](#llms-txt) | Any assistant that reads URLs or pasted text     | An index, or the full docs in one file |
 
 ## Context7 {#context7}
 
@@ -52,10 +52,10 @@ from ./petStore.yaml. Use Context7 library /kubb-labs/kubb.
 
 ## llms.txt {#llms-txt}
 
-| File | Holds |
-| --- | --- |
-| [`https://kubb.dev/llms.txt`](https://kubb.dev/llms.txt) | A table of contents with a one-line description per page |
-| [`https://kubb.dev/llms-full.txt`](https://kubb.dev/llms-full.txt) | The complete docs in one file |
+| File                                                               | Holds                                                    |
+| ------------------------------------------------------------------ | -------------------------------------------------------- |
+| [`https://kubb.dev/llms.txt`](https://kubb.dev/llms.txt)           | A table of contents with a one-line description per page |
+| [`https://kubb.dev/llms-full.txt`](https://kubb.dev/llms-full.txt) | The complete docs in one file                            |
 
 Use the full file for complete coverage:
 

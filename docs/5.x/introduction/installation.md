@@ -133,9 +133,9 @@ Kubb writes the generated files to `output.path`.
 
 After `kubb.config.ts` exists, manage extensions from the [extension registry](/extensions):
 
-| Command | What it does |
-| --- | --- |
-| [`kubb add plugin-zod`](/docs/5.x/reference/commands/add) | Installs the plugin at the version the registry pins and adds it to `kubb.config.ts` |
-| [`kubb list`](/docs/5.x/reference/commands/list) | Lists installed extensions, their versions, and available updates |
-| [`kubb update`](/docs/5.x/reference/commands/update) | Moves installed extensions to the pinned versions, generates again, and summarizes the file changes |
-| [`kubb remove plugin-zod`](/docs/5.x/reference/commands/remove) | Removes the plugin from `kubb.config.ts` and uninstalls its package |
+| Command                                                         | What it does                                                                                        |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [`kubb add plugin-zod`](/docs/5.x/reference/commands/add)       | Installs the plugin at the version the registry pins and adds it to `kubb.config.ts`                |
+| [`kubb list`](/docs/5.x/reference/commands/list)                | Lists installed extensions, their versions, and available updates                                   |
+| [`kubb update`](/docs/5.x/reference/commands/update)            | Moves installed extensions to the pinned versions, generates again, and summarizes the file changes |
+| [`kubb remove plugin-zod`](/docs/5.x/reference/commands/remove) | Removes the plugin from `kubb.config.ts` and uninstalls its package                                 |

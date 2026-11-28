@@ -18,13 +18,13 @@ Kubb runs your spec through one pipeline, and you can replace or extend each sta
 ::architecture-pipeline
 ::
 
-| Stage | Job | Output |
-| --- | --- | --- |
-| [Adapter](#adapters) | Reads the spec and resolves its references | An `InputNode` |
-| [AST](#ast) | Describes schemas and operations without naming a spec format or a library | Schema and operation nodes |
-| [Plugins](#plugins) | Run templates that decide which files and declarations to emit | `FileNode`s |
-| [Parsers](#parsers) | Turn each file's nodes into source text | Source code |
-| [Storage](#storage) | Writes the files | Files on disk or in memory |
+| Stage                | Job                                                                        | Output                     |
+| -------------------- | -------------------------------------------------------------------------- | -------------------------- |
+| [Adapter](#adapters) | Reads the spec and resolves its references                                 | An `InputNode`             |
+| [AST](#ast)          | Describes schemas and operations without naming a spec format or a library | Schema and operation nodes |
+| [Plugins](#plugins)  | Run templates that decide which files and declarations to emit             | `FileNode`s                |
+| [Parsers](#parsers)  | Turn each file's nodes into source text                                    | Source code                |
+| [Storage](#storage)  | Writes the files                                                           | Files on disk or in memory |
 
 ## From one operation to generated files
 
@@ -63,10 +63,10 @@ Each plugin owns one output, such as types, a client, or your own files. [`defin
 
 A template turns AST nodes of one kind into files.
 
-| `kind` | Kubb calls `render` |
-| --- | --- |
-| `Schema` | Once per schema node |
-| `Operation` | Once per operation node |
+| `kind`       | Kubb calls `render`                                                                   |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `Schema`     | Once per schema node                                                                  |
+| `Operation`  | Once per operation node                                                               |
 | `Operations` | Once per plugin, with an `OperationsNode` that holds every operation its filters keep |
 
 `render` returns JSX for a [renderer](#renderers), or `FileNode`s. See [Templates](/docs/5.x/reference/kit/templates).
@@ -124,11 +124,11 @@ To write one, see [Parsers](/docs/5.x/reference/kit/parsers).
 
 Storage decides where files go, so the same build writes to disk from the CLI or to memory in a test. Kubb skips files whose content has not changed.
 
-| Driver | Writes to |
-| --- | --- |
-| `fsStorage()` | Disk. The default. |
-| `memoryStorage()` | A `Map` in memory |
-| Your own | Any backend that implements the [Storage interface](/docs/5.x/reference/kit/storage#storage-interface) |
+| Driver            | Writes to                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `fsStorage()`     | Disk. The default.                                                                                     |
+| `memoryStorage()` | A `Map` in memory                                                                                      |
+| Your own          | Any backend that implements the [Storage interface](/docs/5.x/reference/kit/storage#storage-interface) |
 
 ## Choose an extension {#choose-an-extension}
 
@@ -147,12 +147,12 @@ flowchart TD
   Q -->|Where files go| S[Storage]
 ```
 
-| Extension | Example | Start with |
-| --- | --- | --- |
-| Adapter | Read a format other than OpenAPI | [Adapters](/docs/5.x/reference/kit/adapters) |
-| Plugin | Generate a new kind of file | [Create a plugin](/docs/5.x/tutorials/creating-plugins) |
-| Macro | Treat every `integer` as a `string` in one plugin | [Macros](/docs/5.x/how-to/customize#macros) |
-| Printer | Print `date` schemas as the TypeScript `Date` type | [Printers](/docs/5.x/how-to/customize#printers) |
-| Resolver | Move model files into a folder | [Resolvers](/docs/5.x/how-to/customize#resolvers) |
-| Parser | Emit a new file type | [Parsers](/docs/5.x/reference/kit/parsers) |
-| Storage | Write to a remote store | [Storage](/docs/5.x/reference/kit/storage) |
+| Extension | Example                                            | Start with                                              |
+| --------- | -------------------------------------------------- | ------------------------------------------------------- |
+| Adapter   | Read a format other than OpenAPI                   | [Adapters](/docs/5.x/reference/kit/adapters)            |
+| Plugin    | Generate a new kind of file                        | [Create a plugin](/docs/5.x/tutorials/creating-plugins) |
+| Macro     | Treat every `integer` as a `string` in one plugin  | [Macros](/docs/5.x/how-to/customize#macros)             |
+| Printer   | Print `date` schemas as the TypeScript `Date` type | [Printers](/docs/5.x/how-to/customize#printers)         |
+| Resolver  | Move model files into a folder                     | [Resolvers](/docs/5.x/how-to/customize#resolvers)       |
+| Parser    | Emit a new file type                               | [Parsers](/docs/5.x/reference/kit/parsers)              |
+| Storage   | Write to a remote store                            | [Storage](/docs/5.x/reference/kit/storage)              |

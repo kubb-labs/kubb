@@ -61,29 +61,29 @@ export default defineConfig({
 
 ### Config options
 
-| HeyAPI | Kubb |
-| --- | --- |
-| `input`, `output` | `input`, `output.path` |
-| `@hey-api/typescript` | [`pluginTs`](/extensions/kubb-labs/plugin-ts) |
-| `@hey-api/client-fetch` with `@hey-api/sdk` | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch) |
-| `@hey-api/client-axios` with `@hey-api/sdk` | [`pluginAxios`](/extensions/kubb-labs/plugin-axios) |
-| `validator: true` on `@hey-api/sdk` | [`validator`](/extensions/kubb-labs/plugin-fetch/options#validator) on `pluginFetch` |
-| `@tanstack/react-query` | [`pluginReactQuery`](/extensions/kubb-labs/plugin-react-query) |
-| `zod` | [`pluginZod`](/extensions/kubb-labs/plugin-zod) |
+| HeyAPI                                      | Kubb                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `input`, `output`                           | `input`, `output.path`                                                               |
+| `@hey-api/typescript`                       | [`pluginTs`](/extensions/kubb-labs/plugin-ts)                                        |
+| `@hey-api/client-fetch` with `@hey-api/sdk` | [`pluginFetch`](/extensions/kubb-labs/plugin-fetch)                                  |
+| `@hey-api/client-axios` with `@hey-api/sdk` | [`pluginAxios`](/extensions/kubb-labs/plugin-axios)                                  |
+| `validator: true` on `@hey-api/sdk`         | [`validator`](/extensions/kubb-labs/plugin-fetch/options#validator) on `pluginFetch` |
+| `@tanstack/react-query`                     | [`pluginReactQuery`](/extensions/kubb-labs/plugin-react-query)                       |
+| `zod`                                       | [`pluginZod`](/extensions/kubb-labs/plugin-zod)                                      |
 
 ### Generated code
 
-| HeyAPI | Kubb |
-| --- | --- |
-| `GetPetByIdData` | `GetPetByIdOptions` |
-| `GetPetByIdData['path']` | `GetPetByIdPath` |
-| `GetPetByIdResponse` | `GetPetByIdStatus200Json` |
-| `getPetById({ path: { petId: 1 } })` | Unchanged |
-| `client.setConfig({ baseUrl, auth })` | `client.setConfig({ baseURL, auth })` |
-| `client.interceptors.request.use()` | The same call. Set a header with `request.headers['X-Client'] = 'web'`, not `request.headers.set()` |
-| `getPetByIdOptions(...)` | `getPetByIdQueryOptions(...)` |
-| `addPetMutation()` | `addPetMutationOptions()` |
-| `zPet`, `zGetPetByIdPath` | `petSchema`, `getPetByIdPathSchema` |
+| HeyAPI                                | Kubb                                                                                                |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GetPetByIdData`                      | `GetPetByIdOptions`                                                                                 |
+| `GetPetByIdData['path']`              | `GetPetByIdPath`                                                                                    |
+| `GetPetByIdResponse`                  | `GetPetByIdStatus200Json`                                                                           |
+| `getPetById({ path: { petId: 1 } })`  | Unchanged                                                                                           |
+| `client.setConfig({ baseUrl, auth })` | `client.setConfig({ baseURL, auth })`                                                               |
+| `client.interceptors.request.use()`   | The same call. Set a header with `request.headers['X-Client'] = 'web'`, not `request.headers.set()` |
+| `getPetByIdOptions(...)`              | `getPetByIdQueryOptions(...)`                                                                       |
+| `addPetMutation()`                    | `addPetMutationOptions()`                                                                           |
+| `zPet`, `zGetPetByIdPath`             | `petSchema`, `getPetByIdPathSchema`                                                                 |
 
 ::steps{level="2"}
 

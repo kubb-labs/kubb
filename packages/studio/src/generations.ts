@@ -114,7 +114,7 @@ export async function generate({
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
   const collector = codeIndex
-    ? createCodeIndexCollector({ positions: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
+    ? createCodeIndexCollector({ placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
     : undefined
   const buildHooks = hooks ?? new Hookable<KubbHooks>()
   const unhooks = collector
@@ -140,7 +140,7 @@ export async function generate({
       codeIndex: buildCodeIndex({
         declarations: collector.declarations,
         input: result.input,
-        source: await readInputSource({ input: config.input, root }).then((source) => source && { ...source, adapter: result.kubb.config.adapter }),
+        inputFile: await readInputSource({ input: config.input, root }).then((file) => file && { ...file, adapter: result.kubb.config.adapter }),
       }),
     }),
   }

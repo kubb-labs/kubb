@@ -17,17 +17,17 @@ Start with the types, then replace `openapi-fetch` and `openapi-react-query`. Yo
 
 ## What maps to what
 
-| openapi-typescript | Kubb |
-| --- | --- |
-| `components['schemas']['Pet']` | `Pet` |
-| `paths['/pet/{petId}']['get']['parameters']['path']` | `GetPetByIdPath` |
-| `paths['/pet/{petId}']['get']['responses'][200]['content']['application/json']` | `GetPetByIdStatus200Json` |
-| `--enum` | [`enum: { type: 'enum' }`](/extensions/kubb-labs/plugin-ts/options#enumtype) on `pluginTs` |
-| `client.GET('/pet/{petId}', { params: { path: { petId: 1 } } })` | `getPetById({ path: { petId: 1 } })` |
-| `createClient({ baseUrl })` | `client.setConfig({ baseURL })` |
-| `client.use({ onRequest })` | `client.interceptors.request.use()` |
-| `$api.useQuery('get', '/pet/{petId}', ...)` | `useQuery(getPetByIdQueryOptions(...))` |
-| `$api.useMutation('post', '/pet')` | `useMutation(addPetMutationOptions())` |
+| openapi-typescript                                                              | Kubb                                                                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `components['schemas']['Pet']`                                                  | `Pet`                                                                                      |
+| `paths['/pet/{petId}']['get']['parameters']['path']`                            | `GetPetByIdPath`                                                                           |
+| `paths['/pet/{petId}']['get']['responses'][200]['content']['application/json']` | `GetPetByIdStatus200Json`                                                                  |
+| `--enum`                                                                        | [`enum: { type: 'enum' }`](/extensions/kubb-labs/plugin-ts/options#enumtype) on `pluginTs` |
+| `client.GET('/pet/{petId}', { params: { path: { petId: 1 } } })`                | `getPetById({ path: { petId: 1 } })`                                                       |
+| `createClient({ baseUrl })`                                                     | `client.setConfig({ baseURL })`                                                            |
+| `client.use({ onRequest })`                                                     | `client.interceptors.request.use()`                                                        |
+| `$api.useQuery('get', '/pet/{petId}', ...)`                                     | `useQuery(getPetByIdQueryOptions(...))`                                                    |
+| `$api.useMutation('post', '/pet')`                                              | `useMutation(addPetMutationOptions())`                                                     |
 
 ::steps{level="2"}
 

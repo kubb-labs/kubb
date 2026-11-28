@@ -35,40 +35,40 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 
 ## Arguments
 
-| Argument | Required | What it does |
-| --- | --- | --- |
-| `<id>` | Yes | The [registry id](/docs/5.x/reference/commands#ids). |
+| Argument | Required | What it does                                         |
+| -------- | -------- | ---------------------------------------------------- |
+| `<id>`   | Yes      | The [registry id](/docs/5.x/reference/commands#ids). |
 
 ## What it removes
 
 `kubb remove` drops the call and its unused import. It leaves the generated files on disk. With [`output.clean`](/docs/5.x/reference/configuration#outputclean), the next `kubb generate` removes them.
 
-| It refuses to remove | Because |
-| --- | --- |
-| The adapter | A config needs one. Change it by hand. |
-| The last parser | A config needs at least one. |
-| An extension another plugin in the config depends on | Remove that plugin first. |
+| It refuses to remove                                 | Because                                |
+| ---------------------------------------------------- | -------------------------------------- |
+| The adapter                                          | A config needs one. Change it by hand. |
+| The last parser                                      | A config needs at least one.           |
+| An extension another plugin in the config depends on | Remove that plugin first.              |
 
 Extensions that ship with `kubb`, such as `@kubb/plugin-barrel` and `@kubb/parser-md`, leave the config but stay installed. See [Command output](#command-output).
 
 ## Options {#options}
 
-| Flag | Alias | Default | What it does |
-| --- | --- | --- | --- |
-| `--config <path>` | `-c` | | Path to the Kubb config to edit. |
-| `--yes` | `-y` | `false` | Skip the confirmation. |
-| `--no-uninstall` | | | Edit the config only and keep the package installed. |
-| `--dry-run` | | `false` | Show what the command would uninstall or write, then stop. |
+| Flag              | Alias | Default | What it does                                               |
+| ----------------- | ----- | ------- | ---------------------------------------------------------- |
+| `--config <path>` | `-c`  |         | Path to the Kubb config to edit.                           |
+| `--yes`           | `-y`  | `false` | Skip the confirmation.                                     |
+| `--no-uninstall`  |       |         | Edit the config only and keep the package installed.       |
+| `--dry-run`       |       | `false` | Show what the command would uninstall or write, then stop. |
 
 > [!TIP]
 > Pass `--yes` in scripts and CI, where no one can answer the prompt.
 
 ## Exit codes {#exit-codes}
 
-| Code | When |
-| --- | --- |
-| `0` | The extension is removed, is not in the project, or you canceled a prompt. |
-| `1` | The id is invalid or unknown, no config is found, the extension cannot be removed, or the uninstall fails. |
+| Code | When                                                                                                       |
+| ---- | ---------------------------------------------------------------------------------------------------------- |
+| `0`  | The extension is removed, is not in the project, or you canceled a prompt.                                 |
+| `1`  | The id is invalid or unknown, no config is found, the extension cannot be removed, or the uninstall fails. |
 
 ## Less common cases {#less-common-cases}
 

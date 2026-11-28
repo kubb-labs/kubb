@@ -50,13 +50,13 @@ export default defineConfig(({ watch }) => ({
 
 The function gets the CLI context:
 
-| Field | Type | Value |
-| --- | --- | --- |
-| `input` | `string \| undefined` | The [`kubb generate <input>`](/docs/5.x/reference/commands/generate#arguments) argument, which overrides [`config.input`](#input) |
-| `watch` | `boolean \| undefined` | `true` in [watch mode](/docs/5.x/reference/commands/generate#watch-mode) |
-| `logLevel` | `'silent' \| 'info' \| 'verbose' \| undefined` | The current [`--log-level`](/docs/5.x/reference/commands/generate#options) |
-| `reporters` | `Array<ReporterName> \| undefined` | The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) names, such as `['json']` |
-| `config` | `string \| undefined` | The [`--config`](/docs/5.x/reference/commands/generate#options) value, or `undefined` |
+| Field       | Type                                           | Value                                                                                                                             |
+| ----------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `input`     | `string \| undefined`                          | The [`kubb generate <input>`](/docs/5.x/reference/commands/generate#arguments) argument, which overrides [`config.input`](#input) |
+| `watch`     | `boolean \| undefined`                         | `true` in [watch mode](/docs/5.x/reference/commands/generate#watch-mode)                                                          |
+| `logLevel`  | `'silent' \| 'info' \| 'verbose' \| undefined` | The current [`--log-level`](/docs/5.x/reference/commands/generate#options)                                                        |
+| `reporters` | `Array<ReporterName> \| undefined`             | The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) names, such as `['json']`                                     |
+| `config`    | `string \| undefined`                          | The [`--config`](/docs/5.x/reference/commands/generate#options) value, or `undefined`                                             |
 
 ### Multiple configurations (array)
 
@@ -78,21 +78,21 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 
 `defineConfig` from `kubb/config` and `createKubb` from `kubb` fill in these defaults for every option you leave out.
 
-| Option | Default |
-| --- | --- |
-| `input` | None. Required with an adapter. |
-| `output.path` | None. Required. |
-| `output.clean` | `false` |
-| `output.format` | `false` |
-| `output.lint` | `false` |
-| `output.barrel` | `false`, so no root `index.ts` |
-| `output.defaultBanner` | `'simple'` |
-| `plugins` | `pluginBarrel()`, appended when missing |
-| `adapter` | `adapterOas()`, the bundled [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) |
-| `parsers` | `[parserTs(), parserTsx(), parserMd()]` |
-| `storage` | `fsStorage()` |
-| `root` | The config file's folder, or the folder above `.config/` or `configs/` |
-| `reporters` | `[cli, json, file, html]` |
+| Option                 | Default                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `input`                | None. Required with an adapter.                                                  |
+| `output.path`          | None. Required.                                                                  |
+| `output.clean`         | `false`                                                                          |
+| `output.format`        | `false`                                                                          |
+| `output.lint`          | `false`                                                                          |
+| `output.barrel`        | `false`, so no root `index.ts`                                                   |
+| `output.defaultBanner` | `'simple'`                                                                       |
+| `plugins`              | `pluginBarrel()`, appended when missing                                          |
+| `adapter`              | `adapterOas()`, the bundled [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) |
+| `parsers`              | `[parserTs(), parserTsx(), parserMd()]`                                          |
+| `storage`              | `fsStorage()`                                                                    |
+| `root`                 | The config file's folder, or the folder above `.config/` or `configs/`           |
+| `reporters`            | `[cli, json, file, html]`                                                        |
 
 When you call `createKubb` yourself, `root` defaults to `process.cwd()`. `createKubb` from `@kubb/core` applies fewer defaults. The build tool integrations run fewer reporters. See [Config loading](#config-loading).
 
@@ -111,13 +111,13 @@ The run heading the CLI prints before the input, such as `petStore ./petStore.ya
 :::field{type="string | Record<string, unknown>"}
 Where Kubb reads your spec. Required when an adapter is set, as `defineConfig` does by default. Kubb detects the kind:
 
-| Value | Read as |
-| --- | --- |
-| An object | A parsed spec |
-| A string starting with `{` or `[`, spanning lines, or opening with `openapi:` or `swagger:` | Inline JSON or YAML |
-| A string starting with `git+` | A file in a git repository |
-| A URL string | A remote spec |
-| Any other string | A file path, relative to [`root`](#root) |
+| Value                                                                                       | Read as                                  |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| An object                                                                                   | A parsed spec                            |
+| A string starting with `{` or `[`, spanning lines, or opening with `openapi:` or `swagger:` | Inline JSON or YAML                      |
+| A string starting with `git+`                                                               | A file in a git repository               |
+| A URL string                                                                                | A remote spec                            |
+| Any other string                                                                            | A file path, relative to [`root`](#root) |
 
 A git input is `git+<repo>#<ref>:<path>` and needs `git` on the `PATH`.
 
@@ -270,6 +270,7 @@ The notice Kubb writes at the top of each generated file. Default: `'simple'`. A
 ```
 
 ::::
+
 :::
 
 ### `shared`
@@ -422,11 +423,11 @@ Without `kubb generate`, fewer [defaults](#defaults) apply:
 
 The adapter `kubb validate` runs depends on the config it finds. See [Which adapter runs](/docs/5.x/reference/commands/validate#which-adapter-runs).
 
-| Situation | Adapter |
-| --- | --- |
-| A config is found or passed | Each entry's adapter. A local path resolves from the entry's `root`, or the current folder. |
-| A config entry has no adapter | None. The command fails. |
-| No config, or a found config that fails to load | `@kubb/adapter-oas`. A `--config` file that fails to load fails the command. |
+| Situation                                       | Adapter                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A config is found or passed                     | Each entry's adapter. A local path resolves from the entry's `root`, or the current folder. |
+| A config entry has no adapter                   | None. The command fails.                                                                    |
+| No config, or a found config that fails to load | `@kubb/adapter-oas`. A `--config` file that fails to load fails the command.                |
 
 - An array config that repeats one adapter and input validates that pair once.
 - A URL or git input is passed unchanged. A git input is fetched into a temporary folder, validated, and deleted.
@@ -437,12 +438,12 @@ When your spec points at another file with a relative `$ref`, Kubb resolves it f
 
 Some runs refuse local files:
 
-| Run | Local `$ref` files it reads |
-| --- | --- |
-| A URL input | None, so a fetched spec cannot read your files |
+| Run                 | Local `$ref` files it reads                         |
+| ------------------- | --------------------------------------------------- |
+| A URL input         | None, so a fetched spec cannot read your files      |
 | A Kubb Studio agent | Only files inside the project or the input's folder |
-| A sandbox agent | None |
-| A managed agent | Only files in the repository of a git input |
+| A sandbox agent     | None                                                |
+| A managed agent     | Only files in the repository of a git input         |
 
 To fix a refused file, move it into the project, start your agent with [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), or inline the schema.
 

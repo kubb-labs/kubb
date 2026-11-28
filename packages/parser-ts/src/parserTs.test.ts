@@ -160,7 +160,7 @@ describe('parserTs', () => {
     expect(await parserTs(options).parse(file)).toBe(expected)
   })
 
-  describe('declarations', () => {
+  describe('find', () => {
     it('lists each top-level declared name with its offset, through export, and skips comments and strings', () => {
       const text = [
         '/** type Pet in a comment */',
@@ -171,14 +171,14 @@ describe('parserTs', () => {
         'export function getPet() {}',
       ].join('\n')
 
-      const names = parserTs().declarations!(text)
+      const names = parserTs().find!(text)
 
       expect(names.map((item) => item.name)).toEqual(['example', 'Pet', 'petStatusEnum', 'Tag', 'getPet'])
       for (const { name, offset } of names) expect(text.slice(offset, offset + name.length)).toBe(name)
     })
 
     it('returns nothing for text that does not parse', () => {
-      expect(parserTs().declarations!('{ "not": typescript')).toEqual([])
+      expect(parserTs().find!('{ "not": typescript')).toEqual([])
     })
   })
 
