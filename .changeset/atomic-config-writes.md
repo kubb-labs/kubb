@@ -4,4 +4,4 @@
 '@kubb/studio': patch
 ---
 
-Write `kubb.config.ts` and `kubb-lock.json` through a temporary file that is renamed into place. A crash or a full disk during `kubb add`, `kubb remove`, a Studio config save, or a generation no longer leaves a truncated file. Storages get an `atomic` option on `writeItem` for this, which `fsStorage` honors.
+Kubb writes `kubb.config.ts` and `kubb-lock.json` through a temporary file, so a crash or a full disk no longer leaves them truncated. A symlinked file stays a symlink.
