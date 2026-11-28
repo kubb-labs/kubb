@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 import { ast, type FileNode, type InputNode } from '@kubb/ast'
-import type { KubbFileProcessedContext, SourceSpan } from '@kubb/core'
-import type { SourceIndex, SourceIndexEntry, SourceIndexOperation } from './protocol.ts'
+import type { Adapter, KubbFileProcessedContext, SourceSpan } from '@kubb/core'
+import type { SourceIndex, SourceIndexEntry, SourceIndexOperation, SourceIndexSpec } from './protocol.ts'
 
 type ProcessedFile = {
   file: FileNode
@@ -35,11 +35,16 @@ export function buildSourceIndex({
   files,
   input,
   positions,
+  spec,
 }: {
   root: string
   files: ReadonlyArray<ProcessedFile>
   input: InputNode | null
   positions: boolean
+  /**
+   * The spec text and the adapter that parsed it, to place each pointer in the spec.
+   */
+  spec?: { adapter: Adapter | undefined; source: string; path?: string }
 }): SourceIndex {
   const schemaPointers = new Set<string>()
   const pointerByName = new Map<string, string>()
@@ -91,7 +96,59 @@ export function buildSourceIndex({
     })
   }
 
-  return { entries, operations, usedBy }
+  const located =
+    spec &&
+    locateInSpec({ ...spec, pointers: [...new Set([...entries.map((entry) => entry.pointer), ...operations.map((operation) => operation.pointer)])], kindOf })
+  return { entries, operations, usedBy, ...(located ? { spec: located } : {}) }
+}
+
+/**
+ * Places each pointer in the spec text with the adapter's `locate`. `undefined` when the adapter has no `locate` or
+ * places none of them.
+ */
+function locateInSpec({
+  adapter,
+  source,
+  path,
+  pointers,
+  kindOf,
+}: {
+  adapter: Adapter | undefined
+  source: string
+  path?: string
+  pointers: ReadonlyArray<string>
+  kindOf: (pointer: string) => SourceIndexEntry['kind']
+}): SourceIndexSpec | undefined {
+  if (!adapter?.locate) return undefined
+  const starts = lineStarts(source)
+  const positions: SourceIndexSpec['positions'] = {}
+  const locate = (pointer: string) => {
+    try {
+      return adapter.locate!(source, { kind: kindOf(pointer) === 'operation' ? 'operation' : 'schema', pointer })
+    } catch {
+      return undefined
+    }
+  }
+  for (const pointer of pointers) {
+    const range = candidatePointers(pointer).reduce<ReturnType<typeof locate>>((found, candidate) => found ?? locate(candidate), undefined)
+    if (range) positions[pointer] = toPosition(starts, range.start)
+  }
+  if (!Object.keys(positions).length) return undefined
+  return path ? { path, positions } : { positions }
+}
+
+/**
+ * The pointers to try for `pointer`, best first. An adapter can point into a shape it built, such as the `allOf` it makes
+ * from `oneOf` next to `properties`, so the same pointer without its `allOf` steps comes next, then each parent key.
+ */
+export function candidatePointers(pointer: string): Array<string> {
+  const candidates = [pointer]
+  const flattened = pointer.replace(/\/allOf\/\d+(?=\/|$)/g, '')
+  if (flattened !== pointer) candidates.push(flattened)
+  // Parents of the flattened pointer, down to a top-level key such as `#/components/schemas/Pet`.
+  const segments = flattened.split('/')
+  for (let end = segments.length - 1; end > 3; end--) candidates.push(segments.slice(0, end).join('/'))
+  return [...new Set(candidates)]
 }
 
 function lineStarts(text: string): Array<number> {

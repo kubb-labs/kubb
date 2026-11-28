@@ -263,6 +263,25 @@ export type SourceIndex = {
    * Schema pointer to the pointers of the operations that use the schema, directly or through other schemas.
    */
   usedBy: Record<string, Array<string>>
+  /**
+   * Where each pointer sits in the spec, to jump from generated code back to its key. Unset when the agent cannot read the
+   * spec text, such as for a URL or git input, or when the adapter cannot place pointers.
+   */
+  spec?: SourceIndexSpec
+}
+
+/**
+ * Positions in the spec, by JSON pointer.
+ */
+export type SourceIndexSpec = {
+  /**
+   * The spec file, relative to the project root. Unset for a spec that is not a file, such as one Studio sent.
+   */
+  path?: string
+  /**
+   * 1-based line and column, in UTF-16 code units, of the key each pointer names.
+   */
+  positions: Record<string, { line: number; column: number }>
 }
 
 /**

@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { inParallel, isPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
-import { type Config, type Diagnostic, Diagnostics, fsStorage, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
 import { type FilePage, type ReadFilesResult, type SourceIndex } from './protocol.ts'
 import { buildSourceIndex, createSourceIndexCollector } from './sourceIndex.ts'
 
@@ -126,8 +127,31 @@ export async function generate({
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
-    index: buildSourceIndex({ root, files: collector.files, input: result.input, positions: !rewritten }),
+    index: buildSourceIndex({
+      root,
+      files: collector.files,
+      input: result.input,
+      positions: !rewritten,
+      spec: await readSpecSource({ input: config.input, root }).then((spec) => spec && { ...spec, adapter: result.kubb.config.adapter }),
+    }),
   }
+}
+
+/**
+ * The text of a local or inline spec, to place pointers in it. `undefined` for a URL, git, or object input, or a file
+ * that cannot be read: the index then has no spec positions.
+ */
+async function readSpecSource({ input, root }: { input: Config['input']; root: string }): Promise<{ source: string; path?: string } | undefined> {
+  if (typeof input !== 'string') return undefined
+  const kind = getInputKind(input)
+  if (kind === 'inline') return { source: input }
+  if (kind !== 'file') return undefined
+
+  const filePath = resolve(root, input)
+  const source = await readFile(filePath, 'utf8').catch(() => undefined)
+  if (source === undefined) return undefined
+  // A git checkout sits outside the project, so only a spec inside it gets a path.
+  return isPathInside(filePath, root) ? { source, path: relativeStoragePath({ root, filePath }) } : { source }
 }
 
 /**

@@ -1,6 +1,7 @@
 import { ast } from '@kubb/ast'
+import type { Adapter } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { buildSourceIndex, createSourceIndexCollector } from './sourceIndex.ts'
+import { buildSourceIndex, candidatePointers, createSourceIndexCollector } from './sourceIndex.ts'
 
 const { createContent, createFile, createInput, createOperation, createResponse, createSchema, createSource, createText } = ast.factory
 
@@ -81,9 +82,42 @@ describe('buildSourceIndex', () => {
     })
   })
 
+  it('places each pointer in the spec with the adapter', () => {
+    const source = ['components:', '  schemas:', '    Pet:', '      type: object'].join('\n')
+    const adapter = {
+      locate: (text: string, location: { pointer: string }) => {
+        if (location.pointer !== '#/components/schemas/Pet') return undefined
+        const start = text.indexOf('Pet:')
+        return { start, end: start + 3 }
+      },
+    } as unknown as Adapter
+
+    const index = buildSourceIndex({ root: '/project', files: collect().files, input, positions: true, spec: { adapter, source, path: 'petStore.yaml' } })
+
+    expect(index.spec).toEqual({ path: 'petStore.yaml', positions: { '#/components/schemas/Pet': { line: 3, column: 5 } } })
+  })
+
+  it('has no spec positions when the adapter cannot place pointers', () => {
+    const index = buildSourceIndex({ root: '/project', files: collect().files, input, positions: true, spec: { adapter: undefined, source: '' } })
+
+    expect(index.spec).toBeUndefined()
+  })
+
   it('leaves out positions when the written files were rewritten after printing', () => {
     const index = buildSourceIndex({ root: '/project', files: collect().files, input, positions: false })
 
     expect(index.entries).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', kind: 'schema', path: 'src/gen/Pet.ts' }])
+  })
+})
+
+describe('candidatePointers', () => {
+  it('tries the pointer, then without the allOf an adapter added, then each parent key', () => {
+    expect(candidatePointers('#/components/schemas/Pet/allOf/1/properties/status')).toEqual([
+      '#/components/schemas/Pet/allOf/1/properties/status',
+      '#/components/schemas/Pet/properties/status',
+      '#/components/schemas/Pet/properties',
+      '#/components/schemas/Pet',
+    ])
+    expect(candidatePointers('#/paths/~1pet/post')).toEqual(['#/paths/~1pet/post'])
   })
 })
