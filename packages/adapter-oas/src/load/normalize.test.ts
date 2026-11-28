@@ -244,17 +244,18 @@ describe('validateDocument', () => {
     expect(diagnostics.every((diagnostic) => !Diagnostics.isProblem(diagnostic) || !diagnostic.message.includes('\n'))).toBe(true)
   })
 
-  it('reports one warning for an OpenAPI 3.2 document instead of validating it', async () => {
+  it('validates an OpenAPI 3.2 document', async () => {
+    const valid = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { query: { responses: { '200': { description: 'ok' } } } } } }
+    const invalid = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { get: { responses: 'none' } } } }
     const diagnostics: Array<Diagnostic> = []
-    const document = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: {} } as unknown as Document
 
     await Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocument(document),
+      () => validateDocument(valid as unknown as Document),
     )
 
-    expect(diagnostics).toMatchObject([{ code: Diagnostics.code.invalidSpec, severity: 'warning', message: expect.stringContaining('3.2') }])
-    await expect(validateDocument(document, { throwOnError: true })).rejects.toThrow('3.2')
+    expect(diagnostics).toStrictEqual([])
+    await expect(validateDocument(invalid as unknown as Document, { throwOnError: true })).rejects.toThrow()
   })
 
   it('reports nothing for a valid document', async () => {
@@ -271,16 +272,19 @@ describe('validateDocument', () => {
 })
 
 describe('validateDocumentInWorker', () => {
-  it('reports the OpenAPI 3.2 warning without starting a worker', async () => {
+  it('validates an OpenAPI 3.2 document in the worker', async () => {
+    const document = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { get: { responses: 'none' } } } } as unknown as Document
     const diagnostics: Array<Diagnostic> = []
-    const document = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: {} } as unknown as Document
+    workerSpy.mockClear()
 
     await Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
       () => validateDocumentInWorker(document),
     )
 
-    expect(diagnostics).toMatchObject([{ code: Diagnostics.code.invalidSpec, message: expect.stringContaining('3.2') }])
+    expect(workerSpy).toHaveBeenCalledWith(expect.objectContaining({ valid: false }))
+    expect(diagnostics.length).toBeGreaterThan(0)
+    expect(diagnostics.every((diagnostic) => diagnostic.code === Diagnostics.code.invalidSpec)).toBe(true)
   })
 
   const invalidSchema = {
