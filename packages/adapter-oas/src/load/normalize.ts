@@ -390,7 +390,10 @@ function throwResult(result: WorkerResult): void {
   const problems =
     'thrown' in result
       ? [result.thrown]
-      : [...result.errors.map(({ message }) => message), ...(result.additionalErrors > 0 ? [`${result.additionalErrors} more validation errors are not listed.`] : [])]
+      : [
+          ...result.errors.map(({ message }) => message),
+          ...(result.additionalErrors > 0 ? [`${result.additionalErrors} more validation errors are not listed.`] : []),
+        ]
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
     severity: 'error',

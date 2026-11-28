@@ -188,7 +188,10 @@ describe('parseOperation keysToOmit', () => {
       Pet: {
         allOf: [
           { $ref: '#/components/schemas/Base' },
-          { type: 'object', properties: { name: { type: 'string' }, tag: { $ref: '#/components/schemas/Id' }, password: { $ref: '#/components/schemas/Secret' } } },
+          {
+            type: 'object',
+            properties: { name: { type: 'string' }, tag: { $ref: '#/components/schemas/Id' }, password: { $ref: '#/components/schemas/Secret' } },
+          },
         ],
       },
     },

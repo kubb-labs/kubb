@@ -258,7 +258,11 @@ describe('validateDocument', () => {
   })
 
   it('validates an OpenAPI 3.2 document', async () => {
-    const valid = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { query: { responses: { '200': { description: 'ok' } } } } } }
+    const valid = {
+      openapi: '3.2.0',
+      info: { title: 'Streams', version: '1.0.0' },
+      paths: { '/pets': { query: { responses: { '200': { description: 'ok' } } } } },
+    }
     const invalid = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { get: { responses: 'none' } } } }
     const diagnostics: Array<Diagnostic> = []
 
@@ -286,7 +290,11 @@ describe('validateDocument', () => {
 
 describe('validateDocumentInWorker', () => {
   it('validates an OpenAPI 3.2 document in the worker', async () => {
-    const document = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { get: { responses: 'none' } } } } as unknown as Document
+    const document = {
+      openapi: '3.2.0',
+      info: { title: 'Streams', version: '1.0.0' },
+      paths: { '/pets': { get: { responses: 'none' } } },
+    } as unknown as Document
     const diagnostics: Array<Diagnostic> = []
     workerSpy.mockClear()
 
