@@ -88,7 +88,7 @@ pnpm lint           # Lint with oxlint
 pnpm lint:fix       # Lint and auto-fix
 pnpm format         # Format with oxfmt
 pnpm changeset      # Create a changeset
-pnpm upgrade        # Bump dependencies with taze
+pnpm deps:upgrade   # Bump dependencies with taze
 ```
 
 To run a single package's tests, point Vitest at its folder:
