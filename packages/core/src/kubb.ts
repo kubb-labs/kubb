@@ -32,7 +32,7 @@ function resolveConfig(userConfig: UserConfig): Config {
 }
 
 // The problem with config fields a JavaScript config can get wrong without a type error, or `undefined`.
-function configProblem(config: Config): string | undefined {
+function configProblem(config: Pick<Config, 'output'>): string | undefined {
   if (typeof config.output.path !== 'string' || config.output.path === '') return '`output.path` is required: set it to the folder to generate into.'
   const tools = [
     ['output.format', config.output.format, Object.keys(formatters)],
@@ -54,6 +54,14 @@ function invalidConfigError(message: string): DiagnosticError {
     help: "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.",
     location: { kind: 'config' },
   })
+}
+
+/**
+ * Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
+ */
+export function assertValidConfig(config: Pick<Config, 'output'>): void {
+  const problem = configProblem(config)
+  if (problem) throw invalidConfigError(problem)
 }
 
 // The output path sets unnamed configs apart.
@@ -331,8 +339,7 @@ export class Kubb {
     // A second setup replaces the driver, so the old one's plugin listeners must go first.
     this.dispose()
     const config = this.config
-    const problem = configProblem(config)
-    if (problem) throw invalidConfigError(problem)
+    assertValidConfig(config)
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
@@ -388,6 +395,15 @@ export class Kubb {
     const { diagnostics } = await driver.run()
 
     return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.inputNode, sources: driver.inputSources }
+  }
+
+  // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
+  // start can close it. Returns every error, so a listener's failure never hides the setup's.
+  async #setupPhase({ lockfile }: { lockfile?: boolean }): Promise<Array<unknown>> {
+    const failures: Array<unknown> = []
+    await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
+    await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
+    return failures
   }
 
   /**
@@ -466,22 +482,19 @@ export class Kubb {
   // A setup failure, such as an invalid plugin entry, becomes a diagnostic like any build
   // problem, so reporters still get a failed `kubb:generation:end` for this config.
   async #setupAndBuild({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
-    const { hooks } = this
+    const signal = this.#signal
     try {
-      await hooks.callHook('kubb:setup:start')
-      try {
-        await this.setup({ lockfile })
-      } finally {
-        // Fires on a failed setup too, so a listener that opened a phase on start can close it.
-        await hooks.callHook('kubb:setup:end')
-      }
-
+      await this.hooks.callHook('kubb:setup:start')
+      const failures = await this.#setupPhase({ lockfile })
+      if (failures.length && signal?.aborted) throw failures[0]
+      if (failures.length) return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null }
       return await this.safeBuild()
     } catch (caughtError) {
-      if (this.#signal?.aborted) throw caughtError
+      if (signal?.aborted) throw caughtError
       return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
     }
   }
+
 
   // A memory storage leaves `output.path` as an earlier run left it, so the passes would format stale files.
   async #processOutput({

@@ -105,7 +105,7 @@ function mergeFile<TMeta extends object = object>(a: FileNode<TMeta>, b: FileNod
 }
 
 // A barrel in any language: `index.ts`, `index.js`, `index.mts`, `index.py`, …
-const INDEX_PATH = /(?:^|\/)index\.[^/]+$/
+const INDEX_PATH = /(?:^|[\\/])index\.[^\\/]+$/
 
 function isIndexPath(path: string): boolean {
   return INDEX_PATH.test(path)

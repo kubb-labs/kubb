@@ -264,6 +264,39 @@ describe('print', () => {
     }
   })
 
+  it('falls back to @typescript/typescript6 when loading typescript throws null', async () => {
+    vi.resetModules()
+    vi.doMock('node:module', async (importOriginal) => {
+      const original = await importOriginal<typeof import('node:module')>()
+      const typescript6 = {
+        createPrinter: () => ({ printList: () => 'type A = string' }),
+        createSourceFile: () => ({}),
+        factory: { createNodeArray: (nodes: unknown) => nodes },
+        NewLineKind: { LineFeed: 1 },
+        ScriptTarget: { ES2022: 9 },
+        ScriptKind: { TSX: 4 },
+        ListFormat: { MultiLine: 1 },
+      }
+      const load = Object.assign(
+        (name: string) => {
+          if (name === 'typescript') throw null
+          return typescript6
+        },
+        { resolve: (name: string) => name },
+      )
+      return { ...original, createRequire: () => load }
+    })
+    try {
+      const { print } = await import('./utils.ts')
+      using _warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
+
+      expect(print({ kind: 1 })).toBe('type A = string')
+    } finally {
+      vi.doUnmock('node:module')
+      vi.resetModules()
+    }
+  })
+
   it('emits a deprecation warning when it gets a compiler node', () => {
     const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
 

@@ -59,13 +59,16 @@ const defaultResolvers = new WeakSet<Resolver>()
  * `getResolver('plugin-ts').file({ name: 'pet', extname: '.ts', root, output })`
  */
 export function getResolver<TName extends PluginName | ProvideName>(pluginName: TName, memo: Memo = useKubb().memo): ResolverFor<TName> {
+  const provided = providedResolver(pluginName, memo)
+  if (provided) return provided as ResolverFor<TName>
+
   const key = slot.resolver(pluginName)
-  const stored = providedResolver(pluginName, memo) ?? (memo.get(key) as Resolver | undefined)
+  const stored = memo.get(key) as Resolver | undefined
+  // A setup can run before the plugin or provider it reads, so only the hooks after setup check the name, also for a default a setup cached.
+  const ctx = tryUseKubb<KubbContext>()
+  if (ctx && !isSetupContext(ctx) && (!stored || defaultResolvers.has(stored))) ctx.requirePlugin(pluginName as PluginName)
   if (stored) return stored as ResolverFor<TName>
 
-  // A setup can run before the plugin or provider it reads, so only the hooks after setup check the name.
-  const ctx = tryUseKubb<KubbContext>()
-  if (ctx && !isSetupContext(ctx)) ctx.requirePlugin(pluginName as PluginName)
   const resolver = new Resolver({ pluginName, shared: memo.get('kubb:sharedSchemas') })
   defaultResolvers.add(resolver)
   memo.set(key, resolver)

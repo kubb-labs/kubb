@@ -3,6 +3,7 @@ import { describe, expect, it, test } from 'vitest'
 import { adapterOas } from '../../adapter.ts'
 import { createSchemaParser, type SchemaParserOptions } from '../../schemaParser.ts'
 import { createRefs } from '../../refs.ts'
+import { collectSiblingProperties } from './composition.ts'
 import type { Document, SchemaObject } from '../../types.ts'
 
 const emptyDocument = { openapi: '3.0.0', info: { title: '', version: '' }, paths: {} } as Document
@@ -233,5 +234,19 @@ describe('parseSchema enum next to a nullable type or a union', () => {
 
     expect(node).toMatchObject({ type: 'union', nullable: undefined })
     expect(ast.schema.narrow(node, ast.schema.types.union)!.members).not.toContainEqual(expect.objectContaining({ type: 'null' }))
+  })
+})
+
+describe('collectSiblingProperties', () => {
+  it('keeps an own `__proto__` property from an allOf member and from the outer properties', () => {
+    const member = JSON.parse('{ "properties": { "__proto__": { "type": "string" }, "name": { "type": "string" } } }') as SchemaObject
+    const outer = JSON.parse('{ "__proto__": { "type": "integer" } }') as Record<string, unknown>
+
+    const fromMember = collectSiblingProperties([member], emptyCtx.refs)
+    const fromOuter = collectSiblingProperties([], emptyCtx.refs, outer)
+
+    expect(Object.keys(fromMember)).toStrictEqual(['__proto__', 'name'])
+    expect(Object.getOwnPropertyDescriptor(fromMember, '__proto__')?.value).toStrictEqual({ type: 'string' })
+    expect(Object.getOwnPropertyDescriptor(fromOuter, '__proto__')?.value).toStrictEqual({ type: 'integer' })
   })
 })

@@ -30,6 +30,15 @@ const minimalSpec = {
 } as const
 
 describe('adapterOas.parse', () => {
+  it('does not reuse a parse that allowed the working directory for one that allows no local file', async () => {
+    const withRef = { type: 'path', path: path.resolve(import.meta.dirname, '../mocks/withExternalFileRef.yaml') } as const
+    const adapter = adapterOas({ validate: false })
+
+    await adapter.parse(withRef, { fileRefs: [''] })
+
+    await expect(adapter.parse(withRef, { fileRefs: [] })).rejects.toThrow(/Refused an external/)
+  })
+
   it('reuses a cached parse only for the same fetch and fileRefs', async () => {
     const source = { type: 'path', path: 'https://specs.example.com/openapi.json' } as const
     const serve = () => vi.fn(async (_input: string | URL, _init?: RequestInit) => new Response(JSON.stringify(minimalSpec)))

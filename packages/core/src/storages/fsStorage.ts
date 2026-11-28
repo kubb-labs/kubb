@@ -51,7 +51,7 @@ export const fsStorage = createStorage(() => ({
   },
   async readKeys(base?: string) {
     // An empty list when the base directory does not exist yet.
-    return Array.fromAsync(listFiles(resolve(base ?? host.cwd()))).catch(() => [])
+    return Array.fromAsync(listFiles(toPath(base ?? '.'))).catch(() => [])
   },
   async empty(base?: string) {
     if (!base) {

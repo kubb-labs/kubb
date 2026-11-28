@@ -81,27 +81,22 @@ export function getMediaType({ content, contentType, refs }: { content: ContentM
   return contentType ? refs.deref<MediaTypeObject>(content?.[contentType]) : null
 }
 
-// For a stream this is the item schema, so `schema: string` next to `itemSchema` types one item.
-function getBodySchema({
-  content,
-  contentType,
-  refs,
-  document,
-}: {
+type BodySchemaContext = {
   content: ContentMap
   contentType: string | undefined
   refs: Refs
   document: Document
-}): SchemaObject | null {
+}
+
+// The body schema as the spec writes it, before its `$ref` is resolved. For a stream this is the item schema.
+function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | null {
   const entry = getMediaType({ content, contentType, refs })
   if (!contentType || !entry) return null
 
   const schema = getItemSchema({ contentType, mediaType: entry, refs, document }) ?? entry.schema
   // A declared `itemSchema`, even an empty one, is a schema of its own and not an emptied binary entry.
   const binary = entry.itemSchema ? undefined : getBinaryFallbackSchema(contentType, schema)
-  if (binary) return binary
-
-  return schema ? refs.derefKeepingRef(schema as SchemaObject) : null
+  return binary ?? (schema as SchemaObject | undefined) ?? null
 }
 
 function getStreamField({
@@ -140,11 +135,13 @@ function mediaTypePointer(content: ContentMap, contentType: string, fallback: st
 
 type ReadWriteFlag = 'readOnly' | 'writeOnly'
 
-// Reads the properties of the schema, its `$ref` and its `allOf` members.
+// Reads the properties of the schema, its `$ref` target, the keywords next to that `$ref`, and its `allOf` members.
 function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
   if (!schema) return null
 
-  const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
+  const { $ref, ...siblings } = schema
+  const members: Array<SchemaObject | ReferenceObject> = $ref ? [{ $ref }, siblings] : [schema]
+  const keys = Object.entries(collectSiblingProperties(members, refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
   return keys.length ? keys : null
 }
 
@@ -188,7 +185,8 @@ export function parseContentEntry({
   document,
   parse,
 }: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode | null }): ContentEntry | null {
-  const schema = getBodySchema({ content, contentType, refs, document })
+  const declared = getDeclaredBodySchema({ content, contentType, refs, document })
+  const schema = declared ? refs.derefKeepingRef(declared) : null
   const node = parse(schema)
   if (!node) return null
   const mediaType = getMediaType({ content, contentType, refs })
@@ -198,7 +196,7 @@ export function parseContentEntry({
 
   return {
     schema: node,
-    keysToOmit: collectPropertyKeysByFlag({ schema, flag: omit, refs }),
+    keysToOmit: collectPropertyKeysByFlag({ schema: declared, flag: omit, refs }),
     ...(mediaType && getEncodingFields(mediaType)),
     ...(mediaType && getExamples(mediaType, refs)),
     ...(contentType ? getStreamField({ contentType, mediaType, refs, document, node }) : {}),
