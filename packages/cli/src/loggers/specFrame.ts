@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import { memo } from '@internals/utils'
+import { lineStarts, memo, toPosition } from '@internals/utils'
 import type { Adapter, DiagnosticLocation } from '@kubb/core'
 
 /**
@@ -15,20 +15,7 @@ export type SpecPosition = {
 // spec per diagnostic made code frames the slowest part of a run.
 const startsBySource = memo.create<string, Array<number>>({ max: 1 })
 
-function lineStarts(source: string): Array<number> {
-  return memo(startsBySource, source, () => {
-    const starts = [0]
-    for (const match of source.matchAll(/\n/g)) starts.push(match.index + 1)
-    return starts
-  })
-}
-
-/** The index of the last line start at or before `offset`, found by binary search. */
-function lineIndex(starts: Array<number>, offset: number, low = 0, high = starts.length - 1): number {
-  if (low >= high) return low
-  const mid = (low + high + 1) >> 1
-  return starts[mid]! <= offset ? lineIndex(starts, offset, mid, high) : lineIndex(starts, offset, low, mid - 1)
-}
+const startsOf = (source: string) => memo(startsBySource, source, () => lineStarts(source))
 
 /**
  * Where `location` sits in `source` according to its adapter, with a code frame. `undefined` when the adapter cannot place it.
@@ -37,11 +24,9 @@ export function locateInSpec({ adapter, source, location }: { adapter: Adapter; 
   try {
     const range = adapter.locate?.(source, location)
     if (!range) return undefined
-    const starts = lineStarts(source)
-    const index = lineIndex(starts, range.start)
+    const starts = startsOf(source)
+    const { line, column } = toPosition(starts, range.start)
     const lineText = (number: number) => source.slice(starts[number - 1], number < starts.length ? starts[number]! - 1 : source.length).replace(/\r$/, '')
-    const line = index + 1
-    const column = range.start - starts[index]! + 1
     const text = lineText(line)
     const width = String(line).length
     const gutter = (number?: number) => styleText('dim', `${number === undefined ? ''.padStart(width) : String(number).padStart(width)} │`)

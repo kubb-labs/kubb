@@ -1,3 +1,4 @@
+import { lineStarts, toPosition } from '@internals/utils'
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
 import type { Adapter, Hookable, KubbHooks, Parser } from '@kubb/core'
 import type { CodeDeclaration, CodeIndex, InputOperation, InputPositions } from './protocol.ts'
@@ -131,12 +132,12 @@ function locate({
   kindOf: (pointer: string) => CodeDeclaration['kind']
 }): InputPositions | undefined {
   if (!adapter?.locate) return undefined
-  const positionOf = createPositionOf(text)
+  const starts = lineStarts(text)
   const positions: InputPositions['positions'] = {}
   try {
     for (const pointer of pointers) {
       const range = adapter.locate(text, { kind: kindOf(pointer), pointer })
-      if (range) positions[pointer] = positionOf(range.start)
+      if (range) positions[pointer] = toPosition(starts, range.start)
     }
   } catch {
     // A third-party adapter's `locate` must not fail a generation that already finished.
@@ -153,26 +154,9 @@ function findPositions(text: string, parser: Parser | undefined): (name: string)
   const found = parser?.find?.(written)
   if (!found?.length) return () => undefined
   const offsets = new Map(found.toReversed().map((item) => [item.name, item.offset]))
-  const positionOf = createPositionOf(written)
+  const starts = lineStarts(written)
   return (name) => {
     const offset = offsets.get(name)
-    return offset === undefined ? undefined : positionOf(offset)
-  }
-}
-
-/** Turns a UTF-16 offset in `text` into a 1-based line and column. */
-function createPositionOf(text: string): (offset: number) => { line: number; column: number } {
-  const starts = [0]
-  for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) starts.push(index + 1)
-
-  return (offset) => {
-    let low = 0
-    let high = starts.length - 1
-    while (low < high) {
-      const middle = (low + high + 1) >> 1
-      if (starts[middle]! <= offset) low = middle
-      else high = middle - 1
-    }
-    return { line: low + 1, column: offset - starts[low]! + 1 }
+    return offset === undefined ? undefined : toPosition(starts, offset)
   }
 }
