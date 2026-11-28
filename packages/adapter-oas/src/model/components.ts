@@ -280,6 +280,23 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
   const schemas: Record<string, SchemaObject> = {}
   const renames = new Map<string, string>()
   const pointers = new Map<string, string>()
+  // Every original name is reserved up front, so a suffixed name never takes one that a later group keeps.
+  const taken = new Set(normalizedNames.keys())
+
+  /**
+   * Reserves and returns the first free name: `base`, then `base2`, `base3`, … A `from` number skips the plain `base`.
+   * Names are compared in PascalCase, the form the generated identifiers use.
+   */
+  function claim(base: string, from?: number): string {
+    let n = from ?? 1
+    let name = from ? `${base}${n}` : base
+    while (taken.has(pascalCase(name))) {
+      n = Math.max(n + 1, 2)
+      name = `${base}${n}`
+    }
+    taken.add(pascalCase(name))
+    return name
+  }
 
   for (const [, items] of normalizedNames) {
     const isSingle = items.length === 1
@@ -287,11 +304,16 @@ export function getSchemas(document: Document, { contentType }: { contentType?: 
 
     items.forEach((item, index) => {
       // Unique names keep theirs. A collision across sources gets a semantic suffix, within one source a numeric one.
-      const suffix = isSingle ? '' : hasMultipleSources ? semanticSuffixes[item.source] : index ? String(index + 1) : ''
-      const uniqueName = item.originalName + suffix
+      // A suffixed name that is already taken counts up until it is free.
+      const uniqueName =
+        isSingle || (!hasMultipleSources && !index)
+          ? item.originalName
+          : hasMultipleSources
+            ? claim(item.originalName + semanticSuffixes[item.source])
+            : claim(item.originalName, index + 1)
       schemas[uniqueName] = item.schema
       pointers.set(uniqueName, item.pointer ?? item.ref)
-      if (suffix || item.nested) renames.set(item.ref, uniqueName)
+      if (uniqueName !== item.originalName || item.nested) renames.set(item.ref, uniqueName)
     })
   }
 
