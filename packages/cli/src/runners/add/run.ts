@@ -2,11 +2,9 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { defineWithTypes } from 'gunshi'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
-import { configArg, dryRunId, type DryRunExtensions, yesArg } from '../../commands/shared.ts'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
@@ -324,34 +322,3 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
     process.exitCode = 1
   }
 }
-
-export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
-  name: 'add',
-  description: 'Find and install plugins, adapters, and parsers from the Kubb registry.',
-  examples: [
-    'kubb add',
-    'kubb add plugin-zod',
-    'kubb add kubb-labs/plugin-react-query',
-    'kubb add acme/plugin-x --yes',
-    'kubb add plugin-zod --no-install',
-    'kubb add plugin-zod --dry-run',
-  ].join('\n'),
-  toKebab: true,
-  args: {
-    id: {
-      type: 'positional',
-      description: 'Registry id: owner/slug, or a slug for an official extension. Asked for when omitted',
-      required: false,
-    },
-    ...configArg,
-    ...yesArg,
-    install: {
-      type: 'boolean',
-      description: 'Install the package. Pass --no-install to only edit the config',
-      negatable: true,
-      default: true,
-    },
-  },
-  run: ({ values, extensions }) =>
-    run({ id: values.id, configPath: values.config, yes: values.yes, install: values.install, dryRun: extensions[dryRunId].enabled }),
-})

@@ -1,7 +1,6 @@
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { getErrorMessage } from '@internals/utils'
-import { define } from 'gunshi'
 import { readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logWarn } from '../../ui/log.ts'
@@ -56,10 +55,3 @@ export async function run(): Promise<void> {
     process.exitCode = 1
   }
 }
-
-export const command = define({
-  name: 'list',
-  description: 'List installed extensions, their versions, and available updates.',
-  examples: 'kubb list',
-  run: () => run(),
-})

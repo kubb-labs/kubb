@@ -9,14 +9,14 @@ import { resolveDeprecatedFlags } from './deprecatedFlags.ts'
 
 /** The subcommands besides `generate`, imported only when the run needs them, so `kubb generate` never loads their code. */
 const commandLoaders = {
-  init: () => import('./runners/init/run.ts'),
+  init: () => import('./commands/init.ts'),
   validate: () => import('./commands/validate.ts'),
   mcp: () => import('./commands/mcp.ts'),
   studio: () => import('./commands/studio/index.ts'),
-  add: () => import('./runners/add/run.ts'),
-  update: () => import('./runners/update/run.ts'),
-  remove: () => import('./runners/remove/run.ts'),
-  list: () => import('./runners/list/run.ts'),
+  add: () => import('./commands/add.ts'),
+  update: () => import('./commands/update.ts'),
+  remove: () => import('./commands/remove.ts'),
+  list: () => import('./commands/list.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders
