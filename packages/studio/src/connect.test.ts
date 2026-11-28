@@ -931,6 +931,17 @@ describe('readFiles', () => {
   })
 })
 
+describe('a null input from the peer', () => {
+  it('refuses it on readInput, readFiles and saveConfig instead of throwing a TypeError', async () => {
+    const { agent } = await connectStudio({ permissions: { allowRead: true, allowReadAst: true, allowConfigEdit: true } })
+
+    // The socket carries any value, so `null` reaches the methods despite their types.
+    await expect(agent.readInput(null as never)).rejects.toThrow(AgentMessage.JOB_REQUIRED)
+    await expect(agent.readFiles(null as never)).rejects.toThrow(AgentMessage.FILE_REQUEST_INVALID)
+    await expect(agent.saveConfig(null as never)).resolves.toStrictEqual({ outcomes: [], changed: false })
+  })
+})
+
 describe('readInput', () => {
   const input = ast.factory.createInput({
     operations: [ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets' })],

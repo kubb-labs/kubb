@@ -653,7 +653,8 @@ class Agent extends RpcTarget implements AgentApi {
     this.#assertConnected()
     const { configPath, configFile } = this.#options
 
-    if (!Array.isArray(input.edits)) {
+    // The peer can send any value, `null` included, so the input is not trusted to be an object.
+    if (!Array.isArray(input?.edits)) {
       await this.#warn({ message: 'Ignored save: the message carried no edits' })
       return { outcomes: [], changed: false }
     }
@@ -801,7 +802,7 @@ class Agent extends RpcTarget implements AgentApi {
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
     if (!this.#permissions.allowReadAst) return this.#refuse({ message: AgentMessage.READ_AST_NOT_ALLOWED, permission: AgentPermission.READ_AST })
-    if (typeof input.jobId !== 'string' || !input.jobId) return this.#refuse({ message: AgentMessage.JOB_REQUIRED })
+    if (typeof input?.jobId !== 'string' || !input.jobId) return this.#refuse({ message: AgentMessage.JOB_REQUIRED })
 
     const generation = await this.#generations.get(input.jobId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
@@ -819,7 +820,7 @@ class Agent extends RpcTarget implements AgentApi {
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
-    if (!Array.isArray(input.paths) || typeof input.jobId !== 'string' || !input.jobId) {
+    if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) {
       return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
     }
     const { paths } = input
