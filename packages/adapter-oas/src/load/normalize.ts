@@ -5,7 +5,6 @@ import { escapePointerToken, getErrorMessage, isPathInside, memo, toError } from
 import { createPublicFetch, isNotPublicAddressError } from '@kubb/core'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic } from '@kubb/kit'
-import type { APIDocument } from '@readme/openapi-parser'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle, parseRef } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
@@ -366,27 +365,37 @@ function reportInvalidSpec(message: string): void {
 
 /**
  * Validates an OpenAPI document using `@readme/openapi-parser`. Throws with `throwOnError`, otherwise warns.
+ * Both modes read the same {@link WorkerResult}: a warning per problem in a build, or one `KUBB_INVALID_SPEC`
+ * error that lists every problem for `kubb validate`.
  *
  * @example
  * ```ts
  * await validateDocument(document)
+ * await validateDocument(document, { throwOnError: true })
  * ```
  */
 export async function validateDocument(document: Document, { throwOnError = false }: { throwOnError?: boolean } = {}): Promise<void> {
   // The heaviest dependency in the package, and every config importing `@kubb/adapter-oas` would
   // pay for it even with `validate` off.
-  if (!throwOnError) {
-    const { validateSpec } = await import('./validateSpec.ts')
-    // `validateSpec` dereferences its input in place, so clone to keep the cached document intact.
-    return reportResult(await validateSpec(structuredClone(document)))
-  }
-  const { compileErrors, validate } = await import('@readme/openapi-parser')
-  const result = await validate(structuredClone(document) as APIDocument, { validate: { errors: { colorize: true } } })
-  if (result.valid) return
+  const { validateSpec } = await import('./validateSpec.ts')
+  // `validateSpec` dereferences its input in place, so clone to keep the cached document intact.
+  const result = await validateSpec(structuredClone(document))
+  if (throwOnError) return throwResult(result)
+  reportResult(result)
+}
+
+/** Throws one `KUBB_INVALID_SPEC` error that lists every problem in `result`, each with its code frame. */
+function throwResult(result: WorkerResult): void {
+  if ('valid' in result && result.valid) return
+  const problems =
+    'thrown' in result
+      ? [result.thrown]
+      : [...result.errors.map(({ message }) => message), ...(result.additionalErrors > 0 ? [`${result.additionalErrors} more validation errors are not listed.`] : [])]
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
     severity: 'error',
-    message: compileErrors(result),
+    // The code frames number a JSON copy of the spec, not the user's file, but they still show which key fails.
+    message: ['The spec failed validation.', ...problems].join('\n\n'),
     help: 'Fix each problem listed in the spec, then validate again.',
   })
 }

@@ -227,8 +227,24 @@ describe('validateDocument', () => {
     },
   } as unknown as Document
 
-  it('throws when throwOnError is enabled', async () => {
-    await expect(validateDocument(invalidSchema, { throwOnError: true })).rejects.toThrow()
+  it('throws when throwOnError is enabled, listing the same problems it warns about, without colors', async () => {
+    const warnings: Array<Diagnostic> = []
+    await Diagnostics.scope(
+      (diagnostic) => warnings.push(diagnostic),
+      () => validateDocument(invalidSchema),
+    )
+    const error = Diagnostics.from(await validateDocument(invalidSchema, { throwOnError: true }).catch((caught: unknown) => caught))
+
+    expect(error).toMatchObject({ code: Diagnostics.code.invalidSpec, severity: 'error' })
+    expect(error.message).not.toMatch(/\u001b\[/)
+    for (const warning of warnings) expect(error.message).toContain(warning.message)
+  })
+
+  it('throws KUBB_INVALID_SPEC with throwOnError when the validator itself fails', async () => {
+    const document = { ...invalidSchema, paths: {}, components: { schemas: { A: { $ref: './missing-validate-target.yaml' } } } } as unknown as Document
+    const error = await validateDocument(document, { throwOnError: true }).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidSpec, message: expect.stringContaining('missing-validate-target.yaml') })
   })
 
   it('reports each problem as a KUBB_INVALID_SPEC warning inside a build', async () => {
