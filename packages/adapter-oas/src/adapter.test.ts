@@ -51,7 +51,7 @@ describe('adapterOas.parse', () => {
     const petStore = { type: 'path', path: path.join(mocks, 'petStore.yaml') } as const
     const adapter = adapterOas({ validate: false })
 
-    const [first, second] = await Promise.all([adapter.parseWithMeta(withRef), adapter.parseWithMeta(petStore)])
+    const [first, second] = await Promise.all([adapter.parseWithMeta!(withRef), adapter.parseWithMeta!(petStore)])
 
     expect(first.sources).toStrictEqual([withRef.path, path.join(mocks, 'external/pet.yaml')])
     expect(second.sources).toStrictEqual([petStore.path])
