@@ -761,7 +761,12 @@ export type BuildOutput = {
    */
   files: Array<FileNode>
   /**
-   * The plugin driver that orchestrated this build.
+   * The plugin driver that ran this build, already disposed when `safeBuild` returns.
+   * Only `plugins` and `config` still hold their values: `fileManager` is empty, `inputNode`
+   * is `null`, and the per-plugin contexts are cleared.
+   *
+   * @deprecated Read `files`, `input`, and `storage` instead, and the instance's `config` for the
+   * plugins. Kubb v6 removes this field.
    */
   driver: Driver
   /**

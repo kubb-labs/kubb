@@ -183,8 +183,9 @@ export type GenerateResult = {
 
 /**
  * Kubb code-generation instance bound to a single config entry. Resolves the user
- * config in the constructor, so `config` is available right away, and shares `hooks`,
- * `storage`, and `driver` across the `setup → build` lifecycle.
+ * config in the constructor, so `config` is available right away, and shares `hooks` and
+ * `storage` across builds. `driver` exists from `setup()` until the build ends: every build
+ * disposes it, so read the result of `build()` or `safeBuild()` instead.
  *
  * `createKubb` takes a plain config object (the shape `defineConfig` produces),
  * not a fluent builder.

@@ -108,7 +108,7 @@ for await (const { success, files, kubb } of Kubb.generate(configs)) {
 | ------------- | ------------------- | -------------------------------------------------------------------- |
 | `files`       | `Array<FileNode>`   | The generated files.                                                 |
 | `storage`     | `Storage`           | The storage backend.                                                 |
-| `driver`      | driver handle       | The plugin driver, for introspection.                                |
+| `driver`      | driver handle       | Deprecated. The plugin driver, already disposed: only `plugins` and `config` keep their values. |
 | `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin. |
 | `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.             |
 

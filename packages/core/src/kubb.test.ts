@@ -237,6 +237,18 @@ describe('createKubb', () => {
     })
   })
 
+  it('returns a disposed driver from safeBuild that keeps only plugins and config', async () => {
+    const kubb = createKubb(config, { hooks: new Hookable<KubbHooks>() })
+    const { driver, files } = await kubb.safeBuild()
+
+    expect(files.length).toBeGreaterThan(0)
+    expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
+    expect(driver.config).toBe(kubb.config)
+    expect(driver.fileManager.files).toStrictEqual([])
+    expect(driver.inputNode).toBeNull()
+    expect(() => kubb.driver).toThrow()
+  })
+
   it('names the plugin whose setup threw, so the summary counts it as failed', async () => {
     const throwingSetup = defineExtension({
       kind: 'plugin',
