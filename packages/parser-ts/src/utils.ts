@@ -31,6 +31,31 @@ type TypeScript = {
   ListFormat: { MultiLine: number }
 }
 
+// A TypeScript that is installed but fails to load is the real cause, so it is kept instead of reported as missing.
+function requireTypeScript(): TypeScript {
+  const requireModule = createRequire(import.meta.url)
+  // Look in the user's project first: a strict package manager such as pnpm does not link it next to this package
+  const paths = [process.cwd(), dirname(fileURLToPath(import.meta.url))]
+  let failure: Error | undefined
+  // `typescript` 5 and 6 ship the compiler API; next to TypeScript 7 it comes from `@typescript/typescript6`
+  for (const name of ['typescript', '@typescript/typescript6']) {
+    try {
+      const candidate = requireModule(requireModule.resolve(name, { paths }))
+      if (typeof candidate.createPrinter === 'function') return candidate as TypeScript
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | null | undefined)?.code !== 'MODULE_NOT_FOUND') failure ??= toError(error)
+    }
+  }
+  throw createDiagnosticError({
+    code: 'KUBB_MODULE_NOT_FOUND',
+    message: failure
+      ? `\`print\` received a TypeScript compiler node, but TypeScript failed to load: ${failure.message}`
+      : '`print` received a TypeScript compiler node, which needs `typescript` 5 or 6, or `@typescript/typescript6`, installed.',
+    help: 'Pass a printed string instead, or install `typescript` 5 or 6 in the project.',
+    cause: failure,
+  })
+}
+
 /**
  * Loads TypeScript the first time `print` gets a compiler node. Strings never need it, so bundles for edge runtimes such as Cloudflare Workers leave it out.
  *
@@ -45,34 +70,7 @@ function loadCompiler(): Compiler {
     { type: 'DeprecationWarning', code: 'KUBB_PRINT_TS_NODE' },
   )
 
-  const requireModule = createRequire(import.meta.url)
-  // Look in the user's project first: a strict package manager such as pnpm does not link it next to this package
-  const paths = [process.cwd(), dirname(fileURLToPath(import.meta.url))]
-  let typescript: TypeScript | undefined
-  // A TypeScript that is installed but fails to load is the real cause, so it is kept instead of reported as missing.
-  let failure: Error | undefined
-  // `typescript` 5 and 6 ship the compiler API; next to TypeScript 7 it comes from `@typescript/typescript6`
-  for (const name of ['typescript', '@typescript/typescript6']) {
-    try {
-      const candidate = requireModule(requireModule.resolve(name, { paths }))
-      if (typeof candidate.createPrinter === 'function') {
-        typescript = candidate as TypeScript
-        break
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException | null | undefined)?.code !== 'MODULE_NOT_FOUND') failure ??= toError(error)
-    }
-  }
-  if (!typescript) {
-    throw createDiagnosticError({
-      code: 'KUBB_MODULE_NOT_FOUND',
-      message: failure
-        ? `\`print\` received a TypeScript compiler node, but TypeScript failed to load: ${failure.message}`
-        : '`print` received a TypeScript compiler node, which needs `typescript` 5 or 6, or `@typescript/typescript6`, installed.',
-      help: 'Pass a printed string instead, or install `typescript` 5 or 6 in the project.',
-      cause: failure,
-    })
-  }
+  const typescript = requireTypeScript()
 
   // One printer serves every call; printing does not mutate the source file, which only lends its compiler options
   const printer = typescript.createPrinter({
