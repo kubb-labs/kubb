@@ -176,6 +176,12 @@ describe('snapshot', () => {
     expect(createSnapshot).not.toHaveBeenCalled()
   })
 
+  it('falls back to KUBB_TOKEN when --token is empty', async () => {
+    await snapshot(baseOptions({ token: '' }))
+
+    expect(vi.mocked(createSnapshot)).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'ci-token' }))
+  })
+
   it('warns on stderr that --token is deprecated, and still publishes with it', async () => {
     delete process.env.KUBB_TOKEN
 
