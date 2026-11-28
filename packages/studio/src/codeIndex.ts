@@ -1,58 +1,60 @@
 import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
-import type { Adapter, KubbFileProcessedContext, Parser } from '@kubb/core'
+import type { Adapter, KubbBuildStartContext, KubbFileProcessedContext, Parser } from '@kubb/core'
 import type { CodeDeclaration, CodeIndex, CodeOperation, InputPositions } from './protocol.ts'
-
-/** A file Kubb wrote, with its printed text. `file.path` is relative to the project root. */
-export type ProcessedFile = {
-  file: FileNode
-  text: string
-}
 
 type Kind = CodeDeclaration['kind']
 
+/** A generated declaration before its kind is known: kinds come from the input AST once the build ends. */
+export type PlacedDeclaration = Omit<CodeDeclaration, 'kind'>
+
 /**
- * Collects each file Kubb writes during a build, so {@link buildCodeIndex} can link the input to the generated code.
- * Pass `onFileProcessed` to the `kubb:file:processed` hook.
+ * Collects the generated declarations of a build as Kubb writes each file, so {@link buildCodeIndex} can link the input
+ * to the generated code. It keeps names, pointers, paths and positions, never the file text. Pass `onBuildStart` to
+ * `kubb:build:start` and `onFileProcessed` to `kubb:file:processed`. Set `positions` to `false` when the written files
+ * will not match what Kubb printed, such as after a formatter. `relativePath` turns a written path into one relative to
+ * the project root.
  */
-export function createCodeIndexCollector() {
-  const files = new Map<string, ProcessedFile>()
+export function createCodeIndexCollector({ positions, relativePath }: { positions: boolean; relativePath: (root: string, filePath: string) => string }) {
+  let root = '.'
+  let parserFor: (extname: string) => Parser | undefined = () => undefined
+  const declarations: Array<PlacedDeclaration> = []
 
   return {
-    onFileProcessed({ file, source }: KubbFileProcessedContext): void {
-      if (file.sources.some((item) => item.pointer)) files.set(file.path, { file, text: source })
+    onBuildStart({ config }: KubbBuildStartContext): void {
+      root = config.root
+      parserFor = createParserLookup(config.parsers)
     },
-    get files(): ReadonlyArray<ProcessedFile> {
-      return [...files.values()]
+    onFileProcessed({ file, source }: KubbFileProcessedContext): void {
+      if (!file.sources.some((item) => item.pointer)) return
+      const parser = positions ? parserFor(file.extname) : undefined
+      declarations.push(...placeDeclarations({ file, text: source, path: relativePath(root, file.path), parser }))
+    },
+    get declarations(): ReadonlyArray<PlacedDeclaration> {
+      return declarations
     },
   }
 }
 
 /**
- * Builds the {@link CodeIndex} of a build from the files it wrote, the parsers that printed them and its input AST. Each
- * parser's `declarations` places the generated names, and the adapter's `locate` places the keys in `input`. Set
- * `positions` to `false` when the written files no longer match what Kubb printed.
+ * Builds the {@link CodeIndex} of a build from the declarations the collector placed and the input AST. The adapter's
+ * `locate` places the keys in `source`, the input file.
  */
 export function buildCodeIndex({
-  files,
-  parsers,
+  declarations,
   input,
-  positions,
   source,
 }: {
-  files: ReadonlyArray<ProcessedFile>
-  parsers: ReadonlyArray<Parser>
+  declarations: ReadonlyArray<PlacedDeclaration>
   input: InputNode | null
-  positions: boolean
   source?: { adapter: Adapter | undefined; text: string; path: string }
 }): CodeIndex {
   const { operations, usedBy } = indexInput(input)
   const kindOf = createKindOf(operations)
-  const parserFor = createParserLookup(parsers)
-  const declarations = files.flatMap((file) => indexFile({ ...file, parser: positions ? parserFor(file.file.extname) : undefined, kindOf }))
-  const pointers = [...new Set([...declarations.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
+  const typed = declarations.map((declaration) => ({ ...declaration, kind: kindOf(declaration.pointer) }))
+  const pointers = [...new Set([...typed.map((item) => item.pointer), ...operations.map((operation) => operation.pointer)])]
   const located = source && locateInInput({ ...source, pointers, kindOf })
 
-  return { declarations, operations, usedBy, ...(located ? { input: located } : {}) }
+  return { declarations: typed, operations, usedBy, ...(located ? { input: located } : {}) }
 }
 
 /** An operation when the pointer is one of the input's operations or sits under one; a schema otherwise. */
@@ -96,15 +98,15 @@ function collectUsedBy(operations: ReadonlyArray<OperationNode & { pointer: stri
 }
 
 /** One declaration per source of `file` that names an input key, placed where `parser` finds its name. */
-function indexFile({ file, text, parser, kindOf }: ProcessedFile & { parser: Parser | undefined; kindOf: (pointer: string) => Kind }): Array<CodeDeclaration> {
+function placeDeclarations({ file, text, path, parser }: { file: FileNode; text: string; path: string; parser: Parser | undefined }): Array<PlacedDeclaration> {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
   const written = text.trimStart()
   const offsets = new Map((parser?.declarations?.(written) ?? []).toReversed().map((item) => [item.name, item.offset]))
-  const lines = lineStarts(written)
+  const lines = offsets.size ? lineStarts(written) : []
 
-  return file.sources.flatMap((source): Array<CodeDeclaration> => {
+  return file.sources.flatMap((source): Array<PlacedDeclaration> => {
     if (!source.name || !source.pointer) return []
-    const declaration: CodeDeclaration = { name: source.name, pointer: source.pointer, kind: kindOf(source.pointer), path: file.path }
+    const declaration = { name: source.name, pointer: source.pointer, path }
     const offset = offsets.get(source.name)
     return [offset === undefined ? declaration : { ...declaration, ...toPosition(lines, offset) }]
   })

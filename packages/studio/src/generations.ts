@@ -98,6 +98,7 @@ export async function generate({
   signal,
   allowExec,
   fileRefs,
+  codeIndex,
 }: {
   configs: Array<Config>
   only?: number
@@ -105,34 +106,42 @@ export async function generate({
   signal?: AbortSignal
   allowExec: boolean
   fileRefs?: Array<string>
-}): Promise<SourceFiles & { input: InputNode | null; codeIndex: CodeIndex }> {
+  /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
+  codeIndex?: boolean
+}): Promise<SourceFiles & { input: InputNode | null; codeIndex?: CodeIndex }> {
   const config = configs[only]!
   const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
-  const collector = createCodeIndexCollector()
+  // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
+  const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
+  const collector = codeIndex
+    ? createCodeIndexCollector({ positions: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
+    : undefined
   const buildHooks = hooks ?? new Hookable<KubbHooks>()
-  const unhook = buildHooks.hook('kubb:file:processed', collector.onFileProcessed)
+  const unhooks = collector
+    ? [buildHooks.hook('kubb:build:start', collector.onBuildStart), buildHooks.hook('kubb:file:processed', collector.onFileProcessed)]
+    : []
   // With `only`, exactly one result is yielded.
   const result = (
-    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(unhook)
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, only })).finally(() => {
+      for (const unhook of unhooks) unhook()
+    })
   )[0]!
   if (result.error) throw result.error
   if (!result.success) throw generationFailure(result.diagnostics)
 
   // The instance's config carries the defaults, such as the fs storage a config loaded by the CLI leaves unset.
   const { storage, root } = result.kubb.config
-  // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
-  const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
   return {
     storage,
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
-    codeIndex: buildCodeIndex({
-      files: collector.files.map((item) => ({ ...item, file: { ...item.file, path: relativeStoragePath({ root, filePath: item.file.path }) } })),
-      parsers: result.kubb.config.parsers,
-      input: result.input,
-      positions: !rewritten,
-      source: await readInputSource({ input: config.input, root }).then((source) => source && { ...source, adapter: result.kubb.config.adapter }),
+    ...(collector && {
+      codeIndex: buildCodeIndex({
+        declarations: collector.declarations,
+        input: result.input,
+        source: await readInputSource({ input: config.input, root }).then((source) => source && { ...source, adapter: result.kubb.config.adapter }),
+      }),
     }),
   }
 }
