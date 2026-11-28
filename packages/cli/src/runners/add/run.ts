@@ -122,7 +122,7 @@ async function confirmDependencies({
 }
 
 /** The first sentence of a registry description, cut to one terminal line. */
-export function summarize(description: string, max = 64): string {
+function summarize(description: string, max = 64): string {
   const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
   return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence
 }

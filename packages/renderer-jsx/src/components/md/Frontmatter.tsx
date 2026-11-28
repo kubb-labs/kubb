@@ -1,4 +1,5 @@
 import { toFrontmatter } from '@internals/utils'
+import { stringify } from 'yaml'
 import type { Key, KubbReactElement } from '../../types.ts'
 
 export type FrontmatterProps = {
@@ -28,5 +29,5 @@ export type FrontmatterProps = {
  * ```
  */
 export function Frontmatter({ data }: FrontmatterProps): KubbReactElement {
-  return <kubb-raw>{toFrontmatter(data)}</kubb-raw>
+  return <kubb-raw>{toFrontmatter(data, stringify)}</kubb-raw>
 }

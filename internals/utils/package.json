@@ -46,8 +46,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "diff": "^9.0.0",
-    "tinyexec": "catalog:",
-    "yaml": "catalog:"
+    "tinyexec": "catalog:"
   },
   "engines": {
     "node": ">=22.22"

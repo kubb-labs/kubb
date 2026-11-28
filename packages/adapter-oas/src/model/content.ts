@@ -72,7 +72,7 @@ export function getExamples({ example, examples }: { example?: unknown; examples
   return example !== undefined ? { examples: [{ value: example }] } : {}
 }
 
-type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
+export type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
 
 /**
  * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `null` when absent.
@@ -161,7 +161,7 @@ function collectPropertyKeysByFlag(schema: SchemaObject | null, flag: 'readOnly'
   return keys.length ? keys : null
 }
 
-type ContentEntryOptions = {
+export type ContentEntryOptions = {
   content: ContentMap
   contentType: string | undefined
   /** Pointer of the `content` map, used when the media type entry is not a `$ref`. */
@@ -172,7 +172,7 @@ type ContentEntryOptions = {
   document: Document
 }
 
-type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
+export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
 
 /**
  * Builds the fields of a request or response content node for one media type of a `content` map: the parsed

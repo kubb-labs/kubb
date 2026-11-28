@@ -11,6 +11,12 @@ import type { Hookable } from './hookable.ts'
 import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
+/** The directories a config may write to: `output.path`, plus `shared.path` when set. */
+function outputRoots(config: Config): Array<string> {
+  const sharedDir = getSharedDir(config)
+  return sharedDir ? [getOutputDir(config), sharedDir] : [getOutputDir(config)]
+}
+
 /** Files kept in flight at once, writing the output and reading it back for the lockfile. */
 export const FILE_CONCURRENCY = 50
 
@@ -350,8 +356,7 @@ export class FileManager {
     // Shared files this build generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
     const progress = hooks && config ? createProgress(files, config, hooks) : undefined
-    const sharedDir = config && getSharedDir(config)
-    const roots = config ? [getOutputDir(config), ...(sharedDir ? [sharedDir] : [])] : []
+    const roots = config ? outputRoots(config) : []
     const outside: Array<string> = []
 
     await inParallel({

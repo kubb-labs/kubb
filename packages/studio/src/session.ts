@@ -28,10 +28,8 @@ export function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<Kub
 
 type WebSocketRpcInput = Parameters<OpenRpc>[0]
 
-/**
- * One Cap'n Web session over a WebSocket to Studio. The socket closes when it does not open within a few seconds.
- */
-export class WebSocketRpc implements Rpc {
+/** One Cap'n Web session over a WebSocket to Studio. */
+class WebSocketRpc implements Rpc {
   readonly studio: RpcStub<StudioApi>
   readonly opened: Promise<void>
   readonly closed: Rpc['closed']
@@ -75,6 +73,6 @@ export class WebSocketRpc implements Rpc {
 }
 
 /** Opens the WebSocket session `connectAgent` uses. Matches {@link OpenRpc}. */
-export function createWebSocketRpc(input: WebSocketRpcInput): WebSocketRpc {
+export function createWebSocketRpc(input: Parameters<OpenRpc>[0]): Rpc {
   return new WebSocketRpc(input)
 }

@@ -1,4 +1,5 @@
 import { toFrontmatter } from '@internals/utils'
+import { stringify } from 'yaml'
 import { ast } from '@kubb/ast'
 import { defineExtension } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
@@ -52,7 +53,7 @@ export const parserMd = defineExtension({
           .map((text) => text.trimEnd())
           .join('\n\n')
 
-        const envelope = toFrontmatter((file.meta as MdMeta | undefined)?.frontmatter)
+        const envelope = toFrontmatter((file.meta as MdMeta | undefined)?.frontmatter, stringify)
 
         return [file.banner, envelope, body, file.footer]
           .filter((segment): segment is string => Boolean(segment))
