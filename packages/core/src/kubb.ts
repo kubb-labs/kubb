@@ -57,7 +57,6 @@ function validateConfig(config: Config): void {
   }
 }
 
-
 // The output path sets unnamed configs apart.
 const lockfileKey = ({ name, root, output }: Pick<Config, 'name' | 'root' | 'output'>): string =>
   name ?? toPosixPath(relative(root, resolve(root, output.path)))

@@ -1,6 +1,16 @@
 import { join, relative, resolve } from 'node:path'
 import { diffHunks, inParallel, listFiles, read, toPosixPath } from '@internals/utils'
-import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage, writesToDisk } from '@kubb/core'
+import {
+  type Config,
+  createLockfile,
+  Diagnostics,
+  fsStorage,
+  type GenerationResult,
+  hasOutputPasses,
+  memoryStorage,
+  type Storage,
+  writesToDisk,
+} from '@kubb/core'
 import { formatPatch } from 'diff'
 import { diffFile, type FileChange, fingerprintFile, statusKeys } from './utils.ts'
 
