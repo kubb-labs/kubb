@@ -167,7 +167,6 @@ export async function getReleaseLine(changeset, type, options = {}) {
   try {
     line = await changelogGithub.getReleaseLine(changeset, type, options)
   } catch (error) {
-    // The entry still lands, without its PR, commit, and contributor links, and the command fails so the release is checked.
     fail(`Could not fetch the GitHub links for changeset ${changeset.id}, so its entry has no PR or commit links`, error)
     line = `- ${changeset.summary}`
   }

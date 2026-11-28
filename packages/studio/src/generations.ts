@@ -291,7 +291,7 @@ export class GenerationStore {
 
   /** Runs `step` after every index change queued before it, so a read and the write that follows it see no other change in between. */
   #withIndexLock<T>(step: () => Promise<T>): Promise<T> {
-    const next = this.#indexLock.catch(() => {}).then(step)
+    const next = this.#indexLock.then(step)
     this.#indexLock = next.then(
       () => undefined,
       () => undefined,

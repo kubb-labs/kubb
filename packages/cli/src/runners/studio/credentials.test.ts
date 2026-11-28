@@ -33,13 +33,14 @@ vi.mock('@napi-rs/keyring', () => ({
   },
 }))
 
-import { getWorkerStatus } from './background.ts'
+import { stopCommand } from '../../commands/studio/background.ts'
 import {
   clearCredentials,
   getCredentialsPath,
   getMachineId,
   getProjectKubbHome,
   getProjectRoot,
+  migrateLegacyProjectHome,
   readCredentials,
   redactSecrets,
   updateCredentials,
@@ -252,6 +253,8 @@ describe('project identity', () => {
     keychain.items.set(legacy, 'legacy-key')
     vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
 
+    await migrateLegacyProjectHome()
+
     expect(await getMachineId()).toBe('legacy-secret')
     expect(getProjectKubbHome()).toBe(getProjectKubbHome(project))
     await expect(stat(legacy)).rejects.toThrow()
@@ -259,7 +262,7 @@ describe('project identity', () => {
     expect(keychain.items.has(legacy)).toBe(false)
   })
 
-  it('still moves the legacy folder when a status call created an empty root folder first', async () => {
+  it('still moves the legacy folder through kubb studio stop when the root folder exists but is empty', async () => {
     const subfolder = path.join(project, 'src/api')
     const legacy = getProjectKubbHome(subfolder)
     await writeFile(
@@ -270,7 +273,9 @@ describe('project identity', () => {
     getProjectKubbHome(project)
     vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
 
-    expect(await getWorkerStatus()).toMatchObject({ running: false })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await (stopCommand as unknown as { run: () => Promise<void> }).run()
+
     expect(await readCredentials()).toMatchObject({ token: 'legacy-token' })
     await expect(stat(legacy)).rejects.toThrow()
   })
@@ -284,7 +289,7 @@ describe('project identity', () => {
       JSON.stringify({ studioUrl: 'https://kubb.studio', token: 't', agentId: 'a', agentSlug: 'a', projects }),
     )
     vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
-    await readCredentials()
+    await migrateLegacyProjectHome()
 
     vi.spyOn(process, 'cwd').mockReturnValue(project)
 

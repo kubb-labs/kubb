@@ -676,7 +676,6 @@ describe('check', () => {
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
     using exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
     await run({ logLevel: 'info', watch: true, check: true, lockfile: true })
-    // `exitCode`, not `exit()`, so the telemetry payload is flushed before the process ends.
     expect(exit).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(2)
     process.exitCode = undefined

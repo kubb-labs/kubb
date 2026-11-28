@@ -292,14 +292,9 @@ describe('resolvePermissions', () => {
     expect(project.write).not.toHaveBeenCalled()
   })
 
-  it('stores answers under the project root and still reads ones an older CLI keyed by the working directory', async () => {
+  it('stores answers under the project root', async () => {
     using project = stubProject()
     using _root = vi.spyOn(credentialsStore, 'getProjectRoot').mockReturnValue('/project')
-    const legacy: Credentials = { ...credentials, projects: { [process.cwd()]: { ...options.permission, allowRead: true } } }
-
-    await expect(resolvePermissions(options, legacy)).resolves.toMatchObject({ allowRead: true })
-    expect(project.write).not.toHaveBeenCalled()
-
     multiselect.mockResolvedValueOnce(['allowRead'])
     await resolvePermissions(options, credentials)
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': expect.objectContaining({ allowRead: true }) } }))

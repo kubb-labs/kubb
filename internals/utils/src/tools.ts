@@ -116,17 +116,25 @@ export function tokenize(command: string): Array<string> {
     const char = command[index]!
     const next = command[index + 1]
 
+    if (quote === "'" && char === "'") {
+      quote = null
+      continue
+    }
     if (quote === "'") {
-      if (char === "'") quote = null
-      else current += char
+      current += char
+      continue
+    }
+    if (quote === '"' && char === '\\' && next === '"') {
+      current += next
+      index++
+      continue
+    }
+    if (quote === '"' && char === '"') {
+      quote = null
       continue
     }
     if (quote === '"') {
-      if (char === '\\' && next === '"') {
-        current += next
-        index++
-      } else if (char === '"') quote = null
-      else current += char
+      current += char
       continue
     }
     if (char === '\\' && next !== undefined && (next === '"' || next === "'" || /\s/.test(next))) {

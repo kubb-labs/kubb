@@ -62,7 +62,6 @@ describe('runValidate', () => {
     expect(summary).toContain('Install it with:')
     expect(summary).toContain('npm install @kubb/adapter-oas')
     expect(summary).toContain("Cannot find module '@kubb/adapter-oas'")
-    // `exitCode`, not `exit()`, so the telemetry payload is flushed before the process ends.
     expect(exitSpy).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined

@@ -34,7 +34,7 @@ import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import { createOutputCheck, type OutputCheck } from './outputCheck.ts'
 import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
-import { CTRL_C, listenForKeys } from '../../utils/keys.ts'
+import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
 type FormatterName = Exclude<NonNullable<Config['output']['format']>, 'auto' | false>
@@ -189,11 +189,8 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
       .catch((error) => void Diagnostics.emit(hooks, error))
     return queue
   }
-  let end: (code: number) => void = () => {}
-  const ended = new Promise<number>((resolve) => {
-    end = resolve
-  })
-  const keys = quiet ? undefined : listenForKeys({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(130) } })
+  const { promise: ended, resolve: end } = Promise.withResolvers<number>()
+  const keys = quiet ? undefined : createKeyListener({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(130) } })
   const armKeys = keys?.arm
   const onInterrupt = () => end(130)
   const onTerminate = () => end(143)
@@ -297,7 +294,6 @@ function reportOutcome({
 }): void {
   if (outputCheck && succeeded) printRawDiffs({ outputCheck, json, silent })
   if (outputCheck?.missingLockfile && json && !silent) warnMissingLockfile({ lockfile })
-  // `exitCode`, not `exit()`, so the payload piped to the telemetry process is flushed first.
   if (!succeeded) {
     process.exitCode = failureExitCode
     return

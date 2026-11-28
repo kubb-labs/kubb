@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import * as prompts from '@clack/prompts'
 import { describe, expect, it, vi } from 'vitest'
-import { CTRL_C, type KeyInput, listenForKeys } from './keys.ts'
+import { CTRL_C, type KeyInput, createKeyListener } from './keys.ts'
 
 function createInput(isTTY: boolean) {
   return Object.assign(new EventEmitter(), {
@@ -13,9 +13,9 @@ function createInput(isTTY: boolean) {
   })
 }
 
-describe('listenForKeys', () => {
+describe('createKeyListener', () => {
   it('returns undefined without a TTY', () => {
-    expect(listenForKeys({ keys: {}, input: createInput(false) as unknown as KeyInput })).toBeUndefined()
+    expect(createKeyListener({ keys: {}, input: createInput(false) as unknown as KeyInput })).toBeUndefined()
   })
 
   it('calls the handler of each key, re-arms raw mode, and restores the terminal and the clack Ctrl+C alias once', () => {
@@ -24,7 +24,7 @@ describe('listenForKeys', () => {
     const quit = vi.fn()
     const alias = prompts.settings.aliases.get(CTRL_C)
 
-    const listener = listenForKeys({ keys: { r: rebuild, [CTRL_C]: quit }, input: input as unknown as KeyInput })
+    const listener = createKeyListener({ keys: { r: rebuild, [CTRL_C]: quit }, input: input as unknown as KeyInput })
     expect(input.setRawMode).toHaveBeenLastCalledWith(true)
     // A spinner would otherwise exit the process on Ctrl+C before the caller can clean up.
     expect(prompts.settings.aliases.has(CTRL_C)).toBe(false)

@@ -4,6 +4,9 @@ import { listFiles, readIfExists, rm, write, writeAtomic } from '@internals/util
 import { host } from '../host.ts'
 import { createStorage } from '../createStorage.ts'
 
+/** A storage key as an absolute path, resolved from `host.cwd()`. */
+const toPath = (key: string) => resolve(host.cwd(), key)
+
 /**
  * Built-in filesystem storage driver.
  *
@@ -35,17 +38,17 @@ export const fsStorage = createStorage(() => ({
   name: 'fs',
   writesToDisk: true,
   async readItem(key: string) {
-    return readIfExists(resolve(host.cwd(), key))
+    return readIfExists(toPath(key))
   },
   async writeItem(key: string, value: string, options?: { stored?: string | null; atomic?: boolean }) {
     if (options?.atomic) {
-      await writeAtomic(resolve(host.cwd(), key), value)
+      await writeAtomic(toPath(key), value)
       return
     }
-    await write(resolve(host.cwd(), key), value, { sanity: false, stored: options?.stored })
+    await write(toPath(key), value, { sanity: false, stored: options?.stored })
   },
   async removeItem(key: string) {
-    await rm(resolve(host.cwd(), key), { force: true })
+    await rm(toPath(key), { force: true })
   },
   async readKeys(base?: string) {
     // An empty list when the base directory does not exist yet.
@@ -56,7 +59,7 @@ export const fsStorage = createStorage(() => ({
       return
     }
 
-    const dir = resolve(host.cwd(), base)
+    const dir = toPath(base)
     // Renaming is near instant, so the slow recursive delete of a large previous output runs
     // alongside the next write instead of before it. Falls back to deleting in place when the
     // rename fails (missing directory, Windows file locks).

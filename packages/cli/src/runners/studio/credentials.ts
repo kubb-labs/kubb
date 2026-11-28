@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findConfigFile, getConfigFolder } from '@internals/shared'
+import { exists } from '@internals/utils'
 import { kubbStorage, resolveKubbDir } from '@kubb/core'
 import type { AgentPermission } from '@kubb/studio/protocol'
 
@@ -33,38 +34,28 @@ const projectStorage = () => kubbStorage({ base: projectBase() })
 
 const keychainService = 'kubb-studio'
 
-const migrations = new Map<string, Promise<void>>()
-
 /**
  * Moves what an older CLI stored under the working directory's folder into the project root's
  * folder, with its keychain item and saved permissions, so a project first paired from a subfolder
- * keeps its agent. Runs once per folder pair. A root folder that already holds a credential or a
- * machine secret is a paired project and is never touched. An empty one, which a status or stop
- * call creates, does not count.
+ * keeps its agent. Each studio command and the worker call it once, before they read the project
+ * folder. A root folder that already holds a credential or a machine secret is a paired project and
+ * is never touched, so a second call does nothing. An empty one, which a status or stop call creates,
+ * does not count.
  */
-export function migrateLegacyProjectHome(): Promise<void> {
+export async function migrateLegacyProjectHome(): Promise<void> {
   // Joined by hand: `getProjectKubbHome` creates the folder.
   const projects = resolveKubbDir('projects')
   const cwd = path.resolve(process.cwd())
   const root = getProjectRoot()
   const legacy = path.join(projects, hash('sha256', cwd))
   const current = path.join(projects, hash('sha256', root))
-  if (legacy === current) return Promise.resolve()
-  const key = `${legacy}\0${current}`
-  const pending = migrations.get(key) ?? moveProjectHome({ legacy, current, cwd, root })
-  migrations.set(key, pending)
-  return pending
+  if (legacy !== current) await moveProjectHome({ legacy, current, cwd, root })
 }
 
 const IDENTITY_FILES = ['credentials.json', 'machine-secret']
 
 async function moveProjectHome({ legacy, current, cwd, root }: { legacy: string; current: string; cwd: string; root: string }): Promise<void> {
-  const has = (file: string) =>
-    stat(file).then(
-      () => true,
-      () => false,
-    )
-  const paired = async (dir: string) => (await Promise.all(IDENTITY_FILES.map((name) => has(path.join(dir, name))))).some(Boolean)
+  const paired = async (dir: string) => (await Promise.all(IDENTITY_FILES.map((name) => exists(path.join(dir, name))))).some(Boolean)
   if ((await paired(current)) || !(await paired(legacy))) return
   await mkdir(current, { recursive: true, mode: 0o700 })
   // Entry by entry, so an empty root folder made by an earlier status or stop call does not block the move.
@@ -151,7 +142,6 @@ export type Credentials = {
  * overwrite it rather than the CLI dying on it.
  */
 export async function readCredentials(): Promise<Credentials | null> {
-  await migrateLegacyProjectHome()
   const stored = await projectStorage()
     .getItem<Credentials>(CREDENTIALS_FILENAME)
     .catch(() => null)
@@ -169,7 +159,6 @@ export async function readCredentials(): Promise<Credentials | null> {
  * The Studio this project paired with, read without the keychain, so a command can default to it.
  */
 export async function readPairedStudioUrl(): Promise<string | undefined> {
-  await migrateLegacyProjectHome()
   const stored = await projectStorage()
     .getItem<Partial<Credentials>>(CREDENTIALS_FILENAME)
     .catch(() => null)
@@ -273,7 +262,6 @@ export function updateCredentials<T extends Credentials | null | undefined>(upda
  * from an older read never lands on top of the newer owner's.
  */
 async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>): Promise<T> {
-  await migrateLegacyProjectHome()
   const home = getProjectKubbHome()
   const lock = path.join(home, 'credentials.lock')
   const ownerFile = path.join(lock, 'owner')
@@ -324,7 +312,6 @@ export function clearCredentials(token?: string): Promise<void> {
  * apart from the credential, which {@link clearCredentials} deletes.
  */
 export async function getMachineId(): Promise<string> {
-  await migrateLegacyProjectHome()
   const storage = projectStorage()
   const stored = await storage.getItem('machine-secret').catch(() => null)
   if (typeof stored === 'string' && stored.trim()) return stored.trim()

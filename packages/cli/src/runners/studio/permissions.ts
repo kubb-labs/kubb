@@ -1,4 +1,3 @@
-import process from 'node:process'
 import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
@@ -77,8 +76,7 @@ export async function resolvePermissions(
   { edit = false }: { edit?: boolean } = {},
 ): Promise<Record<AgentPermission, boolean>> {
   const project = getProjectRoot()
-  // An older CLI keyed the answers by the working directory.
-  const remembered = credentials.projects?.[project] ?? credentials.projects?.[process.cwd()]
+  const remembered = credentials.projects?.[project]
   const granted = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, options.permission[key] || remembered?.[key] === true])) as Record<
     AgentPermission,
     boolean

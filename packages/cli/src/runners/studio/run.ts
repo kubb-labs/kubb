@@ -23,7 +23,7 @@ import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
 import { canUseTTY, isRichOutput } from '../../utils/env.ts'
-import { CTRL_C, listenForKeys } from '../../utils/keys.ts'
+import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { getConfigs } from '../../config.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
@@ -387,7 +387,7 @@ export async function connect(
           background = true
           stop()
         }
-        unwatch = listenForKeys({ keys: { b: onBackground, B: onBackground, [CTRL_C]: stop } })?.restore
+        unwatch = createKeyListener({ keys: { b: onBackground, B: onBackground, [CTRL_C]: stop } })?.restore
       }
       if (hinted || context.onState || options.logLevel === 'silent') return
       hinted = true

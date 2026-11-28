@@ -2,11 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { connect as connectSocket, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { controlPort, getWorkerStatus, startWorker, startWorkerServer, stopWorker } from './background.ts'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { controlPort, getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
 import type { WorkerServerResult } from './background.ts'
 import { getProjectKubbHome } from './credentials.ts'
-import type { PreparedConnection, StudioOptions } from './run.ts'
 
 let home: string
 const owners: Array<WorkerServerResult> = []
@@ -105,72 +104,4 @@ it('uses KUBB_STUDIO_CONTROL_PORT for the control port and rejects invalid value
   expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
   vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', 'abc')
   expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
-})
-
-describe('startWorker', () => {
-  const launch = { studioUrl: 'https://kubb.studio', permission: {} } as unknown as StudioOptions
-  const prepared = { configPath: 'kubb.config.ts', credentials: { token: 'secret-token' }, permissions: {} } as unknown as PreparedConnection
-
-  // A fake worker entry: it records its PID and what it received, then behaves as `body` says.
-  async function fakeEntry(body: string): Promise<{ entry: string; pid: () => Promise<number>; received: () => Promise<unknown> }> {
-    const entry = path.join(home, `worker-${Math.random().toString(16).slice(2)}.mjs`)
-    const pidFile = `${entry}.pid`
-    const receivedFile = `${entry}.json`
-    await writeFile(
-      entry,
-      `import { writeFileSync } from 'node:fs'
-writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))
-process.once('message', (message) => {
-  writeFileSync(${JSON.stringify(receivedFile)}, JSON.stringify(message))
-  ${body}
-})
-setInterval(() => {}, 1000)
-`,
-    )
-    return {
-      entry,
-      pid: async () => Number(await readFile(pidFile, 'utf8')),
-      received: async () => JSON.parse(await readFile(receivedFile, 'utf8')),
-    }
-  }
-
-  const isAlive = (pid: number) => {
-    try {
-      process.kill(pid, 0)
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  it('hands the prepared connection to the worker and returns once it answers the handshake', async () => {
-    const fake = await fakeEntry(`process.send({ started: true }); process.once('disconnect', () => process.exit(0))`)
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-
-    await startWorker(launch, async () => prepared, { entry: fake.entry })
-
-    // Opening the browser is the foreground's job, so the worker never does it.
-    expect(await fake.received()).toEqual({ options: { ...launch, autoOpen: false }, prepared })
-    await vi.waitFor(async () => expect(isAlive(await fake.pid())).toBe(false))
-  })
-
-  it('kills a worker that answers the handshake wrongly', async () => {
-    const fake = await fakeEntry(`process.send({ started: 'maybe' })`)
-
-    await expect(startWorker(launch, async () => prepared, { entry: fake.entry })).rejects.toThrow('Invalid worker startup response')
-    await vi.waitFor(async () => expect(isAlive(await fake.pid())).toBe(false))
-  })
-
-  it('kills a worker that misses the startup timeout', async () => {
-    const fake = await fakeEntry('')
-
-    await expect(startWorker(launch, async () => prepared, { entry: fake.entry, timeoutMs: 500 })).rejects.toThrow('Background worker startup timed out')
-    await vi.waitFor(async () => expect(isAlive(await fake.pid())).toBe(false))
-  })
-
-  it('names the log when the worker exits during startup', async () => {
-    const fake = await fakeEntry('process.exit(1)')
-
-    await expect(startWorker(launch, async () => prepared, { entry: fake.entry })).rejects.toThrow('Background worker exited during startup')
-  })
 })

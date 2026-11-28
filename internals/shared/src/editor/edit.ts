@@ -378,7 +378,6 @@ function disablePluginInConfig({
   edit: DisablePluginEdit
 }): EditResult {
   const result = disablePlugin(source, parsed.program, config, edit.plugin)
-  // Branch on the code, not the message, so rewording the reason keeps the retry.
   if (!('reason' in result) || result.code !== 'shared-line') return result
 
   const split = splitPlugins(source, config)
