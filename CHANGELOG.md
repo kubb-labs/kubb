@@ -1,5 +1,21 @@
 # Changelog
 
+## v5.28.6 — Nov 28, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Build a snapshot's `dist` with the `tsdown` on `PATH` when the project has none, as kubb-labs/action provides it.
+  
+  - Ignore the project's own `tsdown.config.ts`, and keep its `tsconfig.json` and build target. ([#4830](https://github.com/kubb-labs/kubb/pull/4830), [`911651d`](https://github.com/kubb-labs/kubb/commit/911651df3edca9d76d0efa6b3558302718101ce8))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.28.5 — Nov 28, 2026
 
 ### @kubb/adapter-oas
