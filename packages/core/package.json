@@ -35,9 +35,6 @@
   "files": [
     "schemas",
     "dist",
-    "*.d.ts",
-    "*.d.cts",
-    "schema.json",
     "!/**/**.test.**",
     "!/**/__tests__/**",
     "!/**/__snapshots__/**"
