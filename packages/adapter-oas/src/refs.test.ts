@@ -75,7 +75,7 @@ describe('refs.resolve', () => {
   })
 
   it.each([false, 0, ''])('returns a %j target instead of null', (target) => {
-    const refs = createRefs({ ...buildDocument({}), components: { schemas: { Value: target as unknown as SchemaObject } } })
+    const refs = createRefs(buildDocument({ Value: target as unknown as SchemaObject }))
 
     expect(refs.resolve('#/components/schemas/Value')).toBe(target)
   })
