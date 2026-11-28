@@ -57,4 +57,16 @@ describe('tokenize', () => {
   it('keeps a single-quoted argument together', () => {
     expect(tokenize("echo 'hello world'")).toStrictEqual(['echo', 'hello world'])
   })
+
+  it.each([
+    ['joins a flag and its quoted value', 'prettier --config="my config.json" .', ['prettier', '--config=my config.json', '.']],
+    ['joins quoted and unquoted fragments', `a"b c"'d e'f`, ['ab cd ef']],
+    ['keeps an empty quoted argument', 'node -e ""', ['node', '-e', '']],
+    ['reads an escaped quote inside double quotes', 'echo "say \\"hi\\""', ['echo', 'say "hi"']],
+    ['reads an escaped space outside quotes', 'cat my\\ file.txt', ['cat', 'my file.txt']],
+    ['keeps backslashes in a Windows path', 'C:\\tools\\bin.exe \\\\server\\share', ['C:\\tools\\bin.exe', '\\\\server\\share']],
+    ['gives shell operators no meaning', 'a && b | c', ['a', '&&', 'b', '|', 'c']],
+  ])('%s', (_name, command, expected) => {
+    expect(tokenize(command)).toStrictEqual(expected)
+  })
 })

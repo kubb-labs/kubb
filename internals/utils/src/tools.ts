@@ -91,14 +91,65 @@ export async function detectTool<TName extends string>(candidates: ReadonlyArray
 }
 
 /**
- * Tokenizes a shell command string, respecting single and double quotes.
+ * Splits a command string into arguments the way a shell would, without running one. Whitespace
+ * separates arguments, single and double quotes group text, and quoted and unquoted fragments next
+ * to each other form one argument, so `--flag="a b"` stays `--flag=a b`. A backslash escapes a
+ * quote, or whitespace outside quotes. Before any other character it stays as is, so Windows paths
+ * keep working. Pipes, `&&`, globs, and variables get no special meaning.
  *
  * @example
  * ```ts
  * tokenize('git commit -m "initial commit"')
  * // → ['git', 'commit', '-m', 'initial commit']
+ * tokenize('prettier --config="my config.json" .')
+ * // → ['prettier', '--config=my config.json', '.']
  * ```
  */
 export function tokenize(command: string): Array<string> {
-  return (command.match(/[^\s"']+|"([^"]*)"|'([^']*)'/g) ?? []).map((token) => token.replace(/^["']|["']$/g, ''))
+  const tokens: Array<string> = []
+  let current = ''
+  // `true` once the argument has a character or a pair of quotes, so `""` gives an empty argument.
+  let started = false
+  let quote: '"' | "'" | null = null
+
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index]!
+    const next = command[index + 1]
+
+    if (quote === "'") {
+      if (char === "'") quote = null
+      else current += char
+      continue
+    }
+    if (quote === '"') {
+      if (char === '\\' && next === '"') {
+        current += next
+        index++
+      } else if (char === '"') quote = null
+      else current += char
+      continue
+    }
+    if (char === '\\' && next !== undefined && (next === '"' || next === "'" || /\s/.test(next))) {
+      current += next
+      started = true
+      index++
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      started = true
+      continue
+    }
+    if (/\s/.test(char)) {
+      if (started) tokens.push(current)
+      current = ''
+      started = false
+      continue
+    }
+    current += char
+    started = true
+  }
+  if (started) tokens.push(current)
+
+  return tokens
 }
