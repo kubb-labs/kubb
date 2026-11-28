@@ -4,34 +4,57 @@ import { ast, macroEnumName } from '@kubb/kit'
 import { pickExtensions } from '../oas.ts'
 import type { OperationParseContext } from '../operation.ts'
 import { scanSchema } from '../schemaDiagnostics.ts'
-import type { ParameterObject, SchemaObject } from '../types.ts'
+import type { MediaTypeObject, ParameterObject, SchemaObject } from '../types.ts'
 import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from './content.ts'
+
+export type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & {
+  param: ParameterObject
+  pointer: string
+  parentName?: string
+}
+type ResolvedMedia = { contentType?: string; mediaType: MediaTypeObject | null }
+
+// An inline enum gets `enumSuffix`, the same as an inline enum on an object property.
+function withEnumName({
+  schema,
+  param,
+  parentName,
+  options,
+}: Pick<ParameterContext, 'param' | 'parentName' | 'options'> & { schema: ast.SchemaNode }): ast.SchemaNode {
+  if (!parentName || !param.name) return schema
+  return ast.macro.apply(schema, [macroEnumName({ parentName, propName: param.name, enumSuffix: options.enumSuffix })], { depth: 'shallow' })
+}
+
+function parseParameterSchema(ctx: ParameterContext & ResolvedMedia): ast.SchemaNode {
+  const { param, pointer, parentName, options, parseSchema, contentType, mediaType } = ctx
+  const rawSchema = param.schema ?? mediaType?.schema
+  const schemaName = parentName && param.name ? pascalCase(`${parentName} ${param.name}`) : undefined
+  const parsed = rawSchema ? parseSchema({ schema: rawSchema as SchemaObject, name: schemaName }) : ast.factory.createSchema({ type: options.unknownType })
+  const schema = withEnumName({ schema: parsed, param, parentName, options })
+  if (rawSchema) scanSchema(schema, contentType ? `${pointer}/content/${escapePointerToken(contentType)}/schema` : `${pointer}/schema`)
+  return schema
+}
+
+function parameterFields({ param, refs, contentType, mediaType }: Pick<ParameterContext, 'param' | 'refs'> & ResolvedMedia) {
+  return {
+    ...pickStyleFields(param),
+    ...(contentType !== undefined ? { contentType } : {}),
+    ...(mediaType?.encoding && { encoding: getEncodingFields({ encoding: mediaType.encoding }).encoding }),
+    ...getExamples(mediaType ?? param, refs),
+    ...(param.deprecated && { deprecated: true }),
+    ...(param.allowEmptyValue && { allowEmptyValue: true }),
+  }
+}
 
 /**
  * Converts one parameter into a `ParameterNode`, naming an inline schema after the operation and the parameter.
  */
-export function parseParameter({
-  param,
-  pointer,
-  parentName,
-  options,
-  parseSchema,
-  refs,
-}: Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & { param: ParameterObject; pointer: string; parentName?: string }): ast.ParameterNode {
-  const schemaName = parentName && param.name ? pascalCase(`${parentName} ${param.name}`) : undefined
+export function parseParameter(ctx: ParameterContext): ast.ParameterNode {
+  const { param, pointer, refs } = ctx
   // A parameter defines either `schema` or `content`, and `content` holds exactly one media type.
   const contentType = param.schema ? undefined : Object.keys(param.content ?? {})[0]
   const mediaType = getMediaType({ content: param.content, contentType, refs })
-  const rawSchema = param.schema ?? mediaType?.schema
-  const parsed: ast.SchemaNode = rawSchema
-    ? parseSchema({ schema: rawSchema as SchemaObject, name: schemaName })
-    : ast.factory.createSchema({ type: options.unknownType })
-  // An inline enum gets `enumSuffix`, the same as an inline enum on an object property.
-  const schema =
-    parentName && param.name
-      ? ast.macro.apply(parsed, [macroEnumName({ parentName, propName: param.name, enumSuffix: options.enumSuffix })], { depth: 'shallow' })
-      : parsed
-  if (rawSchema) scanSchema(schema, contentType ? `${pointer}/content/${escapePointerToken(contentType)}/schema` : `${pointer}/schema`)
+  const schema = parseParameterSchema({ ...ctx, contentType, mediaType })
   return ast.factory.createParameter({
     pointer,
     name: param.name,
@@ -41,12 +64,7 @@ export function parseParameter({
       description: param.description ?? schema.description,
     },
     required: param.required ?? false,
-    ...pickStyleFields(param),
-    ...(contentType !== undefined ? { contentType } : {}),
-    ...(mediaType?.encoding && { encoding: getEncodingFields({ encoding: mediaType.encoding }).encoding }),
-    ...getExamples(mediaType ?? param, refs),
-    ...(param.deprecated && { deprecated: true }),
-    ...(param.allowEmptyValue && { allowEmptyValue: true }),
+    ...parameterFields({ param, refs, contentType, mediaType }),
     extensions: pickExtensions(param),
   })
 }
