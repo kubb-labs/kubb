@@ -51,7 +51,8 @@ function validateConfig(config: Config): void {
     ['output.lint', config.output.lint, Object.keys(linters)],
   ] as const
   for (const [option, value, known] of tools) {
-    if (value === undefined || value === false || value === 'auto' || known.includes(value)) continue
+    // Any falsy value turns the pass off, as `runOutputPasses` reads it.
+    if (!value || value === 'auto' || known.includes(value)) continue
     fail(`\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`)
   }
 }

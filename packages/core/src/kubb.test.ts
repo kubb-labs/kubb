@@ -600,6 +600,19 @@ describe('Kubb#generate', () => {
     ])
   })
 
+  it.each([
+    ['null', null],
+    ['an empty string', ''],
+  ])('treats %s as off for output.format and output.lint', async (_name, value) => {
+    hooks = new Hookable<KubbHooks>()
+    // A JavaScript config can hold values the types reject.
+    const output = { path: './gen', format: value, lint: value } as unknown as Config['output']
+
+    const result = await createKubb(makeConfig({ root: tempRoot(), output }), { hooks }).generate({ processOutput: async () => [] })
+
+    expect(result.success).toBe(true)
+  })
+
   it('does not warn about skipped output passes when the code is ignored', async () => {
     hooks = new Hookable<KubbHooks>()
     const config = makeConfig({
