@@ -47,6 +47,14 @@ describe('fsStorage', () => {
     expect(await readdir(dir)).toStrictEqual(['kubb-lock.json'])
   })
 
+  it('lists a relative base from host.cwd()', async () => {
+    using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
+    const storage = fsStorage()
+    await storage.writeItem('gen/pet.ts', 'export {}')
+
+    expect(await storage.readKeys('gen')).toStrictEqual(['pet.ts'])
+  })
+
   it('resolves relative keys against host.cwd(), like readKeys', async () => {
     using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
     const storage = fsStorage()
