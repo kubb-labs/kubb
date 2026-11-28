@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { generateConfigFile, KUBB_CONFIG_FILENAME } from '@internals/shared'
@@ -35,10 +35,13 @@ export const initTool = defineTool(
     const refusal = await checkOutputPath({ outputPath, root: base, base })
     if (refusal) return tool.error(refusal)
     const dest = path.join(base, KUBB_CONFIG_FILENAME)
-    if (fs.existsSync(dest)) {
+    try {
+      // `wx` creates the file only when it does not exist, so a config made in the meantime is never overwritten.
+      await writeFile(dest, generateConfigFile({ inputPath, outputPath }), { encoding: 'utf-8', flag: 'wx' })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       return tool.error(`${KUBB_CONFIG_FILENAME} already exists at ${dest}. Edit that file, or delete it before calling kubb_init again.`)
     }
-    fs.writeFileSync(dest, generateConfigFile({ inputPath, outputPath }), 'utf-8')
     return tool.text(
       `Created ${KUBB_CONFIG_FILENAME}\n\nInstall Kubb:\n  npm install kubb\n\nAdd each plugin with its registry id, which installs it and adds it to the config. Call the kubb_add tool, or run:\n  npx kubb add plugin-ts --yes\n\nThen call the kubb_generate tool, or run:\n  npx kubb generate`,
     )
