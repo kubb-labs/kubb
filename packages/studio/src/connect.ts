@@ -1,36 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeAtomic } from '@internals/utils'
-import {
-  Diagnostics,
-  cacheStorage,
-  checkoutGitInput,
-  type Config,
-  createPublicFetch,
-  fsStorage,
-  getInputKind,
-  type InputKind,
-  Hookable,
-  type KubbHooks,
-  type ProblemCode,
-  type Storage,
-  resolveCacheDir,
-} from '@kubb/core'
-import { newWebSocketRpcSession, RpcTarget } from 'capnweb'
+import { getErrorMessage, read, rm } from '@internals/utils'
+import { Diagnostics, cacheStorage, type Config, Hookable, type KubbHooks, type ProblemCode, resolveCacheDir } from '@kubb/core'
+import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
-import { editConfig } from '@internals/shared'
 import { readConfigFileView, toEntryView } from './configView.ts'
+import { saveConfig } from './configSave.ts'
 import { signAgentPayload } from './agentKey.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { createGenerationStream } from './generationStream.ts'
-import { createGenerationStore, generate, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
+import { type GenerationContext, type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
+import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
-  AGENT_INSTANCE_HEADER,
   AGENT_SOCKET_PATH,
   type AgentApi,
   AgentPermission,
@@ -40,15 +25,11 @@ import {
   type AgentPermissions,
   AgentSignatureContext,
   type AgentType,
-  type ConfigEdit,
-  ConfigEditOperation,
   type ConfigEntryView,
-  type ConfigRef,
   type ConnectMessagePayload,
   type DiskOutput,
   type GenerateInput,
   type GenerateResult,
-  type GenerationEvent,
   type GenerationRun,
   MAX_CONNECT_CHALLENGE_LENGTH,
   MAX_FILES_PER_REQUEST,
@@ -63,13 +44,15 @@ import {
   type RemoveExtensionResult,
   type SaveConfigInput,
   type SaveResult,
-  type StudioApi,
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
 import { runTool } from './runTool.ts'
-import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveFileRefs } from './resolveConfig.ts'
+import { isStudioConfigPatch } from './resolveConfig.ts'
+import { emit, openWebSocketRpc, type OpenRpc, runSession, type Session } from './session.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
+
+export type { OpenRpc, Rpc } from './session.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
 const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
@@ -77,25 +60,11 @@ const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000
 // A shorter cadence sends pings back to back, each racing its own timeout.
 const MIN_HEARTBEAT_INTERVAL_MS = 1_000
-const PING_TIMEOUT_MS = 10_000
-// How long Studio has to call connect() once the socket is opened.
-const CONNECT_TIMEOUT_MS = 30_000
-const OPEN_TIMEOUT_MS = 5_000
 const MAX_RETRY_DELAY_MS = 30_000
 const DISK_SNAPSHOT_MAX_FILES = 10_000
 const MAX_REQUESTED_BY_LENGTH = 64
 // Sandboxes keep temporary output sets with a short lifetime.
 const SANDBOX_GENERATION_TTL_MS = 15 * 60_000
-// What Studio may send a managed agent as its spec. Not `file` or `object`: a path would read the container's disk.
-const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
-
-/** Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`. */
-function isFileInput(input: string, kind = getInputKind(input)): boolean {
-  return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
-}
-
-// The mode a generation runs in, read once when it starts.
-type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
 
 /**
  * Studio closed with {@link AgentCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
@@ -234,7 +203,7 @@ export type ConnectAgentOptions = {
   debug?: boolean
 }
 
-type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
+export type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
   signal?: AbortSignal
   kubbBin?: string
   privateKey?: string
@@ -242,81 +211,11 @@ type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' |
   configFile: string
 }
 
-export type Rpc = { studio: StudioApi; opened: Promise<void>; closed: Promise<{ code: number; reason: string }>; close: () => void }
-
-// Tests swap in an in-process pair.
-export type OpenRpc = (input: { url: URL; token: string; instanceId: string; agent: AgentApi }) => Rpc
-
-type Session = {
-  info?: AgentConnectInfo
-  connected: PromiseWithResolvers<AgentConnectInfo>
-  // Set once the connect deadline passed during a pending connect(), which closes the socket if it fails.
-  closeIfFailed?: () => void
-  closed: boolean
-  active?: { jobId: string; abort: () => void; settled: Promise<void> }
-  install?: { abort: () => void; settled: Promise<void> }
-  saving?: boolean
-}
-
-// A throwing host listener must not break the connection.
-function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<KubbHooks>, name: TName, ...args: KubbHooks[TName]): Promise<void> {
-  return Promise.resolve(hooks.callHook(name, ...args)).catch(() => {})
-}
-
 function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>): boolean {
   if (limit === undefined) return cursor === undefined
   if (cursor !== undefined && (!Number.isSafeInteger(cursor) || cursor < 0)) return false
   return Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_PAGE_LINES
 }
-
-/**
- * Maps generated paths into a temporary directory while keeping the project root for input resolution.
- */
-function stagingStorage({ root, directory }: { root: string; directory: string }): Storage {
-  const storage = fsStorage()
-  const target = (key: string) => {
-    if (!isPathInside(path.resolve(root, key), root)) throw new Error('Output path escapes the project root')
-    const relative = path.relative(root, path.resolve(root, key))
-    return path.join(directory, relative)
-  }
-  return {
-    name: 'staging',
-    writesToDisk: true,
-    readItem: (key) => storage.readItem(target(key)),
-    writeItem: (key, value) => storage.writeItem(target(key), value),
-    removeItem: (key) => storage.removeItem(target(key)),
-    readKeys: (base) => storage.readKeys(base ? target(base) : directory),
-    empty: (base) => (base ? storage.empty(target(base)) : Promise.resolve()),
-  }
-}
-
-type GenerationRunTargetOptions = { stream: ReadableStream<GenerationEvent>; result: Promise<GenerateResult>; stop: () => void }
-
-class GenerationRunTarget extends RpcTarget implements GenerationRun {
-  readonly #run: GenerationRunTargetOptions
-
-  constructor(run: GenerationRunTargetOptions) {
-    super()
-    this.#run = run
-  }
-
-  async events() {
-    return this.#run.stream
-  }
-  result() {
-    return this.#run.result
-  }
-  async cancel() {
-    this.#run.stop()
-  }
-  // Cap'n Web also calls this when the peer session is torn down, so a dropped socket stops the run.
-  [Symbol.dispose]() {
-    this.#run.stop()
-  }
-}
-
-/** A save's edit once a `set-input` document is named, or why it was refused. */
-type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
 
 type AgentOptions = { options: ResolvedConnectAgentOptions; session: Session }
 
@@ -495,9 +394,6 @@ class Agent extends RpcTarget implements AgentApi {
     })
   }
 
-  /**
-   * Keeps a job's output and permitted parsed input, then cleans up its temporary generation directories.
-   */
   async #runGeneration(input: GenerateInput, controller: AbortController): Promise<GenerateResult> {
     this.#assertConnected()
     // Checked before the first `await`, so two calls in the same tick can't both pass.
@@ -508,7 +404,6 @@ class Agent extends RpcTarget implements AgentApi {
     if (this.#session.active) return this.#refuse({ message: AgentMessage.GENERATION_IN_PROGRESS })
     if (this.#session.install) return this.#refuse({ message: AgentMessage.INSTALL_IN_PROGRESS })
     if (this.#session.saving) return this.#refuse({ message: AgentMessage.SAVE_IN_PROGRESS })
-    const settled = Promise.withResolvers<void>()
     // Read once, so a `connect()` during the run cannot change its mode.
     const mode: GenerationMode = {
       sandbox: this.#sandbox,
@@ -517,246 +412,35 @@ class Agent extends RpcTarget implements AgentApi {
       permissions: this.#permissions,
       generations: this.#generations,
     }
-    this.#session.active = { jobId: input.jobId, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
-    let root = this.#options.root
-    let outputRoot: string | undefined
-
-    try {
-      // Kubb keys its manifest cache by root, so sandbox tenants sharing one root would read each other's.
-      if (mode.sandbox) root = await mkdtemp(path.join(tmpdir(), 'kubb-job-'))
-      if (!mode.sandbox && !mode.permissions.allowWrite) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
-      return await this.#generate({ input, mode, root, outputRoot, signal: controller.signal })
-    } finally {
-      if (root !== this.#options.root) {
-        await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })]).catch(() => {})
-      }
-      if (outputRoot) await rm(outputRoot, { recursive: true, force: true })
-      this.#session.active = undefined
-      settled.resolve()
-    }
+    return runGeneration({ input, mode, controller, context: this.#generationContext() })
   }
 
-  /**
-   * Merges Studio's config over the project config and confines generation to the configured output folder.
-   */
-  async #generate({
-    input,
-    mode,
-    root,
-    outputRoot,
-    signal,
-  }: {
-    input: GenerateInput
-    mode: GenerationMode
-    root: string
-    outputRoot?: string
-    signal: AbortSignal
-  }): Promise<GenerateResult> {
-    const { jobId, config: patch } = input
-    // A sandbox has no spec on disk, so it only ever generates from the content Studio sends. A path
-    // or URL would make it read host files or fetch internal addresses on behalf of any tenant.
-    const studioInput = mode.sandbox || mode.managed ? patch?.input : undefined
-    if (mode.sandbox && (typeof studioInput !== 'string' || !studioInput.trim() || getInputKind(studioInput) !== 'inline')) {
-      return this.#refuse({ message: AgentMessage.SANDBOX_INPUT_ONLY })
-    }
-    // Studio may point a managed agent at a URL or a git file, and it falls back to its config's input without one. A file path would read the container's disk.
-    if (mode.managed && studioInput !== undefined && (!MANAGED_INPUT_KINDS.has(getInputKind(studioInput)) || isFileInput(studioInput))) {
-      return this.#refuse({ message: AgentMessage.MANAGED_INPUT_KIND })
-    }
-
-    const [configs, extensions] = await Promise.all([
-      this.#options.loadConfigs(),
-      readInstalledExtensions({ root: this.#options.root, source: read(this.#options.configFile) }),
-    ])
-    const config = pickConfig(configs, patch?.config)
-    if (!config) return this.#refuse({ message: AgentMessage.CONFIG_ENTRY_NOT_FOUND })
-    const [plugins, adapter, parsers] = await Promise.all([
-      mergePlugins({ diskPlugins: config.plugins, studioPlugins: patch?.plugins, extensions, root: this.#options.root }).then((merged) => {
-        assertOutputPaths({ plugins: merged ?? [], diskPlugins: config.plugins, root, outputPath: config.output.path })
-        return merged
-      }),
-      mergeAdapter({ diskAdapter: config.adapter, studioOptions: patch?.adapter, extensions, root: this.#options.root }),
-      mergeParsers({ diskParsers: config.parsers, studioParsers: patch?.parsers, extensions, root: this.#options.root }),
-    ]).catch(async (error: unknown) => {
-      // Thrown before core runs, so nothing else reports it to the host.
-      await emit(this.#options.hooks, 'kubb:error', { error: toError(error) })
-      throw error
-    })
-
-    const activePlugins = plugins ?? config.plugins
-
-    if (patch?.input && !mode.sandbox && !mode.managed) {
-      // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
-      await emit(this.#options.hooks, 'kubb:warn', {
-        message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a sandbox or managed agent',
-      })
-    }
-
-    // A managed agent checks out any git input itself, the config's too, so the fetch stays on public addresses.
-    const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
-    const checkout =
-      typeof managedInput === 'string' && getInputKind(managedInput) === 'git'
-        ? await checkoutGitInput(managedInput, signal, { publicOnly: true, authorization: input.gitAuth?.authorization }).catch((error: unknown) =>
-            this.#refuse({ message: getErrorMessage(error), code: Diagnostics.code.gitInputFailed }),
-          )
-        : undefined
-    const buildConfig: Config = {
-      ...config,
-      root,
-      input: checkout?.path ?? studioInput ?? config.input,
-      output: mergeOutput({ output: config.output, studio: patch?.output }),
-      storage: outputRoot ? stagingStorage({ root, directory: outputRoot }) : fsStorage(),
-      plugins: activePlugins,
-      adapter,
-      parsers,
-    }
-    // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
-    const buildConfigs = mode.sandbox || mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
-    const files = await generate({
-      configs: buildConfigs,
-      only: buildConfigs.indexOf(buildConfig),
-      hooks: this.#options.hooks,
-      signal,
-      allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
-      // Only `allowReadAst` sends the code index, so every other generation skips building it.
-      codeIndex: mode.permissions.allowReadAst,
-      fileRefs: resolveFileRefs({
-        agentType: mode.agentType,
-        allowFileRefs: mode.permissions.allowFileRefs,
-        root: this.#options.root,
-        input: config.input,
-        checkoutDir: checkout?.dir,
-      }),
-      // The adapter fetches the URL and every `$ref` in it, so a shared or hosted agent limits that fetch to public addresses.
-      // Only this generation gets it: the global `fetch`, which the token refresh uses, stays as it is.
-      fetch: mode.sandbox || mode.managed ? createPublicFetch() : undefined,
-    })
-      .catch(async (error: unknown) => {
-        await mode.generations.drop(jobId)
-        await this.#logCommand('generate', getErrorMessage(error), input.requestedBy, true)
-        throw error
-      })
-      .finally(() => checkout?.dispose())
-
-    const output = await mode.generations.keep({ jobId, files, maxSetMb: this.#limits.maxMb })
-    // Only `readInput` reads it, which needs `allowReadAst`.
-    const inputBytes = await mode.generations.keepInput({ jobId, input: mode.permissions.allowReadAst ? files.input : null, maxSetMb: this.#limits.maxMb })
-    if (!output.paths.length && Object.keys(output.hashes).length) {
-      await this.#warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
-    }
-    await mode.generations.add({ jobId, output, inputBytes })
-    await this.#logCommand(
-      'generate',
-      `${activePlugins.length} plugin${activePlugins.length === 1 ? '' : 's'}, ${mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'}${studioInput !== undefined ? ', from a Studio spec' : ''}`,
-      input.requestedBy,
-    )
-
+  #generationContext(): GenerationContext {
     return {
-      status: 'success',
-      files: [...files.paths],
-      fileCount: files.paths.size,
-      hashes: output.hashes,
-      // Names, pointers and paths of the spec, so it needs the same permission as the parsed spec.
-      ...(files.codeIndex ? { codeIndex: files.codeIndex } : {}),
+      options: this.#options,
+      session: this.#session,
+      maxSetMb: this.#limits.maxMb,
+      refuse: (refusal) => this.#refuse(refusal),
+      warn: (warning) => this.#warn(warning),
+      logCommand: (...args) => this.#logCommand(...args),
     }
   }
 
   async saveConfig(input: SaveConfigInput): Promise<SaveResult> {
     this.#assertConnected()
-    const { configPath, configFile } = this.#options
-
-    // The peer can send any value, `null` included, so the input is not trusted to be an object.
-    if (!Array.isArray(input?.edits)) {
-      await this.#warn({ message: 'Ignored save: the message carried no edits' })
-      return { outcomes: [], changed: false }
-    }
-
-    const edits = input.edits
-    const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
-
-    if (!this.#permissions.allowConfigEdit) {
-      await this.#warn({ message: `Ignored save: ${AgentMessage.CONFIG_EDIT_NOT_ALLOWED}`, permission: AgentPermission.CONFIG_EDIT })
-      return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED)
-    }
-
-    // A running generation reloads the config, so it would see half the change.
-    const busy = this.#busy()
-    if (busy) return refuse(busy)
-
-    // Keeps `kubb add` from rewriting the config while this save is still writing it.
-    this.#session.saving = true
-    try {
-      const kept: Array<KeptEdit> = []
-      for (const edit of edits) kept.push(await this.#keepInput(edit))
-      const configSource = read(configFile)
-      const [source, extensions] = await Promise.all([configSource, readInstalledExtensions({ root: this.#options.root, source: configSource })])
-      const applyEdits = (failed: Map<number, string>) => {
-        const result = editConfig({ source, edits: kept.flatMap((item, index) => ('reason' in item || failed.has(index) ? [] : [item])), extensions })
-        let next = 0
-        // Back in the order Studio sent them, each naming the edit as sent rather than the document's file.
-        const outcomes = kept.map((item, index): SaveResult['outcomes'][number] => {
-          const reason = 'reason' in item ? item.reason : failed.get(index)
-          return reason !== undefined ? { edit: edits[index]!, applied: false, reason } : { ...result.outcomes[next++]!, edit: edits[index]! }
-        })
-        return { ...result, outcomes }
-      }
-      let written = applyEdits(new Map())
-      // Documents go first, in edit order so the last edit for a file wins, and only for an edit that applies.
-      const failed = new Map<number, string>()
-      let wroteDocument = false
-      for (const [index, edit] of kept.entries()) {
-        if (!('document' in edit) || !edit.document || !written.outcomes[index]!.applied) continue
-        try {
-          await writeFile(path.join(this.#options.root, edit.document.fileName), edit.document.text, 'utf-8')
-          wroteDocument = true
-        } catch (error) {
-          failed.set(index, getErrorMessage(error))
-        }
-      }
-      // An edit whose document failed is left out, so the config never points at a missing file.
-      if (failed.size) written = applyEdits(failed)
-      // Atomic, so an interrupted save never leaves a truncated config.
-      if (written.changed) await writeAtomic(configFile, written.source)
-      const { outcomes } = written
-      const changed = written.changed || wroteDocument
-      const applied = outcomes.filter((outcome) => outcome.applied).length
-      await this.#logCommand('saveConfig', `applied ${applied}/${outcomes.length} edits to ${configPath}`, input.requestedBy)
-
-      return { outcomes, changed }
-    } catch (error) {
-      // Refuse every edit so Studio hears back instead of waiting.
-      await emit(this.#options.hooks, 'studio:error', { error: toError(error) })
-      return refuse(getErrorMessage(error))
-    } finally {
-      this.#session.saving = false
-    }
-  }
-
-  /**
-   * Readies a `set-input` edit for the config file: a document is pointed at `openapi.yaml` (`openapi.json`
-   * for JSON) in the project, one file per config entry, for `saveConfig` to write once the edit applies.
-   * A managed agent refuses a file path, as in a generation. Every agent refuses a file path outside the project.
-   */
-  async #keepInput(edit: ConfigEdit): Promise<KeptEdit> {
-    // A blank input goes on unchanged, so the config writer refuses it before any file is written.
-    if (edit?.operation !== ConfigEditOperation.SET_INPUT || typeof edit.input !== 'string' || !edit.input.trim()) return edit
-    if (!this.#permissions.allowSaveInput) {
-      await this.#warn({ message: `Ignored the spec to save: ${AgentMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: AgentPermission.SAVE_INPUT })
-      return { reason: AgentMessage.SAVE_INPUT_NOT_ALLOWED }
-    }
-    const kind = getInputKind(edit.input)
-    const isFilePath = isFileInput(edit.input, kind)
-    if (this.#managed && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return { reason: AgentMessage.MANAGED_INPUT_KIND }
-    // The next generation reads the input file itself, and the `$ref` limit does not cover it. Studio sends the
-    // path, so a symlink inside the project must not lead outside it.
-    if (isFilePath && !(await isRealPathInside({ target: path.resolve(this.#options.root, edit.input), base: this.#options.root }))) {
-      return { reason: AgentMessage.INPUT_OUTSIDE_PROJECT }
-    }
-    if (kind !== 'inline') return edit
-
-    const entry = edit.config === undefined || edit.config === 0 ? '' : `-${String(edit.config).replace(/[^\w.-]/g, '-')}`
-    const fileName = `openapi${entry}.${isJson(edit.input) ? 'json' : 'yaml'}`
-    return { ...edit, input: `./${fileName}`, document: { fileName, text: edit.input } }
+    const { root, configFile, configPath, hooks } = this.#options
+    return saveConfig(input, {
+      root,
+      configFile,
+      configPath,
+      hooks,
+      session: this.#session,
+      permissions: () => this.#permissions,
+      managed: () => this.#managed,
+      busy: () => this.#busy(),
+      warn: (warning) => this.#warn(warning),
+      logCommand: (...args) => this.#logCommand(...args),
+    })
   }
 
   async installExtension(input: InstallExtensionInput): Promise<InstallExtensionResult> {
@@ -851,126 +535,6 @@ class Agent extends RpcTarget implements AgentApi {
   }
 }
 
-const openWebSocketRpc: OpenRpc = ({ url, token, instanceId, agent }) => {
-  // Node's `WebSocket` takes undici's `headers` option, which the DOM typing leaves out.
-  const NodeWebSocket = WebSocket as unknown as new (url: URL, init: { headers: Record<string, string> }) => WebSocket
-  const socket = new NodeWebSocket(url, { headers: { Authorization: `Bearer ${token}`, [AGENT_INSTANCE_HEADER]: instanceId } })
-  const timer = setTimeout(() => socket.close(3008, 'Connection timeout'), OPEN_TIMEOUT_MS)
-  const opened = new Promise<void>((resolve) => {
-    socket.addEventListener(
-      'open',
-      () => {
-        clearTimeout(timer)
-        resolve()
-      },
-      { once: true },
-    )
-  })
-
-  const closed = new Promise<Awaited<Rpc['closed']>>((resolve) => {
-    socket.addEventListener('close', ({ code, reason }) => resolve({ code, reason }), { once: true })
-    // Node fires only `error` when the handshake itself fails.
-    socket.addEventListener('error', () => {
-      if (socket.readyState !== WebSocket.OPEN) resolve({ code: 1006, reason: '' })
-    })
-  }).finally(() => clearTimeout(timer))
-
-  const studio = newWebSocketRpcSession<StudioApi>(socket, agent)
-  studio.onRpcBroken(() => socket.close())
-
-  return {
-    studio,
-    opened,
-    closed,
-    close: () => {
-      studio[Symbol.dispose]()
-      socket.close()
-    },
-  }
-}
-
-async function runSession({ options, openRpc, url, instanceId }: { options: ResolvedConnectAgentOptions; openRpc: OpenRpc; url: URL; instanceId: string }) {
-  const { hooks, signal, heartbeatInterval, studioUrl, version } = options
-  const token = typeof options.token === 'function' ? await options.token() : options.token
-  if (signal?.aborted) return { code: 1000, reason: '', connected: false }
-  const session: Session = { connected: Promise.withResolvers(), closed: false }
-  const agent = new Agent({ options, session })
-  const rpc = openRpc({ url, token, instanceId, agent })
-  signal?.addEventListener('abort', rpc.close, { once: true })
-  // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
-  let timer: ReturnType<typeof setTimeout> | undefined
-  void rpc.opened.then(() => {
-    if (session.closed || session.info) return
-    timer = setTimeout(() => {
-      if (session.info) session.closeIfFailed = rpc.close
-      else rpc.close()
-    }, CONNECT_TIMEOUT_MS)
-  })
-
-  // Races each ping against a deadline, so a half-open socket can't hang it forever.
-  const heartbeat = async (): Promise<void> => {
-    let deadline: ReturnType<typeof setTimeout> | undefined
-    const timedOut = new Promise<boolean>((resolve) => (deadline = setTimeout(resolve, PING_TIMEOUT_MS, true)))
-    const failed = await Promise.race([
-      Promise.resolve(rpc.studio.ping()).then(
-        () => false,
-        () => true,
-      ),
-      timedOut,
-    ])
-    clearTimeout(deadline)
-    if (failed) return rpc.close()
-    if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
-  }
-
-  void session.connected.promise.then(
-    async (info) => {
-      clearTimeout(timer)
-      // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
-      session.closeIfFailed = undefined
-      await emit(hooks, 'studio:connected', { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, agent: version } })
-      if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
-    },
-    () => {},
-  )
-
-  const close = await rpc.closed
-  session.closed = true
-  clearTimeout(timer)
-  signal?.removeEventListener('abort', rpc.close)
-  session.connected.reject(new Error('The socket closed before Studio called connect()'))
-  // Captured and aborted before the warning, so a slow listener neither keeps the run going nor
-  // sees it finish and clear `session.active` first.
-  const active = session.active
-  if (active) {
-    active.abort()
-    await emit(hooks, 'studio:warn', { message: 'Canceled the running generation: the connection to Kubb Studio closed' })
-  }
-  await active?.settled
-  session.install?.abort()
-  await session.install?.settled
-  await agent.clear()
-
-  return { ...close, connected: session.info !== undefined }
-}
-
-/** The entry Studio named by position or `name`, else the first. `undefined` for one the file does not have. */
-function pickConfig(configs: Array<Config>, ref: ConfigRef | undefined): Config | undefined {
-  if (typeof ref === 'string') return configs.find((config) => config.name === ref)
-  if (ref !== undefined && !Number.isSafeInteger(ref)) return undefined
-  return configs[ref ?? 0]
-}
-
-/** Whether `text` parses as JSON, so a pasted document is saved under the matching extension. */
-function isJson(text: string): boolean {
-  try {
-    JSON.parse(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
  * The connection loop with a swappable transport. {@link connectAgent} passes a real WebSocket.
  */
@@ -1007,7 +571,13 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
   let attempt = 0
 
   while (!signal?.aborted) {
-    const { code, reason, connected } = await runSession({ options: resolved, openRpc, url, instanceId })
+    const { code, reason, connected } = await runSession({
+      options: resolved,
+      openRpc,
+      url,
+      instanceId,
+      createAgent: (session) => new Agent({ options: resolved, session }),
+    })
     if (signal?.aborted) return
     await emit(hooks, 'studio:disconnected', { code, reason })
 
