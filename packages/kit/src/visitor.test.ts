@@ -171,6 +171,38 @@ describe('generatorVisitor', () => {
     expect(files).toStrictEqual(['gen/ApiPet.ts', 'gen/ApiStore.ts'])
   })
 
+  it('keeps the schemas of an operation a macro moves into an operation include', async () => {
+    const log: Array<string> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-retag' },
+      setup(options) {
+        addMacro({
+          name: 'retag',
+          operation: (node: OperationNode) => {
+            log.push(`macro:${node.operationId}`)
+            return node.operationId === 'getPet' ? { ...node, tags: ['moved'] } : node
+          },
+        })
+        addGenerator({
+          name: 'retag',
+          schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
+          operation(node: OperationNode) {
+            log.push(`operation:${node.operationId}:${node.tags.join(',')}`)
+            return []
+          },
+        })
+        return { ...options, include: [{ type: 'tag', pattern: '^moved$' }] }
+      },
+    })()
+
+    const { files } = await build([plugin])
+
+    expect(files).toStrictEqual(['gen/Pet.ts', 'gen/Store.ts'])
+    // The macro runs once per operation, and the operation visit reuses that result.
+    expect(log).toStrictEqual(['macro:getPet', 'macro:getStore', 'operation:getPet:moved'])
+  })
+
   it('keeps the schemas a schemaName include references', async () => {
     const log: Array<string> = []
 

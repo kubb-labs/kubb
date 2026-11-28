@@ -397,6 +397,8 @@ Rewrite AST nodes before the plugin prints them, without forking its templates. 
 
 Macros run in order, each on the previous output. `@kubb/plugin-fetch`, `@kubb/plugin-axios`, and `@kubb/plugin-client` run their built-in macros first.
 
+Macros run before [`include`](#include), [`exclude`](#exclude), and [`override`](#override) match, so a filter sees the rewritten node. In the example below, `include: [{ type: 'tag', pattern: '^untagged$' }]` keeps the untagged operations and the schemas they use.
+
 ```typescript [kubb.config.ts]
 import { defineMacro } from 'kubb/kit'
 import { pluginTs } from '@kubb/plugin-ts'
