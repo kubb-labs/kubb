@@ -15,18 +15,7 @@ export type CodeIndexerOptions = {
   relativePath: (root: string, filePath: string) => string
 }
 
-/**
- * Links the input of a build to the generated code. It places each declaration as Kubb writes its file, and keeps
- * names, pointers, paths and positions, never the file text.
- *
- * @example
- * ```ts
- * const indexer = createCodeIndexer({ hooks, placeDeclarations: true, relativePath })
- * // run the build
- * indexer.close()
- * const codeIndex = indexer.build({ input })
- * ```
- */
+/** Links the input of a build to the generated code, placing each declaration as Kubb writes its file. It keeps no file text. */
 export class CodeIndexer {
   readonly #placeDeclarations: boolean
   readonly #relativePath: CodeIndexerOptions['relativePath']
@@ -114,10 +103,7 @@ function collectUsedBy(operations: ReadonlyArray<OperationNode & { pointer: stri
   return usedBy
 }
 
-/**
- * Places each pointer in the input text with the adapter's `locate`. `undefined` when the adapter has no `locate` or
- * places none of them.
- */
+/** Places each pointer in the input text with the adapter's `locate`. `undefined` when it places none. */
 function locate({
   adapter,
   text,

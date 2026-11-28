@@ -58,23 +58,14 @@ export function uniqueName(name: string, isTaken: (candidate: string) => boolean
   return candidate
 }
 
-/**
- * The offset where each line of `text` starts, for {@link toPosition}.
- */
+/** The offset where each line of `text` starts, for {@link toPosition}. */
 export function lineStarts(text: string): Array<number> {
   const starts = [0]
   for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) starts.push(index + 1)
   return starts
 }
 
-/**
- * The 1-based line and column (UTF-16) of `offset`, from the {@link lineStarts} of the same text.
- *
- * @example
- * ```ts
- * toPosition(lineStarts('a\nbc'), 3) // { line: 2, column: 2 }
- * ```
- */
+/** The 1-based line and column (UTF-16) of `offset`, from the {@link lineStarts} of the same text. */
 export function toPosition(starts: ReadonlyArray<number>, offset: number): { line: number; column: number } {
   let low = 0
   let high = starts.length - 1
