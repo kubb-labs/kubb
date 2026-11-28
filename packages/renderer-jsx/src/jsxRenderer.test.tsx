@@ -9,6 +9,7 @@ import { Code } from './components/Code.tsx'
 import { Raw } from './components/Raw.tsx'
 import { Origin } from './components/Origin.tsx'
 import { jsxRenderer } from './jsxRenderer.ts'
+import type { KubbReactElement } from './types.ts'
 
 describe('jsxRenderer', () => {
   it('maps Code and Raw onto source blocks with their barrel flags', async () => {
@@ -163,7 +164,8 @@ describe('jsxRenderer', () => {
 
   it('throws KUBB_RENDER_FAILED for an async component instead of dropping its files', async () => {
     const renderer = jsxRenderer()
-    const AsyncFile = async () => <File baseName="pet.ts" path="src/pet.ts" />
+    // Typed as a component on purpose: the type check refuses an async one, but plain JavaScript does not.
+    const AsyncFile = (async () => <File baseName="pet.ts" path="src/pet.ts" />) as unknown as () => KubbReactElement
 
     await expect(renderer.render(<AsyncFile />)).rejects.toMatchObject({
       name: 'DiagnosticError',

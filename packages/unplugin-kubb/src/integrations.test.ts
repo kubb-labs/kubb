@@ -19,7 +19,7 @@ describe('nuxt module', () => {
   it('adds the plugin to every bundler for the client production build only', () => {
     const module = nuxt as unknown as { meta: { configKey: string }; setup: (options: unknown, nuxt: unknown) => void }
 
-    module.setup({ config: './kubb.config.ts' }, {})
+    module.setup({}, {})
 
     expect(module.meta.configKey).toBe('unpluginKubb')
     expect(kit.added.map(({ bundler }) => bundler)).toStrictEqual(['vite', 'webpack', 'rspack'])
@@ -33,7 +33,7 @@ describe('nuxt module', () => {
 
 describe('astro integration', () => {
   it('adds the Vite plugin, creating the plugin list when the config has none', () => {
-    const integration = astro({ config: './kubb.config.ts' })
+    const integration = astro({})
     const empty: { config: { vite: { plugins?: Array<unknown> } } } = { config: { vite: {} } }
     const existing = { config: { vite: { plugins: ['other'] as Array<unknown> } } }
 
