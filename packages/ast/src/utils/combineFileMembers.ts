@@ -10,7 +10,20 @@ import { memo } from '@internals/utils'
 import { createExport, createImport, type ExportNode, type ImportNode, type ModuleName, type SourceNode, type Space } from '../nodes/file.ts'
 import { getNames, getSpace, isExported } from './moduleNames.ts'
 
-const IDENTIFIER_RUN = /[\w$]+/g
+// The characters that continue a JavaScript identifier, so `éPet` and `PetStatus` are one identifier each, not a use of `Pet`.
+const IDENTIFIER_RUN = /[\p{ID_Continue}$\u200C\u200D]+/gu
+const IDENTIFIER_CHAR = /[\p{ID_Continue}$\u200C\u200D]/u
+
+/**
+ * Whether `name` occurs in `source` as a whole identifier, not only inside a longer one.
+ */
+function occursAsIdentifier(source: string, name: string): boolean {
+  const isPart = (char: string | undefined) => char !== undefined && IDENTIFIER_CHAR.test(char)
+  for (let index = source.indexOf(name); index !== -1; index = source.indexOf(name, index + 1)) {
+    if (!isPart(source[index - 1]) && !isPart(source[index + name.length])) return true
+  }
+  return false
+}
 
 /**
  * How many imports a file needs before indexing the source beats scanning it once per name.
@@ -138,8 +151,9 @@ export function combineExports(exports: Array<ExportNode>): Array<ExportNode> {
 /**
  * Deduplicates and merges `ImportNode` objects, filtering out unused imports.
  *
- * Retains imports that are referenced in `source` or re-exported. One import per path, form and space. Returns
- * a sorted, deduplicated, filtered array.
+ * Retains imports whose local name occurs in `source` as a whole identifier, or that are re-exported. A name
+ * that only occurs inside a longer identifier, such as `Pet` in `PetStatus`, counts as unused. One import per path,
+ * form and space. Returns a sorted, deduplicated, filtered array.
  */
 export function combineImports(imports: Array<ImportNode>, exports: Array<ExportNode>, source?: string): Array<ImportNode> {
   // Build a lookup of all exported names to retain imports that are re-exported
@@ -149,9 +163,9 @@ export function combineImports(imports: Array<ImportNode>, exports: Array<Export
   // for itself there, and costs more than it saves on the small files the default output produces.
   const identifiers = source && imports.length > INDEX_ABOVE_IMPORTS ? new Set(source.match(IDENTIFIER_RUN)) : null
 
-  // A name in the index is used. One that is not still might be, inside a longer identifier, so the
-  // substring test stays behind it.
-  const isUsed = (importName: string): boolean => !source || identifiers?.has(importName) || source.includes(importName) || exportedNames.has(importName)
+  // Both paths count only a whole identifier, so `Pet` is dropped when the source only uses `PetStatus`.
+  const isUsed = (importName: string): boolean =>
+    !source || exportedNames.has(importName) || (identifiers ? identifiers.has(importName) : occursAsIdentifier(source, importName))
 
   const statements = toStatements(
     imports.filter((node) => node.path !== node.root),
