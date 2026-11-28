@@ -1,15 +1,28 @@
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import process from 'node:process'
 import { gzipSync } from 'node:zlib'
 import { getErrorMessage, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
 import { type Config, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
 import { ofetch } from 'ofetch'
+import { x } from 'tinyexec'
 import { generationFailure, hashOf, relativeStoragePath } from './generations.ts'
 import { MAX_SNAPSHOT_BYTES, type PublishedSnapshot, type SnapshotUploadMetadata } from './protocol.ts'
 import { toPackageName } from './resolveConfig.ts'
 import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const UPLOAD_TIMEOUT_MS = 120_000
+
+/**
+ * The tsdown a snapshot runs through `npx` when the project has none. Keep it inside the `tsdown` peer range.
+ */
+export const TSDOWN_VERSION = '0.23.7'
+const TSDOWN_TIMEOUT_MS = 5 * 60_000
+/** How many trailing lines of a failed `npx tsdown` the error keeps. */
+const TSDOWN_OUTPUT_LINES = 20
+
+// `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
+const BUILD_OPTIONS = { format: ['esm', 'cjs'], dts: false, sourcemap: false, unbundle: true, report: false, logLevel: 'silent', fixedExtension: true }
 
 // Plugins whose output a snapshot carries without depending on the plugin package.
 const BUNDLED_DEPENDENCIES = ['@kubb/plugin-barrel']
@@ -67,19 +80,53 @@ function header(path: string, size: number): Buffer {
 }
 
 /**
- * Loads `tsdown` on first use. It is an optional peer dependency: it is large, and only snapshots need it.
+ * Builds a snapshot's `dist` from the tsdown config file at `configFile`.
  */
-export async function loadTsdown(load = () => import('tsdown')): Promise<typeof import('tsdown')> {
-  try {
-    return await load()
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND' || !(error as Error).message.includes("'tsdown'")) throw error
-    throw new Diagnostics.Error({
+export type BuildDist = (input: { configFile: string }) => Promise<void>
+
+/**
+ * Runs {@link TSDOWN_VERSION} through `npx` in the project, so the project's `.npmrc` picks the registry.
+ */
+async function buildWithNpx({ configFile }: { configFile: string }): Promise<void> {
+  const fail = (detail: string) =>
+    new Diagnostics.Error({
       code: Diagnostics.code.missingDependency,
       severity: 'error',
-      message: 'Missing dependency: tsdown. A snapshot builds its dist files with tsdown, which Kubb does not install by default.',
-      help: 'Run `npm i -D tsdown` in the project, then try again.',
+      message: `Could not build the snapshot with tsdown ${TSDOWN_VERSION} from npm: ${detail}`,
+      help: 'Check that this machine can reach the npm registry, or install tsdown in the project with `npm i -D tsdown`.',
     })
+  // The CLI flag overrides the file's `silent`, so a failed build still says why.
+  const args = ['--yes', `tsdown@${TSDOWN_VERSION}`, '--config', configFile, '--logLevel', 'error']
+  let result: { exitCode: number | undefined; stdout: string; stderr: string }
+  try {
+    result = await x('npx', args, { throwOnError: false, timeout: TSDOWN_TIMEOUT_MS, nodeOptions: { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] } })
+  } catch (error) {
+    // tinyexec still throws when the timeout hits or `npx` cannot start.
+    throw fail(getErrorMessage(error))
+  }
+  if (result.exitCode === 0) return
+  // Stack frames would push the build error itself out of the kept lines.
+  const lines = `${result.stdout}\n${result.stderr}`.split('\n').filter((line) => line.trim() && !/^\s+at /.test(line))
+  const output = lines.slice(-TSDOWN_OUTPUT_LINES).join('\n')
+  throw fail(output || `npx exited with ${result.exitCode ?? 'a signal'}`)
+}
+
+/**
+ * The snapshot's `dist` build: the project's own tsdown when it has one, else {@link TSDOWN_VERSION} through `npx`,
+ * so a project never installs tsdown for snapshots. `fetched` is true for the `npx` build.
+ */
+export async function loadTsdown(load = () => import('tsdown')): Promise<{ build: BuildDist; fetched: boolean }> {
+  try {
+    const { build } = await load()
+    return {
+      fetched: false,
+      build: async ({ configFile }) => {
+        await build({ config: configFile })
+      },
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND' || !(error as Error).message.includes("'tsdown'")) throw error
+    return { fetched: true, build: buildWithNpx }
   }
 }
 
@@ -87,7 +134,15 @@ export async function loadTsdown(load = () => import('tsdown')): Promise<typeof 
  * Packs a generation's files into a gzipped, npm-installable tarball: a `package/` root with the
  * generated sources, a `tsdown`-built `dist/` (esm + cjs), and a `package.json` manifest.
  */
-export async function createSnapshotPackage({ files, packageInfo }: { files: SnapshotFiles; packageInfo: SnapshotPackage }): Promise<Buffer> {
+export async function createSnapshotPackage({
+  files,
+  packageInfo,
+  hooks,
+}: {
+  files: SnapshotFiles
+  packageInfo: SnapshotPackage
+  hooks?: Hookable<KubbHooks>
+}): Promise<Buffer> {
   const sources = new Map<string, { name: string; content: string }>()
   for (const [name, content] of Object.entries(files)) {
     const path = packagePath(name)
@@ -101,11 +156,13 @@ export async function createSnapshotPackage({ files, packageInfo }: { files: Sna
       })
     sources.set(path, { name, content })
   }
-  const root = await mkdtemp(join(tmpdir(), 'kubb-snapshot-'))
+  // The tsdown config sits next to the package folder, so no generated file can take its name.
+  const workDir = await mkdtemp(join(tmpdir(), 'kubb-snapshot-'))
+  const root = join(workDir, 'package')
   const dist = join(root, 'dist')
 
   try {
-    await mkdir(dist)
+    await mkdir(dist, { recursive: true })
     await Promise.all(
       [...sources].map(async ([path, { content }]) => {
         await writeRaw(join(root, path), content)
@@ -113,19 +170,14 @@ export async function createSnapshotPackage({ files, packageInfo }: { files: Sna
     )
     const entry = [...sources.keys()].filter((path) => /\.(?:[cm]?[jt]sx?)$/.test(path)).map((path) => join(root, path))
     if (entry.length) {
-      const { build } = await loadTsdown()
-      // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
-      await build({
-        entry,
-        outDir: dist,
-        format: ['esm', 'cjs'],
-        dts: false,
-        sourcemap: false,
-        unbundle: true,
-        report: false,
-        logLevel: 'silent',
-        fixedExtension: true,
-      })
+      const tsdown = await loadTsdown()
+      if (tsdown.fetched) {
+        await hooks?.callHook('kubb:info', { message: `tsdown is not installed in the project, so the snapshot builds with tsdown ${TSDOWN_VERSION} from npm` })
+      }
+      // A config file of its own, so a `tsdown.config.ts` in the project never changes the snapshot build.
+      const configFile = join(workDir, 'tsdown.config.mjs')
+      await writeRaw(configFile, `export default ${JSON.stringify({ ...BUILD_OPTIONS, entry, outDir: dist })}\n`)
+      await tsdown.build({ configFile })
     }
     const built = await fsStorage().readKeys(dist)
     // Only `@kubb/plugin-barrel` produces a `dist/index.*` for `main`, `module`, and `exports['.']` to name.
@@ -151,7 +203,7 @@ export async function createSnapshotPackage({ files, packageInfo }: { files: Sna
     })
     return gzipSync(Buffer.concat([...chunks, Buffer.alloc(1024)]))
   } finally {
-    await rm(root, { recursive: true, force: true })
+    await rm(workDir, { recursive: true, force: true })
   }
 }
 
@@ -251,7 +303,7 @@ export async function createSnapshot({
       help: 'Install the listed plugin packages in the project.',
     })
 
-  const bytes = await createSnapshotPackage({ files, packageInfo: { name: metadata.packageName, version: metadata.version, peerDependencies } })
+  const bytes = await createSnapshotPackage({ files, packageInfo: { name: metadata.packageName, version: metadata.version, peerDependencies }, hooks })
   if (bytes.length > MAX_SNAPSHOT_BYTES) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.unknown,
