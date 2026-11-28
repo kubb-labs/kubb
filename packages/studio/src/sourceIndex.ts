@@ -1,4 +1,4 @@
-import { ast, type FileNode, type InputNode } from '@kubb/ast'
+import { ast, type FileNode, type InputNode, type OperationNode } from '@kubb/ast'
 import type { Adapter, KubbFileProcessedContext, SourceSpan } from '@kubb/core'
 import type { SourceIndex, SourceIndexEntry, SourceIndexOperation, SourceIndexSpec } from './protocol.ts'
 
@@ -54,21 +54,24 @@ const kindOf = (pointer: string): SourceIndexEntry['kind'] => (/^#\/(paths|webho
 
 /** The operations of the input, and for each schema the operations that use it. */
 function indexInput(input: InputNode | null): { operations: Array<SourceIndexOperation>; usedBy: Record<string, Array<string>> } {
-  const schemas = input?.schemas ?? []
-  const pointerByName = new Map(schemas.flatMap((schema) => (schema.name && schema.pointer ? [[schema.name, schema.pointer] as const] : [])))
+  if (!input) return { operations: [], usedBy: {} }
+  const located = input.operations.filter((operation): operation is OperationNode & { pointer: string } => Boolean(operation.pointer))
+  const operations = located.map(({ pointer, operationId, method, path }) => ({ pointer, operationId: operationId || undefined, method, path }))
 
-  const operations: Array<SourceIndexOperation> = []
+  return { operations, usedBy: collectUsedBy(located, input.schemas) }
+}
+
+/** Schema pointer to the pointers of the operations that use the schema, directly or through other schemas. */
+function collectUsedBy(operations: ReadonlyArray<OperationNode & { pointer: string }>, schemas: InputNode['schemas']): Record<string, Array<string>> {
+  const pointerByName = new Map(schemas.filter((schema) => schema.name && schema.pointer).map((schema) => [schema.name!, schema.pointer!]))
   const usedBy: Record<string, Array<string>> = {}
-  for (const operation of input?.operations ?? []) {
-    if (!operation.pointer) continue
-    operations.push({ pointer: operation.pointer, operationId: operation.operationId || undefined, method: operation.method, path: operation.path })
+  for (const operation of operations) {
     for (const name of ast.graph.getUsedNames([operation], schemas)) {
       const pointer = pointerByName.get(name)
       if (pointer) (usedBy[pointer] ??= []).push(operation.pointer)
     }
   }
-
-  return { operations, usedBy }
+  return usedBy
 }
 
 /** One entry per source of `file` that names a spec key, placed in the file when `positions` is set. */
