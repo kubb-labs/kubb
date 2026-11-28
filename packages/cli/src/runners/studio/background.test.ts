@@ -3,7 +3,7 @@ import { connect as connectSocket, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
+import { controlPort, getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
 import type { WorkerServerResult } from './background.ts'
 import { getProjectKubbHome } from './credentials.ts'
 
@@ -95,4 +95,13 @@ it('keeps saving worker state after one write fails', async () => {
   await rm(file, { recursive: true, force: true })
   await owner.state('reconnecting')
   expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ state: 'reconnecting' })
+})
+
+it('uses KUBB_STUDIO_CONTROL_PORT for the control port and rejects invalid values', () => {
+  vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', '45123')
+  expect(controlPort()).toBe(45123)
+  vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', '80')
+  expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
+  vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', 'abc')
+  expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
 })

@@ -131,8 +131,25 @@ export async function stopWorker(): Promise<boolean> {
   })
 }
 
-// Hash the project directory to choose its loopback port; fail on collisions.
-const controlPort = () => 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
+/**
+ * The worker's loopback control port. `KUBB_STUDIO_CONTROL_PORT` overrides it when the port
+ * derived from the project directory is taken by another program.
+ */
+export function controlPort(): number {
+  const override = process.env['KUBB_STUDIO_CONTROL_PORT']?.trim()
+  if (override) {
+    const port = Number(override)
+    if (!Number.isInteger(port) || port < 1024 || port > 65535)
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.unknown,
+        severity: 'error',
+        message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
+      })
+    return port
+  }
+  // Hash the project directory so each project gets its own port.
+  return 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
+}
 
 export type WorkerServerOptions = { shutdown: AbortController }
 
@@ -246,7 +263,8 @@ export async function startWorkerServer(options: WorkerServerOptions): Promise<W
   throw new Diagnostics.Error({
     code: Diagnostics.code.unknown,
     severity: 'error',
-    message: 'The project control port is occupied or another worker is starting. Try again after stopping that listener.',
+    message: `The project control port ${port} is occupied or another worker is starting.`,
+    help: 'Stop the program on that port, or set `KUBB_STUDIO_CONTROL_PORT` to a free port.',
   })
 }
 

@@ -103,6 +103,7 @@ stateDiagram-v2
 - The worker survives a closed terminal and retries temporary failures. Start it again after a crash or reboot.
 - When its token is rejected, run `kubb studio login`, then `kubb studio start`.
 - To change the URL or config, stop the worker and start it with the new flags.
+- The worker listens on a loopback port derived from the project folder. When `start` reports the port is occupied by another program, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/5.x/reference/commands#environment-variables) to a free port.
 
 > [!WARNING]
 > Flags only add permissions. To turn one off, run `kubb studio permissions`, then restart without that `--allow-*` flag. A running connection keeps the old permissions until it restarts.
