@@ -64,11 +64,10 @@ const disk = vi.hoisted(() => ({
 }))
 vi.mock('@kubb/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@kubb/core')>()
-  const createDisk = (): Storage => core.memoryStorage()
   return {
     ...core,
     checkoutGitInput: vi.fn(core.checkoutGitInput),
-    fsStorage: () => (disk.storage ??= createDisk()),
+    fsStorage: () => (disk.storage ??= core.memoryStorage()),
     cacheStorage: vi.fn(() => (disk.cache ??= core.memoryStorage())),
   }
 })

@@ -56,7 +56,6 @@ export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: Pri
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
   /**
    * The printer from the plugin's `setPrinter` factory, or `undefined` when the plugin registered none.
-   * Check for `undefined` before you use it.
    */
   printer: Exclude<TOptions['printer'], undefined> | undefined
   /**

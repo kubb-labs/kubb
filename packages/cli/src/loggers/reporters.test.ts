@@ -316,7 +316,7 @@ describe('installReporters', () => {
 
     installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter] })
     await hooks.callHook('kubb:generation:start', {
-      config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [] } as unknown as Config,
+      config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config,
     })
 
     return lines

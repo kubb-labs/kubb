@@ -8,6 +8,7 @@ import type { PropertyNode } from './nodes/property.ts'
 import type { ResponseNode } from './nodes/response.ts'
 import type { SchemaNode } from './nodes/schema.ts'
 import { getEmbeddedJson } from './schema/embeddedJson.ts'
+import { isRecord } from './utils/isRecord.ts'
 
 /**
  * Traversal depth for AST visitor utilities.
@@ -175,13 +176,6 @@ function isNode(value: unknown): value is Node {
   return typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string'
 }
 
-/**
- * Returns `true` for a plain object that maps names to nodes, such as `patternProperties`.
- */
-function isNodeRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 // A check no printer emits: a `contains` that any array meets (`min: 0`, no `max`), or `content` that is not JSON.
 function isNeverPrinted({ node, key }: { node: Node; key: string }): boolean {
   if (node.kind !== nodeKinds.schema) return false
@@ -238,14 +232,14 @@ export function visitChildNodes(node: Node, visit: (child: Node) => boolean, { c
     seen ??= { first: undefined, rest: undefined }
     if (Array.isArray(value)) {
       // Items can be plain objects that hold nodes, such as the `{ if, then, else }` entries of `conditionals`.
-      for (const item of value) if (isNode(item) ? visitOnce(item, seen, visit) : isNodeRecord(item) && visitRecord(item, seen, visit)) return true
+      for (const item of value) if (isNode(item) ? visitOnce(item, seen, visit) : isRecord(item) && visitRecord(item, seen, visit)) return true
       continue
     }
     if (isNode(value)) {
       if (visitOnce(value, seen, visit)) return true
       continue
     }
-    if (isNodeRecord(value) && visitRecord(value, seen, visit)) return true
+    if (isRecord(value) && visitRecord(value, seen, visit)) return true
   }
   return false
 }
@@ -460,7 +454,7 @@ function transformChildren(node: Node, visitor: Visitor, recurse: boolean): Node
       if (next !== value) (updates ??= {})[key] = next
       continue
     }
-    if (isNodeRecord(value)) {
+    if (isRecord(value)) {
       let mapped: Record<string, unknown> | undefined
       for (const [name, item] of Object.entries(value)) {
         const next = isNode(item) ? transformOnce(item) : item

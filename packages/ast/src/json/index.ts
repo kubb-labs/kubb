@@ -1,11 +1,8 @@
 import { nodeKinds, schemaTypes } from '../constants.ts'
 import type { InputNode } from '../nodes/input.ts'
+import { isRecord } from '../utils/isRecord.ts'
 
 const version = 1
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 // Cheap structural checks, so a truncated or hand-edited file fails here and not deep inside a plugin.
 function isInputNode(value: unknown): value is InputNode {

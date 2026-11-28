@@ -95,14 +95,15 @@ function assertFilterPatterns(options: NormalizedPlugin['options'], pluginName: 
       try {
         RegExp(filter.pattern)
       } catch (error) {
+        const cause = toError(error)
         throw new Diagnostics.Error({
           code: Diagnostics.code.invalidPluginOptions,
           severity: 'error',
           plugin: pluginName,
-          message: `Plugin "${pluginName}" has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${filter.type}": ${toError(error).message}`,
+          message: `Plugin "${pluginName}" has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${filter.type}": ${cause.message}`,
           help: 'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
           location: { kind: 'config' },
-          cause: toError(error),
+          cause,
         })
       }
     }

@@ -157,7 +157,7 @@ class Reporters {
       this.#pluginFiles?.clear()
       this.#seen.clear()
       const outputPath = resolve(config.root, config.output.path)
-      const tracked = !outputCheck && this.#trackChanges && (dryRun || (config.storage !== undefined && writesToDisk(config.storage)))
+      const tracked = !outputCheck && this.#trackChanges && (dryRun || writesToDisk(config.storage))
       const live = ((): LiveChanges | undefined => {
         // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
         if (!tracked || dryRun || hasOutputPasses(config)) return undefined
