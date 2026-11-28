@@ -54,8 +54,11 @@ export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: Pri
 
 /** The context `render` gets as its second argument, as `this` and as `useKubb()`: the printer context plus the built printer. */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
-  /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
-  printer: Exclude<TOptions['printer'], undefined>
+  /**
+   * The printer from the plugin's `setPrinter` factory, or `undefined` when the plugin registered none.
+   * Check for `undefined` before you use it.
+   */
+  printer: Exclude<TOptions['printer'], undefined> | undefined
   /**
    * The `<File>` props for the file `node` is written to. See the `file` composable.
    */

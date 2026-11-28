@@ -21,7 +21,14 @@ describe('PluginType', () => {
     type Plugin = PluginType<'plugin-a', Options, Options, MyResolver, MyPrinter>
 
     expectTypeOf<TemplateContext<Plugin>['resolver']>().toEqualTypeOf<MyResolver>()
-    expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter>()
+    expectTypeOf<TemplateContext<Plugin>['printer']>().toEqualTypeOf<MyPrinter | undefined>()
+  })
+
+  it('types ctx.printer as possibly undefined, since a plugin can skip setPrinter', () => {
+    type Plugin = PluginType<'plugin-a', Options, Options, MyResolver, MyPrinter>
+
+    expectTypeOf<TemplateContext<Plugin>['printer']>().toBeNullable()
+    expectTypeOf<NonNullable<TemplateContext<Plugin>['printer']>>().toEqualTypeOf<MyPrinter>()
   })
 })
 

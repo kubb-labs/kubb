@@ -574,7 +574,7 @@ describe('generatorVisitor', () => {
           defineTemplate({
             kind: 'Schema',
             render(node, ctx) {
-              if (node.name === 'Pet') (ctx.printer as Printer<SubtreePrinterOptions>).print(node)
+              if (node.name === 'Pet') (ctx.printer as Printer<SubtreePrinterOptions> | undefined)?.print(node)
               return null
             },
           }),

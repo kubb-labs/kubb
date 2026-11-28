@@ -105,7 +105,7 @@ To cache outside a build, see [Memo caches](#memo-cache).
 
 ### Printer {#printer}
 
-`setPrinter(factory)` registers the printer your templates use. Kit calls the factory with the printer context, as its argument, `this` and `useKubb()`, once per build, and once more for each `override` that matches a node. Templates get the result as `ctx.printer`, and pass per-node options with `printer.with(...)`. Type a factory you export with `PrinterFactory<PluginType>`, so its `ctx` (a `PrinterContext`) is inferred.
+`setPrinter(factory)` registers the printer your templates use. Kit calls the factory with the printer context, as its argument, `this` and `useKubb()`, once per build, and once more for each `override` that matches a node. Templates get the result as `ctx.printer`, and pass per-node options with `printer.with(...)`. `ctx.printer` is `undefined` when the plugin registered no printer, so check it before you use it. Type a factory you export with `PrinterFactory<PluginType>`, so its `ctx` (a `PrinterContext`) is inferred.
 
 ```typescript
 import { addTemplate, createPrinter, defineExtension, defineTemplate, type PluginType, type Resolver, setPrinter } from 'kubb/kit'
@@ -117,6 +117,7 @@ type PluginExample = PluginType<'plugin-example', object, object, Resolver, Retu
 const template = defineTemplate<PluginExample>({
   kind: 'Schema',
   render(node, ctx) {
+    if (!ctx.printer) return null
     ctx.info(`${node.name}: ${ctx.printer.with({ name: node.name }).print(node)}`)
     return null
   },
