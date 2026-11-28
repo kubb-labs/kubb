@@ -4,7 +4,7 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { addGenerator, addMacro, addTemplate, getResolver, setPrinter, setResolver, slot } from './composables.ts'
+import { addGenerator, addMacro, addTemplate, getResolver, provide, setPrinter, setResolver, slot } from './composables.ts'
 import { defineTemplate } from './defineTemplate.ts'
 import { defineExtension, definePlugin, type KitSetupContext } from './defineExtension.ts'
 import { file } from './file.ts'
@@ -332,6 +332,31 @@ describe('generatorVisitor', () => {
     const { diagnostics } = await build([examplePlugin([]), reader])
 
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-exampel') }))
+  })
+
+  it('gives a setup that reads a provided name before its provider the default resolver, without failing', async () => {
+    const seen: Array<string> = []
+    const early = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-early-reader' },
+      setup(options) {
+        seen.push(getResolver('shared-types' as never).pluginName)
+        return options
+      },
+    })()
+    const provider = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-provider' },
+      setup(options) {
+        provide('shared-types' as never, (() => new Resolver({ pluginName: 'plugin-provider' })) as never)
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([early, provider])
+
+    expect(seen).toStrictEqual(['shared-types'])
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
   })
 
   it('warns when setResolver replaces a default resolver another plugin already read', async () => {
