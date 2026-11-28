@@ -119,6 +119,30 @@ describe('createImport', () => {
   })
 })
 
+describe('a copy made without object spread', () => {
+  const clones = [
+    ['JSON', <T,>(node: T): T => JSON.parse(JSON.stringify(node)) as T],
+    ['structuredClone', <T,>(node: T): T => structuredClone(node)],
+  ] as const
+
+  it.each(clones)('keeps the stale name of a %s copy of an import unless the copy drops it', (_label, clone) => {
+    const copy = clone(createImport({ names: [{ name: 'Pet', space: 'value' }], path: './pet' }))
+    const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = copy
+
+    // The documented limitation: the copied `name` reads as an override and the new names are dropped.
+    expect(createImport({ ...copy, names: [{ name: 'Tag', space: 'value' }] }).names).toBeNull()
+    expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
+  })
+
+  it.each(clones)('keeps the stale name of a %s copy of an export unless the copy drops it', (_label, clone) => {
+    const copy = clone(createExport({ names: [{ name: 'Pet' }], path: './pet' }))
+    const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = copy
+
+    expect(createExport({ ...copy, names: [{ name: 'Tag' }] }).names).toBeNull()
+    expect(createExport({ ...rest, names: [{ name: 'Tag' }] }).names).toStrictEqual([{ name: 'Tag' }])
+  })
+})
+
 describe('createExport', () => {
   it('uses new names passed on a spread export instead of the stale deprecated fields', () => {
     const exp = createExport({ names: [{ name: 'Pet' }], path: './pet' })

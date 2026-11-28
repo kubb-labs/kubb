@@ -342,6 +342,11 @@ function withoutDerived<T extends object>(input: T): T {
  * `isTypeOnly` that differs from the one `names` gives overrides it, so `{ ...imp, isTypeOnly: true }` still works.
  * Fields a spread copies over unchanged are not overrides, so `{ ...imp, names }` uses the new `names`.
  *
+ * Copy a node with object spread only. `JSON.parse(JSON.stringify(imp))` and `structuredClone(imp)` drop the
+ * hidden record of the derived fields, so the copied `name` counts as an override and `{ ...copy, names }`
+ * returns the old `name` with `names: null`. Leave out `name` and `isTypeOnly` from such a copy before you
+ * pass new `names`. Kubb v6 removes the deprecated fields and this rule with them.
+ *
  * @example Named import
  * ```ts
  * createImport({ names: [{ name: 'useState' }], path: 'react' })
@@ -369,6 +374,9 @@ export function createImport(input: ImportInput): ImportNode {
  * Creates an `ExportNode`. A node built from `names` also gets the deprecated fields. A deprecated `name` or
  * `isTypeOnly` that differs from the one `names` gives overrides it. Fields a spread copies over unchanged are not
  * overrides, so `{ ...exp, names }` uses the new `names`.
+ *
+ * Copy a node with object spread only, as for {@link createImport}: a JSON or `structuredClone` copy turns the
+ * copied `name` into an override, so leave out `name` and `isTypeOnly` from it before you pass new `names`.
  *
  * @example Named export
  * ```ts
