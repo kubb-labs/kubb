@@ -179,7 +179,13 @@ describe('createSnapshotPackage', () => {
 
 describe('createSnapshot', () => {
   const options = { apiKey: 'kubb_key', id: 'gh:1:pr-2', name: 'acme/api#2', packageName: '@acme/api', version: '1.0.0', commit: 'abc' }
-  const published = { id: 'snap-1', url: '/packages/ci/acme-api.tgz', snapshotIdUrl: '/snapshots/snap-1.tgz', agent: { id: 'agent-1', name: 'ci', slug: 'ci' } }
+  const published = {
+    id: 'snap-1',
+    url: '/packages/ci/acme-api.tgz',
+    snapshotIdUrl: '/snapshots/snap-1.tgz',
+    expiresAt: '2026-12-28T00:00:00.000Z',
+    agent: { id: 'agent-1', name: 'ci', slug: 'ci' },
+  }
 
   it('sends one multipart request with the metadata, the agent-compatible hashes and the tarball', async () => {
     const snapshot = published
@@ -289,6 +295,8 @@ describe('createSnapshot', () => {
     ['a snapshot without a url', { snapshot: { ...published, url: undefined } }],
     ['a snapshot without an agent', { snapshot: { ...published, agent: undefined } }],
     ['changes without file lists', { snapshot: { ...published, changes: { base: null } } }],
+    ['a snapshot without expiresAt', { snapshot: { ...published, expiresAt: undefined } }],
+    ['an expiresAt that is not a string', { snapshot: { ...published, expiresAt: 1767052800000 } }],
     ['an agent without an id', { snapshot: { ...published, agent: { name: 'ci' } } }],
     ['a webUrl that is not a string', { snapshot: { ...published, webUrl: 42 } }],
     ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], changed: [], removed: [] } } }],
