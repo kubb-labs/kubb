@@ -100,9 +100,14 @@ type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType
 /**
  * Studio closed with {@link AgentCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
  */
-export class InvalidAgentTokenError extends Error {
+export class InvalidAgentTokenError extends Diagnostics.Error {
   constructor(studioUrl: string) {
-    super(`Kubb Studio rejected this agent's token. It expired or was revoked, or the agent was deleted in ${studioUrl}.`)
+    super({
+      code: Diagnostics.code.studioRefused,
+      severity: 'error',
+      message: `Kubb Studio rejected this agent's token. It expired or was revoked, or the agent was deleted in ${studioUrl}.`,
+      help: 'Pair again with `kubb studio login`.',
+    })
     this.name = 'InvalidAgentTokenError'
   }
 }
@@ -110,9 +115,14 @@ export class InvalidAgentTokenError extends Error {
 /**
  * Studio closed with {@link AgentCloseCode.INCOMPATIBLE}. Only an upgrade helps.
  */
-export class IncompatibleAgentError extends Error {
+export class IncompatibleAgentError extends Diagnostics.Error {
   constructor({ studioUrl, detail }: { studioUrl: string; detail?: string }) {
-    super(`Kubb Studio at ${studioUrl} requires a newer agent${detail ? `: ${detail}` : ''}. Upgrade kubb or the Kubb agent image.`)
+    super({
+      code: Diagnostics.code.studioIncompatible,
+      severity: 'error',
+      message: `Kubb Studio at ${studioUrl} requires a newer agent${detail ? `: ${detail}` : ''}.`,
+      help: 'Upgrade kubb or the Kubb agent image.',
+    })
     this.name = 'IncompatibleAgentError'
   }
 }

@@ -58,7 +58,8 @@ const CLIENT_IDS = { cli: 'kubb-cli', agent: 'kubb-agent' } as const
 /**
  * Thrown when a caller aborts `startPairing` or `pollForPairingToken` through their `signal`, such
  * as a `kubb studio` shutdown mid-pairing. Distinct from a denial or an expired code, so a host can
- * exit quietly instead of reporting a pairing failure.
+ * exit quietly instead of reporting a pairing failure. It extends `Error`, not `Diagnostics.Error`,
+ * on purpose: a cancel is not a problem to report, so it carries no diagnostic code.
  */
 export class PairingCanceledError extends Error {
   constructor() {

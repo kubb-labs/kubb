@@ -298,6 +298,12 @@ The agent refused a command from Kubb Studio: a permission is missing, another c
 
 **Fix:** Grant the permission with `kubb studio permissions`, or wait for the running command.
 
+### KUBB_STUDIO_INCOMPATIBLE {#kubb-studio-incompatible}
+
+Kubb Studio needs a newer agent than this Kubb version.
+
+**Fix:** Upgrade `kubb` in the project, or pull the latest Kubb agent image.
+
 ### KUBB_STUDIO_NOT_PAIRED {#kubb-studio-not-paired}
 
 This machine has no agent token for the Studio URL and cannot pair here, as in CI.

@@ -305,11 +305,17 @@ describe('the handshake', () => {
 })
 
 describe('close codes', () => {
+  it('reports a rejected token as KUBB_STUDIO_REFUSED with the way to pair again', () => {
+    expect(new InvalidAgentTokenError(studioUrl).diagnostic).toMatchObject({ code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio login`.' })
+  })
+
   it('rejects with IncompatibleAgentError when the agent is too old', async () => {
     const { socket, done } = await connectStudio()
     socket.close(AgentCloseCode.INCOMPATIBLE, 'needs 6.0.0')
 
     await expect(done).rejects.toThrow(new IncompatibleAgentError({ studioUrl, detail: 'needs 6.0.0' }))
+    // A coded diagnostic, so a host renders it like the pairing errors.
+    await expect(done).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_INCOMPATIBLE', help: 'Upgrade kubb or the Kubb agent image.' } })
   })
 
   it('stops quietly when another process took over', async () => {

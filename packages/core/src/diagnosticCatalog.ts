@@ -343,6 +343,12 @@ const diagnosticCatalog = {
     cause: 'Kubb Studio answered a pairing or token request without the fields the agent needs.',
     fix: 'Try again later. If it keeps failing, check the Kubb Studio status and update `@kubb/cli`.',
   },
+  studioIncompatible: {
+    code: 'KUBB_STUDIO_INCOMPATIBLE',
+    title: 'Agent too old for Kubb Studio',
+    cause: 'Kubb Studio closed the connection because it needs a newer agent protocol than this Kubb version speaks.',
+    fix: 'Upgrade `kubb` in the project, or pull the latest Kubb agent image, then connect again.',
+  },
   studioCommandRefused: {
     code: 'KUBB_STUDIO_COMMAND_REFUSED',
     title: 'Studio command refused',
