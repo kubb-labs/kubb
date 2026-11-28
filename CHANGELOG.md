@@ -1,5 +1,31 @@
 # Changelog
 
+## v5.28.5 — Nov 28, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Link each schema and operation of the input to where it was generated.
+  
+  - `@kubb/studio`: with `--allow-read-ast`, the agent sends a code index with each generation: the file, line and column of each generated declaration, the schemas each operation and schema references directly, and where each key sits in a local spec file. Kubb Studio works out which operations use each schema.
+  - `@kubb/core`: a parser can set `find(text)`, which finds the names a file declares and where they start. Kubb Studio uses it to place generated code, so any parser can take part.
+  - `@kubb/parser-ts`: `parserTs` and `parserTsx` set `find`.
+  - `@kubb/adapter-oas`: `locate` finds a pointer that steps through an `allOf` the adapter added, such as the one it makes from `oneOf` next to `properties`, at the key the spec has. ([#4826](https://github.com/kubb-labs/kubb/pull/4826), [`5db84e2`](https://github.com/kubb-labs/kubb/commit/5db84e21853d2a8434d0b586a26449f7b2cd646d))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Remove `readDiff` from the agent. Kubb Studio now reads both versions of a file with `readFiles` and builds the diff itself, so the agent no longer needs the `diff` package. ([#4827](https://github.com/kubb-labs/kubb/pull/4827), [`d11d51a`](https://github.com/kubb-labs/kubb/commit/d11d51a53bb08cad65ce82617596ef76c4c43cfc))
+- Report an expired or denied `kubb studio` pairing as `KUBB_STUDIO_REFUSED` with a fix, not as an unknown Kubb bug. ([#4824](https://github.com/kubb-labs/kubb/pull/4824), [`82ff2c0`](https://github.com/kubb-labs/kubb/commit/82ff2c0cc9d97a4219476c55b2f6cf91e59314a7))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.28.4 — Nov 28, 2026
 
 ### @kubb/studio
