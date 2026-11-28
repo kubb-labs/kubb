@@ -32,18 +32,7 @@ export async function checkConfigPath(configPath: string): Promise<{ file: strin
   return { file }
 }
 
-/**
- * Checks a spec path or URL the AI client supplies, the same way for every tool that reads one. A local
- * path resolves from `root` and must stay inside the working directory `base` after symlinks resolve. An
- * http(s) URL is allowed, with any number of slashes after the scheme, as the adapter reads it. A git input
- * is refused. Returns the reason when the input is refused.
- *
- * @example
- * ```ts
- * const refusal = await checkInputPath({ input: './openapi.yaml', root: process.cwd(), base: process.cwd() })
- * if (refusal) return tool.error(refusal)
- * ```
- */
+/** The reason to refuse a spec the AI client supplies: a git input, or a local path outside `base`. */
 export async function checkInputPath({ input, root, base }: { input: string; root: string; base: string }): Promise<string | undefined> {
   // The adapter reads `http:/host` as a URL too, so a single slash must not pass as a local path.
   if (/^https?:\/+/i.test(input)) return undefined
