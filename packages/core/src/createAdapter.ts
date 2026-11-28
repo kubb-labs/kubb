@@ -15,64 +15,20 @@ import type { DiagnosticLocation } from './diagnostics.ts'
 export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
 
 /**
- * Options Kubb passes to an adapter's `parse`.
+ * `fetch` reads the URL input and every `$ref` URL. Unset, the adapter uses the global `fetch`, and with `fileRefs` a public-only one for `$ref` URLs.
  */
-export type AdapterParseOptions = {
-  /**
-   * Stops the parse and every request it makes.
-   */
-  signal?: AbortSignal
-  /**
-   * The only folders a `$ref` may read local files from. Unset, a `$ref` reads any file.
-   */
-  fileRefs?: Array<string>
-  /**
-   * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as one from
-   * `createPublicFetch` for a host that does not trust the spec. Unset, the adapter uses the global
-   * `fetch`, and with `fileRefs` a public-only fetch for `$ref` URLs.
-   */
-  fetch?: typeof fetch
-}
+export type AdapterParseOptions = { signal?: AbortSignal; fileRefs?: Array<string>; fetch?: typeof fetch }
 
-/**
- * Options for an adapter's `validate`.
- */
-export type AdapterValidateOptions = {
-  /**
-   * Throw on the first invalid document instead of reporting a warning.
-   */
-  throwOnError?: boolean
-  /**
-   * The only folders a `$ref` may read local files from, as in `parse`.
-   */
-  fileRefs?: Array<string>
-  /**
-   * The `fetch` the adapter reads URLs with, as in `parse`.
-   */
-  fetch?: typeof fetch
-}
+export type AdapterValidateOptions = { throwOnError?: boolean; fileRefs?: Array<string>; fetch?: typeof fetch }
 
 export type SourceRange = { start: number; end: number }
 
 /**
- * What one `parseWithMeta` call returns: the AST, with the document and the files that same call read.
- * Each call gets its own, so two parses on one adapter instance never see each other's values.
- *
- * @example
- * ```ts
- * const { input, sources } = await adapter.parseWithMeta!({ type: 'path', path: './openapi.yaml' })
- * ```
+ * What one `parseWithMeta` call returns: the AST, the document, and the files and URLs that same call read.
  */
 export type AdapterParseResult<TDocument = unknown> = {
   input: InputNode
-  /**
-   * The parsed source document.
-   */
   document: TDocument | null
-  /**
-   * The files and URLs this parse read, such as the ones external `$ref`s point at, including any that could not be read.
-   * Inline data is not listed. `undefined` when the adapter does not track them.
-   */
   sources?: Array<string>
 }
 
@@ -131,22 +87,18 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
   options: TOptions['options']
   /**
    * Parsed source document of the last `parse()` call. `null` before parsing.
-   *
-   * @deprecated Read `document` from the result of `parseWithMeta`. Two parses on one adapter overwrite this. Removed in Kubb v6.
+   * @deprecated Read `document` from the result of `parseWithMeta`. Removed in Kubb v6.
    */
   document: TOptions['document'] | null
   /**
    * The files and URLs the last `parse()` read, such as the ones external `$ref`s point at, including
    * any that could not be read. Inline data is not listed. A tool that watches files can use the list.
    * `kubb generate --watch` does not read it.
-   *
-   * @deprecated Read `sources` from the result of `parseWithMeta`. Two parses on one adapter overwrite this. Removed in Kubb v6.
+   * @deprecated Read `sources` from the result of `parseWithMeta`. Removed in Kubb v6.
    */
   sources?: Array<string>
   /**
-   * Parses like `parse`, and also returns the document and the files this call read. Kubb calls it instead of `parse`
-   * when an adapter has it, so the lockfile records the files of the right parse. Without it, Kubb falls back to
-   * `document` and `sources` right after `parse`.
+   * Parses like `parse`, and also returns the document and sources of this call. Kubb prefers it over `parse`.
    */
   parseWithMeta?: (source: AdapterSource, options?: AdapterParseOptions) => Promise<AdapterParseResult<TOptions['document']>>
   /**
@@ -158,13 +110,11 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    * last segment need no stamp.
    *
    * With `fileRefs`, a `$ref` may only read local files inside those folders, for a host that does
-   * not trust the spec. An empty list allows none. Unset, a `$ref` reads any file. With `fetch`,
-   * every URL is read through it instead of the global `fetch`.
+   * not trust the spec. An empty list allows none. Unset, a `$ref` reads any file.
    */
   parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<InputNode>
   /**
-   * Validate the document at the given path or URL. `fileRefs` limits the local files a `$ref` may read, and `fetch`
-   * reads the URLs, as in `parse`.
+   * Validate the document at the given path or URL. `fileRefs` and `fetch` work as in `parse`.
    */
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**

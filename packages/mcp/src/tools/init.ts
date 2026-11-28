@@ -5,11 +5,15 @@ import { generateConfigFile, KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
-import { checkOutputPath } from '../utils.ts'
+import { checkInputPath, checkOutputPath } from '../utils.ts'
 
 const initSchema = v.object({
   inputPath: v.optional(
-    v.pipe(v.string(), v.minLength(1), v.description('Path or URL of the OpenAPI spec, written to the config as `input` (default: ./openapi.yaml)')),
+    v.pipe(
+      v.string(),
+      v.minLength(1),
+      v.description('Path inside the working directory, or http(s) URL, of the OpenAPI spec, written to the config as `input` (default: ./openapi.yaml)'),
+    ),
   ),
   outputPath: v.optional(
     v.pipe(
@@ -32,7 +36,8 @@ export const initTool = defineTool(
   async ({ inputPath = './openapi.yaml', outputPath = './src/gen' }) => {
     const base = path.resolve(process.cwd())
     // The config sets `output.clean`, so a later generation empties this folder.
-    const refusal = await checkOutputPath({ outputPath, root: base, base })
+    // A later `kubb_generate` without `inputPath` reads this input without the limits a client-supplied one gets.
+    const refusal = (await checkOutputPath({ outputPath, root: base, base })) ?? (await checkInputPath({ input: inputPath, root: base, base }))
     if (refusal) return tool.error(refusal)
     const dest = path.join(base, KUBB_CONFIG_FILENAME)
     try {

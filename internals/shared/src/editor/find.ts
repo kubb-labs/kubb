@@ -38,9 +38,7 @@ export type ValueNode = Expression | SpreadElement | null | undefined
 export type Import = { from: string; exported: string }
 export type FactoryCall = { importName: string; exportName: string; packageName: string; call: CallExpression }
 /**
- * One `disable-plugin` block: the marker on `line`, the commented-out call on the lines after it up to `end`,
- * and that call's `code` with the comment markers removed. `invalid` says why the block cannot be restored
- * or removed safely, such as a line count that runs past the config entry.
+ * One `disable-plugin` block. `invalid` says why an edit must not restore or delete it.
  */
 export type DisabledBlock = { packageName: string; line: number; end: number; code: Array<string>; invalid?: string }
 
@@ -264,7 +262,6 @@ function startsLine(source: string, offset: number): boolean {
   return source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset).trim() === ''
 }
 
-/** Why a disabled block is not the commented-out call of `packageName` its marker says it is, or `undefined` when it is. */
 function checkDisabled({
   lines,
   line,
@@ -283,9 +280,7 @@ function checkDisabled({
 
 /**
  * The `disable-plugin` blocks in this config, read from marker comments since the call is no longer a node.
- * A block ends at the config entry's last line at most. A block whose lines are not all comments, or do not
- * parse as a call of the marker's package, is marked `invalid`, so an edit refuses it instead of uncommenting
- * or deleting the wrong lines.
+ * A block that is not all comments inside the entry, or not a call of the marker's package, is `invalid`.
  */
 export function findDisabled(
   source: string,

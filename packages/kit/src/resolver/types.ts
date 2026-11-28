@@ -156,8 +156,6 @@ export type ResolverPatch<T extends Resolver = Resolver> = {
 export type ResolverInput<T extends Resolver = Resolver> = ResolverPatch<T> | T | ReadonlyArray<ResolverPatch<T> | T>
 
 /**
- * Brand for a resolver's build options, owned by `@kubb/kit`. `Symbol.for` gives one key across copies of
- * `@kubb/kit`, so `Resolver.merge` needs no `instanceof`. The key still says `@kubb/core` because `Resolver`
- * lived there first, and resolvers from older copies carry that key.
+ * Brand for a resolver's build options, owned by `@kubb/kit`. The key keeps its `@kubb/core` name for older copies.
  */
 export const resolverOptions: unique symbol = Symbol.for('@kubb/core/resolver/options')

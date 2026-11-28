@@ -140,7 +140,7 @@ function printSummary(result: SnapshotResult): void {
  * agent the run's identity names.
  */
 export async function snapshot(options: SnapshotOptions): Promise<void> {
-  const token = options.token ?? process.env.KUBB_TOKEN
+  const token = options.token || process.env.KUBB_TOKEN
   if (!token) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,

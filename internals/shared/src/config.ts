@@ -41,9 +41,7 @@ export function getConfigFolder(file: string): string {
  * `root` resolves from the folder the config belongs to: the file's folder, or the folder above
  * `.config/` and `configs/`. A missing `root` becomes that folder, so the CLI, the bundler, and
  * an editor read the same paths wherever they run.
- *
- * @throws {Diagnostics.Error} When the export, or what its function returns, is not a plain object
- * or a non-empty array of plain objects. The message names `file`.
+ * @throws {Diagnostics.Error} When the export is not a config object or a non-empty array of them.
  */
 export async function loadConfigFile<T extends { root?: string }>({ file, cli }: { file: string; cli: unknown }): Promise<[T, ...Array<T>]> {
   const loaded = await loadModule<unknown>(file, { default: true })
@@ -64,7 +62,6 @@ export async function loadConfigFile<T extends { root?: string }>({ file, cli }:
   return [withRoot(first), ...rest.map(withRoot)]
 }
 
-// Only checks the shape a config needs to be spread; the fields are checked where they are used.
 function isConfigList<T>(configs: Array<unknown>): configs is [T, ...Array<T>] {
   return configs.length > 0 && configs.every(isPlainObject)
 }

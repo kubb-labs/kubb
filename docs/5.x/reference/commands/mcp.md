@@ -144,7 +144,7 @@ Writes a `kubb.config.ts` with an empty `plugins` array to the working directory
 ::field-group
 
 :::field{name="inputPath" type="string"}
-Spec path written to the config. Default: `./openapi.yaml`.
+Spec path inside the [working directory](#working-directory), or `http:` or `https:` URL, written to the config. Default: `./openapi.yaml`.
 :::
 
 :::field{name="outputPath" type="string"}
@@ -226,7 +226,7 @@ Runs [`kubb list`](/docs/5.x/reference/commands/list) and returns the installed 
 The server runs in the folder the client starts it in:
 
 - `kubb_generate` looks for the config there, then in each parent folder.
-- `kubb_generate` and `kubb_validate` reject a git `inputPath`, and a local `inputPath` outside that folder. An `http:` or `https:` `inputPath` is fetched from public hosts only, so `localhost`, a private network address, or a cloud metadata address fails.
+- `kubb_generate`, `kubb_validate`, and `kubb_init` reject a git `inputPath`, and a local `inputPath` outside that folder. An `http:` or `https:` `inputPath` is fetched from public hosts only, so `localhost`, a private network address, or a cloud metadata address fails.
 - With an `inputPath`, a `$ref` in the spec may read local files only inside that folder, and fetch URLs only on public hosts.
 - `kubb_generate` rejects a `configPath` or `outputPath` outside that folder. The checks follow symlinks, and resolve `outputPath` and `inputPath` from the config's `root`.
 - `kubb_generate` also rejects a config whose own `output.path` is outside that folder, since `output.clean` empties it.

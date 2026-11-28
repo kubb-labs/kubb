@@ -22,7 +22,7 @@ function createBlockList(): net.BlockList {
     // NAT64, the well-known and the local-use prefix: both reach the IPv4 address in the last 32 bits.
     ['64:ff9b::', 96],
     ['64:ff9b:1::', 48],
-    // Discard-only.
+    // The discard prefix.
     ['100::', 64],
     // Teredo and 6to4 embed an IPv4 address that may be private, so they are refused rather than decoded.
     ['2001::', 32],
