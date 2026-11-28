@@ -15,7 +15,7 @@ export type FrontmatterProps = {
 /**
  * Emits a YAML frontmatter envelope at the top of a generated markdown file.
  *
- * Renders a `<File.Source>` block containing `---\n<yaml>\n---`. Place it as
+ * Renders a raw source block (like `<Raw>`) containing `---\n<yaml>\n---`. Place it as
  * the first child of `<File>` so it appears at the top of the output. Pair with
  * `parserMd` to write `.md` files whose frontmatter downstream tooling can read.
  *
@@ -23,9 +23,7 @@ export type FrontmatterProps = {
  * ```tsx
  * <File baseName="pets.md" path="src/pets.md">
  *   <Frontmatter data={{ title: 'Pets', layout: 'doc' }} />
- *   <File.Source>
- *     {'# Pets\n\nList of pets.'}
- *   </File.Source>
+ *   <Raw>{'# Pets\n\nList of pets.'}</Raw>
  * </File>
  * ```
  */

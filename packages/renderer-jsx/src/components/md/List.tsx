@@ -18,7 +18,7 @@ export type ListProps = {
 /**
  * Renders a markdown list.
  *
- * Emits a `<File.Source>` block containing one entry per line, prefixed with
+ * Emits a raw source block (like `<Raw>`) containing one entry per line, prefixed with
  * `1.` / `2.` … when `ordered`, or `-` otherwise.
  *
  * @example
