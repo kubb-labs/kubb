@@ -231,13 +231,14 @@ function parseRequestBody({ operation, operationName, pointer, ctx }: RequestBod
   const { document, refs, contentType, parseSchema } = ctx
   // A configured contentType restricts the body to that one media type; otherwise every declared one is kept.
   const body = getRequestBody({ operation, refs })
-  const bodyRequired = body?.required === true
+  if (!body) return undefined
+  const bodyRequired = body.required === true
   const requestBodyName = operationName ? `${operationName}Request` : undefined
-  const requestContentTypes = contentType ? [contentType] : Object.keys(body?.content ?? {})
+  const requestContentTypes = contentType ? [contentType] : Object.keys(body.content ?? {})
 
   const content = requestContentTypes.flatMap((ct) => {
     const entry = parseContentEntry({
-      content: body?.content,
+      content: body.content,
       contentType: ct,
       contentPointer: `${pointer}/requestBody/content`,
       omit: 'readOnly',
@@ -247,11 +248,11 @@ function parseRequestBody({ operation, operationName, pointer, ctx }: RequestBod
     })
     return entry ? [ast.factory.createContent({ contentType: ct, ...entry })] : []
   })
-  if (content.length === 0 && !body?.description) return undefined
+  if (content.length === 0 && !body.description) return undefined
 
   return {
     pointer: `${pointer}/requestBody`,
-    description: body?.description,
+    description: body.description,
     required: bodyRequired || undefined,
     content: content.length > 0 ? content : undefined,
     extensions: pickExtensions(body),
@@ -283,6 +284,7 @@ function parseResponseHeaders({
 function parseResponse({ operation, key, operationName, pointer, ctx }: ResponseContext): ast.ResponseNode {
   const { document, refs, contentType, options, parseSchema } = ctx
   const response = getResponseByStatusCode({ operation, refs, statusCode: key })
+  const { content, summary, description, links: rawLinks }: Partial<ResponseObject> = response ?? {}
   // A range such as `2XX` is written `2xx`. Pointers keep the key as the document spells it.
   const statusCode = key.toLowerCase() as ast.StatusCode
   // `Status<code>` keeps nested enum names clear of a component schema named `<operation><statusCode>`.
@@ -291,7 +293,7 @@ function parseResponse({ operation, key, operationName, pointer, ctx }: Response
 
   const parseEntrySchema = (ct?: string) =>
     parseContentEntry({
-      content: response?.content,
+      content,
       contentType: ct,
       contentPointer: `${responsePointer}/content`,
       omit: 'writeOnly',
@@ -301,7 +303,7 @@ function parseResponse({ operation, key, operationName, pointer, ctx }: Response
         schema && Object.keys(schema).length > 0 ? parseSchema({ schema, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType }),
     })
 
-  const declaredContentTypes = Object.keys(response?.content ?? {})
+  const declaredContentTypes = Object.keys(content ?? {})
   // The adapter `contentType` only narrows a response that has a body.
   const responseContentTypes = contentType && declaredContentTypes.length ? [contentType] : declaredContentTypes
   const responseContent = responseContentTypes.map((ct) => ast.factory.createContent({ contentType: ct, ...parseEntrySchema(ct) }))
@@ -313,13 +315,13 @@ function parseResponse({ operation, key, operationName, pointer, ctx }: Response
   }
 
   const headers = parseResponseHeaders({ response, responsePointer, responseName, ctx })
-  const links = getLinks(response?.links, refs)
+  const links = getLinks(rawLinks, refs)
 
   return ast.factory.createResponse({
     pointer: responsePointer,
     statusCode,
-    summary: response?.summary,
-    description: response?.description,
+    summary,
+    description,
     content: responseContent,
     ...(headers.length && { headers }),
     ...(links && { links }),
