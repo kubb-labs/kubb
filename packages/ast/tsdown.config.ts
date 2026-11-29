@@ -17,6 +17,5 @@ export default defineConfig(
       ref: 'src/ref/index.ts',
       schema: 'src/schema/index.ts',
     },
-    deps: {},
   }),
 )

@@ -1,10 +1,9 @@
 import { hash } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { access, readFile, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { readIfExists, toPosixPath } from '@internals/utils'
 import { version as kubbVersion } from '../package.json'
-import { readInstalledPackages } from './installedPackages.ts'
+import { readInstalledPackageDirs } from './installedPackages.ts'
 import type { Config } from './types.ts'
 
 /**
@@ -49,21 +48,137 @@ export function serializeConfig(config: Config): string | null {
   }
 }
 
+// A directory with one of these is the root of the workspace or repository, so the walk up stops there.
+const workspaceMarkers = ['pnpm-workspace.yaml', '.git']
+
+// What an install rewrites, per package root. While none of them and no `package.json` changes, the installed versions
+// are the same, so they are read from the cache.
+const installState = [
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+  'node_modules/.modules.yaml',
+  'node_modules/.package-lock.json',
+  'node_modules/.yarn-state.yml',
+  'node_modules/.yarn-integrity',
+]
+
+type InstalledVersions = { versions: Array<string>; manifests: Array<string>; manifestState: string }
+
+// The text of each installed `package.json`, so a linked workspace package that changes its version ends the entry.
+async function readManifestTexts(manifests: Array<string>): Promise<Array<string | null>> {
+  return Promise.all(manifests.map((file) => readFile(file, 'utf8').catch(() => null)))
+}
+
+function versionIn(text: string | null | undefined): string | undefined {
+  try {
+    const { version } = JSON.parse(text ?? '') as { version?: unknown }
+    return typeof version === 'string' ? version : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// The installed versions per walk for the life of the process, keyed by the directories it found, with the state they
+// were read in. One entry per walk, so a long watch session does not grow it.
+class VersionCache {
+  readonly #entries = new Map<string, { state: string; installed: Promise<InstalledVersions> }>()
+
+  async get({ key, state, read }: { key: string; state: string; read: () => Promise<InstalledVersions> }): Promise<Array<string>> {
+    const cached = this.#entries.get(key)
+    if (cached?.state === state) {
+      const installed = await cached.installed
+      if (JSON.stringify(await readManifestTexts(installed.manifests)) === installed.manifestState) return installed.versions
+    }
+
+    const entry = { state, installed: read() }
+    this.#entries.set(key, entry)
+    entry.installed.catch(() => {
+      if (this.#entries.get(key) === entry) this.#entries.delete(key)
+    })
+    return (await entry.installed).versions
+  }
+}
+
+function createVersionCache(): VersionCache {
+  return new VersionCache()
+}
+
+const versionCache = createVersionCache()
+
+function hasWorkspaces(packageJSON: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(packageJSON)
+    return typeof parsed === 'object' && parsed !== null && 'workspaces' in parsed
+  } catch {
+    return false
+  }
+}
+
+function isPresent(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false,
+  )
+}
+
+async function isWorkspaceRoot({ dir, packageJSON }: { dir: string; packageJSON: string | null }): Promise<boolean> {
+  if (packageJSON !== null && hasWorkspaces(packageJSON)) return true
+  // `access`, since `exists` is `false` for a directory such as `.git` under Bun.
+  return (await Promise.all(workspaceMarkers.map((marker) => isPresent(join(dir, marker))))).includes(true)
+}
+
+// Without a workspace or repository root, the walk goes up to the filesystem root.
+async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
+  const roots: Array<{ dir: string; packageJSON: string }> = []
+  for (let dir = resolve(root); ; dir = dirname(dir)) {
+    const packageJSON = await readFile(join(dir, 'package.json'), 'utf8').catch(() => null)
+    if (packageJSON !== null) roots.push({ dir, packageJSON })
+    if ((await isWorkspaceRoot({ dir, packageJSON })) || dir === dirname(dir)) break
+  }
+  return roots
+}
+
+// The `mtime` and size of each install state file of `dir`, so a cache entry ends when an install changes one.
+async function readInstallState(dir: string): Promise<Array<string | null>> {
+  return Promise.all(
+    installState.map((file) =>
+      stat(join(dir, file)).then(
+        ({ mtimeMs, size }) => `${mtimeMs}:${size}`,
+        () => null,
+      ),
+    ),
+  )
+}
+
 /**
  * The installed version of every package the project depends on, read from each `package.json` from
- * `root` up, so a workspace root counts too. `null` when there is none to read.
+ * `root` up to the workspace root, so a workspace root counts too, and a stray `package.json` above it does not.
+ * `null` when there is none to read. Cached per process until a `package.json`, an installed one, or an install changes.
  */
 async function readPackageVersions(root: string): Promise<Array<string> | null> {
-  const roots: Array<string> = []
-  for (let dir = resolve(root); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, 'package.json'))) roots.push(dir)
-    if (dir === dirname(dir)) break
-  }
+  const roots = await findPackageRoots(root)
   if (!roots.length) return null
 
-  const packages = await Promise.all(roots.map((dir) => readInstalledPackages({ root: dir })))
-
-  return [...new Set(packages.flat().map(({ package: name, version }) => `${name}@${version}`))].sort()
+  const key = JSON.stringify(roots.map(({ dir }) => dir))
+  const state = JSON.stringify(await Promise.all(roots.map(async ({ packageJSON, dir }) => [packageJSON, ...(await readInstallState(dir))])))
+  return versionCache.get({
+    key,
+    state,
+    read: async () => {
+      const installed = (await Promise.all(roots.map(({ dir }) => readInstalledPackageDirs({ root: dir })))).flat()
+      const manifests = [...new Set(installed.flatMap(({ dir }) => (dir ? [join(dir, 'package.json')] : [])))].sort()
+      const texts = await readManifestTexts(manifests)
+      // Versions come from the same read as the cached state, so a manifest edited in between cannot pin an old version.
+      const textOf = new Map(manifests.map((file, index) => [file, texts[index]]))
+      const versions = [
+        ...new Set(installed.map(({ package: name, dir }) => `${name}@${dir ? versionIn(textOf.get(join(dir, 'package.json'))) : undefined}`)),
+      ].sort()
+      return { versions, manifests, manifestState: JSON.stringify(texts) }
+    },
+  })
 }
 
 // `null` when the file cannot be read, or changed after `since`.

@@ -1,9 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as installedPackages from './installedPackages.ts'
 import { serializeConfig, hashInputs } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
+
+// `exists` as under Bun, where it is `false` for a directory.
+vi.mock('@internals/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@internals/utils')>()),
+  exists: async (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+}))
 
 const makeConfig = (config: Partial<Config> & Record<string, unknown> = {}) =>
   ({ root: '/project', output: { path: './gen' }, plugins: [], ...config }) as Config
@@ -114,6 +121,89 @@ describe('hashInputs', () => {
 
     expect(before).not.toBeNull()
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
+  it.each([
+    ['a .git directory', (dir: string) => mkdirSync(join(dir, '.git'))],
+    ['a pnpm-workspace.yaml', (dir: string) => writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'packages: []')],
+    ['a package.json that sets workspaces', (dir: string) => writeFileSync(join(dir, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))],
+  ])('leaves out a package.json above the workspace root marked by %s', async (_name, mark) => {
+    const outside = project()
+    const root = join(outside, 'repo')
+    mkdirSync(root)
+    writeFileSync(join(root, 'package.json'), '{}')
+    mark(root)
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    writeFileSync(join(outside, 'package.json'), JSON.stringify({ dependencies: { vitest: '*' } }))
+
+    expect(before).not.toBeNull()
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(before?.hash)
+  })
+
+  it('changes when an install changes the version of a dependency', async () => {
+    const root = project()
+    const installed = join(root, 'node_modules', 'left-pad')
+    mkdirSync(installed, { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { 'left-pad': '^1.0.0' } }))
+    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.0.0' }))
+    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.0.0"}')
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.1.0' }))
+    // A different length, so the change shows even where file times are coarse.
+    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.10.0"}')
+
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
+  it('changes when a linked workspace package changes its version without an install', async () => {
+    const root = project()
+    const linked = join(root, 'lib')
+    mkdirSync(linked)
+    mkdirSync(join(root, 'node_modules', '@acme'), { recursive: true })
+    symlinkSync(linked, join(root, 'node_modules', '@acme', 'lib'), 'dir')
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@acme/lib': 'workspace:*' } }))
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.0.0' }))
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0' }))
+
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
+  it('caches the version of a linked package as read with its manifest, even when the manifest changes during the read', async () => {
+    const linkedProject = (version: string) => {
+      const root = project()
+      const linked = join(root, 'lib')
+      mkdirSync(linked)
+      mkdirSync(join(root, 'node_modules', '@acme'), { recursive: true })
+      symlinkSync(linked, join(root, 'node_modules', '@acme', 'lib'), 'dir')
+      writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@acme/lib': 'workspace:*' } }))
+      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version }))
+      return { root, linked }
+    }
+    const expected = await hashInputs({ root: linkedProject('1.1.0').root, configText: '{}', sources: [] })
+    const { root, linked } = linkedProject('1.0.0')
+    const readInstalledPackageDirs = installedPackages.readInstalledPackageDirs
+    using spy = vi.spyOn(installedPackages, 'readInstalledPackageDirs').mockImplementationOnce(async (options) => {
+      const installed = await readInstalledPackageDirs(options)
+      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0' }))
+      return installed
+    })
+
+    await hashInputs({ root, configText: '{}', sources: [] })
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(expected?.hash)
+  })
+
+  it('reads the installed packages once while no package.json and no install changes', async () => {
+    const root = project()
+    using readInstalledPackages = vi.spyOn(installedPackages, 'readInstalledPackageDirs')
+
+    const first = await hashInputs({ root, configText: '{}', sources: [] })
+    const second = await hashInputs({ root, configText: '{}', sources: [] })
+
+    expect(second).toStrictEqual(first)
+    expect(readInstalledPackages).toHaveBeenCalledTimes(1)
   })
 
   it.each([

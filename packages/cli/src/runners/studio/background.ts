@@ -1,4 +1,5 @@
 import { hash, randomBytes } from 'node:crypto'
+import { createWriteStream, openSync, renameSync, statSync, type WriteStream } from 'node:fs'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { connect as connectSocket, createServer } from 'node:net'
@@ -23,6 +24,89 @@ export type WorkerRecord = {
 const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'authentication required', 'stopped']
 export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
 const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
+
+// The worker log, written through one stream so logging never blocks the worker. A full log moves to `<path>.1`.
+class WorkerLog {
+  readonly #path: string
+  readonly #maxBytes: number
+  #size: number
+  #stream: WriteStream | undefined
+  // Writes not on disk yet, across a rotation too, so `flush` waits for all of them.
+  #pending = 0
+  readonly #waiting: Array<() => void> = []
+
+  constructor({ path: logPath, maxBytes = 1024 * 1024 }: { path: string; maxBytes?: number }) {
+    this.#path = logPath
+    this.#maxBytes = maxBytes
+    this.#size = WorkerLog.#sizeOf(logPath)
+    this.#stream = this.#open()
+  }
+
+  // A log that cannot be read, such as one behind a denied folder, must not stop the worker from starting.
+  static #sizeOf(logPath: string): number {
+    try {
+      return statSync(logPath, { throwIfNoEntry: false })?.size ?? 0
+    } catch {
+      return 0
+    }
+  }
+
+  // Opened here, not by the stream, so the stream holds this file even after a rotation renames it.
+  #open(flags: 'a' | 'w' = 'a'): WriteStream | undefined {
+    try {
+      const stream = createWriteStream(this.#path, { fd: openSync(this.#path, flags, 0o600) })
+      // A failed stream, such as one on a full disk, is dropped so the next line opens the log again.
+      return stream.on('error', () => {
+        if (this.#stream === stream) this.#stream = undefined
+      })
+    } catch {
+      return undefined
+    }
+  }
+
+  #rotate(): boolean {
+    try {
+      // The old stream keeps its file handle, so lines still in flight land in `<path>.1`.
+      renameSync(this.#path, `${this.#path}.1`)
+      return true
+    } catch {
+      // Logging must not stop generation, so a log that cannot move is emptied instead.
+      return false
+    }
+  }
+
+  readonly #settle = (): void => {
+    this.#pending--
+    if (this.#pending === 0) for (const resolve of this.#waiting.splice(0)) resolve()
+  }
+
+  write(line: string): void {
+    // A log that could not open, such as a missing `KUBB_HOME`, is tried again on the next line.
+    this.#stream ??= this.#open()
+    const bytes = Buffer.from(line).subarray(-this.#maxBytes)
+    if (this.#size > 0 && this.#size + bytes.length > this.#maxBytes) {
+      const rotated = this.#rotate()
+      this.#stream?.end()
+      this.#stream = this.#open(rotated ? 'a' : 'w')
+      this.#size = 0
+    }
+    if (!this.#stream) return
+    this.#size += bytes.length
+    this.#pending++
+    this.#stream.write(bytes, this.#settle)
+  }
+
+  flush(): Promise<void> {
+    return new Promise((resolve) => (this.#pending === 0 ? resolve() : this.#waiting.push(resolve)))
+  }
+}
+
+/**
+ * Creates the background worker log at `path`. Call `flush()` before `process.exit` so the last lines are on disk.
+ */
+export function createWorkerLog(options: { path: string; maxBytes?: number }) {
+  return new WorkerLog(options)
+}
 
 async function readWorker(): Promise<WorkerRecord | null> {
   try {

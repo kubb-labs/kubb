@@ -24,18 +24,18 @@
 
 ### Authoring toolkit for Kubb plugins
 
-`@kubb/kit` gathers the helpers you call when you author a plugin, template, adapter, resolver, parser, or renderer: `defineExtension`, `defineTemplate`, `createResolver`, `createRenderer`, the `ast` namespace and `factory` node builders, and the option and hook types that go with them. It sits next to the `kubb` package, which is where end users configure and run builds. `kubb/kit` re-exports this package, so most consumers reach it through `kubb/kit` rather than installing `@kubb/kit` directly.
+`@kubb/kit` gathers the helpers you call when you author a plugin, template, adapter, resolver, parser, or renderer: `defineExtension`, `defineTemplate`, `createResolver`, `createRenderer`, the `ast` namespace with its `ast.factory` node builders, and the option and hook types that go with them. It sits next to the `kubb` package, which is where end users configure and run builds. `kubb/kit` re-exports this package, so most consumers reach it through `kubb/kit` rather than installing `@kubb/kit` directly.
 
 ## Installation
 
 Install `kubb` and import from the `kubb/kit` subpath, rather than depending on `@kubb/kit` directly.
 
 ```bash
-bun add kubb
+bun add -D kubb
 # or
-pnpm add kubb
+pnpm add -D kubb
 # or
-npm install kubb
+npm install -D kubb
 ```
 
 ## Usage
@@ -72,7 +72,7 @@ export const pluginExample = defineExtension({
 
 `defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `definePlugin`, `defineParser`, and `createAdapter` still work but are deprecated in favor of it. `defineTemplate` and `createResolver` wrap a template or a resolver. `createRenderer` and `createStorage` are the matching factories for a custom output renderer or storage backend.
 
-`ast` and `factory` are the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
+`ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
 
 `macroDedupeUnion`, `macroDiscriminatorEnum`, and `macroEnumName` are the built-in macro presets. `macroDedupeUnion` is a macro. `macroDiscriminatorEnum({ … })` and `macroEnumName({ … })` take options and return one. Pass a macro to `ast.macro.apply` or to a plugin's `addMacro`. Build a custom macro with `ast.defineMacro` instead.
 

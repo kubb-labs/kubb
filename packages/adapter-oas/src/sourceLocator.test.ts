@@ -124,6 +124,47 @@ describe('OpenAPI source locations', () => {
     expect(locateIn([...loaded].join(''), { kind: 'schema', pointer })).toStrictEqual(first)
     expect(parseEvents).not.toHaveBeenCalled()
   })
+
+  it('keeps the indexes of several sources the adapter loaded', () => {
+    const parseEvents = vi.mocked(yaml.parseEvents)
+    const pointer = '#/components/schemas/Pet/properties/owner'
+    const pets = `${source}\npets: 1\n`
+    const shop = `${source}\nshop: 1\n`
+    rememberEvents({ source: pets, events: parseEvents(pets, {}) })
+    rememberEvents({ source: shop, events: parseEvents(shop, {}) })
+    parseEvents.mockClear()
+
+    expect(locateIn(pets, { kind: 'schema', pointer })).toBeDefined()
+    expect(parseEvents).not.toHaveBeenCalled()
+  })
+
+  it('drops the indexes once they go unused, and parses a source again on the next call', async () => {
+    vi.useFakeTimers()
+    try {
+      // A fresh copy of the module, so no timer from an earlier test runs on the real clock.
+      vi.resetModules()
+      const { INDEX_IDLE_MS: idleMs, locate, rememberEvents: remember } = await import('./sourceLocator.ts')
+      const parseEvents = vi.mocked((await import('js-yaml')).parseEvents)
+      const pointer = '#/components/schemas/Pet/properties/owner'
+      const loaded = `${source}\nz: 3\n`
+      remember({ source: loaded, events: parseEvents(loaded, {}) })
+      parseEvents.mockClear()
+
+      vi.advanceTimersByTime(idleMs - 1)
+      const first = locate(loaded, { kind: 'schema', pointer })
+      vi.advanceTimersByTime(idleMs - 1)
+      expect(locate(loaded, { kind: 'schema', pointer })).toStrictEqual(first)
+      expect(parseEvents).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(1)
+
+      vi.advanceTimersByTime(idleMs)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(locate(loaded, { kind: 'schema', pointer })).toStrictEqual(first)
+      expect(parseEvents).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('JSON source locations', () => {

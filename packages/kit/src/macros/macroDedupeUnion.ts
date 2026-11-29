@@ -47,7 +47,7 @@ function dedupeMembers(members: Array<SchemaNode>): Array<SchemaNode> {
  *
  * @example
  * ```ts
- * const next = applyMacros(unionSchema, [macroDedupeUnion], { depth: 'shallow' })
+ * const next = ast.macro.apply(unionSchema, [macroDedupeUnion], { depth: 'shallow' })
  * ```
  */
 export const macroDedupeUnion = defineMacro({

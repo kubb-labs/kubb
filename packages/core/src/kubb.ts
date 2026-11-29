@@ -69,6 +69,27 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
   return (await hashInputs({ root: config.root, configText, sources: recorded.sources }))?.hash === recorded.hash
 }
 
+// Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
+function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
+  const dirsToClean: Array<[option: string, dir: string]> = []
+  if (config.output.clean) dirsToClean.push(['output.path', resolve(config.root, config.output.path)])
+  if (config.shared && cleanShared) dirsToClean.push(['shared.path', resolve(config.root, config.shared.path)])
+
+  // clean only removes generated code. Refuse when the output resolves to the project root or
+  // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
+  for (const [option, dir] of dirsToClean) {
+    if (!isPathInside(config.root, dir)) continue
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.cleanRoot,
+      severity: 'error',
+      message: `output.clean cannot delete "${dir}" because it is the project root or a parent of it.`,
+      help: `Point \`${option}\` at a subdirectory such as \`./src/gen\` so clean only removes generated code.`,
+      location: { kind: 'config' },
+    })
+  }
+  return dirsToClean.map(([, dir]) => dir)
+}
+
 /**
  * Whether anything runs over the output directory after the files are written. Only then can the
  * bytes on disk stop matching what Kubb wrote, which is what the lockfile exists to track.
@@ -282,22 +303,7 @@ export class Kubb {
     if (problem) throw invalidConfigError(problem)
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
-    const dirsToClean: Array<[option: string, dir: string]> = []
-    if (config.output.clean) dirsToClean.push(['output.path', resolve(config.root, config.output.path)])
-    if (config.shared && this.#sharedSchemas?.clean) dirsToClean.push(['shared.path', resolve(config.root, config.shared.path)])
-
-    // clean only removes generated code. Refuse when the output resolves to the project root or
-    // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
-    for (const [option, dir] of dirsToClean) {
-      if (!isPathInside(config.root, dir)) continue
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.cleanRoot,
-        severity: 'error',
-        message: `output.clean cannot delete "${dir}" because it is the project root or a parent of it.`,
-        help: `Point \`${option}\` at a subdirectory such as \`./src/gen\` so clean only removes generated code.`,
-        location: { kind: 'config' },
-      })
-    }
+    const cleanPaths = resolveCleanPaths({ config, cleanShared: Boolean(this.#sharedSchemas?.clean) })
 
     // The driver empties `cleanPaths` after the plugins run, right before it writes. A parse or plugin setup
     // failure leaves the previous output in place; a plugin error while generating still empties and writes.
@@ -305,7 +311,7 @@ export class Kubb {
       hooks: this.hooks,
       lockfile,
       signal,
-      cleanPaths: dirsToClean.map(([, dir]) => dir),
+      cleanPaths,
       sharedSchemas: this.#sharedSchemas,
       harness: this.#harness,
     })
@@ -313,7 +319,7 @@ export class Kubb {
 
     this.#driver = driver
     this.#lockfile = lockfile ?? null
-    this.#cleanPaths = dirsToClean.map(([, dir]) => dir)
+    this.#cleanPaths = cleanPaths
   }
 
   /**
@@ -402,11 +408,7 @@ export class Kubb {
     const storage = this.storage
     signal?.throwIfAborted()
 
-    // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
-    // log, so they are skipped.
-    for (const diagnostic of diagnostics) {
-      if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(hooks, diagnostic)
-    }
+    await this.#emitProblems(diagnostics)
 
     if (Diagnostics.hasError(diagnostics)) {
       await this.#end({ config, storage, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
@@ -434,6 +436,14 @@ export class Kubb {
     })
 
     return { success: !failed, files, diagnostics: finalDiagnostics, input }
+  }
+
+  // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the
+  // log, so they are skipped.
+  async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
+    for (const diagnostic of diagnostics) {
+      if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(this.hooks, diagnostic)
+    }
   }
 
   // A memory storage leaves `output.path` as an earlier run left it, so the passes would format stale files.

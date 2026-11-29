@@ -11,6 +11,8 @@ import {
   Diagnostics,
   fsStorage,
   Harness,
+  Hookable,
+  type KubbHooks,
   memoryStorage,
   type PostGenerateCommand,
   resolveMeta,
@@ -18,10 +20,11 @@ import {
 } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../config.ts'
+import * as telemetry from '../../telemetry.ts'
 import * as mascot from '../../ui/mascot.ts'
 import * as env from '../../utils/env.ts'
-import { run } from './run.ts'
-import * as watcher from './utils.ts'
+import { generate, run } from './run.ts'
+import * as utils from './utils.ts'
 
 // The update check reads `KUBB_HOME`, so a notice stored by a real run never leaks into these tests.
 const kubbHome = mkdtempSync(join(tmpdir(), 'kubb-cli-home-'))
@@ -278,6 +281,65 @@ describe('shared schemas', () => {
 
     expect(await storage.readItem(shared('stale.ts'))).toBe(expected)
     expect(await storage.readItem(shared('animals.ts'))).toBe('animals')
+  })
+})
+
+describe('telemetry', () => {
+  it('sends one event for a run of several configs, failed when one of them failed', async () => {
+    const report = vi.fn(async () => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const spec = (name: string, ref: string) =>
+      ({
+        root: process.cwd(),
+        input: {
+          openapi: '3.0.3',
+          info: { title: name, version: '1' },
+          paths: {},
+          components: { schemas: { Pet: { type: 'object', properties: { name: { $ref: ref } } } } },
+        },
+        output: { path: `./gen/${name}`, format: false, lint: false },
+        adapter: adapterOas(),
+        plugins: [defineExtension({ kind: 'plugin', meta: { name: `plugin-${name}` }, hooks: {} })()],
+        storage: memoryStorage(),
+      }) satisfies UserConfig as unknown as Config
+
+    await bootstrap({ configs: [spec('pets', '#/components/schemas/Pet'), spec('shop', '#/components/schemas/Missing')] })
+
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        plugins: [expect.objectContaining({ name: 'plugin-pets' }), expect.objectContaining({ name: 'plugin-shop' })],
+        diagnostics: expect.arrayContaining([expect.objectContaining({ code: Diagnostics.code.refNotFound })]),
+      }),
+    )
+  })
+})
+
+describe('generate', () => {
+  const config = (output: Partial<Config['output']> = {}) =>
+    ({
+      root: process.cwd(),
+      input: { openapi: '3.0.3', info: { title: 'pets', version: '1' }, paths: {} },
+      output: { path: './gen/pets', format: false, lint: false, ...output },
+      adapter: adapterOas(),
+      plugins: [],
+      storage: memoryStorage(),
+    }) satisfies UserConfig as unknown as Config
+  // An unknown formatter fails the config before `kubb:generation:end`.
+  const invalid = () => config({ format: 'unknown' as never })
+
+  it.each([
+    ['one config fails early and one succeeds', () => [invalid(), config()]],
+    ['every config fails early', () => [invalid(), invalid()]],
+  ])('sends one failed telemetry event when %s', async (_name, configs) => {
+    const report = vi.fn(async () => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+
+    expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>() })).toBe(false)
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
   })
 })
 
@@ -633,7 +695,7 @@ describe('check', () => {
     const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode: vi.fn(), resume: vi.fn(), pause: vi.fn(), setEncoding: vi.fn() })
     let listenersAtStop: number | undefined
     using _stdin = vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin)
-    using _watcher = vi.spyOn(watcher, 'startWatcher').mockResolvedValue(async () => {
+    using _watcher = vi.spyOn(utils, 'startWatcher').mockResolvedValue(async () => {
       listenersAtStop = stdin.listenerCount('data')
     })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -683,6 +745,38 @@ describe('check', () => {
     process.exitCode = undefined
     expect(stdout).toHaveBeenCalledOnce()
     expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toHaveLength(1)
+  })
+
+  it('sends telemetry for the first watch build only', async () => {
+    const target = project()
+    const spec = join(target.root, 'openapi.json')
+    writeFileSync(spec, JSON.stringify(target.config.input))
+    const watched = { ...target.config, input: spec } as Config
+    const report = vi.fn(async () => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    let rebuilt: Promise<void> | undefined
+    // The watcher fires one change right away, so the session builds twice.
+    using _watcher = vi.spyOn(utils, 'startWatcher').mockImplementation(async (_paths, rebuild) => {
+      rebuilt = rebuild([spec])
+      return async () => {}
+    })
+    using _stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
+    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    const running = run({ logLevel: 'info', watch: true, reporters: ['json'], lockfile: true })
+
+    await vi.waitFor(() => expect(rebuilt).toBeDefined(), { timeout: 10_000 })
+    await rebuilt
+    process.emit('SIGTERM')
+    await running
+    process.exitCode = undefined
+
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledTimes(1)
   })
 
   it('adds the files and the check outcome to the json report', async () => {

@@ -21,6 +21,7 @@ bundle_analysis:
   warning_threshold: '10MB'
   status: true
 
+# configs/vitest.config.ts excludes packages/cli and packages/kubb from coverage, so they get no component.
 component_management:
   individual_components:
     - component_id: adapter-oas
@@ -31,18 +32,14 @@ component_management:
       name: '@kubb/ast'
       paths:
         - packages/ast/**
-    - component_id: cli
-      name: '@kubb/cli'
-      paths:
-        - packages/cli/**
     - component_id: core
       name: '@kubb/core'
       paths:
         - packages/core/**
-    - component_id: kubb
-      name: 'kubb'
+    - component_id: kit
+      name: '@kubb/kit'
       paths:
-        - packages/kubb/**
+        - packages/kit/**
     - component_id: mcp
       name: '@kubb/mcp'
       paths:
@@ -63,6 +60,10 @@ component_management:
       name: '@kubb/renderer-jsx'
       paths:
         - packages/renderer-jsx/**
+    - component_id: studio
+      name: '@kubb/studio'
+      paths:
+        - packages/studio/**
     - component_id: unplugin-kubb
       name: 'unplugin-kubb'
       paths:

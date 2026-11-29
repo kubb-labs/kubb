@@ -1,6 +1,7 @@
 import { type Harness, resolveHarness } from './harness/Harness.ts'
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
+import { memo } from '@internals/utils'
 import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { Hookable } from './hookable.ts'
 import { host } from './host.ts'
@@ -43,16 +44,20 @@ type GroupMember = { config: UserConfig; root: string; index: number }
 type SharedBy = Map<string, Set<number>>
 
 // A shared file imports its refs from the shared directory, so a spec keeps sharing a schema only while it shares every
-// ref of that schema too. Dropping one can leave another without its refs, so this runs again until nothing drops.
+// ref of that schema too. Dropping one can leave another without its refs, so this repeats until nothing drops.
 function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBySpec: Array<Map<string, ReadonlyArray<string>>> }): SharedBy {
-  const kept: SharedBy = new Map()
-  let dropped = false
-  for (const [name, specIndexes] of sharedBy) {
-    const withSharedRefs = new Set([...specIndexes].filter((index) => refsBySpec[index]!.get(name)!.every((ref) => sharedBy.get(ref)?.has(index))))
-    dropped ||= withSharedRefs.size !== specIndexes.size
-    if (withSharedRefs.size >= 2) kept.set(name, withSharedRefs)
+  let current = sharedBy
+  for (;;) {
+    const kept: SharedBy = new Map()
+    let dropped = false
+    for (const [name, specIndexes] of current) {
+      const withSharedRefs = new Set([...specIndexes].filter((index) => refsBySpec[index]!.get(name)!.every((ref) => current.get(ref)?.has(index))))
+      dropped ||= withSharedRefs.size !== specIndexes.size
+      if (withSharedRefs.size >= 2) kept.set(name, withSharedRefs)
+    }
+    if (!dropped) return kept
+    current = kept
   }
-  return dropped ? dropUnsharedRefs({ sharedBy: kept, refsBySpec }) : kept
 }
 
 // `undefined` when the spec does not parse: the build parses it again and reports why it failed.
@@ -67,6 +72,36 @@ async function parseSpec({ config, root, harness }: Pick<GroupMember, 'config' |
   } catch {
     return undefined
   }
+}
+
+function indexSchemas({
+  schemas,
+  specIndex,
+  byName,
+}: {
+  schemas: ReadonlyArray<SchemaNode>
+  specIndex: number
+  byName: Map<string, Map<string, Set<number>>>
+}): Map<string, ReadonlyArray<string>> {
+  const refs = new Map<string, ReadonlyArray<string>>()
+  for (const node of schemas) {
+    if (!node.name) continue
+    refs.set(node.name, ast.graph.getImportedNames(node))
+    const byShape = memo(byName, node.name, () => new Map<string, Set<number>>())
+    memo(byShape, toShape(node), () => new Set<number>()).add(specIndex)
+  }
+  return refs
+}
+
+// The largest group of specs that define a name the same shares it, the first group on a tie.
+function pickCandidates({ byName, conflicts }: { byName: Map<string, Map<string, Set<number>>>; conflicts: Set<string> }): SharedBy {
+  const candidates: SharedBy = new Map()
+  for (const [name, byShape] of byName) {
+    if (byShape.size > 1) conflicts.add(name)
+    const largest = [...byShape.values()].reduce((best, next) => (next.size > best.size ? next : best))
+    if (largest.size >= 2) candidates.set(name, largest)
+  }
+  return candidates
 }
 
 // Fills `names` on the entries of one shared directory, and adds the names its configs define differently to `conflicts`.
@@ -88,27 +123,10 @@ async function detectGroup({
   for (const [specIndex, { config, root }] of group.entries()) {
     const input = await parseSpec({ config, root, harness })
     if (!input) return
-
-    const refs = new Map<string, ReadonlyArray<string>>()
-    for (const node of input.schemas) {
-      if (!node.name) continue
-      refs.set(node.name, ast.graph.getImportedNames(node))
-      const shape = toShape(node)
-      const byShape = byName.get(node.name) ?? new Map<string, Set<number>>()
-      byName.set(node.name, byShape.set(shape, (byShape.get(shape) ?? new Set<number>()).add(specIndex)))
-    }
-    refsBySpec.push(refs)
+    refsBySpec.push(indexSchemas({ schemas: input.schemas, specIndex, byName }))
   }
 
-  // The largest group of specs that define a name the same shares it, the first group on a tie.
-  const candidates: SharedBy = new Map()
-  for (const [name, byShape] of byName) {
-    if (byShape.size > 1) conflicts.add(name)
-    const largest = [...byShape.values()].reduce((best, next) => (next.size > best.size ? next : best))
-    if (largest.size >= 2) candidates.set(name, largest)
-  }
-
-  for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: candidates, refsBySpec })) {
+  for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: pickCandidates({ byName, conflicts }), refsBySpec })) {
     for (const specIndex of specIndexes) result[group[specIndex]!.index]!.names.push(name)
   }
 }
@@ -120,8 +138,7 @@ async function detectGroup({
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
  * reported as `kubb:warn`. When any config of a shared directory sets `output.clean`, the first one empties it.
  *
- * shortcut: each build parses its spec again, so a URL or git branch that changes between the two parses can leave a
- * stale list, pass the parsed spec to the build if that shows up.
+ * Each build parses its spec again, so memory holds one parsed spec at a time.
  */
 export async function detectSharedSchemas({
   configs,

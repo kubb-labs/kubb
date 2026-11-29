@@ -123,7 +123,6 @@
   "devDependencies": {
     "@farmfe/core": "^2.0.1",
     "@internals/shared": "workspace:*",
-    "@kubb/ast": "workspace:*",
     "@kubb/kit": "workspace:*",
     "@nuxt/kit": "^4.7.0",
     "@nuxt/schema": "^4.7.0",

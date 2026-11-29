@@ -41,15 +41,19 @@ npm install @kubb/studio
 
 Every permission is off by default, and each covers one trust boundary:
 
-| Option            | What it grants                                                                                 |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| `allowWrite`      | Generated files are written to disk. Off means they exist only in memory and stream to Studio. |
-| `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes.                   |
-| `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                          |
-| `allowRead`       | Studio may read existing output files and the files a generation produced.                     |
-| `allowReadAst`    | Studio may read back the parsed spec (the Kubb AST).                                           |
+| Option            | What it grants                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `allowWrite`      | Generated files are written to the project. Off means the agent writes them to a temporary folder and deletes it after the job. |
+| `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes. They run only when `allowWrite` is on too.         |
+| `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                                                           |
+| `allowInstall`    | Studio may install extensions with `kubb add`. Needs `allowConfigEdit` too.                                                     |
+| `allowUpdate`     | Studio may update installed extensions with `kubb update`. `kubb.config.ts` stays as it is.                                     |
+| `allowRemove`     | Studio may remove extensions with `kubb remove`. Needs `allowConfigEdit` too.                                                   |
+| `allowSaveInput`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it. Needs `allowConfigEdit` too.                     |
+| `allowRead`       | Studio may read existing output files and the files a generation produced.                                                      |
+| `allowReadAst`    | Studio may read back the parsed spec (the Kubb AST).                                                                            |
 
-A sandbox never writes or edits config. A sandbox the host declares with `agentType: 'sandbox'` or `'global'` always allows reads.
+A sandbox never writes, edits config, or manages extensions. A sandbox the host declares with `agentType: 'sandbox'` or `'global'` always allows reads.
 
 ## Supporting Kubb
 

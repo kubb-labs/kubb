@@ -124,8 +124,8 @@ export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | Sche
  * Finds every schema that takes part in a circular dependency chain, including direct self-loops.
  *
  * Wrap the returned schema positions in a deferred construct (a lazy getter or `z.lazy(() => …)`) so
- * the generated code does not recurse forever. Refs are followed by name only, so the walk stays
- * linear in the size of the schema graph.
+ * the generated code does not recurse forever. Refs are followed by name only, so the cost stays linear in the size
+ * of the schema graph. The result lists names in the order of `schemas`.
  *
  * @note Call this once on the full graph, then check a schema's `ast.graph.getRefNames` against the result.
  */
@@ -135,19 +135,88 @@ export function findCircularSchemas(schemas: ReadonlyArray<SchemaNode>): Set<str
     if (schema.name) graph.set(schema.name, collectSchemaRefs(schema))
   }
 
-  return new Set([...graph.keys()].filter((start) => reachesItself(graph, start)))
+  const circular = createCycleFinder(graph).find()
+
+  return new Set([...graph.keys()].filter((name) => circular.has(name)))
 }
 
-function reachesItself(graph: ReadonlyMap<string, ReadonlySet<string>>, start: string): boolean {
-  const visited = new Set<string>()
-  const stack: Array<string> = [...(graph.get(start) ?? [])]
-  while (stack.length > 0) {
-    const node = stack.pop()!
-    if (node === start) return true
-    if (visited.has(node)) continue
-    visited.add(node)
-    for (const next of graph.get(node) ?? []) stack.push(next)
+type Frame = { name: string; edges: Iterator<string> }
+
+// Tarjan's algorithm with an explicit stack, so a long ref chain cannot overflow the call stack.
+// A name is circular when its component has more than one member or it references itself.
+class CycleFinder {
+  readonly #graph: ReadonlyMap<string, ReadonlySet<string>>
+  readonly #index = new Map<string, number>()
+  readonly #lowLink = new Map<string, number>()
+  readonly #onStack = new Set<string>()
+  readonly #componentStack: Array<string> = []
+  readonly #frames: Array<Frame> = []
+  readonly #circular = new Set<string>()
+
+  constructor(graph: ReadonlyMap<string, ReadonlySet<string>>) {
+    this.#graph = graph
   }
 
-  return false
+  find(): Set<string> {
+    for (const root of this.#graph.keys()) {
+      if (!this.#index.has(root)) this.#walk(root)
+    }
+    return this.#circular
+  }
+
+  #walk(root: string): void {
+    this.#enter(root)
+    while (this.#frames.length > 0) {
+      const frame = this.#frames[this.#frames.length - 1]!
+      const step = frame.edges.next()
+      if (step.done) {
+        this.#leave(frame)
+        continue
+      }
+      this.#follow({ frame, next: step.value })
+    }
+  }
+
+  #enter(name: string): void {
+    this.#index.set(name, this.#index.size)
+    this.#lowLink.set(name, this.#index.size - 1)
+    this.#componentStack.push(name)
+    this.#onStack.add(name)
+    this.#frames.push({ name, edges: this.#graph.get(name)!.values() })
+  }
+
+  #follow({ frame, next }: { frame: Frame; next: string }): void {
+    if (!this.#graph.has(next)) return
+    if (!this.#index.has(next)) return this.#enter(next)
+    if (this.#onStack.has(next)) this.#lower({ name: frame.name, value: this.#index.get(next)! })
+  }
+
+  #lower({ name, value }: { name: string; value: number }): void {
+    this.#lowLink.set(name, Math.min(this.#lowLink.get(name)!, value))
+  }
+
+  #leave(frame: Frame): void {
+    this.#frames.pop()
+    const parent = this.#frames[this.#frames.length - 1]
+    if (parent) this.#lower({ name: parent.name, value: this.#lowLink.get(frame.name)! })
+    if (this.#lowLink.get(frame.name) === this.#index.get(frame.name)) this.#closeComponent(frame.name)
+  }
+
+  #closeComponent(root: string): void {
+    const component: Array<string> = []
+    let member: string
+    do {
+      member = this.#componentStack.pop()!
+      this.#onStack.delete(member)
+      component.push(member)
+    } while (member !== root)
+
+    if (component.length > 1 || this.#graph.get(root)!.has(root)) {
+      for (const name of component) this.#circular.add(name)
+    }
+  }
+}
+
+function createCycleFinder(graph: ReadonlyMap<string, ReadonlySet<string>>): CycleFinder {
+  return new CycleFinder(graph)
 }

@@ -179,7 +179,7 @@ A run is up to date when all of these match [`kubb-lock.json`](#kubb-lock):
 
 - The config, with the source of every function in it.
 - The spec, and every local file it references with `$ref`.
-- The version of Kubb and of every package in the `dependencies` and `devDependencies` of each `package.json` from `root` up.
+- The version of Kubb and of every package in the `dependencies` and `devDependencies` of each `package.json` from `root` up to the workspace root. The workspace root is the first folder with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`.
 - Every generated file on disk.
 
 Kubb always generates in these cases:

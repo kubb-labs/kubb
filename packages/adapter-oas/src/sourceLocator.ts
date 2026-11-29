@@ -17,8 +17,58 @@ type EventIndex = {
 
 const flowGap = /(?:[\s,]|#[^\n]*)*/y
 
-// Diagnostics of one run share a source, so its index is kept for the next call.
-const indexes = memo.create<string, EventIndex | undefined>({ max: 1 })
+/**
+ * How long the indexes of the last sources stay in memory after their last use, in milliseconds.
+ */
+export const INDEX_IDLE_MS = 60_000
+
+// Shared schema detection parses every spec before the builds report, so the last few indexes are kept. They are
+// dropped after `INDEX_IDLE_MS` unused, so a long-lived host does not hold a large spec.
+class IndexCache {
+  #indexes = IndexCache.#createStore()
+  #lastUsed = 0
+  #timer: ReturnType<typeof setTimeout> | undefined
+
+  static #createStore() {
+    return memo.create<string, EventIndex | undefined>({ max: 8 })
+  }
+
+  get({ source, compute }: { source: string; compute: () => EventIndex | undefined }): EventIndex | undefined {
+    const index = memo(this.#indexes, source, compute)
+    this.#keep()
+    return index
+  }
+
+  set({ source, index }: { source: string; index: EventIndex }): void {
+    this.#indexes.set(source, index)
+    this.#keep()
+  }
+
+  // Cheap on every call: one timer runs, and it schedules itself again for the time that is left.
+  #keep(): void {
+    this.#lastUsed = Date.now()
+    if (!this.#timer) this.#schedule(INDEX_IDLE_MS)
+  }
+
+  #schedule(ms: number): void {
+    this.#timer = setTimeout(this.#dropWhenIdle, ms)
+    // The timer must not keep a finished CLI run alive.
+    this.#timer.unref?.()
+  }
+
+  readonly #dropWhenIdle = (): void => {
+    const remaining = this.#lastUsed + INDEX_IDLE_MS - Date.now()
+    if (remaining > 0) return this.#schedule(remaining)
+    this.#indexes = IndexCache.#createStore()
+    this.#timer = undefined
+  }
+}
+
+function createIndexCache(): IndexCache {
+  return new IndexCache()
+}
+
+const indexes = createIndexCache()
 
 // A plain `1.50` or `~` is a number or null to `js-yaml`, so the document, and the pointer, spell it `1.5` or `null`.
 function toKeyText(text: string): string {
@@ -198,8 +248,11 @@ function parse(source: string): EventIndex | undefined {
   }
 }
 
+/**
+ * Keeps the event index of a source the adapter already parsed, so `locate` does not parse it again.
+ */
 export function rememberEvents({ source, events }: { source: string; events: ReadonlyArray<Event> }): void {
-  indexes.set(source, indexEvents(events))
+  indexes.set({ source, index: indexEvents(events) })
 }
 
 // The adapter merges `oneOf` or `anyOf` next to `properties` into an `allOf` the spec does not have, so its
@@ -208,11 +261,12 @@ const withoutAllOf = (pointer: string) => pointer.replace(/\/allOf\/\d+(?=\/|$)/
 
 /**
  * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source. A pointer through an `allOf`
- * the spec does not have falls back to the same pointer without its `allOf` steps.
+ * the spec does not have falls back to the same pointer without its `allOf` steps. The indexes of the last few
+ * sources are reused until they go unused for `INDEX_IDLE_MS`.
  */
 export const locate: NonNullable<Adapter['locate']> = (source, location) => {
   if (!('pointer' in location)) return undefined
-  const index = memo(indexes, source, () => parse(source))
+  const index = indexes.get({ source, compute: () => parse(source) })
   if (!index) return undefined
 
   const locator = createSourceLocator({ index, source })

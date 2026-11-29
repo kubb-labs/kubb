@@ -148,4 +148,57 @@ describe('detectSharedSchemas', () => {
 
     expect(result.map((entry) => entry?.clean)).toStrictEqual([true, false, true])
   })
+
+  it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {
+    let seed = 11
+    const random = (max: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return Math.floor((seed / 2 ** 31) * max)
+    }
+
+    for (let round = 0; round < 40; round++) {
+      const names = Array.from({ length: 2 + random(6) }, (_, i) => `N${i}`)
+      const refsOf = new Map(names.map((name) => [name, names.filter(() => random(3) === 0)]))
+      const specs = Array.from({ length: 2 + random(3) }, () =>
+        names.filter(() => random(4) !== 0).map((name) => ({ name, variant: random(4) === 0 ? 'number' : 'string' })),
+      )
+      const configs = specs.map((spec) =>
+        makeConfig(
+          spec.map(({ name, variant }) =>
+            object(name, {
+              value: ast.factory.createSchema({ type: variant as 'string' }),
+              ...Object.fromEntries(refsOf.get(name)!.map((target) => [target, ref(target)])),
+            }),
+          ),
+        ),
+      )
+
+      // The fixed point, computed one full pass at a time.
+      let sharedBy = new Map<string, Set<number>>()
+      for (const name of names) {
+        const byVariant = new Map<string, Set<number>>()
+        specs.forEach((spec, index) => {
+          const entry = spec.find((schema) => schema.name === name)
+          if (entry) byVariant.set(entry.variant, (byVariant.get(entry.variant) ?? new Set()).add(index))
+        })
+        const largest = [...byVariant.values()].reduce<Set<number>>((best, next) => (next.size > best.size ? next : best), new Set())
+        if (largest.size >= 2) sharedBy.set(name, largest)
+      }
+      for (let changed = true; changed;) {
+        changed = false
+        const next = new Map<string, Set<number>>()
+        for (const [name, indexes] of sharedBy) {
+          const keep = new Set([...indexes].filter((index) => refsOf.get(name)!.every((target) => sharedBy.get(target)?.has(index))))
+          changed ||= keep.size !== indexes.size
+          if (keep.size >= 2) next.set(name, keep)
+        }
+        sharedBy = next
+      }
+      const expected = specs.map((_, index) => [...sharedBy].flatMap(([name, indexes]) => (indexes.has(index) ? [name] : [])).sort())
+
+      const { schemas } = await detect(configs)
+
+      expect(schemas.map((names) => [...names!].sort())).toStrictEqual(expected)
+    }
+  })
 })

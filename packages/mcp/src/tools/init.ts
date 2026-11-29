@@ -63,7 +63,7 @@ export const initTool = defineTool(
       return tool.error(`${KUBB_CONFIG_FILENAME} already exists at ${dest}. Edit that file, or delete it before calling kubb_init again.`)
     }
     return tool.text(
-      `Created ${KUBB_CONFIG_FILENAME}\n\nInstall Kubb:\n  npm install kubb\n\nAdd each plugin with its registry id, which installs it and adds it to the config. Call the kubb_add tool, or run:\n  npx kubb add plugin-ts --yes\n\nThen call the kubb_generate tool, or run:\n  npx kubb generate`,
+      `Created ${KUBB_CONFIG_FILENAME}\n\nInstall Kubb:\n  npm install -D kubb\n\nAdd each plugin with its registry id, which installs it and adds it to the config. Call the kubb_add tool, or run:\n  npx kubb add plugin-ts --yes\n\nThen call the kubb_generate tool, or run:\n  npx kubb generate`,
     )
   },
 )

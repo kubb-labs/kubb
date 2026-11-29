@@ -228,8 +228,8 @@ export type SourceNode = BaseNode & {
  *   baseName: 'petStore.ts',
  *   path: 'src/models/petStore.ts',
  *   sources: [createSource({ name: 'Pet', nodes: [createText('export type Pet = { id: number }')], export: true })],
- *   imports: [createImport({ name: ['z'], path: 'zod' })],
- *   exports: [createExport({ name: ['Pet'], path: './petStore' })],
+ *   imports: [createImport({ names: [{ name: 'z' }], path: 'zod' })],
+ *   exports: [createExport({ names: [{ name: 'Pet' }], path: './petStore' })],
  * })
  * // file.id   = SHA256 hash of the path
  * // file.name = 'petStore'
@@ -346,8 +346,8 @@ export type UserFileNode<TMeta extends object = object> = Omit<FileNode<TMeta>, 
  *   baseName: 'petStore.ts',
  *   path: 'src/models/petStore.ts',
  *   sources: [createSource({ name: 'Pet', nodes: [createText('export type Pet = { id: number }')] })],
- *   imports: [createImport({ name: ['z'], path: 'zod' })],
- *   exports: [createExport({ name: ['Pet'], path: './petStore' })],
+ *   imports: [createImport({ names: [{ name: 'z' }], path: 'zod' })],
+ *   exports: [createExport({ names: [{ name: 'Pet' }], path: './petStore' })],
  * })
  * // file.id      = SHA256 hash of 'src/models/petStore.ts'
  * // file.name    = 'petStore'
