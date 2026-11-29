@@ -15,7 +15,6 @@ import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
-import { Driver } from './driver.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
@@ -943,91 +942,6 @@ describe('Kubb.generate', () => {
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { net: true } })], { harness }))
 
     expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
-  })
-
-  it('builds each shared config from the spec detection parsed, with the diagnostics that parse reported', async () => {
-    const warning: Diagnostic = { code: Diagnostics.code.aliasCycle, severity: 'warning', message: 'Pet only refers to itself.' }
-    const config = () => {
-      const parse = vi.fn(async () => {
-        Diagnostics.report(warning)
-        return ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') })
-      })
-      return { parse, config: makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } }) }
-    }
-    const pets = config()
-    const shop = config()
-
-    const results = await Array.fromAsync(Kubb.generate([pets.config, shop.config]))
-
-    expect(pets.parse).toHaveBeenCalledTimes(1)
-    expect(shop.parse).toHaveBeenCalledTimes(1)
-    expect(results.map((result) => result.input?.schemas.map((schema) => schema.name))).toStrictEqual([['Pet0'], ['Pet0']])
-    for (const result of results) expect(result.diagnostics).toContainEqual(warning)
-  })
-
-  it("shows each build its own document and sources on a shared adapter instance's deprecated getters", async () => {
-    const adapter = createMockedAdapter()
-    adapter.parse = async (source) => {
-      adapter.document = source
-      adapter.sources = source.type === 'path' ? [source.path] : []
-      return { node: ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') }), document: adapter.document, sources: adapter.sources }
-    }
-    const seen: Array<{ document: unknown; sources: Array<string> | undefined }> = []
-    const reader = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'reader' },
-      hooks: {
-        'kubb:plugin:visit:schema'(_node, ctx) {
-          seen.push({ document: ctx.adapter.document, sources: ctx.adapter.sources })
-        },
-      },
-    })()
-    const config = (name: string) =>
-      makeConfig({
-        root: '/project',
-        adapter,
-        input: `./${name}.yaml`,
-        output: { path: `./gen/${name}` },
-        shared: { path: './gen/common' },
-        plugins: [reader] as unknown as Array<Plugin>,
-      })
-
-    await Array.fromAsync(Kubb.generate([config('pets'), config('shop')]))
-
-    expect(seen).toStrictEqual(
-      ['pets', 'shop'].map((name) => {
-        const file = path.resolve('/project', `${name}.yaml`)
-        return { document: { type: 'path', path: file }, sources: [file] }
-      }),
-    )
-  })
-
-  it('hands each build only its own parsed spec, and keeps none on the shared data, also with only', async () => {
-    const parses = [vi.fn(async () => ast.factory.createInput()), vi.fn(async () => ast.factory.createInput())]
-    const configs = parses.map((parse) => makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } }))
-    const seen: Array<object | undefined> = []
-    const setup = Driver.prototype.setup
-    using _setup = vi.spyOn(Driver.prototype, 'setup').mockImplementation(function (this: Driver) {
-      seen.push(this.options.sharedSchemas)
-      return setup.call(this)
-    })
-
-    await Array.fromAsync(Kubb.generate(configs, { only: 1 }))
-
-    expect(seen).toStrictEqual([expect.not.objectContaining({ parsed: expect.anything() })])
-    expect(Object.keys(seen[0]!).sort()).toStrictEqual(['clean', 'names', 'written'])
-    expect(parses.map((parse) => parse.mock.calls.length)).toStrictEqual([1, 1])
-  })
-
-  it('parses again when the same instance builds a second time', async () => {
-    const parse = vi.fn(async () => ast.factory.createInput())
-    const config = () => makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } })
-
-    const [first] = await Array.fromAsync(Kubb.generate([config(), config()]))
-    const callsAfterGenerate = parse.mock.calls.length
-    await first!.kubb.safeBuild()
-
-    expect(parse).toHaveBeenCalledTimes(callsAfterGenerate + 1)
   })
 
   it('generates the configs after one that fails, and marks only that one failed', async () => {

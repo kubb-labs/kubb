@@ -4,7 +4,7 @@ import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './createStorage.ts'
-import { type DetectedSchemas, detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
+import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
@@ -90,27 +90,6 @@ function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShare
     })
   }
   return dirsToClean.map(([, dir]) => dir)
-}
-
-// Each build takes its own parsed spec, and `only` drops the specs of the other configs right away. An adapter
-// instance used by several configs describes the last parse in its deprecated `document` and `sources`, so those
-// builds parse again.
-function takeParsedSpecs({
-  configs,
-  detected,
-  only,
-}: {
-  configs: Array<UserConfig>
-  detected: Array<DetectedSchemas | undefined>
-  only: number | undefined
-}): Array<ParsedSpec | undefined> {
-  const adapterUses = new Map<unknown, number>()
-  for (const { adapter } of configs) if (adapter) adapterUses.set(adapter, (adapterUses.get(adapter) ?? 0) + 1)
-  const parsedByConfig = detected.map((entry, index) =>
-    (only === undefined || index === only) && adapterUses.get(configs[index]!.adapter) === 1 ? entry?.parsed : undefined,
-  )
-  for (const entry of detected) delete entry?.parsed
-  return parsedByConfig
 }
 
 /**
@@ -249,10 +228,6 @@ export class Kubb {
   #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal | undefined
   #sharedSchemas: SharedSchemas | undefined
-  // The spec detection parsed, handed to the next driver only. A later build parses again.
-  #parsed: ParsedSpec | undefined
-  // When the current driver's spec was read, if that was before this build started.
-  #inputReadAt: number | undefined
   readonly #harness: Harness | undefined
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
@@ -293,14 +268,11 @@ export class Kubb {
     { hooks = new Hookable<KubbHooks>(), signal, harness, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     const sharedByConfig = await detectSharedSchemas({ configs, hooks, harness })
-    const parsedByConfig = takeParsedSpecs({ configs, detected: sharedByConfig, only })
     for (const index of only === undefined ? configs.keys() : [only]) {
       const kubb = new Kubb(configs[index]!, { hooks, signal, harness })
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
-      kubb.#parsed = parsedByConfig[index]
-      parsedByConfig[index] = undefined
       try {
         yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }
       } catch (error) {
@@ -343,11 +315,8 @@ export class Kubb {
       signal,
       cleanPaths,
       sharedSchemas: this.#sharedSchemas,
-      parsed: this.#parsed,
       harness: this.#harness,
     })
-    this.#inputReadAt = this.#parsed?.startedAt
-    this.#parsed = undefined
     await driver.setup()
 
     this.#driver = driver
@@ -448,7 +417,7 @@ export class Kubb {
       return { success: false, files, diagnostics, input }
     }
 
-    const inputs = await this.#hashInputs({ configText, since: this.#inputReadAt ?? startedAt, sources })
+    const inputs = await this.#hashInputs({ configText, since: startedAt, sources })
     const outputDiagnostics = await this.#processOutput({ config: this.#passesConfig({ inputs, force: options.force }), processOutput: options.processOutput })
 
     const finalDiagnostics = [...diagnostics, ...outputDiagnostics]
