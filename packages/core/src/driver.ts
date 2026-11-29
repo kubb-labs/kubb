@@ -162,14 +162,20 @@ export class Driver {
   readonly options: DriverOptions
 
   /**
-   * The `InputNode` produced by the adapter. Set after adapter setup.
+   * What the adapter parsed for this run: the `InputNode`, and the files and URLs that parse read. `null` before
+   * parsing. `sources` is `undefined` when the adapter does not track them.
    */
-  inputNode: InputNode | null = null
+  input: { node: InputNode; sources: Array<string> | undefined } | null = null
+
   /**
-   * The files and URLs the parse of this run read, from that parse call itself. `undefined` before parsing, or when the
-   * adapter does not track them.
+   * The `InputNode` produced by the adapter. Set after adapter setup.
+   *
+   * @deprecated Use `input.node`. Removed in Kubb v6.
    */
-  inputSources: Array<string> | undefined = undefined
+  get inputNode(): InputNode | null {
+    return this.input?.node ?? null
+  }
+
   adapter: Adapter | null = null
   /**
    * Raw adapter source so `adapter.parse()` can run lazily.
@@ -317,11 +323,11 @@ export class Driver {
   }
 
   /**
-   * Parses the adapter source into `this.inputNode`. Idempotent, so repeated calls from
+   * Parses the adapter source into `this.input`. Idempotent, so repeated calls from
    * `run` do not re-parse.
    */
   async #parseInput(): Promise<void> {
-    if (this.inputNode || !this.adapter || !this.#adapterSource) return
+    if (this.input || !this.adapter || !this.#adapterSource) return
 
     this.options.signal?.throwIfAborted()
     const { input, sources } = await parseAdapterSource({
@@ -331,8 +337,7 @@ export class Driver {
       fileRefs: this.options.fileRefs,
       fetch: this.options.fetch,
     })
-    this.inputNode = input
-    this.inputSources = sources
+    this.input = { node: input, sources }
   }
 
   /**
@@ -456,7 +461,7 @@ export class Driver {
           this.options.signal?.throwIfAborted()
           const outputRoot = resolve(config.root, config.output.path)
 
-          // Parse the adapter source into `this.inputNode`.
+          // Parse the adapter source into `this.input`.
           await this.#parseInput()
           // Kit's resolver reads the shared-schema data from memo, so it has to be there before setup.
           this.memo.set('kubb:sharedSchemas', this.#shared)
@@ -469,8 +474,8 @@ export class Driver {
             plugin.options = normalizePluginOptions(plugin.options, plugin.name)
           }
 
-          if (this.adapter && this.inputNode) {
-            const { meta, schemas, operations } = this.inputNode
+          if (this.adapter && this.input) {
+            const { meta, schemas, operations } = this.input.node
             const buildStartContext = this.#withFiles({
               config,
               adapter: this.adapter,
@@ -629,7 +634,7 @@ export class Driver {
    * aborting the other plugins. `kubb:plugin:end` and each plugin's `timing` diagnostic fire in
    * dependency order once the walk finishes, driving the CLI's `Plugins N/M` counter.
    *
-   * When `this.inputNode` is `null`, every entry still gets a `kubb:plugin:end` so post-plugin
+   * When `this.input` is `null`, every entry still gets a `kubb:plugin:end` so post-plugin
    * listeners (the barrel writer and friends) complete.
    */
   async #walk(
@@ -639,12 +644,12 @@ export class Driver {
 
     if (entries.length === 0) return diagnostics
 
-    if (!this.inputNode) {
+    if (!this.input) {
       for (const { plugin, hrStart } of entries) diagnostics.push(...(await this.#finishPlugin({ plugin, hrStart })))
       return diagnostics
     }
 
-    const { schemas, operations } = this.inputNode
+    const { schemas, operations } = this.input.node
     const states = entries.map(({ plugin, context, hrStart }) => ({
       plugin,
       context,
@@ -709,7 +714,7 @@ export class Driver {
     // between builds. The returned `BuildOutput.files` array still references any
     // FileNodes the caller needs to inspect.
     this.fileManager.dispose()
-    this.inputNode = null
+    this.input = null
     this.#adapterSource = null
     this.#memo.clear()
     this.#contexts.clear()
@@ -765,13 +770,13 @@ export class Driver {
       },
       getFile: (path: string) => driver.fileManager.get(path),
       get meta(): InputMeta {
-        return driver.inputNode?.meta ?? {}
+        return driver.input?.node.meta ?? {}
       },
       get schemas(): ReadonlyArray<SchemaNode> {
-        return driver.inputNode?.schemas ?? []
+        return driver.input?.node.schemas ?? []
       },
       get operations(): ReadonlyArray<OperationNode> {
-        return driver.inputNode?.operations ?? []
+        return driver.input?.node.operations ?? []
       },
       dispatch: (options) => driver.fileManager.dispatch(options),
       get adapter(): Adapter {

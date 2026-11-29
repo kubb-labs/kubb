@@ -245,7 +245,7 @@ describe('createKubb', () => {
     expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
     expect(driver.config).toBe(kubb.config)
     expect(driver.fileManager.files).toStrictEqual([])
-    expect(driver.inputNode).toBeNull()
+    expect(driver.input).toBeNull()
     expect(() => kubb.driver).toThrow()
   })
 

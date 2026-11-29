@@ -357,7 +357,7 @@ export class Kubb {
     const storage = self.storage
     const { diagnostics } = await driver.run()
 
-    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.inputNode, sources: driver.inputSources }
+    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.input?.node ?? null, sources: driver.input?.sources }
   }
 
   // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
