@@ -66,6 +66,14 @@ function readDocument(parsed: unknown): { input: InputNode; targets: Array<unkno
   return { input, targets }
 }
 
+// A wrapped value is spec data that only looks like a ref. A bare number is an index into `targets`.
+function refSchema({ stored, targets }: { stored: Array<unknown> | number; targets: Array<unknown> }): unknown {
+  if (Array.isArray(stored)) return stored[0]
+  const target = targets[stored]
+  if (!target) throw new Error(`Cannot read this AST JSON: a ref points at target ${stored}, which is missing.`)
+  return target
+}
+
 /**
  * Reads the text `stringify` wrote back into an `InputNode`. Refs to one schema share one object again.
  * Throws on another format version, a malformed `input` or `targets`, or a ref whose target is missing.
@@ -80,17 +88,9 @@ export function parse(text: string): InputNode {
     const ref = isRef(value)
     for (const key in value) {
       const child = value[key]
-      if (ref && key === 'schema') {
-        if (Array.isArray(child)) {
-          value.schema = child[0]
-          continue
-        }
-        if (typeof child === 'number') {
-          const target = targets[child]
-          if (!target) throw new Error(`Cannot read this AST JSON: a ref points at target ${child}, which is missing.`)
-          value.schema = target
-          continue
-        }
+      if (ref && key === 'schema' && (Array.isArray(child) || typeof child === 'number')) {
+        value.schema = refSchema({ stored: child, targets })
+        continue
       }
       if (typeof child === 'object' && child !== null) stack.push(child)
     }
