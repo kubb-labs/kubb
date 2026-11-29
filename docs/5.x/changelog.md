@@ -9,6 +9,197 @@ outline: 2
 
 # Changelog
 
+## v5.29.0 — Nov 29, 2026
+
+### @kubb/adapter-oas
+
+#### Features
+
+- `kubb validate` checks OpenAPI 3.2 documents. ([#4833](https://github.com/kubb-labs/kubb/pull/4833))
+- Inherited and referenced `readOnly` properties stay out of request types, and `writeOnly` properties stay out of response types. ([#4833](https://github.com/kubb-labs/kubb/pull/4833))
+
+#### Bug Fixes
+
+- A schema whose name is already taken gets the next free suffix, such as `PetSchema2`, instead of being lost. ([#4833](https://github.com/kubb-labs/kubb/pull/4833))
+- A plain schema name in a discriminator `mapping` narrows the union like a `$ref` does. ([#4833](https://github.com/kubb-labs/kubb/pull/4833))
+- A `$ref` to a `false` schema generates `never`, and a property named `__proto__` survives an `allOf` merge. ([#4833](https://github.com/kubb-labs/kubb/pull/4833))
+- A spec `format` such as `constructor` or `toString` is reported as unsupported. ([#4832](https://github.com/kubb-labs/kubb/pull/4832))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio` remembers a project by its config folder, so running it from a subfolder reuses the pairing. A project paired from a subfolder with an older CLI pairs again once. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+- Set `KUBB_STUDIO_CONTROL_PORT` to choose the port of the `kubb studio start` worker. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+- Remove `--allow-file-refs` from `kubb studio`. Use the new `security` option in `kubb.config.ts` instead. ([#4842](https://github.com/kubb-labs/kubb/pull/4842))
+
+  ```diff
+  - npx kubb studio connect --allow-file-refs
+  + // kubb.config.ts
+  + security: { read: { allow: ['../shared-schemas'] } }
+  ```
+
+#### Bug Fixes
+
+- `--token` on `kubb studio snapshot` is deprecated. Set `KUBB_TOKEN` instead, so the key stays out of your shell history. ([#4831](https://github.com/kubb-labs/kubb/pull/4831))
+- Ctrl+C stops `kubb generate --watch` even while a spinner runs, and the command exits with 130 or 143 instead of 0. A failed `kubb generate`, `kubb validate`, or `kubb init` keeps its exit code. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+
+### @kubb/core
+
+#### Features
+
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read. Secret files such as `.env`, private keys, and `credentials.json` are always refused with `KUBB_ACCESS_REFUSED`. `kubb generate`, `kubb validate`, Kubb Studio agents, and the MCP server all follow these rules. ([#4842](https://github.com/kubb-labs/kubb/pull/4842))
+
+  ```ts
+  export default defineConfig({
+    security: {
+      net: { allow: ['specs.corp.internal'] },
+    },
+  })
+  ```
+
+- A missing config, a missing `output.path`, or an unknown `output.format` or `output.lint` tool fails with `KUBB_INVALID_CONFIG`. An invalid `include`, `exclude`, or `override` filter fails with `KUBB_INVALID_PLUGIN_OPTIONS`. ([#4832](https://github.com/kubb-labs/kubb/pull/4832))
+- A plugin that throws fails only itself, with `KUBB_PLUGIN_FAILED`, and the other plugins still run. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+- For plugin authors: `driver.inputNode` is deprecated in favor of `driver.input`, and `runHook` in favor of `runCommand`. Both old names are removed in v6. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [#4837](https://github.com/kubb-labs/kubb/pull/4837))
+
+#### Bug Fixes
+
+- `output.postGenerate` keeps a quoted argument, such as `--flag="a b"`, as one argument. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+- The `kubb-lock.json` hash ignores a `package.json` above the workspace root. A project with such a file gets a new hash on its next run. ([#4835](https://github.com/kubb-labs/kubb/pull/4835))
+- Large specs with long chains of references generate faster and no longer overflow the stack. ([#4835](https://github.com/kubb-labs/kubb/pull/4835))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- An operation-based `include` runs after macros, so operations a macro retags keep their schemas. ([#4833](https://github.com/kubb-labs/kubb/pull/4833))
+
+### @kubb/mcp
+
+#### Features
+
+- `kubb_generate`, `kubb_validate`, and `kubb_init` refuse a git input and paths outside the working directory, and read remote specs from public hosts only. ([#4831](https://github.com/kubb-labs/kubb/pull/4831))
+
+#### Bug Fixes
+
+- `kubb_generate` returns at most 30,000 characters, with the diagnostics first. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+
+### @kubb/renderer-jsx
+
+#### Features
+
+- A component that returns a Promise, a React element, or a plain object fails with `KUBB_RENDER_FAILED`. Keep components synchronous and set `jsxImportSource` to `@kubb/renderer-jsx`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- An agent no longer sends Kubb Studio the fragment of a URL input or query parameters that look like credentials, such as `token` or `X-Amz-Signature`. ([#4831](https://github.com/kubb-labs/kubb/pull/4831))
+- An agent refuses an `input` URL from Kubb Studio on a host that is not public, such as `localhost`, and a file path that leaves the project through a symlink. Write a private URL as `input` in `kubb.config.ts` to keep using it. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [#4842](https://github.com/kubb-labs/kubb/pull/4842))
+- A failed config save restores the spec files it replaced. ([#4837](https://github.com/kubb-labs/kubb/pull/4837))
+
+### kubb
+
+#### Bug Fixes
+
+- `defineConfig` from `kubb` no longer loads `unplugin-kubb` or `unplugin`. ([#4837](https://github.com/kubb-labs/kubb/pull/4837))
+
+## v5.28.6 — Nov 28, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- `kubb studio snapshot` builds `dist` with the `tsdown` on `PATH` when the project has none, such as the one kubb-labs/action provides. ([#4830](https://github.com/kubb-labs/kubb/pull/4830))
+
+## v5.28.5 — Nov 28, 2026
+
+### @kubb/studio
+
+#### Features
+
+- With `--allow-read-ast`, Kubb Studio links each schema and operation to the code generated from it. ([#4826](https://github.com/kubb-labs/kubb/pull/4826))
+
+#### Bug Fixes
+
+- An expired or denied `kubb studio` pairing is reported as `KUBB_STUDIO_REFUSED`, with what to do next. ([#4824](https://github.com/kubb-labs/kubb/pull/4824))
+
+## v5.28.4 — Nov 28, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- `kubb studio snapshot` uploads to the API host of `--url`, such as `https://api.kubb.studio` for `https://kubb.studio`. `KUBB_STUDIO_API_URL` is removed. ([#4823](https://github.com/kubb-labs/kubb/pull/4823))
+
+## v5.28.3 — Nov 27, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb studio` prints the agent ID once connected, and `kubb studio status` shows it. Without `--url`, `kubb studio` uses the Studio the project paired with. ([#4817](https://github.com/kubb-labs/kubb/pull/4817))
+
+## v5.28.2 — Nov 27, 2026
+
+### @kubb/cli
+
+#### Features
+
+- An MCP client can pair an agent with Kubb Studio without a person approving it. Set `KUBB_STUDIO_PAIRING_CODE` to the one-time code from the `kubb_studio_connect` MCP tool. ([#4815](https://github.com/kubb-labs/kubb/pull/4815))
+
+  ```shell
+  KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --no-open
+  ```
+
+## v5.28.1 — Nov 27, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Every `pattern` of an `allOf` is kept, so the value must match all of them. ([#4813](https://github.com/kubb-labs/kubb/pull/4813))
+
+  ```diff
+  - value: z.string().regex(/^[a-z]*$/)
+  + value: z.string().regex(/^[a-z]*$/).regex(/^[^q]*$/)
+  ```
+
+## v5.28.0 — Nov 26, 2026
+
+### @kubb/cli
+
+#### Features
+
+- Every `kubb` command ends with the details first, then one summary line, then `Finished in`. `kubb generate` reports files added, modified, deleted, and unchanged, and `--check` lists each out-of-date file once. ([#4811](https://github.com/kubb-labs/kubb/pull/4811))
+
+  ```text
+  ✓ Generated 18 files · 54 unchanged (12 via kubb-lock.json)
+  ```
+
+- A missing or unknown argument prints the error and a hint to run `--help`, without a stack trace. ([#4811](https://github.com/kubb-labs/kubb/pull/4811))
+
+### @kubb/parser-ts
+
+#### Features
+
+- Inlined files declare a type used more than once a single time, instead of repeating it. A type that refers to itself now inlines too. ([#4810](https://github.com/kubb-labs/kubb/pull/4810))
+
+## v5.27.1 — Nov 26, 2026
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- An inlined import that clashes with a name in the importing file gets an alias, such as `Options as Options2`, instead of declaring `Options` twice. ([#4807](https://github.com/kubb-labs/kubb/pull/4807))
+
+### @kubb/mcp
+
+#### Features
+
+- Add `kubb_diff`, `kubb_add`, `kubb_update`, `kubb_remove`, and `kubb_list`, so an AI client can run every `kubb` command except `studio`. ([#4804](https://github.com/kubb-labs/kubb/pull/4804))
+- Breaking: every MCP tool has a `kubb_` prefix, and the parameters have specific names, such as `configPath` for `config` and `inputPath` for `input`. Update any allow list or prompt that names a tool, such as `mcp__kubb__generate` in Claude Code, which is now `mcp__kubb__kubb_generate`. ([#4808](https://github.com/kubb-labs/kubb/pull/4808))
+
 ## v5.27.0 — Nov 26, 2026
 
 ### @kubb/adapter-oas
