@@ -87,6 +87,8 @@ Kubb does not read environment variables or credential files for telemetry.
 
 Set `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` to `1` or `true`. Kubb then sends nothing and prints no notice.
 
+The CLI asks its [security rules](/docs/5.x/reference/security) whether the telemetry host is allowed, and `DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` deny it. The request itself is sent by a separate process, so `net.proxy` and `net.transport` do not apply to it.
+
 ```shell [Terminal]
 DO_NOT_TRACK=1 kubb generate
 ```

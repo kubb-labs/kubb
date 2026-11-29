@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getLatestVersion, UPDATE_CHECK_INTERVAL_MS } from './updateCheck.ts'
 
@@ -24,7 +25,7 @@ const store = (value: unknown) => {
   mkdirSync(join(home, 'cache'), { recursive: true })
   writeFileSync(storePath(), JSON.stringify(value))
 }
-const mockRegistry = (version = '9.0.0') => vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ version }))
+const mockRegistry = (version = '9.0.0') => vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(Response.json({ version }))
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'kubb-update-check-'))
@@ -92,7 +93,7 @@ describe('getLatestVersion', () => {
   })
 
   it('stores nothing when the registry does not answer', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
 
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
     expect(() => readFileSync(storePath())).toThrow()
@@ -115,7 +116,7 @@ describe('getLatestVersion', () => {
   })
 
   it('ignores an error answer from the registry', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'Not found' }, { status: 404 }))
+    vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(Response.json({ error: 'Not found' }, { status: 404 }))
 
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
   })

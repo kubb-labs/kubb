@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
 import { toError } from '@internals/utils'
-import { type Config, checkoutGitInput, getInputKind } from '@kubb/core'
+import { type Config, checkoutGitInput, createHarness, getInputKind, type Harness } from '@kubb/core'
 import { trackRun } from '../../telemetry.ts'
 import { getConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
@@ -15,6 +15,28 @@ export type ValidateOptions = {
    */
   input: string
   configPath?: string
+}
+
+type Target = { adapter: Config['adapter']; input: string; harness?: Harness }
+
+// As in `kubb generate`, the security rules apply once the config sets `security`.
+function targetOf({ config, input }: { config: Config; input: string }): Target {
+  const root = resolve(config.root || process.cwd())
+  const resolved = getInputKind(input) === 'file' ? resolve(root, input) : input
+  const { security } = config
+  const harness = security ? createHarness({ root, input: resolved, security }) : undefined
+
+  return { adapter: config.adapter, input: resolved, harness }
+}
+
+async function validateTarget({ adapter, input, harness }: Target & { adapter: NonNullable<Target['adapter']> }): Promise<void> {
+  const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input, undefined, { harness }) : undefined
+  try {
+    const scoped = checkout ? harness?.withFolder(checkout.dir) : harness
+    await adapter.validate(checkout?.path ?? input, { throwOnError: true, harness: scoped })
+  } finally {
+    await checkout?.dispose()
+  }
 }
 
 /**
@@ -42,21 +64,16 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     // An array config often repeats one adapter, so each adapter and input pair is validated once.
     const unique = new Map(
       (loaded?.configs ?? []).map((config) => {
-        const resolved = getInputKind(input) === 'file' ? resolve(config.root || process.cwd(), input) : input
-        return [`${config.adapter?.name}\0${resolved}`, { adapter: config.adapter, input: resolved }] as const
+        const target = targetOf({ config, input })
+        return [`${target.adapter?.name}\0${target.input}`, target] as const
       }),
     )
-    const targets: Array<{ adapter: Config['adapter']; input: string }> = loaded ? [...unique.values()] : await fallback()
+    const targets: Array<Target> = loaded ? [...unique.values()] : await fallback()
     if (!targets.length) throw new Error('The Kubb config contains no configurations to validate.')
     for (const target of targets) {
       adapterName = target.adapter?.name
       if (!target.adapter) throw new Error('No adapter is configured. Set adapter in your Kubb config to validate this specification.')
-      const checkout = getInputKind(target.input) === 'git' ? await checkoutGitInput(target.input) : undefined
-      try {
-        await target.adapter.validate(checkout?.path ?? target.input, { throwOnError: true })
-      } finally {
-        await checkout?.dispose()
-      }
+      await validateTarget({ ...target, adapter: target.adapter })
     }
     const specifications = new Set(targets.map((target) => target.input)).size
     const adapterNames = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]

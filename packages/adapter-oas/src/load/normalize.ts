@@ -1,9 +1,8 @@
-import { realpath } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createPublicFetch, escapePointerToken, getErrorMessage, isNotPublicAddressError, isPathInside, memo, toError } from '@internals/utils'
+import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
-import type { AdapterSource, Diagnostic } from '@kubb/kit'
+import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle, parseRef } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
@@ -12,7 +11,9 @@ import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, parseYaml, resolveSource, urlRegExp, type YamlValue } from './source.ts'
+import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp, type YamlValue } from './source.ts'
+
+type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
 // The scan of each document returned unbundled, so a later step can skip a walk it answers.
 const scans = new WeakMap<object, DocumentScan>()
@@ -82,17 +83,6 @@ export function getBaseUri(pathOrUrl: string, root: unknown): string {
 }
 
 /**
- * Whether `filePath` is inside one of `folders`. Links are followed first, so a link inside a
- * folder cannot point outside it.
- */
-async function isInsideFolders(filePath: string, folders: Array<string>): Promise<boolean> {
-  const real = (item: string) => realpath(resolve(item)).catch(() => resolve(item))
-  const target = await real(filePath)
-  const realFolders = await Promise.all(folders.map(real))
-  return [...folders, ...realFolders].some((folder) => isPathInside(target, folder))
-}
-
-/**
  * Bundles a multi-file OpenAPI document into a single document via `api-ref-bundler`.
  *
  * External file schemas are hoisted into named `components.schemas` entries, so a property
@@ -109,11 +99,9 @@ async function isInsideFolders(filePath: string, folders: Array<string>): Promis
  * against the OpenAPI 3.2 `$self` when the document sets one. Every other file or URL read,
  * including one that fails, lands in `sources`. A `$ref` that cannot be read reports
  * `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning when it sits inside an `x-` extension.
- * So does any local file from a URL input, and a local file outside every `fileRefs` folder.
- * Every URL is read with `fetch`, the global `fetch` when unset. With `fileRefs` set and no
- * `fetch`, a `$ref` URL goes through a public-only fetch, which refuses a host,
- * or a redirect to a host, that is not public. A document sent to a sandboxed host then cannot
- * make it request internal addresses. `signal` cancels every request.
+ * So does any local file from a URL input. With `harness`, every `$ref` file and every URL is read
+ * through it, and a target its rules refuse reports `KUBB_ACCESS_REFUSED`. Without one, a `$ref` reads
+ * any file and host. `signal` cancels every request.
  *
  * @example Local file
  * `const document = await bundleDocument('./openapi.yaml')`
@@ -126,29 +114,57 @@ export async function bundleDocument(
   {
     document,
     sources = [],
-    fileRefs,
+    harness,
     signal,
-    fetch,
-  }: { document?: Document; sources?: Array<string>; fileRefs?: Array<string>; signal?: AbortSignal; fetch?: typeof globalThis.fetch } = {},
+  }: {
+    document?: Document
+    sources?: Array<string>
+    harness?: Harness
+    signal?: AbortSignal
+  } = {},
 ): Promise<Document> {
   const cache = memo.create<string, Promise<YamlValue>>()
   // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
   // `https:/`, so key on the canonical href to fetch each source once and to match the input.
   const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : sourcePath)
-  // The folders a `$ref` may read local files from. The host names them, never the document's own
-  // `$self`, so a `$ref` cannot read a stored token elsewhere. A URL input has none.
-  const folders = urlRegExp.test(pathOrUrl) ? [] : fileRefs
-  // A host that limits local files also runs documents it does not trust, so their URLs stay public.
-  const refFetch = fetch ?? (fileRefs !== undefined ? createPublicFetch() : undefined)
   const refused = new Set<string>()
-  const refusedHelp = (refusedPath: string): string => {
-    if (urlRegExp.test(refusedPath)) {
-      return 'This run only fetches `$ref` URLs on public hosts. Inline the schema, or serve it from a public URL. On your own agent, `--allow-file-refs` lifts the limit.'
+  // What the harness refused, by the key of the file or URL it refused.
+  const harnessRefusals = new Map<string, RefusalDiagnostic>()
+  const read = ({ sourcePath, isRef }: { sourcePath: string; isRef: boolean }) => {
+    if (!harness) return resolveSource(sourcePath, { remember: !isRef, signal })
+    return resolveSource(sourcePath, {
+      remember: !isRef,
+      signal,
+      fetch: (url, init) => harness.fetch(url, init),
+      // The input itself is the file the host named, so only what it refers to goes through the rules.
+      read: isRef ? (file) => harness.read(file) : undefined,
+    }).catch((error: unknown) => {
+      if (isRef && isAccessRefused(error)) harnessRefusals.set(toKey(sourcePath), error.diagnostic)
+      throw error
+    })
+  }
+  // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
+  const refTarget = ({ value, baseFile }: { value: unknown; baseFile: string }): string | undefined => {
+    const ref = (value as { $ref?: unknown } | undefined)?.$ref
+    return typeof ref === 'string' ? toKey(parseRef(ref, baseFile).filePath) : undefined
+  }
+  const refDiagnostic = ({ message, target }: { message: string; target: string | undefined }): RefusalDiagnostic => {
+    const harnessRefusal = target === undefined ? undefined : harnessRefusals.get(target)
+    if (harnessRefusal) return harnessRefusal
+    if (target === undefined || !refused.has(target)) {
+      return {
+        code: Diagnostics.code.refNotFound,
+        severity: 'error',
+        message: `Could not bundle an external \`$ref\`. ${message}.`,
+        help: 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
+      }
     }
-    if (folders?.length) {
-      return 'This run only reads local files inside the folders its host allows, such as the project. Move the file there or inline the schema. On your own agent, `--allow-file-refs` lifts the limit.'
+    return {
+      code: Diagnostics.code.accessRefused,
+      severity: 'error',
+      message: `Refused an external \`$ref\` to the local file ${target}.`,
+      help: 'This input reads no local file. Inline the schema, or serve the file from a URL.',
     }
-    return 'This input reads no local file. Inline the schema, or serve the file from a URL.'
   }
 
   let entry = pathOrUrl
@@ -159,17 +175,15 @@ export async function bundleDocument(
     }
     const key = toKey(sourcePath)
     const isRef = key !== toKey(pathOrUrl)
-    const isUrl = urlRegExp.test(sourcePath)
-    const refuse = () => {
-      // api-ref-bundler drops the rejection's message, so `onError` looks the path up here by its key.
+    // A URL input has no folder of its own, so it reads no local file.
+    if (isRef && !urlRegExp.test(sourcePath) && urlRegExp.test(pathOrUrl)) {
       refused.add(key)
       throw new Error(`Refused ${sourcePath}`)
     }
-    if (isRef && !isUrl && folders !== undefined && !(await isInsideFolders(sourcePath, folders))) refuse()
     return memo(cache, key, () => {
       sources.push(key)
-      return resolveSource(sourcePath, { remember: !isRef, signal, fetch: isRef ? refFetch : fetch })
-    }).catch((error: unknown) => (isRef && isUrl && isNotPublicAddressError(error) ? refuse() : Promise.reject(error)))
+      return read({ sourcePath, isRef })
+    })
   }
 
   // api-ref-bundler swallows resolver errors and leaves refs unresolved, so surface an
@@ -185,31 +199,6 @@ export async function bundleDocument(
   entry = getBaseUri(pathOrUrl, root)
   entryDocument = root
 
-  const findRefused = ({ value, baseFile }: { value: unknown; baseFile: string }): string | undefined => {
-    const ref = (value as { $ref?: unknown } | undefined)?.$ref
-    const target = typeof ref === 'string' ? toKey(parseRef(ref, baseFile).filePath) : undefined
-    return target !== undefined && refused.has(target) ? target : undefined
-  }
-  const toRefDiagnostic = ({
-    message,
-    path,
-    pointer,
-    refusedPath,
-  }: {
-    message: string
-    path: ReadonlyArray<string | number>
-    pointer: string | undefined
-    refusedPath: string | undefined
-  }): Diagnostic => ({
-    code: Diagnostics.code.refNotFound,
-    severity: isExtensionPath(path) ? 'warning' : 'error',
-    message: refusedPath
-      ? `Refused an external \`$ref\` to ${urlRegExp.test(refusedPath) ? 'a host that is not public' : 'the local file'} ${refusedPath}.`
-      : `Could not bundle an external \`$ref\`. ${message}.`,
-    help: refusedPath ? refusedHelp(refusedPath) : 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
-    ...(pointer && { location: { kind: 'schema', pointer } }),
-  })
-
   // The bundler takes no `null`, and reports a rejected empty source as an unresolved `$ref`.
   const bundleResolver = async (sourcePath: string): Promise<NonNullable<YamlValue>> =>
     (await resolver(sourcePath)) ?? Promise.reject(new Error(`Empty ${sourcePath}`))
@@ -221,7 +210,11 @@ export async function bundleDocument(
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
         const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
-        const diagnostic = toRefDiagnostic({ message, path, pointer, refusedPath: findRefused({ value, baseFile: state.baseFile }) })
+        const diagnostic: Diagnostic = {
+          ...refDiagnostic({ message, target: refTarget({ value, baseFile: state.baseFile }) }),
+          severity: isExtensionPath(path) ? 'warning' : 'error',
+          ...(pointer && { location: { kind: 'schema', pointer } }),
+        }
         if (!Diagnostics.report(diagnostic) && diagnostic.severity === 'error') {
           throw new Diagnostics.Error(diagnostic)
         }
@@ -296,7 +289,7 @@ const inlineInputName = '<inline input>'
 export async function parseFromConfig(
   source: AdapterSource,
   sources: Array<string> = [],
-  { fileRefs, signal, fetch }: { fileRefs?: Array<string>; signal?: AbortSignal; fetch?: typeof globalThis.fetch } = {},
+  { harness, signal }: { harness?: Harness; signal?: AbortSignal } = {},
 ): Promise<Document> {
   const raw = await (async (): Promise<Document> => {
     // YAML parsing also handles JSON.
@@ -304,13 +297,13 @@ export async function parseFromConfig(
       const data = readInlineData(source.data)
       const isObject = Boolean(data) && typeof data === 'object'
       // `bundleDocument` returns the document as is when it has no external ref.
-      if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, fileRefs, signal, fetch })
+      if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, harness, signal })
       const scan = resolveTargets(data)
       if (isObject) scans.set(data, scan)
       return data
     }
     await assertInputExists(source.path)
-    return bundleDocument(source.path, { sources, fileRefs, signal, fetch })
+    return bundleDocument(source.path, { sources, harness, signal })
   })()
 
   return upgradeDocument(raw, { pathRefs: scans.get(raw)?.pathRefs ?? true })
