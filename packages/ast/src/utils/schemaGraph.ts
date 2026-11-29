@@ -185,7 +185,6 @@ class CycleFinder {
     this.#frames.push({ name, edges: this.#graph.get(name)!.values() })
   }
 
-  // Edges to names outside the graph are ignored.
   #follow({ frame, next }: { frame: Frame; next: string }): void {
     if (!this.#graph.has(next)) return
     if (!this.#index.has(next)) return this.#enter(next)

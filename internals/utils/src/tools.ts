@@ -154,7 +154,6 @@ export function tokenize(command: string): Array<string> {
 function readPiece({ command, index }: { command: string; index: number }): { text: string; end: number } {
   const char = command[index]!
   if (char === '"' || char === "'") return readQuoted({ command, start: index + 1, quote: char })
-  // Only a quote or whitespace is escaped, so a backslash in a Windows path stays.
   if (char === '\\' && /^["'\s]$/.test(command[index + 1] ?? '')) return { text: command[index + 1]!, end: index + 1 }
   return { text: char, end: index }
 }

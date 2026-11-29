@@ -87,7 +87,7 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   return options
 }
 
-// Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter string that is not a valid regular expression, before the walk.
+// Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
 function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
   const lists = { include: options.include, exclude: options.exclude, override: options.override }
   for (const [option, filters] of Object.entries(lists)) {
@@ -96,8 +96,8 @@ function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlug
 }
 
 function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
-  const fail = ({ message, help, cause }: { message: string; help: string; cause?: Error }): never => {
-    throw new Diagnostics.Error({
+  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error }) =>
+    new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
       plugin: pluginName,
@@ -106,13 +106,11 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
       location: { kind: 'config' },
       cause,
     })
-  }
   if (typeof filter !== 'object' || filter === null) {
-    fail({
+    throw invalid({
       message: `has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`,
       help: "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.",
     })
-    return
   }
   if (!('pattern' in filter) || typeof filter.pattern !== 'string') return
   try {
@@ -120,7 +118,7 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
   } catch (error) {
     const cause = toError(error)
     const type = 'type' in filter ? String(filter.type) : 'unknown'
-    fail({
+    throw invalid({
       message: `has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${type}": ${cause.message}`,
       help: 'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
       cause,

@@ -343,16 +343,8 @@ describe('generate', () => {
 
   it('sends no telemetry with track: false', async () => {
     using trackRun = vi.spyOn(telemetry, 'trackRun')
-    const config = {
-      root: process.cwd(),
-      input: { openapi: '3.0.3', info: { title: 'pets', version: '1' }, paths: {} },
-      output: { path: './gen/pets', format: false, lint: false },
-      adapter: adapterOas(),
-      plugins: [],
-      storage: memoryStorage(),
-    } satisfies UserConfig as unknown as Config
 
-    expect(await generate({ configs: [config], hooks: new Hookable<KubbHooks>(), track: false })).toBe(true)
+    expect(await generate({ configs: [config()], hooks: new Hookable<KubbHooks>(), track: false })).toBe(true)
     expect(trackRun).not.toHaveBeenCalled()
   })
 })

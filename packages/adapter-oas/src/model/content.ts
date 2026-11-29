@@ -88,7 +88,10 @@ type BodySchemaContext = {
   document: Document
 }
 
-// The body schema as the spec writes it, before its `$ref` is resolved. For a stream this is the item schema.
+/**
+ * Returns the schema for one media type of a `content` map, before its `$ref` is resolved, with the binary fallback
+ * for an emptied non-JSON entry. For a stream this is the item schema, so `schema: string` next to `itemSchema` types one item.
+ */
 function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | null {
   const entry = getMediaType({ content, contentType, refs })
   if (!contentType || !entry) return null

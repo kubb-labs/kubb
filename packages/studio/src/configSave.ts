@@ -165,7 +165,6 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
     const { failed, originals, wroteDocument } = await writeDocuments(kept, written.outcomes, context.root)
     // An edit whose document failed is left out, so the config never points at a missing file.
     if (failed.size) written = applyEdits(failed)
-    // Atomic, so an interrupted save never leaves a truncated config.
     if (written.changed) await writeAtomic(configFile, written.source).catch((error: unknown) => restoreDocuments(originals, error))
     const { outcomes } = written
     const changed = written.changed || wroteDocument
