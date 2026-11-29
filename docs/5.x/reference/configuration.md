@@ -374,19 +374,33 @@ export default defineConfig({
 ### `security`
 
 :::field{type="{ default?: SecuritySet; cli?: SecuritySet; ci?: SecuritySet; mcp?: SecuritySet; agent?: SecuritySet; sandbox?: SecuritySet; managed?: SecuritySet }"}
-Which local files and hosts a `$ref` in the spec may make Kubb read. Each key is a set for one kind of run, and `default` applies to every kind before that kind's own set. A refused `$ref` fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). See [Security](/docs/5.x/reference/security) for the sets and the values.
+Limits which local files and hosts Kubb reads when your spec points at them with a `$ref`. Without it, `kubb generate` reads every file and host.
+
+Each key is a set of rules for one place Kubb runs, such as `ci` for a CI runner. `default` applies everywhere. A set has two parts:
+
+- `read`: the folders a `$ref` file may be in.
+- `net`: the hosts a `$ref` URL may be on.
 
 ```ts [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+
 export default defineConfig({
   security: {
+    // Everywhere: also read ../shared-schemas, and reach this internal host.
     default: {
-      read: { allow: ['../shared-schemas'], deny: ['fixtures/private/**'] },
-      net: { allow: ['specs.corp.internal'], deny: ['*.example.org'] },
+      read: ['../shared-schemas'],
+      net: { allow: ['specs.corp.internal'] },
     },
-    ci: { net: { proxy: true } },
+    // On a CI runner: no network at all.
+    ci: { net: false },
   },
 })
 ```
+
+A file or host the rules refuse fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). Secret files such as `.env` and keys are always refused.
+
+- [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
+- [Security](/docs/5.x/reference/security) lists every set and value.
 :::
 
 ::
@@ -452,26 +466,34 @@ The adapter `kubb validate` runs depends on the config it finds. See [Which adap
 
 ### External `$ref` files {#external-refs}
 
-When your spec points at another file with a relative `$ref`, Kubb resolves it from the input file's folder. An object or inline input has no file, so its refs resolve from `root`. An OpenAPI 3.2 `$self` changes the base.
+A spec can point at another file or URL with a `$ref`.
 
-Some runs refuse local files:
+- A relative `$ref` resolves from the folder of the input file.
+- An object or inline input has no file, so its refs resolve from `root`.
+- An OpenAPI 3.2 `$self` changes the base.
+- Every request for a URL input or a `$ref` URL stops after 30 seconds.
 
-| Run                 | Local `$ref` files it reads                         |
-| ------------------- | --------------------------------------------------- |
-| A URL input         | None, so a fetched spec cannot read your files      |
-| A Kubb Studio agent | Only files inside the project or the input's folder |
-| A sandbox agent     | None                                                |
-| A managed agent     | Only files in the repository of a git input         |
+What a `$ref` may read depends on where Kubb runs:
 
-To fix a refused file, move it into the project, inline the schema, or add its folder to `read.allow` of the `agent` set in [`security`](/docs/5.x/reference/security).
+| Run                                           | Local `$ref` files                              | `$ref` URLs       |
+| --------------------------------------------- | ----------------------------------------------- | ----------------- |
+| `kubb generate` without [`security`](#security) | Any file                                        | Any host          |
+| `kubb generate` with `security`               | What the rules allow                            | What the rules allow |
+| A URL input                                   | None, so a fetched spec cannot read your files  | As above          |
+| The MCP server, a Kubb Studio agent you host  | Files inside the project or the input's folder  | Public hosts only |
+| A shared (sandbox) Kubb Studio agent          | None                                            | Public hosts only |
+| A hosted (managed) Kubb Studio agent          | Files in the repository of a git input          | Public hosts only |
 
-A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a redirect to such a host. To reach such a host, add it to `net.allow` of the `agent` set. A sandbox or managed agent applies the same limit to a URL input.
+A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.
 
-Every request for a URL input or a `$ref` URL stops after 30 seconds.
+To fix a refused `$ref`:
+
+1. Move the file into the project, or inline the schema.
+2. Or allow its folder with `read`, or its host with `net.allow`, in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
 
 ### Security rules {#security-rules}
 
-The [`security`](#security) option holds one set per kind of run. [Security](/docs/5.x/reference/security) lists the sets, the values, and what is always refused.
+[Security](/docs/5.x/reference/security) lists the sets, the values, and what is always refused.
 
 ### Git input {#git-input}
 
