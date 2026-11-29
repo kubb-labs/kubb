@@ -357,7 +357,7 @@ export class Kubb {
     const storage = self.storage
     const { diagnostics } = await driver.run()
 
-    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.inputNode, sources: driver.inputSources }
+    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.input?.node ?? null, sources: driver.input?.sources }
   }
 
   /**

@@ -203,6 +203,17 @@ function inputAdapter() {
   return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations }) })
 }
 
+describe('Driver#input', () => {
+  test('holds the parsed node, and the deprecated inputNode reads the same node', async () => {
+    const driver = makeDriver(makeConfig())
+    await driver.setup()
+    await driver.run()
+
+    expect(driver.input?.node).toMatchObject({ kind: 'Input' })
+    expect(driver.inputNode).toBe(driver.input?.node)
+  })
+})
+
 describe('Driver fileRefs', () => {
   const gitInput = 'git+https://example.com/api.git#main:specs/openapi.yaml'
 
