@@ -289,23 +289,20 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const packagesToInstall = [`${KUBB_PACKAGE_NAME}@${version}`, ...choices.plugins.map((entry) => installSpec(entry.artifact))]
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
     const dry = { message: `install ${packagesToInstall.length} packages with ${packageManager.name}` }
-    if (yes) {
-      await withSpinner({
-        message: '',
-        promise: dryRun.run(() => installPackages(packagesToInstall, packageManager, cwd), dry),
-        done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
-        plain: true,
-      })
-    }
-    if (!yes) {
-      await installWithSpinner({
-        packages: packagesToInstall,
-        names: `${packagesToInstall.length} packages`,
-        packageManager,
-        cwd,
-        install: async (packages, packageManager, cwd, onLine) => void (await dryRun.run(() => installPackages(packages, packageManager, cwd, onLine), dry)),
-      })
-    }
+    await (yes
+      ? withSpinner({
+          message: '',
+          promise: dryRun.run(() => installPackages(packagesToInstall, packageManager, cwd), dry),
+          done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
+          plain: true,
+        })
+      : installWithSpinner({
+          packages: packagesToInstall,
+          names: `${packagesToInstall.length} packages`,
+          packageManager,
+          cwd,
+          install: async (packages, packageManager, cwd, onLine) => void (await dryRun.run(() => installPackages(packages, packageManager, cwd, onLine), dry)),
+        }))
 
     await withSpinner({
       message: `Writing ${KUBB_CONFIG_FILENAME}`,
