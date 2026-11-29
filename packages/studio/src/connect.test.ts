@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { writeFile as writeFileCallback } from 'node:fs'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -58,7 +59,12 @@ vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ name: 'pl
 // Recorded but real, so a sandbox run's job root can be checked without faking the filesystem.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rename: vi.fn(actual.rename), rm: vi.fn(actual.rm) }
+  return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rm: vi.fn(actual.rm) }
+})
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, writeFile: vi.fn(actual.writeFile) }
 })
 
 // One shared in-memory store stands in for the project on disk, so a test can seed it and watch a run.
@@ -1181,8 +1187,6 @@ describe('saveConfig', () => {
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: true }], changed: true })
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.1.0\n')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
-    // The config is written through a temporary file, which the rename removes.
-    expect((await readdir(project)).filter((name) => name.endsWith('.tmp'))).toStrictEqual([])
   })
 
   it.each([
@@ -1249,12 +1253,14 @@ describe('saveConfig', () => {
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
   })
 
-  // `writeAtomic` renames a staged file into place, so failing the rename for one target fails only that write.
-  function failRenameTo(fileName: string, error: Error) {
-    const actualRename = vi.mocked(rename).getMockImplementation()!
-    vi.mocked(rename).mockImplementation(async (from, to) => (String(to).endsWith(fileName) ? Promise.reject(error) : actualRename(from, to)))
+  function failWriteTo(fileName: string, error: Error) {
+    const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
+    vi.mocked(writeFileCallback).mockImplementation(((file: unknown, ...rest: Array<unknown>) => {
+      if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
+      ;(rest.at(-1) as (error: Error) => void)(error)
+    }) as typeof writeFileCallback)
     cleanups.push(async () => {
-      vi.mocked(rename).mockImplementation(actualRename)
+      vi.mocked(writeFileCallback).mockImplementation(actualWrite as typeof writeFileCallback)
     })
   }
 
@@ -1266,7 +1272,7 @@ describe('saveConfig', () => {
       permissions: { allowConfigEdit: true, allowSaveInput: true },
       connectInfo: { ...info, managed: true },
     })
-    failRenameTo('openapi.yaml', new Error('ENOSPC'))
+    failWriteTo('openapi.yaml', new Error('ENOSPC'))
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
 
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'ENOSPC' }], changed: false })
@@ -1282,7 +1288,7 @@ describe('saveConfig', () => {
       permissions: { allowConfigEdit: true, allowSaveInput: true },
       connectInfo: { ...info, managed: true },
     })
-    failRenameTo('kubb.config.ts', new Error('EACCES'))
+    failWriteTo('kubb.config.ts', new Error('EACCES'))
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
 
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'EACCES' }], changed: false })
@@ -1297,7 +1303,7 @@ describe('saveConfig', () => {
       permissions: { allowConfigEdit: true, allowSaveInput: true },
       connectInfo: { ...info, managed: true },
     })
-    failRenameTo('kubb.config.ts', new Error('EACCES'))
+    failWriteTo('kubb.config.ts', new Error('EACCES'))
     const actualRm = vi.mocked(rm).getMockImplementation()!
     cleanups.push(async () => void vi.mocked(rm).mockImplementation(actualRm))
     vi.mocked(rm).mockImplementation(async (file, options) =>

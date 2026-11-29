@@ -22,7 +22,6 @@ export {
   rm,
   toPosixPath,
   write,
-  writeAtomic,
   writeRaw,
   writesToDisk,
 } from './fs.ts'

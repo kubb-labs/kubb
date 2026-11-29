@@ -2,7 +2,7 @@ import dns from 'node:dns/promises'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
-import { getErrorMessage, isPublicAddress, isRealPathInside, read, toError, writeAtomic } from '@internals/utils'
+import { getErrorMessage, isPublicAddress, isRealPathInside, read, toError, writeRaw } from '@internals/utils'
 import { getInputKind, type Hookable, type InputKind, type KubbHooks } from '@kubb/core'
 import { editConfig } from '@internals/shared'
 import { readInstalledExtensions } from './extensions.ts'
@@ -144,8 +144,7 @@ async function writeDocuments({ kept, outcomes, root }: { kept: Array<KeptEdit>;
     const file = path.join(root, edit.document.fileName)
     try {
       const original = originals.has(file) ? originals.get(file) : await readFile(file).catch(missingAsUndefined)
-      // Staged and renamed into place, so a write that fails partway leaves the spec as it was.
-      await writeAtomic(file, edit.document.text)
+      await writeRaw(file, edit.document.text)
       originals.set(file, original)
       wroteDocument = true
     } catch (error) {
@@ -199,7 +198,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
     const { failed, originals, wroteDocument } = await writeDocuments({ kept, outcomes: written.outcomes, root: context.root })
     // An edit whose document failed is left out, so the config never points at a missing file.
     if (failed.size) written = applyEdits(failed)
-    if (written.changed) await writeAtomic(configFile, written.source).catch((error: unknown) => restoreDocuments({ originals, root: context.root, error }))
+    if (written.changed) await writeRaw(configFile, written.source).catch((error: unknown) => restoreDocuments({ originals, root: context.root, error }))
     const { outcomes } = written
     const changed = written.changed || wroteDocument
     const applied = outcomes.filter((outcome) => outcome.applied).length
