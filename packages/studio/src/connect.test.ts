@@ -1226,6 +1226,27 @@ describe('saveConfig', () => {
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
   })
 
+  it('reports the spec it could not put back when both the config write and the rollback fail', async () => {
+    const project = await projectWithConfig()
+    const { agent } = await connectStudio({
+      root: project,
+      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      connectInfo: { ...info, managed: true },
+    })
+    vi.mocked(rename).mockRejectedValueOnce(new Error('EACCES'))
+    const actualRm = vi.mocked(rm).getMockImplementation()!
+    vi.mocked(rm).mockImplementation(async (file, options) =>
+      String(file).endsWith('openapi.yaml') ? Promise.reject(new Error('EBUSY')) : actualRm(file, options),
+    )
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
+      outcomes: [{ edit, applied: false, reason: 'EACCES. Could not put back openapi.yaml' }],
+      changed: true,
+    })
+    vi.mocked(rm).mockImplementation(actualRm)
+  })
+
   it('reports a failed spec write on its own edit and keeps the config off the missing file', async () => {
     const project = await mkdtemp(join(tmpdir(), 'kubb-save-input-'))
     cleanups.push(() => rm(project, { recursive: true, force: true }))

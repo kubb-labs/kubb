@@ -87,10 +87,21 @@ function missingAsUndefined(error: NodeJS.ErrnoException): undefined {
   return undefined
 }
 
+// A rollback that could not put every spec back, so the save reports the change that is still on disk.
+class DocumentsLeftChanged extends Error {
+  constructor(files: Array<string>, cause: unknown) {
+    super(`${getErrorMessage(cause)}. Could not put back ${files.join(', ')}`, { cause })
+  }
+}
+
 // A failed config write puts the specs back as they were, so every edit is reported unapplied and nothing changed.
-async function restoreDocuments(originals: Map<string, Buffer | undefined>, error: unknown): Promise<never> {
-  await Promise.allSettled([...originals].map(([file, original]) => (original === undefined ? rm(file, { force: true }) : writeFile(file, original))))
-  throw error
+async function restoreDocuments({ originals, root, error }: { originals: Map<string, Buffer | undefined>; root: string; error: unknown }): Promise<never> {
+  const files = [...originals.keys()]
+  const results = await Promise.allSettled(
+    [...originals].map(([file, original]) => (original === undefined ? rm(file, { force: true }) : writeFile(file, original))),
+  )
+  const left = files.filter((_file, index) => results[index]!.status === 'rejected').map((file) => path.relative(root, file))
+  throw left.length ? new DocumentsLeftChanged(left, error) : error
 }
 
 // The peer can send any value, `null` included, so the input is not trusted to be an object.
@@ -165,7 +176,7 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
     const { failed, originals, wroteDocument } = await writeDocuments(kept, written.outcomes, context.root)
     // An edit whose document failed is left out, so the config never points at a missing file.
     if (failed.size) written = applyEdits(failed)
-    if (written.changed) await writeAtomic(configFile, written.source).catch((error: unknown) => restoreDocuments(originals, error))
+    if (written.changed) await writeAtomic(configFile, written.source).catch((error: unknown) => restoreDocuments({ originals, root: context.root, error }))
     const { outcomes } = written
     const changed = written.changed || wroteDocument
     const applied = outcomes.filter((outcome) => outcome.applied).length
@@ -175,7 +186,7 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
   } catch (error) {
     // Refuse every edit so Studio hears back instead of waiting.
     await emit(context.hooks, 'studio:error', { error: toError(error) })
-    return refuse(getErrorMessage(error))
+    return { ...refuse(getErrorMessage(error)), changed: error instanceof DocumentsLeftChanged }
   } finally {
     session.saving = false
   }
