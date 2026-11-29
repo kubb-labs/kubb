@@ -49,10 +49,10 @@ export async function checkInputPath({ input, root, base }: { input: string; roo
 
 /**
  * The harness for a spec the AI client supplies: `$ref` files inside `base` and public hosts only.
- * The client may have written the config too, so its `security` can only close the run further.
+ * The `security` of the config applies as it does in the CLI.
  */
 export function clientHarness({ base, security }: { base: string; security?: Security }): Harness {
-  return createHarness({ root: base, security, locked: true })
+  return createHarness({ root: base, security })
 }
 
 /**

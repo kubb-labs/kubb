@@ -115,7 +115,7 @@ A host on NO_PROXY gets a direct connection, with the address check. An entry is
 | Run | Files it reads | What your `security` can do |
 | --- | --- | --- |
 | A Kubb Studio agent you host | The built-in rules | Open and close |
-| The MCP server | The built-in rules | Only close, since the AI client may have written the config |
+| The MCP server | The built-in rules | Open and close |
 | A shared Kubb Studio agent | None | Only close |
 | A hosted Kubb Studio agent | Only the repository of a git input | Only close |
 

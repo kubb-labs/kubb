@@ -184,6 +184,29 @@ describe('generate tool', () => {
     }
   })
 
+  it('reads a $ref outside the working directory that the security of the config allows', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-shared-'))
+    await writeFile(join(outside, 'pet.json'), JSON.stringify({ type: 'string' }))
+    const spec = {
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { $ref: relative(dir, join(outside, 'pet.json')) } } },
+    }
+    await writeFile(join(dir, 'shared-spec.json'), JSON.stringify(spec))
+    const configPath = join(dir, 'kubb.shared.config.ts')
+    const config = `{ ...globalThis.__kubbMcpTestConfig, input: ${JSON.stringify(join(dir, 'shared-spec.json'))}, security: { read: { allow: [${JSON.stringify(outside)}] } } }`
+    await writeFile(configPath, `export default ${config}\n`)
+
+    try {
+      const { isError } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+      expect(isError).toBe(false)
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
   it('refuses a config input that kubb_init wrote and a symlink later leads outside the working directory', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
     await writeFile(join(outside, 'secret.yaml'), 'openapi: 3.1.0\ninfo: { title: Secret, version: 1.0.0 }\npaths: {}\n')
