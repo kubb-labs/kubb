@@ -23,10 +23,7 @@ export function studioCommand({
     ...definition,
     toKebab: true,
     async run({ values }) {
-      const { migrateLegacyProjectHome } = await import('../../runners/studio/credentials.ts')
       const { runStudio } = await import('../../runners/studio/run.ts')
-      // Before any command reads the project folder, so a pairing an older CLI made from a subfolder is found.
-      await migrateLegacyProjectHome()
       await runStudio(values as StudioValues, action, { block })
     },
   })
