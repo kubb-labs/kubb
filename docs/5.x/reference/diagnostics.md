@@ -98,7 +98,7 @@ The config file threw while loading, or exports no configuration.
 
 ### KUBB_CONFIG_NOT_FOUND {#kubb-config-not-found}
 
-No `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` and `configs/` folders, or a parent folder, and no `--config` path.
+Kubb found no `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` and `configs/` folders, or a parent folder, and no `--config` path was passed.
 
 **Fix:** Run [`kubb init`](/docs/5.x/reference/commands/init), or pass the path with `--config`.
 
@@ -176,7 +176,7 @@ A flag, argument, or environment variable is missing or has a value the command 
 
 ### KUBB_INVALID_DOCUMENT {#kubb-invalid-document}
 
-The `input` has a syntax error, no `openapi` or `swagger` version, or a version Kubb cannot upgrade to OpenAPI 3.1. It also fails when an `input` object refers back to itself, which happens when another tool dereferenced a circular `$ref`.
+The `input` has a syntax error, no `openapi` or `swagger` version, or a version Kubb cannot upgrade to OpenAPI 3.1. Kubb also reports it for a YAML `input` that holds several documents, and for an `input` object that refers back to itself, which happens when another tool dereferenced a circular `$ref`.
 
 **Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec. Pass an `input` object before it is dereferenced, with its `$ref`s in place.
 
@@ -258,9 +258,9 @@ A plugin threw, or reported an error through `ctx.error`.
 
 ### KUBB_PLUGIN_NOT_FOUND {#kubb-plugin-not-found}
 
-A plugin requires another that is not in the config.
+A plugin requires another that is not in the config. [`getResolver`](/docs/5.x/reference/kit/resolvers) also throws it for a name that is neither a plugin in the config nor provided.
 
-**Fix:** Add it to `plugins` in any order, or remove the plugin that needs it. Do not add `@kubb/plugin-oas`: in v5 the adapter reads OpenAPI.
+**Fix:** Add it to `plugins` in any order, or remove the plugin that needs it. For `getResolver`, fix the name. Do not add `@kubb/plugin-oas`: in v5 the adapter reads OpenAPI.
 
 ### KUBB_POST_GENERATE_FAILED {#kubb-post-generate-failed}
 
@@ -290,7 +290,7 @@ A JSX template returned something the renderer cannot use: text outside `<Code>`
 
 [`kubb studio snapshot`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, or the `dist` build failed.
 
-**Fix:** Follow the fix in the message, for example generate fewer files with `include` or `exclude`.
+**Fix:** Follow the fix in the message, such as generating fewer files with `include` or `exclude`.
 
 ### KUBB_STUDIO_COMMAND_REFUSED {#kubb-studio-command-refused}
 

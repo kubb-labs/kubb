@@ -8,6 +8,6 @@
 Core parse result changes:
 
 - Add `parseWithMeta`, which returns `{ node, document, sources }` per parse, so overlapping parses no longer overwrite each other.
-- Deprecate `adapter.document` and `adapter.sources`; use `parseWithMeta`.
-- Add `driver.input` with the parsed `node` and its `sources`.
-- Deprecate `driver.inputNode`; use `driver.input`. Removed in v6.
+- Deprecate `adapter.document` and `adapter.sources`. Use `parseWithMeta` instead.
+- Add `driver.input` with the parsed `node` and its `sources`, and `sources` on `BuildOutput`.
+- Deprecate `driver.inputNode`. Use `driver.input` instead. Removed in v6.
