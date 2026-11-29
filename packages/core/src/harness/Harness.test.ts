@@ -73,7 +73,6 @@ describe('Harness.read', () => {
     '.git/config',
     'credentials.json',
     'k8s/secret.yaml',
-    'app-secrets.yaml',
     '.docker/config.json',
     'terraform.tfvars.json',
     'token.json',
@@ -168,7 +167,7 @@ describe('Harness.read', () => {
   it('reads only the checkout on a managed agent', async () => {
     const root = await project({ 'Pet.yaml': 'type: object' })
     const checkout = await project({ 'Pet.yaml': 'type: string' })
-    const harness = createHarness({ root }, { kind: 'managed', checkoutDir: checkout })
+    const harness = createHarness({ root }, { kind: 'managed' }).withFolder(checkout)
 
     await expect(harness.read(path.join(checkout, 'Pet.yaml'))).resolves.toBe('type: string')
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_ACCESS_REFUSED')

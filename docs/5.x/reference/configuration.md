@@ -502,7 +502,7 @@ Each set has `read` for local files and `net` for hosts. A value is `false` for 
 - A glob takes `*`, `**`, `?`, and one `{a,b}` group. It has no `[abc]` class and no `!` negation, and it matches upper and lower case as written. A pattern without a slash matches the file name in any folder.
 - A `NO_PROXY` entry is `host`, `.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
 - `kubb validate` applies the same rules as `kubb generate`.
-- Secret files are always refused: `.env`, `.env.*`, key and certificate files, `.npmrc`, `.netrc`, `auth.json`, `kubeconfig*`, `*.tfvars`, JSON and YAML files with `credentials`, `secret`, or `token` in the name, and anything under `.git`, `.ssh`, `.aws`, `.kube`, `.gnupg`, `.docker`, or `.kubb`.
+- Secret files are always refused: `.env`, `.env.*`, key and certificate files, `.npmrc`, `.netrc`, `credentials*.json`, `secret.*`, `secrets.*`, `token.json`, `auth.json`, `kubeconfig*`, `*.tfvars`, and anything under `.git`, `.ssh`, `.aws`, `.kube`, `.gnupg`, `.docker`, or `.kubb`.
 - The `input` your config names is always read. Its folder is readable, and every URL on the origin of a URL input is allowed. The host of a git input is allowed the same way, and a git repository on a host the `net` rules refuse is not fetched.
 - `sandbox` and `managed` take only the deny lists of your `default` set. To open one of them, name it.
 - On a Kubb Studio agent without [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), `security` can only close the run further: deny rules, `false`, and `net.public: false`. A `$ref` to the host of a URL input then gets the address check. With the flag, `security` decides what opens, and everything opens when the config sets no `security`.

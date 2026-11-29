@@ -19,7 +19,7 @@ export function cliHarness({ trusted = [] }: { trusted?: Array<string> } = {}): 
   const net = {
     allow: trusted.map((url) => new URL(url).host),
     deny: isOptedOut() ? [new URL(TELEMETRY_URL).host] : [],
-    // The global `fetch` these requests used before went through the proxy only with this variable set.
+    // As with the global `fetch` of Node, the proxy is used only with this variable set.
     proxy: process.env.NODE_USE_ENV_PROXY === '1',
   }
 

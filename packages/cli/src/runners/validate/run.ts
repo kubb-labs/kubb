@@ -33,7 +33,7 @@ async function validateTarget({ adapter, input, harness }: Target & { adapter: N
   const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input, undefined, { harness }) : undefined
   try {
     const scoped = checkout ? harness?.withFolder(checkout.dir) : harness
-    await adapter.validate(checkout?.path ?? input, { throwOnError: true, ...(scoped && { harness: scoped }) })
+    await adapter.validate(checkout?.path ?? input, { throwOnError: true, harness: scoped })
   } finally {
     await checkout?.dispose()
   }

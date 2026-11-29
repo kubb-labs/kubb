@@ -2,7 +2,7 @@ import http from 'node:http'
 import net from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { download, isNotPublicAddressError } from './download.ts'
+import { createPublicLookup, download, isNotPublicAddressError } from './download.ts'
 
 const servers: Array<http.Server> = []
 
@@ -33,7 +33,7 @@ afterEach(async () => {
 
 // One GET with a signal that never fires unless the test passes its own.
 function get(url: string, { blocked, signal = new AbortController().signal }: { blocked?: net.BlockList; signal?: AbortSignal } = {}): Promise<Response> {
-  return download({ url: new URL(url), signal, blocked })
+  return download({ url: new URL(url), signal, lookup: createPublicLookup(blocked) })
 }
 
 describe('download with the public-only lookup', () => {
@@ -53,10 +53,9 @@ describe('download with the public-only lookup', () => {
     expect(isNotPublicAddressError(new Error('wrapped', { cause: new Error('other') }))).toBe(false)
   })
 
-  it('refuses an IP literal and a name that resolves to a private address', async () => {
+  it('refuses a name that resolves to a private address', async () => {
     const url = await serve('127.0.0.1', (_req, res) => res.end('secret'))
 
-    await expect(get(url)).rejects.toThrow('not a public address')
     await expect(get(url.replace('127.0.0.1', 'localhost'))).rejects.toThrow('not a public address')
   })
 

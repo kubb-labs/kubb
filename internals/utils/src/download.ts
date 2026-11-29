@@ -1,7 +1,7 @@
 import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
-import net from 'node:net'
+import type net from 'node:net'
 import process from 'node:process'
 import { Readable, Transform } from 'node:stream'
 import { toError } from './errors.ts'
@@ -59,31 +59,28 @@ function supportsProxyAgent(): boolean {
 }
 
 /**
- * `lookup` resolves the host, and replaces the public-only lookup and the check of an IP address in the URL.
+ * `lookup` resolves the host, and is not asked for an IP address in the URL.
  * With `proxy`, the request goes through HTTP_PROXY or HTTPS_PROXY and `lookup` resolves the proxy.
  */
 export type DownloadOptions = {
   url: URL
   signal: AbortSignal
-  blocked?: net.BlockList
-  lookup?: net.LookupFunction
+  lookup: net.LookupFunction
   headers?: Headers
   proxy?: boolean
 }
 
 class Download {
   readonly #url: URL
-  readonly #blocked: net.BlockList | undefined
   readonly #signal: AbortSignal
-  readonly #lookup: net.LookupFunction | undefined
+  readonly #lookup: net.LookupFunction
   readonly #headers: Headers | undefined
   readonly #proxy: boolean
   #req: http.ClientRequest | undefined
   #body: Transform | undefined
 
-  constructor({ url, blocked, signal, lookup, headers, proxy = false }: DownloadOptions) {
+  constructor({ url, signal, lookup, headers, proxy = false }: DownloadOptions) {
     this.#url = url
-    this.#blocked = blocked
     this.#signal = signal
     this.#lookup = lookup
     this.#headers = headers
@@ -102,8 +99,6 @@ class Download {
     const url = this.#url
     const signal = this.#signal
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return Promise.reject(new Error(`Only http and https URLs are fetched, not ${url.protocol}`))
-    const host = url.hostname.replace(/^\[|\]$/g, '')
-    if (!this.#lookup && net.isIP(host) && !isPublicAddress(host, this.#blocked)) return Promise.reject(new NotPublicAddressError(host))
     if (this.#proxy && !supportsProxyAgent()) {
       return Promise.reject(
         new Error(`This runtime cannot send a request through a proxy. Use Node 22.21, Node 24.5, Bun 1.4, or later, or turn \`net.proxy\` off.`),
@@ -127,9 +122,8 @@ class Download {
         // Without NO_PROXY, so a host on that list cannot get a direct connection that skips the proxy.
         const proxyOptions: http.AgentOptions & { proxyEnv: NodeJS.ProcessEnv } = { proxyEnv: { ...process.env, NO_PROXY: '', no_proxy: '' } }
         const agent = this.#proxy ? new (secure ? https.Agent : http.Agent)(proxyOptions) : false
-        const lookup = this.#lookup ?? createPublicLookup(this.#blocked)
         const headers = { ...Object.fromEntries(this.#headers ?? []), 'accept-encoding': 'identity' }
-        const req = send(url, { method: 'GET', agent, lookup, headers }, (res) => {
+        const req = send(url, { method: 'GET', agent, lookup: this.#lookup, headers }, (res) => {
           const status = res.statusCode ?? 0
           // `new Response` throws for these, outside this promise.
           if (status < 200 || status > 599) {

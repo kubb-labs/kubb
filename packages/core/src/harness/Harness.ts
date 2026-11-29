@@ -23,7 +23,7 @@ type Verdict = { refusal: string } | { guard: boolean; proxy: boolean }
 
 /**
  * What a harness enforces, after the sets of a `security` config are merged for one kind of run.
- * `folders` are always readable, such as the git checkout a managed agent made.
+ * `folders` are always readable, such as a git checkout.
  */
 export type HarnessOptions = {
   root: string
@@ -111,52 +111,42 @@ const plainLookup: net.LookupFunction = (hostname, options, callback) => {
  */
 export class Harness {
   readonly #options: HarnessOptions
-  readonly #root: string
-  readonly #read: ReadPolicy
-  readonly #net: NetPolicy
-  readonly #folders: Array<string>
-  readonly #urls: Array<string>
   readonly #publicLookup = createPublicLookup()
 
   constructor(options: HarnessOptions) {
-    const { root, read: readPolicy, net: netPolicy, folders = [] } = options
+    const { net: netPolicy } = options
     if (netPolicy.mode === 'list' && netPolicy.public && !netPolicy.proxy && !netPolicy.transport.guarded) {
       throw new Error(
         'This run only reaches public hosts, which needs a transport that opens its socket with `lookup`. Set `guarded: true` on the transport once it does, or use `nodeTransport`.',
       )
     }
     this.#options = options
-    this.#root = root
-    this.#read = readPolicy
-    this.#net = netPolicy
-    this.#folders = folders
-    this.#urls = options.urls ?? []
   }
 
   /**
    * A copy of this harness that may also read `folder`, such as a git checkout Kubb made for the input.
    */
   withFolder(folder: string): Harness {
-    return new Harness({ ...this.#options, folders: [...this.#folders, folder] })
+    return new Harness({ ...this.#options, folders: [...(this.#options.folders ?? []), folder] })
   }
 
   async #isInside({ file, folder }: { file: string; folder: string }): Promise<boolean> {
-    if (matchesPath({ pattern: folder, file, root: this.#root })) return true
+    if (matchesPath({ pattern: folder, file, root: this.#options.root })) return true
     if (isGlob(folder)) return false
-    const real = await realpath(expand({ pattern: folder, root: this.#root })).catch(() => undefined)
+    const real = await realpath(expand({ pattern: folder, root: this.#options.root })).catch(() => undefined)
     return real !== undefined && isPathInside(file, real)
   }
 
   async #readRefusal({ resolved, real }: { resolved: string; real: string }): Promise<string | undefined> {
-    const { mode, allow, deny, extensions } = this.#read
-    const root = this.#root
+    const { root, folders: granted = [] } = this.#options
+    const { mode, allow, deny, extensions } = this.#options.read
     const denied = deny.find((pattern) => [resolved, real].some((file) => isDenied({ pattern, file, root })))
     if (denied) return `it matches the deny pattern \`${denied}\``
     if (mode === 'all') return undefined
     if ([resolved, real].some((file) => !extensions.includes(path.extname(file).toLowerCase()))) {
       return `a \`$ref\` file must end in ${extensions.join(', ')}`
     }
-    const folders = mode === 'list' ? [...this.#folders, ...allow] : this.#folders
+    const folders = mode === 'list' ? [...granted, ...allow] : granted
     // The real path decides, so a link inside an allowed folder cannot point outside it.
     const inside = await Promise.all(folders.map((folder) => this.#isInside({ file: real, folder })))
     return inside.includes(true) ? undefined : 'it is outside the folders this run may read'
@@ -167,7 +157,7 @@ export class Harness {
    * Throws `KUBB_ACCESS_REFUSED` for a file the `read` rules do not allow.
    */
   async read(file: string): Promise<string> {
-    const resolved = path.resolve(this.#root, file)
+    const resolved = path.resolve(this.#options.root, file)
     const real = await realpath(resolved).catch(() => resolved)
     const reason = await this.#readRefusal({ resolved, real })
     if (reason) {
@@ -184,23 +174,23 @@ export class Harness {
   #denial(url: URL): string | undefined {
     const shape = shapeRefusal(url)
     if (shape) return shape
-    if (this.#net.mode === 'none') return 'this run has no network access'
-    const denied = this.#net.deny.find((pattern) => matchesHost({ pattern, url }))
+    if (this.#options.net.mode === 'none') return 'this run has no network access'
+    const denied = this.#options.net.deny.find((pattern) => matchesHost({ pattern, url }))
     return denied && `the host matches the deny pattern \`${denied}\``
   }
 
   #trusts(url: URL): boolean {
-    return this.#urls.includes(requestOf(url)) || this.#net.allow.some((pattern) => matchesHost({ pattern, url }))
+    return Boolean(this.#options.urls?.includes(requestOf(url))) || this.#options.net.allow.some((pattern) => matchesHost({ pattern, url }))
   }
 
   #decide(url: URL): Verdict {
-    const { mode, proxy } = this.#net
+    const { mode, proxy } = this.#options.net
     const denial = this.#denial(url)
     if (denial) return { refusal: denial }
     // Without a proxy in the environment, or for a host on NO_PROXY, the connection is direct and the address check stays on.
     const viaProxy = proxy && usesProxy(url)
     if (mode === 'all' || this.#trusts(url)) return { guard: false, proxy: viaProxy }
-    if (!this.#net.public)
+    if (!this.#options.net.public)
       return {
         refusal: this.#options.restricted ? 'this run reaches only hosts it already trusts, and its config cannot add one' : 'the host is not in `net.allow`',
       }
@@ -223,7 +213,7 @@ export class Harness {
     const verdict = this.#decide(url)
     if ('refusal' in verdict) return refuse({ target: display(url), reason: verdict.refusal, help })
 
-    const { transport } = this.#net
+    const { transport } = this.#options.net
     if (verdict.guard && !transport.guarded) return refuse({ target: display(url), reason: 'the transport does not check addresses and no proxy is set', help })
     const lookup = verdict.guard ? this.#publicLookup : plainLookup
     const response = await transport.fetch(url, { signal, headers, lookup, proxy: verdict.proxy }).catch((error: unknown) => {
@@ -250,28 +240,37 @@ export class Harness {
 }
 
 // What the config's own `input` opens. A restricted run trusts the input URL alone, since another party may write its `$ref`s.
-function trustedInput({ root, input, restricted }: { root: string; input: Input | undefined; restricted: boolean }) {
-  if (typeof input !== 'string') return { folders: [], hosts: [], urls: [] }
-  if (isLocalInput(input)) return { folders: [path.dirname(path.resolve(root, input))], hosts: [], urls: [] }
+function trustedInput({
+  root,
+  input,
+  restricted,
+}: {
+  root: string
+  input: Input | undefined
+  restricted: boolean
+}): Record<'folders' | 'hosts' | 'urls', Array<string>> {
+  const nothing = { folders: [], hosts: [], urls: [] }
+  if (typeof input !== 'string') return nothing
+  if (isLocalInput(input)) return { ...nothing, folders: [path.dirname(path.resolve(root, input))] }
   // A git input names its repository after `git+`.
   const target = input.replace(/^git\+/, '')
-  if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return { folders: [], hosts: [], urls: [] }
+  if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return nothing
   const url = new URL(target)
-  if (restricted) return { folders: [], hosts: [], urls: [requestOf(url)] }
-  return { folders: [], hosts: [`${url.hostname}:${portOf(url)}`], urls: [] }
+  if (restricted) return { ...nothing, urls: [requestOf(url)] }
+  return { ...nothing, hosts: [`${url.hostname}:${portOf(url)}`] }
 }
 
 /**
  * Builds the harness for one run: the built-in set for `kind`, with the sets of `security` added.
  * Without `kind`, the run is `ci` on a CI runner and `cli` anywhere else.
  * `input` is the input the config itself names, which is trusted: the folder of a local file is readable
- * wherever local files are, and the origin of a URL is allowed. `checkoutDir` is always readable.
+ * wherever local files are, and the origin of a URL is allowed.
  * With `restricted`, the config can only close the run further, for a host that has not been granted more,
  * and only the input URL itself is trusted.
  */
 export function createHarness(
   { root, input, security = {} }: { root: string; input?: Input; security?: Security },
-  { kind = isCIEnvironment() ? 'ci' : 'cli', checkoutDir, restricted = false }: { kind?: SecurityKind; checkoutDir?: string; restricted?: boolean } = {},
+  { kind = isCIEnvironment() ? 'ci' : 'cli', restricted = false }: { kind?: SecurityKind; restricted?: boolean } = {},
 ): Harness {
   const levels = levelsOf({ security, kind, restricted })
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
@@ -289,7 +288,6 @@ export function createHarness(
     root,
     read: readPolicy.mode === 'none' ? readPolicy : { ...readPolicy, allow: [...readPolicy.allow, ...trusted.folders] },
     net: { ...netPolicy, allow: [...netPolicy.allow, ...trusted.hosts] },
-    folders: checkoutDir ? [checkoutDir] : [],
     urls: trusted.urls,
     restricted,
   })
@@ -300,14 +298,14 @@ const harnesses = memo.create<Security, Map<string, Harness>>({ weak: true })
 
 /**
  * The harness of a run: the one its host passed, or one built from the config's own `security`.
- * `undefined` when neither is set, which reads every file and host as before.
+ * `undefined` when neither is set, and the run then reads every file and host.
  */
 export function resolveHarness({ config, harness }: { config: { root?: string; input?: Input; security?: Security }; harness?: Harness }): Harness | undefined {
   const { security, input } = config
   if (harness || !security) return harness
   const root = path.resolve(config.root || host.cwd())
   // One harness per config, so an adapter that caches a parse by its harness reuses it.
-  const key = [root, isCIEnvironment(), typeof input === 'string' ? input : ''].join('\0')
+  const key = [root, typeof input === 'string' ? input : ''].join('\0')
   const built = memo(harnesses, security, () => memo.create<string, Harness>())
 
   return memo(built, key, () => createHarness({ root, input, security }))

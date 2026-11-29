@@ -394,7 +394,10 @@ export function agentHarness({
   checkoutDir?: string
 }): Harness {
   if (agentType === 'sandbox' || agentType === 'global') return createHarness({ root, security }, { kind: 'sandbox' })
-  if (agentType === 'managed') return createHarness({ root, security }, { kind: 'managed', checkoutDir })
+  if (agentType === 'managed') {
+    const harness = createHarness({ root, security }, { kind: 'managed' })
+    return checkoutDir ? harness.withFolder(checkoutDir) : harness
+  }
   if (!allowFileRefs) return createHarness({ root, input, security }, { kind: 'agent', restricted: true })
   return createHarness({ root, input, security: security ?? { agent: { read: true, net: true } } }, { kind: 'agent' })
 }
