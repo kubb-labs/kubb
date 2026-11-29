@@ -1,6 +1,6 @@
 import { exists, getErrorMessage, read, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
-import { CORE_SCHEMA, YAMLException, constructFromEvents, parseEvents } from 'js-yaml'
+import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents } from '../sourceLocator.ts'
 
 export const urlRegExp = /^https?:\/+/i
@@ -111,7 +111,7 @@ async function readSource(sourcePath: string, options: ReadSourceOptions): Promi
  * Reads and parses one source file or URL referenced during bundling: YAML/JSON is parsed into an
  * object, Markdown is returned as-is (bundled inline rather than dereferenced).
  */
-export async function resolveSource(sourcePath: string, { remember, ...options }: { remember?: boolean } & ReadSourceOptions = {}): Promise<YamlValue> {
+export async function resolveSource(sourcePath: string, { remember, ...options }: { remember?: boolean } & ReadSourceOptions = {}): Promise<object | string> {
   const data = await readSource(sourcePath, options)
 
   if (sourcePath.toLowerCase().endsWith('.md')) {
@@ -130,15 +130,6 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
 }
 
 /**
- * What a YAML or JSON source parses to: a mapping or list, a scalar, or `null` for an empty source.
- */
-export type YamlValue = object | string | number | boolean | null
-
-function isYamlValue(value: unknown): value is YamlValue {
-  return value === null || ['object', 'string', 'number', 'boolean'].includes(typeof value)
-}
-
-/**
  * Parses a YAML (or JSON) spec. A syntax error throws `KUBB_INVALID_DOCUMENT` naming `origin`,
  * with the parser message, which keeps the line and column.
  *
@@ -148,58 +139,34 @@ function isYamlValue(value: unknown): value is YamlValue {
  * through to YAML. Pass `json: false` for a source known to be YAML.
  *
  * `js-yaml` rejects duplicate keys instead of keeping the last one. Its core schema keeps
- * timestamps as strings and `<<` as a plain key, as YAML 1.2 does. A source with several YAML
- * documents throws, an empty one returns `null`, and a lone scalar returns that scalar.
+ * timestamps as strings and `<<` as a plain key, as YAML 1.2 does.
  */
 export function parseYaml(
   data: string,
   { origin, help, json = true, remember = false }: { origin: string; help: string; json?: boolean; remember?: boolean },
-): YamlValue {
+): object {
   if (json && /^\s*[[{]/.test(data)) {
     try {
-      const parsed: unknown = JSON.parse(data)
-      if (isYamlValue(parsed)) return parsed
+      return JSON.parse(data) as object
     } catch {
       // Not JSON, so YAML parses it below.
     }
   }
-  const documents = parseYamlDocuments({ data, origin, help, remember })
-  if (documents.length > 1) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidDocument,
-      severity: 'error',
-      message: `Cannot parse ${origin}: it holds ${documents.length} YAML documents separated by \`---\`, and a spec is one document.`,
-      help,
-      location: { kind: 'config' },
-    })
-  }
-  // An empty source has no document. `null` lets `assertDocument` report that it is not a spec.
-  const [document = null] = documents
-  return isYamlValue(document) ? document : null
-}
-
-function parseYamlDocuments({ data, origin, help, remember }: { data: string; origin: string; help: string; remember: boolean }): Array<unknown> {
   try {
     const events = parseEvents(data, {})
     const documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
     if (remember && documents.length === 1) rememberEvents({ source: data, events })
-    return documents
+    return documents[0] as object
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidDocument,
       severity: 'error',
-      message: `Cannot parse ${origin} as JSON or YAML: ${describeYamlError(error)}`,
+      message: `Cannot parse ${origin} as JSON or YAML: ${getErrorMessage(error)}`,
       help,
       location: { kind: 'config' },
       cause: toError(error),
     })
   }
-}
-
-// The reason and a 1-based line and column, without the source snippet.
-function describeYamlError(error: unknown): string {
-  if (!(error instanceof YAMLException) || !error.mark) return getErrorMessage(error)
-  return `${error.reason} at line ${error.mark.line + 1}, column ${error.mark.column + 1}`
 }
 
 /**

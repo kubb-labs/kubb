@@ -108,31 +108,6 @@ describe('parseFromConfig', () => {
     expect(doc.info.title).toBe('Pets API')
   })
 
-  it('throws KUBB_INVALID_DOCUMENT for inline YAML with several documents', async () => {
-    const error = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.3\n---\nopenapi: 3.1.0\n' }).catch((caught: unknown) => caught)
-
-    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidDocument, message: expect.stringContaining('2 YAML documents') })
-  })
-
-  it('throws KUBB_INVALID_DOCUMENT for an inline object with a reference cycle', async () => {
-    const node: Record<string, unknown> = { type: 'object', properties: {} }
-    ;(node.properties as Record<string, unknown>).children = { type: 'array', items: node }
-    const data = { openapi: '3.1.0', info: { title: 'Tree', version: '1' }, paths: {}, components: { schemas: { Node: node } } }
-    const error = await parseFromConfig({ type: 'data', data }).catch((caught: unknown) => caught)
-
-    expect(Diagnostics.from(error)).toMatchObject({
-      code: Diagnostics.code.invalidDocument,
-      message: expect.stringContaining('#/components/schemas/Node/properties/children/items'),
-    })
-  })
-
-  it('accepts an inline object that shares one object in several places', async () => {
-    const shared = { type: 'string' }
-    const data = { openapi: '3.1.0', info: { title: 'Shared', version: '1' }, paths: {}, components: { schemas: { A: shared, B: shared } } }
-
-    await expect(parseFromConfig({ type: 'data', data })).resolves.toMatchObject({ components: { schemas: { A: shared, B: shared } } })
-  })
-
   it('rejects duplicate keys in inline YAML instead of keeping the last one', async () => {
     const data = 'openapi: 3.0.3\ninfo: { title: Pets API, version: 1.0.0 }\npaths:\n  /pets: {}\n  /pets: {}\n'
     const error = await parseFromConfig({ type: 'data', data }).catch((caught: unknown) => caught)
@@ -182,11 +157,11 @@ describe('parseFromConfig', () => {
     expect((doc as Record<string, unknown>)['x-merge']).toStrictEqual({ '<<': { a: 1 } })
   })
 
-  it('throws KUBB_INVALID_DOCUMENT with the line and column for invalid inline YAML', async () => {
+  it('throws KUBB_INVALID_DOCUMENT with the position for invalid inline YAML', async () => {
     const error = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.0\ninfo:\n  title: [unclosed\n' }).catch((caught: unknown) => caught)
 
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidDocument, location: { kind: 'config' } })
-    expect(Diagnostics.from(error).message).toBe('Cannot parse the inline `input` string as JSON or YAML: deficient indentation at line 4, column 1')
+    expect(Diagnostics.from(error).message).toMatch(/^Cannot parse the inline `input` string as JSON or YAML: .*\(4:1\)/s)
     expect(Diagnostics.from(error).cause).toBeInstanceOf(Error)
   })
 
@@ -386,46 +361,6 @@ function mockFetch(input: string | URL | Request): Promise<Response> {
 }
 
 describe('bundleDocument', () => {
-  it.each([
-    { file: 'name.yaml', text: 'Rex\n', expected: 'Rex' },
-    { file: 'count.yaml', text: '3\n', expected: 3 },
-  ])('inlines the scalar of $file when a ref points at it', async ({ file, text, expected }) => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-scalar-ref-'))
-    try {
-      await writeFile(path.join(dir, file), text)
-      await writeFile(
-        path.join(dir, 'openapi.yaml'),
-        `openapi: 3.1.0\ninfo: { title: T, version: '1' }\npaths: {}\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      default: { $ref: './${file}' }\n`,
-      )
-      const doc = await bundleDocument(path.join(dir, 'openapi.yaml'))
-
-      expect((doc.components?.schemas?.Pet as SchemaObject).default).toStrictEqual(expected)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  it.each([
-    { title: 'an empty file', text: '' },
-    { title: 'a bare scalar', text: 'hello\n' },
-  ])('reports $title set as input as not a document', async ({ text }) => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-scalar-input-'))
-    try {
-      const file = path.join(dir, 'openapi.yaml')
-      await writeFile(file, text)
-      const error = await parseFromConfig({ type: 'path', path: file })
-        .then(assertDocument)
-        .catch((caught: unknown) => caught)
-
-      expect(Diagnostics.from(error)).toMatchObject({
-        code: Diagnostics.code.invalidDocument,
-        message: expect.stringContaining('not an OpenAPI or Swagger document'),
-      })
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
   it('hoists ./ file refs into named components.schemas entries', async () => {
     const doc = await bundleDocument(path.resolve(__dirname, '../../mocks/phantom/main.yaml'))
 
