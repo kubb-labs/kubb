@@ -25,7 +25,7 @@ export type AdapterValidateOptions = { throwOnError?: boolean; harness?: Harness
 export type SourceRange = { start: number; end: number }
 
 /**
- * What one `parseWithMeta` call returns: the AST, the document, and the files and URLs that same call read.
+ * What one `parse` call returns: the AST, the document, and the files and URLs that same call read.
  */
 export type AdapterParseResult<TDocument = unknown> = {
   node: InputNode
@@ -88,22 +88,20 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
   options: TOptions['options']
   /**
    * Parsed source document of the last `parse()` call. `null` before parsing.
-   * @deprecated Read `document` from the result of `parseWithMeta`. Removed in Kubb v6.
+   * @deprecated Return `document` from `parse`. Removed in Kubb v6.
    */
   document: TOptions['document'] | null
   /**
    * The files and URLs the last `parse()` read, such as the ones external `$ref`s point at, including
    * any that could not be read. Inline data is not listed. A tool that watches files can use the list.
    * `kubb generate --watch` does not read it.
-   * @deprecated Read `sources` from the result of `parseWithMeta`. Removed in Kubb v6.
+   * @deprecated Return `sources` from `parse`. Removed in Kubb v6.
    */
   sources?: Array<string>
   /**
-   * Parses like `parse`, and also returns the document and sources of this call. Kubb prefers it over `parse`.
-   */
-  parseWithMeta?: (source: AdapterSource, options?: AdapterParseOptions) => Promise<AdapterParseResult<TOptions['document']>>
-  /**
-   * Parse the source into a universal `InputNode`.
+   * Parse the source into a universal `InputNode`, returned with the document and sources of this call, so
+   * two overlapping parses on one adapter each keep their own. Kubb still runs an adapter that returns a
+   * bare `InputNode`, and then reads the deprecated `document` and `sources` right after the call.
    *
    * An adapter that renames schemas (e.g. collision handling) must stamp `targetName` on
    * every ref node pointing at a renamed schema, so `ast.ref.getName` and `resolver.imports`
@@ -113,7 +111,7 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    * With `harness`, read every `$ref` file with `harness.read` and every URL with `harness.fetch`, so the
    * security rules of the run apply. Unset, a `$ref` reads any file and host.
    */
-  parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<InputNode>
+  parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<AdapterParseResult<TOptions['document']>>
   /**
    * Validate the document at the given path or URL. `harness` works as in `parse`.
    */

@@ -3,7 +3,8 @@ import { vi } from 'vitest'
 import { createMemo } from './memo.ts'
 import { pluginNotFoundError } from './driver.ts'
 import type { Config } from './types.ts'
-import type { Adapter, AdapterFactoryOptions } from './createAdapter.ts'
+import type { PossiblePromise } from '@internals/utils'
+import type { Adapter, AdapterFactoryOptions, AdapterParseResult } from './createAdapter.ts'
 import type { KubbPluginSetupContext, NormalizedPlugin, Plugin, PluginType } from './definePlugin.ts'
 
 /** Creates a `kubb:plugin:setup` context for unit tests. `requirePlugin` fails for names `plugins` does not list. */
@@ -30,20 +31,21 @@ export function createMockedSetupContext<TFactory extends PluginType = PluginTyp
 
 /**
  * Creates a minimal `Adapter` mock for unit tests.
- * `parse` returns an empty `InputNode` by default. Override via `options.parse`.
+ * `parse` returns an empty `InputNode` by default. Override via `options.parse`, which may return a bare
+ * `InputNode` as an older adapter does.
  */
 export function createMockedAdapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptions>(
   options: {
     name?: TOptions['name']
     resolvedOptions?: TOptions['resolvedOptions']
-    parse?: Adapter<TOptions>['parse']
+    parse?: (...args: Parameters<Adapter<TOptions>['parse']>) => PossiblePromise<AdapterParseResult<TOptions['document']> | ast.InputNode>
   } = {},
 ): Adapter<TOptions> {
   const adapter: Adapter<TOptions> = {
     name: (options.name ?? 'oas') as TOptions['name'],
     options: (options.resolvedOptions ?? {}) as TOptions['resolvedOptions'],
     document: null,
-    parse: options.parse ?? (async () => ast.factory.createInput()),
+    parse: (options.parse ?? (async () => ast.factory.createInput())) as Adapter<TOptions>['parse'],
     validate: async () => {},
   }
   return adapter

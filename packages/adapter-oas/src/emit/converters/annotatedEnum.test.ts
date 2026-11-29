@@ -10,7 +10,7 @@ const members = [
 
 async function parse(schema: SchemaObject, openapi = '3.1.0') {
   const adapter = adapterOas({ integerType: 'number' })
-  return adapter.parse({
+  const { node } = await adapter.parse({
     type: 'data',
     data: {
       openapi,
@@ -19,6 +19,7 @@ async function parse(schema: SchemaObject, openapi = '3.1.0') {
       components: { schemas: { Status: schema, Container: { type: 'object', properties: { status: { $ref: '#/components/schemas/Status' } } } } },
     },
   })
+  return node
 }
 
 describe('annotated enums', () => {
