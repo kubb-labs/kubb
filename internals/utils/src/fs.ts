@@ -1,6 +1,5 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
-import { randomUUID } from 'node:crypto'
-import { access, chmod, glob as globNode, lstat, mkdir, readlink, realpath, rename, rm, stat, writeFile as writeFilePromise } from 'node:fs/promises'
+import { access, glob as globNode, lstat, mkdir, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
@@ -157,48 +156,6 @@ export async function writeRaw(path: string, content: string): Promise<void> {
       writeFile(resolved, content, { encoding: 'utf-8' }, (error) => (error ? reject(error) : resolvePromise())),
     )
   }
-}
-
-/**
- * Writes UTF-8 content verbatim through a temporary file in the same folder, then renames it into
- * place. A crash or a full disk mid-write leaves the old file whole instead of truncated. Keeps the
- * mode of a file it replaces and creates missing parent directories. Use it for files a person
- * owns, such as `kubb.config.ts` or `kubb-lock.json`. A symlink stays a symlink: its target gets the content.
- *
- * @example
- * await writeAtomic('./kubb.config.ts', source)
- */
-export async function writeAtomic(path: string, content: string): Promise<void> {
-  const resolved = await linkTarget(resolve(path))
-  const directory = dirname(resolved)
-  await mkdir(directory, { recursive: true })
-  const mode = await stat(resolved).then(
-    ({ mode }) => mode & 0o777,
-    () => undefined,
-  )
-  const temporary = join(directory, `.${basename(resolved)}.${randomUUID()}.tmp`)
-  try {
-    // Created with the old mode, so a private file is never readable by others before the rename.
-    await writeFilePromise(temporary, content, { encoding: 'utf-8', flag: 'wx', ...(mode === undefined ? {} : { mode }) })
-    // The umask can narrow the mode at creation, so it is set again.
-    if (mode !== undefined) await chmod(temporary, mode)
-    await rename(temporary, resolved)
-  } catch (error) {
-    await rm(temporary, { force: true })
-    throw error
-  }
-}
-
-// A rename replaces a symlink with a regular file, so the write goes to the file the link points at,
-// even when that file does not exist yet.
-async function linkTarget(path: string): Promise<string> {
-  let current = path
-  for (let hops = 0; hops < 40; hops++) {
-    const link = await readlink(current).catch(() => undefined)
-    if (link === undefined) return current
-    current = resolve(dirname(current), link)
-  }
-  throw new Error(`Too many symbolic links at ${path}`)
 }
 
 /**
