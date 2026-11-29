@@ -96,6 +96,30 @@ describe('runValidate', () => {
     expect(stripVTControlCharacters(log.mock.calls.flat().join('\n'))).toContain('Adapter  graphql')
   })
 
+  it('passes a harness to the adapter when the config sets security', async () => {
+    const marker = join(cwd, 'harness.txt')
+    await writeFile(
+      join(cwd, 'kubb.config.mjs'),
+      `
+      import { writeFileSync } from 'node:fs'
+      export default {
+        root: ${JSON.stringify(cwd)},
+        security: { default: { net: { deny: ['example.com'] } } },
+        adapter: {
+          name: 'graphql', document: null, options: {},
+          async validate(input, options) {
+            writeFileSync(${JSON.stringify(marker)}, String(options.harness?.allows('https://example.com/x')))
+          },
+        },
+      }
+    `,
+    )
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+    await run({ input: 'schema.graphql' })
+    expect(await readFile(marker, 'utf8')).toBe('false')
+  })
+
   it('does not substitute OpenAPI when a config has no adapter', async () => {
     await writeFile(join(cwd, 'kubb.config.mjs'), `export default { root: ${JSON.stringify(cwd)} }`)
     using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
