@@ -64,6 +64,40 @@ async function runToolPass({ pass, setting, targets, hooks, cwd, signal }: ToolP
   return null
 }
 
+type Report = (failure: { code: ProblemDiagnostic['code']; label: string; error: Error }) => Promise<void>
+
+async function runPostGenerate({
+  config,
+  hooks,
+  signal,
+  report,
+}: Pick<RunOutputPassesOptions, 'config' | 'hooks' | 'signal'> & { report: Report }): Promise<void> {
+  const commands = config.output.postGenerate ?? []
+  if (commands.length === 0) return
+
+  await hooks.callHook('kubb:commands:start')
+  await hooks.callHook('kubb:hooks:start')
+  try {
+    for (const entry of commands) {
+      const { command, name } = typeof entry === 'string' ? { command: entry, name: undefined } : entry
+      const [executable, ...args] = tokenize(command)
+      if (!executable) continue
+
+      const result = await runCommand({ hooks, command: executable, args, name, cwd: config.root, signal })
+      if (result.success) await hooks.callHook('kubb:success', { message: `${styleText('dim', name ?? command)} successfully executed` })
+      if (!result.success) await report({ code: Diagnostics.code.postGenerateFailed, label: 'Post-generate command', error: result.error })
+      signal?.throwIfAborted()
+    }
+  } finally {
+    // Fires on an abort too, so a listener that opened a phase on start can close it.
+    try {
+      await hooks.callHook('kubb:commands:end')
+    } finally {
+      await hooks.callHook('kubb:hooks:end')
+    }
+  }
+}
+
 /**
  * Runs `output.format`, `output.lint` and `output.postGenerate` over the generated output and
  * returns the diagnostics they produced. Each failure is emitted through `Diagnostics.emit` and
@@ -78,7 +112,7 @@ async function runToolPass({ pass, setting, targets, hooks, cwd, signal }: ToolP
  */
 export async function runOutputPasses({ config, outputPath, hooks, signal }: RunOutputPassesOptions): Promise<Array<Diagnostic>> {
   const diagnostics: Array<Diagnostic> = []
-  const report = async (code: ProblemDiagnostic['code'], label: string, error: Error) => {
+  const report: Report = async ({ code, label, error }) => {
     const diagnostic: ProblemDiagnostic = {
       code,
       severity: 'error',
@@ -102,35 +136,12 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
 
     await hooks.callHook(`kubb:${pass.kind}:start`)
     const error = await runToolPass({ pass, setting, targets, hooks, cwd: config.root, signal })
-    if (error) await report(pass.code, pass.label, error)
+    if (error) await report({ code: pass.code, label: pass.label, error })
     await hooks.callHook(`kubb:${pass.kind}:end`)
     signal?.throwIfAborted()
   }
 
-  const commands = config.output.postGenerate ?? []
-  if (commands.length === 0) return diagnostics
-
-  await hooks.callHook('kubb:commands:start')
-  await hooks.callHook('kubb:hooks:start')
-  try {
-    for (const entry of commands) {
-      const { command, name } = typeof entry === 'string' ? { command: entry, name: undefined } : entry
-      const [executable, ...args] = tokenize(command)
-      if (!executable) continue
-
-      const result = await runCommand({ hooks, command: executable, args, name, cwd: config.root, signal })
-      if (result.success) await hooks.callHook('kubb:success', { message: `${styleText('dim', name ?? command)} successfully executed` })
-      if (!result.success) await report(Diagnostics.code.postGenerateFailed, 'Post-generate command', result.error)
-      signal?.throwIfAborted()
-    }
-  } finally {
-    // Fires on an abort too, so a listener that opened a phase on start can close it.
-    try {
-      await hooks.callHook('kubb:commands:end')
-    } finally {
-      await hooks.callHook('kubb:hooks:end')
-    }
-  }
+  await runPostGenerate({ config, hooks, signal, report })
 
   return diagnostics
 }

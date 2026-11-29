@@ -224,18 +224,11 @@ function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> 
   })
 }
 
-/**
- * Converts an OAS `Operation` into an `OperationNode`.
- */
-export function parseOperation({ operation, ...ctx }: OperationParseContext & { operation: Operation }): ast.OperationNode {
-  const { document, refs, contentType, options, parseSchema } = ctx
-  const operationId = getOperationId(operation)
-  const operationName = operationId ? pascalCase(operationId) : undefined
-  const pointer = getOperationPointer(operation)
-  const parameters = getParameters({ operation, refs })
-    .map((entry) => parseParameter({ options, parseSchema, refs, ...entry, parentName: operationName }))
-    .flatMap(spreadQuerystring)
+type RequestBodyContext = { operation: Operation; operationName: string | undefined; pointer: string; ctx: OperationParseContext }
+type ResponseContext = RequestBodyContext & { key: string }
 
+function parseRequestBody({ operation, operationName, pointer, ctx }: RequestBodyContext): Omit<ast.RequestBodyNode, 'kind'> | undefined {
+  const { document, refs, contentType, parseSchema } = ctx
   // A configured contentType restricts the body to that one media type; otherwise every declared one is kept.
   const body = getRequestBody({ operation, refs })
   const bodyRequired = body?.required === true
@@ -254,78 +247,100 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
     })
     return entry ? [ast.factory.createContent({ contentType: ct, ...entry })] : []
   })
+  if (content.length === 0 && !body?.description) return undefined
 
-  const requestBody =
-    content.length > 0 || body?.description
-      ? {
-          pointer: `${pointer}/requestBody`,
-          description: body?.description,
-          required: bodyRequired || undefined,
-          content: content.length > 0 ? content : undefined,
-          extensions: pickExtensions(body),
-        }
-      : undefined
-
-  const responses = getResponseStatusCodes(operation).map((key) => {
-    const response = getResponseByStatusCode({ operation, refs, statusCode: key })
-    // A range such as `2XX` is written `2xx`. Pointers keep the key as the document spells it.
-    const statusCode = key.toLowerCase() as ast.StatusCode
-    // `Status<code>` keeps nested enum names clear of a component schema named `<operation><statusCode>`.
-    const responseName = operationName ? `${operationName}Status${statusCode}` : undefined
-
-    const parseEntrySchema = (ct?: string) =>
-      parseContentEntry({
-        content: response?.content,
-        contentType: ct,
-        contentPointer: `${pointer}/responses/${key}/content`,
-        omit: 'writeOnly',
-        refs,
-        document,
-        parse: (schema) =>
-          schema && Object.keys(schema).length > 0 ? parseSchema({ schema, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType }),
-      })
-
-    const declaredContentTypes = Object.keys(response?.content ?? {})
-    // The adapter `contentType` only narrows a response that has a body.
-    const responseContentTypes = contentType && declaredContentTypes.length ? [contentType] : declaredContentTypes
-    const responseContent = responseContentTypes.map((ct) => ast.factory.createContent({ contentType: ct, ...parseEntrySchema(ct) }))
-
-    // A body-less response keeps one fallback entry so it still resolves to a (void/any) schema.
-    // Its empty `contentType` says there is no body, so plugins do not read a `text/*` request type as a `string` response.
-    if (responseContent.length === 0) {
-      responseContent.push(ast.factory.createContent({ contentType: '', ...parseEntrySchema(contentType) }))
-    }
-
-    const responsePointer = `${pointer}/responses/${key}`
-    // The spec ignores a `Content-Type` header, since `content` already names the media type.
-    const headers = Object.entries(response?.headers ?? {}).flatMap(([name, value]) => {
-      const header = name.toLowerCase() === 'content-type' ? null : refs.deref<OpenAPIV3_1.HeaderObject>(value)
-      if (!header) return []
-      const param: ParameterObject = { ...header, name, in: 'header' }
-      return [
-        parseParameter({ param, pointer: `${responsePointer}/headers/${escapePointerToken(name)}`, parentName: responseName, options, parseSchema, refs }),
-      ]
-    })
-    const links = getLinks(response?.links, refs)
-
-    return ast.factory.createResponse({
-      pointer: responsePointer,
-      statusCode,
-      summary: response?.summary,
-      description: response?.description,
-      content: responseContent,
-      ...(headers.length && { headers }),
-      ...(links && { links }),
-      extensions: pickExtensions(response),
-    })
-  })
-
-  const pickDoc = (key: 'summary' | 'description'): string | undefined => {
-    const own = operation.schema[key]
-    if (typeof own === 'string') return own
-    const fallback = (operation.pathItem as Record<string, unknown>)[key]
-    return typeof fallback === 'string' ? fallback : undefined
+  return {
+    pointer: `${pointer}/requestBody`,
+    description: body?.description,
+    required: bodyRequired || undefined,
+    content: content.length > 0 ? content : undefined,
+    extensions: pickExtensions(body),
   }
+}
+
+function pickDoc({ operation, key }: { operation: Operation; key: 'summary' | 'description' }): string | undefined {
+  const own = operation.schema[key]
+  if (typeof own === 'string') return own
+  const fallback = (operation.pathItem as Record<string, unknown>)[key]
+  return typeof fallback === 'string' ? fallback : undefined
+}
+
+// The spec ignores a `Content-Type` header, since `content` already names the media type.
+function parseResponseHeaders({
+  response,
+  responsePointer,
+  responseName,
+  ctx: { options, parseSchema, refs },
+}: Pick<ResponseContext, 'ctx'> & { response: ResponseObject | null; responsePointer: string; responseName: string | undefined }): Array<ast.ParameterNode> {
+  return Object.entries(response?.headers ?? {}).flatMap(([name, value]) => {
+    const header = name.toLowerCase() === 'content-type' ? null : refs.deref<OpenAPIV3_1.HeaderObject>(value)
+    if (!header) return []
+    const param: ParameterObject = { ...header, name, in: 'header' }
+    return [parseParameter({ param, pointer: `${responsePointer}/headers/${escapePointerToken(name)}`, parentName: responseName, options, parseSchema, refs })]
+  })
+}
+
+function parseResponse({ operation, key, operationName, pointer, ctx }: ResponseContext): ast.ResponseNode {
+  const { document, refs, contentType, options, parseSchema } = ctx
+  const response = getResponseByStatusCode({ operation, refs, statusCode: key })
+  // A range such as `2XX` is written `2xx`. Pointers keep the key as the document spells it.
+  const statusCode = key.toLowerCase() as ast.StatusCode
+  // `Status<code>` keeps nested enum names clear of a component schema named `<operation><statusCode>`.
+  const responseName = operationName ? `${operationName}Status${statusCode}` : undefined
+  const responsePointer = `${pointer}/responses/${key}`
+
+  const parseEntrySchema = (ct?: string) =>
+    parseContentEntry({
+      content: response?.content,
+      contentType: ct,
+      contentPointer: `${responsePointer}/content`,
+      omit: 'writeOnly',
+      refs,
+      document,
+      parse: (schema) =>
+        schema && Object.keys(schema).length > 0 ? parseSchema({ schema, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType }),
+    })
+
+  const declaredContentTypes = Object.keys(response?.content ?? {})
+  // The adapter `contentType` only narrows a response that has a body.
+  const responseContentTypes = contentType && declaredContentTypes.length ? [contentType] : declaredContentTypes
+  const responseContent = responseContentTypes.map((ct) => ast.factory.createContent({ contentType: ct, ...parseEntrySchema(ct) }))
+
+  // A body-less response keeps one fallback entry so it still resolves to a (void/any) schema.
+  // Its empty `contentType` says there is no body, so plugins do not read a `text/*` request type as a `string` response.
+  if (responseContent.length === 0) {
+    responseContent.push(ast.factory.createContent({ contentType: '', ...parseEntrySchema(contentType) }))
+  }
+
+  const headers = parseResponseHeaders({ response, responsePointer, responseName, ctx })
+  const links = getLinks(response?.links, refs)
+
+  return ast.factory.createResponse({
+    pointer: responsePointer,
+    statusCode,
+    summary: response?.summary,
+    description: response?.description,
+    content: responseContent,
+    ...(headers.length && { headers }),
+    ...(links && { links }),
+    extensions: pickExtensions(response),
+  })
+}
+
+/**
+ * Converts an OAS `Operation` into an `OperationNode`.
+ */
+export function parseOperation({ operation, ...ctx }: OperationParseContext & { operation: Operation }): ast.OperationNode {
+  const { document, refs, options, parseSchema } = ctx
+  const operationId = getOperationId(operation)
+  const operationName = operationId ? pascalCase(operationId) : undefined
+  const pointer = getOperationPointer(operation)
+  const parameters = getParameters({ operation, refs })
+    .map((entry) => parseParameter({ options, parseSchema, refs, ...entry, parentName: operationName }))
+    .flatMap(spreadQuerystring)
+
+  const requestBody = parseRequestBody({ operation, operationName, pointer, ctx })
+  const responses = getResponseStatusCodes(operation).map((key) => parseResponse({ operation, key, operationName, pointer, ctx }))
 
   // An empty operation `servers` list overrides nothing, so the path item's servers still apply.
   const servers = operation.schema.servers?.length ? operation.schema.servers : operation.pathItem.servers
@@ -339,8 +354,8 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
     method: (SUPPORTED_METHODS.has(operation.method) ? operation.method.toUpperCase() : operation.method) as ast.HttpMethod,
     path: operation.path,
     tags: Array.isArray(operation.schema.tags) ? operation.schema.tags.map(String) : [],
-    summary: pickDoc('summary') || undefined,
-    description: pickDoc('description') || undefined,
+    summary: pickDoc({ operation, key: 'summary' }) || undefined,
+    description: pickDoc({ operation, key: 'description' }) || undefined,
     deprecated: operation.schema.deprecated || undefined,
     externalDocs: getExternalDocs(operation.schema.externalDocs),
     parameters,
