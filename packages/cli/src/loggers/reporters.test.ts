@@ -282,7 +282,7 @@ describe('installReporters', () => {
     await hooks.callHook('kubb:lifecycle:end')
 
     expect(writes).toHaveLength(1)
-    const reports = JSON.parse(writes[0]!)
+    const reports = JSON.parse(writes[0]!) as Array<unknown>
     expect(reports).toHaveLength(2)
     expect(reports[0]).toMatchObject({ name: 'petstore', status: 'failed', counts: { errors: 1 } })
     expect(reports[1]).toMatchObject({ name: 'orders', status: 'success' })
@@ -316,7 +316,7 @@ describe('installReporters', () => {
 
     installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter] })
     await hooks.callHook('kubb:generation:start', {
-      config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [] } as unknown as Config,
+      config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config,
     })
 
     return lines

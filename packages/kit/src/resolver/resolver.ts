@@ -105,7 +105,9 @@ export class Resolver {
     this.#apply(options)
   }
 
-  /** Exposes the raw build options so `Resolver.merge` can read them across `@kubb/core` copies. */
+  /**
+   * Exposes the raw build options so `Resolver.merge` can read them across `@kubb/kit` copies.
+   */
   get [resolverOptions](): ResolverBuildOptions {
     return this.#options
   }

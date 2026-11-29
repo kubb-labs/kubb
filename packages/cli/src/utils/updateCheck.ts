@@ -60,6 +60,8 @@ export async function getLatestVersion(signal: AbortSignal): Promise<string | un
   const stored = await storage?.getItem(STORE_KEY).catch(() => null)
   if (isStoredCheck(stored) && isFresh(stored.checkedAt)) return stored.version
 
+  // The caller may abort while the cache is read, and a request after that is wasted.
+  if (signal.aborted) return undefined
   const latest = await fetchLatestVersion(signal)
   if (latest) await storage?.setItem(STORE_KEY, { version: latest, checkedAt: Date.now() }).catch(() => undefined)
   return latest

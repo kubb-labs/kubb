@@ -62,6 +62,8 @@ The function gets the CLI context:
 
 Pass an array to generate from several specs in one run. A config function can return an array too.
 
+The array needs at least one config. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array of them.
+
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
 import { pluginTs } from '@kubb/plugin-ts'

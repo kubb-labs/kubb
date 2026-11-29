@@ -1,5 +1,5 @@
 import { join, relative, resolve } from 'node:path'
-import { diffHunks, inParallel, listFiles, read, toPosixPath } from '@internals/utils'
+import { configProblem, diffHunks, INVALID_CONFIG_HELP, inParallel, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
 import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
 import { formatPatch } from 'diff'
 import { diffFile, type FileChange, fingerprintFile, statusKeys } from './utils.ts'
@@ -96,12 +96,24 @@ export class OutputCheck {
   prepare(configs: ReadonlyArray<Config>): Array<Config> {
     return configs.map((config): CheckConfig => {
       // A config without `storage` gets the fs storage from core.
-      if (config.storage && config.storage.name !== 'fs') {
+      if (config.storage && !writesToDisk(config.storage)) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.unknown,
           severity: 'error',
           message: `--check compares files on disk, but this config uses the "${config.storage.name}" storage.`,
           help: 'Run --check on a config that uses the default fs storage.',
+        })
+      }
+
+      // The overrides below hide `output.format` and `output.lint`, so check them first.
+      const problem = configProblem(config.output)
+      if (problem) {
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.invalidConfig,
+          severity: 'error',
+          message: problem,
+          help: INVALID_CONFIG_HELP,
+          location: { kind: 'config' },
         })
       }
 

@@ -21,10 +21,12 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 | `definePlugin`                                                                                                                                            | `defineExtension` with `kind: 'plugin'`                                                   |
 | `defineParser`                                                                                                                                            | `defineExtension` with `kind: 'parser'`                                                   |
 | `createAdapter`                                                                                                                                           | `defineExtension` with `kind: 'adapter'`                                                  |
+| `BuildOutput.driver`                                                                                                                                      | `files`, `input` and `storage` on the same result, and `kubb.config` for the plugins      |
 | `ctx.driver` in plugin hooks                                                                                                                              | `schemas`, `getPlugin` and `memo`                                                         |
 | `Parser.inline` as an `InlineLanguage` object                                                                                                             | `Parser.inline` as a function, `(files) => InlineResult`                                  |
 | `driver.getResolver(pluginName)`                                                                                                                          | `ctx.getResolver(pluginName)` in a template, or `getResolver(pluginName)` from `kubb/kit` |
 | `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver` from `@kubb/core` | The same names from `kubb/kit`                                                            |
+| `assertPluginOption` from `@kubb/core`                                                                                                                    | `assertPluginOption` from `kubb/kit`                                                      |
 
 ## @kubb/kit {#kubb-kit}
 
@@ -41,6 +43,8 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 | `syncSchemaRef`      | `ast.ref.mergeSchema`                              |
 | `isStringType`       | `ast.schema.is(node, 'string')`                    |
 | `macroSimplifyUnion` | `macroDedupeUnion`                                 |
+
+In Kubb v6, `ctx.printer` in a template is typed as possibly `undefined`, as it is at runtime when the plugin registers no printer. Check it before you use it, for example with `if (!ctx.printer) return null`.
 
 ## @kubb/ast {#kubb-ast}
 

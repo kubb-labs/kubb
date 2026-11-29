@@ -66,14 +66,6 @@ async function findConfig({ configPath, base }: { configPath?: string; base: str
   }
 }
 
-async function loadFirstConfig({ file, logLevel, configPath }: { file: string; logLevel?: string; configPath?: string }): Promise<Config> {
-  const [first] = await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } })
-  if (!first) {
-    throw new Diagnostics.Error({ code: Diagnostics.code.unknown, severity: 'error', message: 'The config file exports an empty array of configurations' })
-  }
-  return first
-}
-
 function withOverrides({ userConfig, input, output }: { userConfig: Config; input?: string; output?: string }): Config {
   return {
     ...userConfig,
@@ -123,7 +115,7 @@ export const generateTool = defineTool(
 
       let userConfig: Config
       try {
-        userConfig = await loadFirstConfig({ file, logLevel, configPath })
+        userConfig = (await loadConfigFile<Config>({ file, cli: { logLevel, config: configPath } }))[0]
       } catch (error) {
         return failure(`Failed to load config ${file}`, [Diagnostics.from(error)])
       }

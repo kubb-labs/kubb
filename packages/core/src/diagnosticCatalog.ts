@@ -208,6 +208,13 @@ const diagnosticCatalog = {
       '`output.clean` is enabled and `output.path` resolves to the project root or a parent of it, so cleaning would delete `kubb.config` and every source file.',
     fix: 'Point `output.path` at a subdirectory such as `./src/gen` so clean only removes generated code, or disable `output.clean`.',
   },
+  invalidConfig: {
+    code: 'KUBB_INVALID_CONFIG',
+    title: 'Invalid config',
+    cause:
+      'The config file does not export a config object or a non-empty array of them, the config has no `output.path`, or `output.format` or `output.lint` names a tool Kubb does not know, such as a typo in a JavaScript config.',
+    fix: "Export `defineConfig({ ... })`, or a function that returns one. Set `output.path` to the folder to generate into, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.",
+  },
   invalidPluginOptions: {
     code: 'KUBB_INVALID_PLUGIN_OPTIONS',
     title: 'Invalid plugin options',
@@ -244,7 +251,7 @@ const diagnosticCatalog = {
     title: 'Output passes skipped',
     cause:
       '`output.format`, `output.lint`, or `output.postGenerate` is set, but the `storage` is not named `fs`, so Kubb cannot tell that the files are on disk. It skips those passes and the output manifest.',
-    fix: "Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can set `name: 'fs'`.",
+    fix: 'Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can use the name `fs`.',
   },
   barrelDuplicateExport: {
     code: 'KUBB_BARREL_DUPLICATE_EXPORT',

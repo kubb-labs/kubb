@@ -28,11 +28,11 @@ export type Storage = {
    */
   removeItem(key: string): Promise<void>
   /**
-   * Returns every key. Pass `base` to filter to keys starting with that prefix.
+   * Returns the stored keys. With `base`, a folder, returns the keys inside it as posix paths relative to it.
    */
   readKeys(base?: string): Promise<Array<string>>
   /**
-   * Removes stored entries. Pass `base` to scope the wipe to a key prefix.
+   * Removes stored entries. Pass `base`, a folder, to remove only the keys inside it.
    *
    * Omitting `base` is implementation-defined: in-memory stores wipe every
    * entry, while filesystem-backed stores treat a missing `base` as a no-op so
@@ -47,7 +47,7 @@ export type Storage = {
  * storages. A custom backend writes generated files elsewhere, such as cloud
  * storage or a database.
  *
- * @example In-memory storage (the built-in implementation)
+ * @example A minimal in-memory storage
  * ```ts
  * import { createStorage } from '@kubb/core'
  *
@@ -67,7 +67,9 @@ export type Storage = {
  *     },
  *     async readKeys(base) {
  *       const keys = [...store.keys()]
- *       return base ? keys.filter((k) => k.startsWith(base)) : keys
+ *       if (!base) return keys
+ *       const dir = `${base.replace(/\/+$/, '')}/`
+ *       return keys.filter((k) => k.startsWith(dir)).map((k) => k.slice(dir.length))
  *     },
  *     async empty(base) {
  *       if (!base) store.clear()

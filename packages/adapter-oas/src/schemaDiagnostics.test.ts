@@ -164,6 +164,27 @@ describe('schema diagnostics during parse', () => {
     expect(diagnostics.filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')).toHaveLength(0)
   })
 
+  it('treats a format named after an Object.prototype member as unsupported and keeps a string node', async () => {
+    const formats = ['constructor', 'toString', '__proto__']
+    const properties = Object.fromEntries(formats.map((format) => [format, { type: 'string', format }]))
+    const prototypeFormats = {
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { type: 'object', properties } } },
+    }
+    const adapter = adapterOas({ validate: false })
+    const reported: Array<Diagnostic> = []
+    const input = await Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () => adapter.parse({ type: 'data', data: prototypeFormats }),
+    )
+    const pet = input.schemas.find((schema) => schema.name === 'Pet')
+
+    expect(reported.filter((diagnostic) => diagnostic.code === 'KUBB_UNSUPPORTED_FORMAT')).toHaveLength(formats.length)
+    expect(pet && 'properties' in pet ? pet.properties.map((property) => property.schema.type) : []).toStrictEqual(formats.map(() => 'string'))
+  })
+
   describe('duplicate discriminator values', () => {
     const message = (role: string) => ({
       type: 'object',

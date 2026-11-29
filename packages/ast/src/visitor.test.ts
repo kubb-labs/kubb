@@ -199,6 +199,27 @@ describe('VisitorContext — parent', () => {
 
     expect(parents).toStrictEqual({ input: 'none', schema: 'Input', operation: 'Input' })
   })
+
+  it('passes the parent option to the root of a subtree only', () => {
+    const root = buildSampleTree()
+    const subtree = root.schemas[0]!
+    const seen: Array<[string | undefined, string | undefined]> = []
+    const record = (node: { kind: string }, { parent }: { parent?: { kind: string } }) => {
+      seen.push([node.kind, parent?.kind])
+      return undefined
+    }
+
+    transform(subtree, { parent: root, depth: 'shallow', schema: record })
+    collect(subtree, { parent: root, depth: 'shallow', schema: record })
+    transform(subtree, { parent: root, property: record })
+
+    expect(seen).toStrictEqual([
+      ['Schema', 'Input'],
+      ['Schema', 'Input'],
+      ['Property', 'Schema'],
+      ['Property', 'Schema'],
+    ])
+  })
 })
 
 describe('collect', () => {

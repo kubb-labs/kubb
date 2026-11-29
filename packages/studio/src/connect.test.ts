@@ -34,6 +34,7 @@ import {
   ConfigEditOperation,
   type ConfigRef,
   type GenerateInput,
+  MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
 } from './protocol.ts'
 import type { GenerationRun } from './protocol.ts'
@@ -65,20 +66,10 @@ const disk = vi.hoisted(() => ({
 }))
 vi.mock('@kubb/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@kubb/core')>()
-  const createDisk = (): Storage => {
-    const store = core.memoryStorage()
-    return {
-      ...store,
-      async readKeys(base?: string) {
-        const keys = await store.readKeys(base)
-        return base ? keys.map((key) => key.slice(base.length + 1)) : keys
-      },
-    }
-  }
   return {
     ...core,
     checkoutGitInput: vi.fn(core.checkoutGitInput),
-    fsStorage: () => (disk.storage ??= createDisk()),
+    fsStorage: () => (disk.storage ??= core.memoryStorage()),
     cacheStorage: vi.fn(() => (disk.cache ??= core.memoryStorage())),
   }
 })
@@ -406,6 +397,18 @@ describe('heartbeat', () => {
 
     await vi.advanceTimersByTimeAsync(1)
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
+  })
+
+  it('waits at least 1000 ms between pings when heartbeatInterval is 0', async () => {
+    vi.useFakeTimers()
+    const { socket } = await connectStudio({ heartbeatInterval: 0 })
+    socket.ping.mockResolvedValue(undefined)
+
+    await vi.advanceTimersByTimeAsync(999)
+    expect(socket.ping).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(socket.ping).toHaveBeenCalledOnce()
   })
 
   it('closes a socket Studio never calls connect() on, then reconnects', async () => {
@@ -972,6 +975,32 @@ describe('readFiles', () => {
     await expect(agent.readFiles({ jobId: 'job-1', paths: ['src/gen/pet.ts'], cursor: 0, limit: MAX_PAGE_LINES + 1 })).rejects.toThrow(
       AgentMessage.INVALID_PAGE,
     )
+  })
+
+  it.each([
+    ['no job id', { jobId: '', paths: ['src/gen/pet.ts'] }, AgentMessage.FILE_REQUEST_INVALID],
+    ['paths that are not an array', { jobId: 'job-1', paths: 'src/gen/pet.ts' }, AgentMessage.FILE_REQUEST_INVALID],
+    [
+      'too many paths',
+      { jobId: 'job-1', paths: Array.from({ length: MAX_FILES_PER_REQUEST + 1 }, (_, index) => `src/gen/${index}.ts`) },
+      AgentMessage.TOO_MANY_FILES,
+    ],
+  ])('refuses a request with %s', async (_label, input, message) => {
+    const { agent } = await connectStudio({ permissions: { allowRead: true } })
+
+    // The socket carries any value, so a malformed request reaches the method despite its types.
+    await expect(agent.readFiles(input as never)).rejects.toThrow(message)
+  })
+})
+
+describe('a null input from the peer', () => {
+  it('refuses it on readInput, readFiles and saveConfig instead of throwing a TypeError', async () => {
+    const { agent } = await connectStudio({ permissions: { allowRead: true, allowReadAst: true, allowConfigEdit: true } })
+
+    // The socket carries any value, so `null` reaches the methods despite their types.
+    await expect(agent.readInput(null as never)).rejects.toThrow(AgentMessage.JOB_REQUIRED)
+    await expect(agent.readFiles(null as never)).rejects.toThrow(AgentMessage.FILE_REQUEST_INVALID)
+    await expect(agent.saveConfig(null as never)).resolves.toStrictEqual({ outcomes: [], changed: false })
   })
 })
 

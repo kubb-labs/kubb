@@ -75,7 +75,47 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
     const entryGroup = 'group' in entry.options ? (entry.options.group as Group | null | undefined) : group
     return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
   })
+  assertFilterPatterns({ options, pluginName })
   return options
+}
+
+// Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
+function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
+  const lists = { include: options.include, exclude: options.exclude, override: options.override }
+  for (const [option, filters] of Object.entries(lists)) {
+    for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
+  }
+}
+
+function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
+  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error }) =>
+    new Diagnostics.Error({
+      code: Diagnostics.code.invalidPluginOptions,
+      severity: 'error',
+      plugin: pluginName,
+      message: `Plugin "${pluginName}" ${message}`,
+      help,
+      location: { kind: 'config' },
+      cause,
+    })
+  if (typeof filter !== 'object' || filter === null) {
+    throw invalid({
+      message: `has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`,
+      help: "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.",
+    })
+  }
+  if (!('pattern' in filter) || typeof filter.pattern !== 'string') return
+  try {
+    RegExp(filter.pattern)
+  } catch (error) {
+    const cause = toError(error)
+    const type = 'type' in filter ? String(filter.type) : 'unknown'
+    throw invalid({
+      message: `has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${type}": ${cause.message}`,
+      help: 'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
+      cause,
+    })
+  }
 }
 
 /**

@@ -775,7 +775,8 @@ export type BuildOutput = {
    */
   files: Array<FileNode>
   /**
-   * The plugin driver that orchestrated this build.
+   * The plugin driver that ran this build, disposed: only `plugins` and `config` keep their values.
+   * @deprecated Read `files`, `input`, and `storage` instead. Kubb v6 removes this field.
    */
   driver: Driver
   /**

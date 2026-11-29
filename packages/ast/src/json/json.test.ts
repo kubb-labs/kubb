@@ -24,10 +24,13 @@ function refsOf(input: InputNode): Array<RefSchemaNode> {
 
 describe('stringify', () => {
   it('writes a schema that two refs point at once', () => {
-    const document = JSON.parse(stringify(createPetInput()))
+    const document = JSON.parse(stringify(createPetInput())) as {
+      targets: Array<unknown>
+      input: { schemas: Array<{ properties: Array<{ schema: { schema: number } }> }> }
+    }
 
     expect(document.targets).toHaveLength(1)
-    expect(document.input.schemas[0].properties.map((property: { schema: { schema: number } }) => property.schema.schema)).toStrictEqual([0, 0])
+    expect(document.input.schemas[0]!.properties.map((property) => property.schema.schema)).toStrictEqual([0, 0])
   })
 
   it('writes a ref target that points back at itself', () => {
@@ -60,6 +63,7 @@ describe('parse', () => {
     const examples = [
       { kind: 'Schema', type: 'ref', schema: 0 },
       { kind: 'Schema', type: 'ref', schema: { id: 1 } },
+      { kind: 'Schema', type: 'ref', schema: [1, 2] },
     ]
     const input = createInput({ schemas: [createSchema({ type: 'object', name: 'Pet', examples })], operations: [] })
 
@@ -79,6 +83,18 @@ describe('parse', () => {
 
   it('throws when the text has no input or targets', () => {
     expect(() => parse('{"version":1}')).toThrow('`input` or `targets` is missing')
+  })
+
+  it.each([
+    ['an input that is not an Input node', '{"version":1,"input":{"kind":"Schema"},"targets":[]}', '`input` is not an Input node'],
+    ['an input without a schemas array', '{"version":1,"input":{"kind":"Input","operations":[]},"targets":[]}', '`input` is not an Input node'],
+    [
+      'a target that is not an object',
+      '{"version":1,"input":{"kind":"Input","schemas":[],"operations":[]},"targets":[{"kind":"Schema"},3]}',
+      'target 1 is not an object',
+    ],
+  ])('throws on %s', (_label, text, message) => {
+    expect(() => parse(text)).toThrow(`Cannot read this AST JSON: ${message}`)
   })
 
   it('throws when a ref points at a missing target', () => {

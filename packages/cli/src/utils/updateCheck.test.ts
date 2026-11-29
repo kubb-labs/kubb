@@ -58,6 +58,15 @@ describe('getLatestVersion', () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 
+  it('skips the request once the signal is aborted', async () => {
+    const fetch = mockRegistry()
+    const controller = new AbortController()
+    controller.abort()
+
+    expect(await getLatestVersion(controller.signal)).toBeUndefined()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('answers from a fresh stored check without a request', async () => {
     store({ version: '8.1.0', checkedAt: NOW - UPDATE_CHECK_INTERVAL_MS + 1_000 })
     const fetch = mockRegistry()

@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { gzipSync } from 'node:zlib'
+import { isPlainObject } from '@internals/shared'
 import { detectTool, getErrorMessage, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
 import { type Config, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
 import { ofetch } from 'ofetch'
@@ -278,6 +279,10 @@ export async function createSnapshot({
   body.set('metadata', JSON.stringify({ ...metadata, hashes, peerDependencies } satisfies SnapshotUploadMetadata))
   body.set('tarball', new Blob([new Uint8Array(bytes)], { type: 'application/gzip' }), 'snapshot.tgz')
 
+  return uploadSnapshot({ url, apiKey, body, signal })
+}
+
+async function uploadSnapshot({ url, apiKey, body, signal }: { url: URL; apiKey: string; body: FormData; signal?: AbortSignal }): Promise<PublishedSnapshot> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
   const { ok, status, _data } = await ofetch.raw<{ snapshot?: PublishedSnapshot; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
@@ -297,12 +302,36 @@ export async function createSnapshot({
       help: 'Check the API key and your plan, then try again.',
     })
   }
-  if (!_data?.snapshot)
+  const snapshot: unknown = _data?.snapshot
+  if (!isPublishedSnapshot(snapshot))
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
       message: `Kubb Studio returned no snapshot (status ${status})`,
       help: 'Try again later.',
     })
-  return _data.snapshot
+  return snapshot
+}
+
+function isStringArray(value: unknown): value is Array<string> {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isOptionalChanges(value: unknown): boolean {
+  if (value === undefined) return true
+  return (
+    isPlainObject(value) &&
+    (value.base === null || isPlainObject(value.base)) &&
+    isStringArray(value.added) &&
+    isStringArray(value.changed) &&
+    isStringArray(value.removed)
+  )
+}
+
+// Checks the fields `kubb studio snapshot` prints, so a malformed answer fails here and not while printing.
+function isPublishedSnapshot(value: unknown): value is PublishedSnapshot {
+  if (!isPlainObject(value) || !isPlainObject(value.agent)) return false
+  if (!isStringArray([value.id, value.url, value.snapshotIdUrl, value.expiresAt, value.agent.id])) return false
+  if (value.webUrl !== undefined && typeof value.webUrl !== 'string') return false
+  return isOptionalChanges(value.changes) && isOptionalChanges(value.branchChanges)
 }

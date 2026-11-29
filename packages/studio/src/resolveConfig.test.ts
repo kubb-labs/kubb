@@ -129,7 +129,10 @@ describe('mergeOptions', () => {
   })
 
   it('drops unsafe keys at any depth from a value the disk does not have', () => {
-    const merged = mergeOptions({}, JSON.parse('{"group":{"__proto__":{"polluted":true},"type":"tag"},"exclude":[{"constructor":1,"type":"tag"}]}'))
+    const merged = mergeOptions(
+      {},
+      JSON.parse('{"group":{"__proto__":{"polluted":true},"type":"tag"},"exclude":[{"constructor":1,"type":"tag"}]}') as Record<string, unknown>,
+    )
 
     expect(merged).toStrictEqual({ group: { type: 'tag' }, exclude: [{ type: 'tag' }] })
     expect(Object.getPrototypeOf(merged.group)).toBe(Object.prototype)
@@ -231,7 +234,7 @@ describe('resolvePlugins', () => {
 
   it('drops unsafe keys from the options of a plugin only Studio names', async () => {
     const [plugin] = await resolvePlugins({
-      plugins: [{ name: '@kubb/plugin-ts', options: JSON.parse('{"__proto__":{"polluted":true},"enumType":"asConst"}') }],
+      plugins: [{ name: '@kubb/plugin-ts', options: JSON.parse('{"__proto__":{"polluted":true},"enumType":"asConst"}') as Record<string, unknown> }],
       root: process.cwd(),
     })
 

@@ -56,7 +56,7 @@ function baseOptions(overrides: Partial<SnapshotOptions> = {}): SnapshotOptions 
 }
 
 function printedJson() {
-  return JSON.parse(String(vi.mocked(console.log).mock.calls[0]?.[0]))
+  return JSON.parse(String(vi.mocked(console.log).mock.calls[0]?.[0])) as Record<string, unknown>
 }
 
 beforeEach(() => {

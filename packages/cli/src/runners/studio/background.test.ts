@@ -31,7 +31,7 @@ it('allows one simultaneous owner and stops only through authenticated control',
   await owner.state('connected')
   expect(await getWorkerStatus()).toMatchObject({ running: true, state: 'connected', pid: process.pid })
   const file = path.join(getProjectKubbHome(), 'worker.json')
-  const record = JSON.parse(await readFile(file, 'utf8'))
+  const record = JSON.parse(await readFile(file, 'utf8')) as { port: number }
   expect((await stat(file)).mode & 0o777).toBe(0o600)
 
   // An unrelated local client must not be able to stop this project.
@@ -60,7 +60,7 @@ it('reclaims stale state without signaling its PID and retains login-required st
   if ('existing' in first) throw new Error('Unexpected owner')
   await first.close()
   const file = path.join(getProjectKubbHome(), 'worker.json')
-  const record = JSON.parse(await readFile(file, 'utf8'))
+  const record = JSON.parse(await readFile(file, 'utf8')) as { port: number }
   // PID reuse is harmless: ownership comes from the listener and nonce.
   await writeFile(file, JSON.stringify({ ...record, pid: process.pid, state: 'connected' }))
   await expect(stopWorker()).resolves.toBeUndefined()

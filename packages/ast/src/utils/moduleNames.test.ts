@@ -119,6 +119,33 @@ describe('createImport', () => {
   })
 })
 
+describe('a copy made without object spread', () => {
+  const clone = <T>(node: T): T => JSON.parse(JSON.stringify(node)) as T
+
+  it('keeps the stale name of a JSON copy of an import unless the copy drops it', () => {
+    const copy = clone(createImport({ names: [{ name: 'Pet', space: 'value' }], path: './pet' }))
+    const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = copy
+
+    // The documented limitation: the copied `name` reads as an override and the new names are dropped.
+    expect(createImport({ ...copy, names: [{ name: 'Tag', space: 'value' }] }).names).toBeNull()
+    expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
+  })
+
+  it('keeps the deprecated name of a spread node made without names unless the spread drops it', () => {
+    const imp = createImport({ name: ['Pet'], path: './pet' })
+    const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = imp
+
+    expect(createImport({ ...imp, names: [{ name: 'Tag', space: 'value' }] })).toMatchObject({ names: null, name: ['Pet'] })
+    expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
+  })
+
+  it('applies the isTypeOnly of a JSON copy to the space of new names', () => {
+    const { name: _name, ...copy } = clone(createImport({ names: [{ name: 'Pet', space: 'type' }], path: './pet' }))
+
+    expect(createImport({ ...copy, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'type' }])
+  })
+})
+
 describe('createExport', () => {
   it('uses new names passed on a spread export instead of the stale deprecated fields', () => {
     const exp = createExport({ names: [{ name: 'Pet' }], path: './pet' })

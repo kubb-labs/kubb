@@ -246,3 +246,10 @@ export async function isRealPathInside({ target, base }: { target: string; base:
   const [real, realBase] = await Promise.all([realPath(target), realPath(base)])
   return real !== undefined && realBase !== undefined && isPathInside(real, realBase)
 }
+
+/**
+ * Whether `storage` writes to disk, which Kubb knows only for a storage named `'fs'`.
+ */
+export function writesToDisk(storage: { name: string }): boolean {
+  return storage.name === 'fs'
+}

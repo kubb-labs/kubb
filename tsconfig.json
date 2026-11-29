@@ -24,6 +24,7 @@
       "@kubb/plugin-barrel": ["./packages/plugin-barrel/src/index.ts"]
     }
   },
+  "files": ["./env.d.ts"],
   "include": ["./package.json", "./tsdown.config.ts", "./vitest.config.ts", "./src/**/*", "tests"],
   "exclude": ["node_modules", "dist", "tmp", "coverage", "**/__snapshots__/**"]
 }

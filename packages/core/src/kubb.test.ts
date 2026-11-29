@@ -10,7 +10,7 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './defineExtension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './createAdapter.ts'
-import type { Plugin } from './definePlugin.ts'
+import type { Filter, Plugin } from './definePlugin.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/Harness.ts'
@@ -236,6 +236,56 @@ describe('createKubb', () => {
       name: 'DiagnosticError',
       diagnostic: { code: Diagnostics.code.incompatibleExtension, severity: 'error', plugin: 'plugin-future', location: { kind: 'config' } },
     })
+  })
+
+  it('returns a disposed driver from safeBuild that keeps only plugins and config', async () => {
+    const kubb = createKubb(config, { hooks: new Hookable<KubbHooks>() })
+    const { driver, files } = await kubb.safeBuild()
+
+    expect(files.length).toBeGreaterThan(0)
+    expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
+    expect(driver.config).toBe(kubb.config)
+    expect(driver.fileManager.files).toStrictEqual([])
+    expect(driver.inputNode).toBeNull()
+    expect(() => kubb.driver).toThrow()
+  })
+
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the plugin and the filter for an invalid string pattern', async () => {
+    const filtered = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-filter' },
+      setup: () => ({ exclude: [{ type: 'tag', pattern: '(' }] }),
+    })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      {
+        code: Diagnostics.code.invalidPluginOptions,
+        severity: 'error',
+        plugin: 'plugin-filter',
+        message: expect.stringContaining('Plugin "plugin-filter" has an invalid `exclude` pattern "(" for type "tag"'),
+      },
+    ])
+  })
+
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
+    const filtered = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-filter' },
+      // A JavaScript config can pass a string where a filter object belongs.
+      setup: () => ({ include: ['pet'] as unknown as Array<Filter> }),
+    })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      {
+        code: Diagnostics.code.invalidPluginOptions,
+        plugin: 'plugin-filter',
+        message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
+      },
+    ])
   })
 
   it('names the plugin whose setup threw, so the summary counts it as failed', async () => {
@@ -526,8 +576,54 @@ describe('Kubb#generate', () => {
     expect(processOutput).toHaveBeenCalledTimes(calls)
     expect(formatStarted).not.toHaveBeenCalled()
     expect(result.diagnostics).toMatchObject([
-      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because storage "memory" is not "fs".' },
+      { code: 'KUBB_OUTPUT_PASSES_SKIPPED', severity: 'warning', message: 'Skipped output.format because storage "memory" does not write to disk.' },
     ])
+  })
+
+  it.each([['is named fs without the flag', { name: 'fs' }]])('runs processOutput when a custom storage %s', async (_name, overrides) => {
+    hooks = new Hookable<KubbHooks>()
+    const processOutput = vi.fn(async () => [])
+    const storage = { ...memoryStorage(), ...overrides }
+
+    const result = await createKubb(makeConfig({ root: tempRoot(), storage, output: { path: './gen', format: 'prettier' } }), { hooks }).generate({
+      processOutput,
+    })
+
+    expect(result.success).toBe(true)
+    expect(processOutput).toHaveBeenCalledTimes(1)
+    expect(result.diagnostics.filter((diagnostic) => 'code' in diagnostic && diagnostic.code === 'KUBB_OUTPUT_PASSES_SKIPPED')).toStrictEqual([])
+  })
+
+  it.each([
+    ['a missing output.path', { path: undefined }, '`output.path` is required'],
+    ['an unknown output.format tool', { path: './gen', format: 'prettierr' }, '`output.format` is "prettierr", which is not a known tool'],
+    ['an unknown output.lint tool', { path: './gen', lint: 'eslintt' }, '`output.lint` is "eslintt", which is not a known tool'],
+  ])('fails with a config diagnostic for %s', async (_name, output, message) => {
+    hooks = new Hookable<KubbHooks>()
+    const processOutput = vi.fn(async () => [])
+    const started = vi.fn()
+    hooks.hook('kubb:generation:start', started)
+    // A JavaScript config can hold values the types reject.
+    const config = makeConfig({ root: tempRoot(), output: output as unknown as Config['output'] })
+
+    const result = await createKubb(config, { hooks }).generate({ processOutput })
+
+    expect(result.success).toBe(false)
+    expect(processOutput).not.toHaveBeenCalled()
+    // Its listeners read `output.path`, so an invalid config never reaches them.
+    expect(started).not.toHaveBeenCalled()
+    expect(result.diagnostics).toMatchObject([
+      { code: 'KUBB_INVALID_CONFIG', severity: 'error', location: { kind: 'config' }, message: expect.stringContaining(message) },
+    ])
+  })
+
+  it('treats null as off for output.format and output.lint', async () => {
+    hooks = new Hookable<KubbHooks>()
+    const output = { path: './gen', format: null, lint: null } as unknown as Config['output']
+
+    const result = await createKubb(makeConfig({ root: tempRoot(), output }), { hooks }).generate({ processOutput: async () => [] })
+
+    expect(result.success).toBe(true)
   })
 
   it('does not warn about skipped output passes when the code is ignored', async () => {
@@ -662,9 +758,11 @@ describe('Kubb#generate', () => {
     const project = createProject({ format: false })
     await project.generate()
 
-    expect(Object.keys(JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')).inputs)).toStrictEqual([
-      'gen',
-    ])
+    const lockfile = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')) as {
+      inputs: Record<string, unknown>
+    }
+
+    expect(Object.keys(lockfile.inputs)).toStrictEqual(['gen'])
   })
 
   it('records no inputs for an adapter that does not list the files it read', async () => {
@@ -804,5 +902,20 @@ describe('Kubb.generate', () => {
 
     expect(results.map((result) => result.success)).toStrictEqual([false, true])
     expect(results.map((result) => result.kubb.config.adapter)).toStrictEqual([broken.adapter, expect.anything()])
+  })
+
+  it('reports KUBB_INVALID_CONFIG for a shared config without output', async () => {
+    // A JavaScript config can leave out `output` without a type error.
+    const config = {
+      root: '/project',
+      input: './spec.json',
+      shared: { path: './gen/common' },
+      adapter: createMockedAdapter(),
+      storage: memoryStorage(),
+    } as unknown as UserConfig
+
+    const [result] = await Array.fromAsync(Kubb.generate([config]))
+
+    expect(result?.diagnostics).toMatchObject([{ code: 'KUBB_INVALID_CONFIG' }])
   })
 })

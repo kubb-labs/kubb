@@ -61,6 +61,19 @@ describe('pollForPairingToken', () => {
     await expect(promise).resolves.toEqual(result)
   })
 
+  it.each([
+    ['no agent', { token: 'agent-token' }],
+    ['an agent without a slug', { token: 'agent-token', agent: { id: '1', name: 'demo' } }],
+  ])('throws the empty pairing response error on an approval with %s', async (_label, response) => {
+    fetchMock.mockResolvedValueOnce(createMockResponse(response))
+
+    const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
+    promise.catch(() => {})
+    await vi.runAllTimersAsync()
+
+    await expect(promise).rejects.toThrow('Kubb Studio returned an empty pairing response, pair again')
+  })
+
   it("surfaces Studio's error_description on access_denied", async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'access_denied', error_description: 'agent limit reached' }, 403))
 
@@ -232,7 +245,7 @@ describe('renewAgentToken', () => {
 
     await renewAgentToken({ ...options, privateKey })
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body))
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string }
     expect(body).toStrictEqual({ machine_id: 'secret', signed_at: Date.now(), signature: expect.any(String) })
     const payload = getTokenRefreshPayload({ token: 'old-token', signedAt: body.signed_at })
     const publicKey = getAgentPublicKey(privateKey)
@@ -304,7 +317,7 @@ describe('redeemPairingCode', () => {
     expect(String(url)).toBe('https://studio.test/api/agent/token')
     expect(init.method).toBe('POST')
     expect(init.redirect).toBe('error')
-    const body = JSON.parse(String(init.body))
+    const body = JSON.parse(String(init.body)) as { public_key: string }
     expect(body).toStrictEqual({
       pairing_code: pairingCode,
       machine_token: hash('sha256', 'secret'),

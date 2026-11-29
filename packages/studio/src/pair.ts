@@ -248,7 +248,7 @@ function nextPollInterval({ response, intervalMs }: { response: PollResponse; in
 }
 
 function isPairingResult(response: PollResponse): response is PairingResult {
-  return 'token' in response && typeof response.token === 'string'
+  return 'token' in response && typeof response.token === 'string' && 'agent' in response && isAgent(response.agent)
 }
 
 /**

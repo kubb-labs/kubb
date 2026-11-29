@@ -150,6 +150,16 @@ The `input` has a syntax error, no `openapi` or `swagger` version, or a version 
 
 **Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec.
 
+### KUBB_INVALID_CONFIG {#kubb-invalid-config}
+
+One of these is wrong, and Kubb stops before it generates:
+
+- The config file exports something other than a config object or a non-empty array of them, such as `null` from a config function. The message names the file.
+- The config has no `output.path`.
+- [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names a tool Kubb does not know, such as `'prettierr'`.
+
+**Fix:** Export `defineConfig({ ... })`, or a function that returns one. Set `output.path`, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.
+
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 
 A plugin's options cannot work as given, such as `group` or `sdk.mode: 'tag'` with file output. The message names the case.
@@ -276,7 +286,7 @@ The spec fails OpenAPI schema validation, so the output can be incomplete or wro
 
 `output.format`, `output.lint`, or `output.postGenerate` is set, but the `storage` is not named `fs`, so Kubb cannot tell that the files are on disk. It skips those passes and the output manifest.
 
-**Fix:** Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can set `name: 'fs'`.
+**Fix:** Run the tools yourself after the build, or remove the options. A custom storage that writes `output.path` to disk can use the name `fs`.
 
 ### KUBB_OUTSIDE_OUTPUT {#kubb-outside-output}
 

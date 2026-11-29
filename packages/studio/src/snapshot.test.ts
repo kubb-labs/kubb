@@ -179,12 +179,18 @@ describe('createSnapshotPackage', () => {
 
 describe('createSnapshot', () => {
   const options = { apiKey: 'kubb_key', id: 'gh:1:pr-2', name: 'acme/api#2', packageName: '@acme/api', version: '1.0.0', commit: 'abc' }
+  const published = {
+    id: 'snap-1',
+    url: '/packages/ci/acme-api.tgz',
+    snapshotIdUrl: '/snapshots/snap-1.tgz',
+    expiresAt: '2026-12-28T00:00:00.000Z',
+    agent: { id: 'agent-1', name: 'ci', slug: 'ci' },
+  }
 
   it('sends one multipart request with the metadata, the agent-compatible hashes and the tarball', async () => {
-    const snapshot = { id: 'snap-1', url: '/packages/ci/acme-api.tgz' }
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot }, { status: 201 }))
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: published }, { status: 201 }))
 
-    await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(snapshot)
+    await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(published)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/snapshots')
@@ -215,7 +221,7 @@ describe('createSnapshot', () => {
     )
     const config = projectConfig({ projectRoot })
     const pluginX = defineExtension({ kind: 'plugin', meta: { name: 'plugin-x' }, hooks: {} })()
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: { id: 'snap-1' } }, { status: 201 }))
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: published }, { status: 201 }))
 
     try {
       await createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, plugins: [...config.plugins, pluginX] }] })
@@ -234,7 +240,7 @@ describe('createSnapshot', () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-snapshot-project-'))
     const rewrite = `node -e "require('fs').writeFileSync('src/gen/pet.ts', 'export const pet = 2')"`
     const config = projectConfig({ projectRoot })
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: { id: 'snap-1' } }, { status: 201 }))
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: published }, { status: 201 }))
 
     try {
       await createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, output: { ...config.output, postGenerate: [rewrite] } }] })
@@ -249,7 +255,7 @@ describe('createSnapshot', () => {
   it('packs the output of every config entry into the one package', async () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-snapshot-test-'))
     const configs = [projectConfig({ projectRoot }), projectConfig({ projectRoot, fileName: 'order.ts', content: 'export const order = 1' })]
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: { id: 'snap-1' } }, { status: 201 }))
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: published }, { status: 201 }))
 
     try {
       await createSnapshot({ ...options, studioUrl: 'https://studio.test', configs })
@@ -281,6 +287,29 @@ describe('createSnapshot', () => {
     }
 
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no snapshot', {}],
+    ['a snapshot without a url', { snapshot: { ...published, url: undefined } }],
+    ['a snapshot without an agent', { snapshot: { ...published, agent: undefined } }],
+    ['changes without file lists', { snapshot: { ...published, changes: { base: null } } }],
+    ['a webUrl that is not a string', { snapshot: { ...published, webUrl: 42 } }],
+    ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], changed: [], removed: [] } } }],
+  ])('throws when Studio answers with %s', async (_label, body) => {
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status: 201 }))
+
+    await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
+      'Kubb Studio returned no snapshot (status 201)',
+    )
+  })
+
+  it('returns a snapshot whose optional fields are well formed', async () => {
+    const changes = { base: null, added: ['src/gen/pet.ts'], changed: [], removed: [] }
+    const snapshot = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot }, { status: 201 }))
+
+    await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(snapshot)
   })
 
   it('names the upgrade page when Studio refuses the snapshot over a limit', async () => {

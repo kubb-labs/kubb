@@ -238,11 +238,11 @@ describe('createResolver', () => {
     expect(merged.mutation.typeName({ operationId: 'update pet' })).toBe('updatePetType')
   })
 
-  it('Resolver.merge() keeps a file override from a resolver in another @kubb/core copy, anywhere in the fold', () => {
+  it('Resolver.merge() keeps a file override from a resolver in another @kubb/kit copy, anywhere in the fold', () => {
     type TestFactory = { name: 'test'; options: {}; resolvedOptions: {}; resolver: Resolver }
     const base = createResolver<TestFactory>({ pluginName: 'test' })
 
-    // A resolver loaded from a second @kubb/core copy (a CommonJS config next to the ESM CLI) is not
+    // A resolver loaded from a second @kubb/kit copy (a CommonJS config next to the ESM CLI) is not
     // `instanceof Resolver`, but shares the brand, so its `file` override must still be honored.
     const foreign = {
       [Symbol.for('@kubb/core/resolver/options')]: {

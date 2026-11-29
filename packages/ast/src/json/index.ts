@@ -1,13 +1,11 @@
 import { nodeKinds, schemaTypes } from '../constants.ts'
 import type { InputNode } from '../nodes/input.ts'
-import type { SchemaNode } from '../nodes/schema.ts'
+import { isRecord } from '../utils/isRecord.ts'
 
 const version = 1
 
-type JsonDocument = {
-  version: number
-  input: InputNode
-  targets: Array<SchemaNode>
+function isInputNode(value: unknown): value is InputNode {
+  return isRecord(value) && value.kind === nodeKinds.input && Array.isArray(value.schemas) && Array.isArray(value.operations)
 }
 
 function isRef(value: unknown): value is { schema: unknown } {
@@ -48,43 +46,55 @@ export function stringify(input: InputNode): string {
   return `{"version":${version},"input":${root},"targets":[${encoded.join(',')}]}`
 }
 
+function readDocument(parsed: unknown): { input: InputNode; targets: Array<unknown> } {
+  const document = isRecord(parsed) ? parsed : {}
+  if (document.version !== version) {
+    throw new Error(`Cannot read this AST JSON: expected format version ${version}, got ${JSON.stringify(document.version)}.`)
+  }
+  const { input, targets } = document
+  if (!input || !Array.isArray(targets)) {
+    throw new Error('Cannot read this AST JSON: `input` or `targets` is missing.')
+  }
+  if (!isInputNode(input)) {
+    throw new Error('Cannot read this AST JSON: `input` is not an Input node with `schemas` and `operations` arrays.')
+  }
+  // A target is usually a Schema node, but spec data shaped like a ref, such as an example, writes a plain object.
+  const badTarget = targets.findIndex((target) => typeof target !== 'object' || target === null)
+  if (badTarget !== -1) {
+    throw new Error(`Cannot read this AST JSON: target ${badTarget} is not an object.`)
+  }
+  return { input, targets }
+}
+
+// A wrapped value is spec data that only looks like a ref. A bare number is an index into `targets`.
+function refSchema({ stored, targets }: { stored: Array<unknown> | number; targets: Array<unknown> }): unknown {
+  if (Array.isArray(stored)) return stored[0]
+  const target = targets[stored]
+  if (!target) throw new Error(`Cannot read this AST JSON: a ref points at target ${stored}, which is missing.`)
+  return target
+}
+
 /**
  * Reads the text `stringify` wrote back into an `InputNode`. Refs to one schema share one object again.
- * Throws on another format version, or on a ref whose target is missing.
+ * Throws on another format version, a malformed `input` or `targets`, or a ref whose target is missing.
  */
 export function parse(text: string): InputNode {
   // Plain `JSON.parse` and one loop over the tree: a reviver made this about 5 times slower on a large spec.
-  const document = JSON.parse(text) as Partial<JsonDocument> | null
+  const { input, targets } = readDocument(JSON.parse(text))
 
-  if (document?.version !== version) {
-    throw new Error(`Cannot read this AST JSON: expected format version ${version}, got ${JSON.stringify(document?.version)}.`)
-  }
-  if (!document.input || !Array.isArray(document.targets)) {
-    throw new Error('Cannot read this AST JSON: `input` or `targets` is missing.')
-  }
-
-  const targets = document.targets
-  const stack: Array<unknown> = [document.input, ...targets]
+  const stack: Array<unknown> = [input, ...targets]
   while (stack.length) {
     const value = stack.pop() as Record<string, unknown>
     const ref = isRef(value)
     for (const key in value) {
       const child = value[key]
-      if (ref && key === 'schema') {
-        if (Array.isArray(child)) {
-          value.schema = child[0]
-          continue
-        }
-        if (typeof child === 'number') {
-          const target = targets[child]
-          if (!target) throw new Error(`Cannot read this AST JSON: a ref points at target ${child}, which is missing.`)
-          value.schema = target
-          continue
-        }
+      if (ref && key === 'schema' && (Array.isArray(child) || typeof child === 'number')) {
+        value.schema = refSchema({ stored: child, targets })
+        continue
       }
       if (typeof child === 'object' && child !== null) stack.push(child)
     }
   }
 
-  return document.input
+  return input
 }

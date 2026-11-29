@@ -76,6 +76,8 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
 // Studio marks an agent offline after its liveness window, so a slower cadence would look dead.
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000
+// A shorter cadence sends pings back to back, each racing its own timeout.
+const MIN_HEARTBEAT_INTERVAL_MS = 1_000
 const PING_TIMEOUT_MS = 10_000
 // How long Studio has to call connect() once the socket is opened.
 const CONNECT_TIMEOUT_MS = 30_000
@@ -240,7 +242,7 @@ export type ConnectAgentOptions = {
    */
   maxRetryDelay?: number
   /**
-   * Milliseconds between keep-alive pings, at most 60000.
+   * Milliseconds between keep-alive pings, clamped to 1000 to 60000.
    * @default 30000
    */
   heartbeatInterval?: number
@@ -280,6 +282,17 @@ function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<KubbHooks>
   return Promise.resolve(hooks.callHook(name, ...args)).catch(() => {})
 }
 
+// The peer can send any value, `null` included, so the input is not trusted to be an object.
+function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['edits'] | undefined {
+  return Array.isArray(input?.edits) ? input.edits : undefined
+}
+
+function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
+  if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) return AgentMessage.FILE_REQUEST_INVALID
+  if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
+  return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
+}
+
 function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>): boolean {
   if (limit === undefined) return cursor === undefined
   if (cursor !== undefined && (!Number.isSafeInteger(cursor) || cursor < 0)) return false
@@ -297,6 +310,7 @@ function stagingStorage({ root, directory }: { root: string; directory: string }
     return path.join(directory, relative)
   }
   return {
+    // Named `fs`, since it writes to disk and Kubb runs the output passes only for that name.
     name: 'fs',
     readItem: (key) => storage.readItem(target(key)),
     writeItem: (key, value) => storage.writeItem(target(key), value),
@@ -678,12 +692,12 @@ class Agent extends RpcTarget implements AgentApi {
     this.#assertConnected()
     const { configPath, configFile } = this.#options
 
-    if (!Array.isArray(input.edits)) {
+    const edits = editsOf(input)
+    if (!edits) {
       await this.#warn({ message: 'Ignored save: the message carried no edits' })
       return { outcomes: [], changed: false }
     }
 
-    const edits = input.edits
     const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
     if (!this.#permissions.allowConfigEdit) {
@@ -824,7 +838,7 @@ class Agent extends RpcTarget implements AgentApi {
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
     if (!this.#permissions.allowReadAst) return this.#refuse({ message: AgentMessage.READ_AST_NOT_ALLOWED, permission: AgentPermission.READ_AST })
-    if (typeof input.jobId !== 'string' || !input.jobId) return this.#refuse({ message: AgentMessage.JOB_REQUIRED })
+    if (typeof input?.jobId !== 'string' || !input.jobId) return this.#refuse({ message: AgentMessage.JOB_REQUIRED })
 
     const generation = await this.#generations.get(input.jobId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
@@ -842,12 +856,9 @@ class Agent extends RpcTarget implements AgentApi {
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
-    if (!Array.isArray(input.paths) || typeof input.jobId !== 'string' || !input.jobId) {
-      return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
-    }
+    const problem = fileRequestProblem(input)
+    if (problem) return this.#refuse({ message: problem })
     const { paths } = input
-    if (paths.length > MAX_FILES_PER_REQUEST) return this.#refuse({ message: AgentMessage.TOO_MANY_FILES })
-    if (!isValidPage(input)) return this.#refuse({ message: AgentMessage.INVALID_PAGE })
 
     const generation = await this.#generations.get(input.jobId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
@@ -1005,7 +1016,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     },
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
-    heartbeatInterval: Math.min(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MAX_HEARTBEAT_INTERVAL_MS),
+    heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
     debug: options.debug ?? false,
   }
   const { studioUrl, hooks, signal, maxRetryDelay } = resolved

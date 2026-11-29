@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
-import { isPathInside, memo } from '@internals/utils'
+import { isPathInside, memo, writesToDisk } from '@internals/utils'
 import type { Config, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
 import { createCliReporter, createLockfile, hasOutputPasses, logLevel as logLevelMap } from '@kubb/core'
 import { writer as defaultWriter } from '../ui/log.ts'
@@ -157,7 +157,7 @@ class Reporters {
       this.#pluginFiles?.clear()
       this.#seen.clear()
       const outputPath = resolve(config.root, config.output.path)
-      const tracked = !outputCheck && this.#trackChanges && (dryRun || config.storage?.name === 'fs')
+      const tracked = !outputCheck && this.#trackChanges && (dryRun || writesToDisk(config.storage))
       const live = ((): LiveChanges | undefined => {
         // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
         if (!tracked || dryRun || hasOutputPasses(config)) return undefined
