@@ -176,9 +176,9 @@ A flag, argument, or environment variable is missing or has a value the command 
 
 ### KUBB_INVALID_DOCUMENT {#kubb-invalid-document}
 
-The `input` has a syntax error, no `openapi` or `swagger` version, or a version Kubb cannot upgrade to OpenAPI 3.1. Kubb also reports it for a YAML `input` that holds several documents, and for an `input` object that refers back to itself, which happens when another tool dereferenced a circular `$ref`.
+The `input` has a syntax error, no `openapi` or `swagger` version, or a version Kubb cannot upgrade to OpenAPI 3.1.
 
-**Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec. Pass an `input` object before it is dereferenced, with its `$ref`s in place.
+**Fix:** Fix the syntax at the reported line, and point `input` at a Swagger 2.0 or OpenAPI 3.0 to 3.2 spec.
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
