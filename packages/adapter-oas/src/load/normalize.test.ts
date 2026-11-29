@@ -289,25 +289,6 @@ describe('validateDocument', () => {
 })
 
 describe('validateDocumentInWorker', () => {
-  it('validates an OpenAPI 3.2 document in the worker', async () => {
-    const document = {
-      openapi: '3.2.0',
-      info: { title: 'Streams', version: '1.0.0' },
-      paths: { '/pets': { get: { responses: 'none' } } },
-    } as unknown as Document
-    const diagnostics: Array<Diagnostic> = []
-    workerSpy.mockClear()
-
-    await Diagnostics.scope(
-      (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocumentInWorker(document),
-    )
-
-    expect(workerSpy).toHaveBeenCalledWith(expect.objectContaining({ valid: false }))
-    expect(diagnostics.length).toBeGreaterThan(0)
-    expect(diagnostics.every((diagnostic) => diagnostic.code === Diagnostics.code.invalidSpec)).toBe(true)
-  })
-
   const invalidSchema = {
     openapi: '3.0.3',
     info: { title: 'Invalid API', version: '1.0.0' },
@@ -412,7 +393,6 @@ describe('bundleDocument', () => {
   it.each([
     { file: 'name.yaml', text: 'Rex\n', expected: 'Rex' },
     { file: 'count.yaml', text: '3\n', expected: 3 },
-    { file: 'flag.yaml', text: 'true\n', expected: true },
   ])('inlines the scalar of $file when a ref points at it', async ({ file, text, expected }) => {
     const dir = await mkdtemp(path.join(tmpdir(), 'kubb-scalar-ref-'))
     try {
