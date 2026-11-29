@@ -1,17 +1,6 @@
 import { join, relative, resolve } from 'node:path'
-import { diffHunks, listFiles, read, toPosixPath } from '@internals/utils'
-import {
-  assertValidConfig,
-  type Config,
-  createLockfile,
-  Diagnostics,
-  fsStorage,
-  type GenerationResult,
-  hasOutputPasses,
-  memoryStorage,
-  type Storage,
-  writesToDisk,
-} from '@kubb/core'
+import { configProblem, diffHunks, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
+import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
 import { formatPatch } from 'diff'
 import { compareOutputs, type FileChange, fingerprintFile, statusKeys } from './utils.ts'
 
@@ -117,7 +106,16 @@ export class OutputCheck {
       }
 
       // The overrides below hide `output.format` and `output.lint`, so check them first.
-      assertValidConfig(config)
+      const problem = configProblem(config.output)
+      if (problem) {
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.invalidConfig,
+          severity: 'error',
+          message: problem,
+          help: INVALID_CONFIG_HELP,
+          location: { kind: 'config' },
+        })
+      }
 
       return {
         ...config,
