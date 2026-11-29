@@ -119,7 +119,7 @@ export async function parseAdapterSource({
   signal?: AbortSignal
   harness?: Harness
 }): Promise<InputNode> {
-  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal) : undefined
+  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal, { harness }) : undefined
   try {
     return await adapter.parse(checkout ? { type: 'path', path: checkout.path } : source, {
       signal,

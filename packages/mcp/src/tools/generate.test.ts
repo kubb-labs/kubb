@@ -146,7 +146,7 @@ describe('generate tool', () => {
       const { isError, text } = await run({ configPath, inputPath: specPath, outputPath: join(dir, 'gen') })
 
       expect(isError).toBe(true)
-      expect(text).toContain('KUBB_REF_REFUSED')
+      expect(text).toContain('KUBB_ACCESS_REFUSED')
     } finally {
       await rm(outside, { recursive: true, force: true })
     }
@@ -178,7 +178,7 @@ describe('generate tool', () => {
       const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
 
       expect(isError).toBe(refused)
-      expect(text.includes('KUBB_REF_REFUSED')).toBe(refused)
+      expect(text.includes('KUBB_ACCESS_REFUSED')).toBe(refused)
     } finally {
       await rm(outside, { recursive: true, force: true })
     }

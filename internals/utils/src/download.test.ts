@@ -201,6 +201,26 @@ describe('download', () => {
     await expect(response.text()).resolves.toBe('proxied http://spec.test/openapi.yaml')
   })
 
+  it('asks the proxy to open a tunnel for an https URL, and never resolves the target itself', async () => {
+    const tunnels: Array<string> = []
+    const resolved: Array<string> = []
+    const proxy = await serve('127.0.0.1', (_req, res) => res.end())
+    servers.at(-1)?.on('connect', (req, socket) => {
+      tunnels.push(req.url ?? '')
+      socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+    })
+    using _ = stubEnv({ HTTPS_PROXY: proxy, https_proxy: proxy, NO_PROXY: '', no_proxy: '' })
+    const recording: net.LookupFunction = (hostname, options, callback) => {
+      resolved.push(hostname)
+      return lookup(hostname, options, callback)
+    }
+
+    const request = download({ url: new URL('https://spec.test/openapi.yaml'), signal: AbortSignal.timeout(5000), lookup: recording, proxy: true })
+
+    await expect(request).rejects.toThrow()
+    expect({ tunnels, resolved }).toStrictEqual({ tunnels: ['spec.test:443'], resolved: [] })
+  })
+
   it('rejects a proxied request on a Node release whose agent ignores the proxy', async () => {
     const { node } = process.versions
     Object.defineProperty(process.versions, 'node', { value: '24.3.0', configurable: true })

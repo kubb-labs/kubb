@@ -734,22 +734,22 @@ describe('bundleDocument through a harness', () => {
   it.each([
     ['a file outside the project', '../outside.yaml'],
     ['a secret file inside the project', './credentials.yaml'],
-  ])('refuses %s with KUBB_REF_REFUSED', async (_title, ref) => {
+  ])('refuses %s with KUBB_ACCESS_REFUSED', async (_title, ref) => {
     await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref }))).resolves.toBe('KUBB_REF_REFUSED')
+      await expect(codeOf(bundle({ dir, ref }))).resolves.toBe('KUBB_ACCESS_REFUSED')
     })
   })
 
   it('refuses a link inside the project that points outside it', async () => {
     await withSpecs(async (dir) => {
       await symlink(path.join(dir, 'outside.yaml'), path.join(dir, 'spec/link.yaml'))
-      await expect(codeOf(bundle({ dir, ref: './link.yaml' }))).resolves.toBe('KUBB_REF_REFUSED')
+      await expect(codeOf(bundle({ dir, ref: './link.yaml' }))).resolves.toBe('KUBB_ACCESS_REFUSED')
     })
   })
 
   it('refuses every local ref on a sandbox', async () => {
     await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: './pet.yaml', kind: 'sandbox' }))).resolves.toBe('KUBB_REF_REFUSED')
+      await expect(codeOf(bundle({ dir, ref: './pet.yaml', kind: 'sandbox' }))).resolves.toBe('KUBB_ACCESS_REFUSED')
     })
   })
 
@@ -761,14 +761,14 @@ describe('bundleDocument through a harness', () => {
 
   it('refuses a ref to a private address', async () => {
     await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: 'http://169.254.169.254/latest/meta-data.yaml' }))).resolves.toBe('KUBB_REF_REFUSED')
+      await expect(codeOf(bundle({ dir, ref: 'http://169.254.169.254/latest/meta-data.yaml' }))).resolves.toBe('KUBB_ACCESS_REFUSED')
     })
   })
 
   it('refuses a URL input on a private address', async () => {
     const harness = createHarness({ root: tmpdir() }, { kind: 'ci' })
 
-    await expect(codeOf(bundleDocument('http://127.0.0.1:1/openapi.yaml', { harness }))).resolves.toBe('KUBB_REF_REFUSED')
+    await expect(codeOf(bundleDocument('http://127.0.0.1:1/openapi.yaml', { harness }))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })
 
   it('refuses a local ref from a URL input, even behind a file $self', async () => {

@@ -1,5 +1,4 @@
 import process from 'node:process'
-import { isCIEnvironment } from '@internals/utils'
 import { createHarness, type Harness } from '@kubb/core'
 
 /**
@@ -24,5 +23,5 @@ export function cliHarness({ trusted = [] }: { trusted?: Array<string> } = {}): 
     proxy: process.env.NODE_USE_ENV_PROXY === '1',
   }
 
-  return createHarness({ root: process.cwd(), security: { default: { net } } }, { kind: isCIEnvironment() ? 'ci' : 'cli' })
+  return createHarness({ root: process.cwd(), security: { default: { net } } })
 }

@@ -1,41 +1,23 @@
 import dns from 'node:dns'
 import { realpath } from 'node:fs/promises'
 import net from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
-import { createPublicLookup, isCIEnvironment, isNotPublicAddressError, isPathInside, isPublicAddress, memo, read, toPosixPath } from '@internals/utils'
+import { createPublicLookup, isCIEnvironment, isNotPublicAddressError, isPathInside, isPublicAddress, memo, read } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
 import { host } from '../host.ts'
 import { getInputKind } from '../input.ts'
 import type { Input } from '../types.ts'
-import { defaultSecurity } from './defaults.ts'
+import { isDenied, expand, hostOf, isGlob, matchesHost, matchesPath, portOf, requestOf, usesProxy } from './match.ts'
 import { nodeTransport } from './nodeTransport.ts'
-import type { Security, SecurityKind, SecurityNet, SecurityRead, SecuritySet, Transport } from './types.ts'
+import { foldNet, foldRead, levelsOf } from './policy.ts'
+import type { NetPolicy, ReadPolicy } from './policy.ts'
+import type { Security, SecurityKind } from './types.ts'
 
 const MAX_REDIRECTS = 5
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
+// The cap for a caller that sets no deadline, such as the registry request of the CLI. A spec read stops earlier.
 const TIMEOUT_MS = 60_000
 const SAFE_HEADERS = new Set(['accept', 'accept-language', 'user-agent'])
-const SHARED_KINDS = new Set<SecurityKind>(['sandbox', 'managed'])
-const GLOB_TOKENS: Record<string, string> = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' }
-
-export type Mode = 'none' | 'list' | 'all'
-
-export type ReadPolicy = {
-  mode: Mode
-  allow: Array<string>
-  deny: Array<string>
-  extensions: Array<string>
-}
-
-export type NetPolicy = {
-  mode: Mode
-  public: boolean
-  allow: Array<string>
-  deny: Array<string>
-  proxy: boolean
-  transport: Transport
-}
 
 type Verdict = { refusal: string } | { guard: boolean; proxy: boolean }
 
@@ -52,140 +34,16 @@ export type HarnessOptions = {
    * URLs that are requested without the address check, such as the input of a restricted run.
    */
   urls?: Array<string>
-}
-
-function foldRead({ policy, value }: { policy: ReadPolicy; value: SecurityRead | undefined }): ReadPolicy {
-  if (value === undefined) return policy
-  if (value === false) return { ...policy, mode: 'none', allow: [] }
-  if (value === true) return { ...policy, mode: 'all' }
-  const { allow, deny = [], extensions = [] } = Array.isArray(value) ? { allow: value } : value
-
-  return {
-    // An object that only adds deny rules keeps "any folder".
-    mode: policy.mode === 'all' && !allow ? 'all' : 'list',
-    allow: [...policy.allow, ...(allow ?? [])],
-    deny: [...policy.deny, ...deny],
-    extensions: [...policy.extensions, ...extensions.map((extension) => extension.toLowerCase())],
-  }
-}
-
-// A list means only those hosts and `false` means none, which a later object without `public` keeps.
-function publicOf(policy: NetPolicy): boolean {
-  if (policy.mode === 'none') return false
-  return policy.mode === 'all' || policy.public
-}
-
-function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityNet | undefined }): NetPolicy {
-  if (value === undefined) return policy
-  if (value === false) return { ...policy, mode: 'none', allow: [] }
-  if (value === true) return { ...policy, mode: 'all' }
-  if (Array.isArray(value)) return { ...policy, mode: 'list', public: false, allow: [...policy.allow, ...value] }
-  return mergeNet({ policy, value })
-}
-
-function mergeNet({ policy, value }: { policy: NetPolicy; value: Exclude<SecurityNet, boolean | Array<string>> }): NetPolicy {
-  // An object that only adds deny rules, a proxy or a transport keeps "any host".
-  const open = policy.mode === 'all' && !value.allow && value.public === undefined
-
-  return {
-    mode: open ? 'all' : 'list',
-    public: value.public ?? publicOf(policy),
-    allow: [...policy.allow, ...(value.allow ?? [])],
-    deny: [...policy.deny, ...(value.deny ?? [])],
-    proxy: value.proxy ?? policy.proxy,
-    transport: value.transport ?? policy.transport,
-  }
+  /**
+   * `true` when the config of the run cannot open a host, which the refusal message then says.
+   */
+  restricted?: boolean
 }
 
 // The URL parser reads `C:/spec.yaml` as a URL with the scheme `c:`.
 function isLocalInput(input: string): boolean {
   const kind = getInputKind(input)
   return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
-}
-
-function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
-  return typeof value === 'object' && !Array.isArray(value) ? (value.deny ?? []) : []
-}
-
-// What of a `net` value can only close a run: `false`, its deny list, and `public: false`, which a list implies.
-function narrowNet(value: SecurityNet | undefined): SecurityNet {
-  if (value === false) return false
-  const closed = Array.isArray(value) || (typeof value === 'object' && value.public === false)
-  return closed ? { public: false, deny: denyOf(value) } : { deny: denyOf(value) }
-}
-
-function narrowOnly(set: SecuritySet | undefined): SecuritySet {
-  return { read: set?.read === false ? false : { deny: denyOf(set?.read) }, net: narrowNet(set?.net) }
-}
-
-// A shared kind takes only the rules of the config's `default` that close it, so a wide default never opens it.
-// A restricted run takes only the closing rules of the whole config.
-function levelsOf({ security, kind, restricted }: { security: Security; kind: SecurityKind; restricted: boolean }): Array<SecuritySet | undefined> {
-  const builtIn: Security = defaultSecurity
-  const own = restricted || SHARED_KINDS.has(kind) ? narrowOnly(security.default) : security.default
-
-  return [builtIn.default, own, builtIn[kind], restricted ? narrowOnly(security[kind]) : security[kind]]
-}
-
-// Only a closed `{a,b}` is an alternation, so a lone brace in a folder name stays a literal.
-function globSource(glob: string): string {
-  return glob.replace(/\{([^{}/]*)\}|\*\*\/|\*\*|[*?]|[.+^$(){}|[\]\\]/g, (token, group?: string) => {
-    if (group !== undefined) return `(?:${group.split(',').map(globSource).join('|')})`
-    return GLOB_TOKENS[token] ?? `\\${token}`
-  })
-}
-
-function globToRegExp(glob: string): RegExp {
-  return new RegExp(`^${globSource(glob)}$`)
-}
-
-function isGlob(pattern: string): boolean {
-  return /[*?]|\{[^{}/]*\}/.test(pattern)
-}
-
-function expand({ pattern, root }: { pattern: string; root: string }): string {
-  if (pattern.startsWith('**/')) return pattern
-  if (pattern.startsWith('~/')) return path.join(os.homedir(), pattern.slice(2))
-  return path.resolve(root, pattern)
-}
-
-function matchesPath({ pattern, file, root }: { pattern: string; file: string; root: string }): boolean {
-  const absolute = expand({ pattern, root })
-  if (!isGlob(pattern)) return isPathInside(file, absolute)
-  return globToRegExp(toPosixPath(absolute)).test(toPosixPath(file))
-}
-
-// As in Vite's `server.fs.deny`, a pattern without a slash matches the file name in any folder.
-function isDenied({ pattern, file, root }: { pattern: string; file: string; root: string }): boolean {
-  if (!pattern.includes('/')) return globToRegExp(pattern).test(path.basename(file))
-  return matchesPath({ pattern, file, root })
-}
-
-function hostOf(url: URL): string {
-  return url.hostname
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '')
-    .toLowerCase()
-}
-
-function portOf(url: URL): string {
-  return url.port || (url.protocol === 'https:' ? '443' : '80')
-}
-
-// `host`, `host:port`, `[v6]:port` or a bare IPv6 address, whose colons are not a port.
-function splitHost(pattern: string): { name: string; port?: string } {
-  const [, bracketed, name = pattern, port] = /^(?:\[(.+)\]|([^:]*))(?::(\d+))?$/.exec(pattern) ?? []
-  const address = bracketed ?? name
-  // The URL parser writes an IPv6 address in its short form, so the pattern gets the same form.
-  return { name: net.isIPv6(address) ? hostOf(new URL(`http://[${address}]`)) : address, port }
-}
-
-function matchesHost({ pattern, url }: { pattern: string; url: URL }): boolean {
-  const { name, port } = splitHost(pattern.toLowerCase())
-  if (port && port !== portOf(url)) return false
-  const host = hostOf(url)
-  if (name.startsWith('*.')) return host.endsWith(name.slice(1))
-  return host === name
 }
 
 // Without the query string and credentials, which may hold a token.
@@ -195,37 +53,13 @@ function display(url: URL): string {
 
 function refuse({ target, reason, help, cause }: { target: string; reason: string; help: string; cause?: unknown }): never {
   throw new Diagnostics.Error({
-    code: Diagnostics.code.refRefused,
+    code: Diagnostics.code.accessRefused,
     severity: 'error',
     message: `Refused ${target}: ${reason}.`,
     help,
     location: { kind: 'config' },
     cause: cause instanceof Error ? cause : undefined,
   })
-}
-
-function hasProxy(url: URL): boolean {
-  const env = host.env()
-  const names = url.protocol === 'https:' ? ['HTTPS_PROXY', 'https_proxy'] : ['HTTP_PROXY', 'http_proxy']
-  return names.some((name) => Boolean(env[name]))
-}
-
-// A host on NO_PROXY gets a direct connection, as `example.com`, `.example.com`, `host:port` or `*`.
-function bypassesProxy(url: URL): boolean {
-  const env = host.env()
-  const entries = (env['NO_PROXY'] || env['no_proxy'] || '').split(',').map((entry) => entry.trim().replace(/^\*?\./, ''))
-
-  return entries.some((entry) => entry === '*' || (entry !== '' && [entry, `*.${entry}`].some((pattern) => matchesHost({ pattern, url }))))
-}
-
-function usesProxy(url: URL): boolean {
-  return hasProxy(url) && !bypassesProxy(url)
-}
-
-// Without the fragment, which is never sent.
-function requestOf(url: string | URL): string {
-  const { href, hash } = new URL(url)
-  return hash ? href.slice(0, -hash.length) : href
 }
 
 // A redirect to another origin keeps only headers that cannot hold a credential.
@@ -266,7 +100,7 @@ const plainLookup: net.LookupFunction = (hostname, options, callback) => {
 /**
  * The one place Kubb reads untrusted targets through: a local file or a URL that a spec names in a
  * `$ref`, and the requests Kubb makes itself. It allows or refuses each target by the `security`
- * set of the run, and a refusal throws `KUBB_REF_REFUSED`.
+ * set of the run, and a refusal throws `KUBB_ACCESS_REFUSED`.
  *
  * @example
  * ```ts
@@ -330,7 +164,7 @@ export class Harness {
 
   /**
    * Reads a local file as UTF-8 text. A relative path starts at the config `root`.
-   * Throws `KUBB_REF_REFUSED` for a file the `read` rules do not allow.
+   * Throws `KUBB_ACCESS_REFUSED` for a file the `read` rules do not allow.
    */
   async read(file: string): Promise<string> {
     const resolved = path.resolve(this.#root, file)
@@ -366,7 +200,10 @@ export class Harness {
     // Without a proxy in the environment, or for a host on NO_PROXY, the connection is direct and the address check stays on.
     const viaProxy = proxy && usesProxy(url)
     if (mode === 'all' || this.#trusts(url)) return { guard: false, proxy: viaProxy }
-    if (!this.#net.public) return { refusal: 'the host is not in `net.allow`' }
+    if (!this.#net.public)
+      return {
+        refusal: this.#options.restricted ? 'this run reaches only hosts it already trusts, and its config cannot add one' : 'the host is not in `net.allow`',
+      }
     const name = hostOf(url)
     if (net.isIP(name) && !isPublicAddress(name)) return { refusal: 'the host is not a public address' }
     // Behind a proxy the lookup resolves the proxy, so only the hostname can be checked.
@@ -403,7 +240,7 @@ export class Harness {
 
   /**
    * Sends a GET request and follows up to 5 redirects, with the `net` rules checked for every hop.
-   * It stops after 60 seconds. Throws `KUBB_REF_REFUSED` for a host the rules do not allow.
+   * It stops after 60 seconds. Throws `KUBB_ACCESS_REFUSED` for a host the rules do not allow.
    */
   async fetch(url: string | URL, { headers, signal }: { headers?: HeadersInit; signal?: AbortSignal } = {}): Promise<Response> {
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
@@ -416,14 +253,17 @@ export class Harness {
 function trustedInput({ root, input, restricted }: { root: string; input: Input | undefined; restricted: boolean }) {
   if (typeof input !== 'string') return { folders: [], hosts: [], urls: [] }
   if (isLocalInput(input)) return { folders: [path.dirname(path.resolve(root, input))], hosts: [], urls: [] }
-  if (!/^https?:\/\//i.test(input) || !URL.canParse(input)) return { folders: [], hosts: [], urls: [] }
-  const url = new URL(input)
+  // A git input names its repository after `git+`.
+  const target = input.replace(/^git\+/, '')
+  if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return { folders: [], hosts: [], urls: [] }
+  const url = new URL(target)
   if (restricted) return { folders: [], hosts: [], urls: [requestOf(url)] }
   return { folders: [], hosts: [`${url.hostname}:${portOf(url)}`], urls: [] }
 }
 
 /**
  * Builds the harness for one run: the built-in set for `kind`, with the sets of `security` added.
+ * Without `kind`, the run is `ci` on a CI runner and `cli` anywhere else.
  * `input` is the input the config itself names, which is trusted: the folder of a local file is readable
  * wherever local files are, and the origin of a URL is allowed. `checkoutDir` is always readable.
  * With `restricted`, the config can only close the run further, for a host that has not been granted more,
@@ -431,7 +271,7 @@ function trustedInput({ root, input, restricted }: { root: string; input: Input 
  */
 export function createHarness(
   { root, input, security = {} }: { root: string; input?: Input; security?: Security },
-  { kind, checkoutDir, restricted = false }: { kind: SecurityKind; checkoutDir?: string; restricted?: boolean },
+  { kind = isCIEnvironment() ? 'ci' : 'cli', checkoutDir, restricted = false }: { kind?: SecurityKind; checkoutDir?: string; restricted?: boolean } = {},
 ): Harness {
   const levels = levelsOf({ security, kind, restricted })
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
@@ -451,6 +291,7 @@ export function createHarness(
     net: { ...netPolicy, allow: [...netPolicy.allow, ...trusted.hosts] },
     folders: checkoutDir ? [checkoutDir] : [],
     urls: trusted.urls,
+    restricted,
   })
 }
 
@@ -465,10 +306,9 @@ export function resolveHarness({ config, harness }: { config: { root?: string; i
   const { security, input } = config
   if (harness || !security) return harness
   const root = path.resolve(config.root || host.cwd())
-  const kind = isCIEnvironment() ? 'ci' : 'cli'
   // One harness per config, so an adapter that caches a parse by its harness reuses it.
-  const key = [root, kind, typeof input === 'string' ? input : ''].join('\0')
+  const key = [root, isCIEnvironment(), typeof input === 'string' ? input : ''].join('\0')
   const built = memo(harnesses, security, () => memo.create<string, Harness>())
 
-  return memo(built, key, () => createHarness({ root, input, security }, { kind }))
+  return memo(built, key, () => createHarness({ root, input, security }))
 }

@@ -67,7 +67,7 @@ import {
   type UpdateExtensionsResult,
 } from './protocol.ts'
 import { runTool } from './runTool.ts'
-import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveHarness } from './resolveConfig.ts'
+import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, agentHarness } from './resolveConfig.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
@@ -607,7 +607,7 @@ class Agent extends RpcTarget implements AgentApi {
       // Only `allowReadAst` sends the code index, so every other generation skips building it.
       codeIndex: mode.permissions.allowReadAst,
       // Built from the config on disk, so a spec Studio sent gains no trust from it.
-      harness: resolveHarness({
+      harness: agentHarness({
         agentType: mode.agentType,
         allowFileRefs: mode.permissions.allowFileRefs,
         root: this.#options.root,

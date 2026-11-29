@@ -42,16 +42,20 @@ export function createPublicLookup(blocked?: net.BlockList): net.LookupFunction 
       if (error) return callback(error, '', 0)
       const found = addresses as Array<dns.LookupAddress>
       // One private answer is enough to refuse, so a name cannot mix a public and a private record.
-      if (!found.length || found.some(({ address }) => !isPublicAddress(address, blocked))) return callback(new NotPublicAddressError(hostname), '', 0)
-      return options.all ? callback(null, found) : callback(null, found[0]!.address, found[0]!.family)
+      const [first] = found
+      if (!first || found.some(({ address }) => !isPublicAddress(address, blocked))) return callback(new NotPublicAddressError(hostname), '', 0)
+      return options.all ? callback(null, found) : callback(null, first.address, first.family)
     })
   }
 }
 
 // An agent reads `proxyEnv` in Node 22.21 and later 22 releases, and from 24.5 on. An older agent ignores it and connects directly.
+// Bun reads it too, checked on 1.4.4.
 function supportsProxyAgent(): boolean {
-  const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
-  return !process.versions['bun'] && ((major === 22 && minor >= 21) || (major === 24 && minor >= 5) || major > 24)
+  const bun = process.versions['bun']
+  const [major = 0, minor = 0] = (bun ?? process.versions.node).split('.').map(Number)
+  if (bun) return major > 1 || (major === 1 && minor >= 4)
+  return (major === 22 && minor >= 21) || (major === 24 && minor >= 5) || major > 24
 }
 
 /**
@@ -101,7 +105,9 @@ class Download {
     const host = url.hostname.replace(/^\[|\]$/g, '')
     if (!this.#lookup && net.isIP(host) && !isPublicAddress(host, this.#blocked)) return Promise.reject(new NotPublicAddressError(host))
     if (this.#proxy && !supportsProxyAgent()) {
-      return Promise.reject(new Error(`This runtime cannot send a request through a proxy. Use Node 22.21 or 24.5 and later, or turn \`net.proxy\` off.`))
+      return Promise.reject(
+        new Error(`This runtime cannot send a request through a proxy. Use Node 22.21, Node 24.5, Bun 1.4, or later, or turn \`net.proxy\` off.`),
+      )
     }
     if (signal.aborted) return Promise.reject(signal.reason)
 

@@ -59,6 +59,8 @@ async function fetchJSON(url: string): Promise<{ status: number; body?: unknown 
   try {
     response = await cliHarness({ trusted: [url] }).fetch(url, { headers: { accept: 'application/json' } })
   } catch (cause) {
+    // A refusal by the security rules already says what to change.
+    if (cause instanceof Diagnostics.Error && cause.diagnostic.code === Diagnostics.code.accessRefused) throw cause
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
       severity: 'error',

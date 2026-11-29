@@ -11,7 +11,7 @@ import {
   mergeOutput,
   mergeParsers,
   mergePlugins,
-  resolveHarness,
+  agentHarness,
   resolvePlugins,
   toJSONOptions,
 } from './resolveConfig.ts'
@@ -320,11 +320,11 @@ describe('toJSONOptions', () => {
   })
 })
 
-describe('resolveHarness', () => {
+describe('agentHarness', () => {
   const project = { agentType: 'user', allowFileRefs: false, root: '/project' } as const
   const privateUrl = 'http://10.0.0.5/pet.yaml'
   // A refusal has the code; an allowed path that does not exist fails as a missing file.
-  const reads = (harness: ReturnType<typeof resolveHarness>, file: string) =>
+  const reads = (harness: ReturnType<typeof agentHarness>, file: string) =>
     harness.read(file).then(
       () => true,
       (error: unknown) => !(error instanceof Diagnostics.Error),
@@ -342,7 +342,7 @@ describe('resolveHarness', () => {
       { '/checkout/pet.yaml': true, '/project/pet.yaml': false },
     ],
   ] as const)('limits %s', async (_label, options, expected) => {
-    const harness = resolveHarness(options)
+    const harness = agentHarness(options)
 
     for (const [file, allowed] of Object.entries(expected)) {
       await expect(reads(harness, file), file).resolves.toBe(allowed)
@@ -355,12 +355,12 @@ describe('resolveHarness', () => {
     ['a sandbox agent, whatever the host granted', { ...project, agentType: 'sandbox', allowFileRefs: true }, false],
     ['a managed agent', { ...project, agentType: 'managed' }, false],
   ] as const)('reaches a private host on %s: %s', (_label, options, expected) => {
-    expect(resolveHarness(options).allows(privateUrl)).toBe(expected)
+    expect(agentHarness(options).allows(privateUrl)).toBe(expected)
   })
 
   it('lets the project config add a deny without allowFileRefs, and ignores what it allows', () => {
     const security = { default: { net: { allow: ['10.0.0.5'], deny: ['example.com'] } } }
-    const harness = resolveHarness({ ...project, security })
+    const harness = agentHarness({ ...project, security })
 
     expect(harness.allows(privateUrl)).toBe(false)
     expect(harness.allows('https://example.com/pet.yaml')).toBe(false)
@@ -368,7 +368,7 @@ describe('resolveHarness', () => {
 
   it('opens only what the project config allows with allowFileRefs', () => {
     const security = { default: { net: { allow: ['10.0.0.5'] } } }
-    const harness = resolveHarness({ ...project, allowFileRefs: true, security })
+    const harness = agentHarness({ ...project, allowFileRefs: true, security })
 
     expect(harness.allows(privateUrl)).toBe(true)
     expect(harness.allows('http://10.0.0.6/pet.yaml')).toBe(false)

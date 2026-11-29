@@ -22,8 +22,8 @@ export type ReadSourceOptions = {
 /**
  * Whether `error` is a harness refusal. It checks the code, since a host may load another copy of `@kubb/core`.
  */
-export function isRefRefused(error: unknown): error is InstanceType<typeof Diagnostics.Error> {
-  return (error as { diagnostic?: { code?: unknown } } | null)?.diagnostic?.code === Diagnostics.code.refRefused
+export function isAccessRefused(error: unknown): error is InstanceType<typeof Diagnostics.Error> {
+  return (error as { diagnostic?: { code?: unknown } } | null)?.diagnostic?.code === Diagnostics.code.accessRefused
 }
 
 function withTimeout(signal: AbortSignal | undefined): AbortSignal {
@@ -70,7 +70,7 @@ async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadS
   } catch (error) {
     // A canceled build stops here; only a timeout or a network failure is the server's problem.
     if (signal?.aborted) throw signal.reason
-    if (isRefRefused(error)) throw error
+    if (isAccessRefused(error)) throw error
     const reason = deadline.aborted ? `no answer within ${FETCH_TIMEOUT_MS / 1000} seconds` : describeFetchFailure(error)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,

@@ -71,7 +71,7 @@ describe('init tool', () => {
       const { isError, text } = await callTool(initTool, { inputPath: './leaky.json' })
 
       expect(isError).toBe(true)
-      expect(text).toContain('KUBB_REF_REFUSED')
+      expect(text).toContain('KUBB_ACCESS_REFUSED')
       expect(existsSync(join(root, 'kubb.config.ts'))).toBe(false)
     })
 

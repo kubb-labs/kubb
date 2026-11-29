@@ -34,9 +34,9 @@ describe('validate tool', () => {
 
   it('refuses a $ref to a local file outside the working directory', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
-    await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
+    await writeFile(join(outside, 'outside.json'), JSON.stringify({ type: 'string' }))
     const spec = JSON.parse(validSpec)
-    spec.components.schemas.Secret = { $ref: join(outside, 'secret.json') }
+    spec.components.schemas.Secret = { $ref: join(outside, 'outside.json') }
     const path = join(dir, 'with-ref.json')
     await writeFile(path, JSON.stringify(spec))
 
@@ -64,7 +64,7 @@ describe('validate tool', () => {
       const { isError, text } = await run(url)
 
       expect(isError).toBe(true)
-      expect(text).toContain('KUBB_REF_REFUSED')
+      expect(text).toContain('KUBB_ACCESS_REFUSED')
       expect(text).toContain('the host is not a public address')
     },
   )

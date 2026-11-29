@@ -2,7 +2,7 @@ import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
-import { isCIEnvironment, toError } from '@internals/utils'
+import { toError } from '@internals/utils'
 import { type Config, checkoutGitInput, createHarness, getInputKind, type Harness } from '@kubb/core'
 import { trackRun } from '../../telemetry.ts'
 import { getConfigs } from '../../config.ts'
@@ -24,13 +24,13 @@ function targetOf({ config, input }: { config: Config; input: string }): Target 
   const root = resolve(config.root || process.cwd())
   const resolved = getInputKind(input) === 'file' ? resolve(root, input) : input
   const { security } = config
-  const harness = security ? createHarness({ root, input: resolved, security }, { kind: isCIEnvironment() ? 'ci' : 'cli' }) : undefined
+  const harness = security ? createHarness({ root, input: resolved, security }) : undefined
 
   return { adapter: config.adapter, input: resolved, harness }
 }
 
 async function validateTarget({ adapter, input, harness }: Target & { adapter: NonNullable<Target['adapter']> }): Promise<void> {
-  const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input) : undefined
+  const checkout = getInputKind(input) === 'git' ? await checkoutGitInput(input, undefined, { harness }) : undefined
   try {
     const scoped = checkout ? harness?.withFolder(checkout.dir) : harness
     await adapter.validate(checkout?.path ?? input, { throwOnError: true, ...(scoped && { harness: scoped }) })

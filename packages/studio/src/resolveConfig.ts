@@ -378,7 +378,7 @@ export function assertOutputPaths({
  * folder of the file `input` in its own config. Without `allowFileRefs` the project's `security` can only close the run further.
  * With it, `security` decides what opens, and everything opens when the config sets none.
  */
-export function resolveHarness({
+export function agentHarness({
   agentType,
   allowFileRefs,
   root,

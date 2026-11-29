@@ -51,4 +51,11 @@ describe('fetchRegistryIndex', () => {
 
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.inputRequestFailed, message: expect.stringContaining('sent an invalid index') })
   })
+
+  it('keeps a refusal by the security rules as it is', async () => {
+    const refusal = new Diagnostics.Error({ code: Diagnostics.code.accessRefused, severity: 'error', message: 'Refused https://example.test.' })
+    using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(refusal)
+
+    await expect(fetchRegistryIndex({ registry: 'https://example.test' })).rejects.toBe(refusal)
+  })
 })

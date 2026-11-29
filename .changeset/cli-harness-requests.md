@@ -2,4 +2,4 @@
 '@kubb/cli': patch
 ---
 
-Send the version check, the extension registry requests, and telemetry through the security harness, so one set of rules covers them.
+Send the version check and the registry requests through the security harness, and apply `security` in `kubb validate`.

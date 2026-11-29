@@ -11,7 +11,7 @@ import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, isRefRefused, parseYaml, resolveSource, urlRegExp } from './source.ts'
+import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp } from './source.ts'
 
 type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
@@ -112,7 +112,7 @@ export function getBaseUri(pathOrUrl: string, root: unknown): string {
  * including one that fails, lands in `sources`. A `$ref` that cannot be read reports
  * `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning when it sits inside an `x-` extension.
  * So does any local file from a URL input. With `harness`, every `$ref` file and every URL is read
- * through it, and a target its rules refuse reports `KUBB_REF_REFUSED`. Without one, a `$ref` reads
+ * through it, and a target its rules refuse reports `KUBB_ACCESS_REFUSED`. Without one, a `$ref` reads
  * any file and host. `signal` cancels every request.
  *
  * @example Local file
@@ -151,14 +151,16 @@ export async function bundleDocument(
       // The input itself is the file the host named, so only what it refers to goes through the rules.
       read: isRef ? (file) => harness.read(file) : undefined,
     }).catch((error: unknown) => {
-      if (isRef && isRefRefused(error)) harnessRefusals.set(sourcePath, error.diagnostic)
+      if (isRef && isAccessRefused(error)) harnessRefusals.set(sourcePath, error.diagnostic)
       throw error
     })
   }
   const refDiagnostic = (message: string): RefusalDiagnostic => {
-    const harnessRefusal = [...harnessRefusals].find(([sourcePath]) => message.includes(sourcePath))?.[1]
+    // The longest path first, so a path that starts another one does not take its refusal.
+    const byLength = (a: string, b: string) => b.length - a.length
+    const harnessRefusal = [...harnessRefusals].sort(([a], [b]) => byLength(a, b)).find(([sourcePath]) => message.includes(sourcePath))?.[1]
     if (harnessRefusal) return harnessRefusal
-    const refusedPath = [...refused].find((sourcePath) => message.includes(sourcePath))
+    const refusedPath = [...refused].sort(byLength).find((sourcePath) => message.includes(sourcePath))
     if (!refusedPath) {
       return {
         code: Diagnostics.code.refNotFound,
@@ -168,7 +170,7 @@ export async function bundleDocument(
       }
     }
     return {
-      code: Diagnostics.code.refNotFound,
+      code: Diagnostics.code.accessRefused,
       severity: 'error',
       message: `Refused an external \`$ref\` to the local file ${refusedPath}.`,
       help: 'This input reads no local file. Inline the schema, or serve the file from a URL.',
