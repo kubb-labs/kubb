@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { access, readFile, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
-import { exists, readIfExists, toPosixPath } from '@internals/utils'
+import { readIfExists, toPosixPath } from '@internals/utils'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledPackages } from './installedPackages.ts'
 import type { Config } from './types.ts'
@@ -98,6 +98,13 @@ function hasWorkspaces(packageJSON: string): boolean {
   }
 }
 
+function isPresent(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false,
+  )
+}
+
 // Without a workspace or repository root, the walk goes up to the filesystem root.
 async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
   const roots: Array<{ dir: string; packageJSON: string }> = []
@@ -105,7 +112,8 @@ async function findPackageRoots(root: string): Promise<Array<{ dir: string; pack
     const packageJSON = await readFile(join(dir, 'package.json'), 'utf8').catch(() => null)
     if (packageJSON !== null) roots.push({ dir, packageJSON })
     if (packageJSON !== null && hasWorkspaces(packageJSON)) break
-    if ((await Promise.all(workspaceMarkers.map((marker) => exists(join(dir, marker))))).includes(true)) break
+    // `access`, since `exists` is `false` for a directory such as `.git` under Bun.
+    if ((await Promise.all(workspaceMarkers.map((marker) => isPresent(join(dir, marker))))).includes(true)) break
     if (dir === dirname(dir)) break
   }
   return roots

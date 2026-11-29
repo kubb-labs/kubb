@@ -1,10 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as installedPackages from './installedPackages.ts'
 import { serializeConfig, hashInputs } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
+
+// `exists` as under Bun, where it is `false` for a directory.
+vi.mock('@internals/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@internals/utils')>()),
+  exists: async (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+}))
 
 const makeConfig = (config: Partial<Config> & Record<string, unknown> = {}) =>
   ({ root: '/project', output: { path: './gen' }, plugins: [], ...config }) as Config
