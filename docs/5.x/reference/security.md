@@ -93,7 +93,6 @@ The `input` your config names is always read.
 With `net.proxy: true`, requests go through HTTP_PROXY or HTTPS_PROXY. Kubb then checks the hostname only, because the proxy makes the connection.
 
 - A host on NO_PROXY gets a direct connection, with the address check. An entry is `host`, `.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
-- `net.proxy` needs Node 22.21, Node 24.5, Bun 1.4, or later. On another release, a request through the proxy fails.
 
 ## Kubb Studio and the MCP server {#studio-and-mcp}
 
