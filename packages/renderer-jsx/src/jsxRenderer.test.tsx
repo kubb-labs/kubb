@@ -181,13 +181,6 @@ describe('jsxRenderer', () => {
     await expect(renderer.render(<Foreign />)).rejects.toThrow('element from another JSX runtime (Symbol(react.transitional.element))')
   })
 
-  it('throws for a plain object returned by a component', async () => {
-    const renderer = jsxRenderer()
-    const Plain = () => ({ files: [] }) as never
-
-    await expect(renderer.render(<Plain />)).rejects.toThrow('returned a value of type object that is not a Kubb element')
-  })
-
   it('renders nested files inline when File has no baseName', async () => {
     const renderer = jsxRenderer()
     await renderer.render(

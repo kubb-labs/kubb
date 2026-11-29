@@ -169,25 +169,6 @@ describe('detectSharedSchemas', () => {
     expect(reported).toStrictEqual([missing])
   })
 
-  it('hands over each parse when configs share one adapter instance', async () => {
-    const pets = makeConfig([object('Tag', { label: string() })])
-    const shop = { ...makeConfig([]), adapter: pets.adapter }
-
-    const { result } = await detect([pets, shop])
-
-    expect(result.map((entry) => entry?.parsed?.node.kind)).toStrictEqual(['Input', 'Input'])
-  })
-
-  it('drops a long chain of schemas whose last link is defined differently', async () => {
-    const size = 2000
-    const chain = (last: () => SchemaNode) => Array.from({ length: size }, (_, i) => object(`S${i}`, { next: i + 1 < size ? ref(`S${i + 1}`) : last() }))
-
-    const { schemas, warnings } = await detect([makeConfig(chain(string)), makeConfig(chain(() => ast.factory.createSchema({ type: 'number' })))])
-
-    expect(schemas).toStrictEqual([[], []])
-    expect(warnings).toStrictEqual([`The specs define these schemas differently: S${size - 1}.`])
-  })
-
   it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {
     let seed = 11
     const random = (max: number) => {

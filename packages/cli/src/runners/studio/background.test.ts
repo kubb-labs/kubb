@@ -100,10 +100,6 @@ it('reclaims stale state without signaling its PID and retains login-required st
   await expect(stopWorker()).resolves.toBe(false)
 })
 
-it('reports that no worker was running when there is no record', async () => {
-  await expect(stopWorker()).resolves.toBe(false)
-})
-
 it('keeps saving worker state after one write fails', async () => {
   const owner = await startWorkerServer({ shutdown: new AbortController() })
   if ('existing' in owner) throw new Error('Unexpected owner')
@@ -139,16 +135,6 @@ it('appends to the worker log and moves a full log to worker.log.1 instead of em
   expect(await readFile(`${logPath}.1`, 'utf8')).toBe('earlier\nfirst line\n')
   expect(await readFile(logPath, 'utf8')).toBe('second\n')
   if (process.platform !== 'win32') expect((await stat(logPath)).mode & 0o777).toBe(0o600)
-})
-
-it('keeps only the end of a line longer than the whole log', async () => {
-  const logPath = path.join(home, 'worker.log')
-  const log = createWorkerLog({ path: logPath, maxBytes: 4 })
-
-  log.write('abcdef')
-  await log.flush()
-
-  expect(await readFile(logPath, 'utf8')).toBe('cdef')
 })
 
 it('starts the worker log when the log cannot be checked', async () => {

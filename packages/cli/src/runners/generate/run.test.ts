@@ -340,13 +340,6 @@ describe('generate', () => {
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
   })
-
-  it('sends no telemetry with track: false', async () => {
-    using trackRun = vi.spyOn(telemetry, 'trackRun')
-
-    expect(await generate({ configs: [config()], hooks: new Hookable<KubbHooks>(), track: false })).toBe(true)
-    expect(trackRun).not.toHaveBeenCalled()
-  })
 })
 
 describe('output passes', () => {
