@@ -43,7 +43,7 @@ InputNode
 ├── schemas: SchemaNode[]
 └── operations: OperationNode[]
     ├── parameters: ParameterNode[]        → schema: SchemaNode
-    ├── requestBody?: RequestBodyNode      → content: ContentNode[]
+    ├── requestBody?: RequestBodyNode      → content?: ContentNode[]
     └── responses: ResponseNode[]
         ├── content?: ContentNode[]
         └── headers?: ParameterNode[]
@@ -54,7 +54,9 @@ ContentNode
 
 SchemaNode (discriminated union)
   object        → properties: PropertyNode[] → schema: SchemaNode
-                  additionalProperties, patternProperties, propertyNames → SchemaNode
+                  additionalProperties?: SchemaNode | boolean
+                  patternProperties?: Record<string, SchemaNode>
+                  propertyNames?: SchemaNode
   array | tuple → items: SchemaNode[], rest?: SchemaNode
   union | intersection | not → members: SchemaNode[]
   enum | ref | string | number | integer | bigint
