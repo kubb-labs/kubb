@@ -258,7 +258,7 @@ class Agent extends RpcTarget implements AgentApi {
   get #permissions(): AgentPermissions {
     const { permissions, agentType } = this.#options
     const sandbox = SHARED_AGENT_TYPES.has(agentType)
-    if (this.#managed) return { ...permissions, allowFileRefs: false }
+    if (!this.#sandbox && this.#managed) return { ...permissions, allowFileRefs: false }
     if (!this.#sandbox) return permissions
 
     return {
