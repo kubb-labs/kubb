@@ -37,7 +37,7 @@ function requireTypeScript(): TypeScript {
   // Look in the user's project first: a strict package manager such as pnpm does not link it next to this package
   const paths = [process.cwd(), dirname(fileURLToPath(import.meta.url))]
   let failure: Error | undefined
-  // `typescript` 5 and 6 ship the compiler API; next to TypeScript 7 it comes from `@typescript/typescript6`
+  // `typescript` 5 and 6 ship the compiler API. Next to TypeScript 7 it comes from `@typescript/typescript6`
   for (const name of ['typescript', '@typescript/typescript6']) {
     try {
       const candidate = requireModule(requireModule.resolve(name, { paths }))

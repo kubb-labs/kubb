@@ -60,7 +60,7 @@ A full generation run fires the hooks in this order.
 | `kubb:lifecycle:start`    | `{ version }`                                                     | When `kubb generate` starts, before the first config. CLI only.                          |
 | `kubb:generation:start`   | `{ config }`                                                      | When a run begins, before setup.                                                         |
 | `kubb:setup:start`        | none                                                              | Before the driver and storage are set up.                                                |
-| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline. Also fires when setup fails.                   |
+| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline. Also fires when setup fails.                     |
 | `kubb:generation:end`     | `{ config, storage, status, diagnostics, filesCreated, hrStart }` | When the run finishes, after the output passes.                                          |
 | `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status }`                  | Right after `kubb:generation:end`, with the run's totals. `duration` is in milliseconds. |
 | `kubb:lifecycle:end`      | none                                                              | After the last config. CLI only.                                                         |

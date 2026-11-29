@@ -131,7 +131,7 @@ describe('createGenerationStore', () => {
     const first = await store.keepInitial(files)
     const other = await store.keep({ jobId: 'job-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
     let added: Promise<void> | undefined
-    // The reuse drops its candidate copy; an initial add that evicts the match starts right then.
+    // The reuse drops its candidate copy. An initial add that evicts the match starts right then.
     onEmpty = () => {
       added = store.add({ jobId: 'job-b', output: other, initial: true })
     }

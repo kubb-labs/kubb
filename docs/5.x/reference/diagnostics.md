@@ -98,7 +98,7 @@ The config file threw while loading, or exports no configuration.
 
 ### KUBB_CONFIG_NOT_FOUND {#kubb-config-not-found}
 
-No `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` and `configs/` folders, or a parent folder, and no `--config` path.
+Kubb found no `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` and `configs/` folders, or a parent folder, and no `--config` path was passed.
 
 **Fix:** Run [`kubb init`](/docs/5.x/reference/commands/init), or pass the path with `--config`.
 
@@ -290,7 +290,7 @@ A JSX template returned something the renderer cannot use: text outside `<Code>`
 
 [`kubb studio snapshot`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, or the `dist` build failed.
 
-**Fix:** Follow the fix in the message, for example generate fewer files with `include` or `exclude`.
+**Fix:** Follow the fix in the message, such as generating fewer files with `include` or `exclude`.
 
 ### KUBB_STUDIO_COMMAND_REFUSED {#kubb-studio-command-refused}
 
