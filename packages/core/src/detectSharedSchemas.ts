@@ -20,7 +20,7 @@ function toShape(node: SchemaNode): string {
 }
 
 /**
- * A spec detection already parsed, handed to its build with the `document` and `sources` of that parse.
+ * A spec that detection already parsed, handed to its build with the `document` and `sources` of that parse.
  */
 export type ParsedSpec = AdapterParseResult & {
   /**
@@ -102,7 +102,8 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   return kept
 }
 
-// Holds the diagnostics of a parse until a build attaches its sink. `report` and `attach` are bound, to pass on as is.
+// Holds the diagnostics of a parse until a build attaches its sink. `report` and `attach` are arrow properties, so
+// they work as callbacks.
 class Relay {
   readonly #buffered: Array<Diagnostic> = []
   #target: ((diagnostic: Diagnostic) => void) | undefined
