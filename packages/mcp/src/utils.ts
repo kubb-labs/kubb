@@ -2,9 +2,9 @@ import path from 'node:path'
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
 import { CONFIG_EXTENSIONS } from '@internals/shared'
-import { createPublicFetch, isRealPathInside } from '@internals/utils'
+import { isRealPathInside } from '@internals/utils'
 import { adapterOas } from '@kubb/adapter-oas'
-import { type Diagnostic, Diagnostics, getInputKind } from '@kubb/core'
+import { createHarness, type Diagnostic, Diagnostics, getInputKind, type Harness, type Security } from '@kubb/core'
 
 /**
  * Renders diagnostics as a plain-text block for an AI assistant, through the same
@@ -48,12 +48,20 @@ export async function checkInputPath({ input, root, base }: { input: string; roo
 }
 
 /**
+ * The harness for a spec the AI client supplies: `$ref` files inside `base` and public hosts only.
+ * The client may have written the config too, so its `security` can only add deny rules.
+ */
+export function clientHarness({ base, security }: { base: string; security?: Security }): Harness {
+  return createHarness({ root: base, security }, { kind: 'mcp', restricted: true })
+}
+
+/**
  * Reads a spec the AI client supplies, so its `$ref`s may only read files inside `base` and fetch public hosts.
  * Throws when it cannot be read within those limits, and with `throwOnError` also when it is invalid.
  */
 export function readClientSpec({ input, base, throwOnError = false }: { input: string; base: string; throwOnError?: boolean }): Promise<void> {
   const source = /^https?:\/+/i.test(input) ? input : path.resolve(base, input)
-  return adapterOas().validate(source, { throwOnError, fileRefs: [base], fetch: createPublicFetch() })
+  return adapterOas().validate(source, { throwOnError, harness: clientHarness({ base }) })
 }
 
 /**

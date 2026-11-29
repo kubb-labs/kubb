@@ -126,7 +126,7 @@ describe('generate tool', () => {
       expect(text).not.toContain('Invalid inputPath')
       expect(text).not.toContain('Invalid outputPath')
       expect(isError).toBe(true)
-      expect(text).toContain('169.254.169.254 is not a public address')
+      expect(text).toContain('the host is not a public address')
     },
   )
 
@@ -146,7 +146,7 @@ describe('generate tool', () => {
       const { isError, text } = await run({ configPath, inputPath: specPath, outputPath: join(dir, 'gen') })
 
       expect(isError).toBe(true)
-      expect(text).toContain('Refused an external `$ref`')
+      expect(text).toContain('KUBB_REF_REFUSED')
     } finally {
       await rm(outside, { recursive: true, force: true })
     }
@@ -159,7 +159,7 @@ describe('generate tool', () => {
     const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
 
     expect(isError).toBe(true)
-    expect(text).toContain('169.254.169.254 is not a public address')
+    expect(text).toContain('the host is not a public address')
   })
 
   it.each([
@@ -178,7 +178,7 @@ describe('generate tool', () => {
       const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
 
       expect(isError).toBe(refused)
-      expect(text.includes('Refused an external `$ref`')).toBe(refused)
+      expect(text.includes('KUBB_REF_REFUSED')).toBe(refused)
     } finally {
       await rm(outside, { recursive: true, force: true })
     }

@@ -64,8 +64,8 @@ describe('validate tool', () => {
       const { isError, text } = await run(url)
 
       expect(isError).toBe(true)
-      expect(text).toContain('KUBB_INPUT_UNREACHABLE')
-      expect(text).toContain('169.254.169.254 is not a public address')
+      expect(text).toContain('KUBB_REF_REFUSED')
+      expect(text).toContain('the host is not a public address')
     },
   )
 
