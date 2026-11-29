@@ -12,10 +12,6 @@ export type Storage = {
    */
   readonly name: string
   /**
-   * `true` when each file lands at its key on disk, so Kubb runs the output passes and keeps `kubb-lock.json`.
-   */
-  readonly writesToDisk?: boolean
-  /**
    * Reads the stored string. Returns `null` when the key is missing.
    */
   readItem(key: string): Promise<string | null>
