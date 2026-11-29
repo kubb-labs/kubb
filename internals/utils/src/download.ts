@@ -7,19 +7,9 @@ import { Readable, Transform } from 'node:stream'
 import { toError } from './errors.ts'
 import { isPublicAddress } from './publicAddress.ts'
 
-const MAX_REDIRECTS = 5
-const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const NO_BODY = new Set([204, 205, 304])
-const TIMEOUT_MS = 60_000
 const IDLE_TIMEOUT_MS = 30_000
 const MAX_BYTES = 50 * 1024 * 1024
-
-export type PublicFetchOptions = {
-  /**
-   * The addresses to refuse. Defaults to the ranges {@link isPublicAddress} refuses.
-   */
-  blocked?: net.BlockList
-}
 
 class NotPublicAddressError extends Error {
   override name = 'NotPublicAddressError'
@@ -30,7 +20,7 @@ class NotPublicAddressError extends Error {
 }
 
 /**
- * Whether `error`, or an error on its `cause` chain, is a {@link createPublicFetch} refusal of a host that is not public.
+ * Whether `error`, or an error on its `cause` chain, is a refusal of a host that is not public.
  * It checks the `name`, since each package bundles its own copy of this module.
  */
 export function isNotPublicAddressError(error: unknown): boolean {
@@ -129,7 +119,7 @@ class Download {
           // `new Response` throws for these, outside this promise.
           if (status < 200 || status > 599) {
             res.destroy()
-            return settle(new Error(`${url.host} answered with HTTP ${status}, which the public-only fetch does not support`))
+            return settle(new Error(`${url.host} answered with HTTP ${status}, which Kubb does not support`))
           }
           resolve(this.#respond(res))
         })
@@ -137,7 +127,7 @@ class Download {
         req.setTimeout(IDLE_TIMEOUT_MS, () => this.#fail(new Error(`${url.host} sent nothing for ${IDLE_TIMEOUT_MS / 1000} seconds`)))
         req.on('upgrade', (_res, socket) => {
           socket.destroy()
-          settle(new Error(`${url.host} switched protocols, which the public-only fetch does not support`))
+          settle(new Error(`${url.host} switched protocols, which Kubb does not support`))
         })
         req.on('error', settle)
         // Without it, a connection that closes before a response never settles.
@@ -179,66 +169,10 @@ class Download {
   }
 }
 
-class PublicFetch {
-  readonly #blocked: net.BlockList | undefined
-
-  constructor({ blocked }: PublicFetchOptions = {}) {
-    this.#blocked = blocked
-  }
-
-  readonly fetch = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
-    let url = toGetUrl({ input, init })
-    const signal = withDeadline(init?.signal)
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const response = await new Download({ url, blocked: this.#blocked, signal }).start()
-      const next = redirectOf({ response, url })
-      if (!next) return response
-      await response.body?.cancel()
-      assertNoDowngrade({ url, next })
-      url = next
-    }
-    throw new Error(`Stopped after ${MAX_REDIRECTS} redirects from ${String(input)}`)
-  }
-}
-
-function toGetUrl({ input, init }: { input: Parameters<typeof fetch>[0]; init?: RequestInit }): URL {
-  if (typeof input !== 'string' && !(input instanceof URL)) throw new TypeError('The public-only fetch takes a URL, not a Request')
-  if (init?.method && init.method.toUpperCase() !== 'GET') throw new TypeError('The public-only fetch only sends GET requests')
-  return new URL(input)
-}
-
-function withDeadline(signal: AbortSignal | null | undefined): AbortSignal {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS)
-  return signal ? AbortSignal.any([signal, timeout]) : timeout
-}
-
-function redirectOf({ response, url }: { response: Response; url: URL }): URL | undefined {
-  const location = response.headers.get('location')
-  return REDIRECTS.has(response.status) && location ? new URL(location, url) : undefined
-}
-
-function assertNoDowngrade({ url, next }: { url: URL; next: URL }): void {
-  if (url.protocol === 'https:' && next.protocol === 'http:') throw new Error(`Refused a redirect from https to http: ${next.href}`)
-}
-
 /**
  * Sends one GET request and answers with whatever the server returns, a redirect included.
  * It stops after 30 seconds without data or 50 MB.
  */
 export function download(options: DownloadOptions): Promise<Response> {
   return new Download(options).start()
-}
-
-/**
- * Builds a GET-only `fetch` that reaches public addresses only, checked on every connection and
- * redirect. It stops after 60 seconds, 30 seconds without data, or 50 MB, and refuses an https to
- * http redirect. It connects directly and does not use HTTP_PROXY or HTTPS_PROXY.
- *
- * @example
- * ```ts
- * const response = await createPublicFetch()('https://petstore3.swagger.io/api/v3/openapi.json')
- * ```
- */
-export function createPublicFetch(options: PublicFetchOptions = {}): typeof fetch {
-  return new PublicFetch(options).fetch as typeof fetch
 }
