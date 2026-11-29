@@ -93,6 +93,7 @@
   "packages/core/src/detectSharedSchemas.test.ts": "Only test of shared-schema detection: largest-group matching, the reference cascade, per-directory grouping, clean ownership and parse failures.",
   "packages/core/src/gitInput.test.ts": "Parser plus SSRF, header-injection and path-escape guards against a real git repo.",
   "packages/core/src/input.test.ts": "getInputKind is a classifier with eight branches; legacy input diagnostics are user-facing config errors.",
+  "packages/core/src/harness/Harness.test.ts": "Security boundary: secret files, links out of the project, private hosts, redirects, host lists, and how the sets of each kind of run merge.",
   "packages/core/src/installedPackages.test.ts": "Pins the exports-map bug behind kubb add, list, update and remove; no other test touches it.",
   "packages/core/src/kubb.test.ts": "build and generate golden path; pins clean-root guard, formatter mtime and abort regressions.",
   "packages/core/src/lockfile.test.ts": "Up-to-date decisions are branchy; pins multi-config and corrupted-lockfile regressions.",

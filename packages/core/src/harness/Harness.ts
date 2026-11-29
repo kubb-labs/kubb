@@ -42,7 +42,7 @@ type Verdict = { refusal: string } | { guard: boolean }
  * What a harness enforces, after the sets of a `security` config are merged for one kind of run.
  * `folders` are always readable, such as the git checkout a managed agent made.
  */
-export type HarnessOptions = {
+type HarnessOptions = {
   root: string
   read: ReadPolicy
   net: NetPolicy
