@@ -4,7 +4,7 @@ import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './createStorage.ts'
-import { detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
+import { type DetectedSchemas, detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
@@ -87,6 +87,27 @@ function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShare
     })
   }
   return dirsToClean.map(([, dir]) => dir)
+}
+
+// Each build takes its own parsed spec, and `only` drops the specs of the other configs right away. An adapter
+// instance used by several configs describes the last parse in its deprecated `document` and `sources`, so those
+// builds parse again.
+function takeParsedSpecs({
+  configs,
+  detected,
+  only,
+}: {
+  configs: Array<UserConfig>
+  detected: Array<DetectedSchemas | undefined>
+  only: number | undefined
+}): Array<ParsedSpec | undefined> {
+  const adapterUses = new Map<unknown, number>()
+  for (const { adapter } of configs) if (adapter) adapterUses.set(adapter, (adapterUses.get(adapter) ?? 0) + 1)
+  const parsedByConfig = detected.map((entry, index) =>
+    (only === undefined || index === only) && adapterUses.get(configs[index]!.adapter) === 1 ? entry?.parsed : undefined,
+  )
+  for (const entry of detected) delete entry?.parsed
+  return parsedByConfig
 }
 
 /**
@@ -276,15 +297,7 @@ export class Kubb {
     { hooks = new Hookable<KubbHooks>(), signal, fileRefs, fetch, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     const sharedByConfig = await detectSharedSchemas({ configs, hooks, fileRefs, fetch })
-    // Each build takes its own parsed spec, and `only` drops the specs of the other configs right away. An adapter
-    // instance used by several configs describes the last parse in its deprecated `document` and `sources`, so those
-    // builds parse again.
-    const adapterUses = new Map<unknown, number>()
-    for (const { adapter } of configs) if (adapter) adapterUses.set(adapter, (adapterUses.get(adapter) ?? 0) + 1)
-    const parsedByConfig = sharedByConfig.map((entry, index) =>
-      (only === undefined || index === only) && adapterUses.get(configs[index]!.adapter) === 1 ? entry?.parsed : undefined,
-    )
-    for (const entry of sharedByConfig) delete entry?.parsed
+    const parsedByConfig = takeParsedSpecs({ configs, detected: sharedByConfig, only })
     for (const index of only === undefined ? configs.keys() : [only]) {
       const kubb = new Kubb(configs[index]!, { hooks, signal, fileRefs, fetch })
       const detected = sharedByConfig[index]
