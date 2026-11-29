@@ -1,12 +1,11 @@
 import path from 'node:path'
 import process from 'node:process'
 import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
-import { createPublicFetch } from '@internals/utils'
 import { type Config, createKubb, type Diagnostic, Diagnostics, getInputKind, type KubbHooks, Hookable } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
-import { checkConfigPath, checkInputPath, checkOutputPath, formatDiagnostics, truncateOutput } from '../utils.ts'
+import { checkConfigPath, checkInputPath, checkOutputPath, clientHarness, formatDiagnostics, truncateOutput } from '../utils.ts'
 import { configPathSchema } from './shared.ts'
 
 const generateSchema = v.object({
@@ -142,7 +141,7 @@ export const generateTool = defineTool(
       notify('CONFIG_READY', 'Configuration ready')
 
       // The client may have written the config's input too, so every spec reads `$ref` files inside the working directory and public hosts only.
-      const kubb = createKubb(config, { hooks, fileRefs: [base], fetch: createPublicFetch() })
+      const kubb = createKubb(config, { hooks, harness: clientHarness({ base, security: config.security }) })
       const result = await kubb.generate()
       notify('BUILD_END', `Build complete - Generated ${result.files.length} files`)
 

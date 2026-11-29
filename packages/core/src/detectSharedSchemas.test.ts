@@ -6,6 +6,7 @@ const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dispose: v
 vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
 
 import { detectSharedSchemas } from './detectSharedSchemas.ts'
+import { createHarness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import type { Config, KubbHooks } from './types.ts'
@@ -43,14 +44,13 @@ async function detect(configs: Array<Config>) {
 }
 
 describe('detectSharedSchemas', () => {
-  it('limits the specs it parses to the `fileRefs` folders and the `fetch` of the run', async () => {
+  it('parses the specs through the harness of the run', async () => {
     const configs = [makeConfig([]), makeConfig([])]
-    const fetch = vi.fn<typeof globalThis.fetch>()
+    const harness = createHarness({ root: '/project', security: { read: false }, locked: true })
 
-    await detectSharedSchemas({ configs, hooks: new Hookable<KubbHooks>(), fileRefs: ['/project'], fetch })
+    await detectSharedSchemas({ configs, hooks: new Hookable<KubbHooks>(), harness })
 
-    for (const config of configs)
-      expect(config.adapter!.parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fileRefs: ['/project'], fetch }))
+    for (const config of configs) expect(config.adapter!.parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })
 
   it('shares a schema that only some configs define, and lists on each config only the shared schemas it defines', async () => {

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type Adapter, type Config, Diagnostics, type ExtensionKind, getInputKind, type Parser, type Plugin, resolveMeta } from '@kubb/core'
+import { type Adapter, type Config, createHarness, Diagnostics, type Harness, type ExtensionKind, type Parser, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
 import { getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
@@ -403,29 +403,30 @@ export function assertOutputPaths({
 }
 
 /**
- * The folders a `$ref` may read local files from on each kind of agent. Studio may have sent the
- * spec, so a shared agent gets none, and a managed agent only the git checkout it made itself. A
- * project agent gets its `root` and the folder of the file `input` in its own config. `undefined`
- * means no limit, which only `allowFileRefs` grants.
+ * The harness for a generation on each kind of agent. Studio may have sent the spec, so a shared agent reads no
+ * local file, and a managed agent only the git checkout it made itself. A project agent reads its `root` and the
+ * folder of the file `input` in its own config, and what the `security` of that config opens. It trusts the
+ * host of a URL `input`, as the CLI does.
  */
-export function resolveFileRefs({
+export function agentHarness({
   agentType,
-  allowFileRefs,
   root,
   input,
+  security,
   checkoutDir,
 }: {
   agentType: AgentType
-  allowFileRefs: boolean
   root: string
   input?: Config['input']
+  security?: Config['security']
   checkoutDir?: string
-}): Array<string> | undefined {
-  if (agentType === 'sandbox' || agentType === 'global') return []
-  if (agentType === 'managed') return checkoutDir ? [checkoutDir] : []
-  if (allowFileRefs) return undefined
-  const isFile = typeof input === 'string' && getInputKind(input) === 'file'
-  return isFile ? [root, path.dirname(path.resolve(root, input))] : [root]
+}): Harness {
+  if (agentType === 'sandbox' || agentType === 'global') return createHarness({ root, security: { ...security, read: false }, locked: true })
+  if (agentType === 'managed') {
+    const harness = createHarness({ root, security: { ...security, read: false }, locked: true })
+    return checkoutDir ? harness.withFolder(checkoutDir) : harness
+  }
+  return createHarness({ root, input, security })
 }
 
 /**

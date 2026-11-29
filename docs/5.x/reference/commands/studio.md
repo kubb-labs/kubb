@@ -127,22 +127,7 @@ Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/re
 
 ### Permissions {#permissions}
 
-Each permission is off by default. The CLI asks once per project for each one you do not pass. Outside an interactive terminal, it skips the questions, so pass the flags the run needs.
-
-| Flag                  | Lets Studio                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| `--allow-read`        | Read generated file contents                                                              |
-| `--allow-read-ast`    | Read the parsed spec (the Kubb AST)                                                       |
-| `--allow-write`       | Write generated files to disk                                                             |
-| `--allow-config-edit` | Change plugin options in `kubb.config.ts`                                                 |
-| `--allow-install`     | Install extensions with `kubb add`. Needs `--allow-config-edit`.                          |
-| `--allow-update`      | Update extensions with `kubb update`, leaving the config as is                            |
-| `--allow-remove`      | Remove extensions with `kubb remove`. Needs `--allow-config-edit`.                        |
-| `--allow-save-input`  | Save the spec it sends and point `input` at it. Needs `--allow-config-edit`.              |
-| `--allow-file-refs`   | Let a `$ref` read a local file outside the project, or a URL on a host that is not public |
-| `--allow-exec`        | Run the formatter, the linter, and `output.postGenerate`                                  |
-
-See [Studio permissions](#studio-permissions) for what each one changes.
+Each `--allow-*` flag grants one permission, and each is off by default. [Permissions](/docs/5.x/reference/permissions) lists the flags and what each one lets Studio do.
 
 ### Snapshot
 
@@ -267,10 +252,4 @@ When you pair a machine, the CLI stores the credentials, worker state, and worke
 
 ### Studio permissions {#studio-permissions}
 
-- `--allow-save-input` saves the spec Studio sends and points `input` at it. Grant `--allow-config-edit` too. A pasted document goes to `openapi.yaml`, or `openapi.json` for JSON (`openapi-<entry>` for a later config entry). A URL or git file goes into `input` as is.
-- Without `--allow-read`, a session still generates and reports file paths, but Studio cannot show their contents.
-- With `--allow-read`, Studio loads the files already in `output.path` on connect, so you can browse them before you select **Generate**.
-- The agent keeps recent generations up to the [`KUBB_AGENT_MAX_GENERATIONS`](/docs/5.x/reference/commands#environment-variables) caps, with a separate budget for the initial output. Unchanged output keeps its ID across reconnects.
-
-> [!WARNING]
-> Flags only add permissions, and `login` resets the saved ones. To turn one off, run `kubb studio permissions`, then restart a running connection, since it keeps the old permissions. Restart with the same `--url` and `--config`, but without that permission's `--allow-*` flag, which would grant it again.
+See [Permissions](/docs/5.x/reference/permissions).

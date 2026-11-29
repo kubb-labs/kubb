@@ -34,7 +34,6 @@ const PERMISSION_PROMPTS: Record<
     title: (configPath) => `Save the spec from Studio as the input in ${configPath}`,
     hint: 'keep a pasted spec, URL, or git file',
   },
-  [AgentPermission.FILE_REFS]: { label: 'outside refs', title: () => 'Let a $ref read files outside the project', hint: 'specs that share schemas' },
   [AgentPermission.EXEC]: { label: 'run tools', title: () => 'Run the formatter, linter, and postGenerate', hint: 'after each generation' },
 }
 

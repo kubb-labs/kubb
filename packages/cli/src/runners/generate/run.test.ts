@@ -5,7 +5,17 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
-import { type Config, defineExtension, Diagnostics, fsStorage, memoryStorage, type PostGenerateCommand, resolveMeta, type UserConfig } from '@kubb/core'
+import {
+  type Config,
+  defineExtension,
+  Diagnostics,
+  fsStorage,
+  Harness,
+  memoryStorage,
+  type PostGenerateCommand,
+  resolveMeta,
+  type UserConfig,
+} from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../config.ts'
 import * as mascot from '../../ui/mascot.ts'
@@ -52,7 +62,7 @@ async function bootstrap({ fail = false, reporters, configs = [], check, diff, f
   })
   using _warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   using _error = vi.spyOn(console, 'error').mockImplementation((line = '') => void lines.push(String(line)))
-  using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
   using _exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
     throw new Error(`exit ${code}`)
   }) as never)
