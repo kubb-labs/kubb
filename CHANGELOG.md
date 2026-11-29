@@ -1,5 +1,401 @@
 # Changelog
 
+## v5.29.0 — Nov 29, 2026
+
+### @kubb/adapter-oas
+
+#### Features
+
+- Adapter-oas schema and validation additions:
+  
+  - Leave inherited and referenced `readOnly` keys out of requests and `writeOnly` keys out of responses.
+  - Validate OpenAPI 3.2 documents, so `kubb validate` reports their problems. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+  
+  - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
+  - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
+  - Remove the `fileRefs` option of `createKubb`, `Kubb.generate`, and the adapter. Pass a `harness` from `createHarness` instead.
+  
+  ```ts
+  export default defineConfig({
+    security: {
+      net: { allow: ['specs.corp.internal'] },
+    },
+  })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Core parse result changes:
+  
+  - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
+  - Deprecate `adapter.document` and `adapter.sources`. Return them from `parse` instead.
+  - Add `driver.input` with the parsed `node` and its `sources`, and `sources` on `BuildOutput`.
+  - Deprecate `driver.inputNode`. Use `driver.input` instead. Removed in v6. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+
+#### Bug Fixes
+
+- Faster code frames and updated docs:
+  
+  - Code frames reuse the parsed spec, and long-lived hosts free idle cached specs.
+  - The README and package description say the adapter returns an `InputNode`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- Report a spec `format` such as `constructor` or `toString` as unsupported. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Adapter-oas parsing fixes:
+  
+  - Keep a property named `__proto__` when merging `allOf` members.
+  - A bare schema name in a discriminator `mapping` now narrows union members like a `$ref`.
+  - A collision suffix that is already taken counts up, such as `PetSchema2`, instead of losing a schema.
+  - Find an `$id` or `$anchor` inside an `x-` named header, parameter or response.
+  - A property named like a keyword keeps its `default`, `example` and `x-` keys.
+  - `kubb validate` reports the same problems as the build, without color codes.
+  - `kubb validate` reports a validator failure as `KUBB_INVALID_SPEC`.
+  - `discriminator: 'propagate'` also pins the property on a child renamed by a collision.
+  - A `$ref` to a boolean `false` schema generates `never`.
+  - A missing `$ref` file under a refused path is reported as not found. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+
+### @kubb/ast
+
+#### Features
+
+- `combineImports` drops an import whose name only appears inside a longer identifier. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+
+#### Bug Fixes
+
+- Faster cycle detection and updated docs:
+  
+  - `ast.graph.getCircularNames` runs in linear time and stays fast on large specs.
+  - The README node tree matches the current nodes and schema types. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- AST fixes and docs:
+  
+  - `ast.json.parse` throws `Cannot read this AST JSON` for a truncated or edited file.
+  - Document how to copy import and export nodes, and the `parent` option of `transform` and `collect`. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+
+### @kubb/cli
+
+#### Features
+
+- Studio worker and project changes:
+  
+  - Set `KUBB_STUDIO_CONTROL_PORT` to choose the `kubb studio start` worker port.
+  - `kubb studio` identifies a project by its config folder, so subfolders reuse its pairing. A project paired from a subfolder with an older CLI pairs again once. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Remove `--allow-file-refs` from `kubb studio`: `security` in the config now sets what a `$ref` may read.
+  
+  - Drop `allowFileRefs` from the permissions an agent reports to Kubb Studio.
+  
+  ```diff
+  - npx kubb studio connect --allow-file-refs
+  + // kubb.config.ts
+  + security: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } }
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+
+#### Bug Fixes
+
+- Only `kubb studio snapshot` takes `--token` now, and the flag is deprecated. Set `KUBB_TOKEN` instead, since a flag shows the key in the process list and the shell history. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+- Apply the `security` rules of the config in `kubb validate`, and check the hosts of the version check and registry requests the same way. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- CLI exit and watch fixes:
+  
+  - A failed `kubb generate`, `kubb validate`, or `kubb init` keeps its exit code.
+  - Ctrl+C in `kubb generate --watch` stops the watcher even while a spinner runs.
+  - `kubb generate --watch --reporter json` prints one JSON document when watching ends.
+  - In `kubb generate --watch`, `SIGINT` and `SIGTERM` exit with code 130 or 143 instead of 0.
+  - A config parser crash is no longer reported as an unsupported platform.
+  - `kubb remove` keeps a package installed when it cannot read the edited config back.
+  - `kubb studio stop` says when no background connection is running.
+  - `kubb studio status` stays accurate after one failed write of the worker state. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Lighter `kubb studio` logging, telemetry, and docs:
+  
+  - Writing the `kubb studio` worker log no longer blocks the connection or a generation.
+  - A full worker log rotates to `worker.log.1`.
+  - `kubb generate` sends one telemetry event per run, and `--watch` sends one for its first build.
+  - The README lists every command and flag. Use `--verbose`, not `-v`, for verbose output. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- The update check no longer sends a registry request after `kubb generate` finishes. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Clearer build failures and reports:
+  
+  - A throwing plugin listener fails only that plugin, with `KUBB_PLUGIN_FAILED`.
+  - Reporters from `createReporter` get `reset`, so aborted runs never leak into the next report.
+  - Known CLI and Studio errors report their own diagnostic code instead of `KUBB_UNKNOWN`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Fail with `KUBB_INVALID_CONFIG` on a missing config, missing `output.path`, or unknown `output.format` or `output.lint` tool. `kubb generate --check` and `assertValidConfig(config)` from `kubb/kit` run the same check. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Core build and lockfile fixes:
+  
+  - `kubb:setup:end` and `kubb:hooks:end` now fire when setup fails or a run aborts.
+  - `fsStorage` keys and git inputs read the working directory and environment from `host`.
+  - `kubb-lock.json` is read through the config's storage.
+  - `output.postGenerate` keeps a quoted argument such as `--flag="a b"` as one argument.
+  - The `file` and `html` reporters print nothing at the `silent` log level. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Steadier lockfile hashes and shared configs:
+  
+  - Shared schema detection no longer overflows the stack on a very long chain of refs.
+  - The `kubb-lock.json` hash ignores a `package.json` above the workspace root. A project with such a file gets a new hash on its next run.
+  - The update notice says to run `npm install -D kubb@latest`.
+  - The published package no longer lists files that do not exist.
+  - The README lists the `@kubb/core` exports and installs `kubb` for `defineConfig`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- Rename the agent type `cli` to `local`, the name Kubb Studio now uses for an agent on your own machine.
+  
+  ```diff
+  - pairAgent({ type: 'cli', ... })
+  + pairAgent({ type: 'local', ... })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Enabling or removing a disabled plugin whose `// kubb:disabled` block was edited by hand is refused, and the config file stays as it is. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+
+### @kubb/core
+
+#### Features
+
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+  
+  - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
+  - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
+  - Remove the `fileRefs` option of `createKubb`, `Kubb.generate`, and the adapter. Pass a `harness` from `createHarness` instead.
+  
+  ```ts
+  export default defineConfig({
+    security: {
+      net: { allow: ['specs.corp.internal'] },
+    },
+  })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Core parse result changes:
+  
+  - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
+  - Deprecate `adapter.document` and `adapter.sources`. Return them from `parse` instead.
+  - Add `driver.input` with the parsed `node` and its `sources`, and `sources` on `BuildOutput`.
+  - Deprecate `driver.inputNode`. Use `driver.input` instead. Removed in v6. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+- Clearer build failures and reports:
+  
+  - A throwing plugin listener fails only that plugin, with `KUBB_PLUGIN_FAILED`.
+  - Reporters from `createReporter` get `reset`, so aborted runs never leak into the next report.
+  - Known CLI and Studio errors report their own diagnostic code instead of `KUBB_UNKNOWN`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Fail with `KUBB_INVALID_CONFIG` on a missing config, missing `output.path`, or unknown `output.format` or `output.lint` tool. `kubb generate --check` and `assertValidConfig(config)` from `kubb/kit` run the same check. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Add `runCommand` and the `kubb:command*:*` events. `runHook`, `HookResult`, `RunHookOptions`, `KubbHook*Context` and the `kubb:hook*:*` events are deprecated and removed in v6. ([#4837](https://github.com/kubb-labs/kubb/pull/4837), [`f7eb09a`](https://github.com/kubb-labs/kubb/commit/f7eb09a88afab671a9287ab9c084f0e80d0ff662))
+
+#### Bug Fixes
+
+- Core build and lockfile fixes:
+  
+  - `kubb:setup:end` and `kubb:hooks:end` now fire when setup fails or a run aborts.
+  - `fsStorage` keys and git inputs read the working directory and environment from `host`.
+  - `kubb-lock.json` is read through the config's storage.
+  - `output.postGenerate` keeps a quoted argument such as `--flag="a b"` as one argument.
+  - The `file` and `html` reporters print nothing at the `silent` log level. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Steadier lockfile hashes and shared configs:
+  
+  - Shared schema detection no longer overflows the stack on a very long chain of refs.
+  - The `kubb-lock.json` hash ignores a `package.json` above the workspace root. A project with such a file gets a new hash on its next run.
+  - The update notice says to run `npm install -D kubb@latest`.
+  - The published package no longer lists files that do not exist.
+  - The README lists the `@kubb/core` exports and installs `kubb` for `defineConfig`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- The public-only checks now refuse the NAT64 local-use, discard, Teredo, and 6to4 IPv6 ranges, which can reach a private IPv4 address. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+- Write a barrel with any extension, such as `index.py`, after the other files at its path length. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+- Core deprecations and fixes:
+  
+  - Deprecate `BuildOutput.driver`. Read `files`, `input`, and `storage` from the result instead.
+  - Deprecate `assertPluginOption` in `@kubb/core`. Import it from `kubb/kit`. Kubb v6 removes it from `@kubb/core`.
+  - `memoryStorage` now returns `readKeys(base)` paths relative to `base`, like `fsStorage`.
+  - `memoryStorage` `empty(base)` no longer clears sibling folders such as `gen2/`.
+  - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` on an invalid `include`, `exclude`, or `override` filter. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+
+### @kubb/kit
+
+#### Features
+
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+  
+  - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
+  - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
+  - Remove the `fileRefs` option of `createKubb`, `Kubb.generate`, and the adapter. Pass a `harness` from `createHarness` instead.
+  
+  ```ts
+  export default defineConfig({
+    security: {
+      net: { allow: ['specs.corp.internal'] },
+    },
+  })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Core parse result changes:
+  
+  - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
+  - Deprecate `adapter.document` and `adapter.sources`. Return them from `parse` instead.
+  - Add `driver.input` with the parsed `node` and its `sources`, and `sources` on `BuildOutput`.
+  - Deprecate `driver.inputNode`. Use `driver.input` instead. Removed in v6. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+- Fail with `KUBB_INVALID_CONFIG` on a missing config, missing `output.path`, or unknown `output.format` or `output.lint` tool. `kubb generate --check` and `assertValidConfig(config)` from `kubb/kit` run the same check. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Resolver lookup errors:
+  
+  - `getResolver(name)` throws `KUBB_PLUGIN_NOT_FOUND` when no plugin provides that name.
+  - `setResolver` warns with `KUBB_PLUGIN_WARNING` when another plugin already read the default resolver. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+
+#### Bug Fixes
+
+- Core deprecations and fixes:
+  
+  - Deprecate `BuildOutput.driver`. Read `files`, `input`, and `storage` from the result instead.
+  - Deprecate `assertPluginOption` in `@kubb/core`. Import it from `kubb/kit`. Kubb v6 removes it from `@kubb/core`.
+  - `memoryStorage` now returns `readKeys(base)` paths relative to `base`, like `fsStorage`.
+  - `memoryStorage` `empty(base)` no longer clears sibling folders such as `gen2/`.
+  - Fail with `KUBB_INVALID_PLUGIN_OPTIONS` on an invalid `include`, `exclude`, or `override` filter. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Kit filter and file name fixes:
+  
+  - An operation-based `include` now runs after macros, so retagged operations keep their schemas.
+  - The `Operation` file suffix follows the active resolver's schema file names, including custom `file.name`. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+- The README and macro examples use `ast.factory` and `ast.macro.apply`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- The READMEs install `kubb` as a dev dependency. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+
+### @kubb/mcp
+
+#### Features
+
+- `kubb_validate`, `kubb_generate`, and `kubb_init` refuse a git `inputPath` and a local one outside the working directory. `kubb_generate` also refuses a config whose own `input` is a git input or a path that leads outside the working directory. `kubb_generate` and `kubb_validate` read every spec, including the `input` a config names, from public hosts only and with `$ref` files inside the working directory, and `kubb_init` checks an existing spec this way before it writes the config. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+
+#### Bug Fixes
+
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+  
+  - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
+  - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
+  - Remove the `fileRefs` option of `createKubb`, `Kubb.generate`, and the adapter. Pass a `harness` from `createHarness` instead.
+  
+  ```ts
+  export default defineConfig({
+    security: {
+      net: { allow: ['specs.corp.internal'] },
+    },
+  })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Fail with `KUBB_INVALID_CONFIG` on a missing config, missing `output.path`, or unknown `output.format` or `output.lint` tool. `kubb generate --check` and `assertValidConfig(config)` from `kubb/kit` run the same check. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- MCP server fixes:
+  
+  - A `kubb` CLI that fails to start no longer leaves the 10-minute timer running.
+  - `kubb_generate` returns at most 30,000 characters, with the diagnostics first.
+  - `kubb_init` never overwrites a `kubb.config.ts` another process creates at the same moment. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Clearer tool guidance:
+  
+  - `kubb_init` tells you to install Kubb with `npm install -D kubb`.
+  - The `kubb_diff` description says the `summary` format runs `kubb generate --check`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- A TypeScript install that fails to load now reports its own error under `KUBB_MODULE_NOT_FOUND`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+
+### @kubb/plugin-barrel
+
+#### Features
+
+- `@kubb/plugin-barrel` now needs `@kubb/ast` and `@kubb/core` as peer dependencies, which a `kubb` install already provides. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+
+### @kubb/renderer-jsx
+
+#### Features
+
+- A component that returns a Promise, React element, or plain object now fails with `KUBB_RENDER_FAILED`. Keep components synchronous and set `jsxImportSource` to `@kubb/renderer-jsx`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+
+### @kubb/studio
+
+#### Features
+
+- Clearer build failures and reports:
+  
+  - A throwing plugin listener fails only that plugin, with `KUBB_PLUGIN_FAILED`.
+  - Reporters from `createReporter` get `reset`, so aborted runs never leak into the next report.
+  - Known CLI and Studio errors report their own diagnostic code instead of `KUBB_UNKNOWN`. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Rename the agent type `cli` to `local`, the name Kubb Studio now uses for an agent on your own machine.
+  
+  ```diff
+  - pairAgent({ type: 'cli', ... })
+  + pairAgent({ type: 'local', ... })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Remove `--allow-file-refs` from `kubb studio`: `security` in the config now sets what a `$ref` may read.
+  
+  - Drop `allowFileRefs` from the permissions an agent reports to Kubb Studio.
+  
+  ```diff
+  - npx kubb studio connect --allow-file-refs
+  + // kubb.config.ts
+  + security: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } }
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Config saves and extension commands refuse with `AgentMessage` constants, so Kubb Studio must match those instead of the old text. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+
+#### Bug Fixes
+
+- Add a `security` option to `kubb.config.ts` that sets which local files and hosts Kubb may read.
+  
+  - Refuse secret files such as `.env`, keys, and `credentials.json` with `KUBB_ACCESS_REFUSED`, on a Kubb Studio agent and in the MCP server too.
+  - Add `createHarness` to `@kubb/core` and `@kubb/kit`, with a custom `Transport` in place of `nodeTransport`.
+  - Remove the `fileRefs` option of `createKubb`, `Kubb.generate`, and the adapter. Pass a `harness` from `createHarness` instead.
+  
+  ```ts
+  export default defineConfig({
+    security: {
+      net: { allow: ['specs.corp.internal'] },
+    },
+  })
+  ``` ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- Studio generation and save fixes:
+  
+  - A staging directory that cannot be removed no longer blocks later generations or reconnects.
+  - A failed config write on save now restores the spec files it replaced. ([#4837](https://github.com/kubb-labs/kubb/pull/4837), [`f7eb09a`](https://github.com/kubb-labs/kubb/commit/f7eb09a88afab671a9287ab9c084f0e80d0ff662))
+- CLI exit and watch fixes:
+  
+  - A failed `kubb generate`, `kubb validate`, or `kubb init` keeps its exit code.
+  - Ctrl+C in `kubb generate --watch` stops the watcher even while a spinner runs.
+  - `kubb generate --watch --reporter json` prints one JSON document when watching ends.
+  - In `kubb generate --watch`, `SIGINT` and `SIGTERM` exit with code 130 or 143 instead of 0.
+  - A config parser crash is no longer reported as an unsupported platform.
+  - `kubb remove` keeps a package installed when it cannot read the edited config back.
+  - `kubb studio stop` says when no background connection is running.
+  - `kubb studio status` stays accurate after one failed write of the worker state. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Core build and lockfile fixes:
+  
+  - `kubb:setup:end` and `kubb:hooks:end` now fire when setup fails or a run aborts.
+  - `fsStorage` keys and git inputs read the working directory and environment from `host`.
+  - `kubb-lock.json` is read through the config's storage.
+  - `output.postGenerate` keeps a quoted argument such as `--flag="a b"` as one argument.
+  - The `file` and `html` reporters print nothing at the `silent` log level. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Enabling or removing a disabled plugin whose `// kubb:disabled` block was edited by hand is refused, and the config file stays as it is. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+- A token refresh during a sandbox or managed Studio generation no longer fails. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+- An agent no longer sends Kubb Studio the fragment of a URL input or query parameters that look like credentials, such as `token` or `X-Amz-Signature`. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+- Studio reliability fixes:
+  
+  - Generations saved at the same moment no longer lose index entries or exceed limits.
+  - An extension that fails to load reports its own error instead of a not-found code.
+  - Terminal escape codes are removed from every error, diagnostic, and hook line sent to Studio. ([#4834](https://github.com/kubb-labs/kubb/pull/4834), [`9f7b6f8`](https://github.com/kubb-labs/kubb/commit/9f7b6f894a848c25d6611cc437fa8c49e04a14fe))
+- Safer agent permissions and complete docs:
+  
+  - An agent marked both sandbox and managed gets sandbox permissions only.
+  - The README lists every permission and explains `allowWrite`. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- Studio input checks:
+  
+  - Clamp `heartbeatInterval` to at least 1000 ms.
+  - Refuse malformed pairing approvals, snapshot responses, and agent commands. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- Refuse an `input` URL from Studio on a host that is not public, such as `localhost`.
+  
+  - Write a private URL as `input` in `kubb.config.ts` by hand to keep using it. ([#4842](https://github.com/kubb-labs/kubb/pull/4842), [`cdad747`](https://github.com/kubb-labs/kubb/commit/cdad7474dac349dc28a958a918480d15f0227d23))
+- A file path from Kubb Studio is refused when a symlink in the project leads outside it. ([#4831](https://github.com/kubb-labs/kubb/pull/4831), [`dfa2036`](https://github.com/kubb-labs/kubb/commit/dfa20365f7e2bec99a7fedd8e68eed9fb4b9700e))
+
+### kubb
+
+#### Bug Fixes
+
+- The READMEs install `kubb` as a dev dependency. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+- `defineConfig` from `kubb` no longer loads `unplugin-kubb` or `unplugin`. ([#4837](https://github.com/kubb-labs/kubb/pull/4837), [`f7eb09a`](https://github.com/kubb-labs/kubb/commit/f7eb09a88afab671a9287ab9c084f0e80d0ff662))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Core parse result changes:
+  
+  - `parse` returns `{ node, document, sources }`, so overlapping parses no longer overwrite each other. Read the AST from `.node`. Kubb still runs an adapter that returns a bare `InputNode`.
+  - Deprecate `adapter.document` and `adapter.sources`. Return them from `parse` instead.
+  - Add `driver.input` with the parsed `node` and its `sources`, and `sources` on `BuildOutput`.
+  - Deprecate `driver.inputNode`. Use `driver.input` instead. Removed in v6. ([#4833](https://github.com/kubb-labs/kubb/pull/4833), [`a456a18`](https://github.com/kubb-labs/kubb/commit/a456a18474110b728b7015ca6db55e098f1feae9))
+- Fail with `KUBB_INVALID_CONFIG` on a missing config, missing `output.path`, or unknown `output.format` or `output.lint` tool. `kubb generate --check` and `assertValidConfig(config)` from `kubb/kit` run the same check. ([#4832](https://github.com/kubb-labs/kubb/pull/4832), [`14fa006`](https://github.com/kubb-labs/kubb/commit/14fa0069c265866932dcdb72be03d52c0d9b20a0))
+- `defineConfig` from `kubb` no longer loads `unplugin-kubb` or `unplugin`. ([#4837](https://github.com/kubb-labs/kubb/pull/4837), [`f7eb09a`](https://github.com/kubb-labs/kubb/commit/f7eb09a88afab671a9287ab9c084f0e80d0ff662))
+- `package.json` lists `@kubb/ast` once, as a dependency. ([#4835](https://github.com/kubb-labs/kubb/pull/4835), [`9678588`](https://github.com/kubb-labs/kubb/commit/9678588856294a26290bc0d4b93a97bf806a0d61))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.28.6 — Nov 28, 2026
 
 ### @kubb/studio
