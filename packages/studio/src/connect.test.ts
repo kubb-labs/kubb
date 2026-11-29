@@ -522,7 +522,7 @@ describe('a sandbox job', () => {
       global = globalThis.fetch
       // What the adapter does for a URL input, or for a `$ref` inside the document.
       await options!.harness!.fetch('http://169.254.169.254/latest/meta-data')
-      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, ...kind } })
@@ -536,7 +536,7 @@ describe('a sandbox job', () => {
     let options: AdapterParseOptions | undefined
     const parse: Adapter['parse'] = async (_source, parseOptions) => {
       options = parseOptions
-      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs })
@@ -550,7 +550,7 @@ describe('a sandbox job', () => {
     let publicOnly: boolean | undefined
     const parse: Adapter['parse'] = async (_source, options) => {
       publicOnly = options?.harness?.allows('http://10.0.0.5/pet.yaml') === false
-      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     }
     const gate = Promise.withResolvers<void>()
     let calls = 0

@@ -175,7 +175,7 @@ describe('schema diagnostics during parse', () => {
     }
     const adapter = adapterOas({ validate: false })
     const reported: Array<Diagnostic> = []
-    const input = await Diagnostics.scope(
+    const { node: input } = await Diagnostics.scope(
       (diagnostic) => reported.push(diagnostic),
       () => adapter.parse({ type: 'data', data: prototypeFormats }),
     )

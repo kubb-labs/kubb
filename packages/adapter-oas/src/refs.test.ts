@@ -18,7 +18,7 @@ function buildDocument(schemas: Record<string, SchemaObject>, paths: Document['p
 }
 
 async function parseSchemas(schemas: Record<string, SchemaObject>): Promise<Record<string, ast.SchemaNode>> {
-  const input = await adapterOas({ validate: false }).parse({ type: 'data', data: buildDocument(schemas) })
+  const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: buildDocument(schemas) })
   return Object.fromEntries(input.schemas.map((schema) => [schema.name, schema]))
 }
 
@@ -86,7 +86,7 @@ describe('refs.resolve', () => {
       },
       { '/pets': { get: { operationId: 'listPets', responses: { '200': { description: 'OK' } } } }, '/alias': { $ref: '#/paths/~1pets' } },
     )
-    const input = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
+    const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
     const Order = input.schemas.find((schema) => schema.name === 'Order')
 
     expect(Order).toMatchObject({
@@ -126,7 +126,7 @@ describe('refs.derefKeepingRef', () => {
       { Order: { type: 'object', properties: { pet: { $ref: '#/components/schemas/Pet' } } } },
       { '/pets': { post: { requestBody: { content: { 'application/json': { schema: { $ref } } } }, responses: {} } } },
     )
-    const input = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
+    const { node: input } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
 
     expect(input.operations[0]?.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'ref', ref: $ref, ...expected })
   })

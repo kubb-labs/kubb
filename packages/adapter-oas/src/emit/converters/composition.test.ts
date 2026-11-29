@@ -14,7 +14,7 @@ function parseSchema(ctx: SchemaParserOptions, { schema, name }: { schema: Schem
 }
 
 async function parseOas(data: unknown): Promise<ast.InputNode> {
-  return adapterOas({ validate: false }).parse({ type: 'data', data })
+  return (await adapterOas({ validate: false }).parse({ type: 'data', data })).node
 }
 
 function findSchema(root: ast.InputNode, name: string): ast.SchemaNode | undefined {
@@ -23,7 +23,7 @@ function findSchema(root: ast.InputNode, name: string): ast.SchemaNode | undefin
 
 describe.each(['oneOf', 'anyOf'] as const)('%s parent required properties', (keyword) => {
   test.each(['any'] as const)('keeps undeclared required keys unconstrained with emptySchemaType=%s', async (emptySchemaType) => {
-    const root = await adapterOas({ validate: false, emptySchemaType }).parse({
+    const { node: root } = await adapterOas({ validate: false, emptySchemaType }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -57,7 +57,7 @@ describe.each(['oneOf', 'anyOf'] as const)('%s parent required properties', (key
   ])('preserves required member keys in $openapi with references=$references and siblings=$siblings', async ({ openapi, references, siblings }) => {
     const a = { type: 'object', properties: { a: { type: 'string', nullable: true } } }
     const b = { type: 'object', properties: { b: { type: 'string' } } }
-    const root = await adapterOas({ validate: false }).parse({
+    const { node: root } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi,
@@ -100,7 +100,7 @@ describe.each(['oneOf', 'anyOf'] as const)('%s parent required properties', (key
   })
 
   test('keeps declared property types inside their own variants', async () => {
-    const root = await adapterOas({ validate: false }).parse({
+    const { node: root } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
