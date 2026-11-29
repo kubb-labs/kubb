@@ -239,16 +239,8 @@ export class Harness {
   }
 }
 
-// What the config's own `input` opens. A restricted run trusts the input URL alone, since another party may write its `$ref`s.
-function trustedInput({
-  root,
-  input,
-  restricted,
-}: {
-  root: string
-  input: Input | undefined
-  restricted: boolean
-}): Record<'folders' | 'hosts' | 'urls', Array<string>> {
+// What the config's own `input` opens. With `exact`, a URL input opens that URL alone, not its host.
+function trustedInput({ root, input, exact }: { root: string; input: Input | undefined; exact: boolean }): Record<'folders' | 'hosts' | 'urls', Array<string>> {
   const nothing = { folders: [], hosts: [], urls: [] }
   if (typeof input !== 'string') return nothing
   if (isLocalInput(input)) return { ...nothing, folders: [path.dirname(path.resolve(root, input))] }
@@ -256,7 +248,7 @@ function trustedInput({
   const target = input.replace(/^git\+/, '')
   if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return nothing
   const url = new URL(target)
-  if (restricted) return { ...nothing, urls: [requestOf(url)] }
+  if (exact) return { ...nothing, urls: [requestOf(url)] }
   return { ...nothing, hosts: [`${url.hostname}:${portOf(url)}`] }
 }
 
@@ -265,12 +257,12 @@ function trustedInput({
  * Without `kind`, the run is `ci` on a CI runner and `cli` anywhere else.
  * `input` is the input the config itself names, which is trusted: the folder of a local file is readable
  * wherever local files are, and the origin of a URL is allowed.
- * With `restricted`, the config can only close the run further, for a host that has not been granted more,
- * and only the input URL itself is trusted.
+ * With `restricted`, the config can only close the run further, for a host that may not have written it.
+ * With `exactInput`, only the input URL itself is trusted, for a host that reads specs another party sends.
  */
 export function createHarness(
   { root, input, security = {} }: { root: string; input?: Input; security?: Security },
-  { kind = isCIEnvironment() ? 'ci' : 'cli', restricted = false }: { kind?: SecurityKind; restricted?: boolean } = {},
+  { kind = isCIEnvironment() ? 'ci' : 'cli', restricted = false, exactInput = false }: { kind?: SecurityKind; restricted?: boolean; exactInput?: boolean } = {},
 ): Harness {
   const levels = levelsOf({ security, kind, restricted })
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
@@ -282,7 +274,7 @@ export function createHarness(
     proxy: false,
     transport: nodeTransport,
   })
-  const trusted = trustedInput({ root, input, restricted })
+  const trusted = trustedInput({ root, input, exact: exactInput })
 
   return new Harness({
     root,

@@ -377,8 +377,8 @@ describe('Harness.fetch', () => {
     expect(harness.allows('http://127.0.0.1:9000/admin.json')).toBe(false)
   })
 
-  it('trusts only the URL input itself on a restricted run', () => {
-    const harness = createHarness({ root, input: 'http://127.0.0.1:3000/openapi.json' }, { kind: 'agent', restricted: true })
+  it('trusts only the URL input itself with exactInput', () => {
+    const harness = createHarness({ root, input: 'http://127.0.0.1:3000/openapi.json' }, { kind: 'agent', exactInput: true })
 
     expect(harness.allows('http://127.0.0.1:3000/openapi.json')).toBe(true)
     expect(harness.allows('http://127.0.0.1:3000/internal/admin.json')).toBe(false)

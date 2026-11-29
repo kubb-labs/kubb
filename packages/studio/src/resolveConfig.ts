@@ -375,19 +375,17 @@ export function assertOutputPaths({
 /**
  * The harness for a generation on each kind of agent. Studio may have sent the spec, so a shared agent reads no
  * local file, and a managed agent only the git checkout it made itself. A project agent reads its `root` and the
- * folder of the file `input` in its own config. Without `allowFileRefs` the project's `security` can only close the run further.
- * With it, `security` decides what opens, and everything opens when the config sets none.
+ * folder of the file `input` in its own config, and what the `security` of that config opens. Of a URL `input`
+ * it trusts the URL alone, not its host, since a spec from Studio could point a `$ref` there.
  */
 export function agentHarness({
   agentType,
-  allowFileRefs,
   root,
   input,
   security,
   checkoutDir,
 }: {
   agentType: AgentType
-  allowFileRefs: boolean
   root: string
   input?: Config['input']
   security?: Config['security']
@@ -398,8 +396,7 @@ export function agentHarness({
     const harness = createHarness({ root, security }, { kind: 'managed' })
     return checkoutDir ? harness.withFolder(checkoutDir) : harness
   }
-  if (!allowFileRefs) return createHarness({ root, input, security }, { kind: 'agent', restricted: true })
-  return createHarness({ root, input, security: security ?? { agent: { read: true, net: true } } }, { kind: 'agent' })
+  return createHarness({ root, input, security }, { kind: 'agent', exactInput: true })
 }
 
 /**

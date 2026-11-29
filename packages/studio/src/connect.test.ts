@@ -548,7 +548,7 @@ describe('a sandbox job', () => {
       if (++calls === 2) await gate.promise
       return [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     }
-    const { agent } = await connectStudio({ loadConfigs, permissions: { allowFileRefs: true }, connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
 
     const run = agent.startGeneration({ jobId: 'job-1', config: {} }).result()
     await vi.waitFor(() => expect(calls).toBe(2))
@@ -558,7 +558,7 @@ describe('a sandbox job', () => {
 
     expect(publicOnly).toBe(true)
     // The reply and later commands use the new mode.
-    expect(reply.permissions.allowFileRefs).toBe(true)
+    expect(reply.permissions.allowWrite).toBe(true)
   })
 
   it('keeps a sandbox generation in the sandbox cache when Studio connects again during it', async () => {
@@ -635,13 +635,6 @@ describe('a sandbox job', () => {
     await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(false)
   })
 
-  it('reports allowFileRefs off on a managed agent, whatever the host granted', async () => {
-    const connectInfo = { ...info, managed: true }
-    const { agent } = await connectStudio({ permissions: { allowFileRefs: true }, connectInfo })
-
-    await expect(agent.connect(connectInfo)).resolves.toMatchObject({ permissions: { allowFileRefs: false } })
-  })
-
   it('takes permissions away but never grants reads when only Studio says sandbox', async () => {
     const { agent } = await connectStudio({ permissions: { allowWrite: true }, connectInfo: { ...info, sandbox: true } })
 
@@ -659,13 +652,7 @@ describe('a sandbox job', () => {
 
   it.each([
     ['a managed agent with local file refs off', {}, { managed: true }, {}, { inside: false, outside: false }],
-    [
-      'a sandbox agent with local file refs off',
-      { permissions: { allowFileRefs: true } },
-      { sandbox: true },
-      { input: 'openapi: 3.1.0' },
-      { inside: false, outside: false },
-    ],
+    ['a sandbox agent with local file refs off', {}, { sandbox: true }, { input: 'openapi: 3.1.0' }, { inside: false, outside: false }],
     [
       'a host-declared global agent with local file refs off',
       { agentType: 'global' as const },
@@ -673,15 +660,8 @@ describe('a sandbox job', () => {
       { input: 'openapi: 3.1.0' },
       { inside: false, outside: false },
     ],
-    [
-      'a host-declared managed agent with local file refs off',
-      { agentType: 'managed' as const, permissions: { allowFileRefs: true } },
-      {},
-      {},
-      { inside: false, outside: false },
-    ],
+    ['a host-declared managed agent with local file refs off', { agentType: 'managed' as const }, {}, {}, { inside: false, outside: false }],
     ['a project agent with local file refs inside its root', {}, {}, {}, { inside: true, outside: false }],
-    ['a project agent granted allowFileRefs with no limit', { permissions: { allowFileRefs: true } }, {}, {}, { inside: true, outside: true }],
   ])('parses the spec of %s', async (_label, options, kind, config, expected) => {
     let harness: AdapterParseOptions['harness']
     const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
@@ -696,6 +676,21 @@ describe('a sandbox job', () => {
     await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(expected.inside)
     await expect(readsThrough(harness, '/kubb-outside/pet.yaml')).resolves.toBe(expected.outside)
   })
+})
+
+it('ignores a security option Studio sends with a generation', async () => {
+  let harness: AdapterParseOptions['harness']
+  const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
+    harness = parseOptions?.harness
+    return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+  })
+  const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
+  const { agent } = await connectStudio({ loadConfigs })
+  const config = { security: { agent: { read: true, net: true } } }
+
+  await agent.startGeneration({ jobId: 'job-1', config: config as never }).result()
+
+  expect(harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
 })
 
 describe('installExtension', () => {

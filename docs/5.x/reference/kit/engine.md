@@ -23,7 +23,7 @@ navigation:
 | --------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.                                                                               |
 | `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                           |
-| `harness` | `Harness`             | What the input may make Kubb read. It wins over the config's [`security`](/docs/5.x/reference/configuration#security). Build one with `createHarness`. |
+| `harness` | `Harness`             | What the input may make Kubb read. It wins over the config's [`security`](/docs/5.x/reference/security). Build one with `createHarness`. |
 
 This script builds `petStore.yaml` and exits on any error:
 

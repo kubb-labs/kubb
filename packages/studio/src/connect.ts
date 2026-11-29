@@ -339,7 +339,6 @@ class Agent extends RpcTarget implements AgentApi {
   get #permissions(): AgentPermissions {
     const { permissions, agentType } = this.#options
     const sandbox = SHARED_AGENT_TYPES.has(agentType)
-    if (this.#managed) return { ...permissions, allowFileRefs: false }
     if (!this.#sandbox) return permissions
 
     return {
@@ -350,7 +349,6 @@ class Agent extends RpcTarget implements AgentApi {
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowRead: sandbox || permissions.allowRead,
       allowReadAst: sandbox || permissions.allowReadAst,
     }
@@ -609,7 +607,6 @@ class Agent extends RpcTarget implements AgentApi {
       // Built from the config on disk, so a spec Studio sent gains no trust from it.
       harness: agentHarness({
         agentType: mode.agentType,
-        allowFileRefs: mode.permissions.allowFileRefs,
         root: this.#options.root,
         input: config.input,
         security: config.security,
@@ -972,7 +969,6 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowExec: false,
       allowRead: false,
       allowReadAst: false,

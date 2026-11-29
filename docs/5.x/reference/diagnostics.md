@@ -232,7 +232,7 @@ A `$ref` points at a missing definition, or a file or URL Kubb cannot read.
 
 The `security` rules of the run refuse a local file or a host. Most often a `$ref` points at it, but a URL or git `input` and the requests the CLI makes itself report it too. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless the rules for this kind of run allow it.
 
-**Fix:** Move the file inside the project, inline the schema, or serve it from a public URL. When the message names a host, add it to `net.allow` of the [`security`](/docs/5.x/reference/configuration#security-rules) set for the run.
+**Fix:** Move the file inside the project, inline the schema, or serve it from a public URL. When the message names a host, add it to `net.allow` of the [`security`](/docs/5.x/reference/security) set for the run.
 
 ### KUBB_STUDIO_REFUSED {#kubb-studio-refused}
 

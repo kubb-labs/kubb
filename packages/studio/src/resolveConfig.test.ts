@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin } from '@kubb/core'
+import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin, type Security } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
 import {
@@ -321,8 +321,9 @@ describe('toJSONOptions', () => {
 })
 
 describe('agentHarness', () => {
-  const project = { agentType: 'user', allowFileRefs: false, root: '/project' } as const
+  const project = { agentType: 'user', root: '/project' } as const
   const privateUrl = 'http://10.0.0.5/pet.yaml'
+  const hostAllowed: Security = { agent: { net: { allow: ['10.0.0.5'] } } }
   // A refusal has the code; an allowed path that does not exist fails as a missing file.
   const reads = (harness: ReturnType<typeof agentHarness>, file: string) =>
     harness.read(file).then(
@@ -333,8 +334,16 @@ describe('agentHarness', () => {
   it.each([
     ['a project agent to its root', project, { '/project/pet.yaml': true, '/specs/pet.yaml': false }],
     ['a project agent to the folder of its own file input too', { ...project, input: '../specs/openapi.yaml' }, { '/specs/pet.yaml': true }],
-    ['a project agent granted allowFileRefs to any folder', { ...project, allowFileRefs: true }, { '/specs/pet.yaml': true, '/specs/.env': false }],
-    ['a sandbox agent to no file, whatever the host granted', { ...project, agentType: 'sandbox', allowFileRefs: true }, { '/project/pet.yaml': false }],
+    [
+      'a project agent whose config reads any folder to every file but a secret one',
+      { ...project, security: { agent: { read: true } } },
+      { '/specs/pet.yaml': true, '/specs/.env': false },
+    ],
+    [
+      'a sandbox agent to no file, whatever the config allows',
+      { ...project, agentType: 'sandbox', security: { default: { read: true } } },
+      { '/project/pet.yaml': false },
+    ],
     ['a global agent to no file', { ...project, agentType: 'global', checkoutDir: '/checkout' }, { '/checkout/pet.yaml': false }],
     [
       'a managed agent to its checkout alone',
@@ -351,27 +360,18 @@ describe('agentHarness', () => {
 
   it.each([
     ['a project agent', project, false],
-    ['a project agent granted allowFileRefs', { ...project, allowFileRefs: true }, true],
-    ['a sandbox agent, whatever the host granted', { ...project, agentType: 'sandbox', allowFileRefs: true }, false],
+    ['a project agent whose config allows the host', { ...project, security: hostAllowed }, true],
+    ['a sandbox agent, whatever the config allows', { ...project, agentType: 'sandbox', security: { default: { net: true } } }, false],
     ['a managed agent', { ...project, agentType: 'managed' }, false],
   ] as const)('reaches a private host on %s: %s', (_label, options, expected) => {
     expect(agentHarness(options).allows(privateUrl)).toBe(expected)
   })
 
-  it('lets the project config add a deny without allowFileRefs, and ignores what it allows', () => {
-    const security = { default: { net: { allow: ['10.0.0.5'], deny: ['example.com'] } } }
-    const harness = agentHarness({ ...project, security })
+  it('trusts the URL input of a project agent, and no other path on its host', () => {
+    const harness = agentHarness({ ...project, input: 'http://10.0.0.5/openapi.yaml' })
 
+    expect(harness.allows('http://10.0.0.5/openapi.yaml')).toBe(true)
     expect(harness.allows(privateUrl)).toBe(false)
-    expect(harness.allows('https://example.com/pet.yaml')).toBe(false)
-  })
-
-  it('opens only what the project config allows with allowFileRefs', () => {
-    const security = { default: { net: { allow: ['10.0.0.5'] } } }
-    const harness = agentHarness({ ...project, allowFileRefs: true, security })
-
-    expect(harness.allows(privateUrl)).toBe(true)
-    expect(harness.allows('http://10.0.0.6/pet.yaml')).toBe(false)
   })
 })
 
