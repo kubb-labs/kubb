@@ -61,8 +61,6 @@ describe('tokenize', () => {
   it.each([
     ['joins a flag and its quoted value', 'prettier --config="my config.json" .', ['prettier', '--config=my config.json', '.']],
     ['keeps an empty quoted argument', 'node -e ""', ['node', '-e', '']],
-    ['reads an escaped quote inside double quotes', 'echo "say \\"hi\\""', ['echo', 'say "hi"']],
-    ['reads an escaped space outside quotes', 'cat my\\ file.txt', ['cat', 'my file.txt']],
     ['keeps backslashes in a Windows path', 'C:\\tools\\bin.exe \\\\server\\share', ['C:\\tools\\bin.exe', '\\\\server\\share']],
   ])('%s', (_name, command, expected) => {
     expect(tokenize(command)).toStrictEqual(expected)

@@ -114,11 +114,10 @@ export async function detectTool<TName extends string>(candidates: ReadonlyArray
 }
 
 /**
- * Splits a command string into arguments the way a shell would, without running one. Whitespace
- * separates arguments, single and double quotes group text, and quoted and unquoted fragments next
- * to each other form one argument, so `--flag="a b"` stays `--flag=a b`. A backslash escapes a
- * quote, or whitespace outside quotes. Before any other character it stays as is, so Windows paths
- * keep working. Pipes, `&&`, globs, and variables get no special meaning.
+ * Splits a command string into arguments without running a shell. Whitespace separates arguments,
+ * single and double quotes group text, and a quoted part next to an unquoted one forms one
+ * argument, so `--flag="a b"` stays `--flag=a b`. Backslashes, pipes, `&&`, globs, and variables
+ * get no special meaning.
  *
  * @example
  * ```ts
@@ -129,42 +128,5 @@ export async function detectTool<TName extends string>(candidates: ReadonlyArray
  * ```
  */
 export function tokenize(command: string): Array<string> {
-  const tokens: Array<string> = []
-  let current = ''
-  // `true` once the argument has a character or a pair of quotes, so `""` gives an empty argument.
-  let started = false
-
-  for (let index = 0; index < command.length; index++) {
-    if (/\s/.test(command[index]!)) {
-      if (started) tokens.push(current)
-      current = ''
-      started = false
-      continue
-    }
-    const piece = readPiece({ command, index })
-    current += piece.text
-    index = piece.end
-    started = true
-  }
-  if (started) tokens.push(current)
-
-  return tokens
-}
-
-function readPiece({ command, index }: { command: string; index: number }): { text: string; end: number } {
-  const char = command[index]!
-  if (char === '"' || char === "'") return readQuoted({ command, start: index + 1, quote: char })
-  if (char === '\\' && /^["'\s]$/.test(command[index + 1] ?? '')) return { text: command[index + 1]!, end: index + 1 }
-  return { text: char, end: index }
-}
-
-function readQuoted({ command, start, quote }: { command: string; start: number; quote: '"' | "'" }): { text: string; end: number } {
-  let text = ''
-  for (let index = start; index < command.length; index++) {
-    const char = command[index]!
-    if (char === quote) return { text, end: index }
-    if (quote === '"' && char === '\\' && command[index + 1] === '"') index++
-    text += command[index]
-  }
-  return { text, end: command.length }
+  return (command.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map((token) => token.replace(/"([^"]*)"|'([^']*)'/g, '$1$2'))
 }
