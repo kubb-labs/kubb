@@ -70,37 +70,20 @@ type GroupMember = { config: UserConfig; root: string; index: number }
 type SharedBy = Map<string, Set<number>>
 
 // A shared file imports its refs from the shared directory, so a spec keeps sharing a schema only while it shares every
-// ref of that schema too. Dropping one can leave another without its refs, so each drop re-checks only the schemas of
-// that spec that reference it, and a name that falls below two specs drops for the rest of them.
+// ref of that schema too. Dropping one can leave another without its refs, so this repeats until nothing drops.
 function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBySpec: Array<Map<string, ReadonlyArray<string>>> }): SharedBy {
-  const kept: SharedBy = new Map([...sharedBy].map(([name, specIndexes]) => [name, new Set(specIndexes)]))
-  const referencedBy = refsBySpec.map((refs) => {
-    const index = new Map<string, Array<string>>()
-    for (const [name, targets] of refs) {
-      for (const target of targets) memo(index, target, () => []).push(name)
+  let current = sharedBy
+  for (;;) {
+    const kept: SharedBy = new Map()
+    let dropped = false
+    for (const [name, specIndexes] of current) {
+      const withSharedRefs = new Set([...specIndexes].filter((index) => refsBySpec[index]!.get(name)!.every((ref) => current.get(ref)?.has(index))))
+      dropped ||= withSharedRefs.size !== specIndexes.size
+      if (withSharedRefs.size >= 2) kept.set(name, withSharedRefs)
     }
-    return index
-  })
-  const pending: Array<[name: string, specIndex: number]> = [...kept].flatMap(([name, specIndexes]) =>
-    [...specIndexes].map((specIndex) => [name, specIndex] as [string, number]),
-  )
-  const recheckReferrers = (name: string, specIndex: number): void => {
-    for (const referrer of referencedBy[specIndex]!.get(name) ?? []) pending.push([referrer, specIndex])
+    if (!dropped) return kept
+    current = kept
   }
-
-  while (pending.length > 0) {
-    const [name, specIndex] = pending.pop()!
-    const specIndexes = kept.get(name)
-    if (!specIndexes?.has(specIndex)) continue
-    if (refsBySpec[specIndex]!.get(name)!.every((ref) => kept.get(ref)?.has(specIndex))) continue
-
-    specIndexes.delete(specIndex)
-    recheckReferrers(name, specIndex)
-    if (specIndexes.size >= 2) continue
-    kept.delete(name)
-    for (const other of specIndexes) recheckReferrers(name, other)
-  }
-  return kept
 }
 
 // Holds the diagnostics of a parse until a build attaches its sink. `report` and `attach` are arrow properties, so
@@ -161,9 +144,8 @@ function indexSchemas({
   for (const node of schemas) {
     if (!node.name) continue
     refs.set(node.name, ast.graph.getImportedNames(node))
-    const shape = toShape(node)
-    const byShape = byName.get(node.name) ?? new Map<string, Set<number>>()
-    byName.set(node.name, byShape.set(shape, (byShape.get(shape) ?? new Set<number>()).add(specIndex)))
+    const byShape = memo(byName, node.name, () => new Map<string, Set<number>>())
+    memo(byShape, toShape(node), () => new Set<number>()).add(specIndex)
   }
   return refs
 }
