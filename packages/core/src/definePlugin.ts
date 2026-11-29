@@ -173,7 +173,11 @@ export function normalizeOutput({ output, group, pluginName }: { output: Output;
   return { ...output, mode }
 }
 
-/** Throws `KUBB_INVALID_PLUGIN_OPTIONS`, listing the allowed values, when `value` is not one of `allowed`. */
+/**
+ * Throws `KUBB_INVALID_PLUGIN_OPTIONS`, listing the allowed values, when `value` is not one of `allowed`.
+ *
+ * @deprecated Import it from `kubb/kit`. Removed from `@kubb/core` in Kubb v6.
+ */
 export function assertPluginOption({
   plugin,
   option,

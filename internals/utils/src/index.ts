@@ -24,6 +24,7 @@ export {
   write,
   writeAtomic,
   writeRaw,
+  writesToDisk,
 } from './fs.ts'
 export { isPublicAddress } from './publicAddress.ts'
 export type { PublicFetchOptions } from './publicFetch.ts'
@@ -32,7 +33,7 @@ export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo } from './promise.ts'
 export type { LiteralUnion, ValueOf } from './types.ts'
 export type { ToolCommand } from './tools.ts'
-export { detectTool, formatters, linters, tokenize, FORMATTER_PREFERENCE, LINTER_PREFERENCE } from './tools.ts'
+export { configProblem, detectTool, formatters, INVALID_CONFIG_HELP, linters, tokenize, FORMATTER_PREFERENCE, LINTER_PREFERENCE } from './tools.ts'
 export { formatMs, getElapsedMs } from './time.ts'
 export type { RenamerAssignOptions, RenamerEmits } from './renamer.ts'
 export { createRenamer, Renamer } from './renamer.ts'
