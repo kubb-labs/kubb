@@ -25,7 +25,7 @@ Both ship from `kubb/kit` and go straight into `storage`.
 | `memoryStorage()` | `'memory'` | A `Map` in memory, so nothing reaches disk. Suits plugin tests, CI checks, and dry runs.          |
 
 > [!NOTE]
-> `output.format`, `output.lint`, and `output.postGenerate` run only for a backend named `'fs'`, as `fsStorage()` is, since only then are the files on disk. An S3 or other remote backend skips them.
+> `output.format`, `output.lint`, and `output.postGenerate` run only for a backend named `'fs'`, such as `fsStorage()`, because Kubb treats only that name as writing to disk. An S3 or other remote backend skips them.
 
 ## `createStorage`
 
