@@ -1210,6 +1210,31 @@ describe('saveConfig', () => {
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
   })
 
+  // `writeAtomic` renames a staged file into place, so failing the rename for one target fails only that write.
+  function failRenameTo(fileName: string, error: Error) {
+    const actualRename = vi.mocked(rename).getMockImplementation()!
+    vi.mocked(rename).mockImplementation(async (from, to) => (String(to).endsWith(fileName) ? Promise.reject(error) : actualRename(from, to)))
+    cleanups.push(async () => {
+      vi.mocked(rename).mockImplementation(actualRename)
+    })
+  }
+
+  it('leaves the spec as it was and the config unchanged when the spec write fails', async () => {
+    const project = await projectWithConfig()
+    await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
+    const { agent } = await connectStudio({
+      root: project,
+      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      connectInfo: { ...info, managed: true },
+    })
+    failRenameTo('openapi.yaml', new Error('ENOSPC'))
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'ENOSPC' }], changed: false })
+    expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
+  })
+
   it('puts the replaced spec back when the config write fails', async () => {
     const project = await projectWithConfig()
     await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
@@ -1218,7 +1243,7 @@ describe('saveConfig', () => {
       permissions: { allowConfigEdit: true, allowSaveInput: true },
       connectInfo: { ...info, managed: true },
     })
-    vi.mocked(rename).mockRejectedValueOnce(new Error('EACCES'))
+    failRenameTo('kubb.config.ts', new Error('EACCES'))
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
 
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'EACCES' }], changed: false })
@@ -1233,7 +1258,7 @@ describe('saveConfig', () => {
       permissions: { allowConfigEdit: true, allowSaveInput: true },
       connectInfo: { ...info, managed: true },
     })
-    vi.mocked(rename).mockRejectedValueOnce(new Error('EACCES'))
+    failRenameTo('kubb.config.ts', new Error('EACCES'))
     const actualRm = vi.mocked(rm).getMockImplementation()!
     vi.mocked(rm).mockImplementation(async (file, options) =>
       String(file).endsWith('openapi.yaml') ? Promise.reject(new Error('EBUSY')) : actualRm(file, options),

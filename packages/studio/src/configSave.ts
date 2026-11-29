@@ -122,7 +122,8 @@ async function writeDocuments(kept: Array<KeptEdit>, outcomes: SaveResult['outco
     const file = path.join(root, edit.document.fileName)
     try {
       const original = originals.has(file) ? originals.get(file) : await readFile(file).catch(missingAsUndefined)
-      await writeFile(file, edit.document.text, 'utf-8')
+      // Staged and renamed into place, so a write that fails partway leaves the spec as it was.
+      await writeAtomic(file, edit.document.text)
       originals.set(file, original)
       wroteDocument = true
     } catch (error) {
