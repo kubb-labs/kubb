@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
+import type { AdapterParseOptions } from './createAdapter.ts'
 import type { Plugin, PluginVisitContext } from './definePlugin.ts'
 import { memo, useKubb } from './composables.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
+import { createHarness, type Harness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
 import { checkoutGitInput } from './gitInput.ts'
 
@@ -203,20 +205,28 @@ function inputAdapter() {
   return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations }) })
 }
 
-describe('Driver fileRefs', () => {
+describe('Driver harness', () => {
   const gitInput = 'git+https://example.com/api.git#main:specs/openapi.yaml'
-
-  it.each([
-    ['adds the git checkout folder to the folders a host allows', ['/project'], ['/project', '/checkout']],
-    ['leaves an unset limit unset', undefined, undefined],
-  ])('%s', async (_label, fileRefs, expected) => {
+  const parseWith = async (harness?: Harness) => {
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose: async () => {} })
-    const parse = vi.fn(async () => ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }))
-    const driver = new Driver(makeConfig({ input: gitInput, adapter: createMockedAdapter({ parse }) }), { hooks: new Hookable<KubbHooks>(), fileRefs })
+    const parse = vi.fn(async (_source: unknown, _options?: AdapterParseOptions) => ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }))
+    const driver = new Driver(makeConfig({ input: gitInput, adapter: createMockedAdapter({ parse }) }), { hooks: new Hookable<KubbHooks>(), harness })
 
     await driver.setup()
     await driver.run()
-    expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml' }, expect.objectContaining({ fileRefs: expected }))
+    return parse.mock.calls[0]?.[1]?.harness
+  }
+
+  it('lets the harness of a host read the git checkout folder', async () => {
+    const harness = await parseWith(createHarness({ root: '/project', security: { read: false }, locked: true }))
+
+    // A refusal is a diagnostic; an allowed file that does not exist fails as a missing file.
+    await expect(harness?.read('/checkout/specs/pet.yaml')).rejects.not.toBeInstanceOf(Diagnostics.Error)
+    await expect(harness?.read('/project/pet.yaml')).rejects.toBeInstanceOf(Diagnostics.Error)
+  })
+
+  it('passes no harness when neither the host nor the config sets one', async () => {
+    await expect(parseWith()).resolves.toBeUndefined()
   })
 })
 

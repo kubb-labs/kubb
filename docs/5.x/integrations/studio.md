@@ -43,7 +43,7 @@ Every permission is off by default. Without any, Studio sees file paths, progres
 | `--allow-write`    | Write generated files to your output folder.                                         |
 | `--allow-exec`     | Run the formatter, the linter, and `output.postGenerate`. Needs `--allow-write` too. |
 
-See [Permissions](/docs/5.x/reference/commands/studio#permissions) for every flag, such as `--allow-config-edit`.
+See [Permissions](/docs/5.x/reference/permissions) for every flag, such as `--allow-config-edit`.
 
 ## Review and save generated files
 

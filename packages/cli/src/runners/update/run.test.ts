@@ -3,7 +3,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
 import type { FileNode } from '@kubb/ast'
-import { fsStorage } from '@kubb/core'
+import { fsStorage, Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
 import { generate } from '../generate/run.ts'
@@ -64,7 +64,7 @@ describe('kubb update', () => {
     expect(printed).toContain('Dry run: nothing was installed. Run kubb update to install them.')
     expect(clack.multiselect).not.toHaveBeenCalled()
     expect(installPackages).not.toHaveBeenCalled()
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
     expect(process.exitCode).toBeUndefined()
   })
 

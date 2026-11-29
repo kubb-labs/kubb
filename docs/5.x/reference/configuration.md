@@ -373,6 +373,35 @@ export default defineConfig({
 ```
 :::
 
+### `security`
+
+:::field{type="{ read?: boolean | { allow?: string[]; deny?: string[] }; net?: boolean | { allow?: string[]; deny?: string[] } }"}
+Limits which local files and hosts Kubb reads when your spec points at them with a `$ref`. Without it, `kubb generate` reads every file and host.
+
+It has two parts:
+
+- `read`: the folders a `$ref` file may be in.
+- `net`: the hosts a `$ref` URL may be on.
+
+```ts [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+
+export default defineConfig({
+  security: {
+    // Also read ../shared-schemas, next to the project folder.
+    read: { allow: ['../shared-schemas'] },
+    // Also reach this internal host, next to public hosts.
+    net: { allow: ['specs.corp.internal'] },
+  },
+})
+```
+
+Once `security` is set, a `$ref` reads files inside your project and public hosts, plus what you allow. A file or host the rules refuse fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). Secret files such as `.env` and keys are always refused.
+
+- [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
+- [Security](/docs/5.x/reference/security) lists every setting.
+:::
+
 ::
 
 ::studio-cta{source="configuration-reference"}
@@ -436,22 +465,34 @@ The adapter `kubb validate` runs depends on the config it finds. See [Which adap
 
 ### External `$ref` files {#external-refs}
 
-When your spec points at another file with a relative `$ref`, Kubb resolves it from the input file's folder. An object or inline input has no file, so its refs resolve from `root`. An OpenAPI 3.2 `$self` changes the base.
+A spec can point at another file or URL with a `$ref`.
 
-Some runs refuse local files:
+- A relative `$ref` resolves from the folder of the input file.
+- An object or inline input has no file, so its refs resolve from `root`.
+- An OpenAPI 3.2 `$self` changes the base.
+- Every request for a URL input or a `$ref` URL stops after 30 seconds.
 
-| Run                 | Local `$ref` files it reads                         |
-| ------------------- | --------------------------------------------------- |
-| A URL input         | None, so a fetched spec cannot read your files      |
-| A Kubb Studio agent | Only files inside the project or the input's folder |
-| A sandbox agent     | None                                                |
-| A managed agent     | Only files in the repository of a git input         |
+What a `$ref` may read depends on where Kubb runs:
 
-To fix a refused file, move it into the project, start your agent with [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), or inline the schema.
+| Run                                           | Local `$ref` files                              | `$ref` URLs       |
+| --------------------------------------------- | ----------------------------------------------- | ----------------- |
+| `kubb generate` without [`security`](#security) | Any file                                        | Any host          |
+| `kubb generate` with `security`               | What the rules allow                            | What the rules allow |
+| A URL input                                   | None, so a fetched spec cannot read your files  | As above          |
+| The MCP server, a Kubb Studio agent you host  | Files inside the project or the input's folder  | Public hosts only |
+| A shared (sandbox) Kubb Studio agent          | None                                            | Public hosts only |
+| A hosted (managed) Kubb Studio agent          | Files in the repository of a git input          | Public hosts only |
 
-A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a redirect to such a host. It connects directly and does not use HTTP_PROXY or HTTPS_PROXY. `--allow-file-refs` lifts this limit too. A sandbox or managed agent applies the same limit to a URL input.
+A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.
 
-Every request for a URL input or a `$ref` URL stops after 30 seconds.
+To fix a refused `$ref`:
+
+1. Move the file into the project, or inline the schema.
+2. Or allow its folder with `read`, or its host with `net.allow`, in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
+
+### Security rules {#security-rules}
+
+[Security](/docs/5.x/reference/security) lists the settings and what is always refused.
 
 ### Git input {#git-input}
 

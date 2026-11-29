@@ -56,7 +56,6 @@ const options: StudioOptions = {
     allowUpdate: false,
     allowRemove: false,
     allowSaveInput: false,
-    allowFileRefs: false,
     allowExec: false,
   },
   autoOpen: false,
@@ -188,7 +187,7 @@ describe('login', () => {
     mockPairing()
 
     await expect(login(options)).resolves.toMatchObject({ token: 'new-token', agentId: credentials.agentId })
-    expect(pairAgent).toHaveBeenCalledWith(expect.objectContaining({ type: 'cli', studioUrl: options.studioUrl, machineId: 'machine-secret' }))
+    expect(pairAgent).toHaveBeenCalledWith(expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret' }))
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', issuedAt: expect.any(String) }))
   })
 
@@ -248,7 +247,6 @@ describe('resolvePermissions', () => {
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowExec: true,
     }
 
@@ -279,7 +277,6 @@ describe('resolvePermissions', () => {
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowExec: false,
     }
     const stored: Credentials = { ...credentials, projects: { [process.cwd()]: remembered } }

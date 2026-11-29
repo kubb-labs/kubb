@@ -342,7 +342,7 @@ export type GenerationRun = {
 /**
  * Every kind of agent Studio knows. A host passes its own kind to `connectAgent`.
  */
-export type AgentType = 'user' | 'cli' | 'ci' | 'sandbox' | 'global' | 'managed'
+export type AgentType = 'user' | 'local' | 'ci' | 'sandbox' | 'global' | 'managed'
 
 /**
  * What Studio knows about the agent on the other end of a socket. Studio passes it with every
@@ -568,8 +568,6 @@ export type AgentPermissions = {
   allowRemove: boolean
   /** Whether the agent may keep the spec Studio sends: a document in `openapi.yaml` and `input` in `kubb.config.ts`. Needs `allowConfigEdit` as well. */
   allowSaveInput: boolean
-  /** Whether a `$ref` in the spec may read a local file outside the project. Never on a sandbox or managed agent, which read none. */
-  allowFileRefs: boolean
   /**
    * Whether the agent shares existing output on connect and hands back file source through
    * `readFiles`. A sandbox the host declares always permits reads of its generated files.
@@ -594,7 +592,6 @@ export const AgentPermission = {
   UPDATE: 'allowUpdate',
   REMOVE: 'allowRemove',
   SAVE_INPUT: 'allowSaveInput',
-  FILE_REFS: 'allowFileRefs',
   EXEC: 'allowExec',
 } as const satisfies Record<string, keyof AgentPermissions>
 export type AgentPermission = ValueOf<typeof AgentPermission>

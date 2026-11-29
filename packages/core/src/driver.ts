@@ -17,16 +17,13 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './createAdapter.ts'
+import { type Harness, resolveHarness } from './harness/Harness.ts'
 import type { Hookable } from './hookable.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
   signal?: AbortSignal
-  fileRefs?: Array<string>
-  /**
-   * The `fetch` the adapter reads URLs with. Unset, the adapter uses the global `fetch`.
-   */
-  fetch?: typeof fetch
+  harness?: Harness
   /**
    * Passed to `fileManager.write` so files the output passes already normalized are left alone.
    */
@@ -321,8 +318,7 @@ export class Driver {
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
-      fileRefs: this.options.fileRefs,
-      fetch: this.options.fetch,
+      harness: resolveHarness({ config: this.config, harness: this.options.harness }),
     })
   }
 

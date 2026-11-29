@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as clack from '@clack/prompts'
 import { registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
@@ -64,7 +65,7 @@ describe('kubb add', () => {
 
     await run({ id: 'acme/plugin-x', yes: true, install: true })
 
-    expect(vi.mocked(globalThis.fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
+    expect(vi.mocked(Harness.prototype.fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
     expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x@1.2.0'], expect.objectContaining({ name: 'pnpm' }), cwd, expect.any(Function))
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`import { pluginX } from '@acme/kubb-plugin-x'`)
@@ -144,7 +145,7 @@ describe('kubb add', () => {
     expect(prompt.options).toStrictEqual([adapter, { value: 'acme/plugin-x', label: 'acme/plugin-x', hint: 'An extension', disabled: false }])
     expect(prompt.filter!('x files', adapter)).toBe(true)
     expect(prompt.filter!('plugin-x', adapter)).toBe(false)
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginX()]')
   })
 

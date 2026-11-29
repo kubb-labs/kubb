@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Configure generation - Common Kubb recipes
-description: Configure common Kubb stacks, formatting, linting, post-generate commands, a CI check, reviewable diffs, barrel files, git inputs, watch mode, and several specs in one run.
+description: Configure common Kubb stacks, formatting, linting, post-generate commands, a CI check, reviewable diffs, barrel files, git inputs, what a spec may read, watch mode, and several specs in one run.
 outline:
   - 2
   - 3
@@ -253,6 +253,89 @@ export default defineConfig({
 ```
 
 Kubb runs `git` from the `PATH` with your credentials, so a private repository works with your credential helper or SSH key. In CI, give the job read access to that repository. [`input`](/docs/5.x/reference/configuration#input) has the full format.
+
+## Limit what a spec may read {#security}
+
+A spec can point at other files and URLs with `$ref`. By default `kubb generate` reads all of them. Add [`security`](/docs/5.x/reference/configuration#security) to limit that. Each recipe below is the `security` key of your config, so add it next to `input` and `plugins`:
+
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+import { pluginTs } from '@kubb/plugin-ts'
+
+export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen' },
+  plugins: [pluginTs()],
+  security: {
+    // a recipe from this section
+  },
+})
+```
+
+Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The recipes open or close more. The same rules apply on your machine, in CI, and on a Kubb Studio agent you host.
+
+### Share schemas from a folder next to the project
+
+```typescript
+security: {
+  read: { allow: ['../shared-schemas'] },
+}
+```
+
+The folder adds to the project folder, so files in the project stay readable.
+
+### Read from an internal host
+
+```typescript
+security: {
+  net: { allow: ['specs.corp.internal'] },
+}
+```
+
+Kubb reaches the host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`. For a spec on your own machine, allow `localhost:3000`.
+
+### Reach only the hosts you list
+
+```typescript
+security: {
+  net: { public: false, allow: ['specs.corp.internal', 'raw.githubusercontent.com'] },
+}
+```
+
+`public: false` turns every other host off.
+
+### Run CI without a network
+
+```typescript
+security: {
+  net: process.env.CI ? false : {},
+}
+```
+
+The config is TypeScript, so it can read the environment. On a CI runner no host is reached. Elsewhere the built-in rules apply.
+
+### Refuse a folder or a host
+
+```typescript
+security: {
+  read: { deny: ['fixtures/private/**'] },
+  net: { deny: ['*.example.org'] },
+}
+```
+
+A deny wins over every allow.
+
+### Use the company proxy
+
+```typescript
+security: {
+  net: { proxy: true },
+}
+```
+
+Requests go through `HTTP_PROXY` or `HTTPS_PROXY`. A host on `NO_PROXY` connects directly.
+
+When a run fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused), the message names the file or host and the rule that refused it. [Security](/docs/5.x/reference/security) lists every setting.
 
 ## Watch mode, several specifications, and scripts
 
