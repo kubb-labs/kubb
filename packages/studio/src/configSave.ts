@@ -99,6 +99,29 @@ function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['ed
 }
 
 /**
+ * Writes the spec documents first, in edit order so the last edit for a file wins, and only for an edit that applies.
+ * Keeps each file's first content so a failed config write can put it back.
+ */
+async function writeDocuments(kept: Array<KeptEdit>, outcomes: SaveResult['outcomes'], root: string) {
+  const failed = new Map<number, string>()
+  const originals = new Map<string, Buffer | undefined>()
+  let wroteDocument = false
+  for (const [index, edit] of kept.entries()) {
+    if (!('document' in edit) || !edit.document || !outcomes[index]!.applied) continue
+    const file = path.join(root, edit.document.fileName)
+    try {
+      const original = originals.has(file) ? originals.get(file) : await readFile(file).catch(missingAsUndefined)
+      await writeFile(file, edit.document.text, 'utf-8')
+      originals.set(file, original)
+      wroteDocument = true
+    } catch (error) {
+      failed.set(index, getErrorMessage(error))
+    }
+  }
+  return { failed, originals, wroteDocument }
+}
+
+/**
  * Applies Studio's config edits, and writes the spec documents that `set-input` edits name.
  */
 export async function saveConfig(input: SaveConfigInput, context: ConfigSaveContext): Promise<SaveResult> {
@@ -139,22 +162,7 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
       return { ...result, outcomes }
     }
     let written = applyEdits(new Map())
-    // Documents go first, in edit order so the last edit for a file wins, and only for an edit that applies.
-    const failed = new Map<number, string>()
-    const originals = new Map<string, Buffer | undefined>()
-    let wroteDocument = false
-    for (const [index, edit] of kept.entries()) {
-      if (!('document' in edit) || !edit.document || !written.outcomes[index]!.applied) continue
-      const file = path.join(context.root, edit.document.fileName)
-      try {
-        const original = originals.has(file) ? originals.get(file) : await readFile(file).catch(missingAsUndefined)
-        await writeFile(file, edit.document.text, 'utf-8')
-        originals.set(file, original)
-        wroteDocument = true
-      } catch (error) {
-        failed.set(index, getErrorMessage(error))
-      }
-    }
+    const { failed, originals, wroteDocument } = await writeDocuments(kept, written.outcomes, context.root)
     // An edit whose document failed is left out, so the config never points at a missing file.
     if (failed.size) written = applyEdits(failed)
     // Atomic, so an interrupted save never leaves a truncated config.
