@@ -7,7 +7,7 @@ export type DiscriminatorTarget = {
 
 type ChildDiscriminant = { name: string; enumValues: DiscriminatorTarget['enumValues'] }
 
-// Case 2 is an intersection that wraps the union, as for a union with shared properties.
+// A union, or an intersection that wraps one, as for a union with shared properties.
 function findUnion(schema: ast.SchemaNode): ast.SchemaNodeByType['union'] | null | undefined {
   return (
     ast.schema.narrow(schema, 'union') ??

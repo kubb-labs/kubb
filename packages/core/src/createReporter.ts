@@ -152,9 +152,8 @@ export type UserReporter<T = void> = {
 /**
  * Defines a reporter. The returned reporter buffers each value `report` returns in order and, when
  * the definition has a `drain`, hands the array to `drain` once and then clears it. `reset` clears it
- * too, for a run that ended without `drain`. Wiring the
- * reporter onto the run's hooks is the host's job, so the reporter only ever deals with a
- * {@link GenerationResult}.
+ * too, for a run that ended without `drain`. Wiring the reporter onto the run's hooks is the
+ * host's job, so the reporter only ever deals with a {@link GenerationResult}.
  *
  * @example
  * ```ts

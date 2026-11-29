@@ -188,7 +188,6 @@ export class Lockfile {
       if (options?.inputs) inputs[options.name] = options.inputs
       const object: LockfileObject = { lockfileVersion: LOCKFILE_VERSION, ...(Object.keys(inputs).length > 0 && { inputs }), files }
       // Through the storage, so a run that stages its files stages the lockfile with them.
-      // Atomic, so a run killed mid-write never leaves a truncated lockfile in the repository.
       await this.#storage.writeItem(resolve(this.#root, LOCKFILE_NAME), `${JSON.stringify(object, null, 2)}\n`, { atomic: true })
     } catch {
       /* the record is an optimization, so a storage failure here must not fail a finished build */

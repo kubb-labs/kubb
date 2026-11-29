@@ -724,7 +724,6 @@ class Agent extends RpcTarget implements AgentApi {
       }
       // An edit whose document failed is left out, so the config never points at a missing file.
       if (failed.size) written = applyEdits(failed)
-      // Atomic, so an interrupted save never leaves a truncated config.
       if (written.changed) await writeAtomic(configFile, written.source)
       const { outcomes } = written
       const changed = written.changed || wroteDocument
