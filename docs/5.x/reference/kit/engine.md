@@ -152,4 +152,5 @@ throw new Diagnostics.Error({
 - A config needs `input` whenever it has an adapter. `defineConfig` always sets one, so a config without `input` stops with [`KUBB_INPUT_REQUIRED`](/docs/5.x/reference/diagnostics#kubb-input-required).
 - Only `createKubb` from `@kubb/core` runs without an adapter, in plugin-only mode.
 - On `.generate()`, `options.processOutput` replaces the output passes.
+- `assertValidConfig(config)` from `kubb/kit` throws [`KUBB_INVALID_CONFIG`](/docs/5.x/reference/diagnostics#kubb-invalid-config) for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool. `.setup()` and `.generate()` run the same check.
 - [`Kubb.generate(configs)`](#kubb-generate) holds one config in memory at a time. A failing config's result has `error`, with what it threw outside its diagnostics.
