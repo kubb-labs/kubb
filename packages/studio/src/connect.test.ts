@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeFile as writeFileCallback } from 'node:fs'
+import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -1253,10 +1253,12 @@ describe('saveConfig', () => {
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
   })
 
-  function failWriteTo(fileName: string, error: Error) {
+  // `partial` empties the file first, as a write that fails partway does.
+  function failWriteTo(fileName: string, error: Error, { partial = false } = {}) {
     const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
     vi.mocked(writeFileCallback).mockImplementation(((file: unknown, ...rest: Array<unknown>) => {
       if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
+      if (partial) writeFileSync(String(file), '')
       ;(rest.at(-1) as (error: Error) => void)(error)
     }) as typeof writeFileCallback)
     cleanups.push(async () => {
@@ -1272,7 +1274,7 @@ describe('saveConfig', () => {
       permissions: { allowConfigEdit: true, allowSaveInput: true },
       connectInfo: { ...info, managed: true },
     })
-    failWriteTo('openapi.yaml', new Error('ENOSPC'))
+    failWriteTo('openapi.yaml', new Error('ENOSPC'), { partial: true })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
 
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'ENOSPC' }], changed: false })

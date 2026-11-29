@@ -109,6 +109,10 @@ function missingAsUndefined(error: NodeJS.ErrnoException): undefined {
   return undefined
 }
 
+async function putBack(file: string, original: Buffer | undefined): Promise<void> {
+  await (original === undefined ? rm(file, { force: true }) : writeFile(file, original))
+}
+
 // A rollback that could not put every spec back, so the save reports the change that is still on disk.
 class DocumentsLeftChanged extends Error {
   constructor(files: Array<string>, cause: unknown) {
@@ -119,9 +123,7 @@ class DocumentsLeftChanged extends Error {
 // A failed config write puts the specs back as they were, so every edit is reported unapplied and nothing changed.
 async function restoreDocuments({ originals, root, error }: { originals: Map<string, Buffer | undefined>; root: string; error: unknown }): Promise<never> {
   const files = [...originals.keys()]
-  const results = await Promise.allSettled(
-    [...originals].map(([file, original]) => (original === undefined ? rm(file, { force: true }) : writeFile(file, original))),
-  )
+  const results = await Promise.allSettled([...originals].map(([file, original]) => putBack(file, original)))
   const left = files.filter((_file, index) => results[index]!.status === 'rejected').map((file) => path.relative(root, file))
   throw left.length ? new DocumentsLeftChanged(left, error) : error
 }
@@ -143,9 +145,13 @@ async function writeDocuments({ kept, outcomes, root }: { kept: Array<KeptEdit>;
     if (!('document' in edit) || !edit.document || !outcomes[index]!.applied) continue
     const file = path.join(root, edit.document.fileName)
     try {
-      const original = originals.has(file) ? originals.get(file) : await readFile(file).catch(missingAsUndefined)
-      await writeRaw(file, edit.document.text)
-      originals.set(file, original)
+      const before = await readFile(file).catch(missingAsUndefined)
+      // A write can fail partway, so the spec goes back to what it held before this edit.
+      await writeRaw(file, edit.document.text).catch(async (error: unknown) => {
+        await putBack(file, before).catch(() => undefined)
+        throw error
+      })
+      if (!originals.has(file)) originals.set(file, before)
       wroteDocument = true
     } catch (error) {
       failed.set(index, getErrorMessage(error))
