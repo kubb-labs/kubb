@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -10,6 +10,11 @@ const keychain = vi.hoisted(() => ({
   pending: undefined as Promise<string | null> | undefined,
   pendingSet: undefined as Promise<void> | undefined,
 }))
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...actual, readdir: vi.fn(actual.readdir) }
+})
 
 vi.mock('@napi-rs/keyring', () => ({
   AsyncEntry: class {
@@ -357,6 +362,40 @@ describe('project identity', () => {
     expect(await stat(path.join(current, 'migrated-from'))).toBeTruthy()
 
     await rm(path.join(current, 'cache'), { recursive: true })
+    await migrateLegacyProjectHome()
+
+    await expect(stat(legacy)).rejects.toThrow()
+    expect(await getMachineId()).toBe('legacy-secret')
+  })
+
+  it('finishes from another subfolder a migration that a different subfolder run started', async () => {
+    const first = path.join(project, 'src/api')
+    const second = path.join(project, 'src/web')
+    await mkdir(second, { recursive: true })
+    const legacy = getProjectKubbHome(first)
+    const current = getProjectKubbHome(project)
+    await writeFile(path.join(current, 'machine-secret'), 'legacy-secret')
+    await writeFile(path.join(current, 'migrated-from'), JSON.stringify({ legacy, cwd: first }))
+    keychain.items.set(legacy, 'legacy-key')
+    vi.spyOn(process, 'cwd').mockReturnValue(second)
+
+    await migrateLegacyProjectHome()
+
+    await expect(stat(legacy)).rejects.toThrow()
+    expect(keychain.items.get(current)).toBe('legacy-key')
+    await expect(stat(path.join(current, 'migrated-from'))).rejects.toThrow()
+  })
+
+  it('stops and keeps the legacy folder when it cannot be read, and finishes on the next run', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    await writeFile(path.join(legacy, 'machine-secret'), 'legacy-secret')
+    vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
+    vi.mocked(readdir).mockRejectedValueOnce(Object.assign(new Error('EIO'), { code: 'EIO' }))
+
+    await expect(migrateLegacyProjectHome()).rejects.toThrow('EIO')
+    expect(await readFile(path.join(legacy, 'machine-secret'), 'utf8')).toBe('legacy-secret')
+
     await migrateLegacyProjectHome()
 
     await expect(stat(legacy)).rejects.toThrow()
