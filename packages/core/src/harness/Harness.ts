@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createPublicLookup, isNotPublicAddressError, isPathInside, isPublicAddress, read, toPosixPath } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
+import { host } from '../host.ts'
 import { getInputKind } from '../input.ts'
 import type { Input } from '../types.ts'
 import { defaultSecurity } from './defaults.ts'
@@ -14,6 +15,7 @@ import type { Security, SecurityKind, SecurityNet, SecurityRead, SecuritySet, Tr
 const MAX_REDIRECTS = 5
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const TIMEOUT_MS = 60_000
+const SAFE_HEADERS = new Set(['accept', 'accept-language', 'user-agent'])
 const SHARED_KINDS = new Set<SecurityKind>(['sandbox', 'managed'])
 const GLOB_TOKENS: Record<string, string> = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' }
 
@@ -35,7 +37,7 @@ export type NetPolicy = {
   transport: Transport
 }
 
-type Verdict = { refusal: string } | { guard: boolean }
+type Verdict = { refusal: string } | { guard: boolean; proxy: boolean }
 
 /**
  * What a harness enforces, after the sets of a `security` config are merged for one kind of run.
@@ -83,6 +85,12 @@ function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityNet | un
   }
 }
 
+// The URL parser reads `C:/spec.yaml` as a URL with the scheme `c:`.
+function isLocalInput(input: string): boolean {
+  const kind = getInputKind(input)
+  return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
+}
+
 function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
   return typeof value === 'object' && !Array.isArray(value) ? (value.deny ?? []) : []
 }
@@ -96,26 +104,20 @@ function levelsOf({ security, kind }: { security: Security; kind: SecurityKind }
   return [builtIn.default, own, builtIn[kind], security[kind]]
 }
 
-function globToRegExp(glob: string): RegExp {
-  let depth = 0
-  const source = glob.replace(/\*\*\/|\*\*|[*?{},]|[.+^$()|[\]\\]/g, (token) => {
-    if (token === '{') {
-      depth++
-      return '(?:'
-    }
-    if (token === '}' && depth > 0) {
-      depth--
-      return ')'
-    }
-    if (token === ',' && depth > 0) return '|'
+// Only a closed `{a,b}` is an alternation, so a lone brace in a folder name stays a literal.
+function globSource(glob: string): string {
+  return glob.replace(/\{([^{}/]*)\}|\*\*\/|\*\*|[*?]|[.+^$(){}|[\]\\]/g, (token, group?: string) => {
+    if (group !== undefined) return `(?:${group.split(',').map(globSource).join('|')})`
     return GLOB_TOKENS[token] ?? `\\${token}`
   })
+}
 
-  return new RegExp(`^${source}$`)
+function globToRegExp(glob: string): RegExp {
+  return new RegExp(`^${globSource(glob)}$`)
 }
 
 function isGlob(pattern: string): boolean {
-  return /[*?{]/.test(pattern)
+  return /[*?]|\{[^{}/]*\}/.test(pattern)
 }
 
 function expand({ pattern, root }: { pattern: string; root: string }): string {
@@ -165,6 +167,18 @@ function refuse({ target, reason, help, cause }: { target: string; reason: strin
     location: { kind: 'config' },
     cause: cause instanceof Error ? cause : undefined,
   })
+}
+
+function hasProxy(url: URL): boolean {
+  const env = host.env()
+  const names = url.protocol === 'https:' ? ['HTTPS_PROXY', 'https_proxy'] : ['HTTP_PROXY', 'http_proxy']
+  return names.some((name) => Boolean(env[name]))
+}
+
+// A redirect to another origin keeps only headers that cannot hold a credential.
+function forwardHeaders({ headers, from, to }: { headers: Headers; from: URL; to: URL }): Headers {
+  if (from.origin === to.origin) return headers
+  return new Headers([...headers].filter(([name]) => SAFE_HEADERS.has(name)))
 }
 
 function shapeRefusal(url: URL): string | undefined {
@@ -260,12 +274,14 @@ export class Harness {
     if (mode === 'none') return { refusal: 'this run has no network access' }
     const denied = deny.find((pattern) => matchesHost({ pattern, url }))
     if (denied) return { refusal: `the host matches the deny pattern \`${denied}\`` }
-    if (mode === 'all' || allow.some((pattern) => matchesHost({ pattern, url }))) return { guard: false }
+    // Without a proxy in the environment the connection is direct, so the address check stays on.
+    const viaProxy = proxy && hasProxy(url)
+    if (mode === 'all' || allow.some((pattern) => matchesHost({ pattern, url }))) return { guard: false, proxy: viaProxy }
     if (!this.#net.public) return { refusal: 'the host is not in `net.allow`' }
-    const host = hostOf(url)
-    if (net.isIP(host) && !isPublicAddress(host)) return { refusal: 'the host is not a public address' }
+    const name = hostOf(url)
+    if (net.isIP(name) && !isPublicAddress(name)) return { refusal: 'the host is not a public address' }
     // Behind a proxy the lookup resolves the proxy, so only the hostname can be checked.
-    return { guard: !proxy }
+    return { guard: !viaProxy, proxy: viaProxy }
   }
 
   /**
@@ -281,9 +297,10 @@ export class Harness {
     const verdict = this.#decide(url)
     if ('refusal' in verdict) return refuse({ target: display(url), reason: verdict.refusal, help })
 
-    const { transport, proxy } = this.#net
+    const { transport } = this.#net
+    if (verdict.guard && !transport.guarded) return refuse({ target: display(url), reason: 'the transport does not check addresses and no proxy is set', help })
     const lookup = verdict.guard ? this.#publicLookup : plainLookup
-    const response = await transport.fetch(url, { signal, headers, lookup, proxy }).catch((error: unknown) => {
+    const response = await transport.fetch(url, { signal, headers, lookup, proxy: verdict.proxy }).catch((error: unknown) => {
       if (isNotPublicAddressError(error)) return refuse({ target: display(url), reason: 'the host is not a public address', help, cause: error })
       throw error
     })
@@ -296,14 +313,14 @@ export class Harness {
     const next = new URL(location, url)
     if (url.protocol === 'https:' && next.protocol === 'http:') throw new Error(`Refused a redirect from https to http: ${display(next)}`)
 
-    return this.#request({ url: next, hop: hop + 1, headers, signal })
+    return this.#request({ url: next, hop: hop + 1, headers: forwardHeaders({ headers, from: url, to: next }), signal })
   }
 
   /**
    * Sends a GET request and follows up to 5 redirects, with the `net` rules checked for every hop.
    * It stops after 60 seconds. Throws `KUBB_REF_REFUSED` for a host the rules do not allow.
    */
-  fetch(url: string | URL, { headers, signal }: { headers?: HeadersInit; signal?: AbortSignal } = {}): Promise<Response> {
+  async fetch(url: string | URL, { headers, signal }: { headers?: HeadersInit; signal?: AbortSignal } = {}): Promise<Response> {
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
 
     return this.#request({ url: new URL(url), hop: 0, headers: new Headers(headers), signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
@@ -328,7 +345,7 @@ export function createHarness(
     proxy: false,
     transport: nodeTransport,
   })
-  const inputDir = typeof input === 'string' && getInputKind(input) === 'file' ? [path.dirname(path.resolve(root, input))] : []
+  const inputDir = typeof input === 'string' && isLocalInput(input) ? [path.dirname(path.resolve(root, input))] : []
 
   return new Harness({
     root,

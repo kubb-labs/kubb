@@ -5,7 +5,8 @@
 
 Add `createHarness`, which reads local files and URLs only when the `security` rules of a run allow them.
 
-- Refuses secret files such as `.env` and keys, files outside the project, and hosts that are not public with `KUBB_REF_REFUSED`.
+- Always refuses secret files such as `.env` and keys with `KUBB_REF_REFUSED`.
+- Refuses files outside the project and hosts that are not public, unless the set for the kind of run allows them.
 - Takes a custom `Transport`, such as one on axios, in place of the default `nodeTransport`.
 
 ```ts

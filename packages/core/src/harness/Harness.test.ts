@@ -3,7 +3,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from '../diagnostics.ts'
 import { createHarness } from './Harness.ts'
 import type { Transport } from './types.ts'
@@ -50,6 +50,7 @@ async function codeOf(promise: Promise<unknown>): Promise<string | undefined> {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
   await Promise.all(
     servers.splice(0).map((server) => {
@@ -116,6 +117,15 @@ describe('Harness.read', () => {
     const harness = createHarness({ root, security: { default: { read: { deny: ['fixtures/private/**'] } } } }, { kind: 'cli' })
 
     await expect(codeOf(harness.read('fixtures/private/Pet.yaml'))).resolves.toBe('KUBB_REF_REFUSED')
+  })
+
+  it('reads a folder whose name has a lone brace', async () => {
+    const root = await project({})
+    const shared = await project({ 'schemas{draft/Pet.yaml': 'type: object' })
+
+    const harness = createHarness({ root, security: { default: { read: { allow: [path.join(shared, 'schemas{draft')] } } } }, { kind: 'ci' })
+
+    await expect(harness.read(path.join(shared, 'schemas{draft', 'Pet.yaml'))).resolves.toBe('type: object')
   })
 
   it('reads the folder of a local input file outside the root', async () => {
@@ -282,6 +292,65 @@ describe('Harness.fetch', () => {
     await harness.fetch('https://example.com/index.json', { headers: { accept: 'application/json' } })
 
     expect(seen).toStrictEqual(['application/json'])
+  })
+
+  it('drops credential headers on a redirect to another origin and keeps them on the same origin', async () => {
+    const seen: Array<Array<string>> = []
+    const transport: Transport = {
+      guarded: true,
+      async fetch(url, { headers }) {
+        seen.push([url.host, ...[...headers.keys()].sort()])
+        if (url.pathname === '/a') return new Response(null, { status: 302, headers: { location: '/b' } })
+        if (url.pathname === '/b') return new Response(null, { status: 302, headers: { location: 'https://cdn.example.com/c' } })
+        return new Response('ok')
+      },
+    }
+    const harness = createHarness({ root, security: { default: { net: { transport } } } }, { kind: 'ci' })
+
+    await harness.fetch('https://example.com/a', { headers: { accept: 'application/json', authorization: 'Bearer token', 'x-api-key': 'key' } })
+
+    expect(seen).toStrictEqual([
+      ['example.com', 'accept', 'authorization', 'x-api-key'],
+      ['example.com', 'accept', 'authorization', 'x-api-key'],
+      ['cdn.example.com', 'accept'],
+    ])
+  })
+
+  it('rejects for an input that is not a URL', async () => {
+    const harness = createHarness({ root }, { kind: 'ci' })
+
+    await expect(harness.fetch('not a url')).rejects.toThrow('Invalid URL')
+  })
+
+  it.each([
+    ['', false],
+    ['http://proxy.internal:3128', true],
+  ])('with proxy on and HTTPS_PROXY set to "%s", tells the transport proxy %s', async (value, expected) => {
+    vi.stubEnv('HTTPS_PROXY', value)
+    vi.stubEnv('https_proxy', value)
+    const seen: Array<boolean> = []
+    const transport: Transport = {
+      guarded: true,
+      async fetch(_url, { proxy }) {
+        seen.push(proxy)
+        return new Response('ok')
+      },
+    }
+    const harness = createHarness({ root, security: { default: { net: { transport, proxy: true } } } }, { kind: 'ci' })
+
+    await harness.fetch('https://example.com/x')
+
+    expect(seen).toStrictEqual([expected])
+  })
+
+  it('refuses an unguarded transport with proxy on when no proxy is set', async () => {
+    vi.stubEnv('HTTPS_PROXY', '')
+    vi.stubEnv('https_proxy', '')
+    const transport = memoryTransport({}, { guarded: false })
+    const harness = createHarness({ root, security: { default: { net: { transport, proxy: true } } } }, { kind: 'ci' })
+
+    await expect(codeOf(harness.fetch('https://example.com/x'))).resolves.toBe('KUBB_REF_REFUSED')
+    expect(transport.seen).toStrictEqual([])
   })
 
   it('throws for an unguarded transport on a run that must stay public', () => {

@@ -4,6 +4,7 @@ import https from 'node:https'
 import net from 'node:net'
 import process from 'node:process'
 import { Readable, Transform } from 'node:stream'
+import { toError } from './errors.ts'
 import { isPublicAddress } from './publicAddress.ts'
 
 const MAX_REDIRECTS = 5
@@ -112,35 +113,41 @@ class Download {
         reject(error)
       }
 
-      const secure = url.protocol === 'https:'
-      const send = secure ? https.request : http.request
-      // `agent: false` keeps an env proxy (NODE_USE_ENV_PROXY) from connecting instead and skipping the lookup.
-      // `proxyEnv` is in Node 22.21 and later, and not yet in its types.
-      const proxyOptions: http.AgentOptions & { proxyEnv: NodeJS.ProcessEnv } = { proxyEnv: process.env }
-      const agent = this.#proxy ? new (secure ? https.Agent : http.Agent)(proxyOptions) : false
-      const lookup = this.#lookup ?? createPublicLookup(this.#blocked)
-      const headers = { ...Object.fromEntries(this.#headers ?? []), 'accept-encoding': 'identity' }
-      const req = send(url, { method: 'GET', agent, lookup, headers }, (res) => {
-        const status = res.statusCode ?? 0
-        // `new Response` throws for these, outside this promise.
-        if (status < 200 || status > 599) {
-          res.destroy()
-          return settle(new Error(`${url.host} answered with HTTP ${status}, which the public-only fetch does not support`))
-        }
-        resolve(this.#respond(res))
-      })
-      this.#req = req
-      req.setTimeout(IDLE_TIMEOUT_MS, () => this.#fail(new Error(`${url.host} sent nothing for ${IDLE_TIMEOUT_MS / 1000} seconds`)))
-      req.on('upgrade', (_res, socket) => {
-        socket.destroy()
-        settle(new Error(`${url.host} switched protocols, which the public-only fetch does not support`))
-      })
-      req.on('error', settle)
-      // Without it, a connection that closes before a response never settles.
-      req.on('close', () => {
-        if (!this.#body) settle(new Error(`${url.host} closed the connection before it answered`))
-      })
-      req.end()
+      // `http.request` throws at once for a header it rejects.
+      try {
+        const secure = url.protocol === 'https:'
+        const send = secure ? https.request : http.request
+        // `agent: false` keeps an env proxy (NODE_USE_ENV_PROXY) from connecting instead and skipping the lookup.
+        // `proxyEnv` is in Node 22.21 and later, and not yet in its types.
+        // Without NO_PROXY, so a host on that list cannot get a direct connection that skips the proxy.
+        const proxyOptions: http.AgentOptions & { proxyEnv: NodeJS.ProcessEnv } = { proxyEnv: { ...process.env, NO_PROXY: '', no_proxy: '' } }
+        const agent = this.#proxy ? new (secure ? https.Agent : http.Agent)(proxyOptions) : false
+        const lookup = this.#lookup ?? createPublicLookup(this.#blocked)
+        const headers = { ...Object.fromEntries(this.#headers ?? []), 'accept-encoding': 'identity' }
+        const req = send(url, { method: 'GET', agent, lookup, headers }, (res) => {
+          const status = res.statusCode ?? 0
+          // `new Response` throws for these, outside this promise.
+          if (status < 200 || status > 599) {
+            res.destroy()
+            return settle(new Error(`${url.host} answered with HTTP ${status}, which the public-only fetch does not support`))
+          }
+          resolve(this.#respond(res))
+        })
+        this.#req = req
+        req.setTimeout(IDLE_TIMEOUT_MS, () => this.#fail(new Error(`${url.host} sent nothing for ${IDLE_TIMEOUT_MS / 1000} seconds`)))
+        req.on('upgrade', (_res, socket) => {
+          socket.destroy()
+          settle(new Error(`${url.host} switched protocols, which the public-only fetch does not support`))
+        })
+        req.on('error', settle)
+        // Without it, a connection that closes before a response never settles.
+        req.on('close', () => {
+          if (!this.#body) settle(new Error(`${url.host} closed the connection before it answered`))
+        })
+        req.end()
+      } catch (error) {
+        settle(toError(error))
+      }
     })
   }
 

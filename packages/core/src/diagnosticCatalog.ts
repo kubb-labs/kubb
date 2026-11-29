@@ -74,8 +74,8 @@ const diagnosticCatalog = {
     code: 'KUBB_REF_REFUSED',
     title: 'Reference refused',
     cause:
-      'The `security` rules of this run do not allow a local file or a URL that a `$ref` points at. A secret file such as `.env` or a key, a file outside the project, and a host that is not public are refused by default.',
-    fix: 'Move the file inside the project or inline the schema. To allow a folder or a host, add it to `read.allow` or `net.allow`.',
+      'The `security` rules of this run do not allow a local file or a URL that a `$ref` points at. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless the rules for this kind of run allow it.',
+    fix: 'Inline the schema, or move it to a file inside the project that is not a secret file. When the message says a folder or host is not allowed, add it to `read.allow` or `net.allow`. A deny rule cannot be lifted this way.',
   },
   invalidServerVariable: {
     code: 'KUBB_INVALID_SERVER_VARIABLE',

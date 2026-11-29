@@ -230,7 +230,7 @@ A `$ref` points at a missing definition, or a file or URL Kubb cannot read.
 
 ### KUBB_REF_REFUSED {#kubb-ref-refused}
 
-A `$ref` points at a local file or a URL the run may not read: a secret file such as `.env` or a key, a file outside the project, or a host that is not public.
+A `$ref` points at a local file or a URL the run may not read. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless the rules for this kind of run allow it.
 
 **Fix:** Move the file inside the project, inline the schema, or serve it from a public URL.
 

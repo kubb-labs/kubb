@@ -6,8 +6,8 @@ import type net from 'node:net'
  */
 export type Transport = {
   /**
-   * `true` when the transport opens its socket with `lookup`. The harness refuses any other transport
-   * for a run that must stay on public hosts, since the address check happens in that lookup.
+   * `true` when the transport opens a new socket with `lookup` for every request, never a kept-alive one. The harness
+   * refuses any other transport for a run that must stay on public hosts, since the address check happens in that lookup.
    */
   guarded: boolean
   fetch(url: URL, init: { signal: AbortSignal; headers: Headers; lookup: net.LookupFunction; proxy: boolean }): Promise<Response>
@@ -33,8 +33,8 @@ export type SecurityRead =
     }
 
 /**
- * Which hosts Kubb may request. `false` reaches none, `true` reaches any host, and a list reaches
- * only those hosts.
+ * Which hosts Kubb may request. `false` reaches none and `true` reaches any host. A list turns `public` off,
+ * so only listed hosts are reached, those an earlier set listed included.
  */
 export type SecurityNet =
   | boolean
