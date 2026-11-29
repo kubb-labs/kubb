@@ -1260,6 +1260,7 @@ describe('saveConfig', () => {
     })
     failRenameTo('kubb.config.ts', new Error('EACCES'))
     const actualRm = vi.mocked(rm).getMockImplementation()!
+    cleanups.push(async () => void vi.mocked(rm).mockImplementation(actualRm))
     vi.mocked(rm).mockImplementation(async (file, options) =>
       String(file).endsWith('openapi.yaml') ? Promise.reject(new Error('EBUSY')) : actualRm(file, options),
     )
@@ -1269,7 +1270,6 @@ describe('saveConfig', () => {
       outcomes: [{ edit, applied: false, reason: 'EACCES. Could not put back openapi.yaml' }],
       changed: true,
     })
-    vi.mocked(rm).mockImplementation(actualRm)
   })
 
   it('reports a failed spec write on its own edit and keeps the config off the missing file', async () => {

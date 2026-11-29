@@ -113,7 +113,7 @@ function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['ed
  * Writes the spec documents first, in edit order so the last edit for a file wins, and only for an edit that applies.
  * Keeps each file's first content so a failed config write can put it back.
  */
-async function writeDocuments(kept: Array<KeptEdit>, outcomes: SaveResult['outcomes'], root: string) {
+async function writeDocuments({ kept, outcomes, root }: { kept: Array<KeptEdit>; outcomes: SaveResult['outcomes']; root: string }) {
   const failed = new Map<number, string>()
   const originals = new Map<string, Buffer | undefined>()
   let wroteDocument = false
@@ -174,7 +174,7 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
       return { ...result, outcomes }
     }
     let written = applyEdits(new Map())
-    const { failed, originals, wroteDocument } = await writeDocuments(kept, written.outcomes, context.root)
+    const { failed, originals, wroteDocument } = await writeDocuments({ kept, outcomes: written.outcomes, root: context.root })
     // An edit whose document failed is left out, so the config never points at a missing file.
     if (failed.size) written = applyEdits(failed)
     if (written.changed) await writeAtomic(configFile, written.source).catch((error: unknown) => restoreDocuments({ originals, root: context.root, error }))
