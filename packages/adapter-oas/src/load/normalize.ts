@@ -397,13 +397,11 @@ export async function validateDocument(document: Document, { throwOnError = fals
 
 function throwResult(result: WorkerResult): void {
   if ('valid' in result && result.valid) return
-  const problems = 'thrown' in result ? [result.thrown] : result.errors.map(({ message }) => message)
-  if ('additionalErrors' in result && result.additionalErrors > 0) problems.push(`${result.additionalErrors} more validation errors are not listed.`)
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
     severity: 'error',
     // The code frames number a JSON copy of the spec, not the user's file, but they still show which key fails.
-    message: ['The spec failed validation.', ...problems].join('\n\n'),
+    message: 'thrown' in result ? result.thrown : result.message,
     help: 'Fix each problem listed in the spec, then validate again.',
   })
 }
