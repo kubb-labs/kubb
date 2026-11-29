@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getErrorMessage, isRealPathInside, read, toError, writeAtomic } from '@internals/utils'
 import { getInputKind, type Hookable, type InputKind, type KubbHooks } from '@kubb/core'
@@ -82,6 +82,17 @@ async function keepInput(edit: ConfigEdit, context: ConfigSaveContext): Promise<
   return kind === 'inline' ? toDocumentEdit(edit) : edit
 }
 
+function missingAsUndefined(error: NodeJS.ErrnoException): undefined {
+  if (error.code !== 'ENOENT') throw error
+  return undefined
+}
+
+// A failed config write puts the specs back as they were, so every edit is reported unapplied and nothing changed.
+async function restoreDocuments(originals: Map<string, Buffer | undefined>, error: unknown): Promise<never> {
+  await Promise.allSettled([...originals].map(([file, original]) => (original === undefined ? rm(file, { force: true }) : writeFile(file, original))))
+  throw error
+}
+
 // The peer can send any value, `null` included, so the input is not trusted to be an object.
 function editsOf(input: SaveConfigInput | null | undefined): SaveConfigInput['edits'] | undefined {
   return Array.isArray(input?.edits) ? input.edits : undefined
@@ -130,11 +141,15 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
     let written = applyEdits(new Map())
     // Documents go first, in edit order so the last edit for a file wins, and only for an edit that applies.
     const failed = new Map<number, string>()
+    const originals = new Map<string, Buffer | undefined>()
     let wroteDocument = false
     for (const [index, edit] of kept.entries()) {
       if (!('document' in edit) || !edit.document || !written.outcomes[index]!.applied) continue
+      const file = path.join(context.root, edit.document.fileName)
       try {
-        await writeFile(path.join(context.root, edit.document.fileName), edit.document.text, 'utf-8')
+        const original = originals.has(file) ? originals.get(file) : await readFile(file).catch(missingAsUndefined)
+        await writeFile(file, edit.document.text, 'utf-8')
+        originals.set(file, original)
         wroteDocument = true
       } catch (error) {
         failed.set(index, getErrorMessage(error))
@@ -143,7 +158,7 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
     // An edit whose document failed is left out, so the config never points at a missing file.
     if (failed.size) written = applyEdits(failed)
     // Atomic, so an interrupted save never leaves a truncated config.
-    if (written.changed) await writeAtomic(configFile, written.source)
+    if (written.changed) await writeAtomic(configFile, written.source).catch((error: unknown) => restoreDocuments(originals, error))
     const { outcomes } = written
     const changed = written.changed || wroteDocument
     const applied = outcomes.filter((outcome) => outcome.applied).length

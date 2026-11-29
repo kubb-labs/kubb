@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -57,7 +57,7 @@ vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ name: 'pl
 // Recorded but real, so a sandbox run's job root can be checked without faking the filesystem.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rm: vi.fn(actual.rm) }
+  return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rename: vi.fn(actual.rename), rm: vi.fn(actual.rm) }
 })
 
 // One shared in-memory store stands in for the project on disk, so a test can seed it and watch a run.
@@ -1199,6 +1199,22 @@ describe('saveConfig', () => {
       changed: false,
     })
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
+  })
+
+  it('puts the replaced spec back when the config write fails', async () => {
+    const project = await projectWithConfig()
+    await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
+    const { agent } = await connectStudio({
+      root: project,
+      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      connectInfo: { ...info, managed: true },
+    })
+    vi.mocked(rename).mockRejectedValueOnce(new Error('EACCES'))
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'EACCES' }], changed: false })
+    expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
   })
 
   it('reports a failed spec write on its own edit and keeps the config off the missing file', async () => {
