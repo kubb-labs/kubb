@@ -124,16 +124,19 @@ function isPresent(file: string): Promise<boolean> {
   )
 }
 
+async function isWorkspaceRoot({ dir, packageJSON }: { dir: string; packageJSON: string | null }): Promise<boolean> {
+  if (packageJSON !== null && hasWorkspaces(packageJSON)) return true
+  // `access`, since `exists` is `false` for a directory such as `.git` under Bun.
+  return (await Promise.all(workspaceMarkers.map((marker) => isPresent(join(dir, marker))))).includes(true)
+}
+
 // Without a workspace or repository root, the walk goes up to the filesystem root.
 async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
   const roots: Array<{ dir: string; packageJSON: string }> = []
   for (let dir = resolve(root); ; dir = dirname(dir)) {
     const packageJSON = await readFile(join(dir, 'package.json'), 'utf8').catch(() => null)
     if (packageJSON !== null) roots.push({ dir, packageJSON })
-    if (packageJSON !== null && hasWorkspaces(packageJSON)) break
-    // `access`, since `exists` is `false` for a directory such as `.git` under Bun.
-    if ((await Promise.all(workspaceMarkers.map((marker) => isPresent(join(dir, marker))))).includes(true)) break
-    if (dir === dirname(dir)) break
+    if ((await isWorkspaceRoot({ dir, packageJSON })) || dir === dirname(dir)) break
   }
   return roots
 }

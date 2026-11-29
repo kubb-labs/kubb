@@ -151,7 +151,7 @@ function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; ref
   if (!prop || typeof prop !== 'object') return false
   if ((prop as Record<string, unknown>)[flag]) return true
   const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
-  return !!target && typeof target === 'object' && !!target[flag]
+  return !!target?.[flag]
 }
 
 export type ContentEntryOptions = {

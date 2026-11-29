@@ -4,7 +4,7 @@ import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './createStorage.ts'
-import { detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
+import { type DetectedSchemas, detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
@@ -89,6 +89,27 @@ function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShare
     })
   }
   return dirsToClean.map(([, dir]) => dir)
+}
+
+// Each build takes its own parsed spec, and `only` drops the specs of the other configs right away. An adapter
+// instance used by several configs describes the last parse in its deprecated `document` and `sources`, so those
+// builds parse again.
+function takeParsedSpecs({
+  configs,
+  detected,
+  only,
+}: {
+  configs: Array<UserConfig>
+  detected: Array<DetectedSchemas | undefined>
+  only: number | undefined
+}): Array<ParsedSpec | undefined> {
+  const adapterUses = new Map<unknown, number>()
+  for (const { adapter } of configs) if (adapter) adapterUses.set(adapter, (adapterUses.get(adapter) ?? 0) + 1)
+  const parsedByConfig = detected.map((entry, index) =>
+    (only === undefined || index === only) && adapterUses.get(configs[index]!.adapter) === 1 ? entry?.parsed : undefined,
+  )
+  for (const entry of detected) delete entry?.parsed
+  return parsedByConfig
 }
 
 /**
@@ -278,15 +299,7 @@ export class Kubb {
     { hooks = new Hookable<KubbHooks>(), signal, fileRefs, fetch, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     const sharedByConfig = await detectSharedSchemas({ configs, hooks, fileRefs, fetch })
-    // Each build takes its own parsed spec, and `only` drops the specs of the other configs right away. An adapter
-    // instance used by several configs describes the last parse in its deprecated `document` and `sources`, so those
-    // builds parse again.
-    const adapterUses = new Map<unknown, number>()
-    for (const { adapter } of configs) if (adapter) adapterUses.set(adapter, (adapterUses.get(adapter) ?? 0) + 1)
-    const parsedByConfig = sharedByConfig.map((entry, index) =>
-      (only === undefined || index === only) && adapterUses.get(configs[index]!.adapter) === 1 ? entry?.parsed : undefined,
-    )
-    for (const entry of sharedByConfig) delete entry?.parsed
+    const parsedByConfig = takeParsedSpecs({ configs, detected: sharedByConfig, only })
     for (const index of only === undefined ? configs.keys() : [only]) {
       const kubb = new Kubb(configs[index]!, { hooks, signal, fileRefs, fetch })
       const detected = sharedByConfig[index]
@@ -382,12 +395,22 @@ export class Kubb {
   }
 
   // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
-  // start can close it. Returns every error, so a listener's failure never hides the setup's.
-  async #setupPhase({ lockfile }: { lockfile?: boolean }): Promise<Array<unknown>> {
-    const failures: Array<unknown> = []
-    await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
-    await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
-    return failures
+  // start can close it. Every error becomes a diagnostic, so a listener's failure never hides the
+  // setup's, and reporters still get a failed `kubb:generation:end` for this config.
+  async #setupAndBuild({ lockfile }: { lockfile?: boolean }): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
+    const signal = this.#signal
+    try {
+      await this.hooks.callHook('kubb:setup:start')
+      const failures: Array<unknown> = []
+      await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
+      await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
+      if (!failures.length) return await this.safeBuild()
+      if (signal?.aborted) throw failures[0]
+      return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null }
+    } catch (caughtError) {
+      if (signal?.aborted) throw caughtError
+      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
+    }
   }
 
   /**
@@ -460,22 +483,6 @@ export class Kubb {
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
     for (const diagnostic of diagnostics) {
       if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(this.hooks, diagnostic)
-    }
-  }
-
-  // A setup failure, such as an invalid plugin entry, becomes a diagnostic like any build
-  // problem, so reporters still get a failed `kubb:generation:end` for this config.
-  async #setupAndBuild({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
-    const signal = this.#signal
-    try {
-      await this.hooks.callHook('kubb:setup:start')
-      const failures = await this.#setupPhase({ lockfile })
-      if (failures.length && signal?.aborted) throw failures[0]
-      if (failures.length) return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null }
-      return await this.safeBuild()
-    } catch (caughtError) {
-      if (signal?.aborted) throw caughtError
-      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
     }
   }
 
