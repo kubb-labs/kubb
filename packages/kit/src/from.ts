@@ -65,7 +65,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
-  const schemas = ctx.memo(slot.fromSchemas(), () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
+  const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
   if (typeof arg === 'string') return schemas.get(arg) ?? null
   if (!isNamespace(arg)) return null
   if (arg.kind === 'Operation') return arg as unknown as OperationNode

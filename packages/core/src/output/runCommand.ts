@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
 import { toError } from '@internals/utils'
-import { type Output, type Result, x } from 'tinyexec'
+import { type Result, x } from 'tinyexec'
 import { host } from '../host.ts'
 import type { Hookable } from '../hookable.ts'
 import type { KubbHooks } from '../types.ts'
@@ -65,12 +65,6 @@ function createLineRelay({ proc, hooks, id }: LineRelayOptions): LineRelay | und
   return new LineRelay({ proc, hooks, id })
 }
 
-function toResult({ output, error, commandWithArgs }: { output: Output | null; error: Error | null; commandWithArgs: string }): CommandResult {
-  if (error) return { success: false, error }
-  if (output?.exitCode === 0) return { success: true, error: null }
-  return { success: false, error: new Error(`Hook execute failed: ${commandWithArgs}`), stdout: output?.stdout, stderr: output?.stderr }
-}
-
 async function settle(proc: Result, hooks: Hookable<KubbHooks>, id: string, commandWithArgs: string): Promise<CommandResult> {
   let childError: Error | null = null
   let killTimer: NodeJS.Timeout | undefined
@@ -84,7 +78,10 @@ async function settle(proc: Result, hooks: Hookable<KubbHooks>, id: string, comm
   clearTimeout(killTimer)
   await relay?.settled()
 
-  return toResult({ output, error: childError ?? relay?.error ?? null, commandWithArgs })
+  const error = childError ?? relay?.error
+  if (error) return { success: false, error }
+  if (output?.exitCode === 0) return { success: true, error: null }
+  return { success: false, error: new Error(`Hook execute failed: ${commandWithArgs}`), stdout: output?.stdout, stderr: output?.stderr }
 }
 
 /**

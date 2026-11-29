@@ -35,17 +35,6 @@ function parseParameterSchema(ctx: ParameterContext & ResolvedMedia): ast.Schema
   return schema
 }
 
-function parameterFields({ param, refs, contentType, mediaType }: Pick<ParameterContext, 'param' | 'refs'> & ResolvedMedia) {
-  return {
-    ...pickStyleFields(param),
-    ...(contentType !== undefined ? { contentType } : {}),
-    ...(mediaType?.encoding && { encoding: getEncodingFields({ encoding: mediaType.encoding }).encoding }),
-    ...getExamples(mediaType ?? param, refs),
-    ...(param.deprecated && { deprecated: true }),
-    ...(param.allowEmptyValue && { allowEmptyValue: true }),
-  }
-}
-
 /**
  * Converts one parameter into a `ParameterNode`, naming an inline schema after the operation and the parameter.
  */
@@ -64,7 +53,12 @@ export function parseParameter(ctx: ParameterContext): ast.ParameterNode {
       description: param.description ?? schema.description,
     },
     required: param.required ?? false,
-    ...parameterFields({ param, refs, contentType, mediaType }),
+    ...pickStyleFields(param),
+    ...(contentType !== undefined ? { contentType } : {}),
+    ...(mediaType?.encoding && { encoding: getEncodingFields({ encoding: mediaType.encoding }).encoding }),
+    ...getExamples(mediaType ?? param, refs),
+    ...(param.deprecated && { deprecated: true }),
+    ...(param.allowEmptyValue && { allowEmptyValue: true }),
     extensions: pickExtensions(param),
   })
 }

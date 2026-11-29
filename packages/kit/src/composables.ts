@@ -28,7 +28,7 @@ export const slot = {
   printer: (name: string) => `${name}:printer`,
   visit: (name: string) => `${name}:visit`,
   provided: (name: string) => `kit:provide:${name}`,
-  fromSchemas: () => 'kit:from:schemas',
+  fromSchemas: 'kit:from:schemas',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
 
