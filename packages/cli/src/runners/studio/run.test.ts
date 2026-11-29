@@ -86,7 +86,7 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
     return next
   })
   const machineId = vi.spyOn(credentialsStore, 'getMachineId').mockResolvedValue('machine-secret')
-  const configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({
+  const configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({
     configPath: '/project/kubb.config.ts',
     configs: [{ name: 'test', input: 'spec.yaml', output: { path: './gen' }, plugins: [] } as unknown as Config],
   })

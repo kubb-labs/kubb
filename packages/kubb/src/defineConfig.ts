@@ -1,6 +1,6 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { CLIOptions, UserConfig } from '@kubb/core'
-import { applyDefaults } from 'unplugin-kubb'
+import { applyDefaults } from '@internals/shared/defaults'
 
 export type ConfigResult<TInput> = UserConfig<TInput> | Array<UserConfig<TInput>>
 export type ConfigFunction<TInput, TResult extends ConfigResult<TInput>> = (cli: CLIOptions) => PossiblePromise<TResult>
@@ -14,15 +14,9 @@ function normalizeConfig<TInput>(config: ConfigResult<TInput>): ConfigResult<TIn
 }
 
 /**
- * Defines a Kubb build configuration and fills in defaults for any omitted fields.
- *
- * Defaults applied when omitted:
- * - `adapter` → `adapterOas()` (OpenAPI 2.0/3.0/3.1).
- * - `parsers` → `[parserTs(), parserTsx(), parserMd()]`.
- * - `reporters` → `[cliReporter, jsonReporter, fileReporter, htmlReporter]`.
- * - `plugins` → `pluginBarrel()` is appended when not already present.
- * - `output.barrel` → `false` when not set.
- * - `output.format` and `output.lint` → `false`.
+ * Defines a Kubb build configuration and fills in defaults for any omitted fields: the OpenAPI adapter,
+ * the TypeScript, TSX and Markdown parsers, the reporters, `pluginBarrel()`, and `output.barrel`,
+ * `output.format` and `output.lint` set to `false`.
  *
  * Accepts a config object, an array of configs, a Promise resolving to one,
  * or a function that receives the parsed CLI options and returns any of the

@@ -1,24 +1,7 @@
 import path from 'node:path'
-import { adapterOas } from '@kubb/adapter-oas'
-import {
-  cliReporter,
-  createCliReporter,
-  type Diagnostic,
-  Diagnostics,
-  fileReporter,
-  Hookable,
-  htmlReporter,
-  jsonReporter,
-  Kubb,
-  type KubbHooks,
-  logLevel,
-  type ProblemDiagnostic,
-  type UserConfig,
-} from '@kubb/core'
-import { parserMd } from '@kubb/parser-md'
-import { parserTs, parserTsx } from '@kubb/parser-ts'
-import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
+import { createCliReporter, type Diagnostic, Diagnostics, Hookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
 import { findConfigFile, loadConfigFile } from '@internals/shared'
+import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
 import { generateModule, resolveInput, selectConfig } from './generateModule.ts'
 import { stripTypes } from './stripTypes.ts'
@@ -35,29 +18,6 @@ export type UnpluginKubbOptions = {
  * @deprecated Use `UnpluginKubbOptions` instead.
  */
 export type Options = UnpluginKubbOptions
-
-/**
- * Applies the defaults `defineConfig` and the unplugin share to a single user config when not set.
- *
- * - `adapter` defaults to `adapterOas()`
- * - `parsers` defaults to `[parserTs(), parserTsx(), parserMd()]`
- * - `reporters` defaults to `[cliReporter, jsonReporter, fileReporter, htmlReporter]`
- * - `plugins` gets `pluginBarrel()` appended when none is already present
- * - `output.barrel` defaults to `false` when not set (only the root barrel is off: plugins whose default `output` carries `barrel: { type: 'named' }` still get their own barrel)
- * - `output.format` and `output.lint` default to `false`
- */
-export function applyDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TInput> {
-  const plugins = config.plugins ?? []
-
-  return {
-    ...config,
-    adapter: config.adapter ?? adapterOas(),
-    parsers: config.parsers?.length ? config.parsers : [parserTs(), parserTsx(), parserMd()],
-    reporters: config.reporters?.length ? config.reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter],
-    plugins: plugins.some((plugin) => plugin.name === pluginBarrelName) ? plugins : [...plugins, pluginBarrel()],
-    output: { barrel: false, format: false, lint: false, ...config.output },
-  }
-}
 
 /** Spec files an import loads as a module, the extensions `openapi-import` registers too. A config's `input` file loads whatever its name. */
 const specFilePattern = /\.openapi\.ya?ml$/
@@ -90,7 +50,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
   const fail = (problem: ProblemDiagnostic | undefined, message: string) =>
     new Diagnostics.Error({ ...(problem ?? { code: Diagnostics.code.unknown, severity: 'error' }), message: `[${name}] ${message}` })
 
-  async function readConfigs(): Promise<Array<UserConfig>> {
+  async function loadConfigs(): Promise<Array<UserConfig>> {
     if (options?.config) return [options.config]
 
     const file = findConfigFile()
@@ -108,10 +68,10 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
 
   // Loaded once per instance, like the generation below: restart the build after editing the config file.
   let loaded: Promise<Array<UserConfig>> | undefined
-  const loadConfigs = () => (loaded ??= readConfigs())
+  const loadConfigsOnce = () => (loaded ??= loadConfigs())
 
   async function runBuild() {
-    const configs = (await loadConfigs()).filter((config) => config.input).map(applyDefaults)
+    const configs = (await loadConfigsOnce()).filter((config) => config.input).map(applyDefaults)
     // Every config builds, so a failing one does not hide the others' output or errors. The first failure fails the host build.
     let failed: Array<Diagnostic> | undefined
     for await (const { success, diagnostics } of Kubb.generate(configs, { hooks })) {
@@ -148,7 +108,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       enforce: 'pre',
       // `loadInclude` cannot wait, so the configs are read here first. A missing config fails the import that needs it, not the start.
       async buildStart() {
-        const configs = await loadConfigs().catch(() => [])
+        const configs = await loadConfigsOnce().catch(() => [])
         inputs = new Set(configs.map((config) => resolveInput(config, process.cwd())).filter((input) => input !== undefined))
       },
       // Vite 7 and older run their JSON plugin on every `.json` id and ignore `moduleType`, so a JSON input gets a virtual id.
@@ -168,7 +128,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       async load(moduleId) {
         const id = toSpecFile(moduleId)
         try {
-          const config = selectConfig({ configs: await loadConfigs(), fileName: id, cwd: process.cwd() })
+          const config = selectConfig({ configs: await loadConfigsOnce(), fileName: id, cwd: process.cwd() })
           if (!config) {
             throw new Diagnostics.Error({
               code: Diagnostics.code.unknown,

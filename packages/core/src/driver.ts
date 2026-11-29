@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
@@ -19,6 +18,7 @@ import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './createAdapter.ts'
 import { type Harness, resolveHarness } from './harness/Harness.ts'
 import type { Hookable } from './hookable.ts'
+import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
@@ -202,10 +202,10 @@ export class Driver {
   }
 
   get #shared(): { path: string; schemas: Array<string>; written: Map<string, string> } | undefined {
-    const { root, shared } = this.config
+    const path = getSharedDir(this.config)
     const { sharedSchemas } = this.options
-    if (!shared || !sharedSchemas) return undefined
-    return { path: resolve(root, shared.path), schemas: sharedSchemas.names, written: sharedSchemas.written }
+    if (!path || !sharedSchemas) return undefined
+    return { path, schemas: sharedSchemas.names, written: sharedSchemas.written }
   }
 
   /**
@@ -453,7 +453,7 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
-          const outputRoot = resolve(config.root, config.output.path)
+          const outputRoot = getOutputDir(config)
 
           // Parse the adapter source into `this.input`.
           await this.#parseInput()
@@ -559,7 +559,7 @@ export class Driver {
       if (typeof parser.inline === 'function') add(parser.inline(all))
     }
     // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
-    // virtual files it reads.
+    // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
     const legacy = all.filter((file) => virtual.has(file.path) || typeof parsers.get(file.extname)?.inline !== 'function')
     add(ast.file.inline(legacy, { language: (file) => languageOf(parsers.get(file.extname)) }))
 
@@ -747,7 +747,7 @@ export class Driver {
       config: driver.config,
       signal: driver.options.signal,
       get root(): string {
-        return resolve(driver.config.root, driver.config.output.path)
+        return getOutputDir(driver.config)
       },
       hooks: driver.hooks,
       plugin,
@@ -817,6 +817,7 @@ export class Driver {
    * @deprecated Use `ctx.getResolver(pluginName)` in a generator, or `getResolver(pluginName)` from `kubb/kit` in any other hook. Removed in Kubb v6.
    */
   getResolver(pluginName: string): unknown {
+    // Must match `slot.resolver` in packages/kit/src/composables.ts, which writes this key.
     const key = `${pluginName}:resolver`
     if (this.memo.has(key)) return this.memo.get(key)
 
@@ -830,11 +831,11 @@ export class Driver {
 }
 
 /**
- * @deprecated Use `Driver` instead.
+ * @deprecated Use `Driver` instead. Removed in Kubb v6.
  */
 export const KubbDriver = Driver
 /**
- * @deprecated Use `Driver` instead.
+ * @deprecated Use `Driver` instead. Removed in Kubb v6.
  */
 export type KubbDriver = Driver
 
@@ -853,7 +854,7 @@ export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: st
   })
 }
 
-// The deprecated `InlineLanguage` members of a parser's `inline`, which an `inline` hook may also carry.
+// The deprecated `InlineLanguage` members of a parser's `inline`, which an `inline` hook may also carry. Removed in Kubb v6.
 function languageOf(parser: Parser | undefined): InlineLanguage | undefined {
   const inline = parser?.inline
   if (!inline || !('replaceIdentifiers' in inline)) return undefined

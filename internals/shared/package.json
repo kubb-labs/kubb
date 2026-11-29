@@ -36,6 +36,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./defaults": {
+      "types": "./dist/defaults.d.ts",
+      "import": "./dist/defaults.js",
+      "require": "./dist/defaults.cjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -45,13 +50,21 @@
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
+    "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
+    "@kubb/parser-md": "workspace:*",
+    "@kubb/parser-ts": "workspace:*",
+    "@kubb/plugin-barrel": "workspace:*",
     "@types/node": "catalog:",
     "jiti": "^2.7.0",
     "yuku": "^0.28.1"
   },
   "peerDependencies": {
+    "@kubb/adapter-oas": "workspace:*",
     "@kubb/core": "workspace:*",
+    "@kubb/parser-md": "workspace:*",
+    "@kubb/parser-ts": "workspace:*",
+    "@kubb/plugin-barrel": "workspace:*",
     "jiti": "^2.7.0",
     "yuku": "^0.28.1"
   },

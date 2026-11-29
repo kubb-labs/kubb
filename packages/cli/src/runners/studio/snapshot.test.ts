@@ -4,7 +4,7 @@ import type { PublishedSnapshot } from '@kubb/studio/protocol'
 import type { SnapshotOptions } from './run.ts'
 
 vi.mock('../../config.ts', () => ({
-  getConfigs: vi.fn().mockResolvedValue({
+  loadConfigs: vi.fn().mockResolvedValue({
     configPath: '/project/kubb.config.ts',
     configs: [{ name: 'test', input: 'spec.yaml', output: { path: './gen' }, plugins: [] }],
   }),

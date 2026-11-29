@@ -13,6 +13,7 @@ import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConf
 import type { Harness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
+import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
@@ -72,8 +73,9 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
 // Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
 function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
   const dirsToClean: Array<[option: string, dir: string]> = []
-  if (config.output.clean) dirsToClean.push(['output.path', resolve(config.root, config.output.path)])
-  if (config.shared && cleanShared) dirsToClean.push(['shared.path', resolve(config.root, config.shared.path)])
+  const sharedDir = getSharedDir(config)
+  if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
+  if (sharedDir && cleanShared) dirsToClean.push(['shared.path', sharedDir])
 
   // clean only removes generated code. Refuse when the output resolves to the project root or
   // an ancestor of it, otherwise the wipe would delete kubb.config and every source file.
@@ -135,7 +137,7 @@ export type KubbOptions = {
 }
 
 /**
- * @deprecated Use `KubbOptions` instead.
+ * @deprecated Use `KubbOptions` instead. Removed in Kubb v6.
  */
 export type CreateKubbOptions = KubbOptions
 
@@ -254,7 +256,7 @@ export class Kubb {
     const lockfile = await createLockfile({ storage: config.storage, root: config.root })
     if (!(await satisfiesLockfile({ config, lockfile }))) return false
 
-    return lockfile.verify({ cleanDir: config.output.clean ? resolve(config.root, config.output.path) : undefined })
+    return lockfile.verify({ cleanDir: config.output.clean ? getOutputDir(config) : undefined })
   }
 
   /**
@@ -456,7 +458,7 @@ export class Kubb {
   }): Promise<Array<Diagnostic>> {
     const { hooks } = this
     if (!writesToDisk(this.config.storage)) return reportSkippedPasses({ config: this.config, hooks })
-    return processOutput({ config, outputPath: resolve(this.config.root, this.config.output.path), hooks, signal: this.#signal })
+    return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.

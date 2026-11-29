@@ -29,6 +29,7 @@ export { memoryStorage } from './storages/memoryStorage.ts'
 export { addGenerator, addMacro, createResolver, defineGenerator, defineResolver, Resolver, setMacros, setResolver, toFilePath } from './moved.ts'
 
 export { Hookable } from './hookable.ts'
+export { runCommand, type CommandResult, type RunCommandOptions } from './output/runCommand.ts'
 export { runHook, type HookResult, type RunHookOptions } from './output/runHook.ts'
 export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 

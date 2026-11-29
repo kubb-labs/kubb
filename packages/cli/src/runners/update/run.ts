@@ -2,13 +2,11 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { defineWithTypes } from 'gunshi'
 import { findConfigFile } from '@internals/shared'
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Hookable, logLevel as logLevelMap, readInstalledPackages } from '@kubb/core'
 import type { FileChanges, KubbHooks, RegistryEntry, Reporter } from '@kubb/core'
 import { pluralize } from '../../ui/text.ts'
-import { dryRunId, type DryRunExtensions, yesArg } from '../../commands/shared.ts'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { createSpinner, withSpinner } from '../../ui/spinner.ts'
@@ -40,12 +38,12 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
   spinner.start('Generating with the new versions')
   try {
     // Imported here, so the config loader and the generate path never slow down `kubb --help`.
-    const [{ getConfigs }, { generate }, { default: installReporters }] = await Promise.all([
+    const [{ loadConfigs }, { generate }, { default: installReporters }] = await Promise.all([
       import('../../config.ts'),
       import('../generate/run.ts'),
       import('../../loggers/reporters.ts'),
     ])
-    const { configs } = await getConfigs({ configPath })
+    const { configs } = await loadConfigs({ configPath })
     const hooks = new Hookable<KubbHooks>()
     const changes: FileChanges = { added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0 }
     const collect: Reporter = {
@@ -200,18 +198,3 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     process.exitCode = 1
   }
 }
-
-export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
-  name: 'update',
-  description: 'Update installed extensions, regenerate, and summarize file changes.',
-  examples: ['kubb update', 'kubb update --dry-run', 'kubb update plugin-zod plugin-ts --yes'].join('\n'),
-  args: {
-    ids: {
-      type: 'positional',
-      description: 'Registry ids to update, all installed extensions when omitted',
-      multiple: true,
-    },
-    ...yesArg,
-  },
-  run: ({ values, extensions }) => run({ ids: values.ids ?? [], dryRun: extensions[dryRunId].enabled, yes: values.yes }),
-})

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -22,7 +23,8 @@ import {
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ConnectAgentOptions, connectAgent, IncompatibleAgentError, InvalidAgentTokenError, type OpenRpc, runAgent } from './connect.ts'
+import { type ConnectAgentOptions, connectAgent, IncompatibleAgentError, InvalidAgentTokenError, runAgent } from './connect.ts'
+import type { OpenRpc } from './session.ts'
 import {
   AGENT_INSTANCE_HEADER,
   type AgentApi,
@@ -58,6 +60,11 @@ vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ name: 'pl
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rm: vi.fn(actual.rm) }
+})
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, writeFile: vi.fn(actual.writeFile) }
 })
 
 // One shared in-memory store stands in for the project on disk, so a test can seed it and watch a run.
@@ -1180,8 +1187,6 @@ describe('saveConfig', () => {
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: true }], changed: true })
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.1.0\n')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
-    // The config is written through a temporary file, which the rename removes.
-    expect((await readdir(project)).filter((name) => name.endsWith('.tmp'))).toStrictEqual([])
   })
 
   it.each([
@@ -1248,6 +1253,72 @@ describe('saveConfig', () => {
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
   })
 
+  // `partial` empties the file first, as a write that fails partway does.
+  function failWriteTo(fileName: string, error: Error, { partial = false } = {}) {
+    const actualWrite = vi.mocked(writeFileCallback).getMockImplementation()! as (...args: Array<unknown>) => void
+    vi.mocked(writeFileCallback).mockImplementation(((file: unknown, ...rest: Array<unknown>) => {
+      if (!String(file).endsWith(fileName)) return actualWrite(file, ...rest)
+      if (partial) writeFileSync(String(file), '')
+      ;(rest.at(-1) as (error: Error) => void)(error)
+    }) as typeof writeFileCallback)
+    cleanups.push(async () => {
+      vi.mocked(writeFileCallback).mockImplementation(actualWrite as typeof writeFileCallback)
+    })
+  }
+
+  it('leaves the spec as it was and the config unchanged when the spec write fails', async () => {
+    const project = await projectWithConfig()
+    await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
+    const { agent } = await connectStudio({
+      root: project,
+      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      connectInfo: { ...info, managed: true },
+    })
+    failWriteTo('openapi.yaml', new Error('ENOSPC'), { partial: true })
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'ENOSPC' }], changed: false })
+    expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
+  })
+
+  it('puts the replaced spec back when the config write fails', async () => {
+    const project = await projectWithConfig()
+    await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
+    const { agent } = await connectStudio({
+      root: project,
+      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      connectInfo: { ...info, managed: true },
+    })
+    failWriteTo('kubb.config.ts', new Error('EACCES'))
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: false, reason: 'EACCES' }], changed: false })
+    expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.0.0\n')
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
+  })
+
+  it('reports the spec it could not put back when both the config write and the rollback fail', async () => {
+    const project = await projectWithConfig()
+    const { agent } = await connectStudio({
+      root: project,
+      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      connectInfo: { ...info, managed: true },
+    })
+    failWriteTo('kubb.config.ts', new Error('EACCES'))
+    const actualRm = vi.mocked(rm).getMockImplementation()!
+    cleanups.push(async () => void vi.mocked(rm).mockImplementation(actualRm))
+    vi.mocked(rm).mockImplementation(async (file, options) =>
+      String(file).endsWith('openapi.yaml') ? Promise.reject(new Error('EBUSY')) : actualRm(file, options),
+    )
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
+      outcomes: [{ edit, applied: false, reason: 'EACCES. Could not put back openapi.yaml' }],
+      changed: true,
+    })
+  })
+
   it('reports a failed spec write on its own edit and keeps the config off the missing file', async () => {
     const project = await mkdtemp(join(tmpdir(), 'kubb-save-input-'))
     cleanups.push(() => rm(project, { recursive: true, force: true }))
@@ -1312,6 +1383,21 @@ describe('saveConfig', () => {
       changed: false,
     })
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
+  })
+})
+
+describe('staging cleanup', () => {
+  it('frees the generation slot when removing the staging directory fails', async () => {
+    const { agent } = await connectStudio()
+    const realRm = vi.mocked(rm).getMockImplementation()!
+    cleanups.push(async () => void vi.mocked(rm).mockImplementation(realRm))
+    vi.mocked(rm).mockImplementationOnce(async () => {
+      throw new Error('EBUSY')
+    })
+
+    await expect(run({ agent, jobId: 'first' })).rejects.toThrow('EBUSY')
+
+    await expect(run({ agent, jobId: 'second' })).resolves.toMatchObject({ status: 'success' })
   })
 })
 

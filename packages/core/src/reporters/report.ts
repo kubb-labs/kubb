@@ -6,6 +6,7 @@ import { Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
 import { resolveKubbDir } from '../storages/kubbStorage.ts'
 import type { Config } from '../types.ts'
+import { getOutputDir } from '../outputPaths.ts'
 
 /**
  * The `.kubb` folder and file name a reporter writes to; the sanitized name keeps the file inside the folder.
@@ -108,7 +109,7 @@ export function buildReport(result: GenerationResult): Report {
     dryRun: result.dryRun,
     check: result.check,
     durationMs: getElapsedMs(hrStart),
-    output: resolve(config.root, config.output.path),
+    output: getOutputDir(config),
     timings,
     diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic)),
   }

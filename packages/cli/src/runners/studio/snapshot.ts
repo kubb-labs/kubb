@@ -9,7 +9,7 @@ import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { type CiContext, detectCi } from './ci.ts'
-import { loadConfigs, runStudio, type SnapshotOptions } from './run.ts'
+import { loadProjectConfigs, runStudio, type SnapshotOptions } from './run.ts'
 import type { command } from '../../commands/studio/snapshot.ts'
 import type { CommandRunner } from 'gunshi'
 
@@ -154,7 +154,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
       `${styleText('yellow', 'Warning:')} --token is deprecated: it shows the CI API key in the process list and the shell history. Set KUBB_TOKEN instead.`,
     )
   }
-  const { configs } = await loadConfigs(options)
+  const { configs } = await loadProjectConfigs(options)
   const ci = resolveCiIdentity(options)
   // package.json is read only for whichever of name/version --name and --package-version did not supply.
   const { name, version: packageVersion } =

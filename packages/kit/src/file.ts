@@ -101,7 +101,7 @@ function operationFile(
 
   const { output, group } = location
   // Keyed by the resolver itself: a provided resolver shares its plugin name with the plugin's own, but can name files differently.
-  const byResolver = ctx.memo(`file:schemaPaths:${extname}`, () => new WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>())
+  const byResolver = ctx.memo(slot.schemaPaths(extname), () => new WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>())
   let byOutput = byResolver.get(resolver)
   if (!byOutput) {
     byOutput = new WeakMap()

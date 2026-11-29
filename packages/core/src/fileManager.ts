@@ -1,6 +1,5 @@
 import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, toError } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
 import type { RendererFactory } from './createRenderer.ts'
@@ -10,6 +9,12 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
 import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
+import { getOutputDir, getSharedDir } from './outputPaths.ts'
+
+function outputRoots(config: Config): Array<string> {
+  const sharedDir = getSharedDir(config)
+  return sharedDir ? [getOutputDir(config), sharedDir] : [getOutputDir(config)]
+}
 
 /** Files kept in flight at once, writing the output and reading it back for the lockfile. */
 export const FILE_CONCURRENCY = 50
@@ -350,7 +355,7 @@ export class FileManager {
     // Shared files this build generates differently from the config that wrote them first.
     const mismatched: Array<string> = []
     const progress = hooks && config ? createProgress(files, config, hooks) : undefined
-    const roots = config ? [resolve(config.root, config.output.path), ...(config.shared ? [resolve(config.root, config.shared.path)] : [])] : []
+    const roots = config ? outputRoots(config) : []
     const outside: Array<string> = []
 
     await inParallel({

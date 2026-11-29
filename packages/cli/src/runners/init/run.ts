@@ -3,13 +3,11 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
-import { defineWithTypes } from 'gunshi'
 import { resolveCommand } from 'package-manager-detector'
 import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME } from '@internals/shared'
 import { exists, formatMs, getElapsedMs, write } from '@internals/utils'
 import { createKubb, Diagnostics, type RegistryEntry } from '@kubb/core'
-import { dryRunId, type DryRunExtensions } from '../../commands/shared.ts'
-import { getConfigs } from '../../config.ts'
+import { loadConfigs } from '../../config.ts'
 import { isHttpUrl, pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
@@ -91,7 +89,7 @@ function buildConfig({ inputPath, outputPath, plugins }: Choices): string {
 
 /** Generates from the config at `configPath` without reporters, and returns how many files it wrote. */
 async function firstRun(configPath: string): Promise<number> {
-  const { configs } = await getConfigs({ configPath })
+  const { configs } = await loadConfigs({ configPath })
   let files = 0
   for (const config of configs) {
     const result = await createKubb(config).generate()
@@ -291,22 +289,20 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const packagesToInstall = [`${KUBB_PACKAGE_NAME}@${version}`, ...choices.plugins.map((entry) => installSpec(entry.artifact))]
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
     const dry = { message: `install ${packagesToInstall.length} packages with ${packageManager.name}` }
-    if (yes) {
-      await withSpinner({
-        message: '',
-        promise: dryRun.run(() => installPackages(packagesToInstall, packageManager, cwd), dry),
-        done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
-        plain: true,
-      })
-    } else {
-      await installWithSpinner({
-        packages: packagesToInstall,
-        names: `${packagesToInstall.length} packages`,
-        packageManager,
-        cwd,
-        install: async (packages, packageManager, cwd, onLine) => void (await dryRun.run(() => installPackages(packages, packageManager, cwd, onLine), dry)),
-      })
-    }
+    await (yes
+      ? withSpinner({
+          message: '',
+          promise: dryRun.run(() => installPackages(packagesToInstall, packageManager, cwd), dry),
+          done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
+          plain: true,
+        })
+      : installWithSpinner({
+          packages: packagesToInstall,
+          names: `${packagesToInstall.length} packages`,
+          packageManager,
+          cwd,
+          install: async (packages, packageManager, cwd, onLine) => void (await dryRun.run(() => installPackages(packages, packageManager, cwd, onLine), dry)),
+        }))
 
     await withSpinner({
       message: `Writing ${KUBB_CONFIG_FILENAME}`,
@@ -359,44 +355,3 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     process.exitCode = 1
   }
 }
-
-export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
-  name: 'init',
-  description: 'Set up a config, install plugins, and run the first generation.',
-  examples: [
-    'kubb init',
-    'kubb init --yes',
-    'kubb init --input ./openapi.yaml --output ./src/gen --plugins plugin-ts,plugin-zod',
-    'kubb init --yes --input ./openapi.yaml --plugins ts,zod --output src/api',
-    'kubb init --plugins plugin-ts,plugin-axios,plugin-react-query',
-    'kubb init --yes --dry-run',
-  ].join('\n'),
-  toKebab: true,
-  args: {
-    yes: {
-      type: 'boolean',
-      description: 'Skip prompts and use the detected spec, the default plugin, and the default output folder',
-      short: 'y',
-      default: false,
-    },
-    input: {
-      type: 'string',
-      description: 'Path to the OpenAPI specification',
-      short: 'i',
-      metavar: 'path',
-    },
-    output: {
-      type: 'string',
-      description: 'Output directory for generated files',
-      short: 'o',
-      metavar: 'path',
-    },
-    plugins: {
-      type: 'string',
-      description:
-        'Comma-separated Kubb registry ids of the plugins to add, the same ids `kubb add` takes (plugin-ts, plugin-zod, acme/plugin-x), or short names (ts, zod)',
-      metavar: 'plugin-ts,plugin-zod,...',
-    },
-  },
-  run: ({ values, extensions }) => run({ yes: values.yes, input: values.input, output: values.output, plugins: values.plugins, dryRun: extensions[dryRunId] }),
-})

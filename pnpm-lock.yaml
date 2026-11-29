@@ -253,9 +253,21 @@ importers:
       '@internals/utils':
         specifier: workspace:*
         version: link:../utils
+      '@kubb/adapter-oas':
+        specifier: workspace:*
+        version: link:../../packages/adapter-oas
       '@kubb/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@kubb/parser-md':
+        specifier: workspace:*
+        version: link:../../packages/parser-md
+      '@kubb/parser-ts':
+        specifier: workspace:*
+        version: link:../../packages/parser-ts
+      '@kubb/plugin-barrel':
+        specifier: workspace:*
+        version: link:../../packages/plugin-barrel
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5
@@ -453,6 +465,9 @@ importers:
       '@farmfe/core':
         specifier: ^2.0.1
         version: 2.0.1(@types/node@22.20.5)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.2)
+      '@internals/shared':
+        specifier: workspace:*
+        version: link:../../internals/shared
       '@internals/utils':
         specifier: workspace:*
         version: link:../../internals/utils
@@ -521,6 +536,9 @@ importers:
         specifier: 'catalog:'
         version: 2.9.1
     devDependencies:
+      '@internals/utils':
+        specifier: workspace:*
+        version: link:../../internals/utils
       '@kubb/ast':
         specifier: workspace:*
         version: link:../ast

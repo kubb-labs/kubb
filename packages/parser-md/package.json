@@ -73,6 +73,7 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@internals/utils": "workspace:*",
     "@kubb/ast": "workspace:*",
     "@kubb/core": "workspace:*"
   },

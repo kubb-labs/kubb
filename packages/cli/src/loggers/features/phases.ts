@@ -15,7 +15,7 @@ export type Phase = StartPhaseOptions & {
   hrStart: [number, number]
   lines: Array<string>
   /**
-   * Raw lines a hook printed, drawn outside the group.
+   * Raw lines a command printed, drawn outside the group.
    */
   output: Array<string>
 }
@@ -28,10 +28,10 @@ export type StartPhaseOptions = {
   success: string
   failure: string
   /**
-   * Whether each hook's own result is worth a line. Format and lint run one command, so the phase
+   * Whether each command's own result is worth a line. Format and lint run one command, so the phase
    * result already says everything; the post-generate phase runs several.
    */
-  showHookResults?: boolean
+  showCommandResults?: boolean
 }
 
 /**
@@ -40,16 +40,18 @@ export type StartPhaseOptions = {
 const PHASES = {
   format: { running: 'Formatting', success: 'Formatted', failure: 'Formatting failed' },
   lint: { running: 'Linting', success: 'Linted', failure: 'Linting failed' },
-  hooks: {
+  commands: {
     running: 'Running post-generate hooks',
     success: 'Post-generate hooks completed',
     failure: 'Post-generate hooks failed',
-    showHookResults: true,
+    showCommandResults: true,
   },
 } as const satisfies Record<string, StartPhaseOptions>
 
-/** A hook's display name: its `name`, or the command line it runs. */
-function formatHookLabel({ command, name, args }: { command: string; name?: string; args?: ReadonlyArray<string> }): string {
+/**
+ * A command's display name: its `name`, or the command line it runs.
+ */
+function formatCommandLabel({ command, name, args }: { command: string; name?: string; args?: ReadonlyArray<string> }): string {
   return name ?? (args?.length ? `${command} ${args.join(' ')}` : command)
 }
 
@@ -66,8 +68,8 @@ function trimBlankEdges(lines: ReadonlyArray<string>): Array<string> {
   return lines.slice(start, lines.findLastIndex((line) => line.trim()) + 1)
 }
 
-// Even when silent, surface a failed hook's captured output. `stdout` and `stderr` only exist on a failed result.
-function printFailedOutput(result: KubbHooks['kubb:hook:end'][0]): void {
+// Even when silent, surface a failed command's captured output. `stdout` and `stderr` only exist on a failed result.
+function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
   if (result.success) {
     return
   }
@@ -77,12 +79,14 @@ function printFailedOutput(result: KubbHooks['kubb:hook:end'][0]): void {
 
 export type PhasesOptions = { ctx: LoggerContext; spinner: Spinner }
 
-/** The format, lint and post-generate phases, and the hooks and messages they buffer while their step owns the line. */
+/**
+ * The format, lint and post-generate phases, and the commands and messages they buffer while their step owns the line.
+ */
 export class Phases {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   #phase: Phase | null = null
-  #hooks = new Map<string, { hrStart: [number, number]; lines: Array<string> }>()
+  #commands = new Map<string, { hrStart: [number, number]; lines: Array<string> }>()
 
   constructor({ ctx, spinner }: PhasesOptions) {
     this.#ctx = ctx
@@ -93,12 +97,12 @@ export class Phases {
     onRun('kubb:format:end', () => this.#endPhase())
     onRun('kubb:lint:start', () => this.#startPhase(PHASES.lint))
     onRun('kubb:lint:end', () => this.#endPhase())
-    onRun('kubb:hooks:start', () => this.#startPhase(PHASES.hooks))
-    onRun('kubb:hooks:end', () => this.#endPhase())
+    onRun('kubb:commands:start', () => this.#startPhase(PHASES.commands))
+    onRun('kubb:commands:end', () => this.#endPhase())
 
-    onRun('kubb:hook:end', (result) => this.#endHook(result))
+    onRun('kubb:command:end', (result) => this.#endCommand(result))
 
-    // Not registered at silent: the missing `kubb:hook:line` listener is also what tells the runner not to stream.
+    // Not registered at silent: the missing `kubb:command:line` listener is also what tells the runner not to stream.
     if (silent) {
       return
     }
@@ -127,26 +131,26 @@ export class Phases {
       writer.success(formatted)
     })
 
-    onRun('kubb:hook:start', ({ id, command, name, args }) => {
+    onRun('kubb:command:start', ({ id, command, name, args }) => {
       if (!id) {
         return
       }
-      this.#hooks.set(id, { hrStart: process.hrtime(), lines: [] })
-      spinner.message(text(`Running ${styleText('dim', formatHookLabel({ command, name, args }))}`))
+      this.#commands.set(id, { hrStart: process.hrtime(), lines: [] })
+      spinner.message(text(`Running ${styleText('dim', formatCommandLabel({ command, name, args }))}`))
     })
 
-    onRun('kubb:hook:line', ({ id, line: hookLine }) => {
-      const active = this.#hooks.get(id)
+    onRun('kubb:command:line', ({ id, line: commandLine }) => {
+      const active = this.#commands.get(id)
       if (!active) {
         return
       }
 
       // A phase step redraws its own line, so its output waits until the phase ends.
       if (this.#phase) {
-        active.lines.push(hookLine)
+        active.lines.push(commandLine)
         return
       }
-      writer.raw([hookLine])
+      writer.raw([commandLine])
     })
   }
 
@@ -185,7 +189,7 @@ export class Phases {
     }
   }
 
-  #endHook(result: KubbHooks['kubb:hook:end'][0]): void {
+  #endCommand(result: KubbHooks['kubb:command:end'][0]): void {
     const { id, command, name, args, success, error } = result
     if (!id) {
       return
@@ -200,24 +204,24 @@ export class Phases {
       return
     }
 
-    const active = this.#hooks.get(id)
+    const active = this.#commands.get(id)
     if (!active) {
       return
     }
-    this.#hooks.delete(id)
+    this.#commands.delete(id)
 
-    const label = styleText('dim', formatHookLabel({ command, name, args }))
+    const label = styleText('dim', formatCommandLabel({ command, name, args }))
     const outcome = success
       ? `${styleText('green', '✓')} ${label} in ${formatMsWithColor(getElapsedMs(active.hrStart))}`
       : `${styleText('red', '✗')} ${label} failed${error?.message ? ` (${error.message})` : ''}`
 
-    this.#reportHook({ outcome, success, lines: active.lines })
+    this.#reportCommand({ outcome, success, lines: active.lines })
   }
 
-  #reportHook({ outcome, success, lines }: { outcome: string; success: boolean; lines: Array<string> }): void {
+  #reportCommand({ outcome, success, lines }: { outcome: string; success: boolean; lines: Array<string> }): void {
     const phase = this.#phase
     if (phase) {
-      if (phase.showHookResults || !success) {
+      if (phase.showCommandResults || !success) {
         phase.lines.push(outcome)
       }
       phase.output.push(...lines)
@@ -231,7 +235,7 @@ export class Phases {
 
   reset(): void {
     this.#phase = null
-    this.#hooks = new Map()
+    this.#commands = new Map()
   }
 }
 

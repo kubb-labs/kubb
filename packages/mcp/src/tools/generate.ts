@@ -57,7 +57,7 @@ async function checkPaths({
   return input ? checkInputPath({ input, root, base }) : undefined
 }
 
-async function findConfig({ configPath, base }: { configPath?: string; base: string }): Promise<{ file: string } | { error: string }> {
+async function resolveConfigFile({ configPath, base }: { configPath?: string; base: string }): Promise<{ file: string } | { error: string }> {
   if (configPath) return checkConfigPath(configPath)
   const file = findConfigFile(base)
   if (file) return { file }
@@ -115,7 +115,7 @@ export const generateTool = defineTool(
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
 
       const base = path.resolve(process.cwd())
-      const found = await findConfig({ configPath, base })
+      const found = await resolveConfigFile({ configPath, base })
       if ('error' in found) return tool.error(found.error)
       const { file } = found
 

@@ -29,7 +29,7 @@ import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
 import { logBanner } from '../../ui/mascot.ts'
 import { createSpinner } from '../../ui/spinner.ts'
-import { getConfigs } from '../../config.ts'
+import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import { createOutputCheck, type OutputCheck } from './outputCheck.ts'
@@ -351,7 +351,7 @@ async function generateOrSkip({
  * Loads the configs while the banner plays. A failure has no reporter installed yet, so it is reported
  * through the default `cli` reporter, and the result is `undefined`.
  */
-async function loadConfigs({
+async function loadConfigsWithBanner({
   configPath,
   input,
   watchMode,
@@ -375,7 +375,7 @@ async function loadConfigs({
   // Once the config settles the banner jumps to its last frame, so no frame lands between log lines.
   const bannerCut = new AbortController()
   const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
-  const loading = getConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'], reporters: cliReporters })
+  const loading = loadConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'], reporters: cliReporters })
   // Handles a rejection here too, so it does not count as unhandled while the banner plays.
   void loading.then(
     () => bannerCut.abort(),
@@ -444,7 +444,7 @@ export async function run({
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
   if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
 
-  const configs = await loadConfigs({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
+  const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
   if (!configs) {
     updateCheck.abort()
     process.exitCode = failureExitCode

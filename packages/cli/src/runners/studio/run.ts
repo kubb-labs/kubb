@@ -24,7 +24,7 @@ import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
 import { canUseTTY, isRichOutput } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
-import { getConfigs } from '../../config.ts'
+import { loadConfigs } from '../../config.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
 import { startTokenRefresher, type TokenRefresher } from './tokenRefresher.ts'
@@ -267,8 +267,8 @@ function formatCountdown(ms: number): string {
 /**
  * Loads the project's Kubb config the same way `kubb generate` does, one entry per `defineConfig(...)` entry.
  */
-export async function loadConfigs(options: Pick<StudioOptions, 'configPath' | 'logLevel'>): Promise<{ configPath: string; configs: Array<Config> }> {
-  const { configPath, configs } = await getConfigs({ configPath: options.configPath, logLevel: options.logLevel })
+export async function loadProjectConfigs(options: Pick<StudioOptions, 'configPath' | 'logLevel'>): Promise<{ configPath: string; configs: Array<Config> }> {
+  const { configPath, configs } = await loadConfigs({ configPath: options.configPath, logLevel: options.logLevel })
 
   if (!configs.length) {
     throw new Diagnostics.Error({
@@ -278,7 +278,7 @@ export async function loadConfigs(options: Pick<StudioOptions, 'configPath' | 'l
     })
   }
 
-  // `getConfigs` resolves this to an absolute path. Relativized here, once, so the permission
+  // `loadConfigs` resolves this to an absolute path. Relativized here, once, so the permission
   // prompt and the path Studio receives over the wire both show the project-relative form instead
   // of leaking the local filesystem layout.
   return { configPath: path.relative(process.cwd(), configPath) || configPath, configs }
@@ -292,7 +292,7 @@ export type PreparedConnection = {
 
 /** Validates the project and resolves pairing and permissions before starting its worker. */
 export async function prepareConnection(options: StudioOptions, signal?: AbortSignal): Promise<PreparedConnection> {
-  const { configPath } = await loadConfigs(options)
+  const { configPath } = await loadProjectConfigs(options)
   const pairingCode = takePairingCode()
   const stored = pairingCode ? null : await readCredentials()
   const credentials = await (async () => {
@@ -407,7 +407,7 @@ export async function connect(
           agentType: 'local',
           permissions,
           debug: options.logLevel === 'verbose',
-          loadConfigs: async () => (await loadConfigs(options)).configs,
+          loadConfigs: async () => (await loadProjectConfigs(options)).configs,
           hooks,
           signal,
         })
