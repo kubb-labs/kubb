@@ -68,8 +68,17 @@ const installState = [
 type InstalledVersions = { versions: Array<string>; manifests: Array<string>; manifestState: string }
 
 // The text of each installed `package.json`, so a linked workspace package that changes its version ends the entry.
-async function readManifestState(manifests: Array<string>): Promise<string> {
-  return JSON.stringify(await Promise.all(manifests.map((file) => readFile(file, 'utf8').catch(() => null))))
+async function readManifestTexts(manifests: Array<string>): Promise<Array<string | null>> {
+  return Promise.all(manifests.map((file) => readFile(file, 'utf8').catch(() => null)))
+}
+
+function versionIn(text: string | null | undefined): string | undefined {
+  try {
+    const { version } = JSON.parse(text ?? '') as { version?: unknown }
+    return typeof version === 'string' ? version : undefined
+  } catch {
+    return undefined
+  }
 }
 
 // The installed versions per walk for the life of the process, keyed by the directories it found, with the state they
@@ -81,7 +90,7 @@ class VersionCache {
     const cached = this.#entries.get(key)
     if (cached?.state === state) {
       const installed = await cached.installed
-      if ((await readManifestState(installed.manifests)) === installed.manifestState) return installed.versions
+      if (JSON.stringify(await readManifestTexts(installed.manifests)) === installed.manifestState) return installed.versions
     }
 
     const entry = { state, installed: read() }
@@ -158,8 +167,13 @@ async function readPackageVersions(root: string): Promise<Array<string> | null> 
     read: async () => {
       const installed = (await Promise.all(roots.map(({ dir }) => readInstalledPackageDirs({ root: dir })))).flat()
       const manifests = [...new Set(installed.flatMap(({ dir }) => (dir ? [join(dir, 'package.json')] : [])))].sort()
-      const versions = [...new Set(installed.map(({ package: name, version }) => `${name}@${version}`))].sort()
-      return { versions, manifests, manifestState: await readManifestState(manifests) }
+      const texts = await readManifestTexts(manifests)
+      // Versions come from the same read as the cached state, so a manifest edited in between cannot pin an old version.
+      const textOf = new Map(manifests.map((file, index) => [file, texts[index]]))
+      const versions = [
+        ...new Set(installed.map(({ package: name, dir }) => `${name}@${dir ? versionIn(textOf.get(join(dir, 'package.json'))) : undefined}`)),
+      ].sort()
+      return { versions, manifests, manifestState: JSON.stringify(texts) }
     },
   })
 }
