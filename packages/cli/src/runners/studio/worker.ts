@@ -1,12 +1,11 @@
 import { appendFileSync, statSync, writeFileSync } from 'node:fs'
 import { format } from 'node:util'
 import { getWorkerLogPath, startWorkerServer, type WorkerLaunch } from './background.ts'
-import { type Credentials, migrateLegacyProjectHome, redactSecrets } from './credentials.ts'
+import { type Credentials, redactSecrets } from './credentials.ts'
 import { connect } from './run.ts'
 
 process.title = 'Kubb'
 
-await migrateLegacyProjectHome()
 const logPath = getWorkerLogPath()
 let credentials: Partial<Credentials> = {}
 function log(...args: Array<unknown>) {
