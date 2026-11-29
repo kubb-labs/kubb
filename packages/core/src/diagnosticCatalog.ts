@@ -74,7 +74,7 @@ const diagnosticCatalog = {
     code: 'KUBB_ACCESS_REFUSED',
     title: 'Access refused',
     cause:
-      'The `security` rules of this run do not allow a local file or a host, most often one that a `$ref` points at. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless the rules for this kind of run allow it.',
+      'The `security` rules of this run do not allow a local file or a host, most often one that a `$ref` points at. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless `security` allows it.',
     fix: 'Inline the schema, or move it to a file inside the project that is not a secret file. When the message says a folder or host is not allowed, add it to `read.allow` or `net.allow`. A deny rule cannot be lifted this way.',
   },
   invalidServerVariable: {

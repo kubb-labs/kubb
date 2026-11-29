@@ -373,10 +373,10 @@ export default defineConfig({
 
 ### `security`
 
-:::field{type="{ default?: SecuritySet; cli?: SecuritySet; ci?: SecuritySet; mcp?: SecuritySet; agent?: SecuritySet; sandbox?: SecuritySet; managed?: SecuritySet }"}
+:::field{type="{ read?: boolean | { allow?: string[]; deny?: string[] }; net?: boolean | { allow?: string[]; deny?: string[] } }"}
 Limits which local files and hosts Kubb reads when your spec points at them with a `$ref`. Without it, `kubb generate` reads every file and host.
 
-Each key is a set of rules for one place Kubb runs, such as `ci` for a CI runner. `default` applies everywhere. A set has two parts:
+It has two parts:
 
 - `read`: the folders a `$ref` file may be in.
 - `net`: the hosts a `$ref` URL may be on.
@@ -386,21 +386,18 @@ import { defineConfig } from 'kubb/config'
 
 export default defineConfig({
   security: {
-    // Everywhere: also read ../shared-schemas, and reach this internal host.
-    default: {
-      read: ['../shared-schemas'],
-      net: { allow: ['specs.corp.internal'] },
-    },
-    // On a CI runner: no network at all.
-    ci: { net: false },
+    // Also read ../shared-schemas, next to the project folder.
+    read: { allow: ['../shared-schemas'] },
+    // Also reach this internal host, next to public hosts.
+    net: { allow: ['specs.corp.internal'] },
   },
 })
 ```
 
-A file or host the rules refuse fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). Secret files such as `.env` and keys are always refused.
+Once `security` is set, a `$ref` reads files inside your project and public hosts, plus what you allow. A file or host the rules refuse fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). Secret files such as `.env` and keys are always refused.
 
 - [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
-- [Security](/docs/5.x/reference/security) lists every set and value.
+- [Security](/docs/5.x/reference/security) lists every setting.
 :::
 
 ::
@@ -493,7 +490,7 @@ To fix a refused `$ref`:
 
 ### Security rules {#security-rules}
 
-[Security](/docs/5.x/reference/security) lists the sets, the values, and what is always refused.
+[Security](/docs/5.x/reference/security) lists the settings and what is always refused.
 
 ### Git input {#git-input}
 

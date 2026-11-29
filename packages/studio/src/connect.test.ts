@@ -686,7 +686,7 @@ it('ignores a security option Studio sends with a generation', async () => {
   })
   const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
   const { agent } = await connectStudio({ loadConfigs })
-  const config = { security: { agent: { read: true, net: true } } }
+  const config = { security: { read: true, net: true } }
 
   await agent.startGeneration({ jobId: 'job-1', config: config as never }).result()
 

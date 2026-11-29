@@ -255,14 +255,14 @@ export type Config<TInput = Input> = {
    */
   reporters: Array<Reporter>
   /**
-   * Which local files and hosts the spec may make Kubb read, with one set per kind of run. A `$ref` to a
-   * target the rules refuse fails with `KUBB_ACCESS_REFUSED`. Unset, `kubb generate` reads every file and host.
+   * Which local files and hosts the spec may make Kubb read. A `$ref` to a target the rules refuse
+   * fails with `KUBB_ACCESS_REFUSED`. Unset, `kubb generate` reads every file and host.
    *
    * @example
    * ```ts
    * security: {
-   *   default: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } },
-   *   ci: { net: { proxy: true } },
+   *   read: { allow: ['../shared-schemas'] },
+   *   net: { allow: ['specs.corp.internal'] },
    * }
    * ```
    */

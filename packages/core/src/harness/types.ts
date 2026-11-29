@@ -14,31 +14,28 @@ export type Transport = {
 }
 
 /**
- * Which local files a `$ref` may read: none for `false`, any folder for `true`, and a list is short for `allow`.
+ * Which local files a `$ref` may read: none for `false`, any folder for `true`.
  * `extensions` are the endings a file must have.
  */
 export type SecurityRead =
   | boolean
-  | Array<string>
   | {
       /**
-       * Folders or globs a file must be inside, relative to the config `root`. Added to the default.
+       * Folders or globs a file must be inside, relative to the config `root`. Added to the project folder.
        */
       allow?: Array<string>
       /**
-       * Globs that are refused inside `allow` too. Added to the default list of secret files.
+       * Globs that are refused inside `allow` too. Added to the built-in list of secret files.
        */
       deny?: Array<string>
       extensions?: Array<string>
     }
 
 /**
- * Which hosts Kubb may request. `false` reaches none and `true` reaches any host. A list turns `public` off,
- * so only listed hosts are reached, those an earlier set listed included.
+ * Which hosts Kubb may request: none for `false`, any host for `true`.
  */
 export type SecurityNet =
   | boolean
-  | Array<string>
   | {
       /**
        * Allows every host whose addresses are all public. On unless set to `false`.
@@ -62,19 +59,10 @@ export type SecurityNet =
       transport?: Transport
     }
 
-export type SecuritySet = {
+/**
+ * What a spec may make Kubb read. The same rules apply wherever Kubb runs.
+ */
+export type Security = {
   read?: SecurityRead
   net?: SecurityNet
 }
-
-/**
- * Where Kubb runs. `cli` is a developer machine, `agent` a Studio agent you host, `sandbox` a shared
- * Studio agent, and `managed` a hosted Studio agent that fetches the spec itself.
- */
-export type SecurityKind = 'cli' | 'ci' | 'mcp' | 'agent' | 'sandbox' | 'managed'
-
-/**
- * One set per kind of run. `default` applies to every kind before that kind's own set. `sandbox` and
- * `managed` take only what closes a run from it.
- */
-export type Security = { default?: SecuritySet } & Partial<Record<SecurityKind, SecuritySet>>

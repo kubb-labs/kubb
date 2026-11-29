@@ -104,7 +104,7 @@ describe('runValidate', () => {
       import { writeFileSync } from 'node:fs'
       export default {
         root: ${JSON.stringify(cwd)},
-        security: { default: { net: { deny: ['example.com'] } } },
+        security: { net: { deny: ['example.com'] } },
         adapter: {
           name: 'graphql', document: null, options: {},
           async validate(input, options) {

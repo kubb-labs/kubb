@@ -218,7 +218,7 @@ describe('Driver harness', () => {
   }
 
   it('lets the harness of a host read the git checkout folder', async () => {
-    const harness = await parseWith(createHarness({ root: '/project' }, { kind: 'sandbox' }))
+    const harness = await parseWith(createHarness({ root: '/project' }, { files: false, restricted: true }))
 
     // A refusal is a diagnostic; an allowed file that does not exist fails as a missing file.
     await expect(harness?.read('/checkout/specs/pet.yaml')).rejects.not.toBeInstanceOf(Diagnostics.Error)

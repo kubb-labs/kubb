@@ -761,7 +761,7 @@ describe('Kubb.generate', () => {
 
   it('hands the adapter a harness built from the config when it sets security', async () => {
     const parse = vi.fn(async () => ast.factory.createInput())
-    const security = { default: { net: { deny: ['example.com'] } } }
+    const security = { net: { deny: ['example.com'] } }
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security })]))
 
@@ -780,9 +780,9 @@ describe('Kubb.generate', () => {
 
   it('prefers the harness of the host over the security of the config', async () => {
     const parse = vi.fn(async () => ast.factory.createInput())
-    const harness = createHarness({ root: process.cwd() }, { kind: 'sandbox' })
+    const harness = createHarness({ root: process.cwd() }, { files: false, restricted: true })
 
-    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { default: { net: true } } })], { harness }))
+    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { net: true } })], { harness }))
 
     expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })

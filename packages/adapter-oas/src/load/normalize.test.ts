@@ -716,8 +716,8 @@ describe('bundleDocument through a harness', () => {
   }
   const documentWith = (ref: string) =>
     ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } } }) as unknown as Document
-  const bundle = ({ dir, ref, kind = 'ci' }: { dir: string; ref: string; kind?: 'ci' | 'cli' | 'sandbox' }) =>
-    bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith(ref), harness: createHarness({ root: path.join(dir, 'spec') }, { kind }) })
+  const bundle = ({ dir, ref, files = true }: { dir: string; ref: string; files?: boolean }) =>
+    bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith(ref), harness: createHarness({ root: path.join(dir, 'spec') }, { files }) })
   const codeOf = (promise: Promise<unknown>) =>
     promise.then(
       () => undefined,
@@ -747,9 +747,9 @@ describe('bundleDocument through a harness', () => {
     })
   })
 
-  it('refuses every local ref on a sandbox', async () => {
+  it('refuses every local ref on a run that reads no file', async () => {
     await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: './pet.yaml', kind: 'sandbox' }))).resolves.toBe('KUBB_ACCESS_REFUSED')
+      await expect(codeOf(bundle({ dir, ref: './pet.yaml', files: false }))).resolves.toBe('KUBB_ACCESS_REFUSED')
     })
   })
 
@@ -766,14 +766,14 @@ describe('bundleDocument through a harness', () => {
   })
 
   it('refuses a URL input on a private address', async () => {
-    const harness = createHarness({ root: tmpdir() }, { kind: 'ci' })
+    const harness = createHarness({ root: tmpdir() })
 
     await expect(codeOf(bundleDocument('http://127.0.0.1:1/openapi.yaml', { harness }))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })
 
   it('refuses a local ref from a URL input, even behind a file $self', async () => {
     await withSpecs(async (dir) => {
-      const harness = createHarness({ root: path.join(dir, 'spec') }, { kind: 'cli' })
+      const harness = createHarness({ root: path.join(dir, 'spec') })
       const document = { ...documentWith('./pet.yaml'), $self: pathToFileURL(path.join(dir, 'spec/openapi.yaml')).href } as unknown as Document
 
       await expect(bundleDocument('https://example.com/openapi.yaml', { document, harness })).rejects.toThrow(/Refused an external/)
@@ -792,7 +792,7 @@ describe('remote refs through a harness', () => {
         ? new Response(JSON.stringify(documentWith('https://specs.example.com/x.json')))
         : new Response('{"type":"object"}'),
     )
-    const harness = createHarness({ root: tmpdir(), security: { default: { net: { transport: { guarded: true, fetch } } } } }, { kind: 'ci' })
+    const harness = createHarness({ root: tmpdir(), security: { net: { transport: { guarded: true, fetch } } } })
 
     await bundleDocument('https://specs.example.com/openapi.json', { harness })
 

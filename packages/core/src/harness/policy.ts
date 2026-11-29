@@ -1,7 +1,5 @@
 import { defaultSecurity } from './defaults.ts'
-import type { Security, SecurityKind, SecurityNet, SecurityRead, SecuritySet, Transport } from './types.ts'
-
-const SHARED_KINDS = new Set<SecurityKind>(['sandbox', 'managed'])
+import type { Security, SecurityNet, SecurityRead, Transport } from './types.ts'
 
 export type Mode = 'none' | 'list' | 'all'
 
@@ -25,12 +23,11 @@ export function foldRead({ policy, value }: { policy: ReadPolicy; value: Securit
   if (value === undefined) return policy
   if (value === false) return { ...policy, mode: 'none', allow: [] }
   if (value === true) return { ...policy, mode: 'all' }
-  const { allow, deny = [], extensions = [] } = Array.isArray(value) ? { allow: value } : value
+  const { allow = [], deny = [], extensions = [] } = value
 
   return {
-    // An object that only adds deny rules keeps "any folder", and keeps "no file" too.
-    mode: allow?.length ? 'list' : policy.mode,
-    allow: [...policy.allow, ...(allow ?? [])],
+    mode: 'list',
+    allow: [...policy.allow, ...allow],
     deny: [...policy.deny, ...deny],
     extensions: [...policy.extensions, ...extensions.map((extension) => extension.toLowerCase())],
   }
@@ -40,22 +37,10 @@ export function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityN
   if (value === undefined) return policy
   if (value === false) return { ...policy, mode: 'none', allow: [] }
   if (value === true) return { ...policy, mode: 'all' }
-  if (Array.isArray(value)) return { ...policy, mode: 'list', public: false, allow: [...policy.allow, ...value] }
-  return mergeNet({ policy, value })
-}
-
-// A list means only those hosts and `false` means none, which a later object without `public` keeps.
-function publicOf(policy: NetPolicy): boolean {
-  return policy.mode === 'all' || (policy.mode === 'list' && policy.public)
-}
-
-function mergeNet({ policy, value }: { policy: NetPolicy; value: Exclude<SecurityNet, boolean | Array<string>> }): NetPolicy {
-  // An object that only adds deny rules, a proxy or a transport keeps "any host", and keeps "no host" too.
-  const same = !value.allow?.length && value.public === undefined
 
   return {
-    mode: same ? policy.mode : 'list',
-    public: value.public ?? publicOf(policy),
+    mode: 'list',
+    public: value.public ?? policy.public,
     allow: [...policy.allow, ...(value.allow ?? [])],
     deny: [...policy.deny, ...(value.deny ?? [])],
     proxy: value.proxy ?? policy.proxy,
@@ -64,12 +49,12 @@ function mergeNet({ policy, value }: { policy: NetPolicy; value: Exclude<Securit
 }
 
 function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
-  return typeof value === 'object' && !Array.isArray(value) ? (value.deny ?? []) : []
+  return typeof value === 'object' ? (value.deny ?? []) : []
 }
 
-// What of a set can only close a run: `false`, the deny lists, and `net.public: false`, which a `net` list implies.
-function narrowOnly({ read, net }: SecuritySet = {}): SecuritySet {
-  const closesPublic = Array.isArray(net) || (typeof net === 'object' && net.public === false)
+// What of a config can only close a run: `false`, the deny lists, and `net.public: false`.
+function narrowOnly({ read, net }: Security): Security {
+  const closesPublic = typeof net === 'object' && net.public === false
 
   return {
     read: read === false ? false : { deny: denyOf(read) },
@@ -77,11 +62,10 @@ function narrowOnly({ read, net }: SecuritySet = {}): SecuritySet {
   }
 }
 
-// A shared kind takes only the rules of the config's `default` that close it, so a wide default never opens it.
-// A restricted run takes only the closing rules of the whole config.
-export function levelsOf({ security, kind, restricted }: { security: Security; kind: SecurityKind; restricted: boolean }): Array<SecuritySet | undefined> {
-  const builtIn: Security = defaultSecurity
-  const own = restricted || SHARED_KINDS.has(kind) ? narrowOnly(security.default) : security.default
-
-  return [builtIn.default, builtIn[kind], own, restricted ? narrowOnly(security[kind]) : security[kind]]
+/**
+ * The rules to fold, in order: the built-in ones, then the config. A `restricted` run takes only what closes it
+ * from the config. Without `files`, no local file is read, whatever the config says.
+ */
+export function levelsOf({ security, restricted, files }: { security: Security; restricted: boolean; files: boolean }): Array<Security> {
+  return [defaultSecurity, restricted ? narrowOnly(security) : security, ...(files ? [] : [{ read: false }])]
 }

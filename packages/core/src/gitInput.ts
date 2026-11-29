@@ -135,7 +135,7 @@ export async function checkoutGitInput(
       code: Diagnostics.code.accessRefused,
       severity: 'error',
       message: `Refused the git repository ${redact(repo)}: the \`net\` rules of this run do not allow its host.`,
-      help: 'To allow the host, add it to `net.allow` of the `security` set for this run.',
+      help: 'To allow the host, add it to `net.allow` in `security`.',
       location: { kind: 'config' },
     })
   }

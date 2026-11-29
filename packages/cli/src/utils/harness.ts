@@ -20,5 +20,5 @@ export function cliHarness({ trusted = [] }: { trusted?: Array<string> } = {}): 
     proxy: process.env.NODE_USE_ENV_PROXY === '1',
   }
 
-  return createHarness({ root: process.cwd(), security: { default: { net } } })
+  return createHarness({ root: process.cwd(), security: { net } })
 }

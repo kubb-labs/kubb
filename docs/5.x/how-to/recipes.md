@@ -272,85 +272,70 @@ export default defineConfig({
 })
 ```
 
-Once `security` is set, a `$ref` reads files inside your project only, and never a secret file such as `.env` or a key. On a CI runner it reaches public hosts only. On your own machine it still reaches any host. The recipes open or close more.
+Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The recipes open or close more. The same rules apply on your machine, in CI, and on a Kubb Studio agent you host.
 
 ### Share schemas from a folder next to the project
 
 ```typescript
 security: {
-  default: { read: ['../shared-schemas'] },
+  read: { allow: ['../shared-schemas'] },
 }
 ```
 
-The list adds to the project folder, so files in the project stay readable.
+The folder adds to the project folder, so files in the project stay readable.
 
 ### Read from an internal host
 
 ```typescript
 security: {
-  default: { net: { allow: ['specs.corp.internal'] } },
+  net: { allow: ['specs.corp.internal'] },
 }
 ```
 
-Kubb reaches the host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`.
+Kubb reaches the host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`. For a spec on your own machine, allow `localhost:3000`.
 
 ### Reach only the hosts you list
 
 ```typescript
 security: {
-  default: { net: ['specs.corp.internal', 'raw.githubusercontent.com'] },
+  net: { public: false, allow: ['specs.corp.internal', 'raw.githubusercontent.com'] },
 }
 ```
 
-A list for `net` turns every other host off, on your own machine too.
+`public: false` turns every other host off.
 
 ### Run CI without a network
 
 ```typescript
 security: {
-  ci: { net: false },
+  net: process.env.CI ? false : {},
 }
 ```
 
-The `ci` set applies on a CI runner only. Your own machine keeps its network.
+The config is TypeScript, so it can read the environment. On a CI runner no host is reached. Elsewhere the built-in rules apply.
 
 ### Refuse a folder or a host
 
 ```typescript
 security: {
-  default: {
-    read: { deny: ['fixtures/private/**'] },
-    net: { deny: ['*.example.org'] },
-  },
+  read: { deny: ['fixtures/private/**'] },
+  net: { deny: ['*.example.org'] },
 }
 ```
 
 A deny wins over every allow.
 
-### Use the company proxy in CI
+### Use the company proxy
 
 ```typescript
 security: {
-  ci: { net: { proxy: true } },
+  net: { proxy: true },
 }
 ```
 
 Requests go through `HTTP_PROXY` or `HTTPS_PROXY`. A host on `NO_PROXY` connects directly.
 
-### Open more for a Kubb Studio agent
-
-```typescript
-security: {
-  agent: {
-    read: ['../contracts'],
-    net: { allow: ['localhost:3000'] },
-  },
-}
-```
-
-The `agent` set applies to a [Kubb Studio](/docs/5.x/integrations/studio) agent you host. Studio cannot change it.
-
-When a run fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused), the message names the file or host and the rule that refused it. [Security](/docs/5.x/reference/security) lists every set and value.
+When a run fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused), the message names the file or host and the rule that refused it. [Security](/docs/5.x/reference/security) lists every setting.
 
 ## Watch mode, several specifications, and scripts
 

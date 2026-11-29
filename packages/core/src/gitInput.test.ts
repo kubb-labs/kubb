@@ -91,7 +91,7 @@ describe('checkoutGitInput', () => {
   })
 
   it('refuses a repository on a host the harness denies before it fetches', async () => {
-    const harness = createHarness({ root: tmpdir(), security: { ci: { net: { deny: ['git.example.com'] } } } }, { kind: 'ci' })
+    const harness = createHarness({ root: tmpdir(), security: { net: { deny: ['git.example.com'] } } })
 
     const checkout = checkoutGitInput('git+https://git.example.com/api.git#main:openapi.yaml', undefined, { harness })
 

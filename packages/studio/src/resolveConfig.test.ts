@@ -323,7 +323,7 @@ describe('toJSONOptions', () => {
 describe('agentHarness', () => {
   const project = { agentType: 'user', root: '/project' } as const
   const privateUrl = 'http://10.0.0.5/pet.yaml'
-  const hostAllowed: Security = { agent: { net: { allow: ['10.0.0.5'] } } }
+  const hostAllowed: Security = { net: { allow: ['10.0.0.5'] } }
   // A refusal has the code; an allowed path that does not exist fails as a missing file.
   const reads = (harness: ReturnType<typeof agentHarness>, file: string) =>
     harness.read(file).then(
@@ -336,14 +336,10 @@ describe('agentHarness', () => {
     ['a project agent to the folder of its own file input too', { ...project, input: '../specs/openapi.yaml' }, { '/specs/pet.yaml': true }],
     [
       'a project agent whose config reads any folder to every file but a secret one',
-      { ...project, security: { agent: { read: true } } },
+      { ...project, security: { read: true } },
       { '/specs/pet.yaml': true, '/specs/.env': false },
     ],
-    [
-      'a sandbox agent to no file, whatever the config allows',
-      { ...project, agentType: 'sandbox', security: { default: { read: true } } },
-      { '/project/pet.yaml': false },
-    ],
+    ['a sandbox agent to no file, whatever the config allows', { ...project, agentType: 'sandbox', security: { read: true } }, { '/project/pet.yaml': false }],
     ['a global agent to no file', { ...project, agentType: 'global', checkoutDir: '/checkout' }, { '/checkout/pet.yaml': false }],
     [
       'a managed agent to its checkout alone',
@@ -361,7 +357,7 @@ describe('agentHarness', () => {
   it.each([
     ['a project agent', project, false],
     ['a project agent whose config allows the host', { ...project, security: hostAllowed }, true],
-    ['a sandbox agent, whatever the config allows', { ...project, agentType: 'sandbox', security: { default: { net: true } } }, false],
+    ['a sandbox agent, whatever the config allows', { ...project, agentType: 'sandbox', security: { net: true } }, false],
     ['a managed agent', { ...project, agentType: 'managed' }, false],
   ] as const)('reaches a private host on %s: %s', (_label, options, expected) => {
     expect(agentHarness(options).allows(privateUrl)).toBe(expected)

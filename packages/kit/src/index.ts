@@ -114,7 +114,6 @@ export type {
   RendererFactory,
   ResolvedPluginOptions,
   Security,
-  SecuritySet,
   Storage,
   Transport,
 } from '@kubb/core'

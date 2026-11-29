@@ -2,7 +2,7 @@ import dns from 'node:dns'
 import { realpath } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
-import { createPublicLookup, isCIEnvironment, isNotPublicAddressError, isPathInside, isPublicAddress, memo, read } from '@internals/utils'
+import { createPublicLookup, isNotPublicAddressError, isPathInside, isPublicAddress, memo, read } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
 import { host } from '../host.ts'
 import { getInputKind } from '../input.ts'
@@ -11,7 +11,7 @@ import { isDenied, expand, hostOf, isGlob, matchesHost, matchesPath, portOf, req
 import { nodeTransport } from './nodeTransport.ts'
 import { foldNet, foldRead, levelsOf } from './policy.ts'
 import type { NetPolicy, ReadPolicy } from './policy.ts'
-import type { Security, SecurityKind } from './types.ts'
+import type { Security } from './types.ts'
 
 const MAX_REDIRECTS = 5
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
@@ -22,7 +22,7 @@ const SAFE_HEADERS = new Set(['accept', 'accept-language', 'user-agent'])
 type Verdict = { refusal: string } | { guard: boolean; proxy: boolean }
 
 /**
- * What a harness enforces, after the sets of a `security` config are merged for one kind of run.
+ * What a harness enforces, after the built-in rules and the `security` of a config are merged.
  * `folders` are always readable, such as a git checkout.
  */
 export type HarnessOptions = {
@@ -92,7 +92,7 @@ const plainLookup: net.LookupFunction = (hostname, options, callback) => {
  *
  * @example
  * ```ts
- * const harness = createHarness({ root: process.cwd(), input: './openapi.yaml' }, { kind: 'ci' })
+ * const harness = createHarness({ root: process.cwd(), input: './openapi.yaml' })
  * const schema = await harness.read('./schemas/Pet.yaml')
  * const response = await harness.fetch('https://petstore3.swagger.io/api/v3/openapi.json')
  * ```
@@ -152,7 +152,7 @@ export class Harness {
       refuse({
         target: `the local file ${resolved}`,
         reason,
-        help: 'Move the file inside the project or inline the schema. To allow its folder, add it to `read.allow` of the `security` set for this run.',
+        help: 'Move the file inside the project or inline the schema. To allow its folder, add it to `read.allow` in `security`.',
       })
     }
 
@@ -198,7 +198,7 @@ export class Harness {
   }
 
   async #request({ url, hop, headers, signal }: { url: URL; hop: number; headers: Headers; signal: AbortSignal }): Promise<Response> {
-    const help = 'To allow the host, add it to `net.allow` of the `security` set for this run.'
+    const help = 'To allow the host, add it to `net.allow` in `security`.'
     const verdict = this.#decide(url)
     if ('refusal' in verdict) return refuse({ target: display(url), reason: verdict.refusal, help })
 
@@ -245,18 +245,18 @@ function trustedInput({ root, input, exact }: { root: string; input: Input | und
 }
 
 /**
- * Builds the harness for one run: the built-in set for `kind`, with the sets of `security` added.
- * Without `kind`, the run is `ci` on a CI runner and `cli` anywhere else.
+ * Builds the harness for one run: the built-in rules, with the `security` of the config added.
  * `input` is the input the config itself names, which is trusted: the folder of a local file is readable
  * wherever local files are, and the origin of a URL is allowed.
  * With `restricted`, the config can only close the run further, for a host that may not have written it.
  * With `exactInput`, only the input URL itself is trusted, for a host that reads specs another party sends.
+ * With `files: false`, the run reads no local file, as on a shared machine.
  */
 export function createHarness(
   { root, input, security = {} }: { root: string; input?: Input; security?: Security },
-  { kind = isCIEnvironment() ? 'ci' : 'cli', restricted = false, exactInput = false }: { kind?: SecurityKind; restricted?: boolean; exactInput?: boolean } = {},
+  { restricted = false, exactInput = false, files = true }: { restricted?: boolean; exactInput?: boolean; files?: boolean } = {},
 ): Harness {
-  const levels = levelsOf({ security, kind, restricted })
+  const levels = levelsOf({ security, restricted, files })
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
   const netPolicy = levels.reduce<NetPolicy>((policy, set) => foldNet({ policy, value: set?.net }), {
     mode: 'none',

@@ -391,12 +391,12 @@ export function agentHarness({
   security?: Config['security']
   checkoutDir?: string
 }): Harness {
-  if (agentType === 'sandbox' || agentType === 'global') return createHarness({ root, security }, { kind: 'sandbox' })
+  if (agentType === 'sandbox' || agentType === 'global') return createHarness({ root, security }, { files: false, restricted: true })
   if (agentType === 'managed') {
-    const harness = createHarness({ root, security }, { kind: 'managed' })
+    const harness = createHarness({ root, security }, { files: false, restricted: true })
     return checkoutDir ? harness.withFolder(checkoutDir) : harness
   }
-  return createHarness({ root, input, security }, { kind: 'agent', exactInput: true })
+  return createHarness({ root, input, security }, { exactInput: true })
 }
 
 /**

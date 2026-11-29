@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Security - Which files and hosts Kubb may read
-description: Reference for the security option in kubb.config.ts. The set for each kind of run, the read and net values, the files Kubb always refuses, and how a Kubb Studio agent and the MCP server apply them.
+description: Reference for the security option in kubb.config.ts. The read and net rules, the files Kubb always refuses, the trusted input, the proxy, and what a Kubb Studio agent and the MCP server allow.
 outline:
   - 2
   - 3
@@ -20,57 +20,58 @@ import { defineConfig } from 'kubb/config'
 
 export default defineConfig({
   security: {
-    default: {
-      read: { allow: ['../shared-schemas'], deny: ['fixtures/private/**'] },
-      net: { allow: ['specs.corp.internal'], deny: ['*.example.org'] },
-    },
-    ci: { net: { proxy: true } },
+    read: { allow: ['../shared-schemas'], deny: ['fixtures/private/**'] },
+    net: { allow: ['specs.corp.internal'], deny: ['*.example.org'] },
   },
 })
 ```
 
-Without `security`, `kubb generate` and `unplugin-kubb` read every file and host. The MCP server and a Kubb Studio agent always apply their built-in set.
+The same rules apply wherever Kubb runs: on your machine, on a CI runner, in the MCP server, and on a Kubb Studio agent.
 
-What Kubb Studio may do on your machine, such as writing files, is a separate topic. See [Permissions](/docs/5.x/reference/permissions).
+Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. The MCP server and a Kubb Studio agent always apply the [built-in rules](#built-in).
 
-## Sets {#sets}
+[Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case. What Kubb Studio may do on your machine, such as writing files, is a separate topic: see [Permissions](/docs/5.x/reference/permissions).
 
-`security` holds one set per kind of run. Kubb picks the kind from where it runs.
+## The built-in rules {#built-in}
 
-| Set | When it applies | Built-in rules |
-| --- | --- | --- |
-| `default` | Every kind of run, before the kind's own set | Local files inside `root` and the input's folder, public hosts |
-| `cli` | `kubb generate` and `kubb validate` on your machine, and `unplugin-kubb` | Any host |
-| `ci` | `kubb generate` and `kubb validate` on a CI runner | The `default` rules |
-| `mcp` | The Kubb MCP server | The `default` rules |
-| `agent` | A Kubb Studio agent you host | The `default` rules |
-| `sandbox` | A shared Kubb Studio agent | No local file |
-| `managed` | A hosted Kubb Studio agent | Only files in the repository of a git input |
+Once `security` is set, Kubb starts from these rules and adds yours:
 
-The sets apply in this order: the built-in `default`, the built-in set of the kind, your `default`, then your set of the kind. So your `default: { net: false }` also closes a `cli` run.
+| Part | Built-in rule |
+| --- | --- |
+| Files | Inside the project `root`, and in the folder of a file `input` |
+| Secret files | [Always refused](#secret-files) |
+| File endings | `.json`, `.yaml`, `.yml`, `.md` |
+| Hosts | Public hosts only |
 
-## Values {#values}
+## `read` {#read}
 
-Each set has `read` for local files and `net` for hosts. A value is `false` for nothing, a list for only those entries, an object, or `true` for anything.
+Which local files a `$ref` may read. `false` reads none, and `true` reads any folder and skips the file ending check.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `read.allow` | `['.']` | Folders or globs a `$ref` file must be inside, relative to `root` |
-| `read.deny` | [Secret files](#secret-files) | Globs that are refused inside `allow` too |
-| `read.extensions` | `.json`, `.yaml`, `.yml`, `.md` | The endings a `$ref` file must have. Not checked when `read` is `true` |
-| `net.public` | `true` | Allows every host whose addresses are all public |
+| `read.allow` | `['.']` | Folders or globs a `$ref` file must be inside, relative to `root`. Yours add to the project folder |
+| `read.deny` | [Secret files](#secret-files) | Globs that are refused inside `allow` too. Yours add to the secret list |
+| `read.extensions` | `.json`, `.yaml`, `.yml`, `.md` | Endings a `$ref` file must have. Yours add to the list |
+
+A glob takes `*`, `**`, `?`, and one `{a,b}` group. It has no `[abc]` class and no `!` negation, and it matches upper and lower case as written. A pattern without a slash matches the file name in any folder.
+
+## `net` {#net}
+
+Which hosts Kubb may request. `false` reaches none, and `true` reaches any host.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `net.public` | `true` | Allows every host whose addresses are all public. Set `false` to reach only the hosts in `allow` |
 | `net.allow` | `[]` | Hosts that are always allowed, private ones too: `host`, `*.host`, `host:port`, or an IP address |
-| `net.deny` | `[]` | Hosts that are always refused |
+| `net.deny` | `[]` | Hosts that are always refused. A deny wins over an allow |
 | `net.proxy` | `false` | Sends requests through HTTP_PROXY or HTTPS_PROXY. See [Proxy](#proxy) |
 | `net.transport` | `nodeTransport` | The code that opens the connection |
 
-- Your lists add to the built-in ones, and a deny wins over an allow. No set can remove a built-in deny.
-- An object with only `deny`, `proxy`, or `transport` keeps an earlier `true` or `false`. After an earlier `false`, an object opens only what it lists.
-- A glob takes `*`, `**`, `?`, and one `{a,b}` group. It has no `[abc]` class and no `!` negation, and it matches upper and lower case as written. A pattern without a slash matches the file name in any folder.
+A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.
 
 ## Secret files {#secret-files}
 
-Kubb refuses these files in every set, and `read: true` does not change that:
+Kubb refuses these files always, and `read: true` does not change that:
 
 - `.env` and `.env.*`
 - Key and certificate files: `*.crt`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.cer`, `*.der`
@@ -88,19 +89,35 @@ The `input` your config names is always read.
 - Every URL on the origin of a URL input is allowed.
 - The host of a git input is allowed. A git repository on a host the `net` rules refuse is not fetched.
 
+## Different rules per environment {#environments}
+
+The config is TypeScript, so read the environment when one place needs another rule:
+
+```ts [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+
+export default defineConfig({
+  security: {
+    // No network on a CI runner.
+    net: process.env.CI ? false : { allow: ['specs.corp.internal'] },
+  },
+})
+```
+
 ## Proxy {#proxy}
 
 With `net.proxy: true`, requests go through HTTP_PROXY or HTTPS_PROXY. Kubb then checks the hostname only, because the proxy makes the connection.
 
-- A host on NO_PROXY gets a direct connection, with the address check. An entry is `host`, `.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
+A host on NO_PROXY gets a direct connection, with the address check. An entry is `host`, `.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
 
 ## Kubb Studio and the MCP server {#studio-and-mcp}
 
-| Run | What your config's `security` can do |
-| --- | --- |
-| A Kubb Studio agent you host | Open and close, through the `agent` set |
-| A shared or hosted Kubb Studio agent | Only close, unless the config sets `sandbox` or `managed` itself |
-| The MCP server | Only close, since the AI client may have written the config |
+| Run | Files it reads | What your `security` can do |
+| --- | --- | --- |
+| A Kubb Studio agent you host | The built-in rules | Open and close |
+| The MCP server | The built-in rules | Only close, since the AI client may have written the config |
+| A shared Kubb Studio agent | None | Only close |
+| A hosted Kubb Studio agent | Only the repository of a git input | Only close |
 
-- "Only close" means deny lists, `false`, and `net.public: false` apply. An `allow` list and `true` do not.
+- "Only close" means a deny list, `false`, and `net.public: false` apply. An `allow` list and `true` do not.
 - A Kubb Studio agent trusts only the URL of a URL input, not its host. A `$ref` to another path on that host gets the address check.

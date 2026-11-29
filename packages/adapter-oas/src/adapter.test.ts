@@ -35,16 +35,18 @@ describe('adapterOas.parse', () => {
     const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
     const adapter = adapterOas({ validate: false })
 
-    await adapter.parse(withRef, { harness: createHarness({ root: mocks }, { kind: 'ci' }) })
+    await adapter.parse(withRef, { harness: createHarness({ root: mocks }) })
 
-    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks }, { kind: 'sandbox' }) })).rejects.toThrow(/Refused the local file/)
+    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks }, { files: false, restricted: true }) })).rejects.toThrow(
+      /Refused the local file/,
+    )
   })
 
   it('reuses a cached parse only for the same harness', async () => {
     const source = { type: 'path', path: 'https://specs.example.com/openapi.json' } as const
     const serve = () => {
       const fetch = vi.fn(async () => new Response(JSON.stringify(minimalSpec)))
-      return { fetch, harness: createHarness({ root: '/project', security: { default: { net: { transport: { guarded: true, fetch } } } } }, { kind: 'ci' }) }
+      return { fetch, harness: createHarness({ root: '/project', security: { net: { transport: { guarded: true, fetch } } } }) }
     }
     const first = serve()
     const second = serve()
