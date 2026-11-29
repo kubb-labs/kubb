@@ -57,21 +57,16 @@ export function createPublicLookup(blocked?: net.BlockList): net.LookupFunction 
   }
 }
 
+/**
+ * `lookup` resolves the host, and replaces the public-only lookup and the check of an IP address in the URL.
+ * With `proxy`, the request goes through HTTP_PROXY or HTTPS_PROXY and `lookup` resolves the proxy.
+ */
 export type DownloadOptions = {
   url: URL
   signal: AbortSignal
-  /**
-   * The addresses to refuse. Unused when `lookup` is set.
-   */
   blocked?: net.BlockList
-  /**
-   * Resolves the host. Set, it replaces the public-only lookup and the check of an IP address in the URL.
-   */
   lookup?: net.LookupFunction
   headers?: Headers
-  /**
-   * Connects through HTTP_PROXY or HTTPS_PROXY, so `lookup` resolves the proxy and not the host.
-   */
   proxy?: boolean
 }
 

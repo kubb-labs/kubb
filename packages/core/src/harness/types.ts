@@ -1,9 +1,5 @@
 import type net from 'node:net'
 
-/**
- * What the harness hands a transport for one request. `lookup` resolves the host, or the proxy when
- * `proxy` is set, and fails for an address the run may not reach.
- */
 export type TransportInit = {
   signal: AbortSignal
   headers: Headers
@@ -14,20 +10,6 @@ export type TransportInit = {
 /**
  * Opens the connection for one GET request and returns the answer as is, a redirect included.
  * The harness checks the host and follows redirects itself.
- *
- * @example
- * ```ts
- * const axiosTransport: Transport = {
- *   guarded: true,
- *   async fetch(url, { signal, headers, lookup }) {
- *     const res = await axios.get(url.href, {
- *       signal, lookup, headers: Object.fromEntries(headers), proxy: false,
- *       maxRedirects: 0, responseType: 'stream', validateStatus: () => true,
- *     })
- *     return new Response(Readable.toWeb(res.data), { status: res.status, headers: res.headers })
- *   },
- * }
- * ```
  */
 export type Transport = {
   /**
@@ -39,8 +21,8 @@ export type Transport = {
 }
 
 /**
- * Which local files a `$ref` may read. `false` reads none, `true` reads any folder, and a list is
- * short for `allow`.
+ * Which local files a `$ref` may read: none for `false`, any folder for `true`, and a list is short for `allow`.
+ * `extensions` are the endings a file must have.
  */
 export type SecurityRead =
   | boolean
@@ -54,9 +36,6 @@ export type SecurityRead =
        * Globs that are refused inside `allow` too. Added to the default list of secret files.
        */
       deny?: Array<string>
-      /**
-       * File endings a `$ref` file must have, such as `.yaml`. Added to the default.
-       */
       extensions?: Array<string>
     }
 
@@ -69,9 +48,7 @@ export type SecurityNet =
   | Array<string>
   | {
       /**
-       * Allows every host whose addresses are all public.
-       *
-       * @default true
+       * Allows every host whose addresses are all public. On unless set to `false`.
        */
       public?: boolean
       /**
@@ -87,16 +64,11 @@ export type SecurityNet =
        */
       proxy?: boolean
       /**
-       * The code that opens the connection.
-       *
-       * @default nodeTransport
+       * The code that opens the connection, `nodeTransport` when unset.
        */
       transport?: Transport
     }
 
-/**
- * The limits for one kind of run.
- */
 export type SecuritySet = {
   read?: SecurityRead
   net?: SecurityNet
@@ -111,13 +83,5 @@ export type SecurityKind = 'cli' | 'ci' | 'mcp' | 'agent' | 'sandbox' | 'managed
 /**
  * One set per kind of run. `default` applies where a kind leaves a verb out, except on `sandbox` and
  * `managed`, which only take its `deny` lists.
- *
- * @example
- * ```ts
- * const security: Security = {
- *   default: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } },
- *   cli: { net: true },
- * }
- * ```
  */
 export type Security = { default?: SecuritySet } & Partial<Record<SecurityKind, SecuritySet>>

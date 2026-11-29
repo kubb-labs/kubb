@@ -40,17 +40,12 @@ type Verdict = { refusal: string } | { guard: boolean }
 
 /**
  * What a harness enforces, after the sets of a `security` config are merged for one kind of run.
+ * `folders` are always readable, such as the git checkout a managed agent made.
  */
 export type HarnessOptions = {
-  /**
-   * The folder that relative paths and patterns start from.
-   */
   root: string
   read: ReadPolicy
   net: NetPolicy
-  /**
-   * Folders that are always readable, such as the git checkout a managed agent made.
-   */
   folders?: Array<string>
 }
 
@@ -321,14 +316,6 @@ export class Harness {
 /**
  * Builds the harness for one run: the built-in set for `kind`, with the sets of `security` added.
  * The folder of a local `input` file is readable wherever local files are, and `checkoutDir` always is.
- *
- * @example
- * ```ts
- * const harness = createHarness(
- *   { root, input: './openapi.yaml', security: { default: { net: { allow: ['specs.corp.internal'] } } } },
- *   { kind: 'ci' },
- * )
- * ```
  */
 export function createHarness(
   { root, input, security = {} }: { root: string; input?: Input; security?: Security },
