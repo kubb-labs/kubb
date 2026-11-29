@@ -970,7 +970,7 @@ describe('Kubb.generate', () => {
     adapter.parse = async (source) => {
       adapter.document = source
       adapter.sources = source.type === 'path' ? [source.path] : []
-      return ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') })
+      return { node: ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') }), document: adapter.document, sources: adapter.sources }
     }
     const seen: Array<{ document: unknown; sources: Array<string> | undefined }> = []
     const reader = defineExtension({
