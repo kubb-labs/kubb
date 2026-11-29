@@ -262,6 +262,17 @@ function assertNoCycle(data: unknown): void {
   })
 }
 
+function readInlineData(data: unknown): Document {
+  if (typeof data !== 'string') {
+    assertNoCycle(data)
+    return structuredClone(data as Document)
+  }
+  return parseYaml(data, {
+    origin: 'the inline `input` string',
+    help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
+  }) as Document
+}
+
 // Inline input has no file of its own, so its relative `$ref`s resolve from a stand-in name in `root`.
 const inlineInputName = '<inline input>'
 
@@ -290,14 +301,7 @@ export async function parseFromConfig(
   const raw = await (async (): Promise<Document> => {
     // YAML parsing also handles JSON.
     if (source.type === 'data') {
-      if (typeof source.data !== 'string') assertNoCycle(source.data)
-      const data =
-        typeof source.data === 'string'
-          ? (parseYaml(source.data, {
-              origin: 'the inline `input` string',
-              help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
-            }) as Document)
-          : structuredClone(source.data as Document)
+      const data = readInlineData(source.data)
       const isObject = Boolean(data) && typeof data === 'object'
       // `bundleDocument` returns the document as is when it has no external ref.
       if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, fileRefs, signal, fetch })
@@ -400,13 +404,8 @@ export async function validateDocument(document: Document, { throwOnError = fals
 
 function throwResult(result: WorkerResult): void {
   if ('valid' in result && result.valid) return
-  const problems =
-    'thrown' in result
-      ? [result.thrown]
-      : [
-          ...result.errors.map(({ message }) => message),
-          ...(result.additionalErrors > 0 ? [`${result.additionalErrors} more validation errors are not listed.`] : []),
-        ]
+  const problems = 'thrown' in result ? [result.thrown] : result.errors.map(({ message }) => message)
+  if ('additionalErrors' in result && result.additionalErrors > 0) problems.push(`${result.additionalErrors} more validation errors are not listed.`)
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
     severity: 'error',
