@@ -125,8 +125,8 @@ export async function parseAdapterSource({
     const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
     const options = { signal, fileRefs: checkout && fileRefs ? [...fileRefs, checkout.dir] : fileRefs, fetch }
     if (adapter.parseWithMeta) return await adapter.parseWithMeta(target, options)
-    const input = await adapter.parse(target, options)
-    return { input, document: adapter.document, sources: adapter.sources }
+    const node = await adapter.parse(target, options)
+    return { node, document: adapter.document, sources: adapter.sources }
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))
   } finally {

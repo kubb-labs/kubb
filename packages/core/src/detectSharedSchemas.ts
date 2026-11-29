@@ -62,7 +62,7 @@ async function parseSpec({
   fetch,
 }: Pick<GroupMember, 'config' | 'root'> & { fileRefs?: Array<string>; fetch?: typeof globalThis.fetch }): Promise<InputNode | undefined> {
   try {
-    return (await parseAdapterSource({ adapter: config.adapter!, source: inputToAdapterSource({ input: config.input, root }), fileRefs, fetch })).input
+    return (await parseAdapterSource({ adapter: config.adapter!, source: inputToAdapterSource({ input: config.input, root }), fileRefs, fetch })).node
   } catch {
     return undefined
   }

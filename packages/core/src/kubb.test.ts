@@ -501,7 +501,7 @@ describe('Kubb#generate', () => {
     const adapter = {
       ...createMockedAdapter(),
       sources: ['/other.yaml'],
-      parseWithMeta: async () => ({ input: ast.factory.createInput(), document: null, sources: ['/petStore.yaml'] }),
+      parseWithMeta: async () => ({ node: ast.factory.createInput(), document: null, sources: ['/petStore.yaml'] }),
     } as Adapter
 
     const { sources } = await createKubb(makeConfig({ adapter }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
