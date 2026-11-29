@@ -5,6 +5,7 @@ import type { Reporter, ReporterName } from './createReporter.ts'
 import type { Storage } from './createStorage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { Parser } from './defineParser.ts'
+import type { Security } from './harness/types.ts'
 import type {
   ExtractRegistryKey,
   KubbPluginEndContext,
@@ -253,6 +254,19 @@ export type Config<TInput = Input> = {
    * ```
    */
   reporters: Array<Reporter>
+  /**
+   * Which local files and hosts the spec may make Kubb read, with one set per kind of run. A `$ref` to a
+   * target the rules refuse fails with `KUBB_REF_REFUSED`. Unset, `kubb generate` reads every file and host.
+   *
+   * @example
+   * ```ts
+   * security: {
+   *   default: { read: { allow: ['../shared-schemas'] }, net: { allow: ['specs.corp.internal'] } },
+   *   ci: { net: { proxy: true } },
+   * }
+   * ```
+   */
+  security?: Security
   /**
    * Controls which diagnostics the build reports.
    */

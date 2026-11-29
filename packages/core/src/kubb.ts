@@ -10,6 +10,7 @@ import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
+import type { Harness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 
@@ -105,12 +106,20 @@ export type KubbOptions = {
    */
   signal?: AbortSignal
   /**
+   * What the input may make Kubb read. It replaces `fileRefs` and `fetch`, and wins over the config's `security`.
+   */
+  harness?: Harness
+  /**
    * The only folders a `$ref` in the input may read local files from. Unset, a `$ref` reads any file.
+   *
+   * @deprecated Use `harness` instead.
    */
   fileRefs?: Array<string>
   /**
    * The `fetch` the adapter reads a URL input and every `$ref` URL with, such as a public-only one
    * for a spec the host does not trust. Unset, the adapter uses the global `fetch`.
+   *
+   * @deprecated Use `harness` instead.
    */
   fetch?: typeof fetch
 }
@@ -120,7 +129,7 @@ export type KubbOptions = {
  */
 export type CreateKubbOptions = KubbOptions
 
-export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'fileRefs' | 'fetch'> &
+export type GenerateConfigsOptions = Pick<KubbOptions, 'hooks' | 'signal' | 'harness' | 'fileRefs' | 'fetch'> &
   GenerateOptions & {
     /**
      * Index of the one config to build. It is still compared with the others, but never empties the directory they share.
@@ -206,6 +215,7 @@ export class Kubb {
   #cleanPaths: Array<string> = []
   readonly #signal: AbortSignal | undefined
   #sharedSchemas: SharedSchemas | undefined
+  readonly #harness: Harness | undefined
   readonly #fileRefs: Array<string> | undefined
   readonly #fetch: typeof fetch | undefined
 
@@ -213,6 +223,7 @@ export class Kubb {
     this.config = resolveConfig(userConfig)
     this.hooks = options.hooks ?? new Hookable<KubbHooks>()
     this.#signal = options.signal
+    this.#harness = options.harness
     this.#fileRefs = options.fileRefs
     this.#fetch = options.fetch
   }
@@ -244,11 +255,11 @@ export class Kubb {
    */
   static async *generate(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, fileRefs, fetch, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
+    { hooks = new Hookable<KubbHooks>(), signal, harness, fileRefs, fetch, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
-    const sharedByConfig = await detectSharedSchemas({ configs, hooks, fileRefs, fetch })
+    const sharedByConfig = await detectSharedSchemas({ configs, hooks, harness, fileRefs, fetch })
     for (const index of only === undefined ? configs.keys() : [only]) {
-      const kubb = new Kubb(configs[index]!, { hooks, signal, fileRefs, fetch })
+      const kubb = new Kubb(configs[index]!, { hooks, signal, harness, fileRefs, fetch })
       const detected = sharedByConfig[index]
       // A config built on its own must not empty the directory the others share.
       kubb.#sharedSchemas = only === undefined ? detected : detected && { ...detected, clean: false }
@@ -307,6 +318,7 @@ export class Kubb {
       signal,
       cleanPaths: dirsToClean.map(([, dir]) => dir),
       sharedSchemas: this.#sharedSchemas,
+      harness: this.#harness,
       fileRefs: this.#fileRefs,
       fetch: this.#fetch,
     })

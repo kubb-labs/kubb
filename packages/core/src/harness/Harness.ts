@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { createPublicLookup, isNotPublicAddressError, isPathInside, isPublicAddress, read, toPosixPath } from '@internals/utils'
+import { createPublicLookup, isCIEnvironment, isNotPublicAddressError, isPathInside, isPublicAddress, read, toPosixPath } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
 import { host } from '../host.ts'
 import { getInputKind } from '../input.ts'
@@ -19,7 +19,7 @@ const SAFE_HEADERS = new Set(['accept', 'accept-language', 'user-agent'])
 const SHARED_KINDS = new Set<SecurityKind>(['sandbox', 'managed'])
 const GLOB_TOKENS: Record<string, string> = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' }
 
-type Mode = 'none' | 'list' | 'all'
+export type Mode = 'none' | 'list' | 'all'
 
 export type ReadPolicy = {
   mode: Mode
@@ -95,13 +95,17 @@ function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
   return typeof value === 'object' && !Array.isArray(value) ? (value.deny ?? []) : []
 }
 
+function denyOnly(set: SecuritySet | undefined): SecuritySet {
+  return { read: { deny: denyOf(set?.read) }, net: { deny: denyOf(set?.net) } }
+}
+
 // A shared kind takes only the deny lists of the config's `default`, so a wide default never opens it.
-function levelsOf({ security, kind }: { security: Security; kind: SecurityKind }): Array<SecuritySet | undefined> {
-  const own = SHARED_KINDS.has(kind) ? { read: { deny: denyOf(security.default?.read) }, net: { deny: denyOf(security.default?.net) } } : security.default
-
+// A restricted run takes only the deny lists of the whole config.
+function levelsOf({ security, kind, restricted }: { security: Security; kind: SecurityKind; restricted: boolean }): Array<SecuritySet | undefined> {
   const builtIn: Security = defaultSecurity
+  const own = restricted || SHARED_KINDS.has(kind) ? denyOnly(security.default) : security.default
 
-  return [builtIn.default, own, builtIn[kind], security[kind]]
+  return [builtIn.default, own, builtIn[kind], restricted ? denyOnly(security[kind]) : security[kind]]
 }
 
 // Only a closed `{a,b}` is an alternation, so a lone brace in a folder name stays a literal.
@@ -208,22 +212,32 @@ const plainLookup: net.LookupFunction = (hostname, options, callback) => {
  * ```
  */
 export class Harness {
+  readonly #options: HarnessOptions
   readonly #root: string
   readonly #read: ReadPolicy
   readonly #net: NetPolicy
   readonly #folders: Array<string>
   readonly #publicLookup = createPublicLookup()
 
-  constructor({ root, read: readPolicy, net: netPolicy, folders = [] }: HarnessOptions) {
+  constructor(options: HarnessOptions) {
+    const { root, read: readPolicy, net: netPolicy, folders = [] } = options
     if (netPolicy.mode === 'list' && netPolicy.public && !netPolicy.proxy && !netPolicy.transport.guarded) {
       throw new Error(
         'This run only reaches public hosts, which needs a transport that opens its socket with `lookup`. Set `guarded: true` on the transport once it does, or use `nodeTransport`.',
       )
     }
+    this.#options = options
     this.#root = root
     this.#read = readPolicy
     this.#net = netPolicy
     this.#folders = folders
+  }
+
+  /**
+   * A copy of this harness that may also read `folder`, such as a git checkout Kubb made for the input.
+   */
+  withFolder(folder: string): Harness {
+    return new Harness({ ...this.#options, folders: [...this.#folders, folder] })
   }
 
   async #isInside({ file, folder }: { file: string; folder: string }): Promise<boolean> {
@@ -329,13 +343,15 @@ export class Harness {
 
 /**
  * Builds the harness for one run: the built-in set for `kind`, with the sets of `security` added.
- * The folder of a local `input` file is readable wherever local files are, and `checkoutDir` always is.
+ * `input` is the input the config itself names, which is trusted: the folder of a local file is readable
+ * wherever local files are, and the host of a URL is allowed. `checkoutDir` is always readable.
+ * With `restricted`, the config can only add deny rules, for a host that has not been granted more.
  */
 export function createHarness(
   { root, input, security = {} }: { root: string; input?: Input; security?: Security },
-  { kind, checkoutDir }: { kind: SecurityKind; checkoutDir?: string },
+  { kind, checkoutDir, restricted = false }: { kind: SecurityKind; checkoutDir?: string; restricted?: boolean },
 ): Harness {
-  const levels = levelsOf({ security, kind })
+  const levels = levelsOf({ security, kind, restricted })
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
   const netPolicy = levels.reduce<NetPolicy>((policy, set) => foldNet({ policy, value: set?.net }), {
     mode: 'none',
@@ -346,11 +362,23 @@ export function createHarness(
     transport: nodeTransport,
   })
   const inputDir = typeof input === 'string' && isLocalInput(input) ? [path.dirname(path.resolve(root, input))] : []
+  const inputHost = typeof input === 'string' && /^https?:\/\//i.test(input) && URL.canParse(input) ? [new URL(input).host] : []
 
   return new Harness({
     root,
     read: readPolicy.mode === 'none' ? readPolicy : { ...readPolicy, allow: [...readPolicy.allow, ...inputDir] },
-    net: netPolicy,
+    net: { ...netPolicy, allow: [...netPolicy.allow, ...inputHost] },
     folders: checkoutDir ? [checkoutDir] : [],
   })
+}
+
+/**
+ * The harness of a run: the one its host passed, or one built from the config's own `security`.
+ * `undefined` when neither is set, which reads every file and host as before.
+ */
+export function resolveHarness({ config, harness }: { config: { root?: string; input?: Input; security?: Security }; harness?: Harness }): Harness | undefined {
+  if (harness || !config.security) return harness
+  const root = path.resolve(config.root || host.cwd())
+
+  return createHarness({ root, input: config.input, security: config.security }, { kind: isCIEnvironment() ? 'ci' : 'cli' })
 }

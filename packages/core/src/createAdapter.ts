@@ -3,6 +3,7 @@ import type { InputNode } from '@kubb/ast'
 import { defineExtension } from './defineExtension.ts'
 import type { ExtensionFactory, ExtensionMeta } from './defineExtension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
+import type { Harness } from './harness/Harness.ts'
 
 /**
  * Source data handed to an adapter's `parse` function. Mirrors the config
@@ -15,11 +16,12 @@ import type { DiagnosticLocation } from './diagnostics.ts'
 export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
 
 /**
- * `fetch` reads the URL input and every `$ref` URL. Unset, the adapter uses the global `fetch`, and with `fileRefs` a public-only one for `$ref` URLs.
+ * With `harness`, the adapter reads every `$ref` file and every URL through it, and ignores `fileRefs` and `fetch`.
+ * `fileRefs` and `fetch` are the older way to limit those reads.
  */
-export type AdapterParseOptions = { signal?: AbortSignal; fileRefs?: Array<string>; fetch?: typeof fetch }
+export type AdapterParseOptions = { signal?: AbortSignal; harness?: Harness; fileRefs?: Array<string>; fetch?: typeof fetch }
 
-export type AdapterValidateOptions = { throwOnError?: boolean; fileRefs?: Array<string>; fetch?: typeof fetch }
+export type AdapterValidateOptions = { throwOnError?: boolean; harness?: Harness; fileRefs?: Array<string>; fetch?: typeof fetch }
 
 export type SourceRange = { start: number; end: number }
 

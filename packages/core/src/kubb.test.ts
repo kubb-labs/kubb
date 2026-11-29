@@ -13,6 +13,7 @@ import type { Adapter } from './createAdapter.ts'
 import type { Plugin } from './definePlugin.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
+import { createHarness, type Harness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -756,6 +757,34 @@ describe('Kubb.generate', () => {
 
     expect(parse).not.toHaveBeenCalled()
     await results.return()
+  })
+
+  it('hands the adapter a harness built from the config when it sets security', async () => {
+    const parse = vi.fn(async () => ast.factory.createInput())
+    const security = { default: { net: { deny: ['example.com'] } } }
+
+    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security })]))
+
+    const harness = (parse.mock.calls[0] as unknown as [unknown, { harness?: Harness }])[1].harness
+    expect(harness?.allows('https://example.com/openapi.yaml')).toBe(false)
+    expect(harness?.allows('https://kubb.dev/openapi.yaml')).toBe(true)
+  })
+
+  it('hands the adapter no harness when neither the config nor the host sets one', async () => {
+    const parse = vi.fn(async () => ast.factory.createInput())
+
+    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })]))
+
+    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness: undefined }))
+  })
+
+  it('prefers the harness of the host over the security of the config', async () => {
+    const parse = vi.fn(async () => ast.factory.createInput())
+    const harness = createHarness({ root: process.cwd() }, { kind: 'sandbox' })
+
+    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { default: { net: true } } })], { harness }))
+
+    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })
 
   it('hands the fetch of the run to the adapter, so a host can scope it to one build', async () => {

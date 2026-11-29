@@ -4,6 +4,7 @@ import type { InputNode } from '@kubb/ast'
 import type { Config, Input } from './types.ts'
 import type { Adapter, AdapterSource } from './createAdapter.ts'
 import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
+import type { Harness } from './harness/Harness.ts'
 
 /**
  * What an `input` value points at, once Kubb has looked at it.
@@ -111,12 +112,14 @@ export async function parseAdapterSource({
   adapter,
   source,
   signal,
+  harness,
   fileRefs,
   fetch,
 }: {
   adapter: Adapter
   source: AdapterSource
   signal?: AbortSignal
+  harness?: Harness
   fileRefs?: Array<string>
   fetch?: typeof globalThis.fetch
 }): Promise<InputNode> {
@@ -124,6 +127,7 @@ export async function parseAdapterSource({
   try {
     return await adapter.parse(checkout ? { type: 'path', path: checkout.path } : source, {
       signal,
+      harness: checkout ? harness?.withFolder(checkout.dir) : harness,
       fileRefs: checkout && fileRefs ? [...fileRefs, checkout.dir] : fileRefs,
       fetch,
     })
