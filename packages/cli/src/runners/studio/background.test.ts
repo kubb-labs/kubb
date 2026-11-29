@@ -169,7 +169,7 @@ it('opens the worker log again after its stream fails', async () => {
   await log.flush()
 
   const failed = streams.at(-1)!
-  await new Promise((resolve) => failed.once('close', resolve).destroy(new Error('ENOSPC')))
+  await new Promise<void>((resolve) => failed.once('close', () => resolve()).destroy(new Error('ENOSPC')))
   log.write('after\n')
   await log.flush()
 
