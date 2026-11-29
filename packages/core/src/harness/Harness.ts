@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { createPublicLookup, isCIEnvironment, isNotPublicAddressError, isPathInside, isPublicAddress, read, toPosixPath } from '@internals/utils'
+import { createPublicLookup, isCIEnvironment, isNotPublicAddressError, isPathInside, isPublicAddress, memo, read, toPosixPath } from '@internals/utils'
 import { Diagnostics } from '../diagnostics.ts'
 import { host } from '../host.ts'
 import { getInputKind } from '../input.ts'
@@ -454,7 +454,8 @@ export function createHarness(
   })
 }
 
-const harnesses = new WeakMap<Security, Map<string, Harness>>()
+// Freed with the `security` object of the config, so a long-running host does not keep old harnesses.
+const harnesses = memo.create<Security, Map<string, Harness>>({ weak: true })
 
 /**
  * The harness of a run: the one its host passed, or one built from the config's own `security`.
@@ -467,10 +468,7 @@ export function resolveHarness({ config, harness }: { config: { root?: string; i
   const kind = isCIEnvironment() ? 'ci' : 'cli'
   // One harness per config, so an adapter that caches a parse by its harness reuses it.
   const key = [root, kind, typeof input === 'string' ? input : ''].join('\0')
-  const built = harnesses.get(security) ?? new Map<string, Harness>()
-  harnesses.set(security, built)
-  const cached = built.get(key) ?? createHarness({ root, input, security }, { kind })
-  built.set(key, cached)
+  const built = memo(harnesses, security, () => memo.create<string, Harness>())
 
-  return cached
+  return memo(built, key, () => createHarness({ root, input, security }, { kind }))
 }
