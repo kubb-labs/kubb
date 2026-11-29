@@ -952,44 +952,57 @@ describe('Kubb.generate', () => {
     for (const result of results) expect(result.diagnostics).toContainEqual(warning)
   })
 
-  it('hands each parse to its build when shared configs use one adapter instance, with the sources of that parse', async () => {
+  it("shows each build its own document and sources on a shared adapter instance's deprecated getters", async () => {
     const adapter = createMockedAdapter()
-    const parseWithMeta = vi.fn(async (source: Parameters<NonNullable<Adapter['parseWithMeta']>>[0]) => ({
-      input: ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') }),
-      document: null,
-      sources: source.type === 'path' ? [source.path] : [],
-    }))
-    adapter.parseWithMeta = parseWithMeta
+    adapter.parse = async (source) => {
+      adapter.document = source
+      adapter.sources = source.type === 'path' ? [source.path] : []
+      return ast.factory.createInput({ schemas: makeSchemas(1, 'Pet') })
+    }
+    const seen: Array<{ document: unknown; sources: Array<string> | undefined }> = []
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'reader' },
+      hooks: {
+        'kubb:plugin:visit:schema'(_node, ctx) {
+          seen.push({ document: ctx.adapter.document, sources: ctx.adapter.sources })
+        },
+      },
+    })()
     const config = (name: string) =>
-      makeConfig({ root: '/project', adapter, input: `./${name}.yaml`, output: { path: `./gen/${name}` }, shared: { path: './gen/common' } })
-    const sources: Array<Array<string> | undefined> = []
-    const run = Driver.prototype.run
-    using _run = vi.spyOn(Driver.prototype, 'run').mockImplementation(async function (this: Driver) {
-      const result = await run.call(this)
-      sources.push(this.input?.sources)
-      return result
-    })
+      makeConfig({
+        root: '/project',
+        adapter,
+        input: `./${name}.yaml`,
+        output: { path: `./gen/${name}` },
+        shared: { path: './gen/common' },
+        plugins: [reader] as unknown as Array<Plugin>,
+      })
 
     await Array.fromAsync(Kubb.generate([config('pets'), config('shop')]))
 
-    expect(parseWithMeta).toHaveBeenCalledTimes(2)
-    expect(sources).toStrictEqual([[path.resolve('/project', 'pets.yaml')], [path.resolve('/project', 'shop.yaml')]])
+    expect(seen).toStrictEqual(
+      ['pets', 'shop'].map((name) => {
+        const file = path.resolve('/project', `${name}.yaml`)
+        return { document: { type: 'path', path: file }, sources: [file] }
+      }),
+    )
   })
 
   it('hands each build only its own parsed spec, and keeps none on the shared data, also with only', async () => {
     const parses = [vi.fn(async () => ast.factory.createInput()), vi.fn(async () => ast.factory.createInput())]
     const configs = parses.map((parse) => makeConfig({ root: '/project', adapter: createMockedAdapter({ parse }), shared: { path: './gen/common' } }))
-    const seen: Array<{ parsed: boolean; shared: object | undefined }> = []
+    const seen: Array<object | undefined> = []
     const setup = Driver.prototype.setup
     using _setup = vi.spyOn(Driver.prototype, 'setup').mockImplementation(function (this: Driver) {
-      seen.push({ parsed: Boolean(this.options.parsed), shared: this.options.sharedSchemas })
+      seen.push(this.options.sharedSchemas)
       return setup.call(this)
     })
 
     await Array.fromAsync(Kubb.generate(configs, { only: 1 }))
 
-    expect(seen).toStrictEqual([{ parsed: true, shared: expect.not.objectContaining({ parsed: expect.anything() }) }])
-    expect(Object.keys(seen[0]!.shared!).sort()).toStrictEqual(['clean', 'names', 'written'])
+    expect(seen).toStrictEqual([expect.not.objectContaining({ parsed: expect.anything() })])
+    expect(Object.keys(seen[0]!).sort()).toStrictEqual(['clean', 'names', 'written'])
     expect(parses.map((parse) => parse.mock.calls.length)).toStrictEqual([1, 1])
   })
 

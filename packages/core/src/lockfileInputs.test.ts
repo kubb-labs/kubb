@@ -1,10 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as installedPackages from './installedPackages.ts'
 import { serializeConfig, hashInputs } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
+
+// `exists` as under Bun, where it is `false` for a directory.
+vi.mock('@internals/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@internals/utils')>()),
+  exists: async (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+}))
 
 const makeConfig = (config: Partial<Config> & Record<string, unknown> = {}) =>
   ({ root: '/project', output: { path: './gen' }, plugins: [], ...config }) as Config
@@ -149,9 +155,23 @@ describe('hashInputs', () => {
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
   })
 
+  it('changes when a linked workspace package changes its version without an install', async () => {
+    const root = project()
+    const linked = join(root, 'lib')
+    mkdirSync(linked)
+    mkdirSync(join(root, 'node_modules', '@acme'), { recursive: true })
+    symlinkSync(linked, join(root, 'node_modules', '@acme', 'lib'), 'dir')
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@acme/lib': 'workspace:*' } }))
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.0.0' }))
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0' }))
+
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
   it('reads the installed packages once while no package.json and no install changes', async () => {
     const root = project()
-    using readInstalledPackages = vi.spyOn(installedPackages, 'readInstalledPackages')
+    using readInstalledPackages = vi.spyOn(installedPackages, 'readInstalledPackageDirs')
 
     const first = await hashInputs({ root, configText: '{}', sources: [] })
     const second = await hashInputs({ root, configText: '{}', sources: [] })

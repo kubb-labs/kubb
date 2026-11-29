@@ -212,6 +212,16 @@ describe('Driver#input', () => {
     expect(driver.input?.node).toMatchObject({ kind: 'Input' })
     expect(driver.inputNode).toBe(driver.input?.node)
   })
+
+  test('takes the handed-over spec out of its options, so a disposed driver does not hold it', async () => {
+    const parsed = { input: ast.factory.createInput(), document: null, sources: [], startedAt: 0, attach: () => {} }
+    const driver = new Driver(makeConfig(), { hooks: new Hookable<KubbHooks>(), parsed })
+    await driver.setup()
+    await driver.run()
+
+    expect(driver.options).not.toHaveProperty('parsed')
+    expect(driver.input?.node).toBe(parsed.input)
+  })
 })
 
 describe('Driver fileRefs', () => {
