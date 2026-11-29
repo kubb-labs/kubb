@@ -72,14 +72,14 @@ class Adapter {
   }
 
   /**
-   * @deprecated Read `document` from the result of `parseWithMeta`. It follows the last parse. Removed in Kubb v6.
+   * @deprecated Read `document` from the result of `parse`. It follows the last parse. Removed in Kubb v6.
    */
   get document(): Document | null {
     return this.#document
   }
 
   /**
-   * @deprecated Read `sources` from the result of `parseWithMeta`. It follows the last parse. Removed in Kubb v6.
+   * @deprecated Read `sources` from the result of `parse`. It follows the last parse. Removed in Kubb v6.
    */
   get sources(): Array<string> {
     return this.#sources
@@ -96,15 +96,11 @@ class Adapter {
     await Promise.all(this.#pendingValidations.splice(0))
   }
 
-  parse = async (source: AdapterSource, options?: AdapterParseOptions): Promise<ast.InputNode> => {
-    return this.#start(source, options).promise
-  }
-
   /**
-   * Parses like `parse`, and returns the document and the files this call read, so two overlapping parses on one
-   * instance each get their own.
+   * Returns the AST with the document and the files this call read, so two overlapping parses on one instance each
+   * get their own.
    */
-  parseWithMeta = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<Document>> => {
+  parse = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<Document>> => {
     const entry = this.#start(source, options)
     const node = await entry.promise
     return { node, document: entry.document, sources: entry.sources }

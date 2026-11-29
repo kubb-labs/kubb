@@ -63,18 +63,17 @@ describe('inputToAdapterSource', () => {
 describe('parseAdapterSource', () => {
   const source = { type: 'data', data: '' } as const
 
-  it('reads the document and sources from parseWithMeta, not from the last-parse getters', async () => {
+  it('reads the document and sources from the parse result, not from the last-parse getters', async () => {
     const input = ast.factory.createInput()
     const adapter = {
-      ...createMockedAdapter({ parse: async () => input }),
+      ...createMockedAdapter({ parse: async () => ({ node: input, document: 'own', sources: ['/own.yaml'] }) }),
       sources: ['/stale.yaml'],
-      parseWithMeta: async () => ({ node: input, document: 'own', sources: ['/own.yaml'] }),
     }
 
     await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: 'own', sources: ['/own.yaml'] })
   })
 
-  it('falls back to the getters right after parse for an adapter without parseWithMeta', async () => {
+  it('falls back to the getters right after parse for an adapter that returns a bare node', async () => {
     const input = ast.factory.createInput()
     const sources: Array<string> = []
     const parse = async () => {

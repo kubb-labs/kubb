@@ -500,9 +500,8 @@ type ProjectBuild = {
 describe('Kubb#generate', () => {
   it('returns the sources of its own parse, not the last parse of a shared adapter', async () => {
     const adapter = {
-      ...createMockedAdapter(),
+      ...createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document: null, sources: ['/petStore.yaml'] }) }),
       sources: ['/other.yaml'],
-      parseWithMeta: async () => ({ node: ast.factory.createInput(), document: null, sources: ['/petStore.yaml'] }),
     } as Adapter
 
     const { sources } = await createKubb(makeConfig({ adapter }), { hooks: new Hookable<KubbHooks>() }).safeBuild()

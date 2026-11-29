@@ -257,7 +257,7 @@ const adapterText = defineExtension<TextAdapter>({
       },
       async parse() {
         document = options.mode
-        return ast.factory.createInput()
+        return { node: ast.factory.createInput(), document }
       },
       async validate() {},
     }
@@ -286,7 +286,7 @@ describe('defineExtension adapter', () => {
     const adapter = defineExtension<AdapterFactoryOptions<'plain', { strict?: boolean }>>({
       kind: 'adapter',
       meta: { name: 'plain' },
-      build: () => ({ document: null, parse: () => ast.factory.createInput(), validate: async () => {} }),
+      build: () => ({ document: null, parse: () => ({ node: ast.factory.createInput(), document: null }), validate: async () => {} }),
     })({ strict: true })
 
     expect(adapter.options).toStrictEqual({ strict: true })
@@ -299,7 +299,7 @@ describe('deprecated definers', () => {
     const parser = defineParser({ meta: { name: 'text' }, build: () => ({ extNames: undefined, parse: () => '', print: () => '' }) })
     const adapter = createAdapter({
       meta: { name: 'text' },
-      build: () => ({ document: null, parse: () => ast.factory.createInput(), validate: async () => {} }),
+      build: () => ({ document: null, parse: () => ({ node: ast.factory.createInput(), document: null }), validate: async () => {} }),
     })
 
     expect([plugin.kind, parser.kind, adapter.kind]).toStrictEqual(['plugin', 'parser', 'adapter'])

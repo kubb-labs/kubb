@@ -206,7 +206,7 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
   build: ParserBuild<TOptions, TMeta, TNode>
 }): ParserFactory<TOptions, TMeta, TNode>
 /**
- * Defines an adapter and returns a factory that takes the user's options. `parse` must return an `InputNode`.
+ * Defines an adapter and returns a factory that takes the user's options. `parse` must return the `InputNode` as `node`.
  */
 export function defineExtension<T extends AdapterFactoryOptions = AdapterFactoryOptions>(
   definition: { kind: 'adapter' } & AdapterDefinition<T>,
