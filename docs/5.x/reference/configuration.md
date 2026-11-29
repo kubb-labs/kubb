@@ -374,7 +374,7 @@ export default defineConfig({
 ### `security`
 
 :::field{type="{ default?: SecuritySet; cli?: SecuritySet; ci?: SecuritySet; mcp?: SecuritySet; agent?: SecuritySet; sandbox?: SecuritySet; managed?: SecuritySet }"}
-Which local files and hosts a `$ref` in the spec may make Kubb read. Each key is a set for one kind of run, and `default` applies where a kind leaves `read` or `net` out. A refused `$ref` fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). See [Security rules](#security-rules) for the sets and the values.
+Which local files and hosts a `$ref` in the spec may make Kubb read. Each key is a set for one kind of run, and `default` applies to every kind before that kind's own set. A refused `$ref` fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). See [Security rules](#security-rules) for the sets and the values.
 
 ```ts [kubb.config.ts]
 export default defineConfig({
@@ -475,7 +475,7 @@ The [`security`](#security) option holds one set per kind of run. Without it, `k
 
 | Set | When it applies | Built-in rules |
 | --- | --- | --- |
-| `default` | Every kind of run, where its own set leaves `read` or `net` out | Local files inside `root` and the input's folder, public hosts |
+| `default` | Every kind of run, before the kind's own set | Local files inside `root` and the input's folder, public hosts |
 | `cli` | `kubb generate` on your machine, and `unplugin-kubb` | Any host |
 | `ci` | `kubb generate` on a CI runner | The `default` rules |
 | `mcp` | The Kubb MCP server | The `default` rules |
@@ -504,8 +504,8 @@ Each set has `read` for local files and `net` for hosts. A value is `false` for 
 - `kubb validate` applies the same rules as `kubb generate`.
 - Secret files are always refused: `.env`, `.env.*`, key and certificate files, `.npmrc`, `.netrc`, `credentials*.json`, `secret.*`, `secrets.*`, `token.json`, `auth.json`, `kubeconfig*`, `*.tfvars`, and anything under `.git`, `.ssh`, `.aws`, `.kube`, `.gnupg`, `.docker`, or `.kubb`.
 - The `input` your config names is always read. Its folder is readable, and every URL on the origin of a URL input is allowed. The host of a git input is allowed the same way, and a git repository on a host the `net` rules refuse is not fetched.
-- `sandbox` and `managed` take only the deny lists of your `default` set. To open one of them, name it.
-- On a Kubb Studio agent without [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), `security` can only close the run further: deny rules, `false`, and `net.public: false`. A `$ref` to the host of a URL input then gets the address check. With the flag, `security` decides what opens, and everything opens when the config sets no `security`.
+- `sandbox` and `managed` take only what closes a run from your `default` set: deny lists, `false`, and `net.public: false`. To open one of them, set `sandbox` or `managed` itself.
+- On a Kubb Studio agent without [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), `security` can only close the run further, with deny rules, `false`, and `net.public: false`. A `$ref` to the host of a URL input then gets the address check. With the flag, `security` decides what opens, and everything opens when the config sets no `security`.
 - The MCP server lets `security` only close the run further, since the AI client may have written the config.
 
 ### Git input {#git-input}

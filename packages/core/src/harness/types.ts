@@ -74,7 +74,7 @@ export type SecuritySet = {
 export type SecurityKind = 'cli' | 'ci' | 'mcp' | 'agent' | 'sandbox' | 'managed'
 
 /**
- * One set per kind of run. `default` applies where a kind leaves a verb out, except on `sandbox` and
- * `managed`, which only take its `deny` lists.
+ * One set per kind of run. `default` applies to every kind before that kind's own set. `sandbox` and
+ * `managed` take only what closes a run from it.
  */
 export type Security = { default?: SecuritySet } & Partial<Record<SecurityKind, SecuritySet>>

@@ -2,4 +2,4 @@
 '@kubb/cli': patch
 ---
 
-Send the version check and the registry requests through the security harness, and apply `security` in `kubb validate`.
+Apply the `security` rules of the config in `kubb validate`, and check the hosts of the version check and registry requests the same way.
