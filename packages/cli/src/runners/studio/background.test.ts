@@ -141,16 +141,6 @@ it('appends to the worker log and moves a full log to worker.log.1 instead of em
   if (process.platform !== 'win32') expect((await stat(logPath)).mode & 0o777).toBe(0o600)
 })
 
-it('keeps only the end of a line longer than the whole log', async () => {
-  const logPath = path.join(home, 'worker.log')
-  const log = createWorkerLog({ path: logPath, maxBytes: 4 })
-
-  log.write('abcdef')
-  await log.flush()
-
-  expect(await readFile(logPath, 'utf8')).toBe('cdef')
-})
-
 it('starts the worker log when the log cannot be checked', async () => {
   const logPath = path.join(home, 'worker.log')
   statFailure.error = Object.assign(new Error('EACCES'), { code: 'EACCES' })

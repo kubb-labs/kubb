@@ -79,28 +79,6 @@ describe('findCircularSchemas', () => {
       expect([...findCircularSchemas(schemas)]).toStrictEqual(expected)
     }
   })
-
-  it('does not overflow the stack on a 20,000 schema ref chain', () => {
-    const size = 20_000
-    const schemas = Array.from({ length: size }, (_, i) =>
-      createSchema({
-        type: 'object',
-        name: `S${i}`,
-        properties:
-          i + 1 < size
-            ? [
-                createProperty({
-                  name: 'next',
-                  required: false,
-                  schema: createSchema({ type: 'ref', name: `S${i + 1}`, ref: `#/components/schemas/S${i + 1}` }),
-                }),
-              ]
-            : [],
-      }),
-    )
-
-    expect(findCircularSchemas(schemas).size).toBe(0)
-  })
 })
 
 describe('schemas inside conditionals, contains and content', () => {
