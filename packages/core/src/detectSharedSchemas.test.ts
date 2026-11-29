@@ -157,7 +157,7 @@ describe('detectSharedSchemas', () => {
     shop.adapter!.parse = vi.fn(async () => {
       // Like the OAS adapter: report into the active build, or throw outside one.
       if (!Diagnostics.report(missing)) throw new Diagnostics.Error(missing)
-      return ast.factory.createInput({ schemas: [object('Tag', { label: string() })] })
+      return { node: ast.factory.createInput({ schemas: [object('Tag', { label: string() })] }), document: null }
     })
 
     const { schemas, result } = await detect([pets, shop])
