@@ -73,10 +73,6 @@ describe('runCommand', () => {
     expect(result.success).toBe(false)
     expect(result.error?.message).toBe('Error in async listener for "kubb:command:line"')
   })
-
-  it('keeps runHook as the deprecated alias of runCommand', () => {
-    expect(runHook).toBe(runCommand)
-  })
 })
 
 describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names', () => {

@@ -545,9 +545,6 @@ importers:
       '@kubb/core':
         specifier: workspace:*
         version: link:../core
-      '@kubb/renderer-jsx':
-        specifier: workspace:*
-        version: link:../renderer-jsx
 
   packages/parser-ts:
     dependencies:
