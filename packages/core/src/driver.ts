@@ -328,14 +328,14 @@ export class Driver {
     if (this.input || !this.adapter || !this.#adapterSource) return
 
     this.options.signal?.throwIfAborted()
-    const { input, sources } = await parseAdapterSource({
+    const { node, sources } = await parseAdapterSource({
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
       fileRefs: this.options.fileRefs,
       fetch: this.options.fetch,
     })
-    this.input = { node: input, sources }
+    this.input = { node, sources }
   }
 
   /**

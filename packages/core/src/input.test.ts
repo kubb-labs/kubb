@@ -68,10 +68,10 @@ describe('parseAdapterSource', () => {
     const adapter = {
       ...createMockedAdapter({ parse: async () => input }),
       sources: ['/stale.yaml'],
-      parseWithMeta: async () => ({ input, document: 'own', sources: ['/own.yaml'] }),
+      parseWithMeta: async () => ({ node: input, document: 'own', sources: ['/own.yaml'] }),
     }
 
-    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ input, document: 'own', sources: ['/own.yaml'] })
+    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: 'own', sources: ['/own.yaml'] })
   })
 
   it('falls back to the getters right after parse for an adapter without parseWithMeta', async () => {
@@ -83,6 +83,6 @@ describe('parseAdapterSource', () => {
     }
     const adapter = { ...createMockedAdapter({ parse }), sources }
 
-    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ input, document: null, sources: ['/spec.yaml'] })
+    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: null, sources: ['/spec.yaml'] })
   })
 })
