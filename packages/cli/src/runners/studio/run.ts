@@ -2,7 +2,6 @@ import { hostname } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import * as prompts from '@clack/prompts'
 import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
 import { cliReporter, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
@@ -24,6 +23,7 @@ import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
 import { canUseTTY, isRichOutput } from '../../utils/env.ts'
+import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { getConfigs } from '../../config.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
@@ -207,7 +207,7 @@ export function takePairingCode(): string | undefined {
   if (!code.startsWith(PAIRING_CODE_PREFIX)) {
     // The value is not echoed: it may be a secret set in the wrong variable.
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
       help: 'Ask the MCP client for a new code with the kubb_studio_connect tool.',
@@ -272,7 +272,7 @@ export async function loadConfigs(options: Pick<StudioOptions, 'configPath' | 'l
 
   if (!configs.length) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.configNotFound,
       severity: 'error',
       message: 'Config not defined, create a kubb.config.ts or pass it with --config',
     })
@@ -301,7 +301,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
     if (stored?.studioUrl === options.studioUrl) return stored
     if (isCIEnvironment()) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.studioNotPaired,
         severity: 'error',
         message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio login\` on a machine with a browser.`,
       })
@@ -383,13 +383,11 @@ export async function connect(
       recovered = false
       await context.onState?.('connected')
       if (listens && !unwatch) {
-        unwatch = watchKeys({
-          onBackground: () => {
-            background = true
-            stop()
-          },
-          onStop: stop,
-        })
+        const onBackground = () => {
+          background = true
+          stop()
+        }
+        unwatch = createKeyListener({ keys: { b: onBackground, B: onBackground, [CTRL_C]: stop } })?.restore
       }
       if (hinted || context.onState || options.logLevel === 'silent') return
       hinted = true
@@ -468,7 +466,7 @@ async function assertNoBackgroundWorker(): Promise<void> {
   const { getWorkerStatus } = await import('./background.ts')
   if (!(await getWorkerStatus()).running) return
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioWorkerFailed,
     severity: 'error',
     message: 'This project is running in the background. Run `kubb studio stop` first.',
   })
@@ -492,36 +490,6 @@ function logConnected({ agentId, permissions, listens }: { agentId: string; perm
     styleText('dim', listens ? 'Press b to keep running in the background, Ctrl+C to disconnect' : 'Press Ctrl+C to disconnect'),
   ])
   logTip()
-}
-
-/**
- * Listens for single keys on a TTY stdin. Raw mode turns Ctrl+C into a key instead of SIGINT, so it
- * is handled here too. Returns the function that restores the terminal, safe to call twice.
- */
-function watchKeys({ onBackground, onStop }: { onBackground: () => void; onStop: () => void }): () => void {
-  const stdin = process.stdin
-  const onData = (data: Buffer) => {
-    const key = data.toString()
-    if (key === 'b' || key === 'B') onBackground()
-    if (key === '\u0003') onStop()
-  }
-  // A clack spinner reads stdin too and exits the process on Ctrl+C, before the session can close
-  // its socket, so its Ctrl+C alias is lifted while these keys are read.
-  const cancelAlias = prompts.settings.aliases.get('\u0003')
-  prompts.settings.aliases.delete('\u0003')
-  stdin.setRawMode(true)
-  stdin.on('data', onData)
-  stdin.resume()
-  let restored = false
-
-  return () => {
-    if (restored) return
-    restored = true
-    if (cancelAlias) prompts.settings.aliases.set('\u0003', cancelAlias)
-    stdin.off('data', onData)
-    stdin.setRawMode(false)
-    stdin.pause()
-  }
 }
 
 /**

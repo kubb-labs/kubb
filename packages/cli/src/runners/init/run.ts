@@ -81,7 +81,7 @@ function buildConfig({ inputPath, outputPath, plugins }: Choices): string {
   const failed = outcomes.find((outcome) => !outcome.applied)
   if (failed && failed.edit.operation === ConfigEditOperation.ADD_PLUGIN)
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.configEditFailed,
       severity: 'error',
       message: `Could not add ${failed.edit.plugin} to ${KUBB_CONFIG_FILENAME}: ${failed.reason}`,
       help: `Run kubb init without that plugin, then add it with kubb add.`,
@@ -95,7 +95,15 @@ async function firstRun(configPath: string): Promise<number> {
   let files = 0
   for (const config of configs) {
     const result = await createKubb(config).generate()
-    if (!result.success) throw new Error(result.diagnostics.flatMap((diagnostic) => (diagnostic.severity === 'error' ? [diagnostic.message] : [])).join('\n'))
+    if (!result.success) {
+      const errors = result.diagnostics.filter(Diagnostics.isProblem).filter((diagnostic) => diagnostic.severity === 'error')
+      // Keep the first error's code so the failure reports and groups like a `kubb generate` failure.
+      throw new Diagnostics.Error({
+        code: errors[0]?.code ?? Diagnostics.code.unknown,
+        severity: 'error',
+        message: errors.map((diagnostic) => diagnostic.message).join('\n'),
+      })
+    }
     files += result.files.length
   }
   return files
@@ -348,7 +356,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
   } catch (error) {
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
-    process.exit(1)
+    process.exitCode = 1
   }
 }
 

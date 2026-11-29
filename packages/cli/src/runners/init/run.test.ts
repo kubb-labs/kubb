@@ -100,7 +100,8 @@ describe('kubb init', () => {
     await run({ yes: true, input: './openapi.yaml', plugins: 'ts', output: 'src/api', dryRun: off })
 
     expect(output.join('\n')).toContain('fix: Install npm.')
-    expect(process.exit).toHaveBeenCalledWith(1)
+    expect(process.exit).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
   })
 
   it('uses the found spec and writes nothing in a dry run', async () => {

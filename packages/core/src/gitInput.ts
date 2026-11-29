@@ -3,10 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import process from 'node:process'
 import { getErrorMessage, isPublicAddress, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
+import { host } from './host.ts'
 import type { DiagnosticError } from './diagnostics.ts'
 import type { Harness } from './harness/Harness.ts'
 
@@ -139,7 +139,7 @@ export async function checkoutGitInput(
       location: { kind: 'config' },
     })
   }
-  const authEnv = authorization ? gitAuthEnv(process.env, { repo, authorization }) : {}
+  const authEnv = authorization ? gitAuthEnv(host.env(), { repo, authorization }) : {}
   const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
   const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))
   const dispose = () => rm(dir, { recursive: true, force: true })
@@ -153,7 +153,7 @@ export async function checkoutGitInput(
 
   const label = `${redact(repo)}${ref ? ` at ${ref}` : ''}`
   // A prompt would hang the run, so git fails instead; credential helpers and SSH keys still work.
-  const env = { ...process.env, ...authEnv, GIT_TERMINAL_PROMPT: '0' }
+  const env = { ...host.env(), ...authEnv, GIT_TERMINAL_PROMPT: '0' }
   // `--end-of-options` keeps a repo or ref that starts with `-` from being read as a git flag.
   const steps = [
     ['init', '--quiet'],

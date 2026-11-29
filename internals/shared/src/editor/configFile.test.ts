@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { read } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
-import { editConfig, readConfig } from './configFile.ts'
+import { editConfig, readConfig, readImports } from './configFile.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigFileView, extensionKinds, type PluginView } from './types.ts'
 
 const advanced = await read(join(import.meta.dirname, 'advanced.config.txt'))
@@ -193,6 +193,13 @@ describe('readConfig', () => {
       output: { literal: false, value: { nested: { a: 1 } }, locked: [['path'], ['footer'], ['banner'], ['nested', 'b']] },
       group: { literal: false },
     })
+  })
+})
+
+describe('readImports', () => {
+  it('lists each imported module once, and returns a reason for a file it cannot parse', () => {
+    expect(readImports(`import { a } from 'x'\nimport { b } from 'x'\nimport c from 'y'\n`)).toStrictEqual({ imports: ['x', 'y'] })
+    expect(readImports('export default {')).toStrictEqual({ reason: 'the config file could not be parsed' })
   })
 })
 
@@ -711,6 +718,14 @@ describe('editConfig', () => {
       expect(enabled).toBe(
         `import { pluginTs } from '@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'\n\nexport default defineConfig({\n  plugins: [\n    pluginTs(),\n    pluginZod({ inferred: true }),\n  ],\n})\n`,
       )
+    })
+
+    it('reports the shared line when the array cannot be split onto separate lines', () => {
+      const shared = `import { pluginTs } from '@kubb/plugin-ts'\nimport { pluginZod } from '@kubb/plugin-zod'\n\nexport default defineConfig({\n  plugins: [pluginTs(), pluginZod() /* keep */],\n})\n`
+      const result = editConfig({ source: shared, edits: [{ operation: ConfigEditOperation.DISABLE_PLUGIN, plugin: '@kubb/plugin-zod' }] })
+
+      expect(result.changed).toBe(false)
+      expect(result.outcomes[0]).toMatchObject({ applied: false, reason: expect.stringContaining('shares a line with other code') })
     })
 
     it('enabling returns the source byte-for-byte', () => {

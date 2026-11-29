@@ -76,7 +76,7 @@ async function selectExtension({
 }): Promise<string | undefined> {
   if (!entries.length)
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.registryFailed,
       severity: 'error',
       message: `The registry at ${registry} lists no extensions.`,
       help: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
@@ -149,7 +149,7 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
     const registry = registryUrl()
     if (!input && yes)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.invalidArgument,
         severity: 'error',
         message: 'Pass a registry id, such as plugin-zod, when using --yes.',
         help: 'Run `kubb add plugin-zod --yes`, or drop `--yes` to pick from a list.',
@@ -196,7 +196,7 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
     const configFile = manifest.kind === extensionKinds.adapter ? undefined : foundConfig
     if (manifest.kind !== extensionKinds.adapter && !configFile)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.configNotFound,
         severity: 'error',
         message: 'No kubb.config.ts found. Run `kubb init` first, or pass --config.',
         help: 'Run `kubb init` to create a config, or pass its path with `--config`.',
@@ -225,8 +225,13 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
     const preview = configFile && configSource !== undefined ? previewConfig({ details: targets, source: configSource }) : undefined
     // The default parsers written next to a new parser come with `kubb`. A strict node_modules layout
     // only lets the config import direct dependencies, so they are installed at the project's `kubb` version.
-    const before = readImports(configSource ?? '')
-    const added = preview && 'lines' in preview ? readImports(preview.source).filter((name) => !before.includes(name)) : []
+    // A preview with lines parsed both sources, so both import lists are known here.
+    const importsOf = (source: string) => {
+      const result = readImports(source)
+      return 'imports' in result ? result.imports : []
+    }
+    const before = importsOf(configSource ?? '')
+    const added = preview && 'lines' in preview ? importsOf(preview.source).filter((name) => !before.includes(name)) : []
     const bundled = BUNDLED_PACKAGES.filter(
       (name) => added.includes(name) && !versions.has(name) && !targets.some((target) => target.artifact.package === name),
     )

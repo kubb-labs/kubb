@@ -121,6 +121,22 @@ describe('installReporters', () => {
     expect(drained).toStrictEqual(['first', 'second', 'withoutFiles'])
   })
 
+  it('drops the reports of an earlier run that never drained when a new lifecycle starts', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const drained: Array<Array<string | undefined>> = []
+    const reporter = createReporter({ name: 'names', report: (result) => result.config.name, drain: (_context, reports) => void drained.push(reports) })
+    installReporters({ hooks, logLevel: logLevel.info, reporters: [reporter] })
+    for (const name of ['aborted', 'next']) {
+      const { config } = createKubb({ name, root: '/tmp', input: './spec.yaml', output: { path: './gen' }, storage: memoryStorage() })
+      await hooks.callHook('kubb:lifecycle:start', { version: '0.0.0' })
+      await hooks.callHook('kubb:generation:start', { config })
+      await hooks.callHook('kubb:generation:end', { config, storage: memoryStorage(), filesCreated: 0 })
+    }
+    await hooks.callHook('kubb:lifecycle:end')
+
+    expect(drained).toStrictEqual([['next']])
+  })
+
   it.each([false, true])('reports content changes across cleaning, including plugin output outside the main folder (dry run: %s)', async (dryRun) => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-summary-report-'))
     try {

@@ -1,22 +1,11 @@
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { EventEmitter } from 'node:events'
 import { join, relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import type { OperationNode, SchemaNode } from '@kubb/ast'
 import { Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  createBuildTracker,
-  diffBuilds,
-  diffFile,
-  diffOutput,
-  fingerprintFile,
-  listenForKeys,
-  readOutputFiles,
-  readOutputFingerprints,
-  startWatcher,
-} from './utils.ts'
+import { createBuildTracker, diffBuilds, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints, startWatcher } from './utils.ts'
 
 describe('startWatcher', () => {
   let dir: string
@@ -80,39 +69,6 @@ describe('createBuildTracker and diffBuilds', () => {
       schemas: { added: 1, removed: 1 },
       operations: { added: 2, removed: 0 },
     })
-  })
-})
-
-describe('listenForKeys', () => {
-  function createInput(isTTY: boolean) {
-    return Object.assign(new EventEmitter(), {
-      isTTY,
-      setRawMode: vi.fn(),
-      resume: vi.fn(),
-      pause: vi.fn(),
-      setEncoding: vi.fn(),
-    })
-  }
-
-  it('rebuilds on r, quits on q or ctrl+c, and restores raw mode before quitting', () => {
-    const input = createInput(true)
-    const rebuild = vi.fn()
-    const quit = vi.fn()
-    using _once = vi.spyOn(process, 'once').mockReturnValue(process)
-
-    const arm = listenForKeys({ rebuild, quit, input: input as unknown as NodeJS.ReadStream })
-    expect(input.setRawMode).toHaveBeenLastCalledWith(true)
-
-    input.emit('data', 'r')
-    expect(rebuild).toHaveBeenCalledOnce()
-
-    input.emit('data', 'q')
-    expect(input.setRawMode).toHaveBeenLastCalledWith(false)
-    expect(quit).toHaveBeenLastCalledWith(0)
-
-    arm?.()
-    input.emit('data', '\u0003')
-    expect(quit).toHaveBeenLastCalledWith(130)
   })
 })
 

@@ -18,7 +18,8 @@ const isDiscardable = (type: GenerationEventType) => type === 'kubb:files:proces
 
 function createProjections({ debug, root }: { debug: boolean; root: () => string }): Projections {
   // Stacks hold local paths and source lines, which a shared agent must not hand to Studio.
-  const stackOf = (error: Error | undefined) => (debug ? error?.stack : undefined)
+  // Every text a plugin or child process wrote reaches the Studio UI, so terminal escape codes are stripped from all of them.
+  const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
   return {
     'kubb:plugin:start': ({ plugin }) => [{ plugin: { name: plugin.name } }],
     'kubb:plugin:end': ({ plugin, duration, success }) => [{ plugin: { name: plugin.name }, duration, success }],
@@ -41,14 +42,14 @@ function createProjections({ debug, root }: { debug: boolean; root: () => string
     'kubb:info': ({ message, info }) => [{ message: stripVTControlCharacters(message), info }],
     'kubb:success': ({ message, info }) => [{ message: stripVTControlCharacters(message), info }],
     'kubb:warn': ({ message, info }) => [{ message: stripVTControlCharacters(message), info }],
-    'kubb:error': ({ error }) => [{ message: error.message, stack: stackOf(error) }],
+    'kubb:error': ({ error }) => [{ message: stripVTControlCharacters(error.message), stack: stackOf(error) }],
     'kubb:diagnostic': ({ diagnostic }) => [
       {
         code: diagnostic.code,
-        message: diagnostic.message,
+        message: stripVTControlCharacters(diagnostic.message),
         severity: diagnostic.severity,
         location: 'location' in diagnostic ? diagnostic.location : undefined,
-        help: 'help' in diagnostic ? diagnostic.help : undefined,
+        help: 'help' in diagnostic && diagnostic.help !== undefined ? stripVTControlCharacters(diagnostic.help) : undefined,
         plugin: 'plugin' in diagnostic ? diagnostic.plugin : undefined,
         stack: 'cause' in diagnostic ? stackOf(diagnostic.cause) : undefined,
       },
@@ -65,9 +66,15 @@ function createProjections({ debug, root }: { debug: boolean; root: () => string
     'kubb:hooks:start': () => [],
     'kubb:hooks:end': () => [],
     'kubb:hook:start': ({ id, command, args }) => [{ id, command, args: args ? [...args] : undefined }],
-    'kubb:hook:line': ({ id, line }) => [{ id, line }],
+    'kubb:hook:line': ({ id, line }) => [{ id, line: stripVTControlCharacters(line) }],
     'kubb:hook:end': ({ id, command, args, success, error }) => [
-      { id, command, args: args ? [...args] : undefined, success, error: error ? { message: error.message, stack: stackOf(error) } : undefined },
+      {
+        id,
+        command,
+        args: args ? [...args] : undefined,
+        success,
+        error: error ? { message: stripVTControlCharacters(error.message), stack: stackOf(error) } : undefined,
+      },
     ],
   }
 }

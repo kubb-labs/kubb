@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Adapter, type Config, createHarness, Diagnostics, type Harness, type ExtensionKind, type Parser, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
-import { isPathInside, toError } from '@internals/utils'
+import { getErrorMessage, isPathInside, toError } from '@internals/utils'
 import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
 
 /**
@@ -17,6 +17,31 @@ import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.
  */
 
 /**
+ * Whether `import()` or `require.resolve` failed because `packageName` itself, or its entry, was not
+ * found. A missing peer throws the same code for another package, which is a load failure instead.
+ */
+function isNotFound({ error, packageName }: { error: unknown; packageName: string }): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'MODULE_NOT_FOUND') return false
+  const message = getErrorMessage(error).replaceAll('\\', '/')
+  // A missing package is named in quotes. A peer's error names this package only in the importing file's path.
+  if (code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') return message.includes(`/node_modules/${packageName}/package.json`)
+  return message.includes(`'${packageName}'`) || message.includes(`"${packageName}"`)
+}
+
+const NOT_FOUND_CODES = {
+  plugin: Diagnostics.code.pluginNotFound,
+  adapter: Diagnostics.code.moduleNotFound,
+  parser: Diagnostics.code.moduleNotFound,
+} as const
+
+const FAILED_CODES = {
+  plugin: Diagnostics.code.pluginFailed,
+  adapter: Diagnostics.code.adapterFailed,
+  parser: Diagnostics.code.parserFailed,
+} as const
+
+/**
  * Imports a package, falling back to how the user's project would resolve it.
  *
  * `import()` resolves from this file, so a linked or globally installed Studio (`pnpm link`,
@@ -26,7 +51,9 @@ import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.
 async function importFromProject(packageName: string, root: string): Promise<Record<string, unknown>> {
   try {
     return await import(packageName)
-  } catch {
+  } catch (error) {
+    // A package that resolved but failed to evaluate, such as on a syntax error, is the real cause, and a retry would hide it.
+    if (!isNotFound({ error, packageName })) throw error
     const requireModule = createRequire(pathToFileURL(`${root}/`))
     // `requireModule.resolve` picks the package's `require` condition, so prefer the ESM build sitting
     // next to it. Loading the CJS copy would pull in a second `@kubb/core` instance.
@@ -104,10 +131,13 @@ async function loadFactory({
   try {
     mod = await importFromProject(packageName, root)
   } catch (cause) {
+    const notFound = isNotFound({ error: cause, packageName })
     throw new Diagnostics.Error({
-      code: kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.unknown,
+      code: (notFound ? NOT_FOUND_CODES : FAILED_CODES)[kind],
       severity: 'error',
-      message: `${label} "${packageName}" could not be loaded. Make sure it is installed: \`npm install ${packageName}\``,
+      message: notFound
+        ? `${label} "${packageName}" could not be loaded. Make sure it is installed: \`npm install ${packageName}\``
+        : `${label} "${packageName}" is installed but failed to load: ${getErrorMessage(cause)}`,
       cause: toError(cause),
     })
   }
@@ -426,9 +456,12 @@ async function rebuildExtension<T extends Adapter | Parser>({
   const { name } = resolveMeta(disk)
   const installed = [...extensions.values()].find(({ manifest }) => manifest.kind === kind && manifest.name === name)
   const packageName = installed?.package ?? `@kubb/${kind}-${name}`
+  const notFoundCode = NOT_FOUND_CODES[kind]
   const factory = await loadFactory({ packageName, extensions, kind, root }).catch((cause: unknown) => {
+    // An installed extension that fails to load, such as on a missing peer, keeps its own error.
+    if (Diagnostics.from(cause).code !== notFoundCode) throw cause
     throw new Diagnostics.Error({
-      code: kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.unknown,
+      code: notFoundCode,
       severity: 'error',
       message: `The ${kind} "${name}" is not an installed Kubb extension, so Studio cannot change its options. Edit it in the config file.`,
       cause: toError(cause),

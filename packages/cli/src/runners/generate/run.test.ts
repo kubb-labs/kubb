@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -20,6 +21,7 @@ import * as config from '../../config.ts'
 import * as mascot from '../../ui/mascot.ts'
 import * as env from '../../utils/env.ts'
 import { run } from './run.ts'
+import * as watcher from './utils.ts'
 
 // The update check reads `KUBB_HOME`, so a notice stored by a real run never leaks into these tests.
 const kubbHome = mkdtempSync(join(tmpdir(), 'kubb-cli-home-'))
@@ -623,6 +625,66 @@ describe('check', () => {
     ])
   })
 
+  it('stops reading keys before it stops the watcher, so a late key cannot queue a build', async () => {
+    const target = project()
+    const spec = join(target.root, 'openapi.json')
+    writeFileSync(spec, JSON.stringify(target.config.input))
+    const watched = { ...target.config, input: spec } as Config
+    const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode: vi.fn(), resume: vi.fn(), pause: vi.fn(), setEncoding: vi.fn() })
+    let listenersAtStop: number | undefined
+    using _stdin = vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin)
+    using _watcher = vi.spyOn(watcher, 'startWatcher').mockResolvedValue(async () => {
+      listenersAtStop = stdin.listenerCount('data')
+    })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
+    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    const running = run({ logLevel: 'info', watch: true, lockfile: true })
+
+    await vi.waitFor(() => expect(stdin.listenerCount('data')).toBe(1), { timeout: 10_000 })
+    await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
+    stdin.emit('data', 'q')
+    await running
+
+    expect(listenersAtStop).toBe(0)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('keeps watching until SIGTERM, then drains the json reporter once and exits 143', async () => {
+    const target = project()
+    const spec = join(target.root, 'openapi.json')
+    writeFileSync(spec, JSON.stringify(target.config.input))
+    const watched = { ...target.config, input: spec } as Config
+    using stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
+    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    let settled = false
+    const running = run({ logLevel: 'info', watch: true, reporters: ['json'], lockfile: true }).finally(() => {
+      settled = true
+    })
+
+    await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // The watcher is still running, so nothing is reported yet.
+    expect(settled).toBe(false)
+    expect(stdout).not.toHaveBeenCalled()
+
+    process.emit('SIGTERM')
+    await running
+
+    expect(process.exitCode).toBe(143)
+    process.exitCode = undefined
+    expect(stdout).toHaveBeenCalledOnce()
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toHaveLength(1)
+  })
+
   it('adds the files and the check outcome to the json report', async () => {
     const { config, file } = await generated()
     writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
@@ -663,9 +725,10 @@ describe('check', () => {
     expect(failed.at(-1)).toBe('exit 2')
 
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    using _exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-      throw new Error(`exit ${code}`)
-    }) as never)
-    await expect(run({ logLevel: 'info', watch: true, check: true, lockfile: true })).rejects.toThrow('exit 2')
+    using exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    await run({ logLevel: 'info', watch: true, check: true, lockfile: true })
+    expect(exit).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(2)
+    process.exitCode = undefined
   })
 })

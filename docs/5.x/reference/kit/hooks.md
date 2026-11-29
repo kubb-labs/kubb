@@ -60,7 +60,7 @@ A full generation run fires the hooks in this order.
 | `kubb:lifecycle:start`    | `{ version }`                                                     | When `kubb generate` starts, before the first config. CLI only.                          |
 | `kubb:generation:start`   | `{ config }`                                                      | When a run begins, before setup.                                                         |
 | `kubb:setup:start`        | none                                                              | Before the driver and storage are set up.                                                |
-| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline.                                                  |
+| `kubb:setup:end`          | none                                                              | After setup, before the build pipeline. Also fires when setup fails.                     |
 | `kubb:generation:end`     | `{ config, storage, status, diagnostics, filesCreated, hrStart }` | When the run finishes, after the output passes.                                          |
 | `kubb:generation:summary` | `{ duration, fileCount, failedPlugins, status }`                  | Right after `kubb:generation:end`, with the run's totals. `duration` is in milliseconds. |
 | `kubb:lifecycle:end`      | none                                                              | After the last config. CLI only.                                                         |
@@ -101,7 +101,7 @@ These hooks fire after a build without errors, only from `.generate()` with `fsS
 | `kubb:hook:start`   | `{ id, command, name, args }`                 | Before one `postGenerate` command runs.                                                         |
 | `kubb:hook:line`    | `{ id, line }`                                | For each output line of a `postGenerate` command.                                               |
 | `kubb:hook:end`     | `{ id, command, name, args, success, error }` | After one `postGenerate` command finishes. A failed command also carries `stdout` and `stderr`. |
-| `kubb:hooks:end`    | none                                          | After every `postGenerate` command.                                                             |
+| `kubb:hooks:end`    | none                                          | After every `postGenerate` command. Also fires when the run is aborted between them.            |
 
 ## Messaging
 
@@ -128,6 +128,7 @@ When your plugin listens through its `hooks` map, it gets the hooks from `kubb:s
 - `kubb:plugin:setup` fires once per plugin, after its `setup` and before `kubb:build:start`. Kubb calls the plugin's own handler directly.
 - Each listener runs with a context as `this`, the same object `useKubb()` returns. For a hook Kubb fires, such as `kubb:build:start` or `kubb:plugins:end`, that is the plugin's own visit context, the `ctx` its visit hooks get. For a hook fired inside another hook, it is the context of the hook that fired it. The `kubb:generate:*` hooks run with the template context, so `this` is the `ctx` argument.
 - `kubb:lifecycle:start` fires when `kubb generate` starts, before the first config. `.generate()` and the bundler plugins skip it.
+- When a listener throws during the build, Kubb reports [`KUBB_PLUGIN_FAILED`](/docs/5.x/reference/diagnostics#kubb-plugin-failed) for its plugin and goes on, as for a visit hook. The other plugins still run and their files are still written.
 
 ### Visit hooks {#visit-hooks}
 

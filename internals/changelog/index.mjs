@@ -50,12 +50,20 @@ function formatDate() {
   return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-/** Keeps each release line attached to a single package to avoid duplicates in fixed groups. */
-export function getPrimaryPackage(packages) {
-  return Object.entries(packages)[0]
+/**
+ * Reports a changelog problem on stderr and fails the release command, so a release never ships
+ * with a missing or incomplete changelog without anyone noticing.
+ */
+function fail({ message, error }) {
+  const detail = error instanceof Error ? error.message : String(error)
+  console.error(`[changelog] ${message}${error ? `: ${detail}` : ''}`)
+  process.exitCode = 1
 }
 
-function buildBlock({ version, byPackage, contributors, typeOrder, typeHeaders }) {
+/**
+ * Renders the root CHANGELOG.md block for one release.
+ */
+export function buildBlock({ version, byPackage, contributors, typeOrder = DEFAULTS.typeOrder, typeHeaders = DEFAULTS.typeHeaders }) {
   const lines = [`## v${version} — ${formatDate()}`, '']
 
   for (const pkg of [...byPackage.keys()].sort()) {
@@ -84,7 +92,12 @@ function buildBlock({ version, byPackage, contributors, typeOrder, typeHeaders }
   return lines.join('\n')
 }
 
-function aggregate(entries) {
+/**
+ * Groups release lines by package and bump type, and collects the contributors. A changeset that
+ * lists several packages appears under each of them. `getReleaseLine` already skips the repeat calls
+ * changesets makes for one changeset, so no line is listed twice under one package.
+ */
+export function aggregate(entries) {
   /** @type {Map<string, Map<string, string[]>>} */
   const byPackage = new Map()
   const contributors = new Set()
@@ -92,36 +105,42 @@ function aggregate(entries) {
   for (const { packages, line } of entries) {
     for (const c of extractContributors(line)) contributors.add(c)
 
-    const primaryPackage = getPrimaryPackage(packages)
-    if (!primaryPackage) continue
-
-    const [pkg, pkgType] = primaryPackage
-    if (!byPackage.has(pkg)) byPackage.set(pkg, new Map())
-    const byType = byPackage.get(pkg)
-    if (!byType.has(pkgType)) byType.set(pkgType, [])
-    byType.get(pkgType).push(line)
+    for (const [pkg, pkgType] of Object.entries(packages)) {
+      if (!byPackage.has(pkg)) byPackage.set(pkg, new Map())
+      const byType = byPackage.get(pkg)
+      if (!byType.has(pkgType)) byType.set(pkgType, [])
+      byType.get(pkgType).push(line)
+    }
   }
 
   return { byPackage, contributors: [...contributors].sort() }
 }
 
-function flush() {
+/**
+ * Writes the pending release lines into the root CHANGELOG.md once. Runs on process exit.
+ */
+export function flush() {
   if (!pending.length) return
+  const entries = pending.splice(0)
 
   const { rootChangelog, versionPackage, typeOrder, typeHeaders } = {
     ...DEFAULTS,
-    ...(pending[0]?.options ?? {}),
+    ...(entries[0]?.options ?? {}),
   }
 
   let version
   try {
     version = JSON.parse(fs.readFileSync(versionPackage, 'utf8')).version
-  } catch {
+  } catch (error) {
+    fail({ message: `Could not read the version from ${versionPackage}, so ${rootChangelog} was not written`, error })
     return
   }
-  if (!version) return
+  if (!version) {
+    fail({ message: `${versionPackage} has no version, so ${rootChangelog} was not written` })
+    return
+  }
 
-  const { byPackage, contributors } = aggregate(pending)
+  const { byPackage, contributors } = aggregate(entries)
 
   const existing = fs.existsSync(rootChangelog) ? fs.readFileSync(rootChangelog, 'utf8') : ''
   const body = existing.startsWith('---') ? existing.replace(/^---[\s\S]*?---\n\n?/, '') : existing
@@ -152,7 +171,8 @@ export async function getReleaseLine(changeset, type, options = {}) {
   let line
   try {
     line = await changelogGithub.getReleaseLine(changeset, type, options)
-  } catch {
+  } catch (error) {
+    fail({ message: `Could not fetch the GitHub links for changeset ${changeset.id}, so its entry has no PR or commit links`, error })
     line = `- ${changeset.summary}`
   }
   const packages = Object.fromEntries(changeset.releases.map((r) => [r.name, r.type]))

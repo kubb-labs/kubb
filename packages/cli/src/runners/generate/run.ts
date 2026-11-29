@@ -33,7 +33,8 @@ import { getConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import { createOutputCheck, type OutputCheck } from './outputCheck.ts'
-import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, listenForKeys, startWatcher } from './utils.ts'
+import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
+import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
 type FormatterName = Exclude<NonNullable<Config['output']['format']>, 'auto' | false>
@@ -141,7 +142,10 @@ function logRebuild({ diff: { schemas, operations }, durationMs }: { diff: Build
 }
 
 /**
- * Generates the configs, then again whenever a local `input` file changes. Returns whether the build succeeded when there is no file to watch.
+ * Generates the configs, then again whenever a local `input` file changes. Resolves only once
+ * watching ends, on `q`, Ctrl+C, `SIGINT`, or `SIGTERM`, so the caller ends the lifecycle and drains
+ * the reporters once. A signal sets the exit code to 130 or 143. Returns whether the build succeeded
+ * when there is no file to watch.
  */
 async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { quiet: boolean }): Promise<boolean> {
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
@@ -185,32 +189,42 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
       .catch((error) => void Diagnostics.emit(hooks, error))
     return queue
   }
-  const armKeys = quiet
-    ? undefined
-    : listenForKeys({
-        rebuild: () => void rebuild(),
-        quit: (code) => void Promise.resolve(hooks.callHook('kubb:lifecycle:end')).finally(() => process.exit(code)),
-      })
+  const { promise: ended, resolve: end } = Promise.withResolvers<number>()
+  const keys = quiet ? undefined : createKeyListener({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(130) } })
+  const armKeys = keys?.arm
+  const onInterrupt = () => end(130)
+  const onTerminate = () => end(143)
+  process.once('SIGINT', onInterrupt)
+  process.once('SIGTERM', onTerminate)
 
-  // The watcher ignores its startup state, so run the first build here. A failing one keeps watching so the user can fix the input.
-  await rebuild()
-  await startWatcher(watchPaths, rebuild, { info: logInfo, error: logError })
-  return true
+  try {
+    // The watcher ignores its startup state, so run the first build here. A failing one keeps watching so the user can fix the input.
+    await rebuild()
+    const stopWatching = await startWatcher(watchPaths, rebuild, { info: logInfo, error: logError })
+    const code = await ended
+    // Keys stop first, so a late `r` cannot queue a build after the drain below.
+    keys?.restore()
+    await stopWatching()
+    // A build that is still running finishes, so its report is part of the final drain.
+    await queue
+    if (code) process.exitCode = code
+    return true
+  } finally {
+    process.off('SIGINT', onInterrupt)
+    process.off('SIGTERM', onTerminate)
+    keys?.restore()
+  }
 }
 
 /**
  * Starts a check for `--check`, which cannot run with `--watch`. With a check, exit code 1 means
  * "out of date", so a failure moves to 2.
  */
-function startOutputCheck({ check = false, diff = false, watch, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'watch' | 'lockfile'>): {
+function startOutputCheck({ check = false, diff = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'lockfile'>): {
   outputCheck?: OutputCheck
   failureExitCode: number
 } {
   if (!check) return { failureExitCode: 1 }
-  if (watch) {
-    logError('--check cannot run with --watch. Remove one of them.')
-    process.exit(2)
-  }
 
   return { outputCheck: createOutputCheck({ diff, lockfile }), failureExitCode: 2 }
 }
@@ -282,7 +296,6 @@ function reportOutcome({
 }): void {
   if (outputCheck && succeeded) printRawDiffs({ outputCheck, json, silent })
   if (outputCheck?.missingLockfile && json && !silent) warnMissingLockfile({ lockfile })
-  // `exitCode`, not `exit()`, so the payload piped to the telemetry process is flushed first.
   if (!succeeded) {
     process.exitCode = failureExitCode
     return
@@ -316,6 +329,60 @@ async function generateOrSkip({
 }
 
 /**
+ * Loads the configs while the banner plays. A failure has no reporter installed yet, so it is reported
+ * through the default `cli` reporter, and the result is `undefined`.
+ */
+async function loadConfigs({
+  configPath,
+  input,
+  watchMode,
+  logLevelKey,
+  cliReporters,
+  hooks,
+  logLevel,
+  quiet,
+  json,
+}: {
+  configPath?: string
+  input?: string
+  watchMode: boolean
+  logLevelKey: string
+  cliReporters?: Array<ReporterName>
+  hooks: Hookable<KubbHooks>
+  logLevel: number
+  quiet: boolean
+  json: boolean
+}): Promise<Array<Config> | undefined> {
+  // Once the config settles the banner jumps to its last frame, so no frame lands between log lines.
+  const bannerCut = new AbortController()
+  const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
+  const loading = getConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'], reporters: cliReporters })
+  // Handles a rejection here too, so it does not count as unhandled while the banner plays.
+  void loading.then(
+    () => bannerCut.abort(),
+    () => bannerCut.abort(),
+  )
+  await banner
+
+  if (!quiet) logIntro({ title: 'Configuration' })
+
+  const configSpinner = createSpinner()
+  try {
+    if (!quiet) configSpinner.start('Loading config')
+    const loaded = await loading
+    if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
+    return loaded.configs
+  } catch (error) {
+    if (!quiet) configSpinner.error('Config failed loading')
+    if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
+    // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
+    await Diagnostics.emit(hooks, error)
+    if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
+    return undefined
+  }
+}
+
+/**
  * Runs the full Kubb generation lifecycle for the given CLI options.
  * Loads configs, sets up the reporters (CLI `--reporter` picks which of `config.reporters` to trigger),
  * calls `generate` for each config entry, and prints an update notice when a newer version is known.
@@ -332,7 +399,14 @@ export async function run({
   force,
   lockfile,
 }: GenerateCommandOptions): Promise<void> {
-  const { outputCheck, failureExitCode } = startOutputCheck({ check, diff, watch: watchMode, lockfile })
+  // Every exit below sets `process.exitCode` and returns instead of calling `exit()`, so the payload
+  // piped to the telemetry process is flushed first.
+  if (check && watchMode) {
+    logError('--check cannot run with --watch. Remove one of them.')
+    process.exitCode = 2
+    return
+  }
+  const { outputCheck, failureExitCode } = startOutputCheck({ check, diff, lockfile })
 
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
   const updateCheck = new AbortController()
@@ -351,50 +425,11 @@ export async function run({
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
   if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
 
-  // The config loads while the banner plays. Once it settles the banner jumps to its last frame, so
-  // the build starts right away and no frame lands between log lines.
-  const bannerCut = new AbortController()
-  const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
-  const loading = getConfigs({
-    configPath,
-    input,
-    watch: watchMode,
-    logLevel: logLevelKey as CLIOptions['logLevel'],
-    reporters: cliReporters,
-  })
-  // A rejection is handled below; this also keeps it from counting as unhandled during the banner.
-  void loading.then(
-    () => bannerCut.abort(),
-    () => bannerCut.abort(),
-  )
-  await banner
-
-  if (!quiet) {
-    logIntro({ title: 'Configuration' })
-  }
-
-  // Load the config first so `config.reporters` can pick the reporters. A failure here has no
-  // reporter installed yet, so fall back to the default `cli` reporter to surface it.
-  const configSpinner = createSpinner()
-  let configs: Array<Config>
-  let resolvedConfigPath: string
-  try {
-    if (!quiet) configSpinner.start('Loading config')
-
-    const loaded = await loading
-    configs = loaded.configs
-    resolvedConfigPath = loaded.configPath
-
-    if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), resolvedConfigPath))}`)
-  } catch (error) {
-    if (!quiet) configSpinner.error('Config failed loading')
-
-    if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
-    // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
-    await Diagnostics.emit(hooks, error)
-
-    if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
-    process.exit(failureExitCode)
+  const configs = await loadConfigs({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
+  if (!configs) {
+    updateCheck.abort()
+    process.exitCode = failureExitCode
+    return
   }
 
   // Without a reporter nothing is printed, not even an error, so a config written without
@@ -426,7 +461,8 @@ export async function run({
       logTip()
     }
   } catch (error) {
+    updateCheck.abort()
     await Diagnostics.emit(hooks, error)
-    process.exit(failureExitCode)
+    process.exitCode = failureExitCode
   }
 }

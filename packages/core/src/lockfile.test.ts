@@ -50,6 +50,22 @@ describe('createLockfile', () => {
     expect(lockfile.matches({ key: file(name), ...entry })).toBe(expected)
   })
 
+  it('reads back the lockfile a staging storage wrote, not the one on disk', async () => {
+    const { root, file, lock } = project()
+    writeFileSync(lock, JSON.stringify({ lockfileVersion: 1, files: {} }))
+    const staging = memoryStorage()
+    await staging.writeItem(file('a.ts'), formatted)
+    const first = await createLockfile({ storage: staging, root })
+    first.add({ key: file('a.ts'), source: 'const a = 1' })
+    await first.write()
+
+    const staged = await createLockfile({ storage: staging, root })
+
+    expect(staged.matches({ key: file('a.ts'), source: 'const a = 1', disk: formatted })).toBe(true)
+    // The file on disk is left as it was.
+    expect(JSON.parse(readFileSync(lock, 'utf8'))).toStrictEqual({ lockfileVersion: 1, files: {} })
+  })
+
   it('writes the files sorted and keyed by the path from the root', async () => {
     const { root, file, lock } = project()
     await storage.writeItem(file('b.ts'), 'const b = 2;\n')

@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { createMockedAdapter } from '@kubb/core/mocks'
 import { callTool } from '../mocks/fakeKubb.ts'
+import { MAX_OUTPUT_CHARS } from '../utils.ts'
 import { initTool } from './init.ts'
 import { generateTool } from './generate.ts'
 
@@ -40,6 +42,20 @@ describe('generate tool', () => {
       severity: 'error',
       docsUrl: expect.stringContaining('/diagnostics#kubb-input-not-found'),
     })
+  })
+
+  it('cuts a failure past the output cap and keeps the diagnostics first', async () => {
+    const configPath = join(dir, 'kubb.long.config.ts')
+    const failing = { ...missingInput, adapter: createMockedAdapter({ parse: async () => Promise.reject(new Error(`broken ${'x'.repeat(40_000)}`)) }) }
+    Object.assign(globalThis, { __kubbMcpLongConfig: failing })
+    await writeFile(configPath, `export default globalThis.__kubbMcpLongConfig\n`)
+
+    const { isError, text } = await run({ configPath })
+
+    expect(isError).toBe(true)
+    expect(text.length).toBeLessThanOrEqual(MAX_OUTPUT_CHARS)
+    expect(text).toMatch(/^Build failed:\n/)
+    expect(text).toContain('[Output cut: showing the first')
   })
 
   it('generates the first entry of an array config', async () => {

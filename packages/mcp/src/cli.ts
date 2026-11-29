@@ -77,12 +77,14 @@ export function runCli({ bin, args }: { bin: string; args: ReadonlyArray<string>
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk) && stdout.push(chunk))
     child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk) && stderr.push(chunk))
     const text = (parts: Array<Buffer>) => stripVTControlCharacters(Buffer.concat(parts).toString('utf8')).trim()
-    child.on('error', reject)
-    child.on('close', (exitCode, signal) => {
+    // Both events settle through here: a failed spawn may never emit `close`, and an armed timer would hold the event loop.
+    const settle = (finish: () => void) => {
       clearTimeout(timeoutTimer)
       clearTimeout(killTimer)
-      resolve({ exitCode, signal, output: text(chunks), stdout: text(stdout), stderr: text(stderr) })
-    })
+      finish()
+    }
+    child.on('error', (error) => settle(() => reject(error)))
+    child.on('close', (exitCode, signal) => settle(() => resolve({ exitCode, signal, output: text(chunks), stdout: text(stdout), stderr: text(stderr) })))
   })
 }
 

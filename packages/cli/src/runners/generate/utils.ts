@@ -30,7 +30,8 @@ export type WatcherLog = {
  * Starts a file watcher on the given paths and calls `cb` on any change.
  * Ignores `.git` and `node_modules` directories. Event bursts (an editor save emits several)
  * are debounced into one call. `cb` must never reject: its result is not awaited, so the caller
- * serializes and reports its own builds. Resolves to a function that stops watching.
+ * serializes and reports its own builds. Resolves to a function that stops watching. The caller
+ * owns `SIGINT` and `SIGTERM`, so it can end the run and report before the process exits.
  */
 export async function startWatcher(
   path: Array<string>,
@@ -41,10 +42,6 @@ export async function startWatcher(
   // `ignoreInitial` skips the `add` events chokidar fires for existing files at startup, which
   // would otherwise rebuild right after the initial run.
   const watcher = watch(path, { ignorePermissionErrors: true, ignored: WATCHER_IGNORED_PATHS, ignoreInitial: true })
-
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => void watcher.close())
-  }
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -285,6 +282,43 @@ export function createChangeTally(): ChangeTally {
 }
 
 /**
+ * Compares each generated file in `paths` with its copy from before generation, 50 at a time, and
+ * counts the unchanged ones. `onChange` gets each changed file with both texts and its index in
+ * `paths`. A path `readAfter` has no text for is skipped. Shared by `--dry-run` and `--check`.
+ */
+export async function compareOutputs({
+  paths,
+  readAfter,
+  readBefore,
+  lockfile,
+  onChange,
+}: {
+  paths: ReadonlySet<string>
+  readAfter: (path: string) => Promise<string | null>
+  readBefore: (path: string) => Promise<string | null>
+  lockfile?: Pick<Lockfile, 'matches'>
+  onChange: (changed: { change: FileChange; before: string | null; after: string; index: number }) => void
+}): Promise<{ unchanged: number; fromLockfile: number }> {
+  const counts = { unchanged: 0, fromLockfile: 0 }
+  await inParallel({
+    items: [...paths],
+    limit: 50,
+    run: async (filePath, index) => {
+      const [after, before] = await Promise.all([readAfter(filePath), readBefore(filePath)])
+      if (after === null) return
+      const change = diffFile({ path: filePath, next: after, previous: before, lockfile })
+      if (change === undefined || change === 'lockfile') {
+        counts.unchanged++
+        if (change === 'lockfile') counts.fromLockfile++
+        return
+      }
+      onChange({ change, before, after, index })
+    },
+  })
+  return counts
+}
+
+/**
  * Compares generated output with the files captured before generation. The lockfile recognizes
  * output rewritten by a formatter, and `clean` includes files the run would delete.
  */
@@ -304,22 +338,18 @@ export async function diffOutput({
    */
   previousFiles: ReadonlyMap<string, string>
 }): Promise<{ files: Array<FileChange>; unchanged: number; fromLockfile: number }> {
-  // `null` marks an unchanged file. A path the storage does not hold leaves a hole, which `filter` skips.
-  const results: Array<FileChange | null> = []
-  let fromLockfile = 0
-  await inParallel({
-    items: [...paths],
-    limit: 50,
-    run: async (filePath, index) => {
-      const next = await storage.readItem(filePath)
-      if (next === null) return
-      const change = diffFile({ path: filePath, next, previous: previousFiles.get(filePath) ?? null, lockfile })
-      if (change === 'lockfile') fromLockfile++
-      results[index] = typeof change === 'object' ? change : null
+  // Indexed by path order, so the files keep the order of `paths`. `filter` skips the holes.
+  const changes: Array<FileChange> = []
+  const { unchanged, fromLockfile } = await compareOutputs({
+    paths,
+    readAfter: (filePath) => storage.readItem(filePath),
+    readBefore: async (filePath) => previousFiles.get(filePath) ?? null,
+    lockfile,
+    onChange: ({ change, index }) => {
+      changes[index] = change
     },
   })
-  const files = results.filter((result) => result !== null)
-  const unchanged = results.filter((result) => result === null).length
+  const files = changes.filter(Boolean)
   if (clean) {
     for (const [filePath, source] of previousFiles) {
       if (!paths.has(filePath)) files.push({ status: 'D', path: filePath, added: 0, removed: splitLines(source.trimEnd()).length })
@@ -327,47 +357,4 @@ export async function diffOutput({
   }
 
   return { files, unchanged, fromLockfile }
-}
-
-export type KeyInput = Pick<NodeJS.ReadStream, 'isTTY' | 'setRawMode' | 'resume' | 'pause' | 'setEncoding' | 'on'>
-
-export type ListenForKeysOptions = {
-  rebuild: () => void
-  /**
-   * Ends the process with this exit code: `0` for `q`, `130` for ctrl+c, which raw mode turns into a key.
-   */
-  quit: (code: number) => void
-  input?: KeyInput
-}
-
-/**
- * Reads `r` (rebuild) and `q` (quit) from an interactive stdin in raw mode, and keeps ctrl+c
- * working. Returns `undefined` when stdin is not a TTY. Otherwise returns `arm`, which turns raw
- * mode back on: a spinner restores the terminal when it stops, so call it after each build. Raw mode
- * is restored on exit.
- */
-export function listenForKeys({ rebuild, quit, input = process.stdin }: ListenForKeysOptions): (() => void) | undefined {
-  if (!input.isTTY) return undefined
-
-  const arm = () => {
-    input.setRawMode(true)
-    input.resume()
-  }
-  input.setEncoding('utf8')
-  input.on('data', (data: string) => {
-    const key = data.trim()
-    if (key === 'r') {
-      rebuild()
-      return
-    }
-    if (key === 'q' || data === '\u0003') {
-      input.setRawMode(false)
-      input.pause()
-      quit(key === 'q' ? 0 : 130)
-    }
-  })
-  process.once('exit', () => input.setRawMode(false))
-  arm()
-
-  return arm
 }

@@ -3,10 +3,21 @@ import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/pr
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { findConfigFile, getConfigFolder } from '@internals/shared'
 import { kubbStorage, resolveKubbDir } from '@kubb/core'
 import type { AgentPermission } from '@kubb/studio/protocol'
 
-const projectBase = (project = process.cwd()) => path.join('projects', hash('sha256', project))
+/**
+ * The folder that identifies a Studio project: the folder of the Kubb config that `findConfigFile`
+ * finds from `cwd`, walking up like `kubb generate` does. Falls back to `cwd` when there is no config.
+ * Every subfolder of a project shares one pairing, machine secret, and background worker.
+ */
+export function getProjectRoot(cwd = process.cwd()): string {
+  const file = findConfigFile(cwd)
+  return file ? getConfigFolder(file) : path.resolve(cwd)
+}
+
+const projectBase = (project = getProjectRoot()) => path.join('projects', hash('sha256', project))
 
 /**
  * Root for the credential and machine identity of the current project, inside `KUBB_HOME`.
@@ -14,7 +25,7 @@ const projectBase = (project = process.cwd()) => path.join('projects', hash('sha
  * Studio agents are project connections, so two projects on one machine must not share the same
  * persisted token or machine secret.
  */
-export function getProjectKubbHome(project = process.cwd()): string {
+export function getProjectKubbHome(project = getProjectRoot()): string {
   return resolveKubbDir(projectBase(project))
 }
 
@@ -58,8 +69,8 @@ export type Credentials = {
    */
   organizationSlug?: string
   /**
-   * Permissions the user has already granted, keyed by absolute project path, so the CLI asks
-   * once per project instead of on every run.
+   * Permissions the user has already granted, keyed by the absolute {@link getProjectRoot} path, so
+   * the CLI asks once per project instead of on every run.
    */
   projects?: Record<string, Partial<Record<AgentPermission, boolean>>>
 }

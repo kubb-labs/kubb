@@ -114,8 +114,8 @@ async function isPrivateUrlInput(input: string): Promise<boolean> {
  * and the `$ref` limit does not cover it, so a symlink inside the project must not lead outside it.
  */
 async function inputRefusal({ input, root, isFilePath }: { input: string; root: string; isFilePath: boolean }): Promise<string | undefined> {
-  if (isFilePath && !(await isRealPathInside({ target: path.resolve(root, input), base: root }))) return 'the input is a file outside the project'
-  if (await isPrivateUrlInput(input)) return 'the input is a URL on a host that is not public'
+  if (isFilePath && !(await isRealPathInside({ target: path.resolve(root, input), base: root }))) return AgentMessage.INPUT_OUTSIDE_PROJECT
+  if (await isPrivateUrlInput(input)) return AgentMessage.INPUT_PRIVATE_HOST
   return undefined
 }
 
@@ -130,9 +130,14 @@ type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType
 /**
  * Studio closed with {@link AgentCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
  */
-export class InvalidAgentTokenError extends Error {
+export class InvalidAgentTokenError extends Diagnostics.Error {
   constructor(studioUrl: string) {
-    super(`Kubb Studio rejected this agent's token. It expired or was revoked, or the agent was deleted in ${studioUrl}.`)
+    super({
+      code: Diagnostics.code.studioRefused,
+      severity: 'error',
+      message: `Kubb Studio rejected this agent's token. It expired or was revoked, or the agent was deleted in ${studioUrl}.`,
+      help: 'Pair again with `kubb studio login`.',
+    })
     this.name = 'InvalidAgentTokenError'
   }
 }
@@ -140,9 +145,14 @@ export class InvalidAgentTokenError extends Error {
 /**
  * Studio closed with {@link AgentCloseCode.INCOMPATIBLE}. Only an upgrade helps.
  */
-export class IncompatibleAgentError extends Error {
+export class IncompatibleAgentError extends Diagnostics.Error {
   constructor({ studioUrl, detail }: { studioUrl: string; detail?: string }) {
-    super(`Kubb Studio at ${studioUrl} requires a newer agent${detail ? `: ${detail}` : ''}. Upgrade kubb or the Kubb agent image.`)
+    super({
+      code: Diagnostics.code.studioIncompatible,
+      severity: 'error',
+      message: `Kubb Studio at ${studioUrl} requires a newer agent${detail ? `: ${detail}` : ''}.`,
+      help: 'Upgrade kubb or the Kubb agent image.',
+    })
     this.name = 'IncompatibleAgentError'
   }
 }
@@ -422,7 +432,7 @@ class Agent extends RpcTarget implements AgentApi {
   async #refuse({
     message,
     permission,
-    code = Diagnostics.code.unknown,
+    code = Diagnostics.code.studioCommandRefused,
   }: {
     message: string
     permission?: AgentPermission
@@ -701,8 +711,8 @@ class Agent extends RpcTarget implements AgentApi {
     const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
     if (!this.#permissions.allowConfigEdit) {
-      await this.#warn({ message: 'Ignored save: editing kubb.config.ts was not granted' })
-      return refuse('the agent was not granted permission to edit kubb.config.ts')
+      await this.#warn({ message: `Ignored save: ${AgentMessage.CONFIG_EDIT_NOT_ALLOWED}`, permission: AgentPermission.CONFIG_EDIT })
+      return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED)
     }
 
     // A running generation reloads the config, so it would see half the change.
@@ -767,8 +777,8 @@ class Agent extends RpcTarget implements AgentApi {
     // A blank input goes on unchanged, so the config writer refuses it before any file is written.
     if (edit?.operation !== ConfigEditOperation.SET_INPUT || typeof edit.input !== 'string' || !edit.input.trim()) return edit
     if (!this.#permissions.allowSaveInput) {
-      await this.#warn({ message: 'Ignored the spec to save: saving the input was not granted', permission: AgentPermission.SAVE_INPUT })
-      return { reason: 'the agent was not granted permission to save the input' }
+      await this.#warn({ message: `Ignored the spec to save: ${AgentMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: AgentPermission.SAVE_INPUT })
+      return { reason: AgentMessage.SAVE_INPUT_NOT_ALLOWED }
     }
     const kind = getInputKind(edit.input)
     const isFilePath = isFileInput(edit.input, kind)
@@ -811,11 +821,11 @@ class Agent extends RpcTarget implements AgentApi {
     }
   }
 
-  /** Why a command that touches the project cannot start right now. */
-  #busy(): string | undefined {
-    if (this.#session.active) return 'a generation is in progress'
-    if (this.#session.install) return 'an install, update, or remove is in progress'
-    if (this.#session.saving) return 'a save is in progress'
+  // Gives the same message for every command, so Studio matches one refusal per condition.
+  #busy(): AgentMessage | undefined {
+    if (this.#session.active) return AgentMessage.GENERATION_IN_PROGRESS
+    if (this.#session.install) return AgentMessage.INSTALL_IN_PROGRESS
+    if (this.#session.saving) return AgentMessage.SAVE_IN_PROGRESS
     return undefined
   }
 

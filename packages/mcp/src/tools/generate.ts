@@ -5,7 +5,7 @@ import { type Config, createKubb, type Diagnostic, Diagnostics, getInputKind, ty
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
-import { checkConfigPath, checkInputPath, checkOutputPath, clientHarness, formatDiagnostics } from '../utils.ts'
+import { checkConfigPath, checkInputPath, checkOutputPath, clientHarness, formatDiagnostics, truncateOutput } from '../utils.ts'
 import { configPathSchema } from './shared.ts'
 
 const generateSchema = v.object({
@@ -94,7 +94,13 @@ export const generateTool = defineTool(
     const failure = (title: string, diagnostics: ReadonlyArray<Diagnostic>) => {
       const serialized = diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic))
       const log = messages.length ? `\n\nMessages:\n${messages.join('\n')}` : ''
-      return tool.error(`${title}:\n${formatDiagnostics(diagnostics)}\n\n\`\`\`json\n${JSON.stringify(serialized, null, 2)}\n\`\`\`${log}`)
+      // The diagnostics come first, so a cut keeps them and drops the JSON and the messages after them.
+      return tool.error(
+        truncateOutput(
+          `${title}:\n${formatDiagnostics(diagnostics)}\n\n\`\`\`json\n${JSON.stringify(serialized, null, 2)}\n\`\`\`${log}`,
+          () => 'Fix the diagnostics shown first, then call kubb_generate again.',
+        ),
+      )
     }
 
     try {
@@ -149,7 +155,12 @@ export const generateTool = defineTool(
 
       notify('BUILD_SUCCESS', `Build completed successfully - Generated ${result.files.length} files`)
 
-      return tool.text(`Build completed successfully!\n\nGenerated ${result.files.length} files\n\n${messages.join('\n')}`)
+      return tool.text(
+        truncateOutput(
+          `Build completed successfully!\n\nGenerated ${result.files.length} files\n\n${messages.join('\n')}`,
+          () => 'Later warnings are left out.',
+        ),
+      )
     } catch (caughtError) {
       return failure('Build error', [Diagnostics.from(caughtError)])
     }

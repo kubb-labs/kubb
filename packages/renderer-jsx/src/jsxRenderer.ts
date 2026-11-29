@@ -1,3 +1,4 @@
+import { createDiagnosticError } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import { Fragment, isKubbElement, type JSX } from './jsx-runtime.ts'
 import type { JsxRenderer, KubbReactElement } from './types.ts'
@@ -7,6 +8,29 @@ type HostProps = Record<string, unknown>
 type HostElement = { [K in HostTag]: { type: K; props: JSX.IntrinsicElements[K] } }[HostTag]
 type OnText = (text: string) => void
 type OnHost = (host: HostElement) => void
+
+function renderError({ message, help }: { message: string; help: string }): Error {
+  return createDiagnosticError({ code: 'KUBB_RENDER_FAILED', message, help })
+}
+
+function unexpectedValue(value: unknown): never {
+  if (typeof (value as { then?: unknown }).then === 'function') {
+    throw renderError({
+      message: '[jsx] A component returned a Promise. The JSX renderer does not support async components.',
+      help: 'Load the data before rendering, and keep every component synchronous.',
+    })
+  }
+  if (typeof value === 'object' && value !== null && '$$typeof' in value) {
+    throw renderError({
+      message: `[jsx] A component returned an element from another JSX runtime (${String(value.$$typeof)}).`,
+      help: 'Set `jsxImportSource` to `@kubb/renderer-jsx` in the tsconfig or the file pragma, so JSX creates Kubb elements.',
+    })
+  }
+  throw renderError({
+    message: `[jsx] A component returned a value of type ${typeof value} that is not a Kubb element, string, number, or array.`,
+    help: 'Return JSX, a string, a number, or an array of them.',
+  })
+}
 
 /** Walks `element` through arrays, Fragments and function components, calling `onText` and `onHost`. */
 function walkElement(element: unknown, onText: OnText, onHost: OnHost): void {
@@ -37,7 +61,10 @@ function walkElement(element: unknown, onText: OnText, onHost: OnHost): void {
     if (typeof type === 'string') {
       onHost({ type, props } as HostElement)
     }
+    return
   }
+
+  unexpectedValue(element)
 }
 
 /** Returns the `children` prop of a host element, or `undefined` for tags without one. */
@@ -124,7 +151,10 @@ function collectFileChildren(element: unknown): FileChildren {
     element,
     (text) => {
       if (text.trim()) {
-        throw new Error(`[jsx] '${text}' should be part of a <Code> or <Raw> component when using the <File/> component`)
+        throw renderError({
+          message: `[jsx] '${text}' should be part of a <Code> or <Raw> component when using the <File/> component`,
+          help: 'Wrap the text in a `<Code>` or `<Raw>` component inside `<File>`.',
+        })
       }
     },
     (host) => {

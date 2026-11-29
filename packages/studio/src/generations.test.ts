@@ -104,6 +104,74 @@ describe('createGenerationStore', () => {
     expect((await storage.readKeys()).some((key) => key.endsWith('a.ts'))).toBe(false)
   })
 
+  it('keeps both of two generations added at the same time', async () => {
+    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 8, maxMb: 10 })
+    const [first, second] = await Promise.all(['job-1', 'job-2'].map((jobId) => store.keep({ jobId, files: sourceFiles({ 'a.ts': jobId }), maxSetMb: 1 })))
+
+    await Promise.all([store.add({ jobId: 'job-1', output: first! }), store.add({ jobId: 'job-2', output: second! })])
+
+    expect((await store.get('job-1'))?.jobId).toBe('job-1')
+    expect((await store.get('job-2'))?.jobId).toBe('job-2')
+  })
+
+  it('keeps the index whole when an add lands while keepInitial reuses an entry', async () => {
+    const base = memoryStorage()
+    let onEmpty: (() => void) | undefined
+    const storage = {
+      ...base,
+      async empty(prefix?: string) {
+        const callback = onEmpty
+        onEmpty = undefined
+        callback?.()
+        await base.empty(prefix)
+      },
+    }
+    const store = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
+    const files = sourceFiles({ 'a.ts': 'same' })
+    const first = await store.keepInitial(files)
+    const other = await store.keep({ jobId: 'job-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
+    let added: Promise<void> | undefined
+    // The reuse drops its candidate copy. An initial add that evicts the match starts right then.
+    onEmpty = () => {
+      added = store.add({ jobId: 'job-b', output: other, initial: true })
+    }
+
+    const reused = await store.keepInitial(files)
+    await added
+
+    expect(reused.jobId).toBe(first.jobId)
+    // The later add wins, and the index still points at files that exist.
+    expect((await store.get('job-b'))?.jobId).toBe('job-b')
+    expect((await storage.readKeys()).some((key) => key.endsWith('b.ts'))).toBe(true)
+  })
+
+  it('keeps an entry an add committed while a slower index read was still waiting', async () => {
+    const base = memoryStorage()
+    const slow = Promise.withResolvers<void>()
+    let first = true
+    const storage = {
+      ...base,
+      async readItem(key: string) {
+        // The first index read returns what was on disk before the add, but only after the add committed.
+        const value = await base.readItem(key)
+        if (key.endsWith('generations.json') && first) {
+          first = false
+          await slow.promise
+        }
+        return value
+      },
+    }
+    const store = createGenerationStore({ storage, maxCount: 8, maxMb: 10 })
+    const output = await store.keep({ jobId: 'job-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
+
+    const reading = store.get('job-1')
+    await store.add({ jobId: 'job-1', output })
+    slow.resolve()
+
+    expect((await reading)?.jobId).toBe('job-1')
+    expect((await store.get('job-1'))?.jobId).toBe('job-1')
+  })
+
   it('drops the oldest past the count, and their files with them', async () => {
     const storage = memoryStorage()
     const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })

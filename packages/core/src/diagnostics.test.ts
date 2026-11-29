@@ -1,5 +1,7 @@
 import type { AsyncLocalStorage } from 'node:async_hooks'
+import { readFile } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
+import { createDiagnosticError } from '@internals/utils'
 import { describe, expect, it } from 'vitest'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from './diagnostics.ts'
 import type { DiagnosticFormatOptions } from './formatDiagnostic.ts'
@@ -21,6 +23,13 @@ describe('Diagnostics.explain', () => {
     expect(doc.title).toBeTruthy()
     expect(doc.cause).toBeTruthy()
     expect(doc.fix).toBeTruthy()
+  })
+
+  it('has a section for every code on the diagnostics docs page', async () => {
+    const page = await readFile(new URL('../../../docs/5.x/reference/diagnostics.md', import.meta.url), 'utf8')
+    const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))
+
+    expect(missing).toEqual([])
   })
 })
 
@@ -66,6 +75,14 @@ describe('Diagnostics.serialize', () => {
 })
 
 describe('Diagnostics.from', () => {
+  it('keeps the code of an error built with createDiagnosticError, as a package without a runtime core import throws it', () => {
+    const diagnostic = Diagnostics.from(
+      createDiagnosticError({ code: 'KUBB_MODULE_NOT_FOUND', message: 'Install typescript', help: 'Run npm install typescript' }),
+    )
+
+    expect(diagnostic).toMatchObject({ code: 'KUBB_MODULE_NOT_FOUND', severity: 'error', message: 'Install typescript', help: 'Run npm install typescript' })
+  })
+
   it('recognizes a DiagnosticError from a duplicated core copy structurally', () => {
     // A different `@kubb/core` copy produces a DiagnosticError that fails `instanceof` but
     // still carries its `diagnostic`. Simulate one with a plain Error of the same shape.

@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { connect as connectSocket, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
+import { controlPort, getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
 import type { WorkerServerResult } from './background.ts'
 import { getProjectKubbHome } from './credentials.ts'
 
@@ -50,7 +50,7 @@ it('allows one simultaneous owner and stops only through authenticated control',
     },
     { once: true },
   )
-  await stopWorker()
+  expect(await stopWorker()).toBe(true)
   expect(signals[ownerIndex]!.signal.aborted).toBe(true)
   expect(await getWorkerStatus()).toEqual({ running: false, state: 'stopped' })
 })
@@ -63,7 +63,7 @@ it('reclaims stale state without signaling its PID and retains login-required st
   const record = JSON.parse(await readFile(file, 'utf8')) as { port: number }
   // PID reuse is harmless: ownership comes from the listener and nonce.
   await writeFile(file, JSON.stringify({ ...record, pid: process.pid, state: 'connected' }))
-  await expect(stopWorker()).resolves.toBeUndefined()
+  await expect(stopWorker()).resolves.toBe(false)
   const listener = createServer((socket) => socket.once('data', () => socket.end('{}')))
   await new Promise<void>((resolve) => listener.listen(record.port, '127.0.0.1', resolve))
   try {
@@ -76,5 +76,28 @@ it('reclaims stale state without signaling its PID and retains login-required st
   await next.state('authentication required')
   await next.close()
   expect(await getWorkerStatus()).toEqual({ running: false, state: 'authentication required' })
-  await expect(stopWorker()).resolves.toBeUndefined()
+  await expect(stopWorker()).resolves.toBe(false)
+})
+
+it('keeps saving worker state after one write fails', async () => {
+  const owner = await startWorkerServer({ shutdown: new AbortController() })
+  if ('existing' in owner) throw new Error('Unexpected owner')
+  owners.push(owner)
+  const file = path.join(getProjectKubbHome(), 'worker.json')
+  // A non-empty folder at the record path makes the rename fail once.
+  await rm(file, { force: true })
+  await mkdir(path.join(file, 'blocker'), { recursive: true })
+  await expect(owner.state('connected')).rejects.toThrow()
+  await rm(file, { recursive: true, force: true })
+  await owner.state('reconnecting')
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ state: 'reconnecting' })
+})
+
+it('uses KUBB_STUDIO_CONTROL_PORT for the control port and rejects invalid values', () => {
+  vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', '45123')
+  expect(controlPort()).toBe(45123)
+  vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', '80')
+  expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
+  vi.stubEnv('KUBB_STUDIO_CONTROL_PORT', 'abc')
+  expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
 })

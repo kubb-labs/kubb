@@ -64,6 +64,25 @@ async function runToolPass({ pass, setting, targets, hooks, cwd, signal }: ToolP
   return null
 }
 
+type PostGenerateRun = Pick<RunOutputPassesOptions, 'hooks' | 'signal'> & {
+  commands: NonNullable<Config['output']['postGenerate']>
+  cwd: string
+  onError: (error: Error) => Promise<void>
+}
+
+async function runPostGenerate({ commands, cwd, hooks, signal, onError }: PostGenerateRun): Promise<void> {
+  for (const entry of commands) {
+    const { command, name } = typeof entry === 'string' ? { command: entry, name: undefined } : entry
+    const [executable, ...args] = tokenize(command)
+    if (!executable) continue
+
+    const result = await runHook({ hooks, command: executable, args, name, cwd, signal })
+    if (result.success) await hooks.callHook('kubb:success', { message: `${styleText('dim', name ?? command)} successfully executed` })
+    if (!result.success) await onError(result.error)
+    signal?.throwIfAborted()
+  }
+}
+
 /**
  * Runs `output.format`, `output.lint` and `output.postGenerate` over the generated output and
  * returns the diagnostics they produced. Each failure is emitted through `Diagnostics.emit` and
@@ -111,17 +130,18 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
   if (commands.length === 0) return diagnostics
 
   await hooks.callHook('kubb:hooks:start')
-  for (const entry of commands) {
-    const { command, name } = typeof entry === 'string' ? { command: entry, name: undefined } : entry
-    const [executable, ...args] = tokenize(command)
-    if (!executable) continue
-
-    const result = await runHook({ hooks, command: executable, args, name, cwd: config.root, signal })
-    if (result.success) await hooks.callHook('kubb:success', { message: `${styleText('dim', name ?? command)} successfully executed` })
-    if (!result.success) await report(Diagnostics.code.postGenerateFailed, 'Post-generate command', result.error)
-    signal?.throwIfAborted()
+  try {
+    await runPostGenerate({
+      commands,
+      cwd: config.root,
+      hooks,
+      signal,
+      onError: (error) => report(Diagnostics.code.postGenerateFailed, 'Post-generate command', error),
+    })
+  } finally {
+    // Fires on an abort too, so a listener that opened a phase on start can close it.
+    await hooks.callHook('kubb:hooks:end')
   }
-  await hooks.callHook('kubb:hooks:end')
 
   return diagnostics
 }

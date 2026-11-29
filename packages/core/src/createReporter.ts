@@ -124,6 +124,11 @@ export type Reporter = {
    */
   drain?: (context: ReporterContext) => void | Promise<void>
   /**
+   * Drops the reports of a run that ended without `drain`, such as an aborted one. Hosts call it on
+   * `kubb:lifecycle:start`, so a reporter reused in a long-lived process starts each run empty.
+   */
+  reset?: () => void
+  /**
    * Whether the host should collect files from `kubb:plugin:end` hooks.
    */
   needsPluginFiles?: boolean
@@ -146,9 +151,9 @@ export type UserReporter<T = void> = {
 
 /**
  * Defines a reporter. The returned reporter buffers each value `report` returns in order and, when
- * the definition has a `drain`, hands the array to `drain` once and then clears it. Wiring the
- * reporter onto the run's hooks is the host's job, so the reporter only ever deals with a
- * {@link GenerationResult}.
+ * the definition has a `drain`, hands the array to `drain` once and then clears it. `reset` clears it
+ * too, for a run that ended without `drain`. Wiring the reporter onto the run's hooks is the
+ * host's job, so the reporter only ever deals with a {@link GenerationResult}.
  *
  * @example
  * ```ts
@@ -178,6 +183,9 @@ export function createReporter<T = void>(reporter: UserReporter<T>): Reporter {
     ...(drain && {
       async drain(context: ReporterContext) {
         await drain(context, reports.splice(0))
+      },
+      reset() {
+        reports.length = 0
       },
     }),
   }

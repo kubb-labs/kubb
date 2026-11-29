@@ -234,6 +234,8 @@ export default defineConfig({
 })
 ```
 
+Kubb runs each command without a shell. Quotes group an argument, as in `--config="my config.json"`, but `&&`, pipes, `VAR=1 cmd`, and globs have no special meaning. To chain steps, put them in a package script and run `npm run <script>`.
+
 Format, lint, and `postGenerate` run only after a build without errors. A failing step reports [`KUBB_FORMAT_FAILED`](/docs/5.x/reference/diagnostics#kubb-format-failed), [`KUBB_LINT_FAILED`](/docs/5.x/reference/diagnostics#kubb-lint-failed), or [`KUBB_POST_GENERATE_FAILED`](/docs/5.x/reference/diagnostics#kubb-post-generate-failed).
 :::
 

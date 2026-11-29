@@ -84,6 +84,24 @@ Two files in one barrel folder export the same name.
 
 **Fix:** Point `output.path` at a generated folder such as `./src/gen`, or turn off `output.clean`.
 
+### KUBB_CONFIG_EDIT_FAILED {#kubb-config-edit-failed}
+
+Kubb could not change the config file safely, for example to add, remove, or turn off a plugin.
+
+**Fix:** Make the change by hand. The message names the edit and why Kubb refused it.
+
+### KUBB_CONFIG_FAILED {#kubb-config-failed}
+
+The config file threw while loading, or exports no configuration.
+
+**Fix:** Fix the error under `caused by:`, and export a config or a list of configs.
+
+### KUBB_CONFIG_NOT_FOUND {#kubb-config-not-found}
+
+Kubb found no `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` and `configs/` folders, or a parent folder, and no `--config` path was passed.
+
+**Fix:** Run [`kubb init`](/docs/5.x/reference/commands/init), or pass the path with `--config`.
+
 ### KUBB_FORMAT_FAILED {#kubb-format-failed}
 
 The [`output.format`](/docs/5.x/reference/configuration#outputformat) tool failed. Kubb still writes the files.
@@ -138,11 +156,23 @@ A URL `input`, a `$ref` URL, or the registry never answered.
 
 **Fix:** Check that the host is up and reachable from this machine, through any VPN or proxy.
 
+### KUBB_INSECURE_URL {#kubb-insecure-url}
+
+A URL that gets credentials or installs packages uses plain `http://` on another machine, or is an IP address where Kubb needs a hostname.
+
+**Fix:** Use `https://`. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.
+
 ### KUBB_INTERNAL_ERROR {#kubb-internal-error}
 
 A bug in Kubb.
 
 **Fix:** Rerun with `--verbose` for the stack, then report it on [GitHub](https://github.com/kubb-labs/kubb/issues) with the spec and config.
+
+### KUBB_INVALID_ARGUMENT {#kubb-invalid-argument}
+
+A flag, argument, or environment variable is missing or has a value the command cannot use.
+
+**Fix:** Pass the value the message asks for. `--help` lists the flags.
 
 ### KUBB_INVALID_DOCUMENT {#kubb-invalid-document}
 
@@ -189,6 +219,12 @@ The [`output.lint`](/docs/5.x/reference/configuration#outputlint) tool failed. K
 A plugin lists another in `dependencies` without `optional: true`, and the config lacks it.
 
 **Fix:** Install that plugin and add it to `plugins`.
+
+### KUBB_MODULE_NOT_FOUND {#kubb-module-not-found}
+
+A package Kubb or an extension loads at run time is missing, or its installed version does not work.
+
+**Fix:** Install the package the message names. `caused by:` shows the load error.
 
 ### KUBB_MOVED_TO_KIT {#kubb-moved-to-kit}
 
@@ -244,15 +280,63 @@ The `security` rules of the run refuse a local file or a host. Most often a `$re
 
 **Fix:** Move the file inside the project, inline the schema, or serve it from a public URL. When the message names a host, add it to `net.allow` in [`security`](/docs/5.x/reference/security).
 
+### KUBB_REGISTRY_FAILED {#kubb-registry-failed}
+
+The extension registry returned no usable list of extensions.
+
+**Fix:** Point `KUBB_REGISTRY` at a Kubb registry, or unset it.
+
+### KUBB_RENDER_FAILED {#kubb-render-failed}
+
+A JSX template returned something the renderer cannot use: text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or a React element.
+
+**Fix:** Keep components synchronous, set `jsxImportSource` to `@kubb/renderer-jsx`, and wrap text in `<Code>` or `<Raw>`.
+
+### KUBB_SNAPSHOT_FAILED {#kubb-snapshot-failed}
+
+[`kubb studio snapshot`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, or the `dist` build failed.
+
+**Fix:** Follow the fix in the message, such as generating fewer files with `include` or `exclude`.
+
+### KUBB_STUDIO_COMMAND_REFUSED {#kubb-studio-command-refused}
+
+The agent refused a command from Kubb Studio: a permission is missing, another command is running, or the request is invalid.
+
+**Fix:** Grant the permission with `kubb studio permissions`, or wait for the running command.
+
+### KUBB_STUDIO_INCOMPATIBLE {#kubb-studio-incompatible}
+
+Kubb Studio needs a newer agent than this Kubb version.
+
+**Fix:** Upgrade `kubb` in the project, or pull the latest Kubb agent image.
+
+### KUBB_STUDIO_NOT_PAIRED {#kubb-studio-not-paired}
+
+This machine has no agent token for the Studio URL and cannot pair here, as in CI.
+
+**Fix:** Run `kubb studio login` on a machine with a browser. In CI, use `kubb studio snapshot` or `KUBB_STUDIO_PAIRING_CODE`.
+
+### KUBB_STUDIO_PROTOCOL {#kubb-studio-protocol}
+
+Kubb Studio answered a pairing or token request without the fields the agent needs.
+
+**Fix:** Try again later, and update `@kubb/cli` if it keeps failing.
+
 ### KUBB_STUDIO_REFUSED {#kubb-studio-refused}
 
 Kubb Studio refused a pairing code or an agent token. A code works once, for 5 minutes. A token stops working once it expires or is revoked.
 
 **Fix:** For an agent an MCP client paired, get a new code from the client's `kubb_studio_connect` tool. For any other agent, pair again with [`kubb studio login`](/docs/5.x/reference/commands/studio).
 
+### KUBB_STUDIO_WORKER_FAILED {#kubb-studio-worker-failed}
+
+The [`kubb studio start`](/docs/5.x/reference/commands/studio#background-connection) worker could not start, stop, or be verified, or it already runs for this project.
+
+**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before a foreground `kubb studio`, or set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
+
 ### KUBB_UNKNOWN {#kubb-unknown}
 
-An error without a Kubb code, such as a missing or failing config file.
+An error without a Kubb code, such as one a plugin or adapter throws as a plain `Error`.
 
 **Fix:** Read the message and the `--verbose` stack. Check the options of the plugin or adapter that threw it, or report it with the `Environment:` block.
 

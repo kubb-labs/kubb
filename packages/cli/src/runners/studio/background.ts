@@ -89,9 +89,13 @@ export async function getWorkerStatus(): Promise<{ running: boolean; state: Work
   }
 }
 
-export async function stopWorker(): Promise<void> {
+/**
+ * Stops this project's background worker through its authenticated control port. Resolves `true`
+ * when a running worker was stopped, `false` when none was running.
+ */
+export async function stopWorker(): Promise<boolean> {
   const record = await readWorker()
-  if (!record) return
+  if (!record) return false
   try {
     await requestWorker(record, 'stop')
   } catch (error) {
@@ -102,32 +106,47 @@ export async function stopWorker(): Promise<void> {
       record.state !== 'authentication required'
     ) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.unknown,
+        code: Diagnostics.code.studioWorkerFailed,
         severity: 'error',
         message: 'Cannot verify the background worker. No process was signaled.',
         help: 'Check `worker.log`, then stop the process by hand if it is still running.',
       })
     }
-    return
+    return false
   }
   const deadline = Date.now() + 15_000
   while (Date.now() < deadline) {
     try {
       await requestWorker(record, 'status')
     } catch {
-      return
+      return true
     }
     await delay(100)
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioWorkerFailed,
     severity: 'error',
     message: 'The worker has not finished shutting down. Check worker.log and try again.',
   })
 }
 
-// Hash the project directory to choose its loopback port; fail on collisions.
-const controlPort = () => 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
+/**
+ * The worker's loopback control port. `KUBB_STUDIO_CONTROL_PORT` overrides it when the port
+ * derived from the project directory is taken by another program.
+ */
+export function controlPort(): number {
+  const override = process.env['KUBB_STUDIO_CONTROL_PORT']?.trim()
+  // Hash the project directory so each project gets its own port.
+  if (!override) return 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
+  const port = Number(override)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
+    })
+  return port
+}
 
 export type WorkerServerOptions = { shutdown: AbortController }
 
@@ -181,12 +200,17 @@ class WorkerServer {
   #save(): Promise<void> {
     const record = this.#record
     const value = JSON.stringify(record)
-    this.#saving = this.#saving.then(async () => {
-      const temporary = `${statePath()}.${record.id}`
-      await writeFile(temporary, value, { mode: 0o600 })
-      await rename(temporary, statePath())
-    })
-    return this.#saving
+    // Recover from an earlier failed write so one error does not freeze the record on disk.
+    // The caller still gets its own write's result.
+    const write = this.#saving
+      .catch(() => {})
+      .then(async () => {
+        const temporary = `${statePath()}.${record.id}`
+        await writeFile(temporary, value, { mode: 0o600 })
+        await rename(temporary, statePath())
+      })
+    this.#saving = write
+    return write
   }
 
   #accept(socket: Socket): void {
@@ -234,15 +258,21 @@ export async function startWorkerServer(options: WorkerServerOptions): Promise<W
     }
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.unknown,
+    code: Diagnostics.code.studioWorkerFailed,
     severity: 'error',
-    message: 'The project control port is occupied or another worker is starting. Try again after stopping that listener.',
+    message: `The project control port ${port} is occupied or another worker is starting.`,
+    help: 'Stop the program on that port, or set `KUBB_STUDIO_CONTROL_PORT` to a free port.',
   })
 }
 
 export type WorkerLaunch = { options: StudioOptions; prepared: PreparedConnection }
 
 // The caller passes `prepare`, so this file does not import `run.ts`, which loads it lazily.
+/**
+ * Spawns the detached background worker, hands it the prepared connection over IPC, and waits for
+ * its `{ started: true }` answer. A worker that exits, answers anything else, or misses the timeout
+ * is killed, and the call rejects.
+ */
 export async function startWorker(options: StudioOptions, prepare: () => Promise<PreparedConnection>): Promise<void> {
   const current = await getWorkerStatus()
   if (current.running) {
@@ -256,7 +286,7 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
   }).process
   if (!child)
     throw new Diagnostics.Error({
-      code: Diagnostics.code.unknown,
+      code: Diagnostics.code.studioWorkerFailed,
       severity: 'error',
       message: 'Background worker failed to start',
       help: 'Run `kubb studio` in the foreground to see why it fails.',

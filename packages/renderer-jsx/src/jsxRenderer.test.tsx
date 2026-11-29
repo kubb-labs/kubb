@@ -9,6 +9,7 @@ import { Code } from './components/Code.tsx'
 import { Raw } from './components/Raw.tsx'
 import { Origin } from './components/Origin.tsx'
 import { jsxRenderer } from './jsxRenderer.ts'
+import type { KubbReactElement } from './types.ts'
 
 describe('jsxRenderer', () => {
   it('maps Code and Raw onto source blocks with their barrel flags', async () => {
@@ -159,6 +160,25 @@ describe('jsxRenderer', () => {
         </File>,
       ),
     ).rejects.toThrow("[jsx] 'stray text' should be part of a <Code> or <Raw> component when using the <File/> component")
+  })
+
+  it('throws KUBB_RENDER_FAILED for an async component instead of dropping its files', async () => {
+    const renderer = jsxRenderer()
+    // Typed as a component on purpose: the type check refuses an async one, but plain JavaScript does not.
+    const AsyncFile = (async () => <File baseName="pet.ts" path="src/pet.ts" />) as unknown as () => KubbReactElement
+
+    await expect(renderer.render(<AsyncFile />)).rejects.toMatchObject({
+      name: 'DiagnosticError',
+      message: expect.stringContaining('does not support async components'),
+      diagnostic: { code: 'KUBB_RENDER_FAILED' },
+    })
+  })
+
+  it('names a React element from another JSX runtime', async () => {
+    const renderer = jsxRenderer()
+    const Foreign = () => ({ $$typeof: Symbol.for('react.transitional.element'), type: 'div', props: {} }) as never
+
+    await expect(renderer.render(<Foreign />)).rejects.toThrow('element from another JSX runtime (Symbol(react.transitional.element))')
   })
 
   it('renders nested files inline when File has no baseName', async () => {

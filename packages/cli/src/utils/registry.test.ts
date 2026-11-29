@@ -12,7 +12,12 @@ describe('toRegistryId', () => {
   })
 
   it.each(['@kubb/plugin-zod', 'acme/plugin-x/extra', '../x', 'Plugin-Zod', 'acme/'])('rejects %s', (input) => {
-    expect(() => toRegistryId(input)).toThrow('is not a registry id')
+    expect(() => toRegistryId(input)).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining('is not a registry id'),
+        diagnostic: expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' }),
+      }),
+    )
   })
 })
 
@@ -29,6 +34,7 @@ describe('registryUrl', () => {
     expect(() => registryUrl()).toThrow('got "http://registry.example.com/"')
     process.env.KUBB_REGISTRY = 'http://user:secret@registry.example.com:bad'
     expect(() => registryUrl()).toThrow('got "<not a URL>"')
+    expect(() => registryUrl()).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'KUBB_INSECURE_URL' }) }))
   })
 })
 

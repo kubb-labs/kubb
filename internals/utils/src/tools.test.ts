@@ -57,4 +57,12 @@ describe('tokenize', () => {
   it('keeps a single-quoted argument together', () => {
     expect(tokenize("echo 'hello world'")).toStrictEqual(['echo', 'hello world'])
   })
+
+  it.each([
+    ['joins a flag and its quoted value', 'prettier --config="my config.json" .', ['prettier', '--config=my config.json', '.']],
+    ['keeps an empty quoted argument', 'node -e ""', ['node', '-e', '']],
+    ['keeps backslashes in a Windows path', 'C:\\tools\\bin.exe \\\\server\\share', ['C:\\tools\\bin.exe', '\\\\server\\share']],
+  ])('%s', (_name, command, expected) => {
+    expect(tokenize(command)).toStrictEqual(expected)
+  })
 })

@@ -1,12 +1,14 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { getErrorChain } from '@internals/utils'
 import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin, type Security } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
 import {
   assertOutputPaths,
   isStudioConfigPatch,
+  mergeAdapter,
   mergeOptions,
   mergeOutput,
   mergeParsers,
@@ -195,6 +197,69 @@ describe('resolvePlugins', () => {
     await expect(resolvePlugins({ plugins: [{ name, options: {} }], root: process.cwd() })).rejects.toThrow(message)
   })
 
+  it('reports the load error of an installed plugin that fails to evaluate, instead of retrying', async () => {
+    vi.doMock('@acme/kubb-plugin-broken', () => {
+      throw Object.assign(new SyntaxError('Unexpected token in plugin-broken'), { code: 'ERR_SYNTAX' })
+    })
+    const { resolvePlugins: resolve } = await import('./resolveConfig.ts')
+
+    const error = await resolve({
+      plugins: [{ name: '@acme/kubb-plugin-broken' }],
+      extensions: new Map([
+        ['@acme/kubb-plugin-broken', extension('@acme/kubb-plugin-broken', { kind: 'plugin', name: 'plugin-broken', export: 'pluginBroken' })],
+      ]),
+      root: process.cwd(),
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toHaveProperty('message', expect.stringContaining('is installed but failed to load'))
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.pluginFailed })
+    expect(
+      getErrorChain(error)
+        .map(({ message }) => message)
+        .join('\n'),
+    ).toContain('Unexpected token in plugin-broken')
+  })
+
+  it('reports a missing peer of an installed plugin as a load failure, not as the plugin missing', async () => {
+    const project = await mkdtemp(path.join(tmpdir(), 'kubb-peer-'))
+    try {
+      const pkg = path.join(project, 'node_modules/@acme/kubb-plugin-peer')
+      await mkdir(pkg, { recursive: true })
+      await writeFile(path.join(pkg, 'package.json'), JSON.stringify({ name: '@acme/kubb-plugin-peer', type: 'module', main: 'index.js' }))
+      await writeFile(path.join(pkg, 'index.js'), `import '@acme/missing-peer'\nexport const pluginPeer = () => ({ name: 'plugin-peer' })\n`)
+
+      const error = await resolvePlugins({
+        plugins: [{ name: '@acme/kubb-plugin-peer' }],
+        extensions: new Map([['@acme/kubb-plugin-peer', extension('@acme/kubb-plugin-peer', { kind: 'plugin', name: 'plugin-peer', export: 'pluginPeer' })]]),
+        root: project,
+      }).catch((caught: unknown) => caught)
+
+      expect(error).toHaveProperty('message', expect.stringContaining("is installed but failed to load: Cannot find package '@acme/missing-peer'"))
+      expect(Diagnostics.from(error).code).toBe(Diagnostics.code.pluginFailed)
+    } finally {
+      await rm(project, { recursive: true, force: true })
+    }
+  })
+
+  it('reports a missing peer of an installed adapter as KUBB_ADAPTER_FAILED', async () => {
+    const project = await mkdtemp(path.join(tmpdir(), 'kubb-adapter-peer-'))
+    try {
+      const pkg = path.join(project, 'node_modules/@acme/kubb-adapter-peer')
+      await mkdir(pkg, { recursive: true })
+      await writeFile(path.join(pkg, 'package.json'), JSON.stringify({ name: '@acme/kubb-adapter-peer', type: 'module', main: 'index.js' }))
+      await writeFile(path.join(pkg, 'index.js'), `import '@acme/missing-peer'\nexport const adapterPeer = () => ({ name: 'peer' })\n`)
+      const extensions = new Map([['@acme/kubb-adapter-peer', extension('@acme/kubb-adapter-peer', { kind: 'adapter', name: 'peer', export: 'adapterPeer' })]])
+      const diskAdapter = { name: 'peer', options: {}, parse: vi.fn() } as unknown as Adapter
+
+      const error = await mergeAdapter({ diskAdapter, studioOptions: { validate: false }, extensions, root: project }).catch((caught: unknown) => caught)
+
+      expect(error).toHaveProperty('message', expect.stringContaining("is installed but failed to load: Cannot find package '@acme/missing-peer'"))
+      expect(Diagnostics.from(error).code).toBe(Diagnostics.code.adapterFailed)
+    } finally {
+      await rm(project, { recursive: true, force: true })
+    }
+  })
+
   it('refuses an installed extension that is not a plugin', async () => {
     const extensions = new Map([['@acme/kubb-adapter-x', extension('@acme/kubb-adapter-x', { kind: 'adapter', name: 'adapter-x', export: 'adapterX' })]])
 
@@ -294,7 +359,7 @@ describe('mergeParsers', () => {
 
     expect(error).toHaveProperty('message', expect.stringContaining('The parser "tsx" is not an installed Kubb extension'))
     // A parser is not a plugin, so the error does not claim KUBB_PLUGIN_NOT_FOUND.
-    expect(Diagnostics.from(error).code).toBe(Diagnostics.code.unknown)
+    expect(Diagnostics.from(error).code).toBe(Diagnostics.code.moduleNotFound)
   })
 })
 

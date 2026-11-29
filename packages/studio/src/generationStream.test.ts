@@ -50,6 +50,25 @@ describe('Generation event stream', () => {
     expect(events.find((event) => event.type === 'kubb:hook:end')?.data).toMatchObject([{ error: { stack } }])
   })
 
+  it('strips terminal escape codes from error, diagnostic, and hook texts', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const generation = createGenerationStream({ hooks, jobId: 'job-1', debug: true })
+    const red = (text: string) => `\u001b[31m${text}\u001b[39m`
+    const error = Object.assign(new Error(red('broken')), { stack: red('stack') })
+
+    await hooks.callHook('kubb:error', { error })
+    await hooks.callHook('kubb:diagnostic', {
+      diagnostic: { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: red('broken'), help: red('fix it'), cause: error },
+    } as unknown as KubbHooks['kubb:diagnostic'][0])
+    await hooks.callHook('kubb:hook:line', { id: 'h1', line: red('line') } as unknown as KubbHooks['kubb:hook:line'][0])
+    await hooks.callHook('kubb:hook:end', { id: 'h1', command: 'echo', success: false, error } as unknown as KubbHooks['kubb:hook:end'][0])
+    await generation.close()
+
+    const events = await Array.fromAsync(generation.stream)
+    expect(JSON.stringify(events.map((event) => event.data))).not.toContain('\\u001b')
+    expect(events.find((event) => event.type === 'kubb:diagnostic')?.data).toMatchObject([{ message: 'broken', help: 'fix it', stack: 'stack' }])
+  })
+
   it('keeps errors when progress fills the event queue', async () => {
     const hooks = new Hookable<KubbHooks>()
     const generation = createGenerationStream({ hooks, jobId: 'job-1' })

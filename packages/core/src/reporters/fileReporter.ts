@@ -2,7 +2,7 @@ import { join, relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { writeRaw } from '@internals/utils'
 import { host } from '../host.ts'
-import { createReporter } from '../createReporter.ts'
+import { createReporter, logLevel as logLevelMap } from '../createReporter.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
 import { buildReport, reportTarget } from './report.ts'
 import { formatSummary } from './summary.ts'
@@ -35,7 +35,7 @@ function buildProblemSection(diagnostics: ReadonlyArray<Diagnostic>): Array<stri
  */
 export const fileReporter = createReporter({
   name: 'file',
-  async report(result) {
+  async report(result, { logLevel }) {
     const { diagnostics, config } = result
     if (diagnostics.length === 0) {
       return
@@ -51,6 +51,7 @@ export const fileReporter = createReporter({
     const path = join(dir, `${name}.log`)
 
     await writeRaw(path, `${content}\n`)
-    console.error(`Debug log written to ${relative(host.cwd(), path)}`)
+    // Like the `cli` reporter, it prints nothing at `silent`.
+    if (logLevel > logLevelMap.silent) console.error(`Debug log written to ${relative(host.cwd(), path)}`)
   },
 })

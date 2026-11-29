@@ -114,14 +114,19 @@ export async function detectTool<TName extends string>(candidates: ReadonlyArray
 }
 
 /**
- * Tokenizes a shell command string, respecting single and double quotes.
+ * Splits a command string into arguments without running a shell. Whitespace separates arguments,
+ * single and double quotes group text, and a quoted part next to an unquoted one forms one
+ * argument, so `--flag="a b"` stays `--flag=a b`. Backslashes, pipes, `&&`, globs, and variables
+ * get no special meaning.
  *
  * @example
  * ```ts
  * tokenize('git commit -m "initial commit"')
  * // → ['git', 'commit', '-m', 'initial commit']
+ * tokenize('prettier --config="my config.json" .')
+ * // → ['prettier', '--config=my config.json', '.']
  * ```
  */
 export function tokenize(command: string): Array<string> {
-  return (command.match(/[^\s"']+|"([^"]*)"|'([^']*)'/g) ?? []).map((token) => token.replace(/^["']|["']$/g, ''))
+  return (command.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map((token) => token.replace(/"([^"]*)"|'([^']*)'/g, '$1$2'))
 }

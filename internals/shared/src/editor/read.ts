@@ -118,9 +118,12 @@ export function readConfig(source: string): ConfigFileView {
   return { managed: true, configs: parsed.configs.map((config) => readConfigView({ source, parsed, config })) }
 }
 
-/** The modules the file imports, empty when it cannot be parsed. */
-export function readImports(source: string): Array<string> {
+/**
+ * The modules the file imports, or why the file could not be parsed. A caller must not read a
+ * parse failure as a file that imports nothing.
+ */
+export function readImports(source: string): { imports: Array<string> } | { reason: string } {
   const parsed = parseSource(source)
-  if ('reason' in parsed) return []
-  return [...new Set([...getImports(parsed.program).values()].map(({ from }) => from))]
+  if ('reason' in parsed) return { reason: parsed.reason }
+  return { imports: [...new Set([...getImports(parsed.program).values()].map(({ from }) => from))] }
 }

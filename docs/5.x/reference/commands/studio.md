@@ -84,7 +84,7 @@ The first argument picks the action, `connect` by default.
 
 ## Background connection
 
-Run `start`, `status`, and `stop` from the same project folder. `start` asks its questions, then returns while the worker connects. `status` reports its state:
+Run `start`, `status`, and `stop` from the project folder or any folder inside it. `start` asks its questions, then returns while the worker connects. `status` reports its state:
 
 ```mermaid
 stateDiagram-v2
@@ -103,6 +103,7 @@ stateDiagram-v2
 - The worker survives a closed terminal and retries temporary failures. Start it again after a crash or reboot.
 - When its token is rejected, run `kubb studio login`, then `kubb studio start`.
 - To change the URL or config, stop the worker and start it with the new flags.
+- The worker listens on a loopback port derived from the project folder. When `start` reports the port is occupied by another program, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/5.x/reference/commands#environment-variables) to a free port.
 
 > [!WARNING]
 > Flags only add permissions. To turn one off, run `kubb studio permissions`, then restart without that `--allow-*` flag. A running connection keeps the old permissions until it restarts.
@@ -242,6 +243,7 @@ Studio also lists [extension registry](/extensions) plugins. A plugin the agent 
 
 When you pair a machine, the CLI stores the credentials, worker state, and worker log in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `status` prints the log path.
 
+- The CLI keeps one pairing per project. The project is the folder of the Kubb config it finds from the current folder, walking up like `kubb generate`, or the current folder when there is no config.
 - Approve the pairing code before it expires. The CLI copies it with `pbcopy`, `clip.exe`, `xclip`, or `wl-copy` when one is available.
 - A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) lasts an hour and renews before it expires.
 - Pairing also creates a key that never leaves your machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.

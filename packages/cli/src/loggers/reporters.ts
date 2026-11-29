@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { isPathInside, memo, writesToDisk } from '@internals/utils'
 import type { Config, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
-import { createCliReporter, createLockfile, hasOutputPasses, logLevel as logLevelMap } from '@kubb/core'
+import { createCliReporter, createLockfile, fsStorage, hasOutputPasses, logLevel as logLevelMap } from '@kubb/core'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { installLogger } from './features/index.ts'
 import type { LoggerWriter } from './types.ts'
@@ -228,6 +228,11 @@ class Reporters {
       await this.#report({ result, cliResult: withChanges({ result, counted }), changesForAll })
     })
 
+    // A run aborted before `kubb:lifecycle:end` never drained, so its reports must not reach this one.
+    hooks.hook('kubb:lifecycle:start', () => {
+      for (const reporter of this.#selected) reporter.reset?.()
+    })
+
     hooks.hook('kubb:lifecycle:end', async () => {
       for (const reporter of this.#selected) await reporter.drain?.(this.#ctx)
     })
@@ -257,7 +262,8 @@ class Reporters {
     }
     if (live) return tallyLive({ live, paths, storage })
     if (!previous) return undefined
-    const lockfile = this.#dryRun && this.#lockfile ? await createLockfile({ storage, root: config.root }) : undefined
+    // A dry run writes to memory, so the lockfile that describes the files on disk is read from disk.
+    const lockfile = this.#dryRun && this.#lockfile ? await createLockfile({ storage: fsStorage(), root: config.root }) : undefined
     const diff = await diffOutput({ storage, paths, clean: Boolean(config.output.clean), lockfile, previousFiles: previous })
     const changes = createChangeTally()
     changes.unchanged = diff.unchanged

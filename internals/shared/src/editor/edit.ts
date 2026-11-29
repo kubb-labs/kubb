@@ -338,7 +338,10 @@ function splitPlugins(source: string, config: ObjectExpression): string | undefi
   return replaceText(source, start, end, `[\n${lines.join('\n')}\n${indent}]`)
 }
 
-function disablePlugin(source: string, program: Program, config: ObjectExpression, plugin: string): EditResult {
+// `shared-line` means splitting the plugins array onto separate lines can fix the refusal.
+type DisableResult = { source: string } | { reason: string; code?: 'shared-line' }
+
+function disablePlugin(source: string, program: Program, config: ObjectExpression, plugin: string): DisableResult {
   const call = findCalls(program, config).find((entry) => entry.packageName === plugin)?.call
   if (!call) return { reason: `${plugin} is not in the plugins array` }
 
@@ -352,7 +355,7 @@ function disablePlugin(source: string, program: Program, config: ObjectExpressio
   // Only safe when the call sits alone on its lines: anything else on its first line, or on its last
   // line besides a trailing comma, would be swallowed into the comment and corrupt the file.
   if (firstLine.slice(0, start.column).trim() || !/^,?\s*$/.test((lines[to] ?? '').slice(end.column))) {
-    return { reason: `${plugin} shares a line with other code, so it cannot be commented out safely` }
+    return { reason: `${plugin} shares a line with other code, so it cannot be commented out safely`, code: 'shared-line' }
   }
 
   const indent = firstLine.match(/^\s*/)?.[0] ?? ''
@@ -375,7 +378,7 @@ function disablePluginInConfig({
   edit: DisablePluginEdit
 }): EditResult {
   const result = disablePlugin(source, parsed.program, config, edit.plugin)
-  if (!('reason' in result) || !result.reason.includes('shares a line')) return result
+  if (!('reason' in result) || result.code !== 'shared-line') return result
 
   const split = splitPlugins(source, config)
   if (split === undefined) return result
@@ -531,7 +534,9 @@ export function editConfig({ source, edits, extensions = new Map() }: { source: 
   return { source: current, outcomes, changed: current !== source }
 }
 
-/** Applies `edits` to `filePath`, writing only when something changed. */
+/**
+ * Applies `edits` to `filePath`, writing only when something changed.
+ */
 export async function editConfigFile({ filePath, edits, extensions }: { filePath: string; edits: Array<ConfigEdit>; extensions?: InstalledExtensions }) {
   const current = await read(filePath)
   const result = editConfig({ source: current, edits, extensions })

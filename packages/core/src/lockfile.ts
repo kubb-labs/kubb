@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { inParallel, isPathInside, readIfExists, toPosixPath } from '@internals/utils'
+import { inParallel, isPathInside, toPosixPath } from '@internals/utils'
 import type { Storage } from './createStorage.ts'
 import { FILE_CONCURRENCY } from './fileManager.ts'
 import { digest, type LockfileInputs } from './lockfileInputs.ts'
@@ -48,9 +48,10 @@ function toLockfile(data: unknown): Pick<LockfileObject, 'files' | 'inputs'> | n
   return { files: pick({ record: data.files, isValid: isEntry }), inputs: pick({ record: data.inputs, isValid: isInputs }) }
 }
 
-async function readLockfile(path: string): Promise<Pick<LockfileObject, 'files' | 'inputs'> | null> {
+// Through the storage, like the write, so a storage that stages its files reads the lockfile it staged.
+async function readLockfile({ storage, path }: { storage: Storage; path: string }): Promise<Pick<LockfileObject, 'files' | 'inputs'> | null> {
   try {
-    const text = await readIfExists(path)
+    const text = await storage.readItem(path)
 
     return text === null ? null : toLockfile(JSON.parse(text))
   } catch {
@@ -196,7 +197,8 @@ export class Lockfile {
 
 /**
  * Reads `kubb-lock.json` from `root` into a {@link Lockfile}, which starts empty when the file is
- * missing, unreadable, or from another version. `storage` holds the generated files.
+ * missing, unreadable, or from another version. `storage` holds the generated files, and the
+ * lockfile is read from and written to it.
  *
  * @example
  * ```ts
@@ -204,5 +206,5 @@ export class Lockfile {
  * ```
  */
 export async function createLockfile({ storage, root }: LockfileOptions): Promise<Lockfile> {
-  return new Lockfile({ storage, root, object: await readLockfile(resolve(root, LOCKFILE_NAME)) })
+  return new Lockfile({ storage, root, object: await readLockfile({ storage, path: resolve(root, LOCKFILE_NAME) }) })
 }

@@ -2,7 +2,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openInBrowser, read, writeRaw } from '@internals/utils'
 import { host } from '../host.ts'
-import { createReporter, type GenerationResult } from '../createReporter.ts'
+import { createReporter, type GenerationResult, logLevel as logLevelMap } from '../createReporter.ts'
 import { buildReport, reportTarget } from './report.ts'
 
 function serializeReport(result: GenerationResult): string {
@@ -19,7 +19,7 @@ function serializeReport(result: GenerationResult): string {
 export const htmlReporter = createReporter({
   name: 'html',
   needsPluginFiles: true,
-  async report(result) {
+  async report(result, { logLevel }) {
     const { dir, name } = reportTarget(result.config)
     const assets = new URL('./html/', import.meta.url)
     const [html, ui] = await Promise.all([read(fileURLToPath(new URL('index.html', assets))), read(fileURLToPath(new URL('ui.iife.js', assets)))])
@@ -30,7 +30,8 @@ export const htmlReporter = createReporter({
       writeRaw(join(dir, name, 'data.js'), serializeReport(result)),
     ])
     const reportPath = join(dir, name, 'index.html')
-    console.error(`HTML report written to ${relative(host.cwd(), reportPath)}`)
+    // Like the `cli` reporter, it prints nothing at `silent`.
+    if (logLevel > logLevelMap.silent) console.error(`HTML report written to ${relative(host.cwd(), reportPath)}`)
     openInBrowser(reportPath)
   },
 })

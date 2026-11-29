@@ -195,6 +195,14 @@ export type GenerationStoreOptions = {
 // Hashed so a job id from the wire can never point outside the store.
 const dirOf = (jobId: string) => `studio/generations/${hashOf(jobId)}/`
 
+function parseIndex(stored: string | null): Array<KeptGeneration> {
+  try {
+    return stored ? (JSON.parse(stored) as Array<KeptGeneration>) : []
+  } catch {
+    return []
+  }
+}
+
 /**
  * Keeps recent generations by job id in `storage`, with an index next to them so a store on disk
  * survives a restart. A generation is only ever looked up by its job id, so on a pooled sandbox one
@@ -213,6 +221,8 @@ export class GenerationStore {
   readonly #ttlMs: number | undefined
   readonly #now: () => number
   #index: Array<KeptGeneration> | undefined
+  // Index mutations read, drop, and write across awaits, so they run one at a time.
+  #indexLock: Promise<unknown> = Promise.resolve()
 
   constructor({ storage, maxCount, maxMb, ttlMs, now = Date.now }: GenerationStoreOptions) {
     this.#storage = storage
@@ -230,11 +240,8 @@ export class GenerationStore {
   async #load(): Promise<Array<KeptGeneration>> {
     if (this.#index) return this.#index
     const stored = await this.#storage.readItem(INDEX_KEY).catch(() => null)
-    try {
-      this.#index = stored ? (JSON.parse(stored) as Array<KeptGeneration>) : []
-    } catch {
-      this.#index = []
-    }
+    // An add that finished while this read waited wins over the older copy on disk.
+    this.#index ??= parseIndex(stored)
     return this.#index
   }
 
@@ -270,7 +277,24 @@ export class GenerationStore {
     await this.#storage.empty(dirOf(jobId))
   }
 
-  async add(generation: KeptGeneration): Promise<void> {
+  /**
+   * Records `generation` in the index and drops what falls outside its budget. Calls run one after
+   * another, so two at once, such as a generation during a reconnect, never lose an index update.
+   */
+  add(generation: KeptGeneration): Promise<void> {
+    return this.#withIndexLock(() => this.#add(generation))
+  }
+
+  #withIndexLock<T>(step: () => Promise<T>): Promise<T> {
+    const next = this.#indexLock.then(step)
+    this.#indexLock = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    return next
+  }
+
+  async #add(generation: KeptGeneration): Promise<void> {
     const current = await this.#load()
     for (const expired of current.filter((entry) => !this.#isLive(entry))) await this.drop(expired.jobId)
     const live = current.filter((entry) => entry.jobId !== generation.jobId && this.#isLive(entry))
@@ -292,22 +316,25 @@ export class GenerationStore {
     const jobId = randomUUID()
     const output = await this.keep({ jobId, files, maxSetMb: this.#maxMb })
     const hashes = Object.entries(output.hashes)
-    const previous = (await this.#load()).findLast(
-      (entry) =>
-        entry.initial &&
-        this.#isLive(entry) &&
-        entry.output.paths.length === output.paths.length &&
-        Object.keys(entry.output.hashes).length === hashes.length &&
-        hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
-    )
-    if (previous) {
-      await this.drop(jobId)
-      await this.add(previous)
-      return previous
-    }
-    const generation = { jobId, output, initial: true }
-    await this.add(generation)
-    return generation
+    // The lookup and the add run as one locked step, so a queued add cannot evict the match in between.
+    return this.#withIndexLock(async () => {
+      const previous = (await this.#load()).findLast(
+        (entry) =>
+          entry.initial &&
+          this.#isLive(entry) &&
+          entry.output.paths.length === output.paths.length &&
+          Object.keys(entry.output.hashes).length === hashes.length &&
+          hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
+      )
+      if (previous) {
+        await this.drop(jobId)
+        await this.#add(previous)
+        return previous
+      }
+      const generation = { jobId, output, initial: true }
+      await this.#add(generation)
+      return generation
+    })
   }
 
   /**

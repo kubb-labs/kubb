@@ -2,7 +2,7 @@ export { camelCase, capitalize, pascalCase, screamingSnakeCase, snakeCase } from
 export type { DiffResult, DiffStats } from './diff.ts'
 export { diffHunks } from './diff.ts'
 export { isSetupContext } from './context.ts'
-export { getErrorChain, getErrorMessage, toError } from './errors.ts'
+export { createDiagnosticError, getErrorChain, getErrorMessage, toError } from './errors.ts'
 export { isCIEnvironment } from './isCIEnvironment.ts'
 export { escapePointerToken, unescapePointerToken } from './jsonPointer.ts'
 export { copyToClipboard } from './copyToClipboard.ts'
