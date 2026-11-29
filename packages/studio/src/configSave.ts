@@ -21,7 +21,7 @@ type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } })
 /**
  * What `saveConfig` reads from the agent. Permissions and mode are functions, since the session can change during a save.
  */
-type ConfigSaveContext = {
+export type ConfigSaveContext = {
   root: string
   configFile: string
   configPath: string

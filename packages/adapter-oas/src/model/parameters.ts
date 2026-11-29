@@ -7,7 +7,7 @@ import { scanSchema } from '../schemaDiagnostics.ts'
 import type { MediaTypeObject, ParameterObject, SchemaObject } from '../types.ts'
 import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from './content.ts'
 
-type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & {
+export type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & {
   param: ParameterObject
   pointer: string
   parentName?: string

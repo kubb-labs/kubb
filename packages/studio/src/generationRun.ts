@@ -42,7 +42,7 @@ export function isFileInput(input: string, kind = getInputKind(input)): boolean 
 
 export type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
 
-type GenerationContext = {
+export type GenerationContext = {
   options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
   session: Session
   maxSetMb: number
@@ -52,7 +52,7 @@ type GenerationContext = {
   logCommand: (command: 'generate', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
 }
 
-type GenerationRunTargetOptions = { stream: ReadableStream<GenerationEvent>; result: Promise<GenerateResult>; stop: () => void }
+export type GenerationRunTargetOptions = { stream: ReadableStream<GenerationEvent>; result: Promise<GenerateResult>; stop: () => void }
 
 export class GenerationRunTarget extends RpcTarget implements GenerationRun {
   readonly #run: GenerationRunTargetOptions

@@ -72,7 +72,7 @@ export function getExamples({ example, examples }: { example?: unknown; examples
   return example !== undefined ? { examples: [{ value: example }] } : {}
 }
 
-type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
+export type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
 
 /**
  * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `null` when absent.
@@ -136,7 +136,7 @@ function mediaTypePointer(content: ContentMap, contentType: string, fallback: st
   return isReference(entry) ? entry.$ref : fallback
 }
 
-type ReadWriteFlag = 'readOnly' | 'writeOnly'
+export type ReadWriteFlag = 'readOnly' | 'writeOnly'
 
 // Reads the properties of the schema, its `$ref` target and its `allOf` members.
 function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
@@ -154,7 +154,7 @@ function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; ref
   return !!target && typeof target === 'object' && !!target[flag]
 }
 
-type ContentEntryOptions = {
+export type ContentEntryOptions = {
   content: ContentMap
   contentType: string | undefined
   /**
@@ -169,7 +169,7 @@ type ContentEntryOptions = {
   document: Document
 }
 
-type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
+export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
 
 /**
  * Builds the fields of a request or response content node for one media type of a `content` map.
