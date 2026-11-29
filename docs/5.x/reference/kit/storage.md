@@ -69,7 +69,7 @@ Every member is required. Keys are the files' absolute paths. The build result e
 | -------------- | ------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`         |                                                                     | `string`                  | Names the backend in logs and diagnostics.                                                                                              |
 | `readItem()`   | `key: string`                                                       | `Promise<string \| null>` | Returns an item's content, or `null` for a missing key.                                                                                 |
-| `writeItem()`  | `key: string, value: string, options?: { stored?: string \| null }` | `Promise<void>`           | Writes an item. `stored` is the previous content when Kubb already read it.                                                             |
+| `writeItem()`  | `key: string, value: string, options?: { stored?: string \| null; atomic?: boolean }` | `Promise<void>` | Writes an item. `stored` is the previous content when Kubb already read it. `atomic` asks for a write that a crash cannot leave half done. |
 | `removeItem()` | `key: string`                                                       | `Promise<void>`           | Deletes an item. Does nothing for a missing key.                                                                                        |
 | `readKeys()`   | `base?: string`                                                     | `Promise<string[]>`       | Lists keys. With `base`, lists the keys inside that folder as posix paths relative to it. See [Storage keys](#storage-keys).            |
 | `empty()`      | `base?: string`                                                     | `Promise<void>`           | Deletes every item, or only the items inside the folder `base`. Without `base`, the backend decides. See [Storage keys](#storage-keys). |
@@ -90,4 +90,4 @@ Without `base`, the result depends on the backend.
 | `fsStorage()`     | Paths relative to the working directory | Does nothing        |
 | `memoryStorage()` | The stored keys (absolute paths)        | Deletes every entry |
 
-In `writeItem()`, `stored` is the previous content when Kubb already read it, so the backend can skip a second read.
+In `writeItem()`, `stored` is the previous content when Kubb already read it, so the backend can skip a second read. Kubb passes `atomic` for `kubb-lock.json`. `fsStorage()` then writes a temporary file and renames it into place. A backend without partial writes can ignore it.
