@@ -121,7 +121,7 @@
   "packages/kit/src/from.test.ts": "Pins which file from() imports a resolver name from, for an operation and a schema name, with the Operation suffix, the target filters, the target resolver's file.name, the suffix inferred from its generators, and provide().",
   "packages/kit/src/macros/macroDedupeUnion.test.ts": "Union hashing with pointer, Date, default and resolved-schema branches; several cases read as regressions.",
   "packages/kit/src/macros/macroDiscriminatorEnum.test.ts": "enumName and number-primitive branches are not asserted by adapter-oas schemaParser.test.ts, which only covers readOnly.",
-  "packages/kit/src/macros/macroEnumName.test.ts": "Public macro preset: names an enum without a parent from its property, and leaves a boolean enum anonymous; adapter-oas tests only cover the parent and property name.",
+  "packages/kit/src/macros/macroEnumName.test.ts": "Public macro preset: names an enum without a parent from its property, and leaves a boolean enum anonymous. The adapter-oas tests only cover the parent and property name.",
   "packages/kit/src/resolver/resolver.memo.test.ts": "Only test that Resolver.memo, a separate map from Driver.memo, keeps different keys apart.",
   "packages/kit/src/resolver/resolver.names.test.ts": "Name allocation has many key-serialization and suffix branches a golden path would not reach.",
   "packages/kit/src/resolver/createResolver.test.ts": "Resolver merge, this binding, grouping paths and traversal guards are branchy and security relevant.",
