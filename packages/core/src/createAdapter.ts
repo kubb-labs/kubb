@@ -27,7 +27,7 @@ export type SourceRange = { start: number; end: number }
  * What one `parseWithMeta` call returns: the AST, the document, and the files and URLs that same call read.
  */
 export type AdapterParseResult<TDocument = unknown> = {
-  input: InputNode
+  node: InputNode
   document: TDocument | null
   sources?: Array<string>
 }

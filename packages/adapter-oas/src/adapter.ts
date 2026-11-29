@@ -101,8 +101,8 @@ class Adapter {
    */
   parseWithMeta = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<Document>> => {
     const entry = this.#start(source, options)
-    const input = await entry.promise
-    return { input, document: entry.document, sources: entry.sources }
+    const node = await entry.promise
+    return { node, document: entry.document, sources: entry.sources }
   }
 
   // Starts a parse, or returns the cached one for `source`. The deprecated `document` and `sources` getters follow the last call.

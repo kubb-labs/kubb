@@ -341,17 +341,17 @@ export class Driver {
     if (parsed) {
       this.#parsed = undefined
       parsed.attach((diagnostic) => diagnostics.push(diagnostic))
-      this.input = { node: parsed.input, sources: parsed.sources }
+      this.input = { node: parsed.node, sources: parsed.sources }
       return
     }
-    const { input, sources } = await parseAdapterSource({
+    const { node, sources } = await parseAdapterSource({
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
       fileRefs: this.options.fileRefs,
       fetch: this.options.fetch,
     })
-    this.input = { node: input, sources }
+    this.input = { node, sources }
   }
 
   /**
