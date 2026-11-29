@@ -1121,6 +1121,10 @@ describe('saveConfig', () => {
     ['refuses a file input outside the project', '../../home/kubb/.ssh/id_rsa', false],
     ['refuses a drive-letter input outside the project', 'C:/../../home/kubb/.ssh/id_rsa', false],
     ['saves a file input inside the project', './specs/petstore.yaml', true],
+    ['refuses a URL input on a private address', 'http://169.254.169.254/latest/meta-data', false],
+    ['refuses a single-slash URL input on a private address', 'http:/127.0.0.1:3000/openapi.json', false],
+    ['refuses a git input on a private address', 'git+https://10.0.0.5/api.git#main:openapi.yaml', false],
+    ['saves a URL input on a public address', 'https://93.184.216.34/openapi.yaml', true],
   ])('%s', async (_label, input, applied) => {
     const project = await projectWithConfig()
     const { agent } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowSaveInput: true } })

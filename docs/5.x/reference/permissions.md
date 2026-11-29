@@ -42,7 +42,7 @@ npx kubb studio connect --allow-read --allow-write
 - Without `--allow-read`, a session still generates and reports file paths, but Studio cannot show their contents.
 - With `--allow-read`, Studio loads the files already in `output.path` on connect, so you can browse them before you select **Generate**.
 - `--allow-config-edit` covers plugin options. Studio cannot change the [`security`](/docs/5.x/reference/security) option with any permission.
-- `--allow-save-input` saves the spec Studio sends and points `input` at it. A pasted document goes to `openapi.yaml`, or `openapi.json` for JSON (`openapi-<entry>` for a later config entry). A URL or git file goes into `input` as is.
+- `--allow-save-input` saves the spec Studio sends and points `input` at it. A pasted document goes to `openapi.yaml`, or `openapi.json` for JSON (`openapi-<entry>` for a later config entry). A URL or git file goes into `input` as is, unless its host is not public, such as `localhost`.
 - The agent keeps recent generations up to the [`KUBB_AGENT_MAX_GENERATIONS`](/docs/5.x/reference/commands#environment-variables) caps, with a separate budget for the initial output. Unchanged output keeps its ID across reconnects.
 
 ## Turn a permission off {#turn-off}
