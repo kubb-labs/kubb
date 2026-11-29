@@ -169,6 +169,32 @@ describe('hashInputs', () => {
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
   })
 
+  it('caches the version of a linked package as read with its manifest, even when the manifest changes during the read', async () => {
+    const linkedProject = (version: string) => {
+      const root = project()
+      const linked = join(root, 'lib')
+      mkdirSync(linked)
+      mkdirSync(join(root, 'node_modules', '@acme'), { recursive: true })
+      symlinkSync(linked, join(root, 'node_modules', '@acme', 'lib'), 'dir')
+      writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@acme/lib': 'workspace:*' } }))
+      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version }))
+      return { root, linked }
+    }
+    const expected = await hashInputs({ root: linkedProject('1.1.0').root, configText: '{}', sources: [] })
+    const { root, linked } = linkedProject('1.0.0')
+    const readInstalledPackageDirs = installedPackages.readInstalledPackageDirs
+    using spy = vi.spyOn(installedPackages, 'readInstalledPackageDirs').mockImplementationOnce(async (options) => {
+      const installed = await readInstalledPackageDirs(options)
+      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0' }))
+      return installed
+    })
+
+    await hashInputs({ root, configText: '{}', sources: [] })
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(expected?.hash)
+  })
+
   it('reads the installed packages once while no package.json and no install changes', async () => {
     const root = project()
     using readInstalledPackages = vi.spyOn(installedPackages, 'readInstalledPackageDirs')
