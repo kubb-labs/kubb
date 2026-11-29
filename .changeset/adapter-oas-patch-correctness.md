@@ -7,9 +7,6 @@ Adapter-oas parsing fixes:
 - Keep a property named `__proto__` when merging `allOf` members.
 - A bare schema name in a discriminator `mapping` now narrows union members like a `$ref`.
 - A collision suffix that is already taken counts up, such as `PetSchema2`, instead of losing a schema.
-- YAML syntax errors show their reason, line and column.
-- A multi-document YAML spec fails with `KUBB_INVALID_DOCUMENT`.
-- A self-referencing `input` object fails with `KUBB_INVALID_DOCUMENT` and the cycle's location.
 - Find an `$id` or `$anchor` inside an `x-` named header, parameter or response.
 - A property named like a keyword keeps its `default`, `example` and `x-` keys.
 - `kubb validate` reports the same problems as the build, without color codes.
