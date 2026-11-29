@@ -207,11 +207,11 @@ export class Driver {
 
   #parsed: ParsedSpec | undefined
 
-  constructor(config: Config, options: DriverOptions) {
+  constructor(config: Config, { parsed, ...options }: DriverOptions) {
     this.config = config
     this.options = options
     this.adapter = config.adapter ?? null
-    this.#parsed = options.parsed
+    this.#parsed = parsed
   }
 
   get #shared(): { path: string; schemas: Array<string>; written: Map<string, string> } | undefined {
@@ -731,6 +731,7 @@ export class Driver {
     // FileNodes the caller needs to inspect.
     this.fileManager.dispose()
     this.input = null
+    this.#parsed = undefined
     this.#adapterSource = null
     this.#memo.clear()
     this.#contexts.clear()

@@ -38,14 +38,27 @@ class WorkerLog {
   constructor({ path: logPath, maxBytes = 1024 * 1024 }: { path: string; maxBytes?: number }) {
     this.#path = logPath
     this.#maxBytes = maxBytes
-    this.#size = statSync(logPath, { throwIfNoEntry: false })?.size ?? 0
+    this.#size = WorkerLog.#sizeOf(logPath)
     this.#stream = this.#open()
+  }
+
+  // A log that cannot be read, such as one behind a denied folder, must not stop the worker from starting.
+  static #sizeOf(logPath: string): number {
+    try {
+      return statSync(logPath, { throwIfNoEntry: false })?.size ?? 0
+    } catch {
+      return 0
+    }
   }
 
   // Opened here, not by the stream, so the stream holds this file even after a rotation renames it.
   #open(flags: 'a' | 'w' = 'a'): WriteStream | undefined {
     try {
-      return createWriteStream(this.#path, { fd: openSync(this.#path, flags, 0o600) }).on('error', () => {})
+      const stream = createWriteStream(this.#path, { fd: openSync(this.#path, flags, 0o600) })
+      // A failed stream, such as one on a full disk, is dropped so the next line opens the log again.
+      return stream.on('error', () => {
+        if (this.#stream === stream) this.#stream = undefined
+      })
     } catch {
       return undefined
     }

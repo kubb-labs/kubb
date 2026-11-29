@@ -49,10 +49,10 @@ export async function migrateLegacyProjectHome(): Promise<void> {
   const root = getProjectRoot()
   const legacy = path.join(projects, hash('sha256', cwd))
   const current = path.join(projects, hash('sha256', root))
-  if (legacy !== current) return moveProjectHome({ legacy, current, cwd, root })
-  // A run from the project root finishes a migration that a subfolder run started.
+  // A migration that another folder's run started is finished first, from any folder in the project.
   const pending = await readMarker(current)
-  if (pending) await moveProjectHome({ ...pending, current, root })
+  if (pending && pending.legacy !== legacy) await moveProjectHome({ ...pending, current, root })
+  if (legacy !== current) await moveProjectHome({ legacy, current, cwd, root })
 }
 
 const IDENTITY_FILES = ['credentials.json', 'machine-secret']
