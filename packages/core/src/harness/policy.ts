@@ -1,4 +1,3 @@
-import { defaultSecurity } from './defaults.ts'
 import type { Security, SecurityNet, SecurityRead, Transport } from './types.ts'
 
 export type Mode = 'none' | 'list' | 'all'
@@ -53,19 +52,11 @@ function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
 }
 
 // What of a config can only close a run: `false`, the deny lists, and `net.public: false`.
-function narrowOnly({ read, net }: Security): Security {
+export function narrowOnly({ read, net }: Security): Security {
   const closesPublic = typeof net === 'object' && net.public === false
 
   return {
     read: read === false ? false : { deny: denyOf(read) },
     net: net === false ? false : { deny: denyOf(net), ...(closesPublic && { public: false }) },
   }
-}
-
-/**
- * The rules to fold, in order: the built-in ones, then the config. A `restricted` run takes only what closes it
- * from the config. Without `files`, no local file is read, whatever the config says.
- */
-export function levelsOf({ security, restricted, files }: { security: Security; restricted: boolean; files: boolean }): Array<Security> {
-  return [defaultSecurity, restricted ? narrowOnly(security) : security, ...(files ? [] : [{ read: false }])]
 }

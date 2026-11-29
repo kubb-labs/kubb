@@ -148,10 +148,10 @@ describe('Harness.read', () => {
     await expect(harness.read(path.join(specs, 'Pet.yaml'))).resolves.toBe('type: object')
   })
 
-  it('reads no project file on a shared run, whatever the config allows', async () => {
+  it('reads no file when `read` is false, not even beside the input', async () => {
     const root = await project({ 'Pet.yaml': 'type: object' })
 
-    const harness = createHarness({ root, input: path.join(root, 'openapi.yaml'), security: { read: true }, files: false, restricted: true })
+    const harness = createHarness({ root, input: path.join(root, 'openapi.yaml'), security: { read: false }, restricted: true })
 
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })
@@ -159,7 +159,7 @@ describe('Harness.read', () => {
   it('reads only the checkout on a managed agent', async () => {
     const root = await project({ 'Pet.yaml': 'type: object' })
     const checkout = await project({ 'Pet.yaml': 'type: string' })
-    const harness = createHarness({ root, files: false, restricted: true }).withFolder(checkout)
+    const harness = createHarness({ root, security: { read: false }, restricted: true }).withFolder(checkout)
 
     await expect(harness.read(path.join(checkout, 'Pet.yaml'))).resolves.toBe('type: string')
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_ACCESS_REFUSED')
@@ -383,7 +383,7 @@ describe('Harness.fetch', () => {
   })
 
   it('keeps a shared run on public hosts when the config opens every host', async () => {
-    const harness = createHarness({ root, security: { net: true }, files: false, restricted: true })
+    const harness = createHarness({ root, security: { read: false, net: true }, restricted: true })
 
     await expect(codeOf(harness.fetch('http://127.0.0.1/x'))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })

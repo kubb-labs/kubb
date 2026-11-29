@@ -9,7 +9,8 @@ import { getInputKind } from '../input.ts'
 import type { Input } from '../types.ts'
 import { isDenied, expand, hostOf, isGlob, matchesHost, matchesPath, portOf, requestOf, usesProxy } from './match.ts'
 import { nodeTransport } from './nodeTransport.ts'
-import { foldNet, foldRead, levelsOf } from './policy.ts'
+import { defaultSecurity } from './defaults.ts'
+import { foldNet, foldRead, narrowOnly } from './policy.ts'
 import type { NetPolicy, ReadPolicy } from './policy.ts'
 import type { Security } from './types.ts'
 
@@ -250,7 +251,6 @@ function trustedInput({ root, input, exact }: { root: string; input: Input | und
  * wherever local files are, and the origin of a URL is allowed.
  * With `restricted`, the config can only close the run further, for a host that may not have written it.
  * With `exactInput`, only the input URL itself is trusted, for a host that reads specs another party sends.
- * With `files: false`, the run reads no local file, as on a shared machine.
  */
 export function createHarness({
   root,
@@ -258,16 +258,14 @@ export function createHarness({
   security = {},
   restricted = false,
   exactInput = false,
-  files = true,
 }: {
   root: string
   input?: Input
   security?: Security
   restricted?: boolean
   exactInput?: boolean
-  files?: boolean
 }): Harness {
-  const levels = levelsOf({ security, restricted, files })
+  const levels = [defaultSecurity, restricted ? narrowOnly(security) : security]
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
   const netPolicy = levels.reduce<NetPolicy>((policy, set) => foldNet({ policy, value: set?.net }), {
     mode: 'none',

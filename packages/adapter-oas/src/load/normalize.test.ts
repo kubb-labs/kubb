@@ -716,8 +716,11 @@ describe('bundleDocument through a harness', () => {
   }
   const documentWith = (ref: string) =>
     ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } } }) as unknown as Document
-  const bundle = ({ dir, ref, files = true }: { dir: string; ref: string; files?: boolean }) =>
-    bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith(ref), harness: createHarness({ root: path.join(dir, 'spec'), files }) })
+  const bundle = ({ dir, ref, read }: { dir: string; ref: string; read?: boolean }) =>
+    bundleDocument(path.join(dir, 'spec/openapi.yaml'), {
+      document: documentWith(ref),
+      harness: createHarness({ root: path.join(dir, 'spec'), security: { read } }),
+    })
   const codeOf = (promise: Promise<unknown>) =>
     promise.then(
       () => undefined,
@@ -749,7 +752,7 @@ describe('bundleDocument through a harness', () => {
 
   it('refuses every local ref on a run that reads no file', async () => {
     await withSpecs(async (dir) => {
-      await expect(codeOf(bundle({ dir, ref: './pet.yaml', files: false }))).resolves.toBe('KUBB_ACCESS_REFUSED')
+      await expect(codeOf(bundle({ dir, ref: './pet.yaml', read: false }))).resolves.toBe('KUBB_ACCESS_REFUSED')
     })
   })
 
