@@ -18,11 +18,13 @@ export { childName, enumPropName } from './utils/names.ts'
 export {
   assertPluginOption,
   createAdapter,
+  createHarness,
   createRenderer,
   createStorage,
   defineParser,
   Diagnostics,
   fsStorage,
+  Harness,
   Hookable,
   injectFile,
   isExtensionManifest,
@@ -111,5 +113,7 @@ export type {
   Renderer,
   RendererFactory,
   ResolvedPluginOptions,
+  Security,
   Storage,
+  Transport,
 } from '@kubb/core'

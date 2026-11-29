@@ -126,7 +126,7 @@ describe('generate tool', () => {
       expect(text).not.toContain('Invalid inputPath')
       expect(text).not.toContain('Invalid outputPath')
       expect(isError).toBe(true)
-      expect(text).toContain('169.254.169.254 is not a public address')
+      expect(text).toContain('the host is not a public address')
     },
   )
 
@@ -146,7 +146,7 @@ describe('generate tool', () => {
       const { isError, text } = await run({ configPath, inputPath: specPath, outputPath: join(dir, 'gen') })
 
       expect(isError).toBe(true)
-      expect(text).toContain('Refused an external `$ref`')
+      expect(text).toContain('KUBB_ACCESS_REFUSED')
     } finally {
       await rm(outside, { recursive: true, force: true })
     }
@@ -159,7 +159,7 @@ describe('generate tool', () => {
     const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
 
     expect(isError).toBe(true)
-    expect(text).toContain('169.254.169.254 is not a public address')
+    expect(text).toContain('the host is not a public address')
   })
 
   it.each([
@@ -178,7 +178,30 @@ describe('generate tool', () => {
       const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
 
       expect(isError).toBe(refused)
-      expect(text.includes('Refused an external `$ref`')).toBe(refused)
+      expect(text.includes('KUBB_ACCESS_REFUSED')).toBe(refused)
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('reads a $ref outside the working directory that the security of the config allows', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-shared-'))
+    await writeFile(join(outside, 'pet.json'), JSON.stringify({ type: 'string' }))
+    const spec = {
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { $ref: relative(dir, join(outside, 'pet.json')) } } },
+    }
+    await writeFile(join(dir, 'shared-spec.json'), JSON.stringify(spec))
+    const configPath = join(dir, 'kubb.shared.config.ts')
+    const config = `{ ...globalThis.__kubbMcpTestConfig, input: ${JSON.stringify(join(dir, 'shared-spec.json'))}, security: { read: { allow: [${JSON.stringify(outside)}] } } }`
+    await writeFile(configPath, `export default ${config}\n`)
+
+    try {
+      const { isError } = await run({ configPath, outputPath: join(dir, 'gen') })
+
+      expect(isError).toBe(false)
     } finally {
       await rm(outside, { recursive: true, force: true })
     }

@@ -135,7 +135,7 @@ describe('pollForPairingToken', () => {
 
 describe('startPairing', () => {
   it.each([
-    ['cli', { client_id: 'kubb-cli' }],
+    ['local', { client_id: 'kubb-cli' }],
     ['user', { client_id: 'kubb-agent', agent_kind: 'user' }],
     ['sandbox', { client_id: 'kubb-agent', agent_kind: 'sandbox' }],
   ] as const)('sends the client id, the agent kind and the hashed machine id for a %s machine', async (type, client) => {
@@ -155,7 +155,7 @@ describe('startPairing', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
     const privateKey = generateAgentKey()
 
-    await startPairing({ studioUrl: 'https://studio.test', type: 'cli', name: 'my-project', hostname: 'my-host', machineId: 'secret', privateKey })
+    await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret', privateKey })
 
     const body = String(fetchMock.mock.calls[0]![1].body)
     expect(JSON.parse(body)).toMatchObject({ public_key: getAgentPublicKey(privateKey) })
@@ -165,9 +165,9 @@ describe('startPairing', () => {
   it('rejects a response without a pairing code', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html></html>', { status: 200 }))
 
-    await expect(startPairing({ studioUrl: 'https://studio.test', type: 'cli', name: 'my-project', hostname: 'my-host', machineId: 'secret' })).rejects.toThrow(
-      'Kubb Studio returned no pairing code',
-    )
+    await expect(
+      startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' }),
+    ).rejects.toThrow('Kubb Studio returned no pairing code')
   })
 })
 
@@ -392,7 +392,7 @@ describe('redirects', () => {
       .mockResolvedValueOnce(createMockResponse({ token: 'agent-token', agent: { id: '1', slug: 'brave-otter', name: 'demo' } }))
       .mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
 
-    await startPairing({ studioUrl: 'https://studio.test', type: 'cli', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
+    await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
     const poll = pollForPairingToken({ studioUrl: 'https://studio.test', session })
     await vi.runAllTimersAsync()
     await poll

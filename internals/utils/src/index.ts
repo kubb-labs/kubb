@@ -23,8 +23,8 @@ export {
   writeRaw,
 } from './fs.ts'
 export { isPublicAddress } from './publicAddress.ts'
-export type { PublicFetchOptions } from './publicFetch.ts'
-export { createPublicFetch, isNotPublicAddressError } from './publicFetch.ts'
+export type { DownloadOptions } from './download.ts'
+export { createPublicLookup, download, isNotPublicAddressError } from './download.ts'
 export type { PossiblePromise } from './promise.ts'
 export { inParallel, memo } from './promise.ts'
 export type { LiteralUnion, ValueOf } from './types.ts'

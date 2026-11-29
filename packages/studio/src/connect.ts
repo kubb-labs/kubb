@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
+import dns from 'node:dns/promises'
 import { writeFile } from 'node:fs/promises'
+import net from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { createPublicFetch, getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
+import { getErrorMessage, isPathInside, isPublicAddress, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -67,7 +69,7 @@ import {
   type UpdateExtensionsResult,
 } from './protocol.ts'
 import { runTool } from './runTool.ts'
-import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveFileRefs } from './resolveConfig.ts'
+import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, agentHarness } from './resolveConfig.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
@@ -85,6 +87,35 @@ const MAX_REQUESTED_BY_LENGTH = 64
 const SANDBOX_GENERATION_TTL_MS = 15 * 60_000
 // What Studio may send a managed agent as its spec. Not `file` or `object`: a path would read the container's disk.
 const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
+
+/**
+ * Whether `input` is an http(s) URL or git repository on a host that is not public. A generation trusts the host
+ * of its input, so Studio must not set one that reaches the agent's own network.
+ */
+async function isPrivateUrlInput(input: string): Promise<boolean> {
+  const target = input.replace(/^git\+/i, '')
+  // The adapter reads `http:/host` as a URL too.
+  if (!/^https?:/i.test(target) || !URL.canParse(target)) return false
+  const host = new URL(target).hostname.replace(/^\[|\]$/g, '')
+  const addresses = net.isIP(host)
+    ? [host]
+    : await dns.lookup(host, { all: true }).then(
+        (found) => found.map(({ address }) => address),
+        () => [],
+      )
+
+  return !addresses.length || addresses.some((address) => !isPublicAddress(address))
+}
+
+/**
+ * Why Studio may not set this `input`, or `undefined` when it may. The next generation reads a file input itself,
+ * and the `$ref` limit does not cover it, so a symlink inside the project must not lead outside it.
+ */
+async function inputRefusal({ input, root, isFilePath }: { input: string; root: string; isFilePath: boolean }): Promise<string | undefined> {
+  if (isFilePath && !(await isRealPathInside({ target: path.resolve(root, input), base: root }))) return 'the input is a file outside the project'
+  if (await isPrivateUrlInput(input)) return 'the input is a URL on a host that is not public'
+  return undefined
+}
 
 /** Whether the adapter reads `input` from disk: a file, or a `url` that is not http(s), such as `C:\spec.yaml`. */
 function isFileInput(input: string, kind = getInputKind(input)): boolean {
@@ -339,7 +370,6 @@ class Agent extends RpcTarget implements AgentApi {
   get #permissions(): AgentPermissions {
     const { permissions, agentType } = this.#options
     const sandbox = SHARED_AGENT_TYPES.has(agentType)
-    if (this.#managed) return { ...permissions, allowFileRefs: false }
     if (!this.#sandbox) return permissions
 
     return {
@@ -350,7 +380,6 @@ class Agent extends RpcTarget implements AgentApi {
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowRead: sandbox || permissions.allowRead,
       allowReadAst: sandbox || permissions.allowReadAst,
     }
@@ -598,26 +627,23 @@ class Agent extends RpcTarget implements AgentApi {
     }
     // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
     const buildConfigs = mode.sandbox || mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
-    const run = (fetch?: typeof globalThis.fetch) =>
-      generate({
-        configs: buildConfigs,
-        only: buildConfigs.indexOf(buildConfig),
-        hooks: this.#options.hooks,
-        signal,
-        allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
-        // Only `allowReadAst` sends the code index, so every other generation skips building it.
-        codeIndex: mode.permissions.allowReadAst,
-        fileRefs: resolveFileRefs({
-          agentType: mode.agentType,
-          allowFileRefs: mode.permissions.allowFileRefs,
-          root: this.#options.root,
-          input: config.input,
-          checkoutDir: checkout?.dir,
-        }),
-        fetch,
-      })
-    // A shared or hosted agent limits the adapter's fetch to public addresses, for this generation only.
-    const files = await run(mode.sandbox || mode.managed ? createPublicFetch() : undefined)
+    const files = await generate({
+      configs: buildConfigs,
+      only: buildConfigs.indexOf(buildConfig),
+      hooks: this.#options.hooks,
+      signal,
+      allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
+      // Only `allowReadAst` sends the code index, so every other generation skips building it.
+      codeIndex: mode.permissions.allowReadAst,
+      // Built from the config on disk, so a spec Studio sent gains no trust from it.
+      harness: agentHarness({
+        agentType: mode.agentType,
+        root: this.#options.root,
+        input: config.input,
+        security: config.security,
+        checkoutDir: checkout?.dir,
+      }),
+    })
       .catch(async (error: unknown) => {
         await mode.generations.drop(jobId)
         await this.#logCommand('generate', getErrorMessage(error), input.requestedBy, true)
@@ -720,7 +746,8 @@ class Agent extends RpcTarget implements AgentApi {
   /**
    * Readies a `set-input` edit for the config file: a document is pointed at `openapi.yaml` (`openapi.json`
    * for JSON) in the project, one file per config entry, for `saveConfig` to write once the edit applies.
-   * A managed agent refuses a file path, as in a generation. Every agent refuses a file path outside the project.
+   * A managed agent refuses a file path, as in a generation. Every agent refuses a file path outside the project
+   * and a URL on a host that is not public.
    */
   async #keepInput(edit: ConfigEdit): Promise<KeptEdit> {
     // A blank input goes on unchanged, so the config writer refuses it before any file is written.
@@ -732,11 +759,8 @@ class Agent extends RpcTarget implements AgentApi {
     const kind = getInputKind(edit.input)
     const isFilePath = isFileInput(edit.input, kind)
     if (this.#managed && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return { reason: AgentMessage.MANAGED_INPUT_KIND }
-    // The next generation reads the input file itself, and the `$ref` limit does not cover it. Studio sends the
-    // path, so a symlink inside the project must not lead outside it.
-    if (isFilePath && !(await isRealPathInside({ target: path.resolve(this.#options.root, edit.input), base: this.#options.root }))) {
-      return { reason: 'the input is a file outside the project' }
-    }
+    const reason = await inputRefusal({ input: edit.input, root: this.#options.root, isFilePath })
+    if (reason) return { reason }
     if (kind !== 'inline') return edit
 
     const entry = edit.config === undefined || edit.config === 0 ? '' : `-${String(edit.config).replace(/[^\w.-]/g, '-')}`
@@ -974,7 +998,6 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowExec: false,
       allowRead: false,
       allowReadAst: false,

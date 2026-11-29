@@ -8,6 +8,7 @@ import { getErrorMessage, isPublicAddress, toError } from '@internals/utils'
 import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
 import type { DiagnosticError } from './diagnostics.ts'
+import type { Harness } from './harness/Harness.ts'
 
 /**
  * A git `input` split into its parts: `git+<repo>#<ref>:<path>`, where `<ref>:` is optional.
@@ -120,14 +121,24 @@ export function gitAuthEnv(env: NodeJS.ProcessEnv, { repo, authorization }: { re
  *
  * With `publicOnly`, the repository must be an https URL on public addresses, the fetch connects to
  * the addresses checked, and it does not follow a redirect. `authorization` adds that header to this
- * fetch only, through {@link gitAuthEnv}.
+ * fetch only, through {@link gitAuthEnv}. With `harness`, an http or https repository on a host its `net`
+ * rules refuse throws `KUBB_ACCESS_REFUSED` before anything is fetched.
  */
 export async function checkoutGitInput(
   input: string,
   signal?: AbortSignal,
-  { publicOnly = false, authorization }: { publicOnly?: boolean; authorization?: string } = {},
+  { publicOnly = false, authorization, harness }: { publicOnly?: boolean; authorization?: string; harness?: Harness } = {},
 ): Promise<{ path: string; dir: string; dispose: () => Promise<void> }> {
   const { repo, ref, path } = parseGitInput(input)
+  if (harness && /^https?:/i.test(repo) && !harness.allows(repo)) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.accessRefused,
+      severity: 'error',
+      message: `Refused the git repository ${redact(repo)}: the \`net\` rules of this run do not allow its host.`,
+      help: 'To allow the host, add it to `net.allow` in `security`.',
+      location: { kind: 'config' },
+    })
+  }
   const authEnv = authorization ? gitAuthEnv(process.env, { repo, authorization }) : {}
   const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
   const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))

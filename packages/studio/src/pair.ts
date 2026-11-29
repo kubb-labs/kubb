@@ -47,10 +47,10 @@ export type PairingResult = {
 }
 
 /**
- * What this machine registers as. Any member may approve `cli` (`kubb studio`); only an admin may
+ * What this machine registers as. Any member may approve `local` (`kubb studio`); only an admin may
  * approve `user` and `sandbox` (the Docker image). A `ci` agent never pairs.
  */
-export type PairingAgentType = 'cli' | 'user' | 'sandbox'
+export type PairingAgentType = 'local' | 'user' | 'sandbox'
 
 /** Labels, not secrets: a person approving the code in the browser is what authorizes a pairing. */
 const CLIENT_IDS = { cli: 'kubb-cli', agent: 'kubb-agent' } as const
@@ -137,11 +137,11 @@ export async function startPairing({
     const pairing = await ofetch<PairingSession>(secureUrl({ studioUrl, path: '/api/auth/device/code' }).href, {
       method: 'POST',
       body: {
-        client_id: type === 'cli' ? CLIENT_IDS.cli : CLIENT_IDS.agent,
+        client_id: type === 'local' ? CLIENT_IDS.cli : CLIENT_IDS.agent,
         name,
         hostname,
         machine_token: hash('sha256', machineId),
-        agent_kind: type === 'cli' ? undefined : type,
+        agent_kind: type === 'local' ? undefined : type,
         public_key: privateKey ? getAgentPublicKey(privateKey) : undefined,
       },
       // A redirect would send this machine's pairing request, and later its tokens, to wherever it points.

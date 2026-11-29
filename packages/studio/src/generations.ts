@@ -4,7 +4,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { inParallel, isPathInside, isRealPathInside } from '@internals/utils'
 import { ast, type InputNode } from '@kubb/ast'
-import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, type Harness, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
 import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
@@ -97,8 +97,7 @@ export async function generate({
   hooks,
   signal,
   allowExec,
-  fileRefs,
-  fetch,
+  harness,
   codeIndex,
 }: {
   configs: Array<Config>
@@ -106,8 +105,7 @@ export async function generate({
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal
   allowExec: boolean
-  fileRefs?: Array<string>
-  fetch?: typeof globalThis.fetch
+  harness?: Harness
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean
 }): Promise<SourceFiles & { input: InputNode | null; codeIndex?: CodeIndex }> {
@@ -121,7 +119,7 @@ export async function generate({
     : undefined
   // With `only`, exactly one result is yielded.
   const result = (
-    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, fileRefs, fetch, only })).finally(() =>
+    await Array.fromAsync(Kubb.generate(configs.with(only, { ...config, output }), { hooks: buildHooks, signal, harness, only })).finally(() =>
       indexer?.close(),
     )
   )[0]!
