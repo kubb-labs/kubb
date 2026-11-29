@@ -252,10 +252,21 @@ function trustedInput({ root, input, exact }: { root: string; input: Input | und
  * With `exactInput`, only the input URL itself is trusted, for a host that reads specs another party sends.
  * With `files: false`, the run reads no local file, as on a shared machine.
  */
-export function createHarness(
-  { root, input, security = {} }: { root: string; input?: Input; security?: Security },
-  { restricted = false, exactInput = false, files = true }: { restricted?: boolean; exactInput?: boolean; files?: boolean } = {},
-): Harness {
+export function createHarness({
+  root,
+  input,
+  security = {},
+  restricted = false,
+  exactInput = false,
+  files = true,
+}: {
+  root: string
+  input?: Input
+  security?: Security
+  restricted?: boolean
+  exactInput?: boolean
+  files?: boolean
+}): Harness {
   const levels = levelsOf({ security, restricted, files })
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
   const netPolicy = levels.reduce<NetPolicy>((policy, set) => foldNet({ policy, value: set?.net }), {

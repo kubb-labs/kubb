@@ -46,7 +46,7 @@ async function detect(configs: Array<Config>) {
 describe('detectSharedSchemas', () => {
   it('parses the specs through the harness of the run', async () => {
     const configs = [makeConfig([]), makeConfig([])]
-    const harness = createHarness({ root: '/project' }, { files: false, restricted: true })
+    const harness = createHarness({ root: '/project', files: false, restricted: true })
 
     await detectSharedSchemas({ configs, hooks: new Hookable<KubbHooks>(), harness })
 

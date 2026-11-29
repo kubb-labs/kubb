@@ -717,7 +717,7 @@ describe('bundleDocument through a harness', () => {
   const documentWith = (ref: string) =>
     ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } } }) as unknown as Document
   const bundle = ({ dir, ref, files = true }: { dir: string; ref: string; files?: boolean }) =>
-    bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith(ref), harness: createHarness({ root: path.join(dir, 'spec') }, { files }) })
+    bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith(ref), harness: createHarness({ root: path.join(dir, 'spec'), files }) })
   const codeOf = (promise: Promise<unknown>) =>
     promise.then(
       () => undefined,

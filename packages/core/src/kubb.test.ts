@@ -780,7 +780,7 @@ describe('Kubb.generate', () => {
 
   it('prefers the harness of the host over the security of the config', async () => {
     const parse = vi.fn(async () => ast.factory.createInput())
-    const harness = createHarness({ root: process.cwd() }, { files: false, restricted: true })
+    const harness = createHarness({ root: process.cwd(), files: false, restricted: true })
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { net: true } })], { harness }))
 

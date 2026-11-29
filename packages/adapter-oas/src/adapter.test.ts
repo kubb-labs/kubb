@@ -37,9 +37,7 @@ describe('adapterOas.parse', () => {
 
     await adapter.parse(withRef, { harness: createHarness({ root: mocks }) })
 
-    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks }, { files: false, restricted: true }) })).rejects.toThrow(
-      /Refused the local file/,
-    )
+    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks, files: false, restricted: true }) })).rejects.toThrow(/Refused the local file/)
   })
 
   it('reuses a cached parse only for the same harness', async () => {
