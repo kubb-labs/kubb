@@ -949,6 +949,7 @@ describe('Kubb.generate', () => {
     expect(results.map((result) => result.success)).toStrictEqual([false, true])
     expect(results.map((result) => result.kubb.config.adapter)).toStrictEqual([broken.adapter, expect.anything()])
   })
+
   it('reports KUBB_INVALID_CONFIG for a shared config without output', async () => {
     // A JavaScript config can leave out `output` without a type error.
     const config = {
