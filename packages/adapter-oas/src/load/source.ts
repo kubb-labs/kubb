@@ -11,9 +11,20 @@ const FETCH_TIMEOUT_MS = 30_000
 
 /**
  * Options for reading a source. `signal` cancels the request. `fetch` makes the request, the global
- * `fetch` when unset.
+ * `fetch` when unset, and `read` reads a local file, from disk when unset.
  */
-export type ReadSourceOptions = { signal?: AbortSignal; fetch?: typeof fetch }
+export type ReadSourceOptions = {
+  signal?: AbortSignal
+  fetch?: (url: URL, init: { signal: AbortSignal }) => Promise<Response>
+  read?: (path: string) => Promise<string>
+}
+
+/**
+ * Whether `error` is a harness refusal. It checks the code, since a host may load another copy of `@kubb/core`.
+ */
+export function isRefRefused(error: unknown): error is InstanceType<typeof Diagnostics.Error> {
+  return (error as { diagnostic?: { code?: unknown } } | null)?.diagnostic?.code === Diagnostics.code.refRefused
+}
 
 function withTimeout(signal: AbortSignal | undefined): AbortSignal {
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
@@ -59,6 +70,7 @@ async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadS
   } catch (error) {
     // A canceled build stops here; only a timeout or a network failure is the server's problem.
     if (signal?.aborted) throw signal.reason
+    if (isRefRefused(error)) throw error
     const reason = deadline.aborted ? `no answer within ${FETCH_TIMEOUT_MS / 1000} seconds` : describeFetchFailure(error)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
@@ -93,7 +105,7 @@ async function readSource(sourcePath: string, options: ReadSourceOptions): Promi
     return body
   }
 
-  return read(sourcePath)
+  return (options.read ?? read)(sourcePath)
 }
 
 /**
