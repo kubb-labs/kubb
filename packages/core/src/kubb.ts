@@ -1,9 +1,9 @@
 import { relative, resolve } from 'node:path'
-import { formatters, getElapsedMs, isPathInside, linters, toPosixPath } from '@internals/utils'
+import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath, writesToDisk } from '@internals/utils'
 import type { FileNode, InputNode } from '@kubb/ast'
 import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
-import { type Storage, writesToDisk } from './createStorage.ts'
+import type { Storage } from './createStorage.ts'
 import { detectSharedSchemas, type ParsedSpec, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
@@ -30,36 +30,19 @@ function resolveConfig(userConfig: UserConfig): Config {
   }
 }
 
-// The problem with config fields a JavaScript config can get wrong without a type error, or `undefined`.
-function configProblem(config: Pick<Config, 'output'>): string | undefined {
-  if (typeof config.output.path !== 'string' || config.output.path === '') return '`output.path` is required: set it to the folder to generate into.'
-  const tools = [
-    ['output.format', config.output.format, Object.keys(formatters)],
-    ['output.lint', config.output.lint, Object.keys(linters)],
-  ] as const
-  for (const [option, value, known] of tools) {
-    // Any falsy value turns the pass off, as `runOutputPasses` reads it.
-    if (!value || value === 'auto' || known.includes(value)) continue
-    return `\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`
-  }
-  return undefined
-}
-
 function invalidConfigError(message: string): DiagnosticError {
   return new Diagnostics.Error({
     code: Diagnostics.code.invalidConfig,
     severity: 'error',
     message,
-    help: "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.",
+    help: INVALID_CONFIG_HELP,
     location: { kind: 'config' },
   })
 }
 
-/**
- * Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
- */
-export function assertValidConfig(config: Pick<Config, 'output'>): void {
-  const problem = configProblem(config)
+// Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
+function assertValidConfig(config: Pick<Config, 'output'>): void {
+  const problem = configProblem(config.output)
   if (problem) throw invalidConfigError(problem)
 }
 
@@ -280,7 +263,7 @@ export class Kubb {
    */
   static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
     const config = resolveConfig(userConfig)
-    if (configProblem(config)) return false
+    if (configProblem(config.output)) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
 
@@ -423,7 +406,7 @@ export class Kubb {
     const hrStart = process.hrtime()
 
     // Checked before `kubb:generation:start`, since its listeners, such as the CLI reporter, read `output.path`.
-    const problem = configProblem(config)
+    const problem = configProblem(config.output)
     if (problem) {
       const { diagnostic } = invalidConfigError(problem)
       await Diagnostics.emit(hooks, diagnostic)

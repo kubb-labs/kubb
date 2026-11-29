@@ -27,6 +27,7 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 | `driver.getResolver(pluginName)`                                                                                                                          | `ctx.getResolver(pluginName)` in a template, or `getResolver(pluginName)` from `kubb/kit`          |
 | `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver` from `@kubb/core` | The same names from `kubb/kit`                                                                     |
 | `adapter.document` and `adapter.sources`, which follow the last `parse()`                                                                                 | `document` and `sources` on the result of `adapter.parseWithMeta()`, which belong to that one call |
+| `assertPluginOption` from `@kubb/core`                                                                                                                    | `assertPluginOption` from `kubb/kit`                                                               |
 
 ## @kubb/kit {#kubb-kit}
 
