@@ -1,11 +1,10 @@
 import { format } from 'node:util'
 import { createWorkerLog, getWorkerLogPath, startWorkerServer, type WorkerLaunch } from './background.ts'
-import { type Credentials, migrateLegacyProjectHome, redactSecrets } from './credentials.ts'
+import { type Credentials, redactSecrets } from './credentials.ts'
 import { connect } from './run.ts'
 
 process.title = 'Kubb'
 
-await migrateLegacyProjectHome()
 // Under 1 MiB, with the previous MiB kept in `worker.log.1`.
 const logFile = createWorkerLog({ path: getWorkerLogPath() })
 let credentials: Partial<Credentials> = {}

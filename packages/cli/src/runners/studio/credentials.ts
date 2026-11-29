@@ -1,10 +1,9 @@
 import { hash, randomBytes, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findConfigFile, getConfigFolder } from '@internals/shared'
-import { exists } from '@internals/utils'
 import { kubbStorage, resolveKubbDir } from '@kubb/core'
 import type { AgentPermission } from '@kubb/studio/protocol'
 
@@ -31,123 +30,6 @@ export function getProjectKubbHome(project = getProjectRoot()): string {
 }
 
 const projectStorage = () => kubbStorage({ base: projectBase() })
-
-const keychainService = 'kubb-studio'
-
-/**
- * Moves what an older CLI stored under the working directory's folder into the project root's
- * folder, with its keychain item and saved permissions, so a project first paired from a subfolder
- * keeps its agent. Each studio command and the worker call it once, before they read the project
- * folder. A root folder that already holds a credential or a machine secret is a paired project and
- * is never touched, so a second call does nothing. An empty one, which a status or stop call creates,
- * does not count.
- */
-export async function migrateLegacyProjectHome(): Promise<void> {
-  // Joined by hand: `getProjectKubbHome` creates the folder.
-  const projects = resolveKubbDir('projects')
-  const cwd = path.resolve(process.cwd())
-  const root = getProjectRoot()
-  const legacy = path.join(projects, hash('sha256', cwd))
-  const current = path.join(projects, hash('sha256', root))
-  // A migration that another folder's run started is finished first, from any folder in the project.
-  const pending = await readMarker(current)
-  if (pending && pending.legacy !== legacy) await moveProjectHome({ ...pending, current, root })
-  if (legacy !== current) await moveProjectHome({ legacy, current, cwd, root })
-}
-
-const IDENTITY_FILES = ['credentials.json', 'machine-secret']
-// Names the legacy folder a migration started from, so a later run can finish a partial one.
-const MIGRATION_MARKER = 'migrated-from'
-const LOCK_NAME = 'credentials.lock'
-
-type MigrationMarker = { legacy: string; cwd: string }
-
-async function readMarker(current: string): Promise<MigrationMarker | undefined> {
-  const text = await readFile(path.join(current, MIGRATION_MARKER), 'utf8').catch(() => undefined)
-  if (!text) return undefined
-  try {
-    const marker = JSON.parse(text) as Partial<MigrationMarker>
-    return typeof marker.legacy === 'string' && typeof marker.cwd === 'string' ? { legacy: marker.legacy, cwd: marker.cwd } : undefined
-  } catch {
-    return undefined
-  }
-}
-
-async function moveProjectHome({ legacy, current, cwd, root }: { legacy: string; current: string; cwd: string; root: string }): Promise<void> {
-  if (!(await exists(legacy))) return
-  await withLock(async (assertOwner) => {
-    const resuming = (await readMarker(current))?.legacy === legacy
-    const paired = async (dir: string) => (await Promise.all(IDENTITY_FILES.map((name) => exists(path.join(dir, name))))).some(Boolean)
-    // Checked again under the lock, since another process may have moved the folder meanwhile.
-    if (!resuming && ((await paired(current)) || !(await paired(legacy)))) return
-    // Each step checks ownership first, so a run paused past the stale age never moves files under a newer owner.
-    await assertOwner()
-    await writeFile(path.join(current, MIGRATION_MARKER), JSON.stringify({ legacy, cwd }), { mode: 0o600 })
-    await moveEntries({ from: legacy, to: current, assertOwner })
-    await assertOwner()
-    await rekeyPermissions({ file: path.join(current, CREDENTIALS_FILENAME), from: cwd, to: root })
-    await assertOwner()
-    if (!(await moveKey({ from: legacy, to: current }))) return
-    await assertOwner()
-    await rm(legacy, { recursive: true, force: true })
-    await rm(path.join(current, MIGRATION_MARKER), { force: true })
-  })
-}
-
-// Entry by entry, so an empty root folder made by an earlier status or stop call does not block the move. A failed
-// read or move throws, which keeps the legacy folder and the marker for the next run.
-async function moveEntries({ from, to, assertOwner }: { from: string; to: string; assertOwner: () => Promise<void> }): Promise<void> {
-  for (const name of await readdir(from)) {
-    if (name === LOCK_NAME) continue
-    await assertOwner()
-    await rename(path.join(from, name), path.join(to, name))
-  }
-}
-
-// The keychain account is the folder path, so the agent key moves with the folder. Resolves `false` when
-// the key could not be stored under the new account yet, so a later run tries again.
-async function moveKey({ from, to }: { from: string; to: string }): Promise<boolean> {
-  // Without a usable keychain the move is done only when the credential file itself holds the key.
-  const fileHoldsKey = () => fileHasPrivateKey(path.join(to, CREDENTIALS_FILENAME))
-  const keyring = await import('@napi-rs/keyring').catch(() => null)
-  if (!keyring) return fileHoldsKey()
-  const options = { linux: { store: 'secret-service' } } as const
-  const source = new keyring.AsyncEntry(keychainService, from, options)
-  const read = await source.getPassword().then(
-    (key) => ({ key }),
-    () => null,
-  )
-  if (!read) return fileHoldsKey()
-  const { key } = read
-  if (!key) return true
-  const target = new keyring.AsyncEntry(keychainService, to, options)
-  const stored = await target
-    .setPassword(key)
-    .then(() => target.getPassword())
-    .catch(() => null)
-  if (stored !== key) return false
-  await source.deletePassword().catch(() => undefined)
-  return true
-}
-
-async function fileHasPrivateKey(file: string): Promise<boolean> {
-  try {
-    return Boolean((JSON.parse(await readFile(file, 'utf8')) as Partial<Credentials>).privateKey)
-  } catch {
-    return false
-  }
-}
-
-async function rekeyPermissions({ file, from, to }: { file: string; from: string; to: string }): Promise<void> {
-  try {
-    const stored = JSON.parse(await readFile(file, 'utf8')) as Partial<Credentials>
-    const legacy = stored.projects?.[from]
-    if (!legacy || stored.projects?.[to]) return
-    await writeFile(file, JSON.stringify({ ...stored, projects: { ...stored.projects, [to]: legacy } }), { mode: 0o600 })
-  } catch {
-    // No credential, or an unreadable one, has no permissions to move.
-  }
-}
 
 const CREDENTIALS_FILENAME = 'credentials.json'
 
@@ -256,7 +138,7 @@ async function keychainEntry() {
   const keyring = await import('@napi-rs/keyring').catch(() => null)
 
   // Without Secret Service, Linux would fall back to the kernel keyring, which a reboot empties.
-  return keyring ? new keyring.AsyncEntry(keychainService, getProjectKubbHome(), { linux: { store: 'secret-service' } }) : null
+  return keyring ? new keyring.AsyncEntry('kubb-studio', getProjectKubbHome(), { linux: { store: 'secret-service' } }) : null
 }
 
 const LOCK_STALE_MS = 10_000
@@ -320,7 +202,7 @@ export function updateCredentials<T extends Credentials | null | undefined>(upda
  */
 async function withLock<T>(run: (assertOwner: () => Promise<void>) => Promise<T>): Promise<T> {
   const home = getProjectKubbHome()
-  const lock = path.join(home, LOCK_NAME)
+  const lock = path.join(home, 'credentials.lock')
   const ownerFile = path.join(lock, 'owner')
   await mkdir(home, { recursive: true, mode: 0o700 })
   while (!(await tryLock(lock))) await sleep(LOCK_RETRY_MS)
