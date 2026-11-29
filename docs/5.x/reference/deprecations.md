@@ -26,6 +26,7 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 | `Parser.inline` as an `InlineLanguage` object                                                                                                             | `Parser.inline` as a function, `(files) => InlineResult`                                  |
 | `driver.getResolver(pluginName)`                                                                                                                          | `ctx.getResolver(pluginName)` in a template, or `getResolver(pluginName)` from `kubb/kit` |
 | `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver` from `@kubb/core` | The same names from `kubb/kit`                                                            |
+| `assertPluginOption` from `@kubb/core` | `assertPluginOption` from `kubb/kit` |
 
 ## @kubb/kit {#kubb-kit}
 

@@ -46,13 +46,6 @@ export type Storage = {
 }
 
 /**
- * Whether `storage` writes to disk. A storage named `'fs'` without `writesToDisk` still counts until v6.
- */
-export function writesToDisk(storage: Storage): boolean {
-  return storage.writesToDisk ?? storage.name === 'fs'
-}
-
-/**
  * Defines a custom storage backend. The builder receives user options and
  * returns a `Storage` implementation. Kubb ships with filesystem and in-memory
  * storages. A custom backend writes generated files elsewhere, such as cloud
