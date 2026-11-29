@@ -72,7 +72,7 @@ export function getExamples({ example, examples }: { example?: unknown; examples
   return example !== undefined ? { examples: [{ value: example }] } : {}
 }
 
-export type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
+type ContentMap = Record<string, MediaTypeObject | ReferenceObject> | undefined
 
 /**
  * Returns the media type entry for `contentType`, resolving a `$ref` into `components.mediaTypes`. `null` when absent.
@@ -151,7 +151,7 @@ function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; ref
   return !!target && typeof target === 'object' && !!target[flag]
 }
 
-export type ContentEntryOptions = {
+type ContentEntryOptions = {
   content: ContentMap
   contentType: string | undefined
   /**
@@ -161,12 +161,12 @@ export type ContentEntryOptions = {
   /**
    * Properties a request (`readOnly`) or a response (`writeOnly`) leaves out.
    */
-  omit: 'readOnly' | 'writeOnly'
+  omit: ReadWriteFlag
   refs: Refs
   document: Document
 }
 
-export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
+type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
 
 /**
  * Builds the fields of a request or response content node for one media type of a `content` map.

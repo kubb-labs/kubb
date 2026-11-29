@@ -13,7 +13,7 @@ import { saveConfig } from './configSave.ts'
 import { signAgentPayload } from './agentKey.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { createGenerationStream } from './generationStream.ts'
-import { type GenerationContext, type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
+import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
 import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
   AGENT_SOCKET_PATH,
@@ -418,18 +418,19 @@ class Agent extends RpcTarget implements AgentApi {
       permissions: this.#permissions,
       generations: this.#generations,
     }
-    return runGeneration({ input, mode, controller, context: this.#generationContext() })
-  }
-
-  #generationContext(): GenerationContext {
-    return {
-      options: this.#options,
-      session: this.#session,
-      maxSetMb: this.#limits.maxMb,
-      refuse: (refusal) => this.#refuse(refusal),
-      warn: (warning) => this.#warn(warning),
-      logCommand: (...args) => this.#logCommand(...args),
-    }
+    return runGeneration({
+      input,
+      mode,
+      controller,
+      context: {
+        options: this.#options,
+        session: this.#session,
+        maxSetMb: this.#limits.maxMb,
+        refuse: (refusal) => this.#refuse(refusal),
+        warn: (warning) => this.#warn(warning),
+        logCommand: (...args) => this.#logCommand(...args),
+      },
+    })
   }
 
   async saveConfig(input: SaveConfigInput): Promise<SaveResult> {

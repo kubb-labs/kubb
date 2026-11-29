@@ -111,7 +111,6 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
   if (commands.length === 0) return diagnostics
 
   await hooks.callHook('kubb:commands:start')
-  // The deprecated name fires too, until Kubb v6.
   await hooks.callHook('kubb:hooks:start')
   try {
     for (const entry of commands) {

@@ -1,4 +1,4 @@
-import { type Hookable, type KubbHooks } from '@kubb/core'
+import type { Hookable, KubbHooks } from '@kubb/core'
 import { newWebSocketRpcSession, type RpcStub } from 'capnweb'
 import { AGENT_INSTANCE_HEADER, type AgentApi, type AgentConnectInfo, type StudioApi } from './protocol.ts'
 

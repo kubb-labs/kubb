@@ -42,7 +42,7 @@ export function isFileInput(input: string, kind = getInputKind(input)): boolean 
 
 export type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
 
-export type GenerationContext = {
+type GenerationContext = {
   options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
   session: Session
   maxSetMb: number
@@ -52,7 +52,7 @@ export type GenerationContext = {
   logCommand: (command: 'generate', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
 }
 
-export type GenerationRunTargetOptions = { stream: ReadableStream<GenerationEvent>; result: Promise<GenerateResult>; stop: () => void }
+type GenerationRunTargetOptions = { stream: ReadableStream<GenerationEvent>; result: Promise<GenerateResult>; stop: () => void }
 
 export class GenerationRunTarget extends RpcTarget implements GenerationRun {
   readonly #run: GenerationRunTargetOptions
@@ -186,7 +186,7 @@ function mergeStudioExtensions({
 }
 
 // A managed agent checks out any git input itself, the config's too, so the fetch stays on public addresses.
-function checkoutManagedInput({ job, studioInput, config }: { job: JobOptions; studioInput?: string; config: Config }) {
+async function checkoutManagedInput({ job, studioInput, config }: { job: JobOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
   const { input, mode, signal, context } = job
   const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
   if (typeof managedInput !== 'string' || getInputKind(managedInput) !== 'git') return undefined
@@ -306,8 +306,7 @@ async function generateJob(job: JobOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
   await warnIgnoredSpec(job)
 
-  const pending = checkoutManagedInput({ job, studioInput, config })
-  const checkout = pending && (await pending)
+  const checkout = await checkoutManagedInput({ job, studioInput, config })
   const buildConfig = toBuildConfig({ job, config, studioInput, checkout, merged })
   const files = await build({ job, configs, config, buildConfig, checkout })
   const output = await keepJob({ job, files })
