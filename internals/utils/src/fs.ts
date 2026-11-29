@@ -246,3 +246,10 @@ export async function isRealPathInside({ target, base }: { target: string; base:
   const [real, realBase] = await Promise.all([realPath(target), realPath(base)])
   return real !== undefined && realBase !== undefined && isPathInside(real, realBase)
 }
+
+/**
+ * Whether `storage` writes to disk. A storage named `'fs'` without `writesToDisk` still counts until v6.
+ */
+export function writesToDisk(storage: { name: string; writesToDisk?: boolean }): boolean {
+  return storage.writesToDisk ?? storage.name === 'fs'
+}

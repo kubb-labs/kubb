@@ -54,6 +54,29 @@ export const linters = {
 } as const satisfies Record<string, ToolCommand>
 
 /**
+ * How to fix a config that `configProblem` rejects.
+ */
+export const INVALID_CONFIG_HELP =
+  "Set `output.path` to the folder to generate into, and `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool."
+
+/**
+ * The problem with `output` fields a JavaScript config can get wrong without a type error, or `undefined`.
+ */
+export function configProblem(output: { path?: unknown; format?: unknown; lint?: unknown }): string | undefined {
+  if (typeof output.path !== 'string' || output.path === '') return '`output.path` is required: set it to the folder to generate into.'
+  const tools = [
+    ['output.format', output.format, Object.keys(formatters)],
+    ['output.lint', output.lint, Object.keys(linters)],
+  ] as const
+  for (const [option, value, known] of tools) {
+    // Any falsy value turns the pass off, as `runOutputPasses` reads it.
+    if (!value || value === 'auto' || (typeof value === 'string' && known.includes(value))) continue
+    return `\`${option}\` is "${String(value)}", which is not a known tool. Use 'auto', false, or one of: ${known.join(', ')}.`
+  }
+  return undefined
+}
+
+/**
  * Preference order for `format: 'auto'`, most-preferred first. Spelled out rather than taken from
  * the table's key order, which is arbitrary and would silently change what `auto` picks.
  */
