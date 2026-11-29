@@ -644,6 +644,15 @@ describe('a sandbox job', () => {
     })
   })
 
+  it('takes write, config edit and install away from an agent Studio marks both sandbox and managed', async () => {
+    const connectInfo = { ...info, sandbox: true, managed: true }
+    const { agent } = await connectStudio({ permissions: { allowWrite: true, allowConfigEdit: true, allowInstall: true }, connectInfo })
+
+    await expect(agent.connect(connectInfo)).resolves.toMatchObject({
+      permissions: { allowWrite: false, allowConfigEdit: false, allowInstall: false },
+    })
+  })
+
   it('checks a managed agent out of its config git input on public addresses only', async () => {
     const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
