@@ -40,12 +40,6 @@ function invalidConfigError(message: string): DiagnosticError {
   })
 }
 
-// Throws `KUBB_INVALID_CONFIG` for a config without `output.path`, or with an unknown `output.format` or `output.lint` tool.
-function assertValidConfig(config: Pick<Config, 'output'>): void {
-  const problem = configProblem(config.output)
-  if (problem) throw invalidConfigError(problem)
-}
-
 // The output path sets unnamed configs apart.
 const lockfileKey = ({ name, root, output }: Pick<Config, 'name' | 'root' | 'output'>): string =>
   name ?? toPosixPath(relative(root, resolve(root, output.path)))
@@ -290,7 +284,8 @@ export class Kubb {
     // A second setup replaces the driver, so the old one's plugin listeners must go first.
     this.dispose()
     const config = this.config
-    assertValidConfig(config)
+    const problem = configProblem(config.output)
+    if (problem) throw invalidConfigError(problem)
     const lockfile = await openLockfile({ config, enabled: usesLockfile })
 
     const dirsToClean: Array<[option: string, dir: string]> = []
