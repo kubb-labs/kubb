@@ -1,3 +1,4 @@
+import type { WriteStream } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { connect as connectSocket, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -6,6 +7,25 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { controlPort, createWorkerLog, getWorkerStatus, startWorkerServer, stopWorker } from './background.ts'
 import type { WorkerServerResult } from './background.ts'
 import { getProjectKubbHome } from './credentials.ts'
+
+const streams = vi.hoisted(() => [] as Array<WriteStream>)
+const statFailure = vi.hoisted(() => ({ error: undefined as Error | undefined }))
+
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...fs,
+    statSync: ((...args: Parameters<typeof fs.statSync>) => {
+      if (statFailure.error) throw statFailure.error
+      return fs.statSync(...args)
+    }) as typeof fs.statSync,
+    createWriteStream: (...args: Parameters<typeof fs.createWriteStream>) => {
+      const stream = fs.createWriteStream(...args)
+      streams.push(stream)
+      return stream
+    },
+  }
+})
 
 let home: string
 const owners: Array<WorkerServerResult> = []
@@ -18,6 +38,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const owner of owners.splice(0)) if (!('existing' in owner)) await owner.close()
   vi.unstubAllEnvs()
+  statFailure.error = undefined
   await rm(home, { recursive: true, force: true })
 })
 
@@ -128,4 +149,29 @@ it('keeps only the end of a line longer than the whole log', async () => {
   await log.flush()
 
   expect(await readFile(logPath, 'utf8')).toBe('cdef')
+})
+
+it('starts the worker log when the log cannot be checked', async () => {
+  const logPath = path.join(home, 'worker.log')
+  statFailure.error = Object.assign(new Error('EACCES'), { code: 'EACCES' })
+  const log = createWorkerLog({ path: logPath })
+  statFailure.error = undefined
+  log.write('line\n')
+  await log.flush()
+
+  expect(await readFile(logPath, 'utf8')).toBe('line\n')
+})
+
+it('opens the worker log again after its stream fails', async () => {
+  const logPath = path.join(home, 'worker.log')
+  const log = createWorkerLog({ path: logPath })
+  log.write('before\n')
+  await log.flush()
+
+  const failed = streams.at(-1)!
+  await new Promise((resolve) => failed.once('close', resolve).destroy(new Error('ENOSPC')))
+  log.write('after\n')
+  await log.flush()
+
+  expect(await readFile(logPath, 'utf8')).toBe('before\nafter\n')
 })
