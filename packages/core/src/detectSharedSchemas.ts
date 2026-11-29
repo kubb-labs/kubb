@@ -1,3 +1,4 @@
+import { type Harness, resolveHarness } from './harness/Harness.ts'
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { memo } from '@internals/utils'
@@ -132,16 +133,15 @@ function createRelay(): Relay {
 async function parseSpec({
   config,
   root,
-  fileRefs,
-  fetch,
-}: Pick<GroupMember, 'config' | 'root'> & { fileRefs?: Array<string>; fetch?: typeof globalThis.fetch }): Promise<
-  (ParsedSpec & { failed: boolean }) | undefined
-> {
+  harness,
+}: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<(ParsedSpec & { failed: boolean }) | undefined> {
   const relay = createRelay()
   const startedAt = Date.now()
   try {
     const source = inputToAdapterSource({ input: config.input, root })
-    const result = await Diagnostics.scope(relay.report, () => parseAdapterSource({ adapter: config.adapter!, source, fileRefs, fetch }))
+    const result = await Diagnostics.scope(relay.report, () =>
+      parseAdapterSource({ adapter: config.adapter!, source, harness: resolveHarness({ config: { ...config, root }, harness }) }),
+    )
     return { ...result, startedAt, attach: relay.attach, failed: relay.hasError }
   } catch {
     return undefined
@@ -184,21 +184,19 @@ async function detectGroup({
   group,
   result,
   conflicts,
-  fileRefs,
-  fetch,
+  harness,
 }: {
   group: Array<GroupMember>
   result: Array<DetectedSchemas | undefined>
   conflicts: Set<string>
-  fileRefs?: Array<string>
-  fetch?: typeof globalThis.fetch
+  harness?: Harness
 }) {
   // Each schema name, with the specs that define it grouped by shape.
   const byName = new Map<string, Map<string, Set<number>>>()
   const refsBySpec: Array<Map<string, ReadonlyArray<string>>> = []
   // Sequential, since configs may share one adapter instance.
   for (const [specIndex, { config, root, index }] of group.entries()) {
-    const parsed = await parseSpec({ config, root, fileRefs, fetch })
+    const parsed = await parseSpec({ config, root, harness })
     if (!parsed) return
     const { failed, ...spec } = parsed
     result[index]!.parsed = spec
@@ -223,13 +221,11 @@ async function detectGroup({
 export async function detectSharedSchemas({
   configs,
   hooks,
-  fileRefs,
-  fetch,
+  harness,
 }: {
   configs: Array<UserConfig>
   hooks: Hookable<KubbHooks>
-  fileRefs?: Array<string>
-  fetch?: typeof globalThis.fetch
+  harness?: Harness
 }): Promise<Array<DetectedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
   configs.forEach((config, index) => {
@@ -249,7 +245,7 @@ export async function detectSharedSchemas({
       result[index] = { names: [], clean: clean && i === 0, written }
     })
     if (group.length < 2) continue
-    await detectGroup({ group, result, conflicts, fileRefs, fetch })
+    await detectGroup({ group, result, conflicts, harness })
   }
 
   if (conflicts.size > 0) {

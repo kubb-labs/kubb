@@ -274,6 +274,12 @@ A `$ref` points at a missing definition, or a file or URL Kubb cannot read.
 
 **Fix:** Add the definition or file, or fix the `$ref`, then run [`kubb validate`](/docs/5.x/reference/commands/validate).
 
+### KUBB_ACCESS_REFUSED {#kubb-access-refused}
+
+The `security` rules of the run refuse a local file or a host. Most often a `$ref` points at it, but a URL or git `input` and the requests the CLI makes itself report it too. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless `security` allows it.
+
+**Fix:** Move the file inside the project, inline the schema, or serve it from a public URL. When the message names a host, add it to `net.allow` in [`security`](/docs/5.x/reference/security).
+
 ### KUBB_REGISTRY_FAILED {#kubb-registry-failed}
 
 The extension registry returned no usable list of extensions.

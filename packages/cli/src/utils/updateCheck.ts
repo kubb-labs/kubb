@@ -1,6 +1,7 @@
 import { isCIEnvironment } from '@internals/utils'
 import { kubbStorage } from '@kubb/core'
 import { isValid } from 'verkit'
+import { cliHarness } from './harness.ts'
 
 /** NPM registry endpoint used to check for @kubb/cli updates. */
 const KUBB_NPM_PACKAGE_URL = 'https://registry.npmjs.org/@kubb/cli/latest' as const
@@ -32,7 +33,7 @@ function isFresh(checkedAt: number): boolean {
 /** The latest published version, `undefined` when the registry does not answer in time or `signal` aborts. Never rejects. */
 async function fetchLatestVersion(signal: AbortSignal): Promise<string | undefined> {
   try {
-    const res = await fetch(KUBB_NPM_PACKAGE_URL, { signal: AbortSignal.any([signal, AbortSignal.timeout(UPDATE_CHECK_TIMEOUT_MS)]) })
+    const res = await cliHarness().fetch(KUBB_NPM_PACKAGE_URL, { signal: AbortSignal.any([signal, AbortSignal.timeout(UPDATE_CHECK_TIMEOUT_MS)]) })
     if (!res.ok) return undefined
     const data = (await res.json()) as { version?: unknown }
     return typeof data.version === 'string' && isValid(data.version) ? data.version : undefined

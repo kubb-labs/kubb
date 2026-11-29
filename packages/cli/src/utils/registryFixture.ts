@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { Harness } from '@kubb/core'
 import { vi } from 'vitest'
 
 /** A registry entry for `@acme/kubb-<name>` pinned at `version`, with `manifest` and `artifact` merged over the defaults. */
@@ -34,10 +35,9 @@ export function registryIndex(extensions: Array<object>) {
   return { version: 1, generatedAt: '2026-10-12T20:00:00Z', extensions }
 }
 
-/** Answers every `fetch` with `body` as JSON, or with an empty body when there is none. */
+/** Answers every request the CLI harness makes with `body` as JSON, or with an empty body when there is none. */
 export function stubFetch({ status = 200, body }: { status?: number; body?: unknown }): void {
-  const fetch = vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetch)
+  vi.spyOn(Harness.prototype, 'fetch').mockImplementation(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }))
 }
 
 /** A project whose `devDependencies` are installed in `node_modules` at the given versions. */

@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises'
+import { Harness } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
 import { listExtensions } from './run.ts'
@@ -30,7 +31,7 @@ describe('kubb list', () => {
   it('still lists installed manifests when the registry cannot be reached', async () => {
     cwd = await createProject({ '@acme/plugin-local': { version: '0.1.0', manifest } })
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
 
     expect(await listExtensions({ cwd, registry: 'https://registry.test' })).toStrictEqual([
       { id: undefined, package: '@acme/plugin-local', installed: '0.1.0', registry: undefined, update: false },
