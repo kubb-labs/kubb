@@ -24,11 +24,6 @@ export type DriverOptions = {
   hooks: Hookable<KubbHooks>
   signal?: AbortSignal
   harness?: Harness
-  fileRefs?: Array<string>
-  /**
-   * The `fetch` the adapter reads URLs with. Unset, the adapter uses the global `fetch`.
-   */
-  fetch?: typeof fetch
   /**
    * Passed to `fileManager.write` so files the output passes already normalized are left alone.
    */
@@ -284,8 +279,6 @@ export class Driver {
       source: this.#adapterSource,
       signal: this.options.signal,
       harness: resolveHarness({ config: this.config, harness: this.options.harness }),
-      fileRefs: this.options.fileRefs,
-      fetch: this.options.fetch,
     })
   }
 

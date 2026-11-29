@@ -787,15 +787,6 @@ describe('Kubb.generate', () => {
     expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness }))
   })
 
-  it('hands the fetch of the run to the adapter, so a host can scope it to one build', async () => {
-    const parse = vi.fn(async () => ast.factory.createInput())
-    const scoped = vi.fn<typeof fetch>()
-
-    await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })], { fetch: scoped }))
-
-    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fetch: scoped }))
-  })
-
   it('generates the configs after one that fails, and marks only that one failed', async () => {
     const config = (parse?: () => Promise<never>) =>
       ({

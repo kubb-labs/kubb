@@ -16,12 +16,11 @@ import type { Harness } from './harness/Harness.ts'
 export type AdapterSource = { type: 'path'; path: string } | { type: 'data'; data: string | unknown; root?: string }
 
 /**
- * With `harness`, the adapter reads every `$ref` file and every URL through it, and ignores `fileRefs` and `fetch`.
- * `fileRefs` and `fetch` are the older way to limit those reads.
+ * With `harness`, the adapter reads every `$ref` file and every URL through it. Without one, it reads any file and host.
  */
-export type AdapterParseOptions = { signal?: AbortSignal; harness?: Harness; fileRefs?: Array<string>; fetch?: typeof fetch }
+export type AdapterParseOptions = { signal?: AbortSignal; harness?: Harness }
 
-export type AdapterValidateOptions = { throwOnError?: boolean; harness?: Harness; fileRefs?: Array<string>; fetch?: typeof fetch }
+export type AdapterValidateOptions = { throwOnError?: boolean; harness?: Harness }
 
 export type SourceRange = { start: number; end: number }
 
@@ -96,12 +95,12 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    * resolve a `$ref` to the file that is actually generated. Refs that keep their pointer's
    * last segment need no stamp.
    *
-   * With `fileRefs`, a `$ref` may only read local files inside those folders, for a host that does
-   * not trust the spec. An empty list allows none. Unset, a `$ref` reads any file.
+   * With `harness`, read every `$ref` file with `harness.read` and every URL with `harness.fetch`, so the
+   * security rules of the run apply. Unset, a `$ref` reads any file and host.
    */
   parse: (source: AdapterSource, options?: AdapterParseOptions) => PossiblePromise<InputNode>
   /**
-   * Validate the document at the given path or URL. `fileRefs` and `fetch` work as in `parse`.
+   * Validate the document at the given path or URL. `harness` works as in `parse`.
    */
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**

@@ -224,6 +224,38 @@ describe('Harness.fetch', () => {
     await expect(response.text()).resolves.toBe('moved')
   })
 
+  it('stops following redirects after 5 hops', async () => {
+    const transport: Transport = {
+      guarded: true,
+      async fetch(url) {
+        return new Response(null, { status: 302, headers: { location: `${url.pathname}x` } })
+      },
+    }
+    const harness = createHarness({ root, security: { default: { net: { transport } } } }, { kind: 'ci' })
+
+    await expect(harness.fetch('https://example.com/a')).rejects.toThrow('Stopped after 5 redirects')
+  })
+
+  it('hands the transport a signal that fires after 60 seconds', async () => {
+    const deadline = new AbortController()
+    using timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    const seen: Array<AbortSignal> = []
+    const transport: Transport = {
+      guarded: true,
+      async fetch(_url, { signal }) {
+        seen.push(signal)
+        return new Response('ok')
+      },
+    }
+    const harness = createHarness({ root, security: { default: { net: { transport } } } }, { kind: 'ci' })
+
+    await harness.fetch('https://example.com/a')
+    deadline.abort()
+
+    expect(timeoutSpy).toHaveBeenCalledWith(60_000)
+    expect(seen[0]?.aborted).toBe(true)
+  })
+
   it('refuses a redirect from https to http', async () => {
     const transport = memoryTransport({
       'https://example.com/a': () => new Response(null, { status: 302, headers: { location: 'http://example.com/a' } }),

@@ -56,20 +56,12 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
 }
 
 // `undefined` when the spec does not parse: the build parses it again and reports why it failed.
-async function parseSpec({
-  config,
-  root,
-  harness,
-  fileRefs,
-  fetch,
-}: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness; fileRefs?: Array<string>; fetch?: typeof globalThis.fetch }): Promise<InputNode | undefined> {
+async function parseSpec({ config, root, harness }: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<InputNode | undefined> {
   try {
     return await parseAdapterSource({
       adapter: config.adapter!,
       source: inputToAdapterSource({ input: config.input, root }),
       harness: resolveHarness({ config: { ...config, root }, harness }),
-      fileRefs,
-      fetch,
     })
   } catch {
     return undefined
@@ -82,22 +74,18 @@ async function detectGroup({
   result,
   conflicts,
   harness,
-  fileRefs,
-  fetch,
 }: {
   group: Array<GroupMember>
   result: Array<SharedSchemas | undefined>
   conflicts: Set<string>
   harness?: Harness
-  fileRefs?: Array<string>
-  fetch?: typeof globalThis.fetch
 }) {
   // Each schema name, with the specs that define it grouped by shape.
   const byName = new Map<string, Map<string, Set<number>>>()
   const refsBySpec: Array<Map<string, ReadonlyArray<string>>> = []
   // Sequential, since configs may share one adapter instance.
   for (const [specIndex, { config, root }] of group.entries()) {
-    const input = await parseSpec({ config, root, harness, fileRefs, fetch })
+    const input = await parseSpec({ config, root, harness })
     if (!input) return
 
     const refs = new Map<string, ReadonlyArray<string>>()
@@ -138,14 +126,10 @@ export async function detectSharedSchemas({
   configs,
   hooks,
   harness,
-  fileRefs,
-  fetch,
 }: {
   configs: Array<UserConfig>
   hooks: Hookable<KubbHooks>
   harness?: Harness
-  fileRefs?: Array<string>
-  fetch?: typeof globalThis.fetch
 }): Promise<Array<SharedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
   configs.forEach((config, index) => {
@@ -165,7 +149,7 @@ export async function detectSharedSchemas({
       result[index] = { names: [], clean: clean && i === 0, written }
     })
     if (group.length < 2) continue
-    await detectGroup({ group, result, conflicts, harness, fileRefs, fetch })
+    await detectGroup({ group, result, conflicts, harness })
   }
 
   if (conflicts.size > 0) {
