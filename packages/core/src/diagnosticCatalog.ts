@@ -70,6 +70,13 @@ const diagnosticCatalog = {
     cause: 'A `$ref` could not be resolved in the source document.',
     fix: 'Add the missing definition (for example under `components.schemas`) or fix the `$ref`. Run `kubb validate` to check the spec.',
   },
+  refRefused: {
+    code: 'KUBB_REF_REFUSED',
+    title: 'Reference refused',
+    cause:
+      'The `security` rules of this run do not allow a local file or a URL that a `$ref` points at. A secret file such as `.env` or a key, a file outside the project, and a host that is not public are refused by default.',
+    fix: 'Move the file inside the project or inline the schema. To allow a folder or a host, add it to `read.allow` or `net.allow`.',
+  },
   invalidServerVariable: {
     code: 'KUBB_INVALID_SERVER_VARIABLE',
     title: 'Invalid server variable',

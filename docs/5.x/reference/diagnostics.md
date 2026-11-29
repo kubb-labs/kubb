@@ -228,6 +228,12 @@ A `$ref` points at a missing definition, or a file or URL Kubb cannot read.
 
 **Fix:** Add the definition or file, or fix the `$ref`, then run [`kubb validate`](/docs/5.x/reference/commands/validate).
 
+### KUBB_REF_REFUSED {#kubb-ref-refused}
+
+A `$ref` points at a local file or a URL the run may not read: a secret file such as `.env` or a key, a file outside the project, or a host that is not public.
+
+**Fix:** Move the file inside the project, inline the schema, or serve it from a public URL.
+
 ### KUBB_STUDIO_REFUSED {#kubb-studio-refused}
 
 Kubb Studio refused a pairing code or an agent token. A code works once, for 5 minutes. A token stops working once it expires or is revoked.
