@@ -290,7 +290,7 @@ describe('project identity', () => {
     const legacy = getProjectKubbHome(subfolder)
     const current = getProjectKubbHome(project)
     await writeFile(path.join(current, 'machine-secret'), 'legacy-secret')
-    await writeFile(path.join(current, 'migrated-from'), legacy)
+    await writeFile(path.join(current, 'migrated-from'), JSON.stringify({ legacy, cwd: subfolder }))
     await writeFile(
       path.join(legacy, 'credentials.json'),
       JSON.stringify({ studioUrl: 'https://kubb.studio', token: 'legacy-token', agentId: 'a', agentSlug: 'a' }),
@@ -302,6 +302,65 @@ describe('project identity', () => {
     expect(await readCredentials()).toMatchObject({ token: 'legacy-token' })
     await expect(stat(legacy)).rejects.toThrow()
     await expect(stat(path.join(current, 'migrated-from'))).rejects.toThrow()
+  })
+
+  it('finishes from the project root a migration that a subfolder run started', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    const current = getProjectKubbHome(project)
+    await writeFile(path.join(current, 'machine-secret'), 'legacy-secret')
+    await writeFile(path.join(current, 'migrated-from'), JSON.stringify({ legacy, cwd: subfolder }))
+    keychain.items.set(legacy, 'legacy-key')
+    vi.spyOn(process, 'cwd').mockReturnValue(project)
+
+    await migrateLegacyProjectHome()
+
+    await expect(stat(legacy)).rejects.toThrow()
+    expect(keychain.items.get(current)).toBe('legacy-key')
+    await expect(stat(path.join(current, 'migrated-from'))).rejects.toThrow()
+  })
+
+  it('keeps the legacy folder when the keychain is unreadable and the credential file holds no key', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    await writeFile(path.join(legacy, 'machine-secret'), 'legacy-secret')
+    keychain.items.set(legacy, 'legacy-key')
+    keychain.available = false
+    vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
+
+    await migrateLegacyProjectHome()
+
+    expect(await stat(legacy)).toBeTruthy()
+    expect(keychain.items.get(legacy)).toBe('legacy-key')
+
+    keychain.available = true
+    await migrateLegacyProjectHome()
+
+    await expect(stat(legacy)).rejects.toThrow()
+    expect(keychain.items.get(getProjectKubbHome(project))).toBe('legacy-key')
+  })
+
+  it('stops and keeps the legacy folder when an entry cannot be moved, and finishes on the next run', async () => {
+    const subfolder = path.join(project, 'src/api')
+    const legacy = getProjectKubbHome(subfolder)
+    const current = getProjectKubbHome(project)
+    await writeFile(path.join(legacy, 'machine-secret'), 'legacy-secret')
+    // A folder cannot be renamed onto a folder that is not empty, so this move fails.
+    await mkdir(path.join(legacy, 'cache'), { recursive: true })
+    await writeFile(path.join(legacy, 'cache/a'), 'legacy')
+    await mkdir(path.join(current, 'cache'), { recursive: true })
+    await writeFile(path.join(current, 'cache/b'), 'current')
+    vi.spyOn(process, 'cwd').mockReturnValue(subfolder)
+
+    await expect(migrateLegacyProjectHome()).rejects.toThrow()
+    expect(await readFile(path.join(legacy, 'cache/a'), 'utf8')).toBe('legacy')
+    expect(await stat(path.join(current, 'migrated-from'))).toBeTruthy()
+
+    await rm(path.join(current, 'cache'), { recursive: true })
+    await migrateLegacyProjectHome()
+
+    await expect(stat(legacy)).rejects.toThrow()
+    expect(await getMachineId()).toBe('legacy-secret')
   })
 
   it('moves the folder once when two runs migrate at the same time', async () => {

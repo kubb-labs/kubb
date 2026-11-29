@@ -246,7 +246,7 @@ describe('createKubb', () => {
     expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
     expect(driver.config).toBe(kubb.config)
     expect(driver.fileManager.files).toStrictEqual([])
-    expect(driver.inputNode).toBeNull()
+    expect(driver.input).toBeNull()
     expect(() => kubb.driver).toThrow()
   })
 
@@ -966,7 +966,7 @@ describe('Kubb.generate', () => {
     const run = Driver.prototype.run
     using _run = vi.spyOn(Driver.prototype, 'run').mockImplementation(async function (this: Driver) {
       const result = await run.call(this)
-      sources.push(this.inputSources)
+      sources.push(this.input?.sources)
       return result
     })
 
