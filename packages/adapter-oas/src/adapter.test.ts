@@ -81,7 +81,7 @@ describe('adapterOas.parse', () => {
     expect(first.sources).toStrictEqual([withRef.path, path.join(mocks, 'external/pet.yaml')])
     expect(second.sources).toStrictEqual([petStore.path])
     expect(first.document).not.toBe(second.document)
-    expect(first.input).toBe(await adapter.parse(withRef))
+    expect(first.node).toBe(await adapter.parse(withRef))
   })
 
   it('returns a tree that ast.json writes smaller than plain JSON and reads back unchanged', async () => {

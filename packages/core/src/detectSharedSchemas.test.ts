@@ -165,7 +165,7 @@ describe('detectSharedSchemas', () => {
     result[1]!.parsed!.attach((diagnostic) => reported.push(diagnostic))
 
     expect(schemas).toStrictEqual([[], []])
-    expect(result.map((entry) => entry?.parsed?.input.schemas.map((schema) => schema.name))).toStrictEqual([['Tag'], ['Tag']])
+    expect(result.map((entry) => entry?.parsed?.node.schemas.map((schema) => schema.name))).toStrictEqual([['Tag'], ['Tag']])
     expect(reported).toStrictEqual([missing])
   })
 
@@ -175,7 +175,7 @@ describe('detectSharedSchemas', () => {
 
     const { result } = await detect([pets, shop])
 
-    expect(result.map((entry) => entry?.parsed?.input.kind)).toStrictEqual(['Input', 'Input'])
+    expect(result.map((entry) => entry?.parsed?.node.kind)).toStrictEqual(['Input', 'Input'])
   })
 
   it('drops a long chain of schemas whose last link is defined differently', async () => {

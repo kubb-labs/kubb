@@ -202,7 +202,7 @@ async function detectGroup({
     const { failed, ...spec } = parsed
     result[index]!.parsed = spec
     if (failed) return
-    refsBySpec.push(indexSchemas({ schemas: spec.input.schemas, specIndex, byName }))
+    refsBySpec.push(indexSchemas({ schemas: spec.node.schemas, specIndex, byName }))
   }
 
   for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: pickCandidates({ byName, conflicts }), refsBySpec })) {
