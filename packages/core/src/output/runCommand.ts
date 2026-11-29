@@ -39,12 +39,15 @@ class LineRelay {
       createInterface({ input }).on('line', (line) => {
         this.#lines = this.#lines
           .then(() => hooks.callHook('kubb:command:line', { id, line }))
+          .catch((error) => this.#keep(error))
           .then(() => hooks.callHook('kubb:hook:line', { id, line }))
-          .catch((error) => {
-            this.#error ??= toError(error)
-          })
+          .catch((error) => this.#keep(error))
       })
     }
+  }
+
+  #keep(error: unknown): void {
+    this.#error ??= toError(error)
   }
 
   get error(): Error | null {

@@ -57,6 +57,23 @@ describe('runCommand', () => {
     expect(lines).toStrictEqual(['first'])
   })
 
+  it('still emits kubb:hook:line and reports the error when a kubb:command:line listener rejects', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const legacy: Array<string> = []
+    hooks.hook('kubb:command:line', () => {
+      throw new Error('listener failed')
+    })
+    hooks.hook('kubb:hook:line', ({ line }) => {
+      legacy.push(line)
+    })
+
+    const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("first")'] })
+
+    expect(legacy).toStrictEqual(['first'])
+    expect(result.success).toBe(false)
+    expect(result.error?.message).toBe('Error in async listener for "kubb:command:line"')
+  })
+
   it('keeps runHook as the deprecated alias of runCommand', () => {
     expect(runHook).toBe(runCommand)
   })
