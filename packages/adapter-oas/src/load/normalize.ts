@@ -16,6 +16,8 @@ import { assertInputExists, isRefRefused, parseYaml, resolveSource, urlRegExp } 
 
 type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
+type ResolveTarget = { sourcePath: string; key: string; isRef: boolean; isUrl: boolean }
+
 // The scan of each document returned unbundled, so a later step can skip a walk it answers.
 const scans = new WeakMap<object, DocumentScan>()
 
@@ -186,6 +188,46 @@ export async function bundleDocument(
     return 'This input reads no local file. Inline the schema, or serve the file from a URL.'
   }
 
+  // api-ref-bundler drops the rejection's message, so `onError` looks the path up in `refused`.
+  const refuse = (sourcePath: string): never => {
+    refused.add(sourcePath)
+    throw new Error(`Refused ${sourcePath}`)
+  }
+  const viaHarness = async ({ sourcePath, key, isRef, isUrl, harness }: ResolveTarget & { harness: Harness }) => {
+    // A URL input has no folder of its own, so it reads no local file.
+    if (isRef && !isUrl && urlRegExp.test(pathOrUrl)) refuse(sourcePath)
+    return memo(cache, key, () => {
+      sources.push(key)
+      return readThroughHarness({ sourcePath, isRef, harness })
+    })
+  }
+  const viaFolders = async ({ sourcePath, key, isRef, isUrl }: ResolveTarget) => {
+    if (isRef && !isUrl && folders !== undefined && !(await isInsideFolders(sourcePath, folders))) refuse(sourcePath)
+    return memo(cache, key, () => {
+      sources.push(key)
+      return resolveSource(sourcePath, { remember: !isRef, signal, fetch: isRef ? refFetch : fetch })
+    }).catch((error: unknown) => (isRef && isUrl && isNotPublicAddressError(error) ? refuse(sourcePath) : Promise.reject(error)))
+  }
+  const refDiagnostic = (message: string): RefusalDiagnostic => {
+    const harnessRefusal = [...harnessRefusals].find(([sourcePath]) => message.includes(sourcePath))?.[1]
+    if (harnessRefusal) return harnessRefusal
+    const refusedPath = [...refused].find((sourcePath) => message.includes(sourcePath))
+    if (!refusedPath) {
+      return {
+        code: Diagnostics.code.refNotFound,
+        severity: 'error',
+        message: `Could not bundle an external \`$ref\`. ${message}.`,
+        help: 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
+      }
+    }
+    return {
+      code: Diagnostics.code.refNotFound,
+      severity: 'error',
+      message: `Refused an external \`$ref\` to ${urlRegExp.test(refusedPath) ? 'a host that is not public' : 'the local file'} ${refusedPath}.`,
+      help: refusedHelp(refusedPath),
+    }
+  }
+
   let entry = pathOrUrl
   let entryDocument: object | string | undefined = document
   const resolver = async (sourcePath: string) => {
@@ -195,24 +237,7 @@ export async function bundleDocument(
     const key = toKey(sourcePath)
     const isRef = key !== toKey(pathOrUrl)
     const isUrl = urlRegExp.test(sourcePath)
-    const refuse = () => {
-      // api-ref-bundler drops the rejection's message, so `onError` looks the path up here.
-      refused.add(sourcePath)
-      throw new Error(`Refused ${sourcePath}`)
-    }
-    if (harness) {
-      // A URL input has no folder of its own, so it reads no local file.
-      if (isRef && !isUrl && urlRegExp.test(pathOrUrl)) refuse()
-      return memo(cache, key, () => {
-        sources.push(key)
-        return readThroughHarness({ sourcePath, isRef, harness })
-      })
-    }
-    if (isRef && !isUrl && folders !== undefined && !(await isInsideFolders(sourcePath, folders))) refuse()
-    return memo(cache, key, () => {
-      sources.push(key)
-      return resolveSource(sourcePath, { remember: !isRef, signal, fetch: isRef ? refFetch : fetch })
-    }).catch((error: unknown) => (isRef && isUrl && isNotPublicAddressError(error) ? refuse() : Promise.reject(error)))
+    return harness ? viaHarness({ sourcePath, key, isRef, isUrl, harness }) : viaFolders({ sourcePath, key, isRef, isUrl })
   }
 
   // api-ref-bundler swallows resolver errors and leaves refs unresolved, so surface an
@@ -235,19 +260,11 @@ export async function bundleDocument(
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
         const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
-        const refusedPath = [...refused].find((sourcePath) => message.includes(sourcePath))
-        const harnessRefusal = [...harnessRefusals].find(([sourcePath]) => message.includes(sourcePath))?.[1]
-        const diagnostic: Diagnostic = harnessRefusal
-          ? { ...harnessRefusal, severity: isExtensionPath(path) ? 'warning' : 'error', ...(pointer && { location: { kind: 'schema', pointer } }) }
-          : {
-              code: Diagnostics.code.refNotFound,
-              severity: isExtensionPath(path) ? 'warning' : 'error',
-              message: refusedPath
-                ? `Refused an external \`$ref\` to ${urlRegExp.test(refusedPath) ? 'a host that is not public' : 'the local file'} ${refusedPath}.`
-                : `Could not bundle an external \`$ref\`. ${message}.`,
-              help: refusedPath ? refusedHelp(refusedPath) : 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
-              ...(pointer && { location: { kind: 'schema', pointer } }),
-            }
+        const diagnostic: Diagnostic = {
+          ...refDiagnostic(message),
+          severity: isExtensionPath(path) ? 'warning' : 'error',
+          ...(pointer && { location: { kind: 'schema', pointer } }),
+        }
         if (!Diagnostics.report(diagnostic) && diagnostic.severity === 'error') {
           throw new Diagnostics.Error(diagnostic)
         }
