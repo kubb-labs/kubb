@@ -14,7 +14,6 @@ export default defineConfig({
     },
     coverage: {
       exclude: [
-        '**/**/plugin.ts', // exclude because we have e2e
         '**/dist/**',
         '**/mocks/**',
         '**/examples/**',
@@ -26,7 +25,6 @@ export default defineConfig({
         '**/jsx-runtime.ts',
         '**/bin/**',
         '**/packages/cli/**',
-        '**/packages/config-biome/**',
         '**/packages/kubb/**',
         '**/tests/**',
         '**/coverage/**',

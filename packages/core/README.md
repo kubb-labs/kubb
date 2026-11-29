@@ -24,18 +24,18 @@
 
 ### Core engine for Kubb
 
-Core engine for Kubb's plugin-based code generation system. Provides the plugin driver, file manager, `defineConfig`, `defineExtension`, `defineMiddleware`, and the build orchestration layer used by every Kubb plugin.
+Core engine for Kubb's plugin-based code generation system. It provides `createKubb`, the plugin `Driver`, `definePlugin`, `defineExtension`, the built-in storages (`fsStorage`, `memoryStorage`) and reporters (`cliReporter`, `jsonReporter`), and `Diagnostics`. Every Kubb plugin runs on it.
 
-> **Note:** `@kubb/core` is an internal library. Install the [`kubb`](https://npmx.dev/package/kubb) meta-package instead and author plugins, templates, resolvers, parsers, and adapters through its `kubb/kit` subpath, which re-exports the authoring surface of this package.
+> **Note:** `@kubb/core` is an internal library. Install the [`kubb`](https://npmx.dev/package/kubb) meta-package instead. It provides `defineConfig`, and its `kubb/kit` subpath re-exports the authoring surface of this package for plugins, templates, resolvers, parsers, and adapters.
 
 ## Installation
 
 ```bash
-bun add @kubb/core
+bun add -D kubb
 # or
-pnpm add @kubb/core
+pnpm add -D kubb
 # or
-npm install @kubb/core
+npm install -D kubb
 ```
 
 ## Cancellation

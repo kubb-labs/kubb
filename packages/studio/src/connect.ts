@@ -336,7 +336,6 @@ class Agent extends RpcTarget implements AgentApi {
   readonly #limits = resolveGenerationLimits()
   #store: GenerationStore | undefined
   readonly #sandboxCacheRoot = path.join(tmpdir(), `kubb-studio-${randomUUID()}`)
-  // Kept sets never change, so a diff is computed once and its pages are cut from it.
 
   constructor({ options, session }: AgentOptions) {
     super()
@@ -363,7 +362,7 @@ class Agent extends RpcTarget implements AgentApi {
   get #permissions(): AgentPermissions {
     const { permissions, agentType } = this.#options
     const sandbox = SHARED_AGENT_TYPES.has(agentType)
-    if (this.#managed) return { ...permissions, allowFileRefs: false }
+    if (!this.#sandbox && this.#managed) return { ...permissions, allowFileRefs: false }
     if (!this.#sandbox) return permissions
 
     return {
@@ -960,9 +959,6 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   return { ...close, connected: session.info !== undefined }
 }
 
-/**
- * The connection loop with a swappable transport. {@link connectAgent} passes a real WebSocket.
- */
 /** The entry Studio named by position or `name`, else the first. `undefined` for one the file does not have. */
 function pickConfig(configs: Array<Config>, ref: ConfigRef | undefined): Config | undefined {
   if (typeof ref === 'string') return configs.find((config) => config.name === ref)
@@ -980,6 +976,9 @@ function isJson(text: string): boolean {
   }
 }
 
+/**
+ * The connection loop with a swappable transport. {@link connectAgent} passes a real WebSocket.
+ */
 export async function runAgent({ options, openRpc }: { options: ConnectAgentOptions; openRpc: OpenRpc }): Promise<void> {
   const root = options.root ?? process.cwd()
   const resolved: ResolvedConnectAgentOptions = {

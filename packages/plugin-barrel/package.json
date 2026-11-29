@@ -71,12 +71,16 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kubb/ast": "workspace:*",
-    "@kubb/core": "workspace:*",
     "@kubb/kit": "workspace:*"
   },
   "devDependencies": {
-    "@internals/utils": "workspace:*"
+    "@internals/utils": "workspace:*",
+    "@kubb/ast": "workspace:*",
+    "@kubb/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@kubb/ast": "workspace:^",
+    "@kubb/core": "workspace:^"
   },
   "engines": {
     "node": ">=22.22"

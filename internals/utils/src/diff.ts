@@ -101,7 +101,7 @@ function replaceHunk(before: Array<string>, after: Array<string>): Array<Structu
 
 /**
  * The line hunks that turn `before` into `after`, with three lines of context, plus their totals.
- * Kubb Studio's diff view and `kubb generate --diff` both read them.
+ * `kubb generate --diff` reads them.
  *
  * One Myers diff over a whole file grows with lines times changes and stalls on large specs, so each
  * segment between cuts is diffed on its own.

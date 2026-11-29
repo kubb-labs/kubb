@@ -93,7 +93,10 @@ export class Printer {
 
       if (Diagnostics.isUpdate(diagnostic)) {
         writer.update(
-          [`\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``, 'Run `npm install -g @kubb/cli` to update'],
+          [
+            `\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``,
+            'Run `npm install -D kubb@latest` to update, or `npm install -g @kubb/cli@latest` for a global install',
+          ],
           'Update available for `Kubb`',
         )
         return

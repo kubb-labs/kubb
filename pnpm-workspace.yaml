@@ -11,7 +11,6 @@ allowBuilds:
 catalog:
   "@types/node": 22.20.5
   "@vitest/coverage-v8": ^5.1.1
-  "@vitest/ui": ^5.1.1
   js-yaml: ^5.5.0
   oxfmt: ^0.79.0
   oxlint: ^1.95.0

@@ -391,10 +391,8 @@ export function transform<T extends Node>(node: T, options: TransformOptions): T
   const { depth, parent, ...visitor } = options
   const recurse = (depth ?? 'deep') === 'deep'
 
-  // Split the visitor object out once here, then thread it plus `recurse`/`parent` as plain
-  // arguments through the recursion. The previous code re-ran the `...visitor` rest-destructure on
-  // every recursive `transform` call and rebuilt a `{ ...options, parent }` object per node, so the
-  // options shape (which callbacks are present) varied call to call and the hot recursion churned.
+  // Split the visitor out once and pass it, `recurse`, and `parent` as plain arguments, so the
+  // recursion builds no options object per node.
   return transformNode(node, visitor, recurse, parent) as T
 }
 
@@ -433,7 +431,7 @@ function transformChildren(node: Node, visitor: Visitor, recurse: boolean): Node
     if (Array.isArray(value)) {
       // Rebuild the array lazily: allocate a new array only once a child actually changes, copying
       // the unchanged prefix at that point. An unchanged array keeps its original reference and
-      // allocates nothing. This also drops the per-array `.map` closure that ran on every node.
+      // allocates nothing.
       let mapped: Array<unknown> | undefined
       for (const [i, item] of value.entries()) {
         const next = isNode(item) ? transformOnce(item) : item

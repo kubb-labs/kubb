@@ -12,7 +12,7 @@ export type ParagraphProps = {
 /**
  * Renders a markdown paragraph.
  *
- * Emits a `<File.Source>` block containing the text as-is. Paragraphs are
+ * Emits a `<Raw>` block containing the text as-is. Paragraphs are
  * separated from surrounding blocks by blank lines via the parser's source
  * joining.
  *

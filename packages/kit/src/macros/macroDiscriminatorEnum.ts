@@ -22,7 +22,7 @@ export function enumPrimitive(values: MacroDiscriminatorEnumProps['values']): 's
  * @example
  * ```ts
  * const macro = macroDiscriminatorEnum({ propertyName: 'type', values: ['dog', 'cat'] })
- * const next = applyMacros(objectSchema, [macro], { depth: 'shallow' })
+ * const next = ast.macro.apply(objectSchema, [macro], { depth: 'shallow' })
  * ```
  */
 export function macroDiscriminatorEnum({ propertyName, values, enumName }: MacroDiscriminatorEnumProps) {

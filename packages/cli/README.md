@@ -39,11 +39,17 @@ npm install -D @kubb/cli
 
 ## Commands
 
-- [`kubb init`](#kubb-init) — scaffold a new project
-- [`kubb generate`](#kubb-generate) — run code generation
-- [`kubb studio`](#kubb-studio) — connect this project to Kubb Studio
-- [`kubb validate`](#kubb-validate) — validate an OpenAPI spec
-- [`kubb mcp`](#kubb-mcp) — start the MCP server for AI assistants
+- [`kubb init`](#kubb-init): scaffold a new project
+- [`kubb generate`](#kubb-generate): run code generation
+- [`kubb studio`](#kubb-studio): connect this project to Kubb Studio
+- [`kubb validate`](#kubb-validate): validate an OpenAPI spec
+- [`kubb mcp`](#kubb-mcp): start the MCP server for AI assistants
+- [`kubb add`](https://kubb.dev/docs/5.x/reference/commands/add): install an extension from the registry
+- [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update): update installed extensions
+- [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove): remove an extension
+- [`kubb list`](https://kubb.dev/docs/5.x/reference/commands/list): show the installed extensions
+
+The [command reference](https://kubb.dev/docs/5.x/reference/commands) on kubb.dev has every flag of every command.
 
 ---
 
@@ -109,7 +115,12 @@ npx kubb generate
 | `--config <path>`     | `-c`  | string  |         | Path to the Kubb config file                                                                                |
 | `--log-level <level>` | `-l`  | string  | `info`  | Log level: `silent`, `info`, or `verbose`                                                                   |
 | `--watch`             | `-w`  | boolean | `false` | Re-generate whenever the input file changes                                                                 |
-| `--verbose`           | `-v`  | boolean | `false` | Override log level to `verbose`                                                                             |
+| `--dry-run`           |       | boolean | `false` | Preview the run without writing files                                                                       |
+| `--check`             |       | boolean | `false` | Compare the output with the files on disk and write nothing. Exits `1` when a file is out of date           |
+| `--diff`              |       | boolean | `false` | Print a diff for each out-of-date file. Turns `--check` on                                                  |
+| `--force`             |       | boolean | `false` | Generate even when `kubb-lock.json` says the output is up to date                                           |
+| `--no-lockfile`       |       | boolean |         | Generate without reading or writing `kubb-lock.json`                                                        |
+| `--verbose`           |       | boolean | `false` | Override log level to `verbose`                                                                             |
 | `--silent`            | `-s`  | boolean | `false` | Override log level to `silent`                                                                              |
 | `--reporter <names>`  |       | string  | `cli`   | Reporters that render the run, comma-separated: `cli`, `json`, `file`, `html`. Overrides `config.reporters` |
 
@@ -131,6 +142,9 @@ npx kubb generate --watch
 # Verbose output
 npx kubb generate --verbose
 
+# Fail when the generated files on disk are out of date, and print what would change
+npx kubb generate --check --diff
+
 # Write a JSON run report alongside the CLI output
 npx kubb generate --reporter cli,json
 
@@ -150,37 +164,43 @@ Studio over a WebSocket.
 npx kubb studio
 ```
 
-The first run pairs the machine. The CLI prints a short code, you approve it in Studio, and the CLI
-stores the agent token in `~/.kubb/credentials.json` at mode `0600`. Later runs reuse it. Set
-`KUBB_HOME` to store it, the machine secret, and the session registry somewhere other than
-`~/.kubb`.
+The first run pairs the project. The CLI prints a short code, and you approve it in Studio. The
+CLI then stores the token per project, under `~/.kubb/projects/`. The project is the folder that
+holds `kubb.config.ts`, found by walking up from the current folder, or the current folder when
+there is none. Later runs reuse the token. The pairing key goes to the system keychain when one
+is available, and into the same file otherwise. Set `KUBB_HOME` to store the credential files
+somewhere other than `~/.kubb`.
 
-The connection is read-only by default. On the first connect to a project the CLI asks yes/no
-for each permission separately: writing generated files, editing `kubb.config.ts`, accepting a
-spec from Studio, and running the formatter, linter, or `postGenerate`. Each `--allow-*` flag
-skips the question for that one permission.
+Each permission is off by default. On the first connect to a project, the CLI shows one checklist
+of the permissions that no flag grants. It saves your answers for that project. Each `--allow-*`
+flag grants its permission and skips it in the checklist. Outside an interactive terminal, such as
+in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. Run
+`kubb studio permissions` to change the saved answers.
 
 #### Arguments
 
-| Argument   | Required | Description                                        |
-| ---------- | -------- | -------------------------------------------------- |
-| `[action]` | No       | `connect` (default), `login`, `logout` or `status` |
+| Argument   | Required | Description                                                                                     |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `[action]` | No       | `connect` (default), `start`, `stop`, `login`, `logout`, `status`, `permissions`, or `snapshot` |
 
 #### Options
 
-| Flag                  | Short | Type    | Default               | Description                                                                                   |
-| --------------------- | ----- | ------- | --------------------- | --------------------------------------------------------------------------------------------- |
-| `--config <path>`     | `-c`  | string  |                       | Path to the Kubb config file                                                                  |
-| `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance                                                          |
-| `--allow-write`       |       | boolean | `false`               | Write generated files to disk. Asked for once per project when omitted                        |
-| `--allow-config-edit` |       | boolean | `false`               | Edit plugin options in `kubb.config.ts`. Asked for once per project when omitted              |
-| `--allow-install`     |       | boolean | `false`               | Let Studio install extensions with `kubb add`; needs `--allow-config-edit` too. Asked once    |
-| `--allow-update`      |       | boolean | `false`               | Let Studio update installed extensions with `kubb update`. Asked once                         |
-| `--allow-remove`      |       | boolean | `false`               | Let Studio remove extensions with `kubb remove`; needs `--allow-config-edit` too. Asked once  |
-| `--allow-save-input`  |       | boolean | `false`               | Let Studio save the spec it sends as `input`; needs `--allow-config-edit` too. Asked once     |
-| `--allow-exec`        |       | boolean | `false`               | Run the formatter, the linter, and `output.postGenerate`. Asked once per project when omitted |
-| `--no-open`           |       | boolean |                       | Do not open the approval page in a browser while pairing                                      |
-| `--log-level <level>` | `-l`  | string  | `info`                | Log level: `silent`, `info`, or `verbose`                                                     |
+| Flag                  | Short | Type    | Default               | Description                                                                                                                        |
+| --------------------- | ----- | ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <path>`     | `-c`  | string  |                       | Path to the Kubb config file                                                                                                       |
+| `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance. Defaults to the one this project paired with                                                 |
+| `--allow-read`        |       | boolean | `false`               | Read the source of generated files. Asked for once per project when omitted                                                        |
+| `--allow-read-ast`    |       | boolean | `false`               | Read the parsed spec (the Kubb AST). Asked for once per project when omitted                                                       |
+| `--allow-write`       |       | boolean | `false`               | Write generated files to disk. Asked for once per project when omitted                                                             |
+| `--allow-config-edit` |       | boolean | `false`               | Edit plugin options in `kubb.config.ts`. Asked for once per project when omitted                                                   |
+| `--allow-install`     |       | boolean | `false`               | Let Studio install extensions with `kubb add`. Needs `--allow-config-edit` too. Asked once                                         |
+| `--allow-update`      |       | boolean | `false`               | Let Studio update installed extensions with `kubb update`. Asked once                                                              |
+| `--allow-remove`      |       | boolean | `false`               | Let Studio remove extensions with `kubb remove`. Needs `--allow-config-edit` too. Asked once                                       |
+| `--allow-save-input`  |       | boolean | `false`               | Let Studio save the spec it sends as `input`. Needs `--allow-config-edit` too. Asked once                                          |
+| `--allow-file-refs`   |       | boolean | `false`               | Let a `$ref` read a local file outside the project, or a URL on a host that is not public. Asked for once per project when omitted |
+| `--allow-exec`        |       | boolean | `false`               | Run the formatter, the linter, and `output.postGenerate`. Asked once per project when omitted                                      |
+| `--no-open`           |       | boolean |                       | Do not open the approval page in a browser while pairing                                                                           |
+| `--log-level <level>` | `-l`  | string  | `info`                | Log level: `silent`, `info`, or `verbose`                                                                                          |
 
 The old camelCase spelling of a flag (`--allowWrite`, `--logLevel`, `--dryRun`) still works and
 prints a deprecation warning on stderr. Support for it will be removed in a future major version.
