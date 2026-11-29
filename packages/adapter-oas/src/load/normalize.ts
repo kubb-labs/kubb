@@ -11,7 +11,7 @@ import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp, type YamlValue } from './source.ts'
+import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp } from './source.ts'
 
 type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
@@ -123,7 +123,7 @@ export async function bundleDocument(
     signal?: AbortSignal
   } = {},
 ): Promise<Document> {
-  const cache = memo.create<string, Promise<YamlValue>>()
+  const cache = memo.create<string, Promise<object | string>>()
   // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
   // `https:/`, so key on the canonical href to fetch each source once and to match the input.
   const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : sourcePath)
@@ -168,7 +168,7 @@ export async function bundleDocument(
   }
 
   let entry = pathOrUrl
-  let entryDocument: YamlValue | undefined = document
+  let entryDocument: object | string | undefined = document
   const resolver = async (sourcePath: string) => {
     if (entryDocument !== undefined && toKey(sourcePath) === toKey(entry)) {
       return entryDocument
@@ -199,11 +199,7 @@ export async function bundleDocument(
   entry = getBaseUri(pathOrUrl, root)
   entryDocument = root
 
-  // The bundler takes no `null`, and reports a rejected empty source as an unresolved `$ref`.
-  const bundleResolver = async (sourcePath: string): Promise<NonNullable<YamlValue>> =>
-    (await resolver(sourcePath)) ?? Promise.reject(new Error(`Empty ${sourcePath}`))
-
-  return (await bundle(entry, bundleResolver, {
+  return (await bundle(entry, resolver, {
     hooks: {
       onError: (message, { path, state, value }) => {
         // api-ref-bundler also swallows a canceled request, so stop here instead of reporting it as a missing ref.
@@ -223,43 +219,8 @@ export async function bundleDocument(
   })) as Document
 }
 
-// An object shared in several places is not a cycle. Only a key whose value is one of its own ancestors is.
-function findCycle(value: unknown): string | undefined {
-  const ancestors = new WeakSet<object>()
-  const checked = new WeakSet<object>()
-  const visit = (node: unknown, pointer: string): string | undefined => {
-    if (!node || typeof node !== 'object' || checked.has(node)) return undefined
-    if (ancestors.has(node)) return pointer
-    ancestors.add(node)
-    for (const [key, child] of Object.entries(node)) {
-      const found = visit(child, `${pointer}/${escapePointerToken(key)}`)
-      if (found) return found
-    }
-    ancestors.delete(node)
-    checked.add(node)
-    return undefined
-  }
-  return visit(value, '#')
-}
-
-// A spec that another tool dereferenced can turn a circular `$ref` into an object cycle, which every later walk follows forever.
-function assertNoCycle(data: unknown): void {
-  const pointer = findCycle(data)
-  if (!pointer) return
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidDocument,
-    severity: 'error',
-    message: `The inline \`input\` object refers back to itself at ${pointer}. Kubb cannot read a document with object cycles.`,
-    help: 'Pass the spec before it is dereferenced, with its `$ref`s still in place, so a circular `$ref` stays a `$ref`.',
-    location: { kind: 'config' },
-  })
-}
-
 function readInlineData(data: unknown): Document {
-  if (typeof data !== 'string') {
-    assertNoCycle(data)
-    return structuredClone(data as Document)
-  }
+  if (typeof data !== 'string') return structuredClone(data as Document)
   return parseYaml(data, {
     origin: 'the inline `input` string',
     help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
