@@ -371,6 +371,24 @@ export default defineConfig({
 ```
 :::
 
+### `security`
+
+:::field{type="{ default?: SecuritySet; cli?: SecuritySet; ci?: SecuritySet; mcp?: SecuritySet; agent?: SecuritySet; sandbox?: SecuritySet; managed?: SecuritySet }"}
+Which local files and hosts a `$ref` in the spec may make Kubb read. Each key is a set for one kind of run, and `default` applies where a kind leaves `read` or `net` out. A refused `$ref` fails with [`KUBB_REF_REFUSED`](/docs/5.x/reference/diagnostics#kubb-ref-refused). See [Security rules](#security-rules) for the sets and the values.
+
+```ts [kubb.config.ts]
+export default defineConfig({
+  security: {
+    default: {
+      read: { allow: ['../shared-schemas'], deny: ['fixtures/private/**'] },
+      net: { allow: ['specs.corp.internal'], deny: ['*.example.org'] },
+    },
+    ci: { net: { proxy: true } },
+  },
+})
+```
+:::
+
 ::
 
 ::studio-cta{source="configuration-reference"}
@@ -450,6 +468,40 @@ To fix a refused file, move it into the project, start your agent with [`--allow
 A Kubb Studio agent also refuses a `$ref` URL on a host that is not public, such as `localhost`, a private network address, or a cloud metadata address, and a redirect to such a host. It connects directly and does not use HTTP_PROXY or HTTPS_PROXY. `--allow-file-refs` lifts this limit too. A sandbox or managed agent applies the same limit to a URL input.
 
 Every request for a URL input or a `$ref` URL stops after 30 seconds.
+
+### Security rules {#security-rules}
+
+The [`security`](#security) option holds one set per kind of run. Without it, `kubb generate` and `unplugin-kubb` read every file and host. A Kubb Studio agent and the MCP server always apply their built-in set.
+
+| Set | When it applies | Built-in rules |
+| --- | --- | --- |
+| `default` | Every kind of run, where its own set leaves `read` or `net` out | Local files inside `root` and the input's folder, public hosts |
+| `cli` | `kubb generate` on your machine, and `unplugin-kubb` | Any host |
+| `ci` | `kubb generate` on a CI runner | The `default` rules |
+| `mcp` | The Kubb MCP server | The `default` rules |
+| `agent` | A Kubb Studio agent you host | The `default` rules |
+| `sandbox` | A shared Kubb Studio agent | No local file |
+| `managed` | A hosted Kubb Studio agent | Only files in the repository of a git input |
+
+Each set has `read` for local files and `net` for hosts. A value is `false` for nothing, a list for only those entries, an object, or `true` for anything.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `read.allow` | `['.']` | Folders or globs a `$ref` file must be inside, relative to `root` |
+| `read.deny` | Secret files | Globs that are refused inside `allow` too |
+| `read.extensions` | `.json`, `.yaml`, `.yml`, `.md` | The endings a `$ref` file must have |
+| `net.public` | `true` | Allows every host whose addresses are all public |
+| `net.allow` | `[]` | Hosts that are always allowed, private ones too: `host`, `*.host`, or `host:port` |
+| `net.deny` | `[]` | Hosts that are always refused |
+| `net.proxy` | `false` | Sends requests through HTTP_PROXY or HTTPS_PROXY, and checks the hostname only |
+| `net.transport` | `nodeTransport` | The code that opens the connection |
+
+- Your lists add to the built-in ones, and a deny wins over an allow. No set can remove a built-in deny.
+- Secret files are always refused: `.env`, `.env.*`, key and certificate files, `.npmrc`, `.netrc`, `credentials*.json`, `secrets.*`, and anything under `.git`, `.ssh`, `.aws`, `.kube`, `.gnupg`, or `.kubb`.
+- The `input` your config names is always read. Its folder is readable, and the host of a URL input is allowed.
+- `sandbox` and `managed` take only the deny lists of your `default` set. To open one of them, name it.
+- On a Kubb Studio agent without [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), `security` can only add deny rules. With the flag, `security` decides what opens, and everything opens when the config sets no `security`.
+- The MCP server lets `security` add deny rules only, since the AI client may have written the config.
 
 ### Git input {#git-input}
 
