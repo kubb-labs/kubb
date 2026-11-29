@@ -55,7 +55,8 @@ function formatDate() {
  * with a missing or incomplete changelog without anyone noticing.
  */
 function fail({ message, error }) {
-  console.error(`[changelog] ${message}${error ? `: ${error instanceof Error ? error.message : String(error)}` : ''}`)
+  const detail = error instanceof Error ? error.message : String(error)
+  console.error(`[changelog] ${message}${error ? `: ${detail}` : ''}`)
   process.exitCode = 1
 }
 

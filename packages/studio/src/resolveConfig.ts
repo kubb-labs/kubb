@@ -29,6 +29,18 @@ function isNotFound({ error, packageName }: { error: unknown; packageName: strin
   return message.includes(`'${packageName}'`) || message.includes(`"${packageName}"`)
 }
 
+const NOT_FOUND_CODES = {
+  plugin: Diagnostics.code.pluginNotFound,
+  adapter: Diagnostics.code.moduleNotFound,
+  parser: Diagnostics.code.moduleNotFound,
+} as const
+
+const FAILED_CODES = {
+  plugin: Diagnostics.code.pluginFailed,
+  adapter: Diagnostics.code.adapterFailed,
+  parser: Diagnostics.code.parserFailed,
+} as const
+
 /**
  * Imports a package, falling back to how the user's project would resolve it.
  *
@@ -119,10 +131,9 @@ async function loadFactory({
   try {
     mod = await importFromProject(packageName, root)
   } catch (cause) {
-    const failedCode = { plugin: Diagnostics.code.pluginFailed, adapter: Diagnostics.code.adapterFailed, parser: Diagnostics.code.parserFailed }[kind]
     const notFound = isNotFound({ error: cause, packageName })
     throw new Diagnostics.Error({
-      code: notFound ? (kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.moduleNotFound) : failedCode,
+      code: (notFound ? NOT_FOUND_CODES : FAILED_CODES)[kind],
       severity: 'error',
       message: notFound
         ? `${label} "${packageName}" could not be loaded. Make sure it is installed: \`npm install ${packageName}\``
@@ -444,7 +455,7 @@ async function rebuildExtension<T extends Adapter | Parser>({
   const { name } = resolveMeta(disk)
   const installed = [...extensions.values()].find(({ manifest }) => manifest.kind === kind && manifest.name === name)
   const packageName = installed?.package ?? `@kubb/${kind}-${name}`
-  const notFoundCode = kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.moduleNotFound
+  const notFoundCode = NOT_FOUND_CODES[kind]
   const factory = await loadFactory({ packageName, extensions, kind, root }).catch((cause: unknown) => {
     // An installed extension that fails to load, such as on a missing peer, keeps its own error.
     if (Diagnostics.from(cause).code !== notFoundCode) throw cause

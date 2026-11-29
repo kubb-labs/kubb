@@ -393,12 +393,22 @@ export class Kubb {
   }
 
   // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
-  // start can close it. Returns every error, so a listener's failure never hides the setup's.
-  async #setupPhase({ lockfile }: { lockfile?: boolean }): Promise<Array<unknown>> {
-    const failures: Array<unknown> = []
-    await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
-    await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
-    return failures
+  // start can close it. Every error becomes a diagnostic, so a listener's failure never hides the
+  // setup's, and reporters still get a failed `kubb:generation:end` for this config.
+  async #setupAndBuild({ lockfile }: { lockfile?: boolean }): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
+    const signal = this.#signal
+    try {
+      await this.hooks.callHook('kubb:setup:start')
+      const failures: Array<unknown> = []
+      await this.setup({ lockfile }).catch((error: unknown) => void failures.push(error))
+      await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
+      if (!failures.length) return await this.safeBuild()
+      if (signal?.aborted) throw failures[0]
+      return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null }
+    } catch (caughtError) {
+      if (signal?.aborted) throw caughtError
+      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
+    }
   }
 
   /**
@@ -471,22 +481,6 @@ export class Kubb {
   async #emitProblems(diagnostics: Array<Diagnostic>): Promise<void> {
     for (const diagnostic of diagnostics) {
       if (Diagnostics.isProblem(diagnostic)) await Diagnostics.emit(this.hooks, diagnostic)
-    }
-  }
-
-  // A setup failure, such as an invalid plugin entry, becomes a diagnostic like any build
-  // problem, so reporters still get a failed `kubb:generation:end` for this config.
-  async #setupAndBuild({ lockfile }: Pick<GenerateOptions, 'lockfile'>): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
-    const signal = this.#signal
-    try {
-      await this.hooks.callHook('kubb:setup:start')
-      const failures = await this.#setupPhase({ lockfile })
-      if (failures.length && signal?.aborted) throw failures[0]
-      if (failures.length) return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null }
-      return await this.safeBuild()
-    } catch (caughtError) {
-      if (signal?.aborted) throw caughtError
-      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
     }
   }
 

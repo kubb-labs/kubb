@@ -174,9 +174,8 @@ export async function getWorkerStatus(): Promise<{ running: boolean; state: Work
 }
 
 /**
- * Stops this project's background worker through its authenticated control port.
- *
- * @returns `true` when a running worker was stopped, `false` when none was running.
+ * Stops this project's background worker through its authenticated control port. Resolves `true`
+ * when a running worker was stopped, `false` when none was running.
  */
 export async function stopWorker(): Promise<boolean> {
   const record = await readWorker()
@@ -221,18 +220,16 @@ export async function stopWorker(): Promise<boolean> {
  */
 export function controlPort(): number {
   const override = process.env['KUBB_STUDIO_CONTROL_PORT']?.trim()
-  if (override) {
-    const port = Number(override)
-    if (!Number.isInteger(port) || port < 1024 || port > 65535)
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.invalidArgument,
-        severity: 'error',
-        message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
-      })
-    return port
-  }
   // Hash the project directory so each project gets its own port.
-  return 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
+  if (!override) return 20_000 + (Number.parseInt(hash('sha256', getProjectKubbHome()).slice(0, 8), 16) % 30_000)
+  const port = Number(override)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: `KUBB_STUDIO_CONTROL_PORT must be a whole number from 1024 to 65535, got "${override}".`,
+    })
+  return port
 }
 
 export type WorkerServerOptions = { shutdown: AbortController }
@@ -354,12 +351,12 @@ export async function startWorkerServer(options: WorkerServerOptions): Promise<W
 
 export type WorkerLaunch = { options: StudioOptions; prepared: PreparedConnection }
 
+// The caller passes `prepare`, so this file does not import `run.ts`, which loads it lazily.
 /**
  * Spawns the detached background worker, hands it the prepared connection over IPC, and waits for
  * its `{ started: true }` answer. A worker that exits, answers anything else, or misses the timeout
  * is killed, and the call rejects.
  */
-// The caller passes `prepare`, so this file does not import `run.ts`, which loads it lazily.
 export async function startWorker(options: StudioOptions, prepare: () => Promise<PreparedConnection>): Promise<void> {
   const current = await getWorkerStatus()
   if (current.running) {
