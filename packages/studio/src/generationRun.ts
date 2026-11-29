@@ -138,6 +138,9 @@ export async function runGeneration({
   }
 }
 
+type Checkout = Awaited<ReturnType<typeof checkoutGitInput>>
+type Merged = Awaited<ReturnType<typeof mergeStudioExtensions>>
+
 type JobOptions = {
   input: GenerateInput
   mode: GenerationMode
@@ -213,9 +216,6 @@ function describeJob({ mode, pluginCount, fromStudio }: { mode: GenerationMode; 
   return `${plugins}, ${mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'}${fromStudio ? ', from a Studio spec' : ''}`
 }
 
-type Checkout = Awaited<ReturnType<typeof checkoutGitInput>>
-type Merged = Awaited<ReturnType<typeof mergeStudioExtensions>>
-
 // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
 async function warnIgnoredSpec({ input, mode, context }: JobOptions): Promise<void> {
   if (!input.config?.input || mode.sandbox || mode.managed) return
@@ -264,9 +264,9 @@ function build({
   checkout?: Checkout
 }) {
   const { input, mode, root, signal, context } = job
-  const shared = mode.sandbox || mode.managed
+  const isolated = mode.sandbox || mode.managed
   // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
-  const buildConfigs = shared ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
+  const buildConfigs = isolated ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
   return generate({
     configs: buildConfigs,
     only: buildConfigs.indexOf(buildConfig),

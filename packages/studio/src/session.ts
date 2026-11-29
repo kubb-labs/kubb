@@ -28,8 +28,6 @@ export function emit<TName extends keyof KubbHooks & string>(hooks: Hookable<Kub
   return Promise.resolve(hooks.callHook(name, ...args)).catch(() => {})
 }
 
-type WebSocketRpcInput = Parameters<OpenRpc>[0]
-
 class WebSocketRpc implements Rpc {
   readonly studio: RpcStub<StudioApi>
   readonly opened: Promise<void>
@@ -37,7 +35,7 @@ class WebSocketRpc implements Rpc {
   readonly #socket: WebSocket
   readonly #openTimer: ReturnType<typeof setTimeout>
 
-  constructor({ url, token, instanceId, agent }: WebSocketRpcInput) {
+  constructor({ url, token, instanceId, agent }: Parameters<OpenRpc>[0]) {
     // Node's `WebSocket` takes undici's `headers` option, which the DOM typing leaves out.
     const NodeWebSocket = WebSocket as unknown as new (url: URL, init: { headers: Record<string, string> }) => WebSocket
     const socket = new NodeWebSocket(url, { headers: { Authorization: `Bearer ${token}`, [AGENT_INSTANCE_HEADER]: instanceId } })

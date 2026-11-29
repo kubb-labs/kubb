@@ -70,13 +70,15 @@ function cutPoints(before: Array<string>, after: Array<string>): Array<[number, 
     // The lines between two anchors are unchanged when both sides hold the same lines.
     const unchanged = anchorBefore - i === anchorAfter - j && before.slice(i, anchorBefore).every((line, offset) => line === after[j + offset])
     const extendsRun = unchanged && run.length > 0 && run.before + run.length === i
-    if (extendsRun) run.length += anchorBefore - i + 1
-    if (!extendsRun) {
-      closeRun()
-      run = unchanged ? { before: i, after: j, length: anchorBefore - i + 1 } : { before: anchorBefore, after: anchorAfter, length: 1 }
-    }
+    const start = { i, j }
     i = anchorBefore + 1
     j = anchorAfter + 1
+    if (extendsRun) {
+      run.length += anchorBefore - start.i + 1
+      continue
+    }
+    closeRun()
+    run = unchanged ? { before: start.i, after: start.j, length: anchorBefore - start.i + 1 } : { before: anchorBefore, after: anchorAfter, length: 1 }
   }
   closeRun()
   cuts.push([before.length, after.length])

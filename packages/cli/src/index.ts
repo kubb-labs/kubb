@@ -54,7 +54,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     )
   }
 
-  // validate, mcp and studio also import their runner when they run, so an optional peer (@kubb/adapter-oas, @kubb/mcp, @kubb/studio) loads only then.
+  // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/mcp, @kubb/studio) loads only then.
   await cli(args, generateCommand, {
     name: 'kubb',
     version,
