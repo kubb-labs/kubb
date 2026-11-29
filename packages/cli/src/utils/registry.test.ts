@@ -1,4 +1,4 @@
-import { Diagnostics } from '@kubb/core'
+import { Diagnostics, Harness } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchRegistryIndex, isOutdated, registryUrl, toRegistryId } from './registry.ts'
 
@@ -45,7 +45,7 @@ describe('isOutdated', () => {
 
 describe('fetchRegistryIndex', () => {
   it('reports a 200 whose body is not JSON as an invalid index, not as unreachable', async () => {
-    using _fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }))
+    using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }))
 
     const error = await fetchRegistryIndex({ registry: 'https://example.test' }).catch((caught: unknown) => caught)
 

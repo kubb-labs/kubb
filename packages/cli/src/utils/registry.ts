@@ -3,6 +3,7 @@ import { REGISTRY_ID_PATTERN } from '@internals/shared'
 import { getErrorMessage, isSecureUrl, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
+import { cliHarness } from './harness.ts'
 
 const DEFAULT_REGISTRY = 'https://kubb.dev/registry'
 
@@ -56,7 +57,7 @@ export function toShortId(id: string): string {
 async function fetchJSON(url: string): Promise<{ status: number; body?: unknown }> {
   let response: Response
   try {
-    response = await globalThis.fetch(url, { headers: { accept: 'application/json' } })
+    response = await cliHarness({ trusted: [url] }).fetch(url, { headers: { accept: 'application/json' } })
   } catch (cause) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
