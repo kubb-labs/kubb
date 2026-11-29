@@ -12,6 +12,7 @@ import {
   checkoutGitInput,
   type Config,
   defineExtension,
+  Diagnostics,
   fsStorage,
   Hookable,
   type KubbHooks,
@@ -163,6 +164,15 @@ function withHooks(): { hooks: Hookable<KubbHooks>; heard: (name: keyof KubbHook
 
 async function run({ agent, jobId, requestedBy }: { agent: AgentApi; jobId: string; requestedBy?: string }) {
   return agent.startGeneration({ jobId, config: {}, requestedBy }).result()
+}
+
+// A refusal has a diagnostic; an allowed path that does not exist fails as a missing file.
+async function readsThrough(harness: AdapterParseOptions['harness'], file: string): Promise<boolean> {
+  if (!harness) throw new Error('The adapter got no harness')
+  return harness.read(file).then(
+    () => true,
+    (error: unknown) => !(error instanceof Diagnostics.Error),
+  )
 }
 
 describe('connectAgent', () => {
@@ -494,13 +504,13 @@ describe('a sandbox job', () => {
   it.each([
     ['a managed', { managed: true }, {}],
     ['a sandbox', { sandbox: true }, { input: 'openapi: 3.1.0' }],
-  ])('limits the fetch of %s agent to public addresses, and leaves the global fetch alone', async (_label, kind, config) => {
+  ])('limits the harness of %s agent to public addresses, and leaves the global fetch alone', async (_label, kind, config) => {
     const original = globalThis.fetch
     let global: typeof fetch | undefined
     const parse: Adapter['parse'] = async (_source, options) => {
       global = globalThis.fetch
       // What the adapter does for a URL input, or for a `$ref` inside the document.
-      await options!.fetch!('http://169.254.169.254/latest/meta-data')
+      await options!.harness!.fetch('http://169.254.169.254/latest/meta-data')
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
@@ -511,7 +521,7 @@ describe('a sandbox job', () => {
     expect(global).toBe(original)
   })
 
-  it('passes no fetch to the adapter of a cli agent', async () => {
+  it('passes a harness and no fetch to the adapter of a cli agent', async () => {
     let options: AdapterParseOptions | undefined
     const parse: Adapter['parse'] = async (_source, parseOptions) => {
       options = parseOptions
@@ -522,14 +532,14 @@ describe('a sandbox job', () => {
 
     await agent.startGeneration({ jobId: 'job-1', config: {} }).result()
 
-    expect(options).toBeDefined()
+    expect(options?.harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
     expect(options?.fetch).toBeUndefined()
   })
 
   it('keeps the mode a generation started with when Studio connects again during it', async () => {
     let publicOnly: boolean | undefined
     const parse: Adapter['parse'] = async (_source, options) => {
-      publicOnly = options?.fetch !== undefined
+      publicOnly = options?.harness?.allows('http://10.0.0.5/pet.yaml') === false
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     }
     const gate = Promise.withResolvers<void>()
@@ -611,12 +621,19 @@ describe('a sandbox job', () => {
 
   it('lets a managed agent read $ref files inside its git checkout, and nowhere else', async () => {
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose: async () => {} })
-    const parse = vi.fn(async () => ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }))
+    let harness: AdapterParseOptions['harness']
+    const parse = vi.fn(async (_source: unknown, options?: AdapterParseOptions) => {
+      harness = options?.harness
+      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+    })
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
     await agent.startGeneration({ jobId: 'job-1', config: { input: 'git+https://example.com/api.git#main:specs/openapi.yaml' } }).result()
-    expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml' }, expect.objectContaining({ fileRefs: ['/checkout'] }))
+
+    expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml' }, expect.anything())
+    await expect(readsThrough(harness, '/checkout/specs/pet.yaml')).resolves.toBe(true)
+    await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(false)
   })
 
   it('reports allowFileRefs off on a managed agent, whatever the host granted', async () => {
@@ -642,19 +659,43 @@ describe('a sandbox job', () => {
   })
 
   it.each([
-    ['a managed agent with local file refs off', {}, { managed: true }, {}, []],
-    ['a sandbox agent with local file refs off', { permissions: { allowFileRefs: true } }, { sandbox: true }, { input: 'openapi: 3.1.0' }, []],
-    ['a host-declared global agent with local file refs off', { agentType: 'global' as const }, {}, { input: 'openapi: 3.1.0' }, []],
-    ['a host-declared managed agent with local file refs off', { agentType: 'managed' as const, permissions: { allowFileRefs: true } }, {}, {}, []],
-    ['a project agent with local file refs inside its root', {}, {}, {}, [root]],
-    ['a project agent granted allowFileRefs with no limit', { permissions: { allowFileRefs: true } }, {}, {}, undefined],
+    ['a managed agent with local file refs off', {}, { managed: true }, {}, { inside: false, outside: false }],
+    [
+      'a sandbox agent with local file refs off',
+      { permissions: { allowFileRefs: true } },
+      { sandbox: true },
+      { input: 'openapi: 3.1.0' },
+      { inside: false, outside: false },
+    ],
+    [
+      'a host-declared global agent with local file refs off',
+      { agentType: 'global' as const },
+      {},
+      { input: 'openapi: 3.1.0' },
+      { inside: false, outside: false },
+    ],
+    [
+      'a host-declared managed agent with local file refs off',
+      { agentType: 'managed' as const, permissions: { allowFileRefs: true } },
+      {},
+      {},
+      { inside: false, outside: false },
+    ],
+    ['a project agent with local file refs inside its root', {}, {}, {}, { inside: true, outside: false }],
+    ['a project agent granted allowFileRefs with no limit', { permissions: { allowFileRefs: true } }, {}, {}, { inside: true, outside: true }],
   ])('parses the spec of %s', async (_label, options, kind, config, expected) => {
-    const parse = vi.fn(async () => ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }))
+    let harness: AdapterParseOptions['harness']
+    const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
+      harness = parseOptions?.harness
+      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+    })
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ ...options, loadConfigs, connectInfo: { ...info, ...kind } })
 
     await agent.startGeneration({ jobId: 'job-1', config }).result()
-    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fileRefs: expected }))
+
+    await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(expected.inside)
+    await expect(readsThrough(harness, '/kubb-outside/pet.yaml')).resolves.toBe(expected.outside)
   })
 })
 

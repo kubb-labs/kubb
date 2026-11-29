@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { createPublicFetch, getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
+import { getErrorMessage, isPathInside, isRealPathInside, mkdtemp, read, rm, toError, writeRaw } from '@internals/utils'
 import {
   Diagnostics,
   cacheStorage,
@@ -67,7 +67,7 @@ import {
   type UpdateExtensionsResult,
 } from './protocol.ts'
 import { runTool } from './runTool.ts'
-import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveFileRefs } from './resolveConfig.ts'
+import { assertOutputPaths, isStudioConfigPatch, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveHarness } from './resolveConfig.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
@@ -598,26 +598,24 @@ class Agent extends RpcTarget implements AgentApi {
     }
     // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
     const buildConfigs = mode.sandbox || mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
-    const run = (fetch?: typeof globalThis.fetch) =>
-      generate({
-        configs: buildConfigs,
-        only: buildConfigs.indexOf(buildConfig),
-        hooks: this.#options.hooks,
-        signal,
-        allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
-        // Only `allowReadAst` sends the code index, so every other generation skips building it.
-        codeIndex: mode.permissions.allowReadAst,
-        fileRefs: resolveFileRefs({
-          agentType: mode.agentType,
-          allowFileRefs: mode.permissions.allowFileRefs,
-          root: this.#options.root,
-          input: config.input,
-          checkoutDir: checkout?.dir,
-        }),
-        fetch,
-      })
-    // A shared or hosted agent limits the adapter's fetch to public addresses, for this generation only.
-    const files = await run(mode.sandbox || mode.managed ? createPublicFetch() : undefined)
+    const files = await generate({
+      configs: buildConfigs,
+      only: buildConfigs.indexOf(buildConfig),
+      hooks: this.#options.hooks,
+      signal,
+      allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
+      // Only `allowReadAst` sends the code index, so every other generation skips building it.
+      codeIndex: mode.permissions.allowReadAst,
+      // Built from the config on disk, so a spec Studio sent gains no trust from it.
+      harness: resolveHarness({
+        agentType: mode.agentType,
+        allowFileRefs: mode.permissions.allowFileRefs,
+        root: this.#options.root,
+        input: config.input,
+        security: config.security,
+        checkoutDir: checkout?.dir,
+      }),
+    })
       .catch(async (error: unknown) => {
         await mode.generations.drop(jobId)
         await this.#logCommand('generate', getErrorMessage(error), input.requestedBy, true)
