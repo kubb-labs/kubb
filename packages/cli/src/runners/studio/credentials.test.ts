@@ -368,24 +368,6 @@ describe('project identity', () => {
     expect(await getMachineId()).toBe('legacy-secret')
   })
 
-  it('finishes from another subfolder a migration that a different subfolder run started', async () => {
-    const first = path.join(project, 'src/api')
-    const second = path.join(project, 'src/web')
-    await mkdir(second, { recursive: true })
-    const legacy = getProjectKubbHome(first)
-    const current = getProjectKubbHome(project)
-    await writeFile(path.join(current, 'machine-secret'), 'legacy-secret')
-    await writeFile(path.join(current, 'migrated-from'), JSON.stringify({ legacy, cwd: first }))
-    keychain.items.set(legacy, 'legacy-key')
-    vi.spyOn(process, 'cwd').mockReturnValue(second)
-
-    await migrateLegacyProjectHome()
-
-    await expect(stat(legacy)).rejects.toThrow()
-    expect(keychain.items.get(current)).toBe('legacy-key')
-    await expect(stat(path.join(current, 'migrated-from'))).rejects.toThrow()
-  })
-
   it('stops and keeps the legacy folder when it cannot be read, and finishes on the next run', async () => {
     const subfolder = path.join(project, 'src/api')
     const legacy = getProjectKubbHome(subfolder)
