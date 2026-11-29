@@ -126,12 +126,15 @@ export async function runGeneration({
     if (!mode.sandbox && !mode.permissions.allowWrite) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
     return await generateJob({ input, mode, root, outputRoot, signal: controller.signal, context })
   } finally {
-    if (root !== options.root) {
-      await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })]).catch(() => {})
+    try {
+      if (root !== options.root) {
+        await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })]).catch(() => {})
+      }
+      if (outputRoot) await rm(outputRoot, { recursive: true, force: true })
+    } finally {
+      session.active = undefined
+      settled.resolve()
     }
-    if (outputRoot) await rm(outputRoot, { recursive: true, force: true })
-    session.active = undefined
-    settled.resolve()
   }
 }
 

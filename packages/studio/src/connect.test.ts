@@ -1268,6 +1268,21 @@ describe('saveConfig', () => {
   })
 })
 
+describe('staging cleanup', () => {
+  it('frees the generation slot when removing the staging directory fails', async () => {
+    const { agent } = await connectStudio()
+    const realRm = vi.mocked(rm).getMockImplementation()!
+    cleanups.push(async () => void vi.mocked(rm).mockImplementation(realRm))
+    vi.mocked(rm).mockImplementationOnce(async () => {
+      throw new Error('EBUSY')
+    })
+
+    await expect(run({ agent, jobId: 'first' })).rejects.toThrow('EBUSY')
+
+    await expect(run({ agent, jobId: 'second' })).resolves.toMatchObject({ status: 'success' })
+  })
+})
+
 describe('disconnect during generation', () => {
   it('waits for the canceled run before opening the next socket', async () => {
     const loaded = Promise.withResolvers<Array<Config>>()
