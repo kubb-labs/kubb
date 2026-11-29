@@ -4,10 +4,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
-import * as yaml from 'yaml'
 import { createHarness, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { assertDocument, bundleDocument, getBaseUri, parseFromConfig, validateDocument, validateDocumentInWorker } from './normalize.ts'
-import { scanDocument } from './schemaIds.ts'
 import type { Document, SchemaObject } from '../types.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.
@@ -26,11 +24,6 @@ vi.mock('node:worker_threads', async (importOriginal) => {
 })
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-
-vi.mock('yaml', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('yaml')>()
-  return { ...actual, parse: vi.fn(actual.parse) }
-})
 
 vi.mock('js-yaml', async (importOriginal) => {
   const actual = await importOriginal<typeof import('js-yaml')>()
@@ -51,7 +44,7 @@ const petSchema: Document = {
 describe('parseFromConfig', () => {
   it('bundles the external refs of inline data from root and lists the files it read', async () => {
     const mocks = path.resolve(__dirname, '../../mocks')
-    const data = yaml.parse(await readFile(path.join(mocks, 'withExternalFileRef.yaml'), 'utf8'))
+    const data = jsYaml.load(await readFile(path.join(mocks, 'withExternalFileRef.yaml'), 'utf8'))
     const sources: Array<string> = []
     const doc = await parseFromConfig({ type: 'data', data, root: mocks }, sources)
 
@@ -107,15 +100,12 @@ describe('parseFromConfig', () => {
     expect(response.content['application/json']!.schema.properties?.second).toStrictEqual({ type: 'string' })
   })
 
-  it('parses inline JSON and YAML without the slower `yaml` parser', async () => {
-    const parse = vi.mocked(yaml.parse)
-    parse.mockClear()
-
-    await parseFromConfig({ type: 'data', data: JSON.stringify(petSchema) })
+  it('parses inline JSON and YAML', async () => {
+    const json = await parseFromConfig({ type: 'data', data: JSON.stringify(petSchema) })
     const doc = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.3\ninfo: { title: Pets API, version: 1.0.0 }\npaths: {}\n' })
 
+    expect(json.info.title).toBe('Pets API')
     expect(doc.info.title).toBe('Pets API')
-    expect(parse).not.toHaveBeenCalled()
   })
 
   it('rejects duplicate keys in inline YAML instead of keeping the last one', async () => {
@@ -167,11 +157,11 @@ describe('parseFromConfig', () => {
     expect((doc as Record<string, unknown>)['x-merge']).toStrictEqual({ '<<': { a: 1 } })
   })
 
-  it('throws KUBB_INVALID_DOCUMENT with the line and column for invalid inline YAML', async () => {
+  it('throws KUBB_INVALID_DOCUMENT with the position for invalid inline YAML', async () => {
     const error = await parseFromConfig({ type: 'data', data: 'openapi: 3.0.0\ninfo:\n  title: [unclosed\n' }).catch((caught: unknown) => caught)
 
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidDocument, location: { kind: 'config' } })
-    expect(Diagnostics.from(error).message).toMatch(/^Cannot parse the inline `input` string as JSON or YAML: .*line \d+, column \d+/s)
+    expect(Diagnostics.from(error).message).toMatch(/^Cannot parse the inline `input` string as JSON or YAML: .*\(4:1\)/s)
     expect(Diagnostics.from(error).cause).toBeInstanceOf(Error)
   })
 
@@ -205,8 +195,24 @@ describe('validateDocument', () => {
     },
   } as unknown as Document
 
-  it('throws when throwOnError is enabled', async () => {
-    await expect(validateDocument(invalidSchema, { throwOnError: true })).rejects.toThrow()
+  it('throws when throwOnError is enabled, listing the same problems it warns about, without colors', async () => {
+    const warnings: Array<Diagnostic> = []
+    await Diagnostics.scope(
+      (diagnostic) => warnings.push(diagnostic),
+      () => validateDocument(invalidSchema),
+    )
+    const error = Diagnostics.from(await validateDocument(invalidSchema, { throwOnError: true }).catch((caught: unknown) => caught))
+
+    expect(error).toMatchObject({ code: Diagnostics.code.invalidSpec, severity: 'error' })
+    expect(error.message).not.toContain('\u001b[')
+    for (const warning of warnings) expect(error.message).toContain(warning.message)
+  })
+
+  it('throws KUBB_INVALID_SPEC with throwOnError when the validator itself fails', async () => {
+    const document = { ...invalidSchema, paths: {}, components: { schemas: { A: { $ref: './missing-validate-target.yaml' } } } } as unknown as Document
+    const error = await validateDocument(document, { throwOnError: true }).catch((caught: unknown) => caught)
+
+    expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidSpec, message: expect.stringContaining('missing-validate-target.yaml') })
   })
 
   it('reports each problem as a KUBB_INVALID_SPEC warning inside a build', async () => {
@@ -222,17 +228,22 @@ describe('validateDocument', () => {
     expect(diagnostics.every((diagnostic) => !Diagnostics.isProblem(diagnostic) || !diagnostic.message.includes('\n'))).toBe(true)
   })
 
-  it('reports one warning for an OpenAPI 3.2 document instead of validating it', async () => {
+  it('validates an OpenAPI 3.2 document', async () => {
+    const valid = {
+      openapi: '3.2.0',
+      info: { title: 'Streams', version: '1.0.0' },
+      paths: { '/pets': { query: { responses: { '200': { description: 'ok' } } } } },
+    }
+    const invalid = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: { '/pets': { get: { responses: 'none' } } } }
     const diagnostics: Array<Diagnostic> = []
-    const document = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: {} } as unknown as Document
 
     await Diagnostics.scope(
       (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocument(document),
+      () => validateDocument(valid as unknown as Document),
     )
 
-    expect(diagnostics).toMatchObject([{ code: Diagnostics.code.invalidSpec, severity: 'warning', message: expect.stringContaining('3.2') }])
-    await expect(validateDocument(document, { throwOnError: true })).rejects.toThrow('3.2')
+    expect(diagnostics).toStrictEqual([])
+    await expect(validateDocument(invalid as unknown as Document, { throwOnError: true })).rejects.toThrow()
   })
 
   it('reports nothing for a valid document', async () => {
@@ -249,18 +260,6 @@ describe('validateDocument', () => {
 })
 
 describe('validateDocumentInWorker', () => {
-  it('reports the OpenAPI 3.2 warning without starting a worker', async () => {
-    const diagnostics: Array<Diagnostic> = []
-    const document = { openapi: '3.2.0', info: { title: 'Streams', version: '1.0.0' }, paths: {} } as unknown as Document
-
-    await Diagnostics.scope(
-      (diagnostic) => diagnostics.push(diagnostic),
-      () => validateDocumentInWorker(document),
-    )
-
-    expect(diagnostics).toMatchObject([{ code: Diagnostics.code.invalidSpec, message: expect.stringContaining('3.2') }])
-  })
-
   const invalidSchema = {
     openapi: '3.0.3',
     info: { title: 'Invalid API', version: '1.0.0' },
@@ -514,6 +513,28 @@ describe('bundleDocument', () => {
     expect(reported).toMatchObject([{ code: Diagnostics.code.refNotFound, severity: 'warning', location: { pointer: '#/components/x-policies' } }])
   })
 
+  it('warns for an unreadable ref in an x- extension of a property named like a named map', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'kubb-bundle-'))
+    const reported: Array<Diagnostic> = []
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'Pets API', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { properties: { dependentSchemas: { type: 'object', 'x-meta': { $ref: './missing.yaml' } } } } } },
+    } as unknown as Document
+
+    try {
+      await Diagnostics.scope(
+        (diagnostic) => reported.push(diagnostic),
+        () => bundleDocument(path.join(dir, 'main.yaml'), { document }),
+      )
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+
+    expect(reported).toMatchObject([{ code: Diagnostics.code.refNotFound, severity: 'warning' }])
+  })
+
   it.each(['properties', 'headers', 'schemas', 'securitySchemes', 'securityDefinitions', 'definitions', '$defs'])(
     'still fails for an unreadable external ref on an x- name under %s',
     async (mapKey) => {
@@ -551,53 +572,6 @@ describe('bundleDocument', () => {
 
   it('throws when the input file does not exist', async () => {
     await expect(bundleDocument(path.resolve(__dirname, '../../mocks/doesNotExist.yaml'))).rejects.toThrow()
-  })
-})
-
-describe('scanDocument', () => {
-  const none = { externalRef: false, schemaIds: false, pathRefs: false }
-
-  it.each([
-    { title: 'nothing for a document with no $ref or target', node: { openapi: '3.1.0', paths: {} }, expected: none },
-    {
-      title: 'nothing for an internal #/components ref, at any depth',
-      node: { paths: { '/pets': { get: { responses: { '200': { schema: { $ref: '#/components/schemas/Pet' } } } } } } },
-      expected: none,
-    },
-    {
-      title: 'an external ref for a relative file ref',
-      node: { components: { schemas: { Pet: { $ref: './schemas/Pet.yaml' } } } },
-      expected: { ...none, externalRef: true },
-    },
-    {
-      title: 'an external ref nested inside an array or an extension',
-      node: { allOf: [{ $ref: '#/components/schemas/Base' }, { 'x-extra': { $ref: './extra.yaml' } }] },
-      expected: { ...none, externalRef: true },
-    },
-    {
-      title: 'a target for an $id',
-      node: { components: { schemas: { Owner: { $id: 'https://example.com/owner' } } } },
-      expected: { ...none, schemaIds: true },
-    },
-    { title: 'a target for an $anchor inside allOf', node: { allOf: [{ $anchor: 'pet' }] }, expected: { ...none, schemaIds: true } },
-    {
-      title: 'a target for a schema named like an extension',
-      node: { components: { schemas: { 'x-pet': { $dynamicAnchor: 'pet' } } } },
-      expected: { ...none, schemaIds: true },
-    },
-    {
-      title: 'no target for an $anchor inside example data',
-      node: { schemas: { Pet: { example: { $anchor: 'pet' }, enum: [{ $id: 'x' }] } } },
-      expected: none,
-    },
-    { title: 'no target for an $id inside an extension', node: { 'x-meta': { $id: 'https://example.com/meta' } }, expected: none },
-    {
-      title: 'a path ref for a Swagger 2.0 ref into a response',
-      node: { paths: { '/x': { get: { parameters: [{ $ref: '#/paths/~1x/get/responses/200/schema' }] } } } },
-      expected: { ...none, pathRefs: true },
-    },
-  ])('finds $title', ({ node, expected }) => {
-    expect(scanDocument(node)).toStrictEqual(expected)
   })
 })
 
@@ -759,6 +733,22 @@ describe('bundleDocument through a harness', () => {
   it('reports a missing file inside the project as not found, not as refused', async () => {
     await withSpecs(async (dir) => {
       await expect(codeOf(bundle({ dir, ref: './missing.yaml' }))).resolves.toBe('KUBB_REF_NOT_FOUND')
+    })
+  })
+
+  it('reports a missing file as not found when a refused path is a prefix of it', async () => {
+    await withSpecs(async (dir) => {
+      const document = {
+        ...documentWith('../sp'),
+        components: { schemas: { Leak: { $ref: '../sp' }, Missing: { $ref: './missing.yaml' } } },
+      } as unknown as Document
+      const reported: Array<Diagnostic> = []
+      await Diagnostics.scope(
+        (diagnostic) => reported.push(diagnostic),
+        () => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document, harness: createHarness({ root: path.join(dir, 'spec') }) }),
+      )
+
+      expect(reported.map((diagnostic) => diagnostic.code)).toStrictEqual(['KUBB_ACCESS_REFUSED', 'KUBB_REF_NOT_FOUND'])
     })
   })
 

@@ -38,6 +38,7 @@ export type {
   AdapterFactory,
   AdapterFactoryOptions,
   AdapterParseOptions,
+  AdapterParseResult,
   AdapterSource,
   AdapterValidateOptions,
   SourceRange,

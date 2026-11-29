@@ -173,6 +173,7 @@ export async function listDisk({ root, outputPath, maxFiles }: { root: string; o
   return { storage, root, paths: new Set(paths) }
 }
 
+// Not `ast.json`: `readInput` sends a plain `InputNode` over JSON, where restored shared ref targets would be written out at every ref again.
 function serializeInput(input: InputNode): string | null {
   try {
     return JSON.stringify(ast.node.transform(input, { schema: (node) => (node.type === 'ref' && node.schema ? { ...node, schema: undefined } : undefined) }))

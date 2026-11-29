@@ -96,6 +96,16 @@ describe('combineImports', () => {
     },
   )
 
+  it.each([
+    { label: 'only inside a longer identifier', source: 'export type Used = PetStatus', expected: [] },
+    { label: 'as a whole identifier next to punctuation', source: 'const pet: Array<Pet> = []', expected: ['./Pet'] },
+    { label: 'next to a non-ASCII identifier character', source: 'const éPet = 1', expected: [] },
+  ])('treats a name that occurs $label accordingly', ({ source, expected }) => {
+    const imp = createImport({ names: [{ name: 'Pet' }], path: './Pet' })
+
+    expect(combineImports([imp], [], source).map((node) => node.path)).toStrictEqual(expected)
+  })
+
   it('retains imports that are re-exported even when the source does not use them', () => {
     const imp = createImport({ names: [{ name: 'Pet' }], path: './Pet' })
     const exp = createExport({ names: [{ name: 'Pet' }], path: './Pet' })
@@ -219,9 +229,9 @@ describe('combineImports', () => {
     expect(result.map((node) => node.path)).toStrictEqual(['./Model000.ts', './Model199.ts'])
   })
 
-  it('keeps an indexed name that only occurs inside a longer identifier', () => {
-    const result = combineImports(indexedImports(), [], 'export type Used = Model000Extended')
+  it('drops an indexed name that only occurs inside a longer identifier, like an unindexed one', () => {
+    const result = combineImports(indexedImports(), [], 'export type Used = Model000Extended | éModel001 | Model002é | 𐐀Model003 | Model004𐐀 | Array<Model005>')
 
-    expect(result.map((node) => node.path)).toStrictEqual(['./Model000.ts'])
+    expect(result.map((node) => node.path)).toStrictEqual(['./Model005.ts'])
   })
 })

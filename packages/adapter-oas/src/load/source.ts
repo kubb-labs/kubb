@@ -1,7 +1,6 @@
 import { exists, getErrorMessage, read, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
-import { parse } from 'yaml'
 import { rememberEvents } from '../sourceLocator.ts'
 
 export const urlRegExp = /^https?:\/+/i
@@ -139,9 +138,8 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
  * value, as every JSON parser does. YAML flow syntax also starts with `{`, so a parse failure falls
  * through to YAML. Pass `json: false` for a source known to be YAML.
  *
- * `js-yaml` parses about ten times faster than `yaml`, and rejects duplicate keys instead of
- * keeping the last one. Its core schema keeps timestamps as strings and `<<` as a plain key, as
- * `yaml` does for YAML 1.2.
+ * `js-yaml` rejects duplicate keys instead of keeping the last one. Its core schema keeps
+ * timestamps as strings and `<<` as a plain key, as YAML 1.2 does.
  */
 export function parseYaml(
   data: string,
@@ -157,15 +155,8 @@ export function parseYaml(
   try {
     const events = parseEvents(data, {})
     const documents = constructFromEvents(events, { source: data, schema: CORE_SCHEMA })
-    if (documents.length === 1 && documents[0] !== undefined) {
-      if (remember) rememberEvents({ source: data, events })
-      return documents[0] as object
-    }
-  } catch {
-    // `yaml` parses it again below to report the error with its line and column.
-  }
-  try {
-    return parse(data) as object
+    if (remember && documents.length === 1) rememberEvents({ source: data, events })
+    return documents[0] as object
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidDocument,

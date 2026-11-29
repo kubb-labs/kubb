@@ -116,7 +116,7 @@ function parseSchema(ctx: SchemaParserOptions, { schema, name }: { schema: Schem
  * propagation and root enums apply exactly as they do in a build.
  */
 async function parseOas(data: unknown, options: AdapterOasOptions = {}): Promise<ast.InputNode> {
-  return adapterOas({ validate: false, ...options }).parse({ type: 'data', data })
+  return (await adapterOas({ validate: false, ...options }).parse({ type: 'data', data })).node
 }
 
 function findSchema(root: ast.InputNode, name: string): ast.SchemaNode | undefined {

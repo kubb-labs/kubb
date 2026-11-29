@@ -65,7 +65,7 @@ export async function generateModule({
 }): Promise<{ text: string; errors: Array<ProblemDiagnostic>; sources: Array<string> }> {
   const storage = memoryStorage()
   const adapter = config.adapter ?? adapterOas()
-  const { diagnostics } = await createKubb(
+  const { diagnostics, sources } = await createKubb(
     {
       root,
       input,
@@ -81,5 +81,5 @@ export async function generateModule({
   // Files written elsewhere (a bundled client runtime) are left out; no output is an empty module.
   const text = errors.length ? '' : ((await storage.readItem(path.resolve(root, moduleFile))) ?? '')
 
-  return { text, errors, sources: adapter.sources ?? [] }
+  return { text, errors, sources: sources ?? [] }
 }

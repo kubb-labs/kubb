@@ -75,8 +75,22 @@ describe('adapterOas.parse', () => {
     expect(adapter.document).toBe(withRefDocument)
   })
 
+  it('gives two overlapping parses on one instance their own sources and document', async () => {
+    const mocks = path.resolve(import.meta.dirname, '../mocks')
+    const withRef = { type: 'path', path: path.join(mocks, 'withExternalFileRef.yaml') } as const
+    const petStore = { type: 'path', path: path.join(mocks, 'petStore.yaml') } as const
+    const adapter = adapterOas({ validate: false })
+
+    const [first, second] = await Promise.all([adapter.parse(withRef), adapter.parse(petStore)])
+
+    expect(first.sources).toStrictEqual([withRef.path, path.join(mocks, 'external/pet.yaml')])
+    expect(second.sources).toStrictEqual([petStore.path])
+    expect(first.document).not.toBe(second.document)
+    expect(first.node).toBe((await adapter.parse(withRef)).node)
+  })
+
   it('returns a tree that ast.json writes smaller than plain JSON and reads back unchanged', async () => {
-    const input = await adapterOas({ validate: false }).parse({ type: 'path', path: path.resolve(import.meta.dirname, '../mocks/petStore.yaml') })
+    const { node: input } = await adapterOas({ validate: false }).parse({ type: 'path', path: path.resolve(import.meta.dirname, '../mocks/petStore.yaml') })
 
     const text = ast.json.stringify(input)
 
@@ -85,7 +99,7 @@ describe('adapterOas.parse', () => {
   })
 
   it('emits nested OpenAPI 3.1 definitions and resolves their references', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -137,7 +151,7 @@ describe('adapterOas.parse', () => {
       },
     }
 
-    const node = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
 
     expect(node.schemas.map(({ name, pointer }) => ({ name, pointer }))).toStrictEqual([
       { name: 'PetSchema', pointer: '#/components/schemas/Pet' },
@@ -179,7 +193,7 @@ describe('adapterOas.parse', () => {
     }
     const text = JSON.stringify(spec, null, 2)
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({ type: 'data', data: spec })
+    const { node } = await adapter.parse({ type: 'data', data: spec })
 
     const pet = ast.schema.narrow(
       node.schemas.find((schema) => schema.name === 'Pet')!,
@@ -243,7 +257,7 @@ describe('adapterOas.parse', () => {
     } as const
     const adapter = adapterOas({ validate: false })
 
-    const node = await adapter.parse({ type: 'data', data: spec })
+    const { node } = await adapter.parse({ type: 'data', data: spec })
 
     expect(node.operations).toHaveLength(1)
     expect(node.operations[0]).toMatchObject({ operationId: 'searchPets', method: 'QUERY', path: '/pets/search' })
@@ -265,7 +279,7 @@ describe('adapterOas.parse', () => {
     }
     const reported: Array<Diagnostic> = []
 
-    const node = await Diagnostics.scope(
+    const { node } = await Diagnostics.scope(
       (diagnostic) => reported.push(diagnostic),
       () => adapterOas({ validate: false }).parse({ type: 'data', data: spec }),
     )
@@ -289,8 +303,8 @@ describe('adapterOas.parse', () => {
     // its own document instead of replaying the first one.
     const adapter = adapterOas({ validate: false })
 
-    const first = await adapter.parse({ type: 'data', data: minimalSpec })
-    const second = await adapter.parse({ type: 'data', data: other })
+    const { node: first } = await adapter.parse({ type: 'data', data: minimalSpec })
+    const { node: second } = await adapter.parse({ type: 'data', data: other })
 
     expect(first.schemas.map((s) => s.name)).toStrictEqual(['Pet', 'Category'])
     expect(second.schemas.map((s) => s.name)).toStrictEqual(['Order'])
@@ -299,7 +313,7 @@ describe('adapterOas.parse', () => {
 
   it('exposes meta', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({ type: 'data', data: minimalSpec })
+    const { node } = await adapter.parse({ type: 'data', data: minimalSpec })
 
     expect(node.meta).toMatchObject({
       baseURL: null,
@@ -313,7 +327,7 @@ describe('adapterOas.parse', () => {
 
   it('keeps the configured server index in meta', async () => {
     const adapter = adapterOas({ validate: false, server: { index: 1 } })
-    const node = await adapter.parse({ type: 'data', data: { ...minimalSpec, servers: [{ url: '/v1' }, { url: '/v2' }] } })
+    const { node } = await adapter.parse({ type: 'data', data: { ...minimalSpec, servers: [{ url: '/v1' }, { url: '/v2' }] } })
 
     expect(node.meta.serverIndex).toBe(1)
     expect(node.meta.baseURL).toBe('/v2')
@@ -321,14 +335,14 @@ describe('adapterOas.parse', () => {
 
   it('keeps the configured server index when the document has no root servers', async () => {
     const adapter = adapterOas({ validate: false, server: { index: 1 } })
-    const node = await adapter.parse({ type: 'data', data: minimalSpec })
+    const { node } = await adapter.parse({ type: 'data', data: minimalSpec })
 
     expect(node.meta.serverIndex).toBe(1)
   })
 
   it('carries x-* vendor extensions on the operation and the document root', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: {
         ...minimalSpec,
@@ -350,7 +364,7 @@ describe('adapterOas.parse', () => {
 
   it('carries x-* vendor extensions on parameters, request bodies, responses and their content', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: {
         ...minimalSpec,
@@ -377,7 +391,7 @@ describe('adapterOas.parse', () => {
 
   it('lists servers with variable defaults filled in and resolves a referenced security scheme', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: {
         ...minimalSpec,
@@ -406,7 +420,7 @@ describe('adapterOas.parse', () => {
 
   it('leaves variables off a server that declares none', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: { ...minimalSpec, servers: [{ url: '/api' }, { url: '/v1', variables: {} }] },
     })
@@ -417,7 +431,7 @@ describe('adapterOas.parse', () => {
 
   it('puts operation servers, else path item servers, on the operation node', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: {
         ...minimalSpec,
@@ -443,7 +457,7 @@ describe('adapterOas.parse', () => {
 
   it('lists the servers and security schemes of a Swagger 2.0 document', async () => {
     const adapter = adapterOas({ validate: false })
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: {
         swagger: '2.0',
@@ -481,14 +495,14 @@ describe('adapterOas pathParamsCasing', () => {
   } as const
 
   it('keeps the spec names by default', async () => {
-    const node = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
 
     expect(node.operations[0]?.path).toBe('/stores/{store-id}/pets/{pet-id}')
     expect(node.operations[0]?.parameters.map((param) => param.name)).toStrictEqual(['store-id', 'pet-id', 'page-size'])
   })
 
   it('camelCases path parameters and placeholders only', async () => {
-    const node = await adapterOas({ validate: false, pathParamsCasing: 'camelcase' }).parse({ type: 'data', data: spec })
+    const { node } = await adapterOas({ validate: false, pathParamsCasing: 'camelcase' }).parse({ type: 'data', data: spec })
 
     expect(node.operations[0]?.path).toBe('/stores/{storeId}/pets/{petId}')
     expect(node.operations[0]?.parameters.map((param) => param.name)).toStrictEqual(['storeId', 'petId', 'page-size'])
@@ -506,7 +520,7 @@ describe('adapterOas pathParamsCasing', () => {
         },
       },
     } as const
-    const node = await adapterOas({ validate: false, pathParamsCasing: 'camelcase' }).parse({ type: 'data', data: snakeSpec })
+    const { node } = await adapterOas({ validate: false, pathParamsCasing: 'camelcase' }).parse({ type: 'data', data: snakeSpec })
 
     expect(node.operations[0]?.path).toBe('/pets/{petId}')
     expect(node.operations[0]?.parameters[0]?.name).toBe('petId')
@@ -524,7 +538,7 @@ describe('adapterOas pathParamsCasing', () => {
         },
       },
     } as const
-    const node = await adapterOas({ validate: false, pathParamsCasing: 'camelcase' }).parse({ type: 'data', data: matrixSpec })
+    const { node } = await adapterOas({ validate: false, pathParamsCasing: 'camelcase' }).parse({ type: 'data', data: matrixSpec })
 
     expect(node.operations[0]?.path).toBe('/groups/{group-id}')
     expect(node.operations[0]?.parameters[0]?.name).toBe('group-id')
@@ -549,7 +563,7 @@ describe('adapterOas options', () => {
   } as const
 
   it('pins the discriminator property to its mapping key on each child for discriminator: propagate', async () => {
-    const node = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: discriminatedSpec })
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: discriminatedSpec })
 
     const cat = ast.schema.narrow(
       node.schemas.find((schema) => schema.name === 'Cat')!,
@@ -567,11 +581,28 @@ describe('adapterOas options', () => {
     expect(dog?.properties[1]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['dog'] } })
   })
 
+  it('patches a child renamed by a name collision for discriminator: propagate', async () => {
+    const spec = {
+      ...discriminatedSpec,
+      components: {
+        ...discriminatedSpec.components,
+        responses: { Cat: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'integer' } } } } } } },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+    const cat = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'CatSchema'),
+      'object',
+    )
+
+    expect(cat?.properties[0]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['cat'] } })
+  })
+
   it.each([{ type: 'integer', keys: ['1', '2'], expected: [[1], [2]] }])(
     'coerces mapping keys to the discriminator property type $type $keys',
     async ({ type, keys, expected }) => {
       const child = () => ({ type: 'object', required: ['kind'], properties: { kind: { type } } })
-      const node = await adapterOas({ validate: false }).parse({
+      const { node } = await adapterOas({ validate: false }).parse({
         type: 'data',
         data: {
           openapi: '3.1.0',
@@ -604,7 +635,7 @@ describe('adapterOas options', () => {
   )
 
   it('coerces mapping keys when the discriminator property is a $ref', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -634,7 +665,7 @@ describe('adapterOas options', () => {
   })
 
   it('coerces mapping keys when the shared discriminator property is a $ref', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -673,7 +704,7 @@ describe('adapterOas options', () => {
     { title: 'an allOf member', member: { allOf: [{ type: 'object', properties: { kind: { type: 'integer' } } }] } },
     { title: 'a $ref inside allOf', member: { allOf: [{ $ref: '#/components/schemas/Base' }] } },
   ])('coerces mapping keys when the member declares the discriminator through $title', async ({ member }) => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -707,7 +738,7 @@ describe('adapterOas options', () => {
 
   it('keeps a nested discriminator in an allOf child from collapsing to never', async () => {
     const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -762,7 +793,7 @@ describe('adapterOas options', () => {
 
   it('keeps a nested discriminator in a child of a oneOf parent from collapsing to never', async () => {
     const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -803,7 +834,7 @@ describe('adapterOas options', () => {
   })
 
   it('names a ref to a component whose key holds ~ and / after the component itself', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.0.3',
@@ -829,7 +860,7 @@ describe('adapterOas options', () => {
   })
 
   it('resolves a $ref cycle between aliases, or an alias to itself, to unknown instead of a self-referencing type', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -857,7 +888,7 @@ describe('adapterOas options', () => {
   })
 
   it('applies the keywords next to a component $ref together with its target', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -938,7 +969,7 @@ describe('adapterOas options', () => {
       if: { properties: { status: { type: 'string', enum: [value] } }, required: ['status'] },
       then: { required: [field] },
     })
-    const node = await adapterOas({ validate: false, enums: 'root' }).parse({
+    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -983,7 +1014,7 @@ describe('adapterOas options', () => {
         },
       },
     }
-    const node = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: document })
     const parsed = node.schemas.find((schema) => schema.name === 'Alias')!
     expect(parsed).toMatchObject({ type: 'string', description: 'alias' })
     expect(parsed.conditionals?.map((pair) => [ast.ref.getName(pair.if), ast.ref.getName(pair.then)])).toStrictEqual([
@@ -994,7 +1025,7 @@ describe('adapterOas options', () => {
   })
 
   it('keeps a single-member allOf around a union ref as a ref instead of treating it as a cycle', async () => {
-    const node = await adapterOas({ validate: false }).parse({
+    const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.0.3',
@@ -1032,7 +1063,7 @@ describe('adapterOas options', () => {
       },
     } as const
 
-    const node = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
+    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
 
     expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['PetStatusEnum', 'ListPetsStatusEnum', 'Pet'])
     expect(node.schemas[0]).toMatchObject({ type: 'enum', name: 'PetStatusEnum', enumValues: ['available', 'sold'] })
@@ -1067,7 +1098,7 @@ describe('adapterOas options', () => {
       },
     } as const
 
-    const node = await adapterOas({ validate: false, enumSuffix: 'Marker' }).parse({ type: 'data', data: spec })
+    const { node } = await adapterOas({ validate: false, enumSuffix: 'Marker' }).parse({ type: 'data', data: spec })
 
     const pet = ast.schema.narrow(
       node.schemas.find((schema) => schema.name === 'Pet')!,
@@ -1093,7 +1124,7 @@ describe('adapterOas ref targetName', () => {
 
     // `Order` exists in both `schemas` and `requestBodies`, so the schema is renamed to `OrderSchema`.
     // A `$ref` to it must resolve to `OrderSchema`, not the bare `Order` (whose file is never emitted).
-    const node = await adapter.parse({
+    const { node } = await adapter.parse({
       type: 'data',
       data: {
         openapi: '3.0.0',

@@ -99,11 +99,14 @@ function mergeFile<TMeta extends object = object>(a: FileNode<TMeta>, b: FileNod
   }
 }
 
+// A barrel in any language: `index.ts`, `index.js`, `index.mts`, `index.py`, …
+const INDEX_PATH = /(?:^|[\\/])index\.[^\\/]+$/
+
 function isIndexPath(path: string): boolean {
-  return path.endsWith('/index.ts') || path === 'index.ts'
+  return INDEX_PATH.test(path)
 }
 
-// Sort order: shortest path first. Within a length bucket, index.ts barrels last.
+// Sort order: shortest path first. Within a length bucket, `index.<ext>` barrels last.
 function compareFiles(a: FileNode, b: FileNode): number {
   return a.path.length - b.path.length || Number(isIndexPath(a.path)) - Number(isIndexPath(b.path))
 }
@@ -163,8 +166,8 @@ function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined
 /**
  * In-memory file store for generated files, and the writer that turns them into source
  * strings on `storage`. Files sharing a `path` are merged (sources/imports/exports
- * concatenated). The `files` getter is sorted by path length (barrel `index.ts` last
- * within a bucket).
+ * concatenated). The `files` getter is sorted by path length (a barrel such as `index.ts` or
+ * `index.js` last within a bucket).
  *
  * @example
  * ```ts

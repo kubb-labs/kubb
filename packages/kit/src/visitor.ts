@@ -6,10 +6,10 @@ import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
+import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
-const OPERATION_FILTER_TYPES: ReadonlySet<string> = new Set(['tag', 'operationId', 'path', 'method', 'contentType', 'extension'])
 const NO_NAMES: ReadonlySet<string> = new Set()
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
@@ -26,6 +26,8 @@ type VisitState = {
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
+  // Each operation after its macros and rules, shared by the schema pruning and the operation visit.
+  resolvedOperations: Map<OperationNode, Resolved<OperationNode> | null | Error>
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
   printers: WeakMap<object, unknown>
@@ -68,8 +70,30 @@ function hasSchemaName(filters: ReadonlyArray<{ type: string }> | undefined): bo
   return filters?.some(({ type }) => type === 'schemaName') ?? false
 }
 
-function keptOperations(ctx: PluginVisitContext, resolver: Resolver): Array<OperationNode> {
-  return ctx.operations.filter((operation) => resolveNode(ctx, resolver, [], operation) !== null)
+function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: OperationNode }): Resolved<OperationNode> | null {
+  const cached = state.resolvedOperations.get(node)
+  if (cached instanceof Error) throw cached
+  if (cached !== undefined) return cached
+  try {
+    const resolved = resolveNode(ctx, state.context.resolver, state.macros, node)
+    state.resolvedOperations.set(node, resolved)
+    return resolved
+  } catch (caughtError) {
+    // Thrown again at this operation's own visit, so the error is reported at its turn.
+    state.resolvedOperations.set(node, toError(caughtError))
+    throw caughtError
+  }
+}
+
+function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode> {
+  return ctx.operations.flatMap((operation) => {
+    try {
+      const resolved = resolveOperation({ ctx, state, node: operation })
+      return resolved ? [resolved.transformedNode] : []
+    } catch {
+      return []
+    }
+  })
 }
 
 // A schemaName exclude also drops the schemas only the excluded schemas reference.
@@ -95,14 +119,15 @@ function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operatio
 }
 
 // Names the walk leaves out: schemas only an excluded schema uses, and schemas an operation-based include does not use.
-function skippedSchemaNames(ctx: PluginVisitContext, resolver: Resolver): ReadonlySet<string> {
+function skippedSchemaNames({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): ReadonlySet<string> {
+  const { resolver } = state.context
   const { include, exclude } = pluginOptions(ctx)
   const byExclude = hasSchemaName(exclude)
-  const byOperation = !hasSchemaName(include) && include?.some(({ type }) => OPERATION_FILTER_TYPES.has(type))
+  const byOperation = !hasSchemaName(include) && include?.some(({ type }) => operationFilterTypes.has(type))
   // Most configs set neither, and then no schema or operation is read here.
   if (!byExclude && !byOperation) return NO_NAMES
 
-  const operations = keptOperations(ctx, resolver)
+  const operations = keptOperations({ ctx, state })
   const skipped = byExclude ? unusedSchemaNames(ctx, resolver, operations) : new Set<string>()
   if (!byOperation) return skipped
   const used = ast.graph.getUsedNames(operations, ctx.schemas)
@@ -241,6 +266,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         skipped: NO_NAMES,
         failed: false,
         operations: [],
+        resolvedOperations: new Map(),
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
       }
@@ -249,7 +275,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!state.templates.Schema.length) return
 
       // Reserve names before generation, with the same macros and filters, so later collisions get suffixes.
-      state.skipped = skippedSchemaNames(ctx, resolver)
+      state.skipped = skippedSchemaNames({ ctx, state })
       for (const node of ctx.schemas) retainSchema(ctx, state, node)
 
       followSchemaNameRules(ctx, state)
@@ -267,8 +293,11 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     },
     async 'kubb:plugin:visit:operation'(node, ctx) {
       const state = getState(ctx)
+      const pruned = state?.resolvedOperations.get(node)
+      // A macro that failed while pruning schemas is reported here, even when no operation template runs.
+      if (pruned instanceof Error) throw pruned
       if (!state || (!state.templates.Operation.length && !state.templates.Operations.length)) return
-      const resolved = resolveNode(ctx, state.context.resolver, state.macros, node)
+      const resolved = resolveOperation({ ctx, state, node })
       if (!resolved) return
 
       state.operations.push(resolved.transformedNode)

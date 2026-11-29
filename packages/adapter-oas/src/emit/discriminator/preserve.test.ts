@@ -50,6 +50,12 @@ describe('findDiscriminators', () => {
     expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog' })).toStrictEqual(['dog', 'hound'])
     expect(findDiscriminators({ mapping, ref: undefined })).toStrictEqual([])
   })
+
+  it('reads a bare schema name in the mapping as a component ref', () => {
+    const mapping = { dog: 'Dog', cat: '#/components/schemas/Cat' }
+
+    expect(findDiscriminators({ mapping, ref: '#/components/schemas/Dog' })).toStrictEqual(['dog'])
+  })
 })
 
 describe('getMappingKeys', () => {
@@ -67,6 +73,15 @@ describe('getMappingKeys', () => {
       'puppy',
       'self',
     ])
+  })
+
+  it('follows bare schema names in the mapping', () => {
+    const { refs } = setup({
+      Dog: { oneOf: [ref('Puppy')], discriminator: { propertyName: 'kind', mapping: { puppy: 'Puppy' } } },
+      Puppy: { type: 'object' },
+    })
+
+    expect(getMappingKeys({ discriminator: { propertyName: 'kind', mapping: { dog: 'Dog' } }, refs })).toStrictEqual(['dog', 'puppy'])
   })
 })
 

@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url'
 import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
-import type { APIDocument } from '@readme/openapi-parser'
 import { upgrade } from '@scalar/openapi-upgrader'
-import { bundle } from 'api-ref-bundler'
-import { isOpenApi32, markLegacyDocument } from '../oas.ts'
+import { bundle, parseRef } from 'api-ref-bundler'
+import { namedEntryKeys } from '../constants.ts'
+import { markLegacyDocument } from '../oas.ts'
 import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
@@ -51,31 +51,19 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
   return node
 }
 
-// Keys that hold user-named entries. An `x-` name here is a real schema, header or parameter, not an extension.
-const namedEntryKeys = new Set([
-  'properties',
-  'patternProperties',
-  'headers',
-  'schemas',
-  'responses',
-  'parameters',
-  'requestBodies',
-  'examples',
-  'links',
-  'callbacks',
-  'securitySchemes',
-  'securityDefinitions',
-  'pathItems',
-  'definitions',
-  '$defs',
-])
-
 /**
  * True when `path` runs through an `x-` vendor extension. Kubb never reads an extension, so a `$ref`
  * Kubb cannot read inside one cannot change the output.
  */
 function isExtensionPath(path: ReadonlyArray<string | number>): boolean {
-  return path.some((token, index) => String(token).startsWith('x-') && !namedEntryKeys.has(String(path[index - 1])))
+  // An entry name in a named map is never a keyword itself, so a property named `dependentSchemas` holds keywords again.
+  let inNamedMap = false
+  for (const token of path) {
+    const key = String(token)
+    if (key.startsWith('x-') && !inNamedMap) return true
+    inNamedMap = !inNamedMap && namedEntryKeys.has(key)
+  }
+  return false
 }
 
 /**
@@ -140,7 +128,7 @@ export async function bundleDocument(
   // `https:/`, so key on the canonical href to fetch each source once and to match the input.
   const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : sourcePath)
   const refused = new Set<string>()
-  // What the harness refused, by the path api-ref-bundler names in its error.
+  // What the harness refused, by the key of the file or URL it refused.
   const harnessRefusals = new Map<string, RefusalDiagnostic>()
   const read = ({ sourcePath, isRef }: { sourcePath: string; isRef: boolean }) => {
     if (!harness) return resolveSource(sourcePath, { remember: !isRef, signal })
@@ -151,17 +139,19 @@ export async function bundleDocument(
       // The input itself is the file the host named, so only what it refers to goes through the rules.
       read: isRef ? (file) => harness.read(file) : undefined,
     }).catch((error: unknown) => {
-      if (isRef && isAccessRefused(error)) harnessRefusals.set(sourcePath, error.diagnostic)
+      if (isRef && isAccessRefused(error)) harnessRefusals.set(toKey(sourcePath), error.diagnostic)
       throw error
     })
   }
-  const refDiagnostic = (message: string): RefusalDiagnostic => {
-    // The longest path first, so a path that starts another one does not take its refusal.
-    const byLength = (a: string, b: string) => b.length - a.length
-    const harnessRefusal = [...harnessRefusals].sort(([a], [b]) => byLength(a, b)).find(([sourcePath]) => message.includes(sourcePath))?.[1]
+  // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
+  const refTarget = ({ value, baseFile }: { value: unknown; baseFile: string }): string | undefined => {
+    const ref = (value as { $ref?: unknown } | undefined)?.$ref
+    return typeof ref === 'string' ? toKey(parseRef(ref, baseFile).filePath) : undefined
+  }
+  const refDiagnostic = ({ message, target }: { message: string; target: string | undefined }): RefusalDiagnostic => {
+    const harnessRefusal = target === undefined ? undefined : harnessRefusals.get(target)
     if (harnessRefusal) return harnessRefusal
-    const refusedPath = [...refused].sort(byLength).find((sourcePath) => message.includes(sourcePath))
-    if (!refusedPath) {
+    if (target === undefined || !refused.has(target)) {
       return {
         code: Diagnostics.code.refNotFound,
         severity: 'error',
@@ -172,7 +162,7 @@ export async function bundleDocument(
     return {
       code: Diagnostics.code.accessRefused,
       severity: 'error',
-      message: `Refused an external \`$ref\` to the local file ${refusedPath}.`,
+      message: `Refused an external \`$ref\` to the local file ${target}.`,
       help: 'This input reads no local file. Inline the schema, or serve the file from a URL.',
     }
   }
@@ -185,10 +175,9 @@ export async function bundleDocument(
     }
     const key = toKey(sourcePath)
     const isRef = key !== toKey(pathOrUrl)
-    // A URL input has no folder of its own, so it reads no local file. api-ref-bundler drops the
-    // rejection's message, so `onError` looks the path up in `refused`.
+    // A URL input has no folder of its own, so it reads no local file.
     if (isRef && !urlRegExp.test(sourcePath) && urlRegExp.test(pathOrUrl)) {
-      refused.add(sourcePath)
+      refused.add(key)
       throw new Error(`Refused ${sourcePath}`)
     }
     return memo(cache, key, () => {
@@ -212,13 +201,13 @@ export async function bundleDocument(
 
   return (await bundle(entry, resolver, {
     hooks: {
-      onError: (message, { path, state }) => {
+      onError: (message, { path, state, value }) => {
         // api-ref-bundler also swallows a canceled request, so stop here instead of reporting it as a missing ref.
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
         const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
         const diagnostic: Diagnostic = {
-          ...refDiagnostic(message),
+          ...refDiagnostic({ message, target: refTarget({ value, baseFile: state.baseFile }) }),
           severity: isExtensionPath(path) ? 'warning' : 'error',
           ...(pointer && { location: { kind: 'schema', pointer } }),
         }
@@ -228,6 +217,14 @@ export async function bundleDocument(
       },
     },
   })) as Document
+}
+
+function readInlineData(data: unknown): Document {
+  if (typeof data !== 'string') return structuredClone(data as Document)
+  return parseYaml(data, {
+    origin: 'the inline `input` string',
+    help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
+  }) as Document
 }
 
 // Inline input has no file of its own, so its relative `$ref`s resolve from a stand-in name in `root`.
@@ -258,13 +255,7 @@ export async function parseFromConfig(
   const raw = await (async (): Promise<Document> => {
     // YAML parsing also handles JSON.
     if (source.type === 'data') {
-      const data =
-        typeof source.data === 'string'
-          ? (parseYaml(source.data, {
-              origin: 'the inline `input` string',
-              help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
-            }) as Document)
-          : structuredClone(source.data as Document)
+      const data = readInlineData(source.data)
       const isObject = Boolean(data) && typeof data === 'object'
       // `bundleDocument` returns the document as is when it has no external ref.
       if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, harness, signal })
@@ -356,33 +347,22 @@ function reportInvalidSpec(message: string): void {
  * ```
  */
 export async function validateDocument(document: Document, { throwOnError = false }: { throwOnError?: boolean } = {}): Promise<void> {
-  // `@readme/openapi-parser` 10 throws on a 3.2 document, so say that the document was not checked instead of failing it.
-  if (isOpenApi32(document)) {
-    const diagnostic: Diagnostic = {
-      code: Diagnostics.code.invalidSpec,
-      severity: 'warning',
-      message: 'The document was not validated: `@readme/openapi-parser` does not support OpenAPI 3.2 yet.',
-      help: 'Set `validate: false` on the adapter to skip this check until the validator supports OpenAPI 3.2.',
-    }
-    if (throwOnError) throw new Diagnostics.Error(diagnostic)
-    Diagnostics.report(diagnostic)
-    return
-  }
-
   // The heaviest dependency in the package, and every config importing `@kubb/adapter-oas` would
   // pay for it even with `validate` off.
-  if (!throwOnError) {
-    const { validateSpec } = await import('./validateSpec.ts')
-    // `validateSpec` dereferences its input in place, so clone to keep the cached document intact.
-    return reportResult(await validateSpec(structuredClone(document)))
-  }
-  const { compileErrors, validate } = await import('@readme/openapi-parser')
-  const result = await validate(structuredClone(document) as APIDocument, { validate: { errors: { colorize: true } } })
-  if (result.valid) return
+  const { validateSpec } = await import('./validateSpec.ts')
+  // `validateSpec` dereferences its input in place, so clone to keep the cached document intact.
+  const result = await validateSpec(structuredClone(document))
+  if (throwOnError) return throwResult(result)
+  reportResult(result)
+}
+
+function throwResult(result: WorkerResult): void {
+  if ('valid' in result && result.valid) return
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
     severity: 'error',
-    message: compileErrors(result),
+    // The code frames number a JSON copy of the spec, not the user's file, but they still show which key fails.
+    message: 'thrown' in result ? result.thrown : result.message,
     help: 'Fix each problem listed in the spec, then validate again.',
   })
 }
@@ -413,9 +393,6 @@ const VALIDATION_WORKER_LIMITS = { maxYoungGenerationSizeMb: 4 }
  * validating in place where worker threads are missing, as in edge runtimes.
  */
 export async function validateDocumentInWorker(document: Document): Promise<void> {
-  // The worker would only throw on a 3.2 document, so report the warning from here.
-  if (isOpenApi32(document)) return validateDocument(document)
-
   let message: WorkerResult
   try {
     const { Worker } = await import('node:worker_threads')

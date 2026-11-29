@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { memo as storeMemo } from '@internals/utils'
+import { isSetupContext, memo as storeMemo } from '@internals/utils'
 import type { UserFileNode } from '@kubb/ast'
 import type { KubbPluginSetupContext, NormalizedPlugin, PluginType, PluginName, PluginVisitContext, ResolvePluginOptions } from './definePlugin.ts'
 import { Diagnostics } from './diagnostics.ts'
@@ -48,10 +48,9 @@ function requireContext(caller: string): KubbContext {
   })
 }
 
-// A setup context is the only one with `setOptions`.
 function requireSetupContext(caller: string): KubbPluginSetupContext {
   const ctx = requireContext(caller)
-  if ('setOptions' in ctx) return ctx
+  if (isSetupContext(ctx)) return ctx
 
   throw new Diagnostics.Error({
     code: Diagnostics.code.noContext,

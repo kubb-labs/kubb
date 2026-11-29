@@ -25,6 +25,30 @@ export const DEFAULT_PARSER_OPTIONS = {
 export const SCHEMA_REF_PREFIX = '#/components/schemas/' as const
 
 /**
+ * Keys whose value maps names the user chose to entries: `properties`-like schema maps, schema definitions,
+ * and the OpenAPI component and path-level maps. An entry name here is never a keyword, so `x-rate-limit`
+ * under `headers` is a real header, not a vendor extension, and a property named `default` holds a schema.
+ */
+export const namedEntryKeys: ReadonlySet<string> = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+  'schemas',
+  'headers',
+  'responses',
+  'parameters',
+  'requestBodies',
+  'examples',
+  'links',
+  'callbacks',
+  'securitySchemes',
+  'securityDefinitions',
+  'pathItems',
+])
+
+/**
  * HTTP methods that count as operations on an OpenAPI path item. Other keys
  * (`parameters`, `summary`, `$ref`, vendor extensions) are skipped when iterating operations.
  * `query` is the OpenAPI 3.2 field for the HTTP QUERY method (RFC 10008).

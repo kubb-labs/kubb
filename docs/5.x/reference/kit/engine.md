@@ -111,6 +111,7 @@ for await (const { success, files, kubb } of Kubb.generate(configs)) {
 | `driver`      | driver handle       | Deprecated. The plugin driver, already disposed: only `plugins` and `config` keep their values. |
 | `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin. |
 | `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.             |
+| `sources`     | `Array<string>`     | The files and URLs the adapter read for the spec. `undefined` when the adapter does not track them or nothing was parsed. |
 
 A problem diagnostic has a `code`, a `severity` (`error`, `warning`, or `info`), a `message`, and the `plugin` that produced it. It can add a `location`, `help`, and an `issues` URL. A failed plugin keeps its original error on `cause`.
 

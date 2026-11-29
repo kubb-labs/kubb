@@ -105,6 +105,50 @@ describe('getSchemas', () => {
     expect(renames.get('#/components/requestBodies/Pet')).toBe('PetRequest')
   })
 
+  it('skips a semantic suffix that another component already uses', () => {
+    const document: Document = {
+      ...base,
+      components: {
+        schemas: {
+          Pet: { type: 'object', properties: { name: { type: 'string' } } },
+          PetSchema: { type: 'object', properties: { id: { type: 'integer' } } },
+        },
+        responses: {
+          Pet: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } },
+        },
+      },
+    }
+
+    const { schemas, renames, pointers } = getSchemas(document, {}, createRefs(document))
+
+    expect(Object.keys(schemas).sort()).toStrictEqual(['PetResponse', 'PetSchema', 'PetSchema2'])
+    expect(schemas.PetSchema).toStrictEqual({ type: 'object', properties: { id: { type: 'integer' } } })
+    expect(schemas.PetSchema2).toStrictEqual({ type: 'object', properties: { name: { type: 'string' } } })
+    expect(renames.get('#/components/schemas/Pet')).toBe('PetSchema2')
+    expect(renames.has('#/components/schemas/PetSchema')).toBe(false)
+    expect(pointers.get('PetSchema')).toBe('#/components/schemas/PetSchema')
+    expect(pointers.get('PetSchema2')).toBe('#/components/schemas/Pet')
+  })
+
+  it('skips a numeric suffix that another component already uses', () => {
+    const document: Document = {
+      ...base,
+      components: {
+        schemas: {
+          Pet: { type: 'object', properties: { a: { type: 'string' } } },
+          pet: { type: 'object', properties: { b: { type: 'string' } } },
+          Pet2: { type: 'object', properties: { c: { type: 'string' } } },
+        },
+      },
+    }
+
+    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+
+    expect(Object.keys(schemas).sort()).toStrictEqual(['Pet', 'Pet2', 'pet3'])
+    expect(schemas.Pet2).toStrictEqual({ type: 'object', properties: { c: { type: 'string' } } })
+    expect(renames.get('#/components/schemas/pet')).toBe('pet3')
+  })
+
   it('detects collisions from different casing that normalizes to the same PascalCase', () => {
     const document: Document = {
       ...base,
@@ -166,6 +210,23 @@ describe('getSchemas', () => {
     }
 
     expect(Object.keys(getSchemas(document, {}, createRefs(document)).schemas).sort()).toStrictEqual(['A', 'B'])
+  })
+
+  it('does not collect $defs under dependentSchemas as components', () => {
+    const document: Document = {
+      ...base,
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Pet: { type: 'object', dependentSchemas: { name: { $defs: { Tag: { type: 'string' } } } } },
+        },
+      },
+    } as unknown as Document
+
+    const { schemas, renames } = getSchemas(document, {}, createRefs(document))
+
+    expect(Object.keys(schemas)).toStrictEqual(['Pet'])
+    expect(renames.size).toBe(0)
   })
 
   it('collects nested $defs and maps their references to unique emitted schema names', () => {

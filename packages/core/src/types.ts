@@ -784,6 +784,11 @@ export type BuildOutput = {
    */
   input: InputNode | null
   /**
+   * The files and URLs the adapter read for this build's spec, such as the ones external `$ref`s point at.
+   * `undefined` when the adapter does not track them or nothing was parsed.
+   */
+  sources?: Array<string>
+  /**
    * The configured `Storage` backend, for reading back a generated file's final content.
    * Use `files` to list what this build produced.
    *

@@ -91,6 +91,23 @@ describe('FileManager', () => {
       expect(paths[0]).toBe('/src/types.ts')
       expect(paths[1]).toBe('/src/index.ts')
     })
+
+    it.each([
+      ['/src/index.py', '/src/types.py'],
+      ['C:\\src\\index.ts', 'C:\\src\\types.ts'],
+    ])('places a %s barrel last within the same length bucket', (barrel, other) => {
+      const manager = new FileManager()
+      manager.add(makeFile(barrel), makeFile(other))
+
+      expect(manager.files.map((f) => f.path)).toStrictEqual([other, barrel])
+    })
+
+    it('does not treat a file that only starts with index as a barrel', () => {
+      const manager = new FileManager()
+      manager.add(makeFile('/src/indexes.ts'), makeFile('/src/zzzzzzz.ts'))
+
+      expect(manager.files.map((f) => f.path)).toStrictEqual(['/src/indexes.ts', '/src/zzzzzzz.ts'])
+    })
   })
 
   describe('parse', () => {

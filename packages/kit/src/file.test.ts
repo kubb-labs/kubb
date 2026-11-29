@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { file, type FileContext, resolveFile } from './file.ts'
+import { file, type FileContext, resolveFile, resolveLocation } from './file.ts'
 import { slot } from './composables.ts'
 import { Resolver } from './resolver/resolver.ts'
 
@@ -121,6 +121,24 @@ describe('file', () => {
     resolveFile(inGroup('a'), pointOperation)
 
     expect(resolveFile(inGroup('b'), pointOperation).baseName).toBe('pointOperation.ts')
+  })
+
+  it('compares operation files with the schema file names a resolver with file.name writes', () => {
+    const resolver = new Resolver({ pluginName: 'plugin-zod', file: { name: (node) => (node.kind === 'Schema' ? `${node.name}Schema` : undefined) } })
+    const pointSchemaOperation = ast.factory.createOperation({ operationId: 'pointSchema', method: 'GET', path: '/point-schema', tags: ['geo'] })
+
+    expect(resolveFile(createContext({ resolver }), point).baseName).toBe('pointSchema.ts')
+    expect(resolveFile(createContext({ resolver }), pointOperation).baseName).toBe('point.ts')
+    expect(resolveFile(createContext({ resolver }), pointSchemaOperation).baseName).toBe('pointSchemaOperation.ts')
+  })
+
+  it('checks schema files per resolver, so a provided resolver does not reuse another one', () => {
+    const ctx = createContext()
+    const provided = new Resolver({ pluginName: 'plugin-ts', file: { name: (node) => (node.kind === 'Schema' ? `${node.name}Schema` : undefined) } })
+    const node = ast.factory.createOperation({ operationId: 'pointSchema', method: 'GET', path: '/point-schema', tags: ['geo'] })
+
+    expect(resolveLocation({ ctx, node, options: { plugin: 'plugin-ts' } }).file.baseName).toBe('pointSchema.ts')
+    expect(resolveLocation({ ctx, node, options: { plugin: 'plugin-ts' }, resolver: provided }).file.baseName).toBe('pointSchemaOperation.ts')
   })
 
   it('uses the plugin output banner and footer', () => {

@@ -246,7 +246,7 @@ describe('createKubb', () => {
     expect([...driver.plugins.keys()]).toStrictEqual(['plugin'])
     expect(driver.config).toBe(kubb.config)
     expect(driver.fileManager.files).toStrictEqual([])
-    expect(driver.inputNode).toBeNull()
+    expect(driver.input).toBeNull()
     expect(() => kubb.driver).toThrow()
   })
 
@@ -498,6 +498,17 @@ type ProjectBuild = {
 }
 
 describe('Kubb#generate', () => {
+  it('returns the sources of its own parse, not the last parse of a shared adapter', async () => {
+    const adapter = {
+      ...createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document: null, sources: ['/petStore.yaml'] }) }),
+      sources: ['/other.yaml'],
+    } as Adapter
+
+    const { sources } = await createKubb(makeConfig({ adapter }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(sources).toStrictEqual(['/petStore.yaml'])
+  })
+
   const roots: Array<string> = []
 
   afterEach(() => {

@@ -58,11 +58,12 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
 // `undefined` when the spec does not parse: the build parses it again and reports why it failed.
 async function parseSpec({ config, root, harness }: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<InputNode | undefined> {
   try {
-    return await parseAdapterSource({
+    const parsed = await parseAdapterSource({
       adapter: config.adapter!,
       source: inputToAdapterSource({ input: config.input, root }),
       harness: resolveHarness({ config: { ...config, root }, harness }),
     })
+    return parsed.node
   } catch {
     return undefined
   }

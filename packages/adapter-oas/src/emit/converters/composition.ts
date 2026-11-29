@@ -20,12 +20,13 @@ import { convertAnnotatedEnum } from './annotatedEnum.ts'
  * Collects property schemas from all `allOf` members and outer schema properties,
  * recursively resolving `$ref` pointers.
  */
-function collectSiblingProperties(
+export function collectSiblingProperties(
   allOfMembers: Array<SchemaObject | ReferenceObject>,
   refs: Refs,
   outerProperties?: Record<string, unknown>,
 ): Record<string, unknown> {
-  const properties: Record<string, unknown> = { ...outerProperties }
+  // No prototype, so an own `__proto__` property is copied as a key, not as the prototype.
+  const properties: Record<string, unknown> = Object.assign(Object.create(null), outerProperties)
   const visited = new Set<string>()
 
   /** Adds the properties of one member, following its `$ref` and its own `allOf`. */
@@ -33,11 +34,14 @@ function collectSiblingProperties(
     if (!item) return
 
     if (isReference(item)) {
-      if (visited.has(item.$ref)) return
-      visited.add(item.$ref)
-      const resolved = refs.resolve<SchemaObject>(item.$ref, { report: false })
+      const { $ref, ...siblings } = item
       // The target can be another `$ref`, an alias, which `visited` keeps from looping.
-      collectFrom(resolved ?? undefined)
+      if (!visited.has($ref)) {
+        visited.add($ref)
+        collectFrom(refs.resolve<SchemaObject>($ref, { report: false }) ?? undefined)
+      }
+      // Keywords next to a `$ref` apply too, and win over the target's.
+      collectFrom(siblings as SchemaObject)
       return
     }
 
@@ -131,7 +135,7 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
   // component registry — a registry-less fragment (e.g. a minimal `parse` call) parses refs
   // leniently, since the target is expected to live outside the fragment.
   // A circular ref still resolves, so only a `$ref` to a component the spec never declares is missing.
-  if (refPath && document.components && !refs.resolve(refPath, { report: false })) {
+  if (refPath && document.components && refs.resolve(refPath, { report: false }) === null) {
     return createNode(ctx, { type: ast.schema.types.unknown })
   }
 

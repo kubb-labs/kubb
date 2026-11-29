@@ -3,6 +3,7 @@ import { describe, expect, it, test } from 'vitest'
 import { adapterOas } from '../../adapter.ts'
 import { createSchemaParser, type SchemaParserOptions } from '../../schemaParser.ts'
 import { createRefs } from '../../refs.ts'
+import { collectSiblingProperties } from './composition.ts'
 import type { Document, SchemaObject } from '../../types.ts'
 
 const emptyDocument = { openapi: '3.0.0', info: { title: '', version: '' }, paths: {} } as Document
@@ -13,7 +14,7 @@ function parseSchema(ctx: SchemaParserOptions, { schema, name }: { schema: Schem
 }
 
 async function parseOas(data: unknown): Promise<ast.InputNode> {
-  return adapterOas({ validate: false }).parse({ type: 'data', data })
+  return (await adapterOas({ validate: false }).parse({ type: 'data', data })).node
 }
 
 function findSchema(root: ast.InputNode, name: string): ast.SchemaNode | undefined {
@@ -22,7 +23,7 @@ function findSchema(root: ast.InputNode, name: string): ast.SchemaNode | undefin
 
 describe.each(['oneOf', 'anyOf'] as const)('%s parent required properties', (keyword) => {
   test.each(['any'] as const)('keeps undeclared required keys unconstrained with emptySchemaType=%s', async (emptySchemaType) => {
-    const root = await adapterOas({ validate: false, emptySchemaType }).parse({
+    const { node: root } = await adapterOas({ validate: false, emptySchemaType }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -56,7 +57,7 @@ describe.each(['oneOf', 'anyOf'] as const)('%s parent required properties', (key
   ])('preserves required member keys in $openapi with references=$references and siblings=$siblings', async ({ openapi, references, siblings }) => {
     const a = { type: 'object', properties: { a: { type: 'string', nullable: true } } }
     const b = { type: 'object', properties: { b: { type: 'string' } } }
-    const root = await adapterOas({ validate: false }).parse({
+    const { node: root } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi,
@@ -99,7 +100,7 @@ describe.each(['oneOf', 'anyOf'] as const)('%s parent required properties', (key
   })
 
   test('keeps declared property types inside their own variants', async () => {
-    const root = await adapterOas({ validate: false }).parse({
+    const { node: root } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
         openapi: '3.1.0',
@@ -233,5 +234,19 @@ describe('parseSchema enum next to a nullable type or a union', () => {
 
     expect(node).toMatchObject({ type: 'union', nullable: undefined })
     expect(ast.schema.narrow(node, ast.schema.types.union)!.members).not.toContainEqual(expect.objectContaining({ type: 'null' }))
+  })
+})
+
+describe('collectSiblingProperties', () => {
+  it('keeps an own `__proto__` property from an allOf member and from the outer properties', () => {
+    const member = JSON.parse('{ "properties": { "__proto__": { "type": "string" }, "name": { "type": "string" } } }') as SchemaObject
+    const outer = JSON.parse('{ "__proto__": { "type": "integer" } }') as Record<string, unknown>
+
+    const fromMember = collectSiblingProperties([member], emptyCtx.refs)
+    const fromOuter = collectSiblingProperties([], emptyCtx.refs, outer)
+
+    expect(Object.keys(fromMember)).toStrictEqual(['__proto__', 'name'])
+    expect(Object.getOwnPropertyDescriptor(fromMember, '__proto__')?.value).toStrictEqual({ type: 'string' })
+    expect(Object.getOwnPropertyDescriptor(fromOuter, '__proto__')?.value).toStrictEqual({ type: 'integer' })
   })
 })

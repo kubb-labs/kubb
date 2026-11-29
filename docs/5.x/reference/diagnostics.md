@@ -222,9 +222,9 @@ A plugin threw, or reported an error through `ctx.error`.
 
 ### KUBB_PLUGIN_NOT_FOUND {#kubb-plugin-not-found}
 
-A plugin requires another that is not in the config.
+A plugin requires another that is not in the config. [`getResolver`](/docs/5.x/reference/kit/resolvers) also throws it for a name that is neither a plugin in the config nor provided.
 
-**Fix:** Add it to `plugins` in any order, or remove the plugin that needs it. Do not add `@kubb/plugin-oas`: in v5 the adapter reads OpenAPI.
+**Fix:** Add it to `plugins` in any order, or remove the plugin that needs it. For `getResolver`, fix the name. Do not add `@kubb/plugin-oas`: in v5 the adapter reads OpenAPI.
 
 ### KUBB_POST_GENERATE_FAILED {#kubb-post-generate-failed}
 

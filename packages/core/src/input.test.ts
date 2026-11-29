@@ -1,6 +1,8 @@
+import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import { getInputKind, inputToAdapterSource } from './input.ts'
+import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
+import { createMockedAdapter } from './mocks.ts'
 import type { Config } from './types.ts'
 
 function createConfig(input: Config['input'], root = '/project'): Config {
@@ -55,5 +57,31 @@ describe('inputToAdapterSource', () => {
     ['a v4 array of path wrappers', [{ path: './petStore.yaml' }]],
   ])('throws a legacy diagnostic for %s', (_name, input) => {
     expect(diagnosticCode(() => inputToAdapterSource(createConfig(input as Config['input'])))).toBe(Diagnostics.code.legacyInput)
+  })
+})
+
+describe('parseAdapterSource', () => {
+  const source = { type: 'data', data: '' } as const
+
+  it('reads the document and sources from the parse result, not from the last-parse getters', async () => {
+    const input = ast.factory.createInput()
+    const adapter = {
+      ...createMockedAdapter({ parse: async () => ({ node: input, document: 'own', sources: ['/own.yaml'] }) }),
+      sources: ['/stale.yaml'],
+    }
+
+    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: 'own', sources: ['/own.yaml'] })
+  })
+
+  it('falls back to the getters right after parse for an adapter that returns a bare node', async () => {
+    const input = ast.factory.createInput()
+    const sources: Array<string> = []
+    const parse = async () => {
+      sources.push('/spec.yaml')
+      return input
+    }
+    const adapter = { ...createMockedAdapter({ parse }), sources }
+
+    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: null, sources: ['/spec.yaml'] })
   })
 })

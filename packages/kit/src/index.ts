@@ -76,6 +76,7 @@ export type {
   AdapterDefinition,
   AdapterFactory,
   AdapterFactoryOptions,
+  AdapterParseResult,
   AdapterSource,
   BannerMeta,
   Config,

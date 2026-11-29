@@ -4,7 +4,7 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it, vi } from 'vitest'
 import { Code, File } from '@kubb/renderer-jsx'
 import { jsx } from '@kubb/renderer-jsx/jsx-runtime'
-import { addGenerator, addMacro, addTemplate, getResolver, setPrinter, setResolver, slot } from './composables.ts'
+import { addGenerator, addMacro, addTemplate, getResolver, provide, setPrinter, setResolver, slot } from './composables.ts'
 import { defineTemplate } from './defineTemplate.ts'
 import { defineExtension, definePlugin, type KitSetupContext } from './defineExtension.ts'
 import { file } from './file.ts'
@@ -171,6 +171,60 @@ describe('generatorVisitor', () => {
     expect(files).toStrictEqual(['gen/ApiPet.ts', 'gen/ApiStore.ts'])
   })
 
+  it('keeps the schemas of an operation a macro moves into an operation include', async () => {
+    const log: Array<string> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-retag' },
+      setup(options) {
+        addMacro({
+          name: 'retag',
+          operation: (node: OperationNode) => {
+            log.push(`macro:${node.operationId}`)
+            return node.operationId === 'getPet' ? { ...node, tags: ['moved'] } : node
+          },
+        })
+        addGenerator({
+          name: 'retag',
+          schema: (node: SchemaNode) => [ast.factory.createFile({ path: `gen/${node.name}.ts`, baseName: 'x.ts', sources: [] })],
+          operation(node: OperationNode) {
+            log.push(`operation:${node.operationId}:${node.tags.join(',')}`)
+            return []
+          },
+        })
+        return { ...options, include: [{ type: 'tag', pattern: '^moved$' }] }
+      },
+    })()
+
+    const { files } = await build([plugin])
+
+    expect(files).toStrictEqual(['gen/Pet.ts', 'gen/Store.ts'])
+    // The macro runs once per operation, and the operation visit reuses that result.
+    expect(log).toStrictEqual(['macro:getPet', 'macro:getStore', 'operation:getPet:moved'])
+  })
+
+  it('reports a macro failure from operation pruning in a plugin with only a schema template', async () => {
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-macro-fails' },
+      setup(options) {
+        addMacro({
+          name: 'fails',
+          operation: (node: OperationNode) => {
+            if (node.operationId === 'getPet') throw new Error('retag failed')
+            return node
+          },
+        })
+        addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
+        return { ...options, include: [{ type: 'tag', pattern: '^pet$' }] }
+      },
+    })()
+
+    const { diagnostics } = await build([plugin])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ severity: 'error', message: expect.stringContaining('retag failed') }))
+  })
+
   it('keeps the schemas a schemaName include references', async () => {
     const log: Array<string> = []
 
@@ -277,6 +331,95 @@ describe('generatorVisitor', () => {
     await build([examplePlugin([]), reader])
 
     expect(seen).toStrictEqual(['schema:ApiPet', 'end:ApiPet'])
+  })
+
+  it('throws KUBB_PLUGIN_NOT_FOUND from getResolver(name) for a plugin the config does not have', async () => {
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-typo' },
+      setup(options) {
+        addTemplate(
+          defineTemplate({
+            kind: 'Schema',
+            render() {
+              getResolver('plugin-exampel')
+              return null
+            },
+          }),
+        )
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([examplePlugin([]), reader])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-exampel') }))
+  })
+
+  it('gives a setup that reads a provided name before its provider the default resolver, without failing', async () => {
+    const seen: Array<string> = []
+    const early = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-early-reader' },
+      setup(options) {
+        seen.push((getResolver('shared-types' as never) as Resolver).pluginName)
+        return options
+      },
+    })()
+    const provider = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-provider' },
+      setup(options) {
+        provide('shared-types' as never, (() => new Resolver({ pluginName: 'plugin-provider' })) as never)
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([early, provider])
+
+    expect(seen).toStrictEqual(['shared-types'])
+    expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toStrictEqual([])
+  })
+
+  it('throws KUBB_PLUGIN_NOT_FOUND after setup for a name that setup already cached a default resolver for', async () => {
+    const reader = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-ghost-reader' },
+      setup(options) {
+        getResolver('plugin-ghost')
+        addTemplate(
+          defineTemplate({
+            kind: 'Schema',
+            render() {
+              getResolver('plugin-ghost')
+              return null
+            },
+          }),
+        )
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([examplePlugin([]), reader])
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'KUBB_PLUGIN_NOT_FOUND', message: expect.stringContaining('plugin-ghost') }))
+  })
+
+  it('warns when setResolver replaces a default resolver another plugin already read', async () => {
+    const early = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-early' },
+      setup(options) {
+        getResolver('plugin-example')
+        return options
+      },
+    })()
+
+    const { diagnostics } = await build([early, examplePlugin([])])
+
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ severity: 'warning', message: expect.stringContaining('The resolver of "plugin-example" was read with `getResolver`') }),
+    )
   })
 
   it("runs templates of a plugin defined with kit's definePlugin", async () => {

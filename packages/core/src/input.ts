@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
-import { Diagnostics } from './diagnostics.ts'
 import type { InputNode } from '@kubb/ast'
+import { Diagnostics } from './diagnostics.ts'
 import type { Config, Input } from './types.ts'
-import type { Adapter, AdapterSource } from './createAdapter.ts'
+import type { Adapter, AdapterParseResult, AdapterSource } from './createAdapter.ts'
 import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
 import type { Harness } from './harness/Harness.ts'
 
@@ -106,7 +106,8 @@ export function inputToAdapterSource(config: Pick<Config, 'input' | 'root'>): Ad
 
 /**
  * Parses `source` with `adapter`. A git input is checked out first and deleted afterwards, and a parse failure throws
- * as a diagnostic that names the adapter.
+ * as a diagnostic that names the adapter. Returns the document and sources of this call: from the result when
+ * `parse` returns them, otherwise from the deprecated `document` and `sources` right after `parse`.
  */
 export async function parseAdapterSource({
   adapter,
@@ -118,13 +119,14 @@ export async function parseAdapterSource({
   source: AdapterSource
   signal?: AbortSignal
   harness?: Harness
-}): Promise<InputNode> {
+}): Promise<AdapterParseResult> {
   const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal, { harness }) : undefined
   try {
-    return await adapter.parse(checkout ? { type: 'path', path: checkout.path } : source, {
-      signal,
-      harness: checkout ? harness?.withFolder(checkout.dir) : harness,
-    })
+    const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
+    const options = { signal, harness: checkout ? harness?.withFolder(checkout.dir) : harness }
+    const result: AdapterParseResult | InputNode = await adapter.parse(target, options)
+    if ('node' in result) return result
+    return { node: result, document: adapter.document, sources: adapter.sources }
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))
   } finally {

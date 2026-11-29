@@ -100,7 +100,13 @@ function operationFile(
   if (!suffix) return first
 
   const { output, group } = location
-  const byOutput = ctx.memo(`${resolver.pluginName}:file:schemaPaths:${extname}`, () => new WeakMap<Output, Map<Group | undefined, Set<string>>>())
+  // Keyed by the resolver itself: a provided resolver shares its plugin name with the plugin's own, but can name files differently.
+  const byResolver = ctx.memo(`file:schemaPaths:${extname}`, () => new WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>())
+  let byOutput = byResolver.get(resolver)
+  if (!byOutput) {
+    byOutput = new WeakMap()
+    byResolver.set(resolver, byOutput)
+  }
   let byGroup = byOutput.get(output)
   if (!byGroup) {
     byGroup = new Map()
@@ -108,7 +114,13 @@ function operationFile(
   }
   let schemaPaths = byGroup.get(group)
   if (!schemaPaths) {
-    schemaPaths = new Set(ctx.schemas.flatMap((schema) => (schema.name ? [resolver.file({ name: schema.name, extname, ...location }).path.toLowerCase()] : [])))
+    // Named the way `resolveLocation` names a schema file.
+    schemaPaths = new Set(
+      ctx.schemas.flatMap((schema) => {
+        const schemaName = resolver.fileName(schema) ?? schema.name
+        return schemaName ? [resolver.file({ name: schemaName, extname, ...location }).path.toLowerCase()] : []
+      }),
+    )
     byGroup.set(group, schemaPaths)
   }
   const withSuffix = (file: FileNode, nextName: string): FileNode => {

@@ -4,6 +4,7 @@ import { pascalCase } from '@kubb/core'
 import { ast, Diagnostics, macroEnumName, Url } from '@kubb/kit'
 import { SUPPORTED_METHODS } from './constants.ts'
 import type { ParseFn } from './emit/parseSchema.ts'
+import { collectSiblingProperties } from './emit/converters/composition.ts'
 import { getItemSchema, getItemShape, isEventStream, isStream } from './model/mediaType.ts'
 import { toAuthRequirements } from './model/security.ts'
 import { toInputServers } from './model/server.ts'
@@ -207,30 +208,29 @@ function getMediaType({ content, contentType, refs }: { content: ContentMap; con
   return contentType ? refs.deref<MediaTypeObject>(content?.[contentType]) : null
 }
 
-/**
- * Returns the schema for one media type of a `content` map, with the binary fallback for an emptied non-JSON
- * entry. For a stream this is the item schema, so `schema: string` next to `itemSchema` types one item.
- */
-function getBodySchema({
-  content,
-  contentType,
-  refs,
-  document,
-}: {
+type BodySchemaContext = {
   content: ContentMap
   contentType: string | undefined
   refs: Refs
   document: Document
-}): SchemaObject | null {
+}
+
+/**
+ * Returns the schema for one media type of a `content` map, before its `$ref` is resolved, with the binary fallback
+ * for an emptied non-JSON entry. For a stream this is the item schema, so `schema: string` next to `itemSchema` types one item.
+ */
+function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | null {
   const entry = getMediaType({ content, contentType, refs })
   if (!contentType || !entry) return null
 
   const schema = getItemSchema({ contentType, mediaType: entry, refs, document }) ?? entry.schema
   // A declared `itemSchema`, even an empty one, is a schema of its own and not an emptied binary entry.
   const binary = entry.itemSchema ? undefined : getBinaryFallbackSchema(contentType, schema)
-  if (binary) return binary
+  return binary ?? (schema as SchemaObject | undefined) ?? null
+}
 
-  return schema ? refs.derefKeepingRef(schema as SchemaObject) : null
+function getBodySchema({ declared, refs }: { declared: SchemaObject | null; refs: Refs }): SchemaObject | null {
+  return declared ? refs.derefKeepingRef(declared) : null
 }
 
 function getLinks(links: unknown, refs: Refs): Record<string, ast.ResponseLink> | undefined {
@@ -369,18 +369,22 @@ function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> 
   })
 }
 
-/** Property names whose schema has a truthy `readOnly` or `writeOnly` flag; `$ref` entries are skipped. */
-function collectPropertyKeysByFlag(schema: SchemaObject | null, flag: 'readOnly' | 'writeOnly'): Array<string> | null {
-  if (!schema?.properties) return null
+type ReadWriteFlag = 'readOnly' | 'writeOnly'
 
-  const keys: Array<string> = []
-  for (const key in schema.properties) {
-    const prop = schema.properties[key]
-    if (prop && !isReference(prop) && (prop as Record<string, unknown>)[flag]) {
-      keys.push(key)
-    }
-  }
+// Reads the properties of the schema, its `$ref` target and its `allOf` members.
+function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
+  if (!schema) return null
+
+  const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
   return keys.length ? keys : null
+}
+
+// The flag counts next to a property `$ref` and on its target.
+function hasFlag({ prop, flag, refs }: { prop: unknown; flag: ReadWriteFlag; refs: Refs }): boolean {
+  if (!prop || typeof prop !== 'object') return false
+  if ((prop as Record<string, unknown>)[flag]) return true
+  const target = isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : null
+  return !!target?.[flag]
 }
 
 /** Converts one parameter into a `ParameterNode`, naming an inline schema after the operation and the parameter. */
@@ -466,7 +470,8 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
   const requestContentTypes = contentType ? [contentType] : Object.keys(body?.content ?? {})
 
   const content = requestContentTypes.flatMap((ct) => {
-    const schema = getBodySchema({ content: body?.content, contentType: ct, refs, document })
+    const declared = getDeclaredBodySchema({ content: body?.content, contentType: ct, refs, document })
+    const schema = getBodySchema({ declared, refs })
     if (!schema) return []
     const mediaType = getMediaType({ content: body?.content, contentType: ct, refs })
     const node = ast.schema.applyOptionality(parseSchema({ schema, name: requestBodyName }), bodyRequired)
@@ -475,7 +480,7 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
       ast.factory.createContent({
         contentType: ct,
         schema: node,
-        keysToOmit: collectPropertyKeysByFlag(schema, 'readOnly'),
+        keysToOmit: collectPropertyKeysByFlag({ schema: declared, flag: 'readOnly', refs }),
         ...(mediaType && getEncodingFields(mediaType)),
         ...(mediaType && getExamples(mediaType, refs)),
         ...getStreamField({ contentType: ct, mediaType, refs, document, node }),
@@ -503,7 +508,8 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
     const responseName = operationName ? `${operationName}Status${statusCode}` : undefined
 
     const parseEntrySchema = (ct?: string) => {
-      const raw = getBodySchema({ content: response?.content, contentType: ct, refs, document })
+      const declared = getDeclaredBodySchema({ content: response?.content, contentType: ct, refs, document })
+      const raw = getBodySchema({ declared, refs })
       const mediaType = getMediaType({ content: response?.content, contentType: ct, refs })
       const node =
         raw && Object.keys(raw).length > 0 ? parseSchema({ schema: raw, name: responseName }) : ast.factory.createSchema({ type: options.emptySchemaType })
@@ -513,7 +519,7 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
       }
       return {
         schema: node,
-        keysToOmit: collectPropertyKeysByFlag(raw, 'writeOnly'),
+        keysToOmit: collectPropertyKeysByFlag({ schema: declared, flag: 'writeOnly', refs }),
         ...(mediaType && getEncodingFields(mediaType)),
         ...(mediaType && getExamples(mediaType, refs)),
         ...(ct ? getStreamField({ contentType: ct, mediaType, refs, document, node }) : {}),

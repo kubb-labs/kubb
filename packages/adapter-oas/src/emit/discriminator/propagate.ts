@@ -5,8 +5,38 @@ export type DiscriminatorTarget = {
   enumValues: Array<string | number | boolean>
 }
 
+type ChildDiscriminant = { name: string; enumValues: DiscriminatorTarget['enumValues'] }
+
+// A union, or an intersection that wraps one, as for a union with shared properties.
+function findUnion(schema: ast.SchemaNode): ast.SchemaNodeByType['union'] | null | undefined {
+  return (
+    ast.schema.narrow(schema, 'union') ??
+    ast.schema
+      .narrow(schema, 'intersection')
+      ?.members?.map((member) => ast.schema.narrow(member, 'union'))
+      .find((union) => union)
+  )
+}
+
+function pinnedValues({ objNode, propertyName }: { objNode: ast.SchemaNodeByType['object']; propertyName: string }): DiscriminatorTarget['enumValues'] {
+  const prop = objNode.properties.find((p) => p.name === propertyName)
+  const enumNode = prop ? ast.schema.narrow(prop.schema, 'enum') : null
+  return enumNode?.enumValues?.filter((v): v is string | number | boolean => v !== null) ?? []
+}
+
+function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; propertyName: string }): ChildDiscriminant | null {
+  const members = ast.schema.narrow(member, 'intersection')?.members ?? []
+  const refNode = members.map((m) => ast.schema.narrow(m, 'ref')).find(Boolean)
+  const objNode = members.map((m) => ast.schema.narrow(m, 'object')).find(Boolean)
+  if (!refNode?.name || !objNode) return null
+
+  const enumValues = pinnedValues({ objNode, propertyName })
+  // A child renamed by a name collision is emitted, and looked up, under its unique name.
+  return enumValues.length ? { name: refNode.targetName ?? refNode.name, enumValues } : null
+}
+
 /**
- * Maps each child schema name to its discriminator patch data by scanning the given
+ * Maps each child schema's emitted name to its discriminator patch data by scanning the given
  * top-level AST schema nodes for union schemas that carry a `discriminatorPropertyName`.
  *
  * Called on a small pre-parsed subset of schemas (only the discriminator parents)
@@ -16,47 +46,16 @@ export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<
   const childMap = new Map<string, DiscriminatorTarget>()
 
   for (const schema of schemas) {
-    // Case 1: top-level schema is a union (oneOf/anyOf with discriminator)
-    // Case 2: top-level schema is an intersection wrapping a union (oneOf/anyOf + shared properties)
-    const unionNode =
-      ast.schema.narrow(schema, 'union') ??
-      ast.schema
-        .narrow(schema, 'intersection')
-        ?.members?.map((member) => ast.schema.narrow(member, 'union'))
-        .find((union) => union)
-
+    const unionNode = findUnion(schema)
     if (!unionNode?.discriminatorPropertyName || !unionNode.members) continue
+    const propertyName = unionNode.discriminatorPropertyName
 
-    const { discriminatorPropertyName, members } = unionNode
-
-    for (const member of members) {
-      // Members with a discriminant value are intersections: [RefSchemaNode, ObjectSchemaNode]
-      const intersectionNode = ast.schema.narrow(member, 'intersection')
-      if (!intersectionNode?.members) continue
-
-      let refNode: ast.SchemaNodeByType['ref'] | null = null
-      let objNode: ast.SchemaNodeByType['object'] | null = null
-
-      for (const m of intersectionNode.members) {
-        refNode ??= ast.schema.narrow(m, 'ref')
-        objNode ??= ast.schema.narrow(m, 'object')
-      }
-
-      if (!refNode?.name || !objNode) continue
-
-      const prop = objNode.properties.find((p) => p.name === discriminatorPropertyName)
-      const enumNode = prop ? ast.schema.narrow(prop.schema, 'enum') : null
-      if (!enumNode?.enumValues?.length) continue
-
-      const enumValues = enumNode.enumValues.filter((v): v is string | number | boolean => v !== null)
-      if (!enumValues.length) continue
-
-      const existing = childMap.get(refNode.name)
-      if (!existing) {
-        childMap.set(refNode.name, { propertyName: discriminatorPropertyName, enumValues: [...new Set(enumValues)] })
-        continue
-      }
-      existing.enumValues = [...new Set([...existing.enumValues, ...enumValues])]
+    for (const member of unionNode.members) {
+      const child = memberDiscriminant({ member, propertyName })
+      if (!child) continue
+      const existing = childMap.get(child.name)
+      const enumValues = [...new Set([...(existing?.enumValues ?? []), ...child.enumValues])]
+      childMap.set(child.name, { propertyName: existing?.propertyName ?? propertyName, enumValues })
     }
   }
 
