@@ -1,6 +1,6 @@
 import { readdir, rename } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { listFiles, readIfExists, rm, write, writeAtomic } from '@internals/utils'
+import { listFiles, readIfExists, rm, write } from '@internals/utils'
 import { host } from '../host.ts'
 import { createStorage } from '../createStorage.ts'
 
@@ -38,11 +38,7 @@ export const fsStorage = createStorage(() => ({
   async readItem(key: string) {
     return readIfExists(toPath(key))
   },
-  async writeItem(key: string, value: string, options?: { stored?: string | null; atomic?: boolean }) {
-    if (options?.atomic) {
-      await writeAtomic(toPath(key), value)
-      return
-    }
+  async writeItem(key: string, value: string, options?: { stored?: string | null }) {
     await write(toPath(key), value, { sanity: false, stored: options?.stored })
   },
   async removeItem(key: string) {
