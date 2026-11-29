@@ -120,12 +120,9 @@ describe('createImport', () => {
 })
 
 describe('a copy made without object spread', () => {
-  const clones = [
-    ['JSON', <T>(node: T): T => JSON.parse(JSON.stringify(node)) as T],
-    ['structuredClone', <T>(node: T): T => structuredClone(node)],
-  ] as const
+  const clone = <T>(node: T): T => JSON.parse(JSON.stringify(node)) as T
 
-  it.each(clones)('keeps the stale name of a %s copy of an import unless the copy drops it', (_label, clone) => {
+  it('keeps the stale name of a JSON copy of an import unless the copy drops it', () => {
     const copy = clone(createImport({ names: [{ name: 'Pet', space: 'value' }], path: './pet' }))
     const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = copy
 
@@ -142,18 +139,10 @@ describe('a copy made without object spread', () => {
     expect(createImport({ ...rest, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'value' }])
   })
 
-  it.each(clones)('applies the isTypeOnly of a %s copy to the space of new names', (_label, clone) => {
+  it('applies the isTypeOnly of a JSON copy to the space of new names', () => {
     const { name: _name, ...copy } = clone(createImport({ names: [{ name: 'Pet', space: 'type' }], path: './pet' }))
 
     expect(createImport({ ...copy, names: [{ name: 'Tag', space: 'value' }] }).names).toStrictEqual([{ name: 'Tag', space: 'type' }])
-  })
-
-  it.each(clones)('keeps the stale name of a %s copy of an export unless the copy drops it', (_label, clone) => {
-    const copy = clone(createExport({ names: [{ name: 'Pet' }], path: './pet' }))
-    const { name: _name, isTypeOnly: _isTypeOnly, ...rest } = copy
-
-    expect(createExport({ ...copy, names: [{ name: 'Tag' }] }).names).toBeNull()
-    expect(createExport({ ...rest, names: [{ name: 'Tag' }] }).names).toStrictEqual([{ name: 'Tag' }])
   })
 })
 

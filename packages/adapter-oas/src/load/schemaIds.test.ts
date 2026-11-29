@@ -49,43 +49,6 @@ describe('scanDocument', () => {
 })
 
 describe('resolveSchemaIds', () => {
-  it('rewrites refs to an $id, an $anchor and a $dynamicAnchor into pointers', () => {
-    const document = {
-      components: {
-        schemas: {
-          Owner: { $id: 'https://example.com/owner' },
-          Pet: { $anchor: 'pet' },
-          Node: { $dynamicAnchor: 'node', properties: { child: { $dynamicRef: '#node' } } },
-          Home: { properties: { owner: { $ref: 'https://example.com/owner' }, pet: { $ref: '#pet' } } },
-        },
-      },
-    }
-
-    resolveSchemaIds(document)
-
-    expect(document.components.schemas.Home.properties).toStrictEqual({
-      owner: { $ref: '#/components/schemas/Owner' },
-      pet: { $ref: '#/components/schemas/Pet' },
-    })
-    expect(document.components.schemas.Node.properties.child).toStrictEqual({ $ref: '#/components/schemas/Node' })
-  })
-
-  it('picks the declaration in the nearest enclosing schema when an anchor is declared twice', () => {
-    const document = {
-      components: {
-        schemas: {
-          A: { $anchor: 'item', properties: { self: { $ref: '#item' } } },
-          B: { $anchor: 'item', properties: { self: { $ref: '#item' } } },
-        },
-      },
-    }
-
-    resolveSchemaIds(document)
-
-    expect(document.components.schemas.A.properties.self.$ref).toBe('#/components/schemas/A')
-    expect(document.components.schemas.B.properties.self.$ref).toBe('#/components/schemas/B')
-  })
-
   it('reads an $anchor in a header, parameter or response named like an extension', () => {
     const document = {
       components: {

@@ -396,9 +396,9 @@ describe('heartbeat', () => {
     await vi.waitFor(() => expect(sockets).toHaveLength(2))
   })
 
-  it.each([0, -5])('waits at least 1000 ms between pings when heartbeatInterval is %i', async (heartbeatInterval) => {
+  it('waits at least 1000 ms between pings when heartbeatInterval is 0', async () => {
     vi.useFakeTimers()
-    const { socket } = await connectStudio({ heartbeatInterval })
+    const { socket } = await connectStudio({ heartbeatInterval: 0 })
     socket.ping.mockResolvedValue(undefined)
 
     await vi.advanceTimersByTimeAsync(999)

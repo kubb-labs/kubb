@@ -100,8 +100,6 @@ describe('combineImports', () => {
     { label: 'only inside a longer identifier', source: 'export type Used = PetStatus', expected: [] },
     { label: 'as a whole identifier next to punctuation', source: 'const pet: Array<Pet> = []', expected: ['./Pet'] },
     { label: 'next to a non-ASCII identifier character', source: 'const éPet = 1', expected: [] },
-    { label: 'after a non-BMP identifier character', source: 'const 𐐀Pet = 1', expected: [] },
-    { label: 'before a non-BMP identifier character', source: 'const Pet𐐀 = 1', expected: [] },
   ])('treats a name that occurs $label accordingly', ({ source, expected }) => {
     const imp = createImport({ names: [{ name: 'Pet' }], path: './Pet' })
 

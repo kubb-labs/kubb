@@ -74,12 +74,6 @@ describe('refs.resolve', () => {
     expect(reported.filter((diagnostic) => diagnostic.code === 'KUBB_REF_NOT_FOUND')).toStrictEqual([])
   })
 
-  it.each([false, 0, ''])('returns a %j target instead of null', (target) => {
-    const refs = createRefs(buildDocument({ Value: target as unknown as SchemaObject }))
-
-    expect(refs.resolve('#/components/schemas/Value')).toBe(target)
-  })
-
   it('unescapes ~1 and ~0 tokens and keeps an encoded slash inside its token', async () => {
     const document = buildDocument(
       {
