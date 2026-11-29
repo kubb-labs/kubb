@@ -38,7 +38,8 @@ function withoutDerived<T extends object>(input: T): T {
  *
  * A spread keeps the record of the derived fields only when the original node has one, which a node made
  * from `names` does. For a node made without `names`, or a JSON or `structuredClone` copy, leave out `name`
- * and `isTypeOnly` before you pass new `names`, or they replace the new `names` and set their space.
+ * and `isTypeOnly` before you pass new `names`, or the old `name` replaces the new `names` and the old
+ * `isTypeOnly` sets their space.
  */
 export function createImport(input: ImportInput): ImportNode {
   if (!input.names) return { ...withoutDerived(input), name: input.name ?? [], kind: nodeKinds.import }

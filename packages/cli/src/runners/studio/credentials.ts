@@ -11,7 +11,7 @@ import type { AgentPermission } from '@kubb/studio/protocol'
 /**
  * The folder that identifies a Studio project: the folder of the Kubb config that `findConfigFile`
  * finds from `cwd`, walking up like `kubb generate` does. Falls back to `cwd` when there is no config.
- * Every subfolder of a project so shares one pairing, machine secret, and background worker.
+ * Every subfolder of a project shares one pairing, machine secret, and background worker.
  */
 export function getProjectRoot(cwd = process.cwd()): string {
   const file = findConfigFile(cwd)

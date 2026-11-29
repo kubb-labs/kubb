@@ -123,7 +123,7 @@ it('uses KUBB_STUDIO_CONTROL_PORT for the control port and rejects invalid value
   expect(() => controlPort()).toThrow('KUBB_STUDIO_CONTROL_PORT')
 })
 
-it('appends to the worker log and moves a full log to worker.log.1 instead of emptying it', async () => {
+it('appends to the worker log and moves a full log to worker.log.1', async () => {
   const logPath = path.join(home, 'worker.log')
   await writeFile(logPath, 'earlier\n')
   const log = createWorkerLog({ path: logPath, maxBytes: 20 })

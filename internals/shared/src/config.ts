@@ -29,7 +29,7 @@ export function findConfigFile(cwd: string = process.cwd()): string | undefined 
 }
 
 /**
- * The project folder a config file belongs to: its own folder, or the folder above `.config/` and `configs/`.
+ * The project folder a config file belongs to: its own folder, or the folder above `.config/` or `configs/`.
  */
 export function getConfigFolder(file: string): string {
   return CONFIG_FOLDERS.includes(basename(dirname(file))) ? dirname(dirname(file)) : dirname(file)
