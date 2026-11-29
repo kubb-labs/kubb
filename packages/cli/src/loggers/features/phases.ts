@@ -48,7 +48,9 @@ const PHASES = {
   },
 } as const satisfies Record<string, StartPhaseOptions>
 
-/** A command's display name: its `name`, or the command line it runs. */
+/**
+ * A command's display name: its `name`, or the command line it runs.
+ */
 function formatCommandLabel({ command, name, args }: { command: string; name?: string; args?: ReadonlyArray<string> }): string {
   return name ?? (args?.length ? `${command} ${args.join(' ')}` : command)
 }
@@ -77,7 +79,9 @@ function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
 
 export type PhasesOptions = { ctx: LoggerContext; spinner: Spinner }
 
-/** The format, lint and post-generate phases, and the commands and messages they buffer while their step owns the line. */
+/**
+ * The format, lint and post-generate phases, and the commands and messages they buffer while their step owns the line.
+ */
 export class Phases {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
