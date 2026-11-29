@@ -521,7 +521,7 @@ describe('a sandbox job', () => {
     expect(global).toBe(original)
   })
 
-  it('passes a harness and no fetch to the adapter of a cli agent', async () => {
+  it('passes a harness that stays on public hosts to the adapter of a cli agent', async () => {
     let options: AdapterParseOptions | undefined
     const parse: Adapter['parse'] = async (_source, parseOptions) => {
       options = parseOptions
@@ -533,7 +533,6 @@ describe('a sandbox job', () => {
     await agent.startGeneration({ jobId: 'job-1', config: {} }).result()
 
     expect(options?.harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
-    expect(options?.fetch).toBeUndefined()
   })
 
   it('keeps the mode a generation started with when Studio connects again during it', async () => {

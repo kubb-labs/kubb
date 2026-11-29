@@ -1,14 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import http from 'node:http'
-import net from 'node:net'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
 import * as yaml from 'yaml'
-import { createPublicFetch } from '@internals/utils'
 import { createHarness, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { assertDocument, bundleDocument, getBaseUri, parseFromConfig, validateDocument, validateDocumentInWorker } from './normalize.ts'
 import { scanDocument } from './schemaIds.ts'
@@ -663,15 +659,15 @@ describe('bundleDocument with $self', () => {
   })
 })
 
-describe('bundleDocument file confinement', () => {
-  const secret = 'type: object\nproperties:\n  token:\n    type: string\n'
+describe('bundleDocument without a harness', () => {
+  const schema = 'type: object\nproperties:\n  token:\n    type: string\n'
 
   async function withSpecs(run: (dir: string) => Promise<void>) {
     const dir = await mkdtemp(path.join(tmpdir(), 'kubb-confine-'))
     try {
       await mkdir(path.join(dir, 'spec'))
-      await writeFile(path.join(dir, 'secret.yaml'), secret)
-      await writeFile(path.join(dir, 'spec/pet.yaml'), secret)
+      await writeFile(path.join(dir, 'outside.yaml'), schema)
+      await writeFile(path.join(dir, 'spec/pet.yaml'), schema)
       await run(dir)
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -680,56 +676,10 @@ describe('bundleDocument file confinement', () => {
   const documentWith = (ref: string, extra: object = {}) =>
     ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } }, ...extra }) as unknown as Document
 
-  // As a Studio agent loads a spec: only the `spec` folder is allowed unless a test says otherwise.
-  const bundle = (dir: string, document: Document, fileRefs: Array<string> = [path.join(dir, 'spec')]) =>
-    bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document, fileRefs })
-
-  it('reads a ../ ref without fileRefs, as the CLI does', async () => {
+  it('reads a ../ ref, as the CLI does', async () => {
     await withSpecs(async (dir) => {
-      const bundled = await bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../secret.yaml') })
+      const bundled = await bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml') })
       expect(JSON.stringify(bundled)).toContain('token')
-    })
-  })
-
-  it.each([
-    ['a ../ ref', '../secret.yaml', {}],
-    ['a ref behind a $self that leaves the folder', './secret.yaml', { $self: '../openapi.yaml' }],
-  ])('refuses %s outside the fileRefs folders', async (_title, ref, extra) => {
-    await withSpecs(async (dir) => {
-      await expect(bundle(dir, documentWith(ref, extra))).rejects.toThrow(/Refused an external/)
-    })
-  })
-
-  it('reads a ../ ref inside a fileRefs folder', async () => {
-    await withSpecs(async (dir) => {
-      const bundled = await bundle(dir, documentWith('../secret.yaml'), [dir])
-      expect(JSON.stringify(bundled)).toContain('token')
-    })
-  })
-
-  it('refuses a link inside an allowed folder that points outside it', async () => {
-    await withSpecs(async (dir) => {
-      await symlink(path.join(dir, 'secret.yaml'), path.join(dir, 'spec/link.yaml'))
-      await expect(bundle(dir, documentWith('./link.yaml'))).rejects.toThrow(/Refused an external/)
-    })
-  })
-
-  it('reads a ref inside a fileRefs folder', async () => {
-    await withSpecs(async (dir) => {
-      const bundled = await bundle(dir, documentWith('./pet.yaml'))
-      expect(JSON.stringify(bundled)).toContain('token')
-    })
-  })
-
-  it('reports a missing file inside the folder as not found, not as refused', async () => {
-    await withSpecs(async (dir) => {
-      await expect(bundle(dir, documentWith('./missing.yaml'))).rejects.toThrow(/Could not bundle/)
-    })
-  })
-
-  it('refuses every local ref when fileRefs is empty', async () => {
-    await withSpecs(async (dir) => {
-      await expect(bundle(dir, documentWith('./pet.yaml'), [])).rejects.toThrow(/Refused an external/)
     })
   })
 
@@ -738,6 +688,14 @@ describe('bundleDocument file confinement', () => {
       const document = documentWith('./pet.yaml', { $self: pathToFileURL(path.join(dir, 'spec/openapi.yaml')).href })
       await expect(bundleDocument('https://example.com/openapi.yaml', { document })).rejects.toThrow(/Refused an external/)
     })
+  })
+
+  it('fetches a private ref, as the CLI does', async () => {
+    using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"type":"object"}', { status: 200 }))
+
+    await bundleDocument('/project/openapi.yaml', { document: documentWith('http://127.0.0.1:1/x.json') })
+
+    expect(fetchSpy).toHaveBeenCalledOnce()
   })
 })
 
@@ -823,59 +781,22 @@ describe('bundleDocument through a harness', () => {
   })
 })
 
-describe('remote refs on a host that limits files', () => {
+describe('remote refs through a harness', () => {
   const documentWith = (ref: string) =>
     ({ openapi: '3.1.0', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { Leak: { $ref: ref } } } }) as unknown as Document
-  const pet = () => new Response('{"type":"object"}', { status: 200 })
 
-  // api-ref-bundler reads a dotless host such as `http://localhost/x.yaml` as a relative file path, which fileRefs already refuses.
-  it.each(['http://127.0.0.1:1/x.yaml', 'http://169.254.169.254/latest/meta-data'])('refuses %s with fileRefs: [] and never fetches it', async (ref) => {
-    using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pet())
-
-    await expect(bundleDocument('/project/openapi.yaml', { document: documentWith(ref), fileRefs: [] })).rejects.toThrow(/not public/)
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('still fetches a private ref without fileRefs, as the CLI does', async () => {
-    using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pet())
-
-    await bundleDocument('/project/openapi.yaml', { document: documentWith('http://127.0.0.1:1/x.json') })
-
-    expect(fetchSpy).toHaveBeenCalledOnce()
-  })
-
-  it('reads every URL through the given fetch, the input and its refs', async () => {
-    using globalSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pet())
-    const scoped = vi.fn(async (input: string | URL, _init?: RequestInit) =>
-      String(input).endsWith('openapi.json') ? new Response(JSON.stringify(documentWith('https://specs.example.com/x.json'))) : pet(),
+  it('reads every URL through the transport of the harness, the input and its refs', async () => {
+    using globalSpy = vi.spyOn(globalThis, 'fetch')
+    const fetch = vi.fn(async (url: URL) =>
+      url.pathname.endsWith('openapi.json')
+        ? new Response(JSON.stringify(documentWith('https://specs.example.com/x.json')))
+        : new Response('{"type":"object"}'),
     )
+    const harness = createHarness({ root: tmpdir(), security: { default: { net: { transport: { guarded: true, fetch } } } } }, { kind: 'ci' })
 
-    await bundleDocument('https://specs.example.com/openapi.json', { fileRefs: [], fetch: scoped as unknown as typeof fetch })
+    await bundleDocument('https://specs.example.com/openapi.json', { harness })
 
-    expect(scoped.mock.calls.map(([input]) => String(input))).toStrictEqual(['https://specs.example.com/openapi.json', 'https://specs.example.com/x.json'])
+    expect(fetch.mock.calls.map(([url]) => url.href)).toStrictEqual(['https://specs.example.com/openapi.json', 'https://specs.example.com/x.json'])
     expect(globalSpy).not.toHaveBeenCalled()
-  })
-
-  it('refuses a ref that redirects to a host that is not public', async () => {
-    const servers: Array<http.Server> = []
-    const serve = async (host: string, handler: http.RequestListener) => {
-      const server = http.createServer(handler)
-      servers.push(server)
-      await new Promise<void>((resolve) => server.listen(0, host, resolve))
-      return `http://${host}:${(server.address() as AddressInfo).port}`
-    }
-    // Only 127.0.0.2 is blocked, so two loopback servers play a public host and a private one.
-    const blocked = new net.BlockList()
-    blocked.addAddress('127.0.0.2', 'ipv4')
-    try {
-      const secret = await serve('127.0.0.2', (_req, res) => res.end('{"type":"object"}'))
-      const ref = await serve('127.0.0.1', (_req, res) => res.writeHead(302, { location: `${secret}/x.json` }).end())
-
-      await expect(
-        bundleDocument('/project/openapi.yaml', { document: documentWith(`${ref}/x.json`), fileRefs: [], fetch: createPublicFetch({ blocked }) }),
-      ).rejects.toThrow(/Refused an external `\$ref` to a host that is not public/)
-    } finally {
-      await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))))
-    }
   })
 })
