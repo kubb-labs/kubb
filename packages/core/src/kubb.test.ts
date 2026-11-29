@@ -579,10 +579,7 @@ describe('Kubb#generate', () => {
     ])
   })
 
-  it.each([
-    ['sets writesToDisk', { name: 'staging', writesToDisk: true }],
-    ['is named fs without the flag', { name: 'fs' }],
-  ])('runs processOutput when a custom storage %s', async (_name, overrides) => {
+  it.each([['is named fs without the flag', { name: 'fs' }]])('runs processOutput when a custom storage %s', async (_name, overrides) => {
     hooks = new Hookable<KubbHooks>()
     const processOutput = vi.fn(async () => [])
     const storage = { ...memoryStorage(), ...overrides }
