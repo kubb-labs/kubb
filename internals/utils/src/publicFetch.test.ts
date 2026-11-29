@@ -5,7 +5,7 @@ import net from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPublicFetch, isNotPublicAddressError } from './publicFetch.ts'
+import { createPublicFetch, download, isNotPublicAddressError } from './publicFetch.ts'
 
 const servers: Array<http.Server> = []
 
@@ -216,5 +216,44 @@ describe('createPublicFetch', () => {
     controller.abort(reason)
 
     await expect(response.text()).rejects.toBe(reason)
+  })
+})
+
+describe('download', () => {
+  const lookup: net.LookupFunction = (_hostname, options, callback) =>
+    options.all ? callback(null, [{ address: '127.0.0.1', family: 4 }]) : callback(null, '127.0.0.1', 4)
+
+  it('connects to a private address through the lookup it is given', async () => {
+    const url = await serve('127.0.0.1', (_req, res) => res.end('openapi: 3.1.0'))
+
+    const response = await download({ url: new URL(url.replace('127.0.0.1', 'spec.test')), signal: AbortSignal.timeout(5000), lookup })
+
+    await expect(response.text()).resolves.toBe('openapi: 3.1.0')
+  })
+
+  it('returns a redirect without following it', async () => {
+    const url = await serve('127.0.0.1', (_req, res) => res.writeHead(302, { location: 'http://example.com/' }).end())
+
+    const response = await download({ url: new URL(url), signal: AbortSignal.timeout(5000), lookup })
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('http://example.com/')
+  })
+
+  it('sends the request headers', async () => {
+    const url = await serve('127.0.0.1', (req, res) => res.end(req.headers.accept))
+
+    const response = await download({ url: new URL(url), signal: AbortSignal.timeout(5000), lookup, headers: new Headers({ accept: 'application/json' }) })
+
+    await expect(response.text()).resolves.toBe('application/json')
+  })
+
+  it('sends the request through HTTP_PROXY when proxy is set', async () => {
+    const proxy = await serve('127.0.0.1', (req, res) => res.end(`proxied ${req.url}`))
+    using _ = stubEnv({ HTTP_PROXY: proxy, http_proxy: proxy, NO_PROXY: '', no_proxy: '' })
+
+    const response = await download({ url: new URL('http://spec.test/openapi.yaml'), signal: AbortSignal.timeout(5000), lookup, proxy: true })
+
+    await expect(response.text()).resolves.toBe('proxied http://spec.test/openapi.yaml')
   })
 })

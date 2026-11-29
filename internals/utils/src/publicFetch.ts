@@ -2,6 +2,7 @@ import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
+import process from 'node:process'
 import { Readable, Transform } from 'node:stream'
 import { isPublicAddress } from './publicAddress.ts'
 
@@ -40,7 +41,11 @@ export function isNotPublicAddressError(error: unknown): boolean {
   return false
 }
 
-function createLookup(blocked?: net.BlockList): net.LookupFunction {
+/**
+ * A DNS lookup for `http.request` that fails when a name has no address or any address that is not public.
+ * It runs for the connection itself, so a host cannot switch to a private address after a check.
+ */
+export function createPublicLookup(blocked?: net.BlockList): net.LookupFunction {
   return (hostname, options, callback) => {
     dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
       if (error) return callback(error, '', 0)
@@ -52,17 +57,41 @@ function createLookup(blocked?: net.BlockList): net.LookupFunction {
   }
 }
 
+export type DownloadOptions = {
+  url: URL
+  signal: AbortSignal
+  /**
+   * The addresses to refuse. Unused when `lookup` is set.
+   */
+  blocked?: net.BlockList
+  /**
+   * Resolves the host. Set, it replaces the public-only lookup and the check of an IP address in the URL.
+   */
+  lookup?: net.LookupFunction
+  headers?: Headers
+  /**
+   * Connects through HTTP_PROXY or HTTPS_PROXY, so `lookup` resolves the proxy and not the host.
+   */
+  proxy?: boolean
+}
+
 class Download {
   readonly #url: URL
   readonly #blocked: net.BlockList | undefined
   readonly #signal: AbortSignal
+  readonly #lookup: net.LookupFunction | undefined
+  readonly #headers: Headers | undefined
+  readonly #proxy: boolean
   #req: http.ClientRequest | undefined
   #body: Transform | undefined
 
-  constructor({ url, blocked, signal }: { url: URL; blocked?: net.BlockList; signal: AbortSignal }) {
+  constructor({ url, blocked, signal, lookup, headers, proxy = false }: DownloadOptions) {
     this.#url = url
     this.#blocked = blocked
     this.#signal = signal
+    this.#lookup = lookup
+    this.#headers = headers
+    this.#proxy = proxy
   }
 
   // After the headers, `req.destroy` and the `signal` option drop the body silently, so a cut body would read as complete.
@@ -78,7 +107,7 @@ class Download {
     const signal = this.#signal
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return Promise.reject(new Error(`Only http and https URLs are fetched, not ${url.protocol}`))
     const host = url.hostname.replace(/^\[|\]$/g, '')
-    if (net.isIP(host) && !isPublicAddress(host, this.#blocked)) return Promise.reject(new NotPublicAddressError(host))
+    if (!this.#lookup && net.isIP(host) && !isPublicAddress(host, this.#blocked)) return Promise.reject(new NotPublicAddressError(host))
     if (signal.aborted) return Promise.reject(signal.reason)
 
     return new Promise((resolve, reject) => {
@@ -88,10 +117,15 @@ class Download {
         reject(error)
       }
 
-      const send = url.protocol === 'https:' ? https.request : http.request
-      // The lookup runs for the connection itself, so a host cannot switch to a private address after a check.
+      const secure = url.protocol === 'https:'
+      const send = secure ? https.request : http.request
       // `agent: false` keeps an env proxy (NODE_USE_ENV_PROXY) from connecting instead and skipping the lookup.
-      const req = send(url, { method: 'GET', agent: false, lookup: createLookup(this.#blocked), headers: { 'accept-encoding': 'identity' } }, (res) => {
+      // `proxyEnv` is in Node 22.21 and later, and not yet in its types.
+      const proxyOptions: http.AgentOptions & { proxyEnv: NodeJS.ProcessEnv } = { proxyEnv: process.env }
+      const agent = this.#proxy ? new (secure ? https.Agent : http.Agent)(proxyOptions) : false
+      const lookup = this.#lookup ?? createPublicLookup(this.#blocked)
+      const headers = { ...Object.fromEntries(this.#headers ?? []), 'accept-encoding': 'identity' }
+      const req = send(url, { method: 'GET', agent, lookup, headers }, (res) => {
         const status = res.statusCode ?? 0
         // `new Response` throws for these, outside this promise.
         if (status < 200 || status > 599) {
@@ -183,6 +217,14 @@ function redirectOf({ response, url }: { response: Response; url: URL }): URL | 
 
 function assertNoDowngrade({ url, next }: { url: URL; next: URL }): void {
   if (url.protocol === 'https:' && next.protocol === 'http:') throw new Error(`Refused a redirect from https to http: ${next.href}`)
+}
+
+/**
+ * Sends one GET request and answers with whatever the server returns, a redirect included.
+ * It stops after 30 seconds without data or 50 MB.
+ */
+export function download(options: DownloadOptions): Promise<Response> {
+  return new Download(options).start()
 }
 
 /**
