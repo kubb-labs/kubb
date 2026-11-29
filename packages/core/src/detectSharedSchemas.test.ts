@@ -6,7 +6,6 @@ const checkout = vi.hoisted(() => ({ path: '/tmp/kubb-git/spec.yaml', dispose: v
 vi.mock('./gitInput.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), checkoutGitInput: vi.fn(async () => checkout) }))
 
 import { detectSharedSchemas } from './detectSharedSchemas.ts'
-import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { createHarness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
@@ -148,25 +147,6 @@ describe('detectSharedSchemas', () => {
     const { result } = await detect([animals, fruits, alone])
 
     expect(result.map((entry) => entry?.clean)).toStrictEqual([true, false, true])
-  })
-
-  it('shares nothing when a spec reports an error while it parses, and hands each parsed spec to its build', async () => {
-    const missing: Diagnostic = { code: Diagnostics.code.refNotFound, severity: 'error', message: 'Could not find a definition for #/components/schemas/Tag.' }
-    const pets = makeConfig([object('Tag', { label: string() })])
-    const shop = makeConfig([object('Tag', { label: string() })])
-    shop.adapter!.parse = vi.fn(async () => {
-      // Like the OAS adapter: report into the active build, or throw outside one.
-      if (!Diagnostics.report(missing)) throw new Diagnostics.Error(missing)
-      return { node: ast.factory.createInput({ schemas: [object('Tag', { label: string() })] }), document: null }
-    })
-
-    const { schemas, result } = await detect([pets, shop])
-    const reported: Array<Diagnostic> = []
-    result[1]!.parsed!.attach((diagnostic) => reported.push(diagnostic))
-
-    expect(schemas).toStrictEqual([[], []])
-    expect(result.map((entry) => entry?.parsed?.node.schemas.map((schema) => schema.name))).toStrictEqual([['Tag'], ['Tag']])
-    expect(reported).toStrictEqual([missing])
   })
 
   it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {

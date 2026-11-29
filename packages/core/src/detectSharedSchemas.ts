@@ -2,9 +2,7 @@ import { type Harness, resolveHarness } from './harness/Harness.ts'
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { memo } from '@internals/utils'
-import { ast, type SchemaNode } from '@kubb/ast'
-import type { AdapterParseResult } from './createAdapter.ts'
-import { type Diagnostic, Diagnostics } from './diagnostics.ts'
+import { ast, type InputNode, type SchemaNode } from '@kubb/ast'
 import type { Hookable } from './hookable.ts'
 import { host } from './host.ts'
 import { inputToAdapterSource, parseAdapterSource } from './input.ts'
@@ -18,20 +16,6 @@ function toShape(node: SchemaNode): string {
     return (key === 'schema' && this.type === 'ref') || (key === 'extensions' && this.kind === 'Schema') ? undefined : value
   })
   return hash('sha256', json)
-}
-
-/**
- * A spec that detection already parsed, handed to its build with the `document` and `sources` of that parse.
- */
-export type ParsedSpec = AdapterParseResult & {
-  /**
-   * When the parse started, in milliseconds.
-   */
-  startedAt: number
-  /**
-   * Sends the diagnostics of the parse, and any it reports later, to `sink`.
-   */
-  attach: (sink: (diagnostic: Diagnostic) => void) => void
 }
 
 /**
@@ -52,16 +36,6 @@ export type SharedSchemas = {
    * so a config that writes one differently is reported.
    */
   written: Map<string, string>
-}
-
-/**
- * What `detectSharedSchemas` returns per config: what it shares, plus the spec it parsed.
- */
-export type DetectedSchemas = SharedSchemas & {
-  /**
-   * The spec as detection parsed it. `Kubb.generate` takes it out before the build.
-   */
-  parsed?: ParsedSpec
 }
 
 type GroupMember = { config: UserConfig; root: string; index: number }
@@ -86,46 +60,15 @@ function dropUnsharedRefs({ sharedBy, refsBySpec }: { sharedBy: SharedBy; refsBy
   }
 }
 
-// Holds the diagnostics of a parse until a build attaches its sink. `report` and `attach` are arrow properties, so
-// they work as callbacks.
-class Relay {
-  readonly #buffered: Array<Diagnostic> = []
-  #target: ((diagnostic: Diagnostic) => void) | undefined
-
-  readonly report = (diagnostic: Diagnostic): void => {
-    if (this.#target) return this.#target(diagnostic)
-    this.#buffered.push(diagnostic)
-  }
-
-  readonly attach = (sink: (diagnostic: Diagnostic) => void): void => {
-    this.#target = sink
-    for (const diagnostic of this.#buffered.splice(0)) sink(diagnostic)
-  }
-
-  get hasError(): boolean {
-    return this.#buffered.some((diagnostic) => Diagnostics.isProblem(diagnostic) && diagnostic.severity === 'error')
-  }
-}
-
-function createRelay(): Relay {
-  return new Relay()
-}
-
-// `undefined` when the spec does not parse, so the build parses it again and reports why. `failed` marks a parse that
-// reported an error, which leaves the spec too incomplete to compare.
-async function parseSpec({
-  config,
-  root,
-  harness,
-}: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<(ParsedSpec & { failed: boolean }) | undefined> {
-  const relay = createRelay()
-  const startedAt = Date.now()
+// `undefined` when the spec does not parse: the build parses it again and reports why it failed.
+async function parseSpec({ config, root, harness }: Pick<GroupMember, 'config' | 'root'> & { harness?: Harness }): Promise<InputNode | undefined> {
   try {
-    const source = inputToAdapterSource({ input: config.input, root })
-    const result = await Diagnostics.scope(relay.report, () =>
-      parseAdapterSource({ adapter: config.adapter!, source, harness: resolveHarness({ config: { ...config, root }, harness }) }),
-    )
-    return { ...result, startedAt, attach: relay.attach, failed: relay.hasError }
+    const parsed = await parseAdapterSource({
+      adapter: config.adapter!,
+      source: inputToAdapterSource({ input: config.input, root }),
+      harness: resolveHarness({ config: { ...config, root }, harness }),
+    })
+    return parsed.node
   } catch {
     return undefined
   }
@@ -169,7 +112,7 @@ async function detectGroup({
   harness,
 }: {
   group: Array<GroupMember>
-  result: Array<DetectedSchemas | undefined>
+  result: Array<SharedSchemas | undefined>
   conflicts: Set<string>
   harness?: Harness
 }) {
@@ -177,13 +120,10 @@ async function detectGroup({
   const byName = new Map<string, Map<string, Set<number>>>()
   const refsBySpec: Array<Map<string, ReadonlyArray<string>>> = []
   // Sequential, since configs may share one adapter instance.
-  for (const [specIndex, { config, root, index }] of group.entries()) {
-    const parsed = await parseSpec({ config, root, harness })
-    if (!parsed) return
-    const { failed, ...spec } = parsed
-    result[index]!.parsed = spec
-    if (failed) return
-    refsBySpec.push(indexSchemas({ schemas: spec.node.schemas, specIndex, byName }))
+  for (const [specIndex, { config, root }] of group.entries()) {
+    const input = await parseSpec({ config, root, harness })
+    if (!input) return
+    refsBySpec.push(indexSchemas({ schemas: input.schemas, specIndex, byName }))
   }
 
   for (const [name, specIndexes] of dropUnsharedRefs({ sharedBy: pickCandidates({ byName, conflicts }), refsBySpec })) {
@@ -198,7 +138,7 @@ async function detectGroup({
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
  * reported as `kubb:warn`. When any config of a shared directory sets `output.clean`, the first one empties it.
  *
- * Each entry carries the spec it parsed in `parsed`, so the build does not parse it a second time.
+ * Each build parses its spec again, so memory holds one parsed spec at a time.
  */
 export async function detectSharedSchemas({
   configs,
@@ -208,7 +148,7 @@ export async function detectSharedSchemas({
   configs: Array<UserConfig>
   hooks: Hookable<KubbHooks>
   harness?: Harness
-}): Promise<Array<DetectedSchemas | undefined>> {
+}): Promise<Array<SharedSchemas | undefined>> {
   const groups = new Map<string, Array<GroupMember>>()
   configs.forEach((config, index) => {
     if (!config.shared || !config.adapter) return
@@ -217,7 +157,7 @@ export async function detectSharedSchemas({
     groups.set(key, [...(groups.get(key) ?? []), { config, root, index }])
   })
 
-  const result: Array<DetectedSchemas | undefined> = configs.map(() => undefined)
+  const result: Array<SharedSchemas | undefined> = configs.map(() => undefined)
   const conflicts = new Set<string>()
   for (const group of groups.values()) {
     // Only the first config empties the shared directory, so a later one never deletes what an earlier one wrote.
