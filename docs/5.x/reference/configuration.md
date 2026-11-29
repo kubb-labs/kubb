@@ -489,19 +489,21 @@ Each set has `read` for local files and `net` for hosts. A value is `false` for 
 | --- | --- | --- |
 | `read.allow` | `['.']` | Folders or globs a `$ref` file must be inside, relative to `root` |
 | `read.deny` | Secret files | Globs that are refused inside `allow` too |
-| `read.extensions` | `.json`, `.yaml`, `.yml`, `.md` | The endings a `$ref` file must have |
+| `read.extensions` | `.json`, `.yaml`, `.yml`, `.md` | The endings a `$ref` file must have. Not checked when `read` is `true` |
 | `net.public` | `true` | Allows every host whose addresses are all public |
-| `net.allow` | `[]` | Hosts that are always allowed, private ones too: `host`, `*.host`, or `host:port` |
+| `net.allow` | `[]` | Hosts that are always allowed, private ones too: `host`, `*.host`, `host:port`, or an IP address |
 | `net.deny` | `[]` | Hosts that are always refused |
-| `net.proxy` | `false` | Sends requests through HTTP_PROXY or HTTPS_PROXY, and checks the hostname only |
+| `net.proxy` | `false` | Sends requests through HTTP_PROXY or HTTPS_PROXY, and checks the hostname only. A host on NO_PROXY gets a direct connection with the address check. Needs Node 22.21 or 24.5 and later |
 | `net.transport` | `nodeTransport` | The code that opens the connection |
 
 - Your lists add to the built-in ones, and a deny wins over an allow. No set can remove a built-in deny.
+- An object with only `deny`, `proxy`, or `transport` keeps an earlier `true`. After an earlier `false`, an object opens only what it lists.
+- `kubb validate` applies the same rules as `kubb generate`.
 - Secret files are always refused: `.env`, `.env.*`, key and certificate files, `.npmrc`, `.netrc`, `credentials*.json`, `secrets.*`, and anything under `.git`, `.ssh`, `.aws`, `.kube`, `.gnupg`, or `.kubb`.
-- The `input` your config names is always read. Its folder is readable, and the host of a URL input is allowed.
+- The `input` your config names is always read. Its folder is readable, and every URL on the origin of a URL input is allowed.
 - `sandbox` and `managed` take only the deny lists of your `default` set. To open one of them, name it.
-- On a Kubb Studio agent without [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), `security` can only add deny rules. With the flag, `security` decides what opens, and everything opens when the config sets no `security`.
-- The MCP server lets `security` add deny rules only, since the AI client may have written the config.
+- On a Kubb Studio agent without [`--allow-file-refs`](/docs/5.x/reference/commands/studio#permissions), `security` can only close the run further: deny rules, `false`, and `net.public: false`. A `$ref` to the host of a URL input then gets the address check. With the flag, `security` decides what opens, and everything opens when the config sets no `security`.
+- The MCP server lets `security` only close the run further, since the AI client may have written the config.
 
 ### Git input {#git-input}
 

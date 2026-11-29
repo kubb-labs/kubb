@@ -48,6 +48,12 @@ export function createPublicLookup(blocked?: net.BlockList): net.LookupFunction 
   }
 }
 
+// An agent reads `proxyEnv` in Node 22.21 and later 22 releases, and from 24.5 on. An older agent ignores it and connects directly.
+function supportsProxyAgent(): boolean {
+  const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
+  return !process.versions['bun'] && ((major === 22 && minor >= 21) || (major === 24 && minor >= 5) || major > 24)
+}
+
 /**
  * `lookup` resolves the host, and replaces the public-only lookup and the check of an IP address in the URL.
  * With `proxy`, the request goes through HTTP_PROXY or HTTPS_PROXY and `lookup` resolves the proxy.
@@ -94,6 +100,9 @@ class Download {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return Promise.reject(new Error(`Only http and https URLs are fetched, not ${url.protocol}`))
     const host = url.hostname.replace(/^\[|\]$/g, '')
     if (!this.#lookup && net.isIP(host) && !isPublicAddress(host, this.#blocked)) return Promise.reject(new NotPublicAddressError(host))
+    if (this.#proxy && !supportsProxyAgent()) {
+      return Promise.reject(new Error(`This runtime cannot send a request through a proxy. Use Node 22.21 or 24.5 and later, or turn \`net.proxy\` off.`))
+    }
     if (signal.aborted) return Promise.reject(signal.reason)
 
     return new Promise((resolve, reject) => {

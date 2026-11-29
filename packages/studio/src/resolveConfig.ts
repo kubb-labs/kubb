@@ -375,8 +375,8 @@ export function assertOutputPaths({
 /**
  * The harness for a generation on each kind of agent. Studio may have sent the spec, so a shared agent reads no
  * local file, and a managed agent only the git checkout it made itself. A project agent reads its `root` and the
- * folder of the file `input` in its own config. Without `allowFileRefs` the project's `security` can only add deny
- * rules. With it, `security` decides what opens, and everything opens when the config sets none.
+ * folder of the file `input` in its own config. Without `allowFileRefs` the project's `security` can only close the run further.
+ * With it, `security` decides what opens, and everything opens when the config sets none.
  */
 export function resolveHarness({
   agentType,

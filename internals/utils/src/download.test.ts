@@ -200,4 +200,14 @@ describe('download', () => {
 
     await expect(response.text()).resolves.toBe('proxied http://spec.test/openapi.yaml')
   })
+
+  it('rejects a proxied request on a Node release whose agent ignores the proxy', async () => {
+    const { node } = process.versions
+    Object.defineProperty(process.versions, 'node', { value: '24.3.0', configurable: true })
+    using _ = { [Symbol.dispose]: () => void Object.defineProperty(process.versions, 'node', { value: node, configurable: true }) }
+
+    const request = download({ url: new URL('http://spec.test/openapi.yaml'), signal: AbortSignal.timeout(5000), lookup, proxy: true })
+
+    await expect(request).rejects.toThrow('cannot send a request through a proxy')
+  })
 })

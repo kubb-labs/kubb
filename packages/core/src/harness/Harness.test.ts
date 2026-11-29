@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from '../diagnostics.ts'
-import { createHarness } from './Harness.ts'
+import { createHarness, resolveHarness } from './Harness.ts'
 import type { Transport } from './types.ts'
 
 const folders: Array<string> = []
@@ -161,6 +161,40 @@ describe('Harness.read', () => {
     await expect(harness.read(path.join(checkout, 'Pet.yaml'))).resolves.toBe('type: string')
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_REF_REFUSED')
   })
+
+  it('reads a file without a spec extension when the set reads any folder', async () => {
+    const root = await project({ 'schemas/Pet': 'type: object' })
+
+    const harness = createHarness({ root, security: { agent: { read: true } } }, { kind: 'agent' })
+
+    await expect(harness.read('schemas/Pet')).resolves.toBe('type: object')
+  })
+
+  it('reads a file whose extension the config lists in upper case', async () => {
+    const root = await project({ 'notes.txt': 'type: object' })
+
+    const harness = createHarness({ root, security: { default: { read: { extensions: ['.TXT'] } } } }, { kind: 'ci' })
+
+    await expect(harness.read('notes.txt')).resolves.toBe('type: object')
+  })
+
+  it('keeps reading any folder when a later set only adds a deny', async () => {
+    const root = await project({ 'openapi.yaml': '' })
+    const outside = await project({ 'Pet.yaml': 'type: object' })
+    const security = { default: { read: true }, ci: { read: { deny: ['private/**'] } } }
+
+    const harness = createHarness({ root, security }, { kind: 'ci' })
+
+    await expect(harness.read(path.join(outside, 'Pet.yaml'))).resolves.toBe('type: object')
+  })
+
+  it('reads no file on a restricted run whose config sets read to false', async () => {
+    const root = await project({ 'Pet.yaml': 'type: object' })
+
+    const harness = createHarness({ root, security: { mcp: { read: false } } }, { kind: 'mcp', restricted: true })
+
+    await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_REF_REFUSED')
+  })
 })
 
 describe('Harness.fetch', () => {
@@ -296,6 +330,49 @@ describe('Harness.fetch', () => {
     await expect(codeOf(harness.fetch('https://example.com/x'))).resolves.toBe('KUBB_REF_REFUSED')
   })
 
+  it('reaches only the hosts a set lists after the default set turned the network off', () => {
+    const security = { default: { net: false }, agent: { net: { allow: ['specs.corp.internal'] } } }
+
+    const harness = createHarness({ root, security }, { kind: 'agent' })
+
+    expect(harness.allows('https://specs.corp.internal/x')).toBe(true)
+    expect(harness.allows('https://example.com/x')).toBe(false)
+  })
+
+  it('reaches no host on a restricted run whose config sets net to false', () => {
+    const harness = createHarness({ root, security: { mcp: { net: false } } }, { kind: 'mcp', restricted: true })
+
+    expect(harness.allows('https://example.com/x')).toBe(false)
+  })
+
+  it('reaches no public host on a restricted run whose config lists hosts', () => {
+    const harness = createHarness({ root, security: { mcp: { net: ['10.0.0.5'] } } }, { kind: 'mcp', restricted: true })
+
+    expect(harness.allows('https://example.com/x')).toBe(false)
+    expect(harness.allows('http://10.0.0.5/x')).toBe(false)
+  })
+
+  it('keeps reaching a private host on a developer machine when the cli set only adds a deny', () => {
+    const harness = createHarness({ root, security: { cli: { net: { deny: ['tracker.example.com'] } } } }, { kind: 'cli' })
+
+    expect(harness.allows('http://127.0.0.1:8080/schemas/pet.yaml')).toBe(true)
+    expect(harness.allows('https://tracker.example.com/x')).toBe(false)
+  })
+
+  it('trusts every path on the origin of a URL input, and no other port', () => {
+    const harness = createHarness({ root, input: 'http://127.0.0.1:3000/openapi.json' }, { kind: 'agent' })
+
+    expect(harness.allows('http://127.0.0.1:3000/schemas/pet.json')).toBe(true)
+    expect(harness.allows('http://127.0.0.1:9000/admin.json')).toBe(false)
+  })
+
+  it('trusts only the URL input itself on a restricted run', () => {
+    const harness = createHarness({ root, input: 'http://127.0.0.1:3000/openapi.json' }, { kind: 'agent', restricted: true })
+
+    expect(harness.allows('http://127.0.0.1:3000/openapi.json')).toBe(true)
+    expect(harness.allows('http://127.0.0.1:3000/internal/admin.json')).toBe(false)
+  })
+
   it('reaches a private address on a developer machine', async () => {
     const url = await serve((_req, res) => res.end('openapi: 3.1.0'))
 
@@ -375,6 +452,24 @@ describe('Harness.fetch', () => {
     expect(seen).toStrictEqual([expected])
   })
 
+  it.each(['example.com', '.example.com', '*'])('connects directly to a host that NO_PROXY lists as "%s"', async (entry) => {
+    vi.stubEnv('HTTPS_PROXY', 'http://proxy.internal:3128')
+    vi.stubEnv('NO_PROXY', `localhost, ${entry}`)
+    const seen: Array<boolean> = []
+    const transport: Transport = {
+      guarded: true,
+      async fetch(_url, { proxy }) {
+        seen.push(proxy)
+        return new Response('ok')
+      },
+    }
+    const harness = createHarness({ root, security: { default: { net: { transport, proxy: true } } } }, { kind: 'ci' })
+
+    await harness.fetch('https://api.example.com/x')
+
+    expect(seen).toStrictEqual([false])
+  })
+
   it('refuses an unguarded transport with proxy on when no proxy is set', async () => {
     vi.stubEnv('HTTPS_PROXY', '')
     vi.stubEnv('https_proxy', '')
@@ -415,5 +510,25 @@ describe('Harness.allows', () => {
     expect(harness.allows('http://localhost:4000/openapi.json')).toBe(false)
     expect(harness.allows('https://api.example.com/openapi.json')).toBe(true)
     expect(harness.allows('https://example.com/openapi.json')).toBe(false)
+  })
+
+  it('refuses an IPv6 address the config adds to net.deny', () => {
+    const harness = createHarness({ root, security: { cli: { net: { deny: ['::1'] } } } }, { kind: 'cli' })
+
+    expect(harness.allows('http://[::1]:8080/x')).toBe(false)
+  })
+
+  it.each(['fd00:0:0::5', '[fd00::5]:8080'])('allows the IPv6 address the config lists as %s', (pattern) => {
+    const harness = createHarness({ root, security: { ci: { net: [pattern] } } }, { kind: 'ci' })
+
+    expect(harness.allows('http://[fd00::5]:8080/x')).toBe(true)
+  })
+})
+
+describe('resolveHarness', () => {
+  it('returns the same harness for the same config', () => {
+    const config = { root: os.tmpdir(), input: './openapi.yaml', security: { default: { net: false } } }
+
+    expect(resolveHarness({ config })).toBe(resolveHarness({ config: { ...config } }))
   })
 })
