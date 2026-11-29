@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import type { InputNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Config, Input } from './types.ts'
 import type { Adapter, AdapterParseResult, AdapterSource } from './createAdapter.ts'
@@ -105,8 +106,8 @@ export function inputToAdapterSource(config: Pick<Config, 'input' | 'root'>): Ad
 
 /**
  * Parses `source` with `adapter`. A git input is checked out first and deleted afterwards, and a parse failure throws
- * as a diagnostic that names the adapter. Returns the document and sources of this call: from `parseWithMeta` when the
- * adapter has it, otherwise from the deprecated `document` and `sources` right after `parse`.
+ * as a diagnostic that names the adapter. Returns the document and sources of this call: from the result when
+ * `parse` returns them, otherwise from the deprecated `document` and `sources` right after `parse`.
  */
 export async function parseAdapterSource({
   adapter,
@@ -123,9 +124,9 @@ export async function parseAdapterSource({
   try {
     const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
     const options = { signal, harness: checkout ? harness?.withFolder(checkout.dir) : harness }
-    if (adapter.parseWithMeta) return await adapter.parseWithMeta(target, options)
-    const node = await adapter.parse(target, options)
-    return { node, document: adapter.document, sources: adapter.sources }
+    const result: AdapterParseResult | InputNode = await adapter.parse(target, options)
+    if ('node' in result) return result
+    return { node: result, document: adapter.document, sources: adapter.sources }
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))
   } finally {
