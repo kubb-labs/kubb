@@ -363,11 +363,11 @@ describe('agentHarness', () => {
     expect(agentHarness(options).allows(privateUrl)).toBe(expected)
   })
 
-  it('trusts the URL input of a project agent, and no other path on its host', () => {
+  it('trusts the host of the URL input of a project agent, and no other host', () => {
     const harness = agentHarness({ ...project, input: 'http://10.0.0.5/openapi.yaml' })
 
-    expect(harness.allows('http://10.0.0.5/openapi.yaml')).toBe(true)
-    expect(harness.allows(privateUrl)).toBe(false)
+    expect(harness.allows('http://10.0.0.5/schemas/pet.yaml')).toBe(true)
+    expect(harness.allows('http://10.0.0.6/openapi.yaml')).toBe(false)
   })
 })
 

@@ -37,7 +37,7 @@ describe('adapterOas.parse', () => {
 
     await adapter.parse(withRef, { harness: createHarness({ root: mocks }) })
 
-    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks, security: { read: false }, restricted: true }) })).rejects.toThrow(
+    await expect(adapter.parse(withRef, { harness: createHarness({ root: mocks, security: { read: false }, locked: true }) })).rejects.toThrow(
       /Refused the local file/,
     )
   })

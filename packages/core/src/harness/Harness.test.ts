@@ -151,7 +151,7 @@ describe('Harness.read', () => {
   it('reads no file when `read` is false, not even beside the input', async () => {
     const root = await project({ 'Pet.yaml': 'type: object' })
 
-    const harness = createHarness({ root, input: path.join(root, 'openapi.yaml'), security: { read: false }, restricted: true })
+    const harness = createHarness({ root, input: path.join(root, 'openapi.yaml'), security: { read: false }, locked: true })
 
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })
@@ -159,7 +159,7 @@ describe('Harness.read', () => {
   it('reads only the checkout on a managed agent', async () => {
     const root = await project({ 'Pet.yaml': 'type: object' })
     const checkout = await project({ 'Pet.yaml': 'type: string' })
-    const harness = createHarness({ root, security: { read: false }, restricted: true }).withFolder(checkout)
+    const harness = createHarness({ root, security: { read: false }, locked: true }).withFolder(checkout)
 
     await expect(harness.read(path.join(checkout, 'Pet.yaml'))).resolves.toBe('type: string')
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_ACCESS_REFUSED')
@@ -181,10 +181,10 @@ describe('Harness.read', () => {
     await expect(harness.read('notes.txt')).resolves.toBe('type: object')
   })
 
-  it('reads no file on a restricted run whose config sets read to false', async () => {
+  it('reads no file on a locked run whose config sets read to false', async () => {
     const root = await project({ 'Pet.yaml': 'type: object' })
 
-    const harness = createHarness({ root, security: { read: false }, restricted: true })
+    const harness = createHarness({ root, security: { read: false }, locked: true })
 
     await expect(codeOf(harness.read('Pet.yaml'))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })
@@ -323,14 +323,14 @@ describe('Harness.fetch', () => {
     await expect(codeOf(harness.fetch('https://example.com/x'))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })
 
-  it('reaches no host on a restricted run whose config sets net to false', () => {
-    const harness = createHarness({ root, security: { net: false }, restricted: true })
+  it('reaches no host on a locked run whose config sets net to false', () => {
+    const harness = createHarness({ root, security: { net: false }, locked: true })
 
     expect(harness.allows('https://example.com/x')).toBe(false)
   })
 
-  it('reaches no public host on a restricted run whose config lists hosts', () => {
-    const harness = createHarness({ root, security: { net: { public: false, allow: ['10.0.0.5'] } }, restricted: true })
+  it('reaches no public host on a locked run whose config lists hosts', () => {
+    const harness = createHarness({ root, security: { net: { public: false, allow: ['10.0.0.5'] } }, locked: true })
 
     expect(harness.allows('https://example.com/x')).toBe(false)
     expect(harness.allows('http://10.0.0.5/x')).toBe(false)
@@ -351,15 +351,8 @@ describe('Harness.fetch', () => {
     expect(harness.allows('http://127.0.0.1:9000/admin.json')).toBe(false)
   })
 
-  it('trusts only the URL input itself with exactInput', () => {
-    const harness = createHarness({ root, input: 'http://127.0.0.1:3000/openapi.json', exactInput: true })
-
-    expect(harness.allows('http://127.0.0.1:3000/openapi.json')).toBe(true)
-    expect(harness.allows('http://127.0.0.1:3000/internal/admin.json')).toBe(false)
-  })
-
-  it('says that the config cannot add a host when a restricted run refuses a listed one', async () => {
-    const harness = createHarness({ root, security: { net: { public: false, allow: ['specs.corp.internal'] } }, restricted: true })
+  it('says that the config cannot add a host when a locked run refuses a listed one', async () => {
+    const harness = createHarness({ root, security: { net: { public: false, allow: ['specs.corp.internal'] } }, locked: true })
 
     const error = await harness.fetch('https://specs.corp.internal/x').catch((caught: unknown) => caught)
 
@@ -383,7 +376,7 @@ describe('Harness.fetch', () => {
   })
 
   it('keeps a shared run on public hosts when the config opens every host', async () => {
-    const harness = createHarness({ root, security: { read: false, net: true }, restricted: true })
+    const harness = createHarness({ root, security: { read: false, net: true }, locked: true })
 
     await expect(codeOf(harness.fetch('http://127.0.0.1/x'))).resolves.toBe('KUBB_ACCESS_REFUSED')
   })

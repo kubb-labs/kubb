@@ -120,4 +120,3 @@ A host on NO_PROXY gets a direct connection, with the address check. An entry is
 | A hosted Kubb Studio agent | Only the repository of a git input | Only close |
 
 - "Only close" means a deny list, `false`, and `net.public: false` apply. An `allow` list and `true` do not.
-- A Kubb Studio agent trusts only the URL of a URL input, not its host. A `$ref` to another path on that host gets the address check.

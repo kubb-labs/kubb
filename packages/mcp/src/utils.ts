@@ -52,7 +52,7 @@ export async function checkInputPath({ input, root, base }: { input: string; roo
  * The client may have written the config too, so its `security` can only close the run further.
  */
 export function clientHarness({ base, security }: { base: string; security?: Security }): Harness {
-  return createHarness({ root: base, security, restricted: true })
+  return createHarness({ root: base, security, locked: true })
 }
 
 /**

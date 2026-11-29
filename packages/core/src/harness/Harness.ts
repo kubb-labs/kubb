@@ -7,7 +7,7 @@ import { Diagnostics } from '../diagnostics.ts'
 import { host } from '../host.ts'
 import { getInputKind } from '../input.ts'
 import type { Input } from '../types.ts'
-import { isDenied, expand, hostOf, isGlob, matchesHost, matchesPath, portOf, requestOf, usesProxy } from './match.ts'
+import { isDenied, expand, hostOf, isGlob, matchesHost, matchesPath, portOf, usesProxy } from './match.ts'
 import { nodeTransport } from './nodeTransport.ts'
 import { defaultSecurity } from './defaults.ts'
 import { foldNet, foldRead, narrowOnly } from './policy.ts'
@@ -32,13 +32,9 @@ export type HarnessOptions = {
   net: NetPolicy
   folders?: Array<string>
   /**
-   * URLs that are requested without the address check, such as the input of a restricted run.
-   */
-  urls?: Array<string>
-  /**
    * `true` when the config of the run cannot open a host, which the refusal message then says.
    */
-  restricted?: boolean
+  locked?: boolean
 }
 
 // Without the query string and credentials, which may hold a token.
@@ -168,9 +164,9 @@ export class Harness {
     return denied && `the host matches the deny pattern \`${denied}\``
   }
 
-  // The input URL of the run, or a host in `net.allow`.
+  // A host in `net.allow`, which includes the host of the input.
   #trusts(url: URL): boolean {
-    return Boolean(this.#options.urls?.includes(requestOf(url))) || this.#options.net.allow.some((pattern) => matchesHost({ pattern, url }))
+    return this.#options.net.allow.some((pattern) => matchesHost({ pattern, url }))
   }
 
   #decide(url: URL): Verdict {
@@ -182,7 +178,7 @@ export class Harness {
     if (mode === 'all' || this.#trusts(url)) return { guard: false, proxy: viaProxy }
     if (!this.#options.net.public)
       return {
-        refusal: this.#options.restricted ? 'this run reaches only hosts it already trusts, and its config cannot add one' : 'the host is not in `net.allow`',
+        refusal: this.#options.locked ? 'this run reaches only hosts it already trusts, and its config cannot add one' : 'the host is not in `net.allow`',
       }
     const name = hostOf(url)
     if (net.isIP(name) && !isPublicAddress(name)) return { refusal: 'the host is not a public address' }
@@ -229,43 +225,29 @@ export class Harness {
   }
 }
 
-// What the config's own `input` opens. With `exact`, a URL input opens that URL alone, not its host.
-function trustedInput({ root, input, exact }: { root: string; input: Input | undefined; exact: boolean }): Record<'folders' | 'hosts' | 'urls', Array<string>> {
-  const nothing = { folders: [], hosts: [], urls: [] }
-  if (typeof input !== 'string') return nothing
+// What the config's own `input` opens: the folder of a file, or the host of a URL or git repository.
+function trustedInput({ root, input }: { root: string; input: Input | undefined }): Record<'folders' | 'hosts', Array<string>> {
+  if (typeof input !== 'string') return { folders: [], hosts: [] }
   const kind = getInputKind(input)
   // The URL parser reads `C:/spec.yaml` as a URL with the scheme `c:`, so a URL that is not http is a file too.
   const isFile = kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
-  if (isFile) return { ...nothing, folders: [path.dirname(path.resolve(root, input))] }
+  if (isFile) return { folders: [path.dirname(path.resolve(root, input))], hosts: [] }
   // A git input names its repository after `git+`.
   const target = input.replace(/^git\+/, '')
-  if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return nothing
+  if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return { folders: [], hosts: [] }
   const url = new URL(target)
-  if (exact) return { ...nothing, urls: [requestOf(url)] }
-  return { ...nothing, hosts: [`${url.hostname}:${portOf(url)}`] }
+
+  return { folders: [], hosts: [`${url.hostname}:${portOf(url)}`] }
 }
 
 /**
  * Builds the harness for one run: the built-in rules, with the `security` of the config added.
  * `input` is the input the config itself names, which is trusted: the folder of a local file is readable
  * wherever local files are, and the origin of a URL is allowed.
- * With `restricted`, the config can only close the run further, for a host that may not have written it.
- * With `exactInput`, only the input URL itself is trusted, for a host that reads specs another party sends.
+ * With `locked`, the config can only close the run further, for a host that may not have written it.
  */
-export function createHarness({
-  root,
-  input,
-  security = {},
-  restricted = false,
-  exactInput = false,
-}: {
-  root: string
-  input?: Input
-  security?: Security
-  restricted?: boolean
-  exactInput?: boolean
-}): Harness {
-  const levels = [defaultSecurity, restricted ? narrowOnly(security) : security]
+export function createHarness({ root, input, security = {}, locked = false }: { root: string; input?: Input; security?: Security; locked?: boolean }): Harness {
+  const levels = [defaultSecurity, locked ? narrowOnly(security) : security]
   const readPolicy = levels.reduce<ReadPolicy>((policy, set) => foldRead({ policy, value: set?.read }), { mode: 'none', allow: [], deny: [], extensions: [] })
   const netPolicy = levels.reduce<NetPolicy>((policy, set) => foldNet({ policy, value: set?.net }), {
     mode: 'none',
@@ -275,14 +257,13 @@ export function createHarness({
     proxy: false,
     transport: nodeTransport,
   })
-  const trusted = trustedInput({ root, input, exact: exactInput })
+  const trusted = trustedInput({ root, input })
 
   return new Harness({
     root,
     read: readPolicy.mode === 'none' ? readPolicy : { ...readPolicy, allow: [...readPolicy.allow, ...trusted.folders] },
     net: { ...netPolicy, allow: [...netPolicy.allow, ...trusted.hosts] },
-    urls: trusted.urls,
-    restricted,
+    locked,
   })
 }
 

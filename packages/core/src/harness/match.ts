@@ -79,9 +79,3 @@ export function usesProxy(url: URL): boolean {
 
   return !bypassed.some((entry) => entry === '*' || (entry !== '' && [entry, `*.${entry}`].some((pattern) => matchesHost({ pattern, url }))))
 }
-
-// Without the fragment, which is never sent.
-export function requestOf(url: string | URL): string {
-  const { href, hash } = new URL(url)
-  return hash ? href.slice(0, -hash.length) : href
-}
