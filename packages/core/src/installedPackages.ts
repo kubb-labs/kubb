@@ -17,7 +17,7 @@ async function findPackageDir(dirs: Array<string>): Promise<string | undefined> 
   return undefined
 }
 
-type ReadInstalledPackagesOptions = {
+export type ReadInstalledPackagesOptions = {
   root: string
   packages?: Iterable<string>
   resolveFrom?: Array<string>
