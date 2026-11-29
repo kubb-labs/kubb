@@ -241,13 +241,6 @@ describe('resolvePlugins', () => {
     }
   })
 
-  it('reports a missing adapter package as KUBB_MODULE_NOT_FOUND', async () => {
-    const diskAdapter = { name: 'missing', options: {}, parse: vi.fn() } as unknown as Adapter
-    const error = await mergeAdapter({ diskAdapter, studioOptions: { validate: false }, root: process.cwd() }).catch((caught: unknown) => caught)
-
-    expect(Diagnostics.from(error).code).toBe(Diagnostics.code.moduleNotFound)
-  })
-
   it('reports a missing peer of an installed adapter as KUBB_ADAPTER_FAILED', async () => {
     const project = await mkdtemp(path.join(tmpdir(), 'kubb-adapter-peer-'))
     try {

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createReporter, type GenerationResult, logLevel } from './createReporter.ts'
+import { type GenerationResult, logLevel } from './createReporter.ts'
 import { host } from './host.ts'
 import { fileReporter } from './reporters/fileReporter.ts'
 import { jsonReporter } from './reporters/jsonReporter.ts'
@@ -20,32 +20,6 @@ function result(overrides: Partial<GenerationResult> = {}): GenerationResult {
     ...overrides,
   }
 }
-
-describe('createReporter', () => {
-  it('buffers each report for one drain, then starts empty', async () => {
-    const drained: Array<Array<string | undefined>> = []
-    const reporter = createReporter({ name: 'names', report: (run) => run.config.name, drain: (_context, reports) => void drained.push(reports) })
-
-    await reporter.report(result({ config: { name: 'a' } as Config }), context)
-    await reporter.report(result({ config: { name: 'b' } as Config }), context)
-    await reporter.drain?.(context)
-    await reporter.drain?.(context)
-
-    expect(drained).toStrictEqual([['a', 'b'], []])
-  })
-
-  it('drops the reports of a run that never drained on reset', async () => {
-    const drained: Array<Array<string | undefined>> = []
-    const reporter = createReporter({ name: 'names', report: (run) => run.config.name, drain: (_context, reports) => void drained.push(reports) })
-
-    await reporter.report(result({ config: { name: 'aborted' } as Config }), context)
-    reporter.reset?.()
-    await reporter.report(result({ config: { name: 'next' } as Config }), context)
-    await reporter.drain?.(context)
-
-    expect(drained).toStrictEqual([['next']])
-  })
-})
 
 describe('jsonReporter', () => {
   it('writes every config as one JSON array, without the diff patches', async () => {

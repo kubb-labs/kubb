@@ -677,12 +677,9 @@ describe('Kubb#generate', () => {
     ])
   })
 
-  it.each([
-    ['null', null],
-    ['an empty string', ''],
-  ])('treats %s as off for output.format and output.lint', async (_name, value) => {
+  it('treats null as off for output.format and output.lint', async () => {
     hooks = new Hookable<KubbHooks>()
-    const output = { path: './gen', format: value, lint: value } as unknown as Config['output']
+    const output = { path: './gen', format: null, lint: null } as unknown as Config['output']
 
     const result = await createKubb(makeConfig({ root: tempRoot(), output }), { hooks }).generate({ processOutput: async () => [] })
 

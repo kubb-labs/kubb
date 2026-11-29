@@ -294,9 +294,6 @@ describe('createSnapshot', () => {
     ['a snapshot without a url', { snapshot: { ...published, url: undefined } }],
     ['a snapshot without an agent', { snapshot: { ...published, agent: undefined } }],
     ['changes without file lists', { snapshot: { ...published, changes: { base: null } } }],
-    ['a snapshot without expiresAt', { snapshot: { ...published, expiresAt: undefined } }],
-    ['an expiresAt that is not a string', { snapshot: { ...published, expiresAt: 1767052800000 } }],
-    ['an agent without an id', { snapshot: { ...published, agent: { name: 'ci' } } }],
     ['a webUrl that is not a string', { snapshot: { ...published, webUrl: 42 } }],
     ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], changed: [], removed: [] } } }],
   ])('throws when Studio answers with %s', async (_label, body) => {

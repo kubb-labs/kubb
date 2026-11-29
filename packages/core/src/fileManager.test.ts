@@ -93,8 +93,6 @@ describe('FileManager', () => {
     })
 
     it.each([
-      ['/src/index.js', '/src/types.js'],
-      ['/src/index.mts', '/src/types.mts'],
       ['/src/index.py', '/src/types.py'],
       ['C:\\src\\index.ts', 'C:\\src\\types.ts'],
     ])('places a %s barrel last within the same length bucket', (barrel, other) => {

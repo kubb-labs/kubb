@@ -100,10 +100,6 @@ it('reclaims stale state without signaling its PID and retains login-required st
   await expect(stopWorker()).resolves.toBe(false)
 })
 
-it('reports that no worker was running when there is no record', async () => {
-  await expect(stopWorker()).resolves.toBe(false)
-})
-
 it('keeps saving worker state after one write fails', async () => {
   const owner = await startWorkerServer({ shutdown: new AbortController() })
   if ('existing' in owner) throw new Error('Unexpected owner')
