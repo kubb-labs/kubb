@@ -40,12 +40,6 @@ export type HarnessOptions = {
   restricted?: boolean
 }
 
-// The URL parser reads `C:/spec.yaml` as a URL with the scheme `c:`.
-function isLocalInput(input: string): boolean {
-  const kind = getInputKind(input)
-  return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
-}
-
 // Without the query string and credentials, which may hold a token.
 function display(url: URL): string {
   return `${url.origin}${url.pathname}`
@@ -73,20 +67,14 @@ function redirectOf({ url, response, hop }: { url: URL; response: Response; hop:
   const location = response.headers.get('location')
   if (!REDIRECTS.has(response.status) || !location) return undefined
   const next = new URL(location, url)
-  const problem = (() => {
-    if (hop === MAX_REDIRECTS) return `Stopped after ${MAX_REDIRECTS} redirects at ${display(url)}`
-    if (url.protocol === 'https:' && next.protocol === 'http:') return `Refused a redirect from https to http: ${display(next)}`
-    return undefined
-  })()
-  if (!problem) return next
-  void response.body?.cancel()
-  throw new Error(problem)
-}
+  const stop = (message: string): never => {
+    void response.body?.cancel()
+    throw new Error(message)
+  }
+  if (hop === MAX_REDIRECTS) stop(`Stopped after ${MAX_REDIRECTS} redirects at ${display(url)}`)
+  if (url.protocol === 'https:' && next.protocol === 'http:') stop(`Refused a redirect from https to http: ${display(next)}`)
 
-function shapeRefusal(url: URL): string | undefined {
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return `only http and https URLs are fetched, not ${url.protocol}`
-  if (url.username || url.password) return 'the URL holds credentials'
-  return undefined
+  return next
 }
 
 const plainLookup: net.LookupFunction = (hostname, options, callback) => {
@@ -172,13 +160,14 @@ export class Harness {
   }
 
   #denial(url: URL): string | undefined {
-    const shape = shapeRefusal(url)
-    if (shape) return shape
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return `only http and https URLs are fetched, not ${url.protocol}`
+    if (url.username || url.password) return 'the URL holds credentials'
     if (this.#options.net.mode === 'none') return 'this run has no network access'
     const denied = this.#options.net.deny.find((pattern) => matchesHost({ pattern, url }))
     return denied && `the host matches the deny pattern \`${denied}\``
   }
 
+  // The input URL of the run, or a host in `net.allow`.
   #trusts(url: URL): boolean {
     return Boolean(this.#options.urls?.includes(requestOf(url))) || this.#options.net.allow.some((pattern) => matchesHost({ pattern, url }))
   }
@@ -243,7 +232,10 @@ export class Harness {
 function trustedInput({ root, input, exact }: { root: string; input: Input | undefined; exact: boolean }): Record<'folders' | 'hosts' | 'urls', Array<string>> {
   const nothing = { folders: [], hosts: [], urls: [] }
   if (typeof input !== 'string') return nothing
-  if (isLocalInput(input)) return { ...nothing, folders: [path.dirname(path.resolve(root, input))] }
+  const kind = getInputKind(input)
+  // The URL parser reads `C:/spec.yaml` as a URL with the scheme `c:`, so a URL that is not http is a file too.
+  const isFile = kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
+  if (isFile) return { ...nothing, folders: [path.dirname(path.resolve(root, input))] }
   // A git input names its repository after `git+`.
   const target = input.replace(/^git\+/, '')
   if (!/^https?:\/\//i.test(target) || !URL.canParse(target)) return nothing

@@ -36,18 +36,17 @@ export function foldRead({ policy, value }: { policy: ReadPolicy; value: Securit
   }
 }
 
-// A list means only those hosts and `false` means none, which a later object without `public` keeps.
-function publicOf(policy: NetPolicy): boolean {
-  if (policy.mode === 'none') return false
-  return policy.mode === 'all' || policy.public
-}
-
 export function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityNet | undefined }): NetPolicy {
   if (value === undefined) return policy
   if (value === false) return { ...policy, mode: 'none', allow: [] }
   if (value === true) return { ...policy, mode: 'all' }
   if (Array.isArray(value)) return { ...policy, mode: 'list', public: false, allow: [...policy.allow, ...value] }
   return mergeNet({ policy, value })
+}
+
+// A list means only those hosts and `false` means none, which a later object without `public` keeps.
+function publicOf(policy: NetPolicy): boolean {
+  return policy.mode === 'all' || (policy.mode === 'list' && policy.public)
 }
 
 function mergeNet({ policy, value }: { policy: NetPolicy; value: Exclude<SecurityNet, boolean | Array<string>> }): NetPolicy {
@@ -68,15 +67,14 @@ function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
   return typeof value === 'object' && !Array.isArray(value) ? (value.deny ?? []) : []
 }
 
-// What of a `net` value can only close a run: `false`, its deny list, and `public: false`, which a list implies.
-function narrowNet(value: SecurityNet | undefined): SecurityNet {
-  if (value === false) return false
-  const closed = Array.isArray(value) || (typeof value === 'object' && value.public === false)
-  return closed ? { public: false, deny: denyOf(value) } : { deny: denyOf(value) }
-}
+// What of a set can only close a run: `false`, the deny lists, and `net.public: false`, which a `net` list implies.
+function narrowOnly({ read, net }: SecuritySet = {}): SecuritySet {
+  const closesPublic = Array.isArray(net) || (typeof net === 'object' && net.public === false)
 
-function narrowOnly(set: SecuritySet | undefined): SecuritySet {
-  return { read: set?.read === false ? false : { deny: denyOf(set?.read) }, net: narrowNet(set?.net) }
+  return {
+    read: read === false ? false : { deny: denyOf(read) },
+    net: net === false ? false : { deny: denyOf(net), ...(closesPublic && { public: false }) },
+  }
 }
 
 // A shared kind takes only the rules of the config's `default` that close it, so a wide default never opens it.

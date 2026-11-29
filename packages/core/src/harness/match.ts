@@ -67,22 +67,17 @@ export function matchesHost({ pattern, url }: { pattern: string; url: URL }): bo
   return host === name
 }
 
-function hasProxy(url: URL): boolean {
-  const env = host.env()
-  const names = url.protocol === 'https:' ? ['HTTPS_PROXY', 'https_proxy'] : ['HTTP_PROXY', 'http_proxy']
-  return names.some((name) => Boolean(env[name]))
-}
-
-// A host on NO_PROXY gets a direct connection, as `example.com`, `.example.com`, `host:port` or `*`.
-function bypassesProxy(url: URL): boolean {
-  const env = host.env()
-  const entries = (env['NO_PROXY'] || env['no_proxy'] || '').split(',').map((entry) => entry.trim().replace(/^\*?\./, ''))
-
-  return entries.some((entry) => entry === '*' || (entry !== '' && [entry, `*.${entry}`].some((pattern) => matchesHost({ pattern, url }))))
-}
-
+/**
+ * Whether a request to `url` goes through HTTP_PROXY or HTTPS_PROXY. A host on NO_PROXY connects
+ * directly, listed as `example.com`, `.example.com`, `host:port` or `*`.
+ */
 export function usesProxy(url: URL): boolean {
-  return hasProxy(url) && !bypassesProxy(url)
+  const env = host.env()
+  const proxy = url.protocol === 'https:' ? env['HTTPS_PROXY'] || env['https_proxy'] : env['HTTP_PROXY'] || env['http_proxy']
+  if (!proxy) return false
+  const bypassed = (env['NO_PROXY'] || env['no_proxy'] || '').split(',').map((entry) => entry.trim().replace(/^\*?\./, ''))
+
+  return !bypassed.some((entry) => entry === '*' || (entry !== '' && [entry, `*.${entry}`].some((pattern) => matchesHost({ pattern, url }))))
 }
 
 // Without the fragment, which is never sent.

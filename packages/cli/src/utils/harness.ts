@@ -6,19 +6,16 @@ import { createHarness, type Harness } from '@kubb/core'
  */
 export const TELEMETRY_URL = 'https://otlp.kubb.dev'
 
-function isOptedOut(): boolean {
-  return ['DO_NOT_TRACK', 'KUBB_DISABLE_TELEMETRY'].some((name) => ['1', 'true'].includes(process.env[name] ?? ''))
-}
-
 /**
  * The harness for the requests the CLI makes itself: the version check, the extension registry, and telemetry.
  * `DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` deny the telemetry host. `trusted` are URLs the user set, such as
  * `KUBB_REGISTRY`, whose hosts are allowed.
  */
 export function cliHarness({ trusted = [] }: { trusted?: Array<string> } = {}): Harness {
+  const optedOut = ['DO_NOT_TRACK', 'KUBB_DISABLE_TELEMETRY'].some((name) => ['1', 'true'].includes(process.env[name] ?? ''))
   const net = {
     allow: trusted.map((url) => new URL(url).host),
-    deny: isOptedOut() ? [new URL(TELEMETRY_URL).host] : [],
+    deny: optedOut ? [new URL(TELEMETRY_URL).host] : [],
     // As with the global `fetch` of Node, the proxy is used only with this variable set.
     proxy: process.env.NODE_USE_ENV_PROXY === '1',
   }
