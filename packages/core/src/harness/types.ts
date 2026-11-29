@@ -1,12 +1,5 @@
 import type net from 'node:net'
 
-export type TransportInit = {
-  signal: AbortSignal
-  headers: Headers
-  lookup: net.LookupFunction
-  proxy: boolean
-}
-
 /**
  * Opens the connection for one GET request and returns the answer as is, a redirect included.
  * The harness checks the host and follows redirects itself.
@@ -17,7 +10,7 @@ export type Transport = {
    * for a run that must stay on public hosts, since the address check happens in that lookup.
    */
   guarded: boolean
-  fetch(url: URL, init: TransportInit): Promise<Response>
+  fetch(url: URL, init: { signal: AbortSignal; headers: Headers; lookup: net.LookupFunction; proxy: boolean }): Promise<Response>
 }
 
 /**

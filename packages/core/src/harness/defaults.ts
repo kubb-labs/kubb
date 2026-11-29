@@ -27,9 +27,6 @@ export const defaultSecurity = {
     net: { public: true },
   },
   cli: { net: true },
-  ci: {},
-  mcp: {},
-  agent: {},
   sandbox: { read: false },
   managed: { read: false },
-} as const satisfies Required<Security>
+} as const satisfies Security

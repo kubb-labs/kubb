@@ -14,20 +14,19 @@ import type { Security, SecurityKind, SecurityNet, SecurityRead, SecuritySet, Tr
 const MAX_REDIRECTS = 5
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const TIMEOUT_MS = 60_000
-const MAX_BYTES = 50 * 1024 * 1024
 const SHARED_KINDS = new Set<SecurityKind>(['sandbox', 'managed'])
 const GLOB_TOKENS: Record<string, string> = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' }
 
 type Mode = 'none' | 'list' | 'all'
 
-type ReadPolicy = {
+export type ReadPolicy = {
   mode: Mode
   allow: Array<string>
   deny: Array<string>
   extensions: Array<string>
 }
 
-type NetPolicy = {
+export type NetPolicy = {
   mode: Mode
   public: boolean
   allow: Array<string>
@@ -42,7 +41,7 @@ type Verdict = { refusal: string } | { guard: boolean }
  * What a harness enforces, after the sets of a `security` config are merged for one kind of run.
  * `folders` are always readable, such as the git checkout a managed agent made.
  */
-type HarnessOptions = {
+export type HarnessOptions = {
   root: string
   read: ReadPolicy
   net: NetPolicy
@@ -63,6 +62,11 @@ function foldRead({ policy, value }: { policy: ReadPolicy; value: SecurityRead |
   }
 }
 
+// A list means only those hosts, which a later object without `public` keeps.
+function publicOf(policy: NetPolicy): boolean {
+  return policy.mode === 'list' ? policy.public : true
+}
+
 function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityNet | undefined }): NetPolicy {
   if (value === undefined) return policy
   if (value === false) return { ...policy, mode: 'none', allow: [] }
@@ -71,8 +75,7 @@ function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityNet | un
 
   return {
     mode: 'list',
-    // A list before this object means only those hosts, which an object without `public` keeps.
-    public: value.public ?? (policy.mode === 'list' ? policy.public : true),
+    public: value.public ?? publicOf(policy),
     allow: [...policy.allow, ...(value.allow ?? [])],
     deny: [...policy.deny, ...(value.deny ?? [])],
     proxy: value.proxy ?? policy.proxy,
@@ -88,7 +91,9 @@ function denyOf(value: SecurityRead | SecurityNet | undefined): Array<string> {
 function levelsOf({ security, kind }: { security: Security; kind: SecurityKind }): Array<SecuritySet | undefined> {
   const own = SHARED_KINDS.has(kind) ? { read: { deny: denyOf(security.default?.read) }, net: { deny: denyOf(security.default?.net) } } : security.default
 
-  return [defaultSecurity.default, own, defaultSecurity[kind], security[kind]]
+  const builtIn: Security = defaultSecurity
+
+  return [builtIn.default, own, builtIn[kind], security[kind]]
 }
 
 function globToRegExp(glob: string): RegExp {
@@ -162,18 +167,10 @@ function refuse({ target, reason, help, cause }: { target: string; reason: strin
   })
 }
 
-function limitBody(response: Response): Response {
-  if (!response.body) return response
-  let total = 0
-  const limit = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      total += chunk.byteLength
-      if (total > MAX_BYTES) return controller.error(new Error('The response is larger than 50 MB'))
-      controller.enqueue(chunk)
-    },
-  })
-
-  return new Response(response.body.pipeThrough(limit), { status: response.status, statusText: response.statusText, headers: response.headers })
+function shapeRefusal(url: URL): string | undefined {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return `only http and https URLs are fetched, not ${url.protocol}`
+  if (url.username || url.password) return 'the URL holds credentials'
+  return undefined
 }
 
 const plainLookup: net.LookupFunction = (hostname, options, callback) => {
@@ -258,8 +255,8 @@ export class Harness {
 
   #decide(url: URL): Verdict {
     const { mode, allow, deny, proxy } = this.#net
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return { refusal: `only http and https URLs are fetched, not ${url.protocol}` }
-    if (url.username || url.password) return { refusal: 'the URL holds credentials' }
+    const shape = shapeRefusal(url)
+    if (shape) return { refusal: shape }
     if (mode === 'none') return { refusal: 'this run has no network access' }
     const denied = deny.find((pattern) => matchesHost({ pattern, url }))
     if (denied) return { refusal: `the host matches the deny pattern \`${denied}\`` }
@@ -292,7 +289,7 @@ export class Harness {
     })
 
     const location = response.headers.get('location')
-    if (!REDIRECTS.has(response.status) || !location) return limitBody(response)
+    if (!REDIRECTS.has(response.status) || !location) return response
 
     await response.body?.cancel()
     if (hop === MAX_REDIRECTS) throw new Error(`Stopped after ${MAX_REDIRECTS} redirects at ${display(url)}`)
@@ -304,7 +301,7 @@ export class Harness {
 
   /**
    * Sends a GET request and follows up to 5 redirects, with the `net` rules checked for every hop.
-   * It stops after 60 seconds or 50 MB. Throws `KUBB_REF_REFUSED` for a host the rules do not allow.
+   * It stops after 60 seconds. Throws `KUBB_REF_REFUSED` for a host the rules do not allow.
    */
   fetch(url: string | URL, { headers, signal }: { headers?: HeadersInit; signal?: AbortSignal } = {}): Promise<Response> {
     const timeout = AbortSignal.timeout(TIMEOUT_MS)

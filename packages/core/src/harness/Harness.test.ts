@@ -284,17 +284,6 @@ describe('Harness.fetch', () => {
     expect(seen).toStrictEqual(['application/json'])
   })
 
-  it('stops reading a body larger than 50 MB', async () => {
-    const megabyte = new Uint8Array(1024 * 1024)
-    const body = () => new ReadableStream<Uint8Array>({ pull: (controller) => controller.enqueue(megabyte) })
-    const transport = memoryTransport({ 'https://example.com/big': () => new Response(body()) })
-    const harness = createHarness({ root, security: { default: { net: { transport } } } }, { kind: 'ci' })
-
-    const response = await harness.fetch('https://example.com/big')
-
-    await expect(response.arrayBuffer()).rejects.toThrow('larger than 50 MB')
-  })
-
   it('throws for an unguarded transport on a run that must stay public', () => {
     const transport = memoryTransport({}, { guarded: false })
 
