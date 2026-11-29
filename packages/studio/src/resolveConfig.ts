@@ -444,9 +444,12 @@ async function rebuildExtension<T extends Adapter | Parser>({
   const { name } = resolveMeta(disk)
   const installed = [...extensions.values()].find(({ manifest }) => manifest.kind === kind && manifest.name === name)
   const packageName = installed?.package ?? `@kubb/${kind}-${name}`
+  const notFoundCode = kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.moduleNotFound
   const factory = await loadFactory({ packageName, extensions, kind, root }).catch((cause: unknown) => {
+    // An installed extension that fails to load, such as on a missing peer, keeps its own error.
+    if (Diagnostics.from(cause).code !== notFoundCode) throw cause
     throw new Diagnostics.Error({
-      code: kind === 'plugin' ? Diagnostics.code.pluginNotFound : Diagnostics.code.moduleNotFound,
+      code: notFoundCode,
       severity: 'error',
       message: `The ${kind} "${name}" is not an installed Kubb extension, so Studio cannot change its options. Edit it in the config file.`,
       cause: toError(cause),

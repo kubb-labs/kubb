@@ -248,6 +248,25 @@ describe('resolvePlugins', () => {
     expect(Diagnostics.from(error).code).toBe(Diagnostics.code.moduleNotFound)
   })
 
+  it('reports a missing peer of an installed adapter as KUBB_ADAPTER_FAILED', async () => {
+    const project = await mkdtemp(path.join(tmpdir(), 'kubb-adapter-peer-'))
+    try {
+      const pkg = path.join(project, 'node_modules/@acme/kubb-adapter-peer')
+      await mkdir(pkg, { recursive: true })
+      await writeFile(path.join(pkg, 'package.json'), JSON.stringify({ name: '@acme/kubb-adapter-peer', type: 'module', main: 'index.js' }))
+      await writeFile(path.join(pkg, 'index.js'), `import '@acme/missing-peer'\nexport const adapterPeer = () => ({ name: 'peer' })\n`)
+      const extensions = new Map([['@acme/kubb-adapter-peer', extension('@acme/kubb-adapter-peer', { kind: 'adapter', name: 'peer', export: 'adapterPeer' })]])
+      const diskAdapter = { name: 'peer', options: {}, parse: vi.fn() } as unknown as Adapter
+
+      const error = await mergeAdapter({ diskAdapter, studioOptions: { validate: false }, extensions, root: project }).catch((caught: unknown) => caught)
+
+      expect(error).toHaveProperty('message', expect.stringContaining("is installed but failed to load: Cannot find package '@acme/missing-peer'"))
+      expect(Diagnostics.from(error).code).toBe(Diagnostics.code.adapterFailed)
+    } finally {
+      await rm(project, { recursive: true, force: true })
+    }
+  })
+
   it('refuses an installed extension that is not a plugin', async () => {
     const extensions = new Map([['@acme/kubb-adapter-x', extension('@acme/kubb-adapter-x', { kind: 'adapter', name: 'adapter-x', export: 'adapterX' })]])
 
