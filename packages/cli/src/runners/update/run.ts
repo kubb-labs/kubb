@@ -38,12 +38,12 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
   spinner.start('Generating with the new versions')
   try {
     // Imported here, so the config loader and the generate path never slow down `kubb --help`.
-    const [{ getConfigs }, { generate }, { default: installReporters }] = await Promise.all([
+    const [{ loadConfigs }, { generate }, { default: installReporters }] = await Promise.all([
       import('../../config.ts'),
       import('../generate/run.ts'),
       import('../../loggers/reporters.ts'),
     ])
-    const { configs } = await getConfigs({ configPath })
+    const { configs } = await loadConfigs({ configPath })
     const hooks = new Hookable<KubbHooks>()
     const changes: FileChanges = { added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0 }
     const collect: Reporter = {

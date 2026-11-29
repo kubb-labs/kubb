@@ -5,7 +5,7 @@ import { findConfigFile } from '@internals/shared'
 import { toError } from '@internals/utils'
 import { type Config, checkoutGitInput, Diagnostics, getInputKind } from '@kubb/core'
 import { trackRun } from '../../telemetry.ts'
-import { getConfigs } from '../../config.ts'
+import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
 import { logCommandSummary } from '../../ui/summary.ts'
 
@@ -30,7 +30,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     const configFile = configPath ?? findConfigFile()
     // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
     const loaded = configFile
-      ? await getConfigs({ configPath: configFile, input }).catch((error) => {
+      ? await loadConfigs({ configPath: configFile, input }).catch((error) => {
           if (configPath) throw error
         })
       : undefined

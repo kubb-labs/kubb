@@ -70,7 +70,7 @@ function toDocumentEdit(edit: SetInputEdit): KeptEdit {
   return { ...edit, input: `./${fileName}`, document: { fileName, text: edit.input } }
 }
 
-async function keepInput(edit: ConfigEdit, context: ConfigSaveContext): Promise<KeptEdit> {
+async function keepInput({ edit, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {
   if (!isSetInputEdit(edit)) return edit
   if (!context.permissions().allowSaveInput) {
     await context.warn({ message: `Ignored the spec to save: ${AgentMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: AgentPermission.SAVE_INPUT })
@@ -136,7 +136,7 @@ async function writeDocuments({ kept, outcomes, root }: { kept: Array<KeptEdit>;
 /**
  * Applies Studio's config edits, and writes the spec documents that `set-input` edits name.
  */
-export async function saveConfig(input: SaveConfigInput, context: ConfigSaveContext): Promise<SaveResult> {
+export async function saveConfig({ input, context }: { input: SaveConfigInput; context: ConfigSaveContext }): Promise<SaveResult> {
   const { configPath, configFile, session } = context
 
   const edits = editsOf(input)
@@ -160,7 +160,7 @@ export async function saveConfig(input: SaveConfigInput, context: ConfigSaveCont
   session.saving = true
   try {
     const kept: Array<KeptEdit> = []
-    for (const edit of edits) kept.push(await keepInput(edit, context))
+    for (const edit of edits) kept.push(await keepInput({ edit, context }))
     const configSource = read(configFile)
     const [source, extensions] = await Promise.all([configSource, readInstalledExtensions({ root: context.root, source: configSource })])
     const applyEdits = (failed: Map<number, string>) => {

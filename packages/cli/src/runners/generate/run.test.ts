@@ -69,7 +69,7 @@ async function bootstrap({ fail = false, reporters, configs = [], check, diff, f
     throw new Error(`exit ${code}`)
   }) as never)
   using _configs = vi
-    .spyOn(config, 'getConfigs')
+    .spyOn(config, 'loadConfigs')
     .mockImplementation(() =>
       fail
         ? Promise.reject(fail instanceof Error ? fail : new Error('Config not defined'))
@@ -196,7 +196,7 @@ describe('reporters', () => {
   } satisfies UserConfig
 
   it('reports a failure for a config written without defineConfig', async () => {
-    // `getConfigs` hands the exported object through as a `Config`, without `reporters`.
+    // `loadConfigs` hands the exported object through as a `Config`, without `reporters`.
     const lines = await bootstrap({ configs: [config as unknown as Config] })
 
     expect(lines.some((line) => line.includes('✗ Generation failed · 1 error'))).toBe(true)
@@ -709,7 +709,7 @@ describe('check', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     const running = run({ logLevel: 'info', watch: true, lockfile: true })
 
     await vi.waitFor(() => expect(stdin.listenerCount('data')).toBe(1), { timeout: 10_000 })
@@ -732,7 +732,7 @@ describe('check', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     let settled = false
     const running = run({ logLevel: 'info', watch: true, reporters: ['json'], lockfile: true }).finally(() => {
       settled = true
@@ -772,7 +772,7 @@ describe('check', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'getConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     const running = run({ logLevel: 'info', watch: true, reporters: ['json'], lockfile: true })
 
     await vi.waitFor(() => expect(rebuilt).toBeDefined(), { timeout: 10_000 })

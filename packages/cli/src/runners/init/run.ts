@@ -7,7 +7,7 @@ import { resolveCommand } from 'package-manager-detector'
 import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME } from '@internals/shared'
 import { exists, formatMs, getElapsedMs, write } from '@internals/utils'
 import { createKubb, Diagnostics, type RegistryEntry } from '@kubb/core'
-import { getConfigs } from '../../config.ts'
+import { loadConfigs } from '../../config.ts'
 import { isHttpUrl, pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
@@ -89,7 +89,7 @@ function buildConfig({ inputPath, outputPath, plugins }: Choices): string {
 
 /** Generates from the config at `configPath` without reporters, and returns how many files it wrote. */
 async function firstRun(configPath: string): Promise<number> {
-  const { configs } = await getConfigs({ configPath })
+  const { configs } = await loadConfigs({ configPath })
   let files = 0
   for (const config of configs) {
     const result = await createKubb(config).generate()
@@ -296,7 +296,8 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
         done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
         plain: true,
       })
-    } else {
+    }
+    if (!yes) {
       await installWithSpinner({
         packages: packagesToInstall,
         names: `${packagesToInstall.length} packages`,

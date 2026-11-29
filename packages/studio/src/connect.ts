@@ -436,17 +436,20 @@ class Agent extends RpcTarget implements AgentApi {
   async saveConfig(input: SaveConfigInput): Promise<SaveResult> {
     this.#assertConnected()
     const { root, configFile, configPath, hooks } = this.#options
-    return saveConfig(input, {
-      root,
-      configFile,
-      configPath,
-      hooks,
-      session: this.#session,
-      permissions: () => this.#permissions,
-      managed: () => this.#managed,
-      busy: () => this.#busy(),
-      warn: (warning) => this.#warn(warning),
-      logCommand: (...args) => this.#logCommand(...args),
+    return saveConfig({
+      input,
+      context: {
+        root,
+        configFile,
+        configPath,
+        hooks,
+        session: this.#session,
+        permissions: () => this.#permissions,
+        managed: () => this.#managed,
+        busy: () => this.#busy(),
+        warn: (warning) => this.#warn(warning),
+        logCommand: (...args) => this.#logCommand(...args),
+      },
     })
   }
 

@@ -69,9 +69,9 @@ function cutPoints(before: Array<string>, after: Array<string>): Array<[number, 
   for (const [anchorBefore, anchorAfter] of findAnchors(before, after)) {
     // The lines between two anchors are unchanged when both sides hold the same lines.
     const unchanged = anchorBefore - i === anchorAfter - j && before.slice(i, anchorBefore).every((line, offset) => line === after[j + offset])
-    if (unchanged && run.length && run.before + run.length === i) {
-      run.length += anchorBefore - i + 1
-    } else {
+    const extendsRun = unchanged && run.length > 0 && run.before + run.length === i
+    if (extendsRun) run.length += anchorBefore - i + 1
+    if (!extendsRun) {
       closeRun()
       run = unchanged ? { before: i, after: j, length: anchorBefore - i + 1 } : { before: anchorBefore, after: anchorAfter, length: 1 }
     }
