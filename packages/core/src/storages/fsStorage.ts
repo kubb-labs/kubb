@@ -35,7 +35,6 @@ const toPath = (key: string) => resolve(host.cwd(), key)
  */
 export const fsStorage = createStorage(() => ({
   name: 'fs',
-  writesToDisk: true,
   async readItem(key: string) {
     return readIfExists(toPath(key))
   },

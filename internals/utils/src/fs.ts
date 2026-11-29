@@ -291,8 +291,8 @@ export async function isRealPathInside({ target, base }: { target: string; base:
 }
 
 /**
- * Whether `storage` writes to disk. A storage named `'fs'` without `writesToDisk` still counts until v6.
+ * Whether `storage` writes to disk, which Kubb knows only for a storage named `'fs'`.
  */
-export function writesToDisk(storage: { name: string; writesToDisk?: boolean }): boolean {
-  return storage.writesToDisk ?? storage.name === 'fs'
+export function writesToDisk(storage: { name: string }): boolean {
+  return storage.name === 'fs'
 }

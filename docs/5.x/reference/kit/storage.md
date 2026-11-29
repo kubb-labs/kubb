@@ -25,7 +25,7 @@ Both ship from `kubb/kit` and go straight into `storage`.
 | `memoryStorage()` | `'memory'` | A `Map` in memory, so nothing reaches disk. Suits plugin tests, CI checks, and dry runs.          |
 
 > [!NOTE]
-> `output.format`, `output.lint`, and `output.postGenerate` run only when the backend sets `writesToDisk: true`, as `fsStorage()` does. A backend named `'fs'` without the flag still counts until v6.
+> `output.format`, `output.lint`, and `output.postGenerate` run only for a backend named `'fs'`, as `fsStorage()` is, since only then are the files on disk. An S3 or other remote backend skips them.
 
 ## `createStorage`
 
@@ -63,16 +63,15 @@ export const memoryStorage = createStorage(() => {
 
 ## `Storage` interface {#storage-interface}
 
-Every member except `writesToDisk` is required. Keys are the files' absolute paths. The build result exposes the backend as `storage`.
+Every member is required. Keys are the files' absolute paths. The build result exposes the backend as `storage`.
 
-| Member         | Params                                                              | Returns                   | Does                                                                                                                   |
-| -------------- | ------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `name`         |                                                                     | `string`                  | Names the backend in logs and diagnostics.                                                                             |
-| `writesToDisk` |                                                                     | `boolean \| undefined`    | Optional. `true` when each file lands at its key on disk, so Kubb runs the output passes and keeps `kubb-lock.json`.  |
-| `readItem()`   | `key: string`                                                       | `Promise<string \| null>` | Returns an item's content, or `null` for a missing key.                                                                |
-| `writeItem()`  | `key: string, value: string, options?: { stored?: string \| null }` | `Promise<void>`           | Writes an item. `stored` is the previous content when Kubb already read it.                                            |
-| `removeItem()` | `key: string`                                                       | `Promise<void>`           | Deletes an item. Does nothing for a missing key.                                                                       |
-| `readKeys()`   | `base?: string`                                                     | `Promise<string[]>`       | Lists keys. With `base`, lists the keys inside that folder as posix paths relative to it. See [Storage keys](#storage-keys). |
+| Member         | Params                                                              | Returns                   | Does                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         |                                                                     | `string`                  | Names the backend in logs and diagnostics.                                                                                              |
+| `readItem()`   | `key: string`                                                       | `Promise<string \| null>` | Returns an item's content, or `null` for a missing key.                                                                                 |
+| `writeItem()`  | `key: string, value: string, options?: { stored?: string \| null }` | `Promise<void>`           | Writes an item. `stored` is the previous content when Kubb already read it.                                                             |
+| `removeItem()` | `key: string`                                                       | `Promise<void>`           | Deletes an item. Does nothing for a missing key.                                                                                        |
+| `readKeys()`   | `base?: string`                                                     | `Promise<string[]>`       | Lists keys. With `base`, lists the keys inside that folder as posix paths relative to it. See [Storage keys](#storage-keys).            |
 | `empty()`      | `base?: string`                                                     | `Promise<void>`           | Deletes every item, or only the items inside the folder `base`. Without `base`, the backend decides. See [Storage keys](#storage-keys). |
 
 > [!NOTE]
