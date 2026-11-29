@@ -126,8 +126,11 @@ export async function runOutputPasses({ config, outputPath, hooks, signal }: Run
     }
   } finally {
     // Fires on an abort too, so a listener that opened a phase on start can close it.
-    await hooks.callHook('kubb:commands:end')
-    await hooks.callHook('kubb:hooks:end')
+    try {
+      await hooks.callHook('kubb:commands:end')
+    } finally {
+      await hooks.callHook('kubb:hooks:end')
+    }
   }
 
   return diagnostics
