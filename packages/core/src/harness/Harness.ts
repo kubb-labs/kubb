@@ -74,7 +74,10 @@ function foldNet({ policy, value }: { policy: NetPolicy; value: SecurityNet | un
   if (value === false) return { ...policy, mode: 'none', allow: [] }
   if (value === true) return { ...policy, mode: 'all' }
   if (Array.isArray(value)) return { ...policy, mode: 'list', public: false, allow: [...policy.allow, ...value] }
+  return mergeNet({ policy, value })
+}
 
+function mergeNet({ policy, value }: { policy: NetPolicy; value: Exclude<SecurityNet, boolean | Array<string>> }): NetPolicy {
   return {
     mode: 'list',
     public: value.public ?? publicOf(policy),
@@ -185,6 +188,21 @@ function forwardHeaders({ headers, from, to }: { headers: Headers; from: URL; to
   return new Headers([...headers].filter(([name]) => SAFE_HEADERS.has(name)))
 }
 
+// Where a redirect answer points, or `undefined` for any other answer.
+function redirectOf({ url, response, hop }: { url: URL; response: Response; hop: number }): URL | undefined {
+  const location = response.headers.get('location')
+  if (!REDIRECTS.has(response.status) || !location) return undefined
+  const next = new URL(location, url)
+  const problem = (() => {
+    if (hop === MAX_REDIRECTS) return `Stopped after ${MAX_REDIRECTS} redirects at ${display(url)}`
+    if (url.protocol === 'https:' && next.protocol === 'http:') return `Refused a redirect from https to http: ${display(next)}`
+    return undefined
+  })()
+  if (!problem) return next
+  void response.body?.cancel()
+  throw new Error(problem)
+}
+
 function shapeRefusal(url: URL): string | undefined {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return `only http and https URLs are fetched, not ${url.protocol}`
   if (url.username || url.password) return 'the URL holds credentials'
@@ -281,13 +299,18 @@ export class Harness {
     return read(real)
   }
 
-  #decide(url: URL): Verdict {
-    const { mode, allow, deny, proxy } = this.#net
+  #denial(url: URL): string | undefined {
     const shape = shapeRefusal(url)
-    if (shape) return { refusal: shape }
-    if (mode === 'none') return { refusal: 'this run has no network access' }
-    const denied = deny.find((pattern) => matchesHost({ pattern, url }))
-    if (denied) return { refusal: `the host matches the deny pattern \`${denied}\`` }
+    if (shape) return shape
+    if (this.#net.mode === 'none') return 'this run has no network access'
+    const denied = this.#net.deny.find((pattern) => matchesHost({ pattern, url }))
+    return denied && `the host matches the deny pattern \`${denied}\``
+  }
+
+  #decide(url: URL): Verdict {
+    const { mode, allow, proxy } = this.#net
+    const denial = this.#denial(url)
+    if (denial) return { refusal: denial }
     // Without a proxy in the environment the connection is direct, so the address check stays on.
     const viaProxy = proxy && hasProxy(url)
     if (mode === 'all' || allow.some((pattern) => matchesHost({ pattern, url }))) return { guard: false, proxy: viaProxy }
@@ -319,13 +342,9 @@ export class Harness {
       throw error
     })
 
-    const location = response.headers.get('location')
-    if (!REDIRECTS.has(response.status) || !location) return response
-
+    const next = redirectOf({ url, response, hop })
+    if (!next) return response
     await response.body?.cancel()
-    if (hop === MAX_REDIRECTS) throw new Error(`Stopped after ${MAX_REDIRECTS} redirects at ${display(url)}`)
-    const next = new URL(location, url)
-    if (url.protocol === 'https:' && next.protocol === 'http:') throw new Error(`Refused a redirect from https to http: ${display(next)}`)
 
     return this.#request({ url: next, hop: hop + 1, headers: forwardHeaders({ headers, from: url, to: next }), signal })
   }
