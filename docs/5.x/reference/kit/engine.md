@@ -19,11 +19,11 @@ navigation:
 
 `createKubb(config, options?)` returns a `Kubb` instance with the same defaults as `defineConfig`, so a config generates the same files from the CLI and from a script. `createKubb` from `@kubb/core` skips those defaults.
 
-| Option     | Type                  | Does                                                                                 |
-| ---------- | --------------------- | ------------------------------------------------------------------------------------ |
-| `hooks`    | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.             |
-| `signal`   | `AbortSignal`         | Stops the build at the next safe checkpoint.                                         |
-| `fileRefs` | `Array<string>`       | The only folders a `$ref` may read local files from. Unset, a `$ref` reads any file. |
+| Option    | Type                  | Does                                                                                                                                                   |
+| --------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.                                                                               |
+| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                           |
+| `harness` | `Harness`             | What the input may make Kubb read. It wins over the config's [`security`](/docs/5.x/reference/configuration#security). Build one with `createHarness`. |
 
 This script builds `petStore.yaml` and exits on any error:
 
