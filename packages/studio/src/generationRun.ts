@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { createPublicFetch, getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
+import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
 import {
   Diagnostics,
   checkoutGitInput,
@@ -27,7 +27,7 @@ import {
   type GenerationEvent,
   type GenerationRun,
 } from './protocol.ts'
-import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, resolveFileRefs } from './resolveConfig.ts'
+import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, agentHarness } from './resolveConfig.ts'
 import { emit, type Session } from './session.ts'
 
 // What Studio may send a managed agent as its spec. Not `file` or `object`: a path would read the container's disk.
@@ -274,15 +274,14 @@ function build({
     signal,
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
     codeIndex: mode.permissions.allowReadAst,
-    fileRefs: resolveFileRefs({
+    // Built from the config on disk, so a spec Studio sent gains no trust from it.
+    harness: agentHarness({
       agentType: mode.agentType,
-      allowFileRefs: mode.permissions.allowFileRefs,
       root: context.options.root,
       input: config.input,
+      security: config.security,
       checkoutDir: checkout?.dir,
     }),
-    // Only this generation gets the public-only fetch: the global `fetch`, which the token refresh uses, stays as it is.
-    fetch: shared ? createPublicFetch() : undefined,
   })
     .catch(async (error: unknown) => {
       await mode.generations.drop(input.jobId)

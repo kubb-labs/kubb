@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { getErrorChain } from '@internals/utils'
-import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin } from '@kubb/core'
+import { type Adapter, Diagnostics, type ExtensionManifest, type Parser, type Plugin, type Security } from '@kubb/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionEntry, JSONKubbConfig } from './protocol.ts'
 import {
@@ -13,7 +13,7 @@ import {
   mergeOutput,
   mergeParsers,
   mergePlugins,
-  resolveFileRefs,
+  agentHarness,
   resolvePlugins,
   toJSONOptions,
 } from './resolveConfig.ts'
@@ -388,21 +388,54 @@ describe('toJSONOptions', () => {
   })
 })
 
-describe('resolveFileRefs', () => {
-  const project = { agentType: 'user', allowFileRefs: false, root: '/project' } as const
-  const outside = '../specs/openapi.yaml'
+describe('agentHarness', () => {
+  const project = { agentType: 'user', root: '/project' } as const
+  const privateUrl = 'http://10.0.0.5/pet.yaml'
+  const hostAllowed: Security = { net: { allow: ['10.0.0.5'] } }
+  // A refusal has the code; an allowed path that does not exist fails as a missing file.
+  const reads = (harness: ReturnType<typeof agentHarness>, file: string) =>
+    harness.read(file).then(
+      () => true,
+      (error: unknown) => !(error instanceof Diagnostics.Error),
+    )
 
   it.each([
-    ['a project agent to its root', project, ['/project']],
-    ['a project agent to its root and the folder of its own file input', { ...project, input: outside }, ['/project', '/specs']],
-    ['a project agent to its root alone for a URL input', { ...project, input: 'https://example.com/openapi.yaml' }, ['/project']],
-    ['a project agent granted allowFileRefs to any file', { ...project, allowFileRefs: true }, undefined],
-    ['a sandbox agent to no file, whatever the host granted', { ...project, agentType: 'sandbox', allowFileRefs: true, input: outside }, []],
-    ['a global agent to no file', { ...project, agentType: 'global', checkoutDir: '/checkout' }, []],
-    ['a managed agent to no file, whatever the host granted', { ...project, agentType: 'managed', allowFileRefs: true, input: outside }, []],
-    ['a managed agent with a git input to its checkout', { ...project, agentType: 'managed', checkoutDir: '/checkout' }, ['/checkout']],
-  ] as const)('limits %s', (_label, options, expected) => {
-    expect(resolveFileRefs(options)).toStrictEqual(expected)
+    ['a project agent to its root', project, { '/project/pet.yaml': true, '/specs/pet.yaml': false }],
+    ['a project agent to the folder of its own file input too', { ...project, input: '../specs/openapi.yaml' }, { '/specs/pet.yaml': true }],
+    [
+      'a project agent whose config reads any folder to every file but a secret one',
+      { ...project, security: { read: true } },
+      { '/specs/pet.yaml': true, '/specs/.env': false },
+    ],
+    ['a sandbox agent to no file, whatever the config allows', { ...project, agentType: 'sandbox', security: { read: true } }, { '/project/pet.yaml': false }],
+    ['a global agent to no file', { ...project, agentType: 'global', checkoutDir: '/checkout' }, { '/checkout/pet.yaml': false }],
+    [
+      'a managed agent to its checkout alone',
+      { ...project, agentType: 'managed', checkoutDir: '/checkout' },
+      { '/checkout/pet.yaml': true, '/project/pet.yaml': false },
+    ],
+  ] as const)('limits %s', async (_label, options, expected) => {
+    const harness = agentHarness(options)
+
+    for (const [file, allowed] of Object.entries(expected)) {
+      await expect(reads(harness, file), file).resolves.toBe(allowed)
+    }
+  })
+
+  it.each([
+    ['a project agent', project, false],
+    ['a project agent whose config allows the host', { ...project, security: hostAllowed }, true],
+    ['a sandbox agent, whatever the config allows', { ...project, agentType: 'sandbox', security: { net: true } }, false],
+    ['a managed agent', { ...project, agentType: 'managed' }, false],
+  ] as const)('reaches a private host on %s: %s', (_label, options, expected) => {
+    expect(agentHarness(options).allows(privateUrl)).toBe(expected)
+  })
+
+  it('trusts the host of the URL input of a project agent, and no other host', () => {
+    const harness = agentHarness({ ...project, input: 'http://10.0.0.5/openapi.yaml' })
+
+    expect(harness.allows('http://10.0.0.5/schemas/pet.yaml')).toBe(true)
+    expect(harness.allows('http://10.0.0.6/openapi.yaml')).toBe(false)
   })
 })
 

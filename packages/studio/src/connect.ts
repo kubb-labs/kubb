@@ -258,7 +258,6 @@ class Agent extends RpcTarget implements AgentApi {
   get #permissions(): AgentPermissions {
     const { permissions, agentType } = this.#options
     const sandbox = SHARED_AGENT_TYPES.has(agentType)
-    if (!this.#sandbox && this.#managed) return { ...permissions, allowFileRefs: false }
     if (!this.#sandbox) return permissions
 
     return {
@@ -269,7 +268,6 @@ class Agent extends RpcTarget implements AgentApi {
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowRead: sandbox || permissions.allowRead,
       allowReadAst: sandbox || permissions.allowReadAst,
     }
@@ -625,7 +623,6 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
       allowUpdate: false,
       allowRemove: false,
       allowSaveInput: false,
-      allowFileRefs: false,
       allowExec: false,
       allowRead: false,
       allowReadAst: false,

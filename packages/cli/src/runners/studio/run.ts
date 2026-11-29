@@ -120,7 +120,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
     const privateKey = generateAgentKey()
     const { token, agent } = await pairAgent({
       studioUrl,
-      type: 'cli',
+      type: 'local',
       name: path.basename(process.cwd()),
       hostname: hostname(),
       machineId: await getMachineId(),
@@ -404,7 +404,7 @@ export async function connect(
           configPath,
           version: options.version,
           root: process.cwd(),
-          agentType: 'cli',
+          agentType: 'local',
           permissions,
           debug: options.logLevel === 'verbose',
           loadConfigs: async () => (await loadProjectConfigs(options)).configs,

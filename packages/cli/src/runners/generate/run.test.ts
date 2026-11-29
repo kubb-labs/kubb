@@ -10,6 +10,7 @@ import {
   defineExtension,
   Diagnostics,
   fsStorage,
+  Harness,
   Hookable,
   type KubbHooks,
   memoryStorage,
@@ -64,7 +65,7 @@ async function bootstrap({ fail = false, reporters, configs = [], check, diff, f
   })
   using _warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   using _error = vi.spyOn(console, 'error').mockImplementation((line = '') => void lines.push(String(line)))
-  using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+  using _fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
   using _exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
     throw new Error(`exit ${code}`)
   }) as never)

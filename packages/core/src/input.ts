@@ -3,6 +3,7 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Config, Input } from './types.ts'
 import type { Adapter, AdapterParseResult, AdapterSource } from './createAdapter.ts'
 import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
+import type { Harness } from './harness/Harness.ts'
 
 /**
  * What an `input` value points at, once Kubb has looked at it.
@@ -111,19 +112,17 @@ export async function parseAdapterSource({
   adapter,
   source,
   signal,
-  fileRefs,
-  fetch,
+  harness,
 }: {
   adapter: Adapter
   source: AdapterSource
   signal?: AbortSignal
-  fileRefs?: Array<string>
-  fetch?: typeof globalThis.fetch
+  harness?: Harness
 }): Promise<AdapterParseResult> {
-  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal) : undefined
+  const checkout = source.type === 'path' && gitInputRegExp.test(source.path) ? await checkoutGitInput(source.path, signal, { harness }) : undefined
   try {
     const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
-    const options = { signal, fileRefs: checkout && fileRefs ? [...fileRefs, checkout.dir] : fileRefs, fetch }
+    const options = { signal, harness: checkout ? harness?.withFolder(checkout.dir) : harness }
     if (adapter.parseWithMeta) return await adapter.parseWithMeta(target, options)
     const node = await adapter.parse(target, options)
     return { node, document: adapter.document, sources: adapter.sources }

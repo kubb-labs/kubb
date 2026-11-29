@@ -1,6 +1,8 @@
+import dns from 'node:dns/promises'
 import { readFile, rm, writeFile } from 'node:fs/promises'
+import net from 'node:net'
 import path from 'node:path'
-import { getErrorMessage, isRealPathInside, read, toError, writeAtomic } from '@internals/utils'
+import { getErrorMessage, isPublicAddress, isRealPathInside, read, toError, writeAtomic } from '@internals/utils'
 import { getInputKind, type Hookable, type InputKind, type KubbHooks } from '@kubb/core'
 import { editConfig } from '@internals/shared'
 import { readInstalledExtensions } from './extensions.ts'
@@ -53,6 +55,25 @@ function isSetInputEdit(edit: ConfigEdit): edit is SetInputEdit {
   return edit?.operation === ConfigEditOperation.SET_INPUT && typeof edit.input === 'string' && !!edit.input.trim()
 }
 
+/**
+ * Whether `input` is an http(s) URL or git repository on a host that is not public. A generation trusts the host
+ * of its input, so Studio must not set one that reaches the agent's own network.
+ */
+async function isPrivateUrlInput(input: string): Promise<boolean> {
+  const target = input.replace(/^git\+/i, '')
+  // The adapter reads `http:/host` as a URL too.
+  if (!/^https?:/i.test(target) || !URL.canParse(target)) return false
+  const host = new URL(target).hostname.replace(/^\[|\]$/g, '')
+  const addresses = net.isIP(host)
+    ? [host]
+    : await dns.lookup(host, { all: true }).then(
+        (found) => found.map(({ address }) => address),
+        () => [],
+      )
+
+  return !addresses.length || addresses.some((address) => !isPublicAddress(address))
+}
+
 async function refusedInput({ input, kind, context }: { input: string; kind: InputKind; context: ConfigSaveContext }): Promise<AgentMessage | undefined> {
   const isFilePath = isFileInput(input, kind)
   if (context.managed() && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return AgentMessage.MANAGED_INPUT_KIND
@@ -60,6 +81,7 @@ async function refusedInput({ input, kind, context }: { input: string; kind: Inp
   if (isFilePath && !(await isRealPathInside({ target: path.resolve(context.root, input), base: context.root }))) {
     return AgentMessage.INPUT_OUTSIDE_PROJECT
   }
+  if (await isPrivateUrlInput(input)) return AgentMessage.INPUT_PRIVATE_HOST
   return undefined
 }
 
