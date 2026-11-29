@@ -279,8 +279,8 @@ function stagingStorage({ root, directory }: { root: string; directory: string }
     return path.join(directory, relative)
   }
   return {
-    name: 'staging',
-    writesToDisk: true,
+    // Named `fs`, since it writes to disk and Kubb runs the output passes only for that name.
+    name: 'fs',
     readItem: (key) => storage.readItem(target(key)),
     writeItem: (key, value) => storage.writeItem(target(key), value),
     removeItem: (key) => storage.removeItem(target(key)),
