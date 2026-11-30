@@ -55,6 +55,10 @@ Combines Kubb, Axios, and the Next.js App Router.
 Pi Stack compares TypeScript API client generators, including Kubb.
 :::
 
+:::card{title="Meilleurs générateurs de clients TypeScript OpenAPI en 2027" to="https://dev.to/antoine_laurentt/meilleurs-generateurs-de-clients-typescript-openapi-en-2027-42cj"}
+Antoine Laurent compares Kubb, Hey API, Orval, and openapi-typescript (in French).
+:::
+
 ::
 
 ## Listed in
