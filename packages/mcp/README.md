@@ -28,6 +28,8 @@
 
 The server has a tool for every `kubb` command except `studio` and `mcp`. Each tool is named after its command with a `kubb_` prefix. `kubb_generate` runs a full Kubb build from a `kubb.config.ts` and returns its build events when the build succeeds. A failed build returns its diagnostics instead. `kubb_diff` shows what `kubb_generate` would change, `kubb_validate` checks an OpenAPI spec, and `kubb_init` scaffolds a `kubb.config.ts`. `kubb_add`, `kubb_update`, `kubb_remove`, and `kubb_list` manage extensions from the Kubb registry.
 
+The server only has tools for what the `kubb` CLI can do. A new tool comes with a new command or flag. Features beyond the CLI, such as run history, lookup in generated code, multiple agents, and team permissions, are in the Kubb Studio MCP server. See [`kubb studio`](https://kubb.dev/docs/5.x/reference/commands/studio) to connect it.
+
 ## Installation
 
 Install as a dev dependency:
