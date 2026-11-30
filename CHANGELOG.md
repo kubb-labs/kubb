@@ -1,5 +1,27 @@
 # Changelog
 
+## v5.29.2 — Nov 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Bundle external `$ref`s with `api-ref-bundler` 1.0.0, which fixes a prototype pollution bypass (CWE-1321).
+  
+  - Resolves an absolute-path `$ref` to the file it names, so a file outside the allowed folders now reports `KUBB_ACCESS_REFUSED` instead of `KUBB_REF_NOT_FOUND`. ([#4849](https://github.com/kubb-labs/kubb/pull/4849), [`0dadb09`](https://github.com/kubb-labs/kubb/commit/0dadb096d144174df0a0abae10144f49778d43f7))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb generate --check` on Windows no longer reports the root barrel as deleted when `output.clean` is on. ([#4852](https://github.com/kubb-labs/kubb/pull/4852), [`8d29f0d`](https://github.com/kubb-labs/kubb/commit/8d29f0d1cf707db43956c9a74186e6df8b5e3d80))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@kubb-bot](https://github.com/kubb-bot), [@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.1 — Nov 30, 2026
 
 ### @kubb/cli
