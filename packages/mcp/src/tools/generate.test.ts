@@ -3,9 +3,12 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { ast } from '@kubb/ast'
+import { defineExtension, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { callTool } from '../mocks/fakeKubb.ts'
 import { MAX_OUTPUT_CHARS } from '../utils.ts'
+import { bindServer } from '../session.ts'
 import { initTool } from './init.ts'
 import { generateTool } from './generate.ts'
 
@@ -25,6 +28,36 @@ afterAll(async () => {
   delete (globalThis as { __kubbMcpTestConfig?: unknown }).__kubbMcpTestConfig
   await rm(dir, { recursive: true, force: true })
 })
+
+/**
+ * A config with one plugin that writes `pet.ts`, from `source`, which a test changes between runs. Each call writes
+ * into a fresh output folder.
+ */
+async function writeSummaryConfig() {
+  const pet = { source: 'export type Pet = { id: number }', configPath: join(dir, 'kubb.summary.config.ts') }
+  const out = await mkdtemp(join(dir, 'summary-gen-'))
+  const file = () =>
+    ast.factory.createFile({
+      path: join(out, 'pet.ts'),
+      baseName: 'pet.ts',
+      sources: [ast.factory.createSource({ nodes: [ast.factory.createText(pet.source)] })],
+      imports: [],
+      exports: [],
+    })
+  const plugin = defineExtension({ kind: 'plugin', meta: { name: 'plugin-pet' }, hooks: { 'kubb:plugin:setup': (ctx) => ctx.injectFile(file()) } })()
+  await writeFile(join(dir, 'summary-spec.yaml'), 'openapi: 3.0.3\ninfo: { title: Pets, version: 1.0.0 }\npaths: {}\n')
+  Object.assign(globalThis, {
+    __kubbMcpSummaryConfig: {
+      root: '.',
+      input: join(dir, 'summary-spec.yaml'),
+      output: { path: out },
+      adapter: adapterOas({ validate: false }),
+      plugins: [plugin as unknown as Plugin],
+    },
+  })
+  await writeFile(pet.configPath, `export default globalThis.__kubbMcpSummaryConfig\n`)
+  return pet
+}
 
 describe('generate tool', () => {
   it('returns a coded, structured diagnostic when the input file is missing', async () => {
@@ -197,6 +230,39 @@ describe('generate tool', () => {
       expect(text.includes('KUBB_ACCESS_REFUSED')).toBe(refused)
     } finally {
       await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('answers with the summary kubb generate prints: the files a first run adds, then what the next run changes', async () => {
+    const pet = await writeSummaryConfig()
+
+    const first = await run({ configPath: pet.configPath })
+    pet.source = 'export type Pet = { id: number; name: string }'
+    const second = await run({ configPath: pet.configPath })
+
+    expect(first.isError).toBe(false)
+    expect(first.text).toMatch(/✓ Generated 1 file[\s\S]*1 added · \+1 −0/)
+    expect(second.text).toMatch(/1 modified · \+1 −1/)
+    // Not Claude Code, so no color codes.
+    expect(second.text).not.toContain('\u001B[')
+  })
+
+  it('colors the summary for Claude Code, and reports a step per plugin and one for the write', async () => {
+    const progress = vi.fn()
+    bindServer({ progress, ctx: { sessionInfo: { clientInfo: { name: 'Claude Code', version: '1.0.0' } } } } as unknown as Parameters<typeof bindServer>[0])
+    try {
+      const { configPath } = await writeSummaryConfig()
+
+      const { isError, text } = await run({ configPath })
+
+      expect(isError).toBe(false)
+      expect(text).toContain('\u001B[')
+      expect(progress.mock.calls).toStrictEqual([
+        [1, 2, expect.stringMatching(/^plugin-pet completed in \d+ms$/)],
+        [2, 2, 'Writing 1 files'],
+      ])
+    } finally {
+      bindServer(undefined as unknown as Parameters<typeof bindServer>[0])
     }
   })
 

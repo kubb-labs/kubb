@@ -85,6 +85,7 @@
   "devDependencies": {
     "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
+    "@kubb/ast": "workspace:*",
     "@kubb/renderer-jsx": "workspace:*"
   },
   "peerDependencies": {

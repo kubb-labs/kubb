@@ -83,7 +83,9 @@ For `kubb_diff`, the notice lists the out-of-date files with their line counts, 
 
 ### `kubb_generate` {#kubb-generate}
 
-Runs the Kubb pipeline and returns the file count, warnings, and diagnostics. On failure, each diagnostic comes with its code, fix, and docs link. A config that exports an array runs its first entry.
+Runs the Kubb pipeline and returns the summary `kubb generate` prints: the files it generated, then how many it added, modified, and deleted, with the lines they gained and lost. Warnings and diagnostics follow. On failure, each diagnostic comes with its code, fix, and docs link. A config that exports an array runs its first entry.
+
+While it runs, a client that asks for progress gets one step for each plugin, such as `plugin-ts completed in 14ms`, and one for writing the files. Claude Code shows the latest step under the tool call, and gets the summary in color.
 
 ::field-group
 

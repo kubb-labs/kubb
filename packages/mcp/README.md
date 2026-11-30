@@ -118,7 +118,7 @@ Every tool sets the MCP annotations: `kubb_validate`, `kubb_diff`, and `kubb_lis
 
 #### `kubb_generate`
 
-Runs a Kubb build from your config. A successful build returns the build events, and a failed build returns its diagnostics.
+Runs a Kubb build from your config. A successful build returns the summary `kubb generate` prints, such as `✓ Generated 14 files · 11 unchanged` and `3 modified · +11 −7`, then the build events. A failed build returns its diagnostics. While it runs, a client that asks for progress gets a step for each plugin and one for the write. Claude Code gets the summary in color.
 
 Parameters:
 
