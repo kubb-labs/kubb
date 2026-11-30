@@ -318,7 +318,7 @@ export class FileChangeTracker {
       filesUnchanged: 0,
       paths: new Set(),
       live,
-      // Read while the plugins generate; `kubb:plugins:end` waits for it, before cleaning can erase the baseline.
+      // Read while the plugins generate. `kubb:plugins:end` waits for it, so cleaning cannot erase the baseline first.
       reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
     }
   }
