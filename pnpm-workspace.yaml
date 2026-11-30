@@ -12,7 +12,7 @@ catalog:
   "@types/node": 22.20.5
   "@vitest/coverage-v8": ^5.1.2
   js-yaml: ^5.5.0
-  oxfmt: ^0.79.0
+  oxfmt: ^0.80.0
   oxlint: ^1.95.0
   "tinyexec": ^1.4.0
   tsdown: ^0.23.7
