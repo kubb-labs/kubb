@@ -23,20 +23,6 @@ export { getInputKind } from './input.ts'
 export { cacheStorage, resolveCacheDir } from './storages/cacheStorage.ts'
 export { createLockfile, LOCKFILE_NAME, Lockfile } from './lockfile.ts'
 export type { LockfileOptions } from './lockfile.ts'
-export {
-  forEachChangedFile,
-  createChangeTally,
-  diffFile,
-  diffOutput,
-  fingerprintFile,
-  readOutputFiles,
-  readOutputFingerprints,
-  changeStatusNames,
-  tallyChange,
-  createFileChangeTracker,
-  FileChangeTracker,
-} from './fileChanges.ts'
-export type { ChangeTally, FileChange, FileFingerprint, TrackedGeneration, FileChangeTrackerOptions, Unchanged } from './fileChanges.ts'
 export { fsStorage } from './storages/fsStorage.ts'
 export { kubbStorage, resolveKubbDir } from './storages/kubbStorage.ts'
 export { memoryStorage } from './storages/memoryStorage.ts'

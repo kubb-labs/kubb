@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
-import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
+import { CONFIG_EXTENSIONS, createFileChangeTracker, findConfigFile, loadConfigFile } from '@internals/shared'
 import {
   type Config,
   createCliReporter,
@@ -13,7 +13,6 @@ import {
   type KubbHooks,
   Hookable,
   logLevel as logLevels,
-  createFileChangeTracker,
 } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'

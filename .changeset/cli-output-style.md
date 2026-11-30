@@ -1,5 +1,4 @@
 ---
-'@kubb/core': patch
 '@kubb/cli': patch
 '@kubb/mcp': patch
 ---

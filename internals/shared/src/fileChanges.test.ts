@@ -1,11 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Hookable } from './hookable.ts'
 import { describe, expect, it } from 'vitest'
 import { createFileChangeTracker, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
-import type { Config, KubbHooks } from './types.ts'
-import { memoryStorage } from './storages/memoryStorage.ts'
+import { type Config, Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
 
 describe('diffOutput', () => {
   it('compares each generated file with disk, and lists the files `clean` would delete', async () => {

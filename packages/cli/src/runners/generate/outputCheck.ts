@@ -2,7 +2,7 @@ import { join, relative, resolve } from 'node:path'
 import { configProblem, diffHunks, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
 import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
 import { formatPatch } from 'diff'
-import { forEachChangedFile, type FileChange, fingerprintFile, changeStatusNames } from '@kubb/core'
+import { changeStatusNames, type FileChange, fingerprintFile, forEachChangedFile } from '@internals/shared'
 
 type Origin = { config: Config; root: string }
 

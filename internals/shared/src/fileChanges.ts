@@ -3,12 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, read, writesToDisk } from '@internals/utils'
-import type { Storage } from './createStorage.ts'
-import type { Hookable } from './hookable.ts'
-import { hasOutputPasses } from './kubb.ts'
-import { createLockfile, type Lockfile } from './lockfile.ts'
-import { fsStorage } from './storages/fsStorage.ts'
-import type { Config, KubbHooks } from './types.ts'
+import { type Config, createLockfile, fsStorage, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile, type Storage } from '@kubb/core'
 
 /** A changed file with how many lines it gains and loses, counted as a multiset, which is cheap and close enough for a plan. */
 export type FileChange = { status: 'A' | 'M' | 'D'; path: string; added?: number; removed?: number }
@@ -139,7 +134,7 @@ export type ChangeTally = {
 
 export const changeStatusNames = { A: 'added', M: 'modified', D: 'deleted' } as const
 
-export function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange | Unchanged }): void {
+function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange | Unchanged }): void {
   if (change === undefined || change === 'lockfile') {
     tally.unchanged++
     if (change === 'lockfile') tally.fromLockfile++
