@@ -1,41 +1,11 @@
 import process from 'node:process'
-import { resolve } from 'node:path'
-import { readFile } from 'node:fs/promises'
-import { isPathInside, memo, writesToDisk } from '@internals/utils'
+import { memo } from '@internals/utils'
 import type { Config, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
-import { createCliReporter, createLockfile, fsStorage, hasOutputPasses, logLevel as logLevelMap } from '@kubb/core'
+import { type ChangeTally, createChangeTally, createCliReporter, logLevel as logLevelMap, trackFileChanges, type TrackedGeneration } from '@kubb/core'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { installLogger } from './features/index.ts'
 import type { LoggerWriter } from './types.ts'
 import type { OutputCheck } from '../runners/generate/outputCheck.ts'
-import {
-  type ChangeTally,
-  createChangeTally,
-  diffFile,
-  diffOutput,
-  type FileFingerprint,
-  readOutputFiles,
-  readOutputFingerprints,
-  tallyChange,
-} from '../runners/generate/utils.ts'
-
-type LiveChanges = {
-  tally: ChangeTally
-  // The files `output.clean` is about to delete, the only trace of them once the folder is emptied.
-  fingerprints: Map<string, FileFingerprint>
-  processed: Set<string>
-}
-
-type GenerationRun = {
-  outputPath: string
-  filesUnchanged: number
-  paths: Set<string>
-  // Read-back runs only: the whole output as it was before generation.
-  previous?: Map<string, string>
-  reading?: Promise<Map<string, string>>
-  // A run without output passes counts each file as it is written, against the stored text the write already read.
-  live?: LiveChanges
-}
 
 /** The totals of a check, from the files it found out of date. */
 function tallyCheck({
@@ -54,22 +24,6 @@ function tallyCheck({
     tally[file.status]++
     tally.linesAdded += file.linesAdded
     tally.linesRemoved += file.linesRemoved
-  }
-  return tally
-}
-
-async function tallyLive({
-  live,
-  paths,
-  storage,
-}: Pick<KubbGenerationEndContext, 'storage'> & { live: LiveChanges; paths: Set<string> }): Promise<ChangeTally> {
-  const { tally, fingerprints, processed } = live
-  for (const [filePath, fingerprint] of fingerprints) {
-    if (!paths.has(filePath)) tallyChange({ tally, change: { status: 'D', path: filePath, removed: fingerprint.deletedLines } })
-  }
-  // A blank file left whatever the storage held in place, so a stored copy counts as unchanged.
-  for (const filePath of paths.difference(processed)) {
-    if ((await storage.readItem(filePath)) !== null) tally.unchanged++
   }
   return tally
 }
@@ -122,12 +76,7 @@ class Reporters {
   readonly #ctx: ReporterContext
   readonly #pluginFiles: Map<string, Array<string>> | undefined
   readonly #seen = new Set<string>()
-  readonly #trackChanges: boolean
-  readonly #dryRun: boolean
-  readonly #lockfile: boolean
   readonly #outputCheck: ReportersOptions['outputCheck']
-  // Configs generate one at a time, so the last write before `kubb:generation:end` is this config's.
-  #run: GenerationRun | undefined
 
   constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
@@ -137,8 +86,6 @@ class Reporters {
       return [createCliReporter({ render: installLogger({ hooks, writer, logLevel }).renderSummary })]
     })
     this.#ctx = { logLevel }
-    this.#dryRun = dryRun
-    this.#lockfile = lockfile
     this.#outputCheck = outputCheck
     const pluginFiles = this.#selected.some((reporter) => reporter.needsPluginFiles) ? memo.create<string, Array<string>>() : undefined
     this.#pluginFiles = pluginFiles
@@ -152,58 +99,12 @@ class Reporters {
       })
     }
 
-    this.#trackChanges = (fileChanges || this.#selected.some((reporter) => reporter.name === 'cli')) && logLevel > logLevelMap.silent
-    hooks.hook('kubb:generation:start', ({ config }) => {
+    const trackChanges = (fileChanges || this.#selected.some((reporter) => reporter.name === 'cli')) && logLevel > logLevelMap.silent
+    // A check compares the output itself, so the tracker only collects the paths it generated.
+    const tracker = trackFileChanges({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
+    hooks.hook('kubb:generation:start', () => {
       this.#pluginFiles?.clear()
       this.#seen.clear()
-      const outputPath = resolve(config.root, config.output.path)
-      const tracked = !outputCheck && this.#trackChanges && (dryRun || writesToDisk(config.storage))
-      const live = ((): LiveChanges | undefined => {
-        // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
-        if (!tracked || dryRun || hasOutputPasses(config)) return undefined
-        return { tally: createChangeTally(), fingerprints: new Map(), processed: new Set() }
-      })()
-      this.#run = {
-        outputPath,
-        filesUnchanged: 0,
-        paths: new Set(),
-        live,
-        // Read while the plugins generate; `kubb:plugins:end` waits for it, before cleaning can erase the baseline.
-        reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
-      }
-    })
-    hooks.hook('kubb:plugins:end', async ({ config }) => {
-      const run = this.#run
-      if (!run) return
-      if (run.reading) run.previous = await run.reading
-      // The last moment the old files exist: the storage empties the folder right after this hook.
-      if (run.live && config.output.clean) run.live.fingerprints = await readOutputFingerprints(run.outputPath)
-    })
-    hooks.hook('kubb:files:processing:start', async ({ files }) => {
-      const run = this.#run
-      if (!run?.previous) return
-      const { previous, outputPath } = run
-      // Plugin output can live outside the main output folder; capture it before writes start.
-      for (const file of files) {
-        if (previous.has(file.path) || isPathInside(outputPath, file.path)) continue
-        const source = await readFile(file.path, 'utf8').catch(() => null)
-        if (source !== null) previous.set(file.path, source)
-      }
-    })
-    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => {
-      const live = this.#run?.live
-      if (!live) return
-      // The storage writes the trimmed source and skips a blank one, which leaves the stored file as it was.
-      const next = source.trim()
-      if (!next) return
-      live.processed.add(file.path)
-      tallyChange({ tally: live.tally, change: diffFile({ path: file.path, next, previous: stored ?? live.fingerprints.get(file.path) ?? null }) })
-    })
-    hooks.hook('kubb:files:processing:end', ({ files, unchanged }) => {
-      const run = this.#run
-      if (!run) return
-      run.filesUnchanged = unchanged.length
-      run.paths = new Set(files.map((file) => file.path))
     })
 
     // A check reports on the config the user wrote, not on the copy prepared to write nothing.
@@ -213,8 +114,7 @@ class Reporters {
     const changesForAll = fileChanges || Boolean(outputCheck)
 
     hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
-      const current = this.#run
-      this.#run = undefined
+      const current = tracker.take()
       const result: GenerationResult = {
         config: reportedConfig(config),
         diagnostics,
@@ -246,30 +146,20 @@ class Reporters {
     }
   }
 
-  /** The run's totals: counted while writing, or worked out by reading the output back. */
+  /** The run's totals: the check's comparison, or what the tracker counted. */
   async #countChanges({
     config,
     storage,
     current,
-  }: Pick<KubbGenerationEndContext, 'config' | 'storage'> & { current: GenerationRun }): Promise<
+  }: Pick<KubbGenerationEndContext, 'config' | 'storage'> & { current: TrackedGeneration }): Promise<
     (ChangeTally & { check?: GenerationResult['check'] }) | undefined
   > {
-    const { live, paths, previous } = current
     const outputCheck = this.#outputCheck
     if (outputCheck) {
-      const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, storage, paths })
+      const { unchanged, fromLockfile, ...check } = await outputCheck.compare({ config, storage, paths: new Set(current.paths) })
       return { ...tallyCheck({ files: check.files, unchanged, fromLockfile }), check }
     }
-    if (live) return tallyLive({ live, paths, storage })
-    if (!previous) return undefined
-    // A dry run writes to memory, so the lockfile that describes the files on disk is read from disk.
-    const lockfile = this.#dryRun && this.#lockfile ? await createLockfile({ storage: fsStorage(), root: config.root }) : undefined
-    const diff = await diffOutput({ storage, paths, clean: Boolean(config.output.clean), lockfile, previousFiles: previous })
-    const changes = createChangeTally()
-    changes.unchanged = diff.unchanged
-    changes.fromLockfile = diff.fromLockfile
-    for (const file of diff.files) tallyChange({ tally: changes, change: file })
-    return changes
+    return current.count({ config, storage })
   }
 }
 
