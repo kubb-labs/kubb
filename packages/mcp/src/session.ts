@@ -1,6 +1,6 @@
 import type { createMcpServer } from './server.ts'
 
-type Server = ReturnType<typeof createMcpServer>
+export type Server = ReturnType<typeof createMcpServer>
 
 /**
  * The server this process serves on, so a tool can report progress and read who calls it. A tool receives only its

@@ -123,6 +123,31 @@ function streamProgress(hooks: Hookable<KubbHooks>): void {
   hooks.hook('kubb:files:processing:start', ({ files }) => step(`Writing ${files.length} files`))
 }
 
+/**
+ * Counts what the run changes in its output, as the CLI counts it, and renders the summary the CLI prints for it when
+ * the generation ends. `summary()` is empty until then.
+ */
+function trackSummary(hooks: Hookable<KubbHooks>): { summary: () => string } {
+  const tracker = trackFileChanges({ hooks, enabled: true })
+  let summary = ''
+  hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
+    const run = tracker.take()
+    const counted = run && status !== 'failed' ? await run.count({ config, storage }) : undefined
+    const report: GenerationResult = { config, diagnostics, filesCreated, filesUnchanged: run?.filesUnchanged ?? 0, dryRun: false, status, hrStart }
+    if (counted) {
+      const { unchanged, fromLockfile, ...changes } = counted
+      Object.assign(report, {
+        filesCreated: changes.added + changes.modified + unchanged,
+        filesUnchanged: unchanged,
+        filesFromLockfile: fromLockfile,
+        fileChanges: changes,
+      })
+    }
+    summary = await renderSummary(report)
+  })
+  return { summary: () => summary }
+}
+
 function withOverrides({ userConfig, input, output }: { userConfig: Config; input?: string; output?: string }): Config {
   return {
     ...userConfig,
@@ -172,24 +197,7 @@ export const generateTool = defineTool(
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
       streamProgress(hooks)
 
-      // What the run changed in its output, counted as the CLI counts it, and the summary the CLI prints for it.
-      const tracker = trackFileChanges({ hooks, enabled: true })
-      let summary: string | undefined
-      hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
-        const run = tracker.take()
-        const counted = run && status !== 'failed' ? await run.count({ config, storage }) : undefined
-        const report: GenerationResult = { config, diagnostics, filesCreated, filesUnchanged: run?.filesUnchanged ?? 0, dryRun: false, status, hrStart }
-        if (counted) {
-          const { unchanged, fromLockfile, ...changes } = counted
-          Object.assign(report, {
-            filesCreated: changes.added + changes.modified + unchanged,
-            filesUnchanged: unchanged,
-            filesFromLockfile: fromLockfile,
-            fileChanges: changes,
-          })
-        }
-        summary = await renderSummary(report)
-      })
+      const { summary } = trackSummary(hooks)
 
       const base = path.resolve(process.cwd())
       const found = await resolveConfigFile({ configPath, base })
@@ -232,7 +240,7 @@ export const generateTool = defineTool(
 
       notify('BUILD_SUCCESS', `Build completed successfully - Generated ${result.files.length} files`)
 
-      return tool.text(truncateOutput(`${summary ?? `Generated ${result.files.length} files`}\n\n${messages.join('\n')}`, () => 'Later warnings are left out.'))
+      return tool.text(truncateOutput(`${summary()}\n\n${messages.join('\n')}`, () => 'Later warnings are left out.'))
     } catch (caughtError) {
       return failure('Build error', [Diagnostics.from(caughtError)])
     }

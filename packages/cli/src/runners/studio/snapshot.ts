@@ -135,6 +135,25 @@ function printSummary(result: SnapshotResult): void {
   )
 }
 
+/** The problems a run reports, so a failed `--json` run can print them for the pipeline that called it. */
+function collectProblems(hooks: Hookable<KubbHooks>): Array<Diagnostic> {
+  const problems: Array<Diagnostic> = []
+  hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
+    if (Diagnostics.isProblem(diagnostic)) problems.push(diagnostic)
+  })
+  return problems
+}
+
+/**
+ * The one JSON line a failed `--json` run prints: every problem the run reported, then why it stopped, each with its
+ * code, location, fix, and docs link, as `kubb_generate` reports them.
+ */
+function failureJson(problems: ReadonlyArray<Diagnostic>, error: unknown): string {
+  const thrown = Diagnostics.from(error)
+  const diagnostics = problems.some((problem) => problem.code === thrown.code && problem.message === thrown.message) ? problems : [...problems, thrown]
+  return JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) })
+}
+
 /**
  * Generates the project, packs it, and publishes it to Kubb Studio in one request, under the CI
  * agent the run's identity names.
@@ -178,11 +197,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     }
   }
 
-  // The problems the run reports, so a failed `--json` run can print them for the pipeline that called it.
-  const problems: Array<Diagnostic> = []
-  hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
-    if (Diagnostics.isProblem(diagnostic)) problems.push(diagnostic)
-  })
+  const problems = collectProblems(hooks)
 
   hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
     if (status !== 'failed' && hrStart) step(`✓ Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
@@ -210,13 +225,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     else printSummary(result)
   } catch (error) {
     step('✖ Snapshot failed')
-    if (options.json) {
-      // Stdout keeps its one JSON line on a failure too: every problem the run reported, then why it stopped, each
-      // with its code, location, fix, and docs link, as `kubb_generate` reports them.
-      const thrown = Diagnostics.from(error)
-      const diagnostics = problems.some((problem) => problem.code === thrown.code && problem.message === thrown.message) ? problems : [...problems, thrown]
-      console.log(JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) }))
-    }
+    if (options.json) console.log(failureJson(problems, error))
     throw error
   }
 }
