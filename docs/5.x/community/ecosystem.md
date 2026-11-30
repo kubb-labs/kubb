@@ -59,6 +59,10 @@ Pi Stack compares TypeScript API client generators, including Kubb.
 Antoine Laurent compares Kubb, Hey API, Orval, and openapi-typescript (in French).
 :::
 
+:::card{title="Best OpenAPI TypeScript Client Generators in 2027" to="https://apidog.com/blog/best-openapi-typescript-client-generators/"}
+Apidog benchmarks Kubb, Hey API, Orval, and openapi-typescript on GitHub's REST spec.
+:::
+
 ::
 
 ## Listed in
