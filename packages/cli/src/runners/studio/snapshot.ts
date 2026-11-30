@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs, getElapsedMs, read } from '@internals/utils'
-import { cliReporter, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import { createSnapshot } from '@kubb/studio'
 import type { BranchSnapshotChanges, PublishedSnapshot, SnapshotChanges } from '@kubb/studio/protocol'
 import { pluralize } from '../../ui/text.ts'
@@ -91,16 +91,16 @@ function toResult({ studioUrl, snapshot, ci }: { studioUrl: string; snapshot: Pu
   }
 }
 
-/** How many files differ, `against` what. */
+/** How many files differ, `against` what, in the words and colors `kubb generate` uses: `2 added · 1 modified`. */
 function describeChanges(changes: SnapshotChanges, against: string): string {
   const { added, changed, removed } = changes
   const parts = [
-    added.length && `+${pluralize(added.length, 'file')}`,
-    changed.length && `~${changed.length} changed`,
-    removed.length && `-${removed.length} removed`,
+    added.length && styleText('green', `${added.length} added`),
+    changed.length && styleText('yellow', `${changed.length} modified`),
+    removed.length && styleText('red', `${removed.length} deleted`),
   ].filter(Boolean)
 
-  return parts.length ? `${parts.join('  ')}  ${against}` : `No changes ${against}`
+  return parts.length ? `${parts.join(styleText('dim', ' · '))}  ${against}` : `No changes ${against}`
 }
 
 /** One summary line: how many files changed, and since which run. */
@@ -178,6 +178,12 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     }
   }
 
+  // The problems the run reports, so a failed `--json` run can print them for the pipeline that called it.
+  const problems: Array<Diagnostic> = []
+  hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
+    if (Diagnostics.isProblem(diagnostic)) problems.push(diagnostic)
+  })
+
   hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
     if (status !== 'failed' && hrStart) step(`✓ Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
   })
@@ -204,6 +210,13 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     else printSummary(result)
   } catch (error) {
     step('✖ Snapshot failed')
+    if (options.json) {
+      // Stdout keeps its one JSON line on a failure too: every problem the run reported, then why it stopped, each
+      // with its code, location, fix, and docs link, as `kubb_generate` reports them.
+      const thrown = Diagnostics.from(error)
+      const diagnostics = problems.some((problem) => problem.code === thrown.code && problem.message === thrown.message) ? problems : [...problems, thrown]
+      console.log(JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) }))
+    }
     throw error
   }
 }
