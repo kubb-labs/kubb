@@ -110,7 +110,7 @@ async function renderSummary(result: GenerationResult): Promise<string> {
  * Reports the run as `kubb generate` shows it in a terminal: one step per finished plugin, then writing the files,
  * each with the line the CLI prints. A client that asked for progress shows the latest one.
  */
-function streamProgress(hooks: Hookable<KubbHooks>): void {
+function reportPluginProgress(hooks: Hookable<KubbHooks>): void {
   let total = 1
   let done = 0
   const step = (message: string) => session.progress({ progress: Math.min(++done, total), total, message })
@@ -127,7 +127,7 @@ function streamProgress(hooks: Hookable<KubbHooks>): void {
  * Counts what the run changes in its output, as the CLI counts it, and renders the summary the CLI prints for it when
  * the generation ends. `summary()` is empty until then.
  */
-function trackSummary(hooks: Hookable<KubbHooks>): { summary: () => string } {
+function collectSummary(hooks: Hookable<KubbHooks>): { summary: () => string } {
   const tracker = createFileChangeTracker({ hooks, enabled: true })
   let summary = ''
   hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
@@ -195,9 +195,9 @@ export const generateTool = defineTool(
       hooks.hook('kubb:error', ({ error }) => notify('ERROR', error.message))
       hooks.hook('kubb:warn', ({ message }) => notify('WARN', message))
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
-      streamProgress(hooks)
+      reportPluginProgress(hooks)
 
-      const { summary } = trackSummary(hooks)
+      const { summary } = collectSummary(hooks)
 
       const base = path.resolve(process.cwd())
       const found = await resolveConfigFile({ configPath, base })

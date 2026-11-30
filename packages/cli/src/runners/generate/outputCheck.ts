@@ -2,7 +2,7 @@ import { join, relative, resolve } from 'node:path'
 import { configProblem, diffHunks, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
 import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
 import { formatPatch } from 'diff'
-import { compareOutputs, type FileChange, fingerprintFile, statusKeys } from '@kubb/core'
+import { forEachChangedFile, type FileChange, fingerprintFile, changeStatusNames } from '@kubb/core'
 
 type Origin = { config: Config; root: string }
 
@@ -18,7 +18,7 @@ type StaleFile = { file: CheckedFile; patch?: string }
 
 function toStaleFile({ change, root, texts }: { change: FileChange; root: string; texts?: { before: string; after: string } }): StaleFile {
   const path = toPosixPath(relative(root, change.path))
-  const file = { path, status: statusKeys[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 }
+  const file = { path, status: changeStatusNames[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 }
   if (!texts) return { file }
   const { hunks } = diffHunks(texts.before, texts.after)
 
@@ -152,7 +152,7 @@ export class OutputCheck {
     const stale: Array<StaleFile> = []
 
     // One pass: each file is read from both sides, compared and dropped, so only the stale ones stay in memory.
-    const { unchanged, fromLockfile } = await compareOutputs({
+    const { unchanged, fromLockfile } = await forEachChangedFile({
       paths,
       readAfter: (filePath) => storage.readItem(filePath),
       readBefore: (filePath) => read(filePath).catch(() => null),

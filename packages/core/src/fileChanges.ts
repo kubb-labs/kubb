@@ -137,7 +137,7 @@ export type ChangeTally = {
   fromLockfile: number
 }
 
-export const statusKeys = { A: 'added', M: 'modified', D: 'deleted' } as const
+export const changeStatusNames = { A: 'added', M: 'modified', D: 'deleted' } as const
 
 export function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange | Unchanged }): void {
   if (change === undefined || change === 'lockfile') {
@@ -145,7 +145,7 @@ export function tallyChange({ tally, change }: { tally: ChangeTally; change: Fil
     if (change === 'lockfile') tally.fromLockfile++
     return
   }
-  tally[statusKeys[change.status]]++
+  tally[changeStatusNames[change.status]]++
   tally.linesAdded += change.added ?? 0
   tally.linesRemoved += change.removed ?? 0
 }
@@ -158,7 +158,7 @@ export function createChangeTally(): ChangeTally {
  * Compares each generated file in `paths` with its copy from before generation, 50 at a time. Shared by `--dry-run`
  * and `--check`.
  */
-export async function compareOutputs({
+export async function forEachChangedFile({
   paths,
   readAfter,
   readBefore,
@@ -205,7 +205,7 @@ export async function diffOutput({
   previousFiles: ReadonlyMap<string, string>
 }): Promise<{ files: Array<FileChange>; unchanged: number; fromLockfile: number }> {
   const changes: Array<FileChange> = []
-  const { unchanged, fromLockfile } = await compareOutputs({
+  const { unchanged, fromLockfile } = await forEachChangedFile({
     paths,
     readAfter: (filePath) => storage.readItem(filePath),
     readBefore: async (filePath) => previousFiles.get(filePath) ?? null,
@@ -242,7 +242,7 @@ type TrackedRun = {
   live?: LiveChanges
 }
 
-async function tallyLive({ live, paths, storage }: { live: LiveChanges; paths: Set<string>; storage: Storage }): Promise<ChangeTally> {
+async function countLiveRun({ live, paths, storage }: { live: LiveChanges; paths: Set<string>; storage: Storage }): Promise<ChangeTally> {
   const { tally, fingerprints, processed } = live
   for (const [filePath, fingerprint] of fingerprints) {
     if (!paths.has(filePath)) tallyChange({ tally, change: { status: 'D', path: filePath, removed: fingerprint.deletedLines } })
@@ -288,10 +288,10 @@ export class FileChangeTracker {
     this.#enabled = enabled
     this.#dryRun = dryRun
     this.#lockfile = lockfile
-    hooks.hook('kubb:generation:start', ({ config }) => this.#start(config))
+    hooks.hook('kubb:generation:start', ({ config }) => this.#startGeneration(config))
     hooks.hook('kubb:plugins:end', ({ config }) => this.#readBaseline(config))
     hooks.hook('kubb:files:processing:start', ({ files }) => this.#readOutsideOutput(files))
-    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#tally({ path: file.path, source, stored }))
+    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#countWrite({ path: file.path, source, stored }))
     hooks.hook('kubb:files:processing:end', ({ files, unchanged }) => {
       if (!this.#run) return
       this.#run.filesUnchanged = unchanged.length
@@ -307,7 +307,7 @@ export class FileChangeTracker {
     return { filesUnchanged: current.filesUnchanged, paths: current.paths, count: (context) => this.#count({ run: current, ...context }) }
   }
 
-  #start(config: Config): void {
+  #startGeneration(config: Config): void {
     const outputPath = resolve(config.root, config.output.path)
     const tracked = this.#enabled && (this.#dryRun || writesToDisk(config.storage))
     // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
@@ -341,7 +341,7 @@ export class FileChangeTracker {
     }
   }
 
-  #tally({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
+  #countWrite({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
     const live = this.#run?.live
     // The storage writes the trimmed source and skips a blank one, which leaves the stored file as it was.
     const next = source.trim()
@@ -352,7 +352,7 @@ export class FileChangeTracker {
 
   async #count({ run, config, storage }: { run: TrackedRun; config: Config; storage: Storage }): Promise<ChangeTally | undefined> {
     const { live, paths, previous } = run
-    if (live) return tallyLive({ live, paths, storage })
+    if (live) return countLiveRun({ live, paths, storage })
     if (!previous) return undefined
     // A dry run writes to memory, so the lockfile that describes the files on disk is read from disk.
     const lockfileOnDisk = this.#dryRun && this.#lockfile ? await createLockfile({ storage: fsStorage(), root: config.root }) : undefined

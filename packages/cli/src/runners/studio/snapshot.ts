@@ -135,7 +135,7 @@ function printSummary(result: SnapshotResult): void {
   )
 }
 
-const sameProblem = (a: Diagnostic, b: Diagnostic) => a.code === b.code && a.message === b.message
+const isSameProblem = (a: Diagnostic, b: Diagnostic) => a.code === b.code && a.message === b.message
 
 /**
  * The problems a run reports, so a failed `--json` run can print them for the pipeline that called it: coded ones from
@@ -156,11 +156,11 @@ class SnapshotProblems {
    * is not one of them. An uncoded error is left out when the run reported an error already, since it only restates
    * them, as `Generation failed: 1 error: …` does.
    */
-  toJson(error: unknown): string {
+  failureJson(error: unknown): string {
     const reported = this.#problems.some((problem) => problem.severity === 'error')
     const thrown = (error instanceof AggregateError ? error.errors : [error]).map((cause) => Diagnostics.from(cause))
     const stoppedOn = thrown.filter(
-      (diagnostic) => !this.#problems.some((problem) => sameProblem(problem, diagnostic)) && !(reported && diagnostic.code === Diagnostics.code.unknown),
+      (diagnostic) => !this.#problems.some((problem) => isSameProblem(problem, diagnostic)) && !(reported && diagnostic.code === Diagnostics.code.unknown),
     )
     const diagnostics = [...this.#problems, ...stoppedOn]
 
@@ -168,7 +168,7 @@ class SnapshotProblems {
   }
 
   #add(diagnostic: Diagnostic): void {
-    if (!this.#problems.some((problem) => sameProblem(problem, diagnostic))) this.#problems.push(diagnostic)
+    if (!this.#problems.some((problem) => isSameProblem(problem, diagnostic))) this.#problems.push(diagnostic)
   }
 }
 
@@ -253,7 +253,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     else printSummary(result)
   } catch (error) {
     step('✖ Snapshot failed')
-    if (options.json) console.log(problems.toJson(error))
+    if (options.json) console.log(problems.failureJson(error))
     throw error
   }
 }

@@ -24,14 +24,14 @@ export { cacheStorage, resolveCacheDir } from './storages/cacheStorage.ts'
 export { createLockfile, LOCKFILE_NAME, Lockfile } from './lockfile.ts'
 export type { LockfileOptions } from './lockfile.ts'
 export {
-  compareOutputs,
+  forEachChangedFile,
   createChangeTally,
   diffFile,
   diffOutput,
   fingerprintFile,
   readOutputFiles,
   readOutputFingerprints,
-  statusKeys,
+  changeStatusNames,
   tallyChange,
   createFileChangeTracker,
   FileChangeTracker,
