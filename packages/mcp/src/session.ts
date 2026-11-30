@@ -22,9 +22,10 @@ export function reportProgress({ progress, total, message }: { progress: number;
 }
 
 /**
- * Whether the client is Claude Code, whose terminal renders ANSI colors in a tool result. A client chooses its own
- * name, so one that names itself so gets colors.
+ * Whether the client is Claude Code, whose terminal renders ANSI colors in a tool result. It registers as `claude-code`;
+ * a client chooses its own name, so one that names itself so gets colors.
  */
 export function isClaudeCode(): boolean {
-  return current?.ctx.sessionInfo?.clientInfo?.name.toLowerCase().startsWith('claude code') ?? false
+  const name = current?.ctx.sessionInfo?.clientInfo?.name
+  return typeof name === 'string' && /^claude[ -]code/i.test(name)
 }

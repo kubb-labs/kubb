@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bindServer, isClaudeCode, reportProgress } from './session.ts'
 
 /** The two parts of a tmcp server the session reads. */
-const serverFor = (clientName: string) => {
+const serverFor = (clientName?: string) => {
   const progress = vi.fn()
   bindServer({ progress, ctx: { sessionInfo: { clientInfo: { name: clientName, version: '1.0.0' } } } } as unknown as Parameters<typeof bindServer>[0])
   return progress
@@ -22,10 +22,18 @@ describe('session', () => {
   })
 
   it('tells Claude Code apart from other clients by the name it registers', () => {
-    serverFor('Claude Code')
-    expect(isClaudeCode()).toBe(true)
+    for (const name of ['claude-code', 'Claude Code']) {
+      serverFor(name)
+      expect(isClaudeCode()).toBe(true)
+    }
 
     serverFor('claude-ai')
+    expect(isClaudeCode()).toBe(false)
+  })
+
+  it('answers false for a client that sends no name', () => {
+    serverFor(undefined)
+
     expect(isClaudeCode()).toBe(false)
   })
 
