@@ -44,7 +44,7 @@ describe('validate tool', () => {
 
     await rm(outside, { recursive: true, force: true })
     expect(isError).toBe(true)
-    expect(text).toContain('KUBB_REF_NOT_FOUND')
+    expect(text).toContain('KUBB_ACCESS_REFUSED')
   })
 
   it.each([

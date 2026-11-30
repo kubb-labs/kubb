@@ -1,10 +1,10 @@
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
-import { bundle, parseRef } from 'api-ref-bundler'
+import { bundle } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
 import { markLegacyDocument } from '../oas.ts'
 import { createRefs } from '../refs.ts'
@@ -67,6 +67,19 @@ function isExtensionPath(path: ReadonlyArray<string | number>): boolean {
 }
 
 /**
+ * True when `node` is the value at `path` in `document`. api-ref-bundler reports the output path of a
+ * failed `$ref`, so this tells a `$ref` in the input itself from one in a file it pulled in.
+ */
+function isNodeAt(document: unknown, path: ReadonlyArray<string | number>, node: unknown): boolean {
+  let current = document
+  for (const token of path) {
+    if (!current || typeof current !== 'object' || !Object.hasOwn(current, token)) return false
+    current = (current as Record<string | number, unknown>)[token]
+  }
+  return current === node
+}
+
+/**
  * Returns the base for relative `$ref`s: the 3.2 `$self` resolved against `pathOrUrl`, else `pathOrUrl`.
  */
 export function getBaseUri(pathOrUrl: string, root: unknown): string {
@@ -125,8 +138,9 @@ export async function bundleDocument(
 ): Promise<Document> {
   const cache = memo.create<string, Promise<object | string>>()
   // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
-  // `https:/`, so key on the canonical href to fetch each source once and to match the input.
-  const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : sourcePath)
+  // `https:/`, and to `./openapi.yaml` as `openapi.yaml`, so key on the canonical href or the
+  // normalized path to fetch each source once and to match the input.
+  const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : normalize(sourcePath))
   const refused = new Set<string>()
   // What the harness refused, by the key of the file or URL it refused.
   const harnessRefusals = new Map<string, RefusalDiagnostic>()
@@ -142,11 +156,6 @@ export async function bundleDocument(
       if (isRef && isAccessRefused(error)) harnessRefusals.set(toKey(sourcePath), error.diagnostic)
       throw error
     })
-  }
-  // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
-  const refTarget = ({ value, baseFile }: { value: unknown; baseFile: string }): string | undefined => {
-    const ref = (value as { $ref?: unknown } | undefined)?.$ref
-    return typeof ref === 'string' ? toKey(parseRef(ref, baseFile).filePath) : undefined
   }
   const refDiagnostic = ({ message, target }: { message: string; target: string | undefined }): RefusalDiagnostic => {
     const harnessRefusal = target === undefined ? undefined : harnessRefusals.get(target)
@@ -201,13 +210,14 @@ export async function bundleDocument(
 
   return (await bundle(entry, resolver, {
     hooks: {
-      onError: (message, { path, state, value }) => {
+      onError: (message, { path, value }, detail) => {
         // api-ref-bundler also swallows a canceled request, so stop here instead of reporting it as a missing ref.
         signal?.throwIfAborted()
         // Only a `$ref` in the input itself has a key in the document to point at.
-        const pointer = toKey(state.baseFile) === toKey(entry) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
+        const pointer = isNodeAt(root, path, value) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
         const diagnostic: Diagnostic = {
-          ...refDiagnostic({ message, target: refTarget({ value, baseFile: state.baseFile }) }),
+          // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
+          ...refDiagnostic({ message, target: detail && toKey(detail.document) }),
           severity: isExtensionPath(path) ? 'warning' : 'error',
           ...(pointer && { location: { kind: 'schema', pointer } }),
         }
