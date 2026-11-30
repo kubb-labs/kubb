@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.29.1 — Nov 30, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb_generate` and `kubb studio snapshot` print the change summary `kubb generate` prints, such as `3 modified · +11 −7`. `kubb_generate` reports progress per plugin, and a failed `kubb studio snapshot --json` prints its diagnostics as JSON. ([#4846](https://github.com/kubb-labs/kubb/pull/4846), [`20cee76`](https://github.com/kubb-labs/kubb/commit/20cee765f00d292fdee8f761108bd613afce5271))
+
+### @kubb/mcp
+
+#### Bug Fixes
+
+- `kubb_generate` and `kubb studio snapshot` print the change summary `kubb generate` prints, such as `3 modified · +11 −7`. `kubb_generate` reports progress per plugin, and a failed `kubb studio snapshot --json` prints its diagnostics as JSON. ([#4846](https://github.com/kubb-labs/kubb/pull/4846), [`20cee76`](https://github.com/kubb-labs/kubb/commit/20cee765f00d292fdee8f761108bd613afce5271))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.0 — Nov 29, 2026
 
 ### @kubb/adapter-oas
