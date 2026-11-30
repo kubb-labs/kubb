@@ -4,17 +4,17 @@ import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationRes
 import { formatPatch } from 'diff'
 import { changeStatusNames, type FileChange, fingerprintFile, forEachChangedFile } from '@internals/shared'
 
-type Origin = { config: Config; root: string }
+export type Origin = { config: Config; root: string }
 
 // Core copies a symbol key when it resolves the config, so the origin survives.
 const originKey = Symbol('kubb.check.origin')
 type CheckConfig = Config & { [originKey]?: Origin }
 const originOf = (config: Config): Origin => (config as CheckConfig)[originKey]!
 
-type CheckedFile = NonNullable<GenerationResult['check']>['files'][number]
+export type CheckedFile = NonNullable<GenerationResult['check']>['files'][number]
 
 /** A file a check found out of date, with its unified diff when `--diff` asks for one. */
-type StaleFile = { file: CheckedFile; patch?: string }
+export type StaleFile = { file: CheckedFile; patch?: string }
 
 function toStaleFile({ change, root, texts }: { change: FileChange; root: string; texts?: { before: string; after: string } }): StaleFile {
   const path = toPosixPath(relative(root, change.path))
@@ -28,8 +28,10 @@ function toStaleFile({ change, root, texts }: { change: FileChange; root: string
 /**
  * Adds the files `output.clean` would delete to `stale`: on disk under `output.path`, but not generated.
  * Only these are read, one at a time, for their line count.
+ *
+ * Paths are compared in POSIX form: on Windows some plugins record a path with `/` and others with `\`.
  */
-async function addDeletedFiles({
+export async function addDeletedFiles({
   origin,
   generated,
   diff,
@@ -41,9 +43,10 @@ async function addDeletedFiles({
   stale: Array<StaleFile>
 }): Promise<void> {
   const outputPath = resolve(origin.root, origin.config.output.path)
+  const generatedPaths = new Set([...generated].map(toPosixPath))
   for await (const name of listFiles(outputPath)) {
     const filePath = join(outputPath, name)
-    if (generated.has(filePath)) continue
+    if (generatedPaths.has(toPosixPath(filePath))) continue
     const source = await read(filePath).catch(() => null)
     if (source === null) continue
     const change = { status: 'D', path: filePath, added: 0, removed: fingerprintFile(source).deletedLines } as const
