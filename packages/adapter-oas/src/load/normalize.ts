@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
@@ -138,8 +138,9 @@ export async function bundleDocument(
 ): Promise<Document> {
   const cache = memo.create<string, Promise<object | string>>()
   // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
-  // `https:/`, so key on the canonical href to fetch each source once and to match the input.
-  const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : sourcePath)
+  // `https:/`, and to `./openapi.yaml` as `openapi.yaml`, so key on the canonical href or the
+  // normalized path to fetch each source once and to match the input.
+  const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : normalize(sourcePath))
   const refused = new Set<string>()
   // What the harness refused, by the key of the file or URL it refused.
   const harnessRefusals = new Map<string, RefusalDiagnostic>()

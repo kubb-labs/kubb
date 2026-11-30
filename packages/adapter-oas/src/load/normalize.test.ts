@@ -383,6 +383,21 @@ describe('bundleDocument', () => {
     })
   })
 
+  it('uses the supplied document when the path starts with ./', async () => {
+    const missing = path.relative(process.cwd(), path.resolve(__dirname, '../../mocks/supplied.yaml'))
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'Supplied', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { $ref: './external/pet.yaml' } } },
+    } as unknown as Document
+
+    const doc = await bundleDocument(`./${missing}`, { document })
+
+    expect(doc.info?.title).toBe('Supplied')
+    expect(doc.components?.schemas?.['Pet']).toMatchObject({ type: 'object', properties: { name: { type: 'string' } } })
+  })
+
   it('keeps internal #/ refs untouched', async () => {
     const doc = await bundleDocument(path.resolve(__dirname, '../../mocks/withExternalFileRef.yaml'))
 
