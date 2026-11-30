@@ -18,3 +18,14 @@ export {
   type OptionValue,
   type PluginView,
 } from './editor/types.ts'
+export {
+  type ChangeTally,
+  changeStatusNames,
+  createChangeTally,
+  createFileChangeTracker,
+  type FileChange,
+  type FileChangeTracker,
+  fingerprintFile,
+  forEachChangedFile,
+  type TrackedGeneration,
+} from './fileChanges.ts'

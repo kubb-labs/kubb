@@ -149,7 +149,7 @@ Each `--allow-*` flag grants one permission, and each is off by default. [Permis
 
 ## Snapshot output
 
-`--json` prints one object with the snapshot's id, version, URLs, and comparisons. See [CI snapshots](#studio-ci-snapshots) for its fields.
+`--json` prints one object with the snapshot's id, version, URLs, and comparisons. See [CI snapshots](#studio-ci-snapshots) for its fields. A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits non-zero.
 
 ## CI agent identity
 

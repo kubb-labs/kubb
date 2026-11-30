@@ -178,5 +178,7 @@
   "packages/unplugin-kubb/src/bundlers.test.ts": "Golden path across vite, rollup, rolldown, esbuild, webpack, rspack and farm, including spec imports.",
   "packages/unplugin-kubb/src/generateModule.test.ts": "Module merge, external ref bundling and selectConfig resolution are branchy and user-reachable.",
   "packages/unplugin-kubb/src/stripTypes.test.ts": "Enum compilation to tsc-equivalent objects and error reporting are parser logic.",
-  "packages/unplugin-kubb/src/unpluginFactory.test.ts": "Plugin lifecycle: config discovery, root resolution, skip without input, run once, retry after failure."
+  "packages/unplugin-kubb/src/unpluginFactory.test.ts": "Plugin lifecycle: config discovery, root resolution, skip without input, run once, retry after failure.",
+  "packages/mcp/src/session.test.ts": "Pins Claude Code detection by its claude-code client name, a client with no name, and progress sent only through a bound server.",
+  "internals/shared/src/fileChanges.test.ts": "Pins the added, modified and deleted counts and line totals that kubb generate and kubb_generate print: diffOutput with and without clean, diffFile, deletion fingerprints, and FileChangeTracker on a live run."
 }

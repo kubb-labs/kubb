@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from 'node:util'
+import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublishedSnapshot } from '@kubb/studio/protocol'
 import type { SnapshotOptions } from './run.ts'
@@ -59,6 +60,8 @@ function printedJson() {
   return JSON.parse(String(vi.mocked(console.log).mock.calls[0]?.[0])) as Record<string, unknown>
 }
 
+const printedDiagnostics = () => printedJson().diagnostics as Array<{ code: string; message: string }>
+
 beforeEach(() => {
   vi.mocked(createSnapshot).mockResolvedValue(published)
   vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -100,6 +103,68 @@ describe('snapshot', () => {
       agentUrl: 'http://localhost:3000/agents/brave-otter',
       changes: published.changes,
     })
+  })
+
+  it('prints the diagnostics as one JSON line when a --json run fails, then fails', async () => {
+    vi.mocked(createSnapshot).mockImplementationOnce(async ({ hooks }) => {
+      await hooks?.callHook('kubb:diagnostic', {
+        diagnostic: { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' },
+      } as never)
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.refNotFound,
+        severity: 'error',
+        message: 'Could not find a definition for #/components/schemas/Missing.',
+      })
+    })
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('Could not find a definition')
+
+    expect(printedJson()).toStrictEqual({
+      status: 'failed',
+      diagnostics: [
+        expect.objectContaining({ code: 'KUBB_INVALID_SPEC', severity: 'warning' }),
+        expect.objectContaining({
+          code: 'KUBB_REF_NOT_FOUND',
+          severity: 'error',
+          title: 'Reference not found',
+          docsUrl: expect.stringContaining('#kubb-ref-not-found'),
+        }),
+      ],
+    })
+  })
+
+  it('leaves out the error that only restates the reported ones, and adds an uncoded problem from kubb:error once', async () => {
+    vi.mocked(createSnapshot).mockImplementationOnce(async ({ hooks }) => {
+      await hooks?.callHook('kubb:diagnostic', {
+        diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition for #/components/schemas/Missing.' },
+      } as never)
+      await hooks?.callHook('kubb:error', { error: new Error('plugin-ts crashed') })
+      throw new Error('Generation failed: 1 error: Could not find a definition for #/components/schemas/Missing.')
+    })
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('Generation failed')
+
+    expect(printedDiagnostics().map((diagnostic) => [diagnostic.code, diagnostic.message])).toStrictEqual([
+      ['KUBB_REF_NOT_FOUND', 'Could not find a definition for #/components/schemas/Missing.'],
+      ['KUBB_UNKNOWN', 'plugin-ts crashed'],
+    ])
+  })
+
+  it('lists each error of an AggregateError on its own', async () => {
+    vi.mocked(createSnapshot).mockRejectedValueOnce(new AggregateError([new Error('first config failed'), new Error('second config failed')], 'two failed'))
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('two failed')
+
+    expect(printedDiagnostics().map((diagnostic) => diagnostic.message)).toStrictEqual(['first config failed', 'second config failed'])
+  })
+
+  it('prints the failure as JSON when a --json run fails before it generates, as without KUBB_TOKEN', async () => {
+    delete process.env.KUBB_TOKEN
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('KUBB_TOKEN')
+
+    expect(printedJson()).toStrictEqual({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' })] })
+    expect(createSnapshot).not.toHaveBeenCalled()
   })
 
   it("compares with the base branch's agent, and labels those changes with the branch", async () => {
@@ -158,7 +223,7 @@ describe('snapshot', () => {
     )
     expect(output).toContain('✓ Published snapshot #182 for acme/api#42@c4d7e10')
     expect(output).toContain('  View    http://localhost:3000/kubb-labs/petstore/182')
-    expect(output).toContain('  Diff    +1 file  ~1 changed  vs #181')
+    expect(output).toContain('  Diff    1 added · 1 modified  vs #181')
     expect(output).toContain('  Use     npm i http://localhost:3000/packages/brave-otter/%40acme%2Fapi.tgz')
   })
 
@@ -206,12 +271,12 @@ describe('formatChanges', () => {
   it.each([
     {
       changes: { base, added: ['a.ts', 'b.ts'], changed: ['c.ts'], removed: ['d.ts'] },
-      expected: '+2 files  ~1 changed  -1 removed  vs 9f3e2a1',
+      expected: '2 added · 1 modified · 1 deleted  vs 9f3e2a1',
       label: 'counts each kind since the short commit of the previous snapshot',
     },
     {
       changes: { base: { ...base, commit: undefined }, added: [], changed: ['c.ts'], removed: [] },
-      expected: '~1 changed  vs 2026-01-01T00:00:00.000Z',
+      expected: '1 modified  vs 2026-01-01T00:00:00.000Z',
       label: 'falls back to the date when the previous snapshot has no commit',
     },
     { changes: { base: null, added: ['a.ts'], changed: [], removed: [] }, expected: 'First snapshot', label: 'names a first snapshot' },
@@ -226,7 +291,7 @@ describe('formatBranchChanges', () => {
   it.each([
     {
       changes: { branch: 'main', base, added: ['a.ts'], changed: [], removed: ['b.ts'], baseFound: true },
-      expected: '+1 file  -1 removed  vs main',
+      expected: '1 added · 1 deleted  vs main',
       label: 'counts each kind against the branch',
     },
     {

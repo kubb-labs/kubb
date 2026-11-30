@@ -1,12 +1,25 @@
 import path from 'node:path'
 import process from 'node:process'
-import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
-import { type Config, createKubb, type Diagnostic, Diagnostics, getInputKind, type KubbHooks, Hookable } from '@kubb/core'
+import { stripVTControlCharacters } from 'node:util'
+import { CONFIG_EXTENSIONS, createFileChangeTracker, findConfigFile, loadConfigFile } from '@internals/shared'
+import {
+  type Config,
+  createCliReporter,
+  createKubb,
+  type Diagnostic,
+  Diagnostics,
+  type GenerationResult,
+  getInputKind,
+  type KubbHooks,
+  Hookable,
+  logLevel as logLevels,
+} from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
 import { checkConfigPath, checkInputPath, checkOutputPath, clientHarness, formatDiagnostics, truncateOutput } from '../utils.ts'
 import { configPathSchema } from './shared.ts'
+import { session } from '../session.ts'
 
 const generateSchema = v.object({
   configPath: configPathSchema,
@@ -66,6 +79,74 @@ async function resolveConfigFile({ configPath, base }: { configPath?: string; ba
   }
 }
 
+/**
+ * The summary `kubb generate` prints for a run, rendered by the CLI's own reporter: `✓ Generated 14 files · 11
+ * unchanged`, then `3 modified · +11 −7` and the run's time. Colored only for Claude Code, whose terminal renders ANSI.
+ */
+async function renderSummary(result: GenerationResult): Promise<string> {
+  const lines: Array<string> = []
+  const reporter = createCliReporter({
+    render: (summary, { title }) => {
+      if (title) lines.push(title)
+      lines.push(...summary)
+    },
+  })
+  const colored = session.isClaudeCode()
+  // `styleText` colors only a terminal, and stdout here is the client's pipe, so Claude Code's colors are forced.
+  const previous = process.env.FORCE_COLOR
+  if (colored) process.env.FORCE_COLOR = '1'
+  try {
+    await reporter.report(result, { logLevel: logLevels.info })
+  } finally {
+    if (colored) process.env.FORCE_COLOR = previous
+    if (previous === undefined) delete process.env.FORCE_COLOR
+  }
+  const text = lines.join('\n')
+  return colored ? text : stripVTControlCharacters(text)
+}
+
+/**
+ * Reports the run as `kubb generate` shows it in a terminal: one step per finished plugin, then writing the files,
+ * each with the line the CLI prints. A client that asked for progress shows the latest one.
+ */
+function reportPluginProgress(hooks: Hookable<KubbHooks>): void {
+  let total = 1
+  let done = 0
+  const step = (message: string) => session.progress({ progress: Math.min(++done, total), total, message })
+  hooks.hook('kubb:generation:start', ({ config }) => {
+    // Each plugin, then the write.
+    total = config.plugins.length + 1
+    done = 0
+  })
+  hooks.hook('kubb:plugin:end', ({ plugin, duration, success }) => step(`${plugin.name} ${success ? 'completed' : 'failed'} in ${Math.round(duration)}ms`))
+  hooks.hook('kubb:files:processing:start', ({ files }) => step(`Writing ${files.length} files`))
+}
+
+/**
+ * Counts what the run changes in its output, as the CLI counts it, and renders the summary the CLI prints for it when
+ * the generation ends. `summary()` is empty until then.
+ */
+function collectSummary(hooks: Hookable<KubbHooks>): { summary: () => string } {
+  const tracker = createFileChangeTracker({ hooks, enabled: true })
+  let summary = ''
+  hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
+    const run = tracker.take()
+    const counted = run && status !== 'failed' ? await run.count({ config, storage }) : undefined
+    const report: GenerationResult = { config, diagnostics, filesCreated, filesUnchanged: run?.filesUnchanged ?? 0, dryRun: false, status, hrStart }
+    if (counted) {
+      const { unchanged, fromLockfile, ...changes } = counted
+      Object.assign(report, {
+        filesCreated: changes.added + changes.modified + unchanged,
+        filesUnchanged: unchanged,
+        filesFromLockfile: fromLockfile,
+        fileChanges: changes,
+      })
+    }
+    summary = await renderSummary(report)
+  })
+  return { summary: () => summary }
+}
+
 function withOverrides({ userConfig, input, output }: { userConfig: Config; input?: string; output?: string }): Config {
   return {
     ...userConfig,
@@ -79,7 +160,7 @@ export const generateTool = defineTool(
     name: 'kubb_generate',
     title: 'Generate code with Kubb',
     description:
-      'Run the Kubb build from kubb.config.ts and write the generated files, such as TypeScript types, clients, hooks, schemas, and mocks, to the output directory. Use it after the OpenAPI spec, the config, or the installed extensions changed. It overwrites the generated files, and it empties the output directory first when the config sets `output.clean`, so call `kubb_diff` first to preview the changes without writing. A project needs a config before this works: create one with `kubb_init`. A config that exports an array runs only its first entry. Returns the number of generated files and the warnings, or an error with each diagnostic as text and JSON: its code, location, cause, fix, and docs link.',
+      'Run the Kubb build from kubb.config.ts and write the generated files, such as TypeScript types, clients, hooks, schemas, and mocks, to the output directory. Use it after the OpenAPI spec, the config, or the installed extensions changed. It overwrites the generated files, and it empties the output directory first when the config sets `output.clean`, so call `kubb_diff` first to preview the changes without writing. A project needs a config before this works: create one with `kubb_init`. A config that exports an array runs only its first entry. Returns the summary `kubb generate` prints: the files it generated, then how many it added, modified, and deleted with the lines each gained and lost, and the warnings. On failure, an error with each diagnostic as text and JSON: its code, location, cause, fix, and docs link. A client that asks for progress gets a step for each plugin and one for the write.',
     schema: generateSchema,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
@@ -113,6 +194,9 @@ export const generateTool = defineTool(
       hooks.hook('kubb:error', ({ error }) => notify('ERROR', error.message))
       hooks.hook('kubb:warn', ({ message }) => notify('WARN', message))
       hooks.hook('kubb:diagnostic', ({ diagnostic }) => notify('DIAGNOSTIC', diagnostic.message, Diagnostics.serialize(diagnostic)))
+      reportPluginProgress(hooks)
+
+      const { summary } = collectSummary(hooks)
 
       const base = path.resolve(process.cwd())
       const found = await resolveConfigFile({ configPath, base })
@@ -155,12 +239,7 @@ export const generateTool = defineTool(
 
       notify('BUILD_SUCCESS', `Build completed successfully - Generated ${result.files.length} files`)
 
-      return tool.text(
-        truncateOutput(
-          `Build completed successfully!\n\nGenerated ${result.files.length} files\n\n${messages.join('\n')}`,
-          () => 'Later warnings are left out.',
-        ),
-      )
+      return tool.text(truncateOutput(`${summary()}\n\n${messages.join('\n')}`, () => 'Later warnings are left out.'))
     } catch (caughtError) {
       return failure('Build error', [Diagnostics.from(caughtError)])
     }

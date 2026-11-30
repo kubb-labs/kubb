@@ -526,6 +526,9 @@ importers:
       '@internals/utils':
         specifier: workspace:*
         version: link:../../internals/utils
+      '@kubb/ast':
+        specifier: workspace:*
+        version: link:../ast
       '@kubb/renderer-jsx':
         specifier: workspace:*
         version: link:../renderer-jsx

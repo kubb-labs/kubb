@@ -2,6 +2,7 @@ import { ValibotJsonSchemaAdapter } from '@tmcp/adapter-valibot'
 import { StdioTransport } from '@tmcp/transport-stdio'
 import { McpServer } from 'tmcp'
 import { version } from '../package.json'
+import { session } from './session.ts'
 import { addTool } from './tools/add.ts'
 import { diffTool } from './tools/diff.ts'
 import { generateTool } from './tools/generate.ts'
@@ -26,6 +27,7 @@ export const tools = [generateTool, diffTool, validateTool, initTool, addTool, u
 export function createMcpServer() {
   const server = new McpServer({ name: 'Kubb', version }, { adapter: new ValibotJsonSchemaAdapter(), capabilities: { tools: {} } })
   server.tools(tools)
+  session.bind(server)
   return server
 }
 
