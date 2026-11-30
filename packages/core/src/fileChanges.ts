@@ -10,9 +10,6 @@ import { createLockfile, type Lockfile } from './lockfile.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import type { Config, KubbHooks } from './types.ts'
 
-// What a generation changed in its output: the files it adds, modifies, and deletes, and how many lines. The Kubb CLI
-// prints these totals, and `@kubb/mcp` returns them, so both count them here the same way.
-
 /** A changed file with how many lines it gains and loses, counted as a multiset, which is cheap and close enough for a plan. */
 export type FileChange = { status: 'A' | 'M' | 'D'; path: string; added?: number; removed?: number }
 
@@ -48,10 +45,8 @@ function countLineChanges({ before, after }: { before: Lines; after: Lines }): {
 }
 
 /**
- * Reads the output before generation, so cleaning the directory cannot erase the diff baseline.
- * A missing directory or an unreadable file is skipped. This keeps every file's text for the whole
- * run, so only a dry run and a run with output passes use it: they compare against the output read
- * back at the end.
+ * Reads the output before generation, so cleaning cannot erase the diff baseline. It holds every file's text, so only
+ * a dry run and a run with output passes use it.
  */
 export async function readOutputFiles(outputPath: string): Promise<Map<string, string>> {
   const entries = await readdir(outputPath, { recursive: true, withFileTypes: true }).catch(() => [])
@@ -67,9 +62,7 @@ export async function readOutputFiles(outputPath: string): Promise<Map<string, s
   return files
 }
 
-/**
- * Hashes of a file `output.clean` deleted, enough to tell whether its regenerated copy changed and by how many lines.
- */
+/** Hashes of a file `output.clean` deleted, enough to tell whether its regenerated copy changed and by how many lines. */
 export type FileFingerprint = {
   length: number
   digest: string
@@ -87,10 +80,7 @@ export function fingerprintFile(text: string): FileFingerprint {
   return { length: trimmed.length, digest: hash('sha1', trimmed), lines, deletedLines: body ? lines.length + leading : 0 }
 }
 
-/**
- * Fingerprints every file under the output folder right before `output.clean` empties it, one file at a time, so the
- * old tree is never held in memory. A missing directory or an unreadable file is skipped.
- */
+/** Fingerprints every file under the output folder right before `output.clean` empties it, one file at a time. */
 export async function readOutputFingerprints(outputPath: string): Promise<Map<string, FileFingerprint>> {
   const entries = await readdir(outputPath, { recursive: true, withFileTypes: true }).catch(() => [])
   const fingerprints = new Map<string, FileFingerprint>()
@@ -111,10 +101,8 @@ export async function readOutputFingerprints(outputPath: string): Promise<Map<st
 export type Unchanged = 'lockfile' | undefined
 
 /**
- * How one generated file differs from its copy before generation: {@link Unchanged} when both hold the
- * same output, otherwise the change with its line counts. `previous` is the stored text, the
- * {@link FileFingerprint} of a file `output.clean` deleted, or `null` for a new file. The lockfile
- * recognizes output a formatter rewrote.
+ * How one generated file differs from its copy before generation. `previous` is the stored text, the
+ * {@link FileFingerprint} of a file `output.clean` deleted, or `null` for a new file.
  */
 export function diffFile({
   path,
@@ -138,9 +126,7 @@ export function diffFile({
   return { status: 'M', path, ...countLineChanges({ before: splitLines(previous.trim()), after: splitLines(next.trim()) }) }
 }
 
-/**
- * The totals the summary prints, plus the files that came out the same and how many of those only `kubb-lock.json` recognized.
- */
+/** The totals the summary prints, and how many unchanged files only `kubb-lock.json` recognized. */
 export type ChangeTally = {
   added: number
   modified: number
@@ -153,9 +139,6 @@ export type ChangeTally = {
 
 export const statusKeys = { A: 'added', M: 'modified', D: 'deleted' } as const
 
-/**
- * Adds one file's outcome to the totals: a {@link FileChange}, or {@link Unchanged} for an unchanged file.
- */
 export function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange | Unchanged }): void {
   if (change === undefined || change === 'lockfile') {
     tally.unchanged++
@@ -172,9 +155,8 @@ export function createChangeTally(): ChangeTally {
 }
 
 /**
- * Compares each generated file in `paths` with its copy from before generation, 50 at a time, and
- * counts the unchanged ones. `onChange` gets each changed file with both texts and its index in
- * `paths`. A path `readAfter` has no text for is skipped. Shared by `--dry-run` and `--check`.
+ * Compares each generated file in `paths` with its copy from before generation, 50 at a time. Shared by `--dry-run`
+ * and `--check`.
  */
 export async function compareOutputs({
   paths,
@@ -208,10 +190,7 @@ export async function compareOutputs({
   return counts
 }
 
-/**
- * Compares generated output with the files captured before generation. The lockfile recognizes
- * output rewritten by a formatter, and `clean` includes files the run would delete.
- */
+/** Compares generated output with the files captured before generation, and with `clean` the files it would delete. */
 export async function diffOutput({
   storage,
   paths,
@@ -223,12 +202,8 @@ export async function diffOutput({
   paths: ReadonlySet<string>
   clean: boolean
   lockfile?: Pick<Lockfile, 'matches'>
-  /**
-   * The output captured before a real run, including files removed by cleaning.
-   */
   previousFiles: ReadonlyMap<string, string>
 }): Promise<{ files: Array<FileChange>; unchanged: number; fromLockfile: number }> {
-  // Indexed by path order, so the files keep the order of `paths`. `filter` skips the holes.
   const changes: Array<FileChange> = []
   const { unchanged, fromLockfile } = await compareOutputs({
     paths,
@@ -279,17 +254,15 @@ async function tallyLive({ live, paths, storage }: { live: LiveChanges; paths: S
   return tally
 }
 
-/** What a generation wrote, as {@link trackFileChanges} hands it over when the generation ends. */
+/** What a generation wrote, as {@link FileChangeTracker} hands it over when the generation ends. */
 export type TrackedGeneration = {
-  /** Files the run left as they were. */
   filesUnchanged: number
-  /** Every file the run generated. */
   paths: ReadonlySet<string>
   /** The run's totals, or undefined when it was not counted. Call it in `kubb:generation:end`, once. */
   count: (context: { config: Config; storage: Storage }) => Promise<ChangeTally | undefined>
 }
 
-export type TrackFileChangesOptions = {
+export type FileChangeTrackerOptions = {
   hooks: Hookable<KubbHooks>
   /** Whether to count a generation's changes. A run that counts nothing still reports its paths. */
   enabled: boolean
@@ -302,19 +275,45 @@ export type TrackFileChangesOptions = {
 /**
  * Counts what each generation changes in its output, from the `KubbHooks` it emits. A run counts each file as it is
  * written. A dry run, or a run with output passes that rewrite files after the write, reads the output back at the end
- * instead. `take()` hands over the generation that is ending: call it in `kubb:generation:end`. Configs generate one at
- * a time, so the last generation started is the one that ends.
+ * instead. Call `take()` in `kubb:generation:end`: configs generate one at a time, so the last generation started is
+ * the one that ends.
  */
-export function trackFileChanges({ hooks, enabled, dryRun = false, lockfile = true }: TrackFileChangesOptions): { take: () => TrackedGeneration | undefined } {
-  let run: TrackedRun | undefined
+export class FileChangeTracker {
+  readonly #enabled: boolean
+  readonly #dryRun: boolean
+  readonly #lockfile: boolean
+  #run: TrackedRun | undefined
 
-  hooks.hook('kubb:generation:start', ({ config }) => {
+  constructor({ hooks, enabled, dryRun = false, lockfile = true }: FileChangeTrackerOptions) {
+    this.#enabled = enabled
+    this.#dryRun = dryRun
+    this.#lockfile = lockfile
+    hooks.hook('kubb:generation:start', ({ config }) => this.#start(config))
+    hooks.hook('kubb:plugins:end', ({ config }) => this.#readBaseline(config))
+    hooks.hook('kubb:files:processing:start', ({ files }) => this.#readOutsideOutput(files))
+    hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => this.#tally({ path: file.path, source, stored }))
+    hooks.hook('kubb:files:processing:end', ({ files, unchanged }) => {
+      if (!this.#run) return
+      this.#run.filesUnchanged = unchanged.length
+      this.#run.paths = new Set(files.map((file) => file.path))
+    })
+  }
+
+  take(): TrackedGeneration | undefined {
+    const current = this.#run
+    this.#run = undefined
+    if (!current) return undefined
+
+    return { filesUnchanged: current.filesUnchanged, paths: current.paths, count: (context) => this.#count({ run: current, ...context }) }
+  }
+
+  #start(config: Config): void {
     const outputPath = resolve(config.root, config.output.path)
-    const tracked = enabled && (dryRun || writesToDisk(config.storage))
+    const tracked = this.#enabled && (this.#dryRun || writesToDisk(config.storage))
     // Output passes rewrite stored files and a dry run compares through the lockfile, so both read the output back.
     const live =
-      tracked && !dryRun && !hasOutputPasses(config) ? { tally: createChangeTally(), fingerprints: new Map(), processed: new Set<string>() } : undefined
-    run = {
+      tracked && !this.#dryRun && !hasOutputPasses(config) ? { tally: createChangeTally(), fingerprints: new Map(), processed: new Set<string>() } : undefined
+    this.#run = {
       outputPath,
       filesUnchanged: 0,
       paths: new Set(),
@@ -322,60 +321,50 @@ export function trackFileChanges({ hooks, enabled, dryRun = false, lockfile = tr
       // Read while the plugins generate; `kubb:plugins:end` waits for it, before cleaning can erase the baseline.
       reading: tracked && !live ? readOutputFiles(outputPath) : undefined,
     }
-  })
-  hooks.hook('kubb:plugins:end', async ({ config }) => {
+  }
+
+  async #readBaseline(config: Config): Promise<void> {
+    const run = this.#run
     if (!run) return
     if (run.reading) run.previous = await run.reading
     // The last moment the old files exist: the storage empties the folder right after this hook.
     if (run.live && config.output.clean) run.live.fingerprints = await readOutputFingerprints(run.outputPath)
-  })
-  hooks.hook('kubb:files:processing:start', async ({ files }) => {
+  }
+
+  async #readOutsideOutput(files: ReadonlyArray<{ path: string }>): Promise<void> {
+    const run = this.#run
     if (!run?.previous) return
-    const { previous, outputPath } = run
-    // Plugin output can live outside the main output folder; capture it before writes start.
     for (const file of files) {
-      if (previous.has(file.path) || isPathInside(outputPath, file.path)) continue
+      if (run.previous.has(file.path) || isPathInside(run.outputPath, file.path)) continue
       const source = await readFile(file.path, 'utf8').catch(() => null)
-      if (source !== null) previous.set(file.path, source)
+      if (source !== null) run.previous.set(file.path, source)
     }
-  })
-  hooks.hook('kubb:file:processed', ({ file, source, stored = null }) => {
-    const live = run?.live
-    if (!live) return
+  }
+
+  #tally({ path, source, stored }: { path: string; source: string; stored: string | null }): void {
+    const live = this.#run?.live
     // The storage writes the trimmed source and skips a blank one, which leaves the stored file as it was.
     const next = source.trim()
-    if (!next) return
-    live.processed.add(file.path)
-    tallyChange({ tally: live.tally, change: diffFile({ path: file.path, next, previous: stored ?? live.fingerprints.get(file.path) ?? null }) })
-  })
-  hooks.hook('kubb:files:processing:end', ({ files, unchanged }) => {
-    if (!run) return
-    run.filesUnchanged = unchanged.length
-    run.paths = new Set(files.map((file) => file.path))
-  })
-
-  return {
-    take() {
-      const current = run
-      run = undefined
-      if (!current) return undefined
-      const { live, paths, previous } = current
-      return {
-        filesUnchanged: current.filesUnchanged,
-        paths,
-        async count({ config, storage }) {
-          if (live) return tallyLive({ live, paths, storage })
-          if (!previous) return undefined
-          // A dry run writes to memory, so the lockfile that describes the files on disk is read from disk.
-          const lockfileOnDisk = dryRun && lockfile ? await createLockfile({ storage: fsStorage(), root: config.root }) : undefined
-          const diff = await diffOutput({ storage, paths, clean: Boolean(config.output.clean), lockfile: lockfileOnDisk, previousFiles: previous })
-          const tally = createChangeTally()
-          tally.unchanged = diff.unchanged
-          tally.fromLockfile = diff.fromLockfile
-          for (const change of diff.files) tallyChange({ tally, change })
-          return tally
-        },
-      }
-    },
+    if (!live || !next) return
+    live.processed.add(path)
+    tallyChange({ tally: live.tally, change: diffFile({ path, next, previous: stored ?? live.fingerprints.get(path) ?? null }) })
   }
+
+  async #count({ run, config, storage }: { run: TrackedRun; config: Config; storage: Storage }): Promise<ChangeTally | undefined> {
+    const { live, paths, previous } = run
+    if (live) return tallyLive({ live, paths, storage })
+    if (!previous) return undefined
+    // A dry run writes to memory, so the lockfile that describes the files on disk is read from disk.
+    const lockfileOnDisk = this.#dryRun && this.#lockfile ? await createLockfile({ storage: fsStorage(), root: config.root }) : undefined
+    const diff = await diffOutput({ storage, paths, clean: Boolean(config.output.clean), lockfile: lockfileOnDisk, previousFiles: previous })
+    const tally = createChangeTally()
+    tally.unchanged = diff.unchanged
+    tally.fromLockfile = diff.fromLockfile
+    for (const change of diff.files) tallyChange({ tally, change })
+    return tally
+  }
+}
+
+export function createFileChangeTracker(options: FileChangeTrackerOptions): FileChangeTracker {
+  return new FileChangeTracker(options)
 }

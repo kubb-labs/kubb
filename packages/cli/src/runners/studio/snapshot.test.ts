@@ -60,6 +60,8 @@ function printedJson() {
   return JSON.parse(String(vi.mocked(console.log).mock.calls[0]?.[0])) as Record<string, unknown>
 }
 
+const printedDiagnostics = () => printedJson().diagnostics as Array<{ code: string; message: string }>
+
 beforeEach(() => {
   vi.mocked(createSnapshot).mockResolvedValue(published)
   vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -129,6 +131,40 @@ describe('snapshot', () => {
         }),
       ],
     })
+  })
+
+  it('leaves out the error that only restates the reported ones, and adds an uncoded problem from kubb:error once', async () => {
+    vi.mocked(createSnapshot).mockImplementationOnce(async ({ hooks }) => {
+      await hooks?.callHook('kubb:diagnostic', {
+        diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition for #/components/schemas/Missing.' },
+      } as never)
+      await hooks?.callHook('kubb:error', { error: new Error('plugin-ts crashed') })
+      throw new Error('Generation failed: 1 error: Could not find a definition for #/components/schemas/Missing.')
+    })
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('Generation failed')
+
+    expect(printedDiagnostics().map((diagnostic) => [diagnostic.code, diagnostic.message])).toStrictEqual([
+      ['KUBB_REF_NOT_FOUND', 'Could not find a definition for #/components/schemas/Missing.'],
+      ['KUBB_UNKNOWN', 'plugin-ts crashed'],
+    ])
+  })
+
+  it('lists each error of an AggregateError on its own', async () => {
+    vi.mocked(createSnapshot).mockRejectedValueOnce(new AggregateError([new Error('first config failed'), new Error('second config failed')], 'two failed'))
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('two failed')
+
+    expect(printedDiagnostics().map((diagnostic) => diagnostic.message)).toStrictEqual(['first config failed', 'second config failed'])
+  })
+
+  it('prints the failure as JSON when a --json run fails before it generates, as without KUBB_TOKEN', async () => {
+    delete process.env.KUBB_TOKEN
+
+    await expect(snapshot(baseOptions({ json: true }))).rejects.toThrow('KUBB_TOKEN')
+
+    expect(printedJson()).toStrictEqual({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' })] })
+    expect(createSnapshot).not.toHaveBeenCalled()
   })
 
   it("compares with the base branch's agent, and labels those changes with the branch", async () => {

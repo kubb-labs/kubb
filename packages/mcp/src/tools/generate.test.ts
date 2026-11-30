@@ -8,7 +8,7 @@ import { defineExtension, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { callTool } from '../mocks/fakeKubb.ts'
 import { MAX_OUTPUT_CHARS } from '../utils.ts'
-import { bindServer } from '../session.ts'
+import { type Server, session } from '../session.ts'
 import { initTool } from './init.ts'
 import { generateTool } from './generate.ts'
 
@@ -249,7 +249,7 @@ describe('generate tool', () => {
 
   it('colors the summary for Claude Code, and reports a step per plugin and one for the write', async () => {
     const progress = vi.fn()
-    bindServer({ progress, ctx: { sessionInfo: { clientInfo: { name: 'Claude Code', version: '1.0.0' } } } } as unknown as Parameters<typeof bindServer>[0])
+    session.bind({ progress, ctx: { sessionInfo: { clientInfo: { name: 'claude-code', version: '1.0.0' } } } } as unknown as Server)
     try {
       const { configPath } = await writeSummaryConfig()
 
@@ -262,7 +262,7 @@ describe('generate tool', () => {
         [2, 2, 'Writing 1 files'],
       ])
     } finally {
-      bindServer(undefined as unknown as Parameters<typeof bindServer>[0])
+      session.bind(null)
     }
   })
 

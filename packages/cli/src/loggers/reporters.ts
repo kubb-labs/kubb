@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { memo } from '@internals/utils'
 import type { Config, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
-import { type ChangeTally, createChangeTally, createCliReporter, logLevel as logLevelMap, trackFileChanges, type TrackedGeneration } from '@kubb/core'
+import { type ChangeTally, createChangeTally, createCliReporter, logLevel as logLevelMap, createFileChangeTracker, type TrackedGeneration } from '@kubb/core'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { installLogger } from './features/index.ts'
 import type { LoggerWriter } from './types.ts'
@@ -101,7 +101,7 @@ class Reporters {
 
     const trackChanges = (fileChanges || this.#selected.some((reporter) => reporter.name === 'cli')) && logLevel > logLevelMap.silent
     // A check compares the output itself, so the tracker only collects the paths it generated.
-    const tracker = trackFileChanges({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
+    const tracker = createFileChangeTracker({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
     hooks.hook('kubb:generation:start', () => {
       this.#pluginFiles?.clear()
       this.#seen.clear()

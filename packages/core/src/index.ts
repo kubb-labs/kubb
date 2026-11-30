@@ -33,9 +33,10 @@ export {
   readOutputFingerprints,
   statusKeys,
   tallyChange,
-  trackFileChanges,
+  createFileChangeTracker,
+  FileChangeTracker,
 } from './fileChanges.ts'
-export type { ChangeTally, FileChange, FileFingerprint, TrackedGeneration, TrackFileChangesOptions, Unchanged } from './fileChanges.ts'
+export type { ChangeTally, FileChange, FileFingerprint, TrackedGeneration, FileChangeTrackerOptions, Unchanged } from './fileChanges.ts'
 export { fsStorage } from './storages/fsStorage.ts'
 export { kubbStorage, resolveKubbDir } from './storages/kubbStorage.ts'
 export { memoryStorage } from './storages/memoryStorage.ts'

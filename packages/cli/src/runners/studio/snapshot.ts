@@ -135,30 +135,49 @@ function printSummary(result: SnapshotResult): void {
   )
 }
 
-/** The problems a run reports, so a failed `--json` run can print them for the pipeline that called it. */
-function collectProblems(hooks: Hookable<KubbHooks>): Array<Diagnostic> {
-  const problems: Array<Diagnostic> = []
-  hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
-    if (Diagnostics.isProblem(diagnostic)) problems.push(diagnostic)
-  })
-  return problems
-}
+const sameProblem = (a: Diagnostic, b: Diagnostic) => a.code === b.code && a.message === b.message
 
 /**
- * The one JSON line a failed `--json` run prints: every problem the run reported, then why it stopped, each with its
- * code, location, fix, and docs link, as `kubb_generate` reports them.
+ * The problems a run reports, so a failed `--json` run can print them for the pipeline that called it: coded ones from
+ * `kubb:diagnostic`, and uncoded ones from `kubb:error` with their own stack.
  */
-function failureJson(problems: ReadonlyArray<Diagnostic>, error: unknown): string {
-  const thrown = Diagnostics.from(error)
-  const diagnostics = problems.some((problem) => problem.code === thrown.code && problem.message === thrown.message) ? problems : [...problems, thrown]
-  return JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) })
+class SnapshotProblems {
+  readonly #problems: Array<Diagnostic> = []
+
+  constructor(hooks: Hookable<KubbHooks>) {
+    hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
+      if (Diagnostics.isProblem(diagnostic)) this.#add(diagnostic)
+    })
+    hooks.hook('kubb:error', ({ error }) => this.#add(Diagnostics.from(error)))
+  }
+
+  /**
+   * The one JSON line a failed `--json` run prints: every problem the run reported, then each error it stopped on that
+   * is not one of them. An uncoded error is left out when the run reported an error already, since it only restates
+   * them, as `Generation failed: 1 error: …` does.
+   */
+  toJson(error: unknown): string {
+    const reported = this.#problems.some((problem) => problem.severity === 'error')
+    const thrown = (error instanceof AggregateError ? error.errors : [error]).map((cause) => Diagnostics.from(cause))
+    const stoppedOn = thrown.filter(
+      (diagnostic) => !this.#problems.some((problem) => sameProblem(problem, diagnostic)) && !(reported && diagnostic.code === Diagnostics.code.unknown),
+    )
+    const diagnostics = [...this.#problems, ...stoppedOn]
+
+    return JSON.stringify({ status: 'failed', diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic)) })
+  }
+
+  #add(diagnostic: Diagnostic): void {
+    if (!this.#problems.some((problem) => sameProblem(problem, diagnostic))) this.#problems.push(diagnostic)
+  }
 }
 
-/**
- * Generates the project, packs it, and publishes it to Kubb Studio in one request, under the CI
- * agent the run's identity names.
- */
-export async function snapshot(options: SnapshotOptions): Promise<void> {
+function createSnapshotProblems(hooks: Hookable<KubbHooks>): SnapshotProblems {
+  return new SnapshotProblems(hooks)
+}
+
+/** The CI key, from `KUBB_TOKEN` or the deprecated `--token`. */
+function resolveToken(options: SnapshotOptions): string {
   const token = options.token || process.env.KUBB_TOKEN
   if (!token) {
     throw new Diagnostics.Error({
@@ -173,15 +192,23 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
       `${styleText('yellow', 'Warning:')} --token is deprecated: it shows the CI API key in the process list and the shell history. Set KUBB_TOKEN instead.`,
     )
   }
-  const { configs } = await loadProjectConfigs(options)
-  const ci = resolveCiIdentity(options)
-  // package.json is read only for whichever of name/version --name and --package-version did not supply.
-  const { name, version: packageVersion } =
-    options.name && options.packageVersion
-      ? { name: options.name, version: options.packageVersion }
-      : await findPackageJson(process.cwd()).then((found) => ({ name: options.name ?? found.name, version: options.packageVersion ?? found.version }))
-  const logLevel = logLevelMap[options.logLevel ?? 'info']
+  return token
+}
 
+/** The package name and version: `--name` and `--package-version`, and package.json for whichever is missing. */
+async function resolvePackage(options: SnapshotOptions): Promise<{ name: string; version: string }> {
+  if (options.name && options.packageVersion) return { name: options.name, version: options.packageVersion }
+
+  const found = await findPackageJson(process.cwd())
+  return { name: options.name ?? found.name, version: options.packageVersion ?? found.version }
+}
+
+/**
+ * Generates the project, packs it, and publishes it to Kubb Studio in one request, under the CI
+ * agent the run's identity names. A `--json` run that fails at any step prints the failure as JSON.
+ */
+export async function snapshot(options: SnapshotOptions): Promise<void> {
+  const logLevel = logLevelMap[options.logLevel ?? 'info']
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
   // The steps below are the CI log; the run's own per-file output only shows when asked for with --log-level verbose.
@@ -192,18 +219,19 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     writer: createPlainWriter(write),
   })
   const step = (message: string) => {
-    if (logLevel > logLevelMap.silent) {
-      write(message)
-    }
+    if (logLevel > logLevelMap.silent) write(message)
   }
-
-  const problems = collectProblems(hooks)
+  const problems = createSnapshotProblems(hooks)
 
   hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
     if (status !== 'failed' && hrStart) step(`✓ Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
   })
 
   try {
+    const token = resolveToken(options)
+    const { configs } = await loadProjectConfigs(options)
+    const ci = resolveCiIdentity(options)
+    const pkg = await resolvePackage(options)
     const published = await createSnapshot({
       studioUrl: options.studioUrl,
       apiKey: token,
@@ -211,21 +239,21 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
       hooks,
       id: ci.id,
       name: ci.name,
-      packageName: name,
-      version: packageVersion,
+      packageName: pkg.name,
+      version: pkg.version,
       commit: ci.commit,
       baseId: ci.base?.id,
     })
     const result = toResult({ studioUrl: options.studioUrl, snapshot: published, ci })
 
-    step(`✓ Packed ${result.name ?? name}@${result.version ?? packageVersion}`)
+    step(`✓ Packed ${result.name ?? pkg.name}@${result.version ?? pkg.version}`)
     step(`✓ Published snapshot ${result.number ? `#${result.number}` : result.id} for ${ci.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
 
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)
   } catch (error) {
     step('✖ Snapshot failed')
-    if (options.json) console.log(failureJson(problems, error))
+    if (options.json) console.log(problems.toJson(error))
     throw error
   }
 }

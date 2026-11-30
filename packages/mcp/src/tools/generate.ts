@@ -13,14 +13,14 @@ import {
   type KubbHooks,
   Hookable,
   logLevel as logLevels,
-  trackFileChanges,
+  createFileChangeTracker,
 } from '@kubb/core'
 import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
 import { checkConfigPath, checkInputPath, checkOutputPath, clientHarness, formatDiagnostics, truncateOutput } from '../utils.ts'
 import { configPathSchema } from './shared.ts'
-import { isClaudeCode, reportProgress } from '../session.ts'
+import { session } from '../session.ts'
 
 const generateSchema = v.object({
   configPath: configPathSchema,
@@ -92,7 +92,7 @@ async function renderSummary(result: GenerationResult): Promise<string> {
       lines.push(...summary)
     },
   })
-  const colored = isClaudeCode()
+  const colored = session.isClaudeCode()
   // `styleText` colors only a terminal, and stdout here is the client's pipe, so Claude Code's colors are forced.
   const previous = process.env.FORCE_COLOR
   if (colored) process.env.FORCE_COLOR = '1'
@@ -113,7 +113,7 @@ async function renderSummary(result: GenerationResult): Promise<string> {
 function streamProgress(hooks: Hookable<KubbHooks>): void {
   let total = 1
   let done = 0
-  const step = (message: string) => reportProgress({ progress: Math.min(++done, total), total, message })
+  const step = (message: string) => session.progress({ progress: Math.min(++done, total), total, message })
   hooks.hook('kubb:generation:start', ({ config }) => {
     // Each plugin, then the write.
     total = config.plugins.length + 1
@@ -128,7 +128,7 @@ function streamProgress(hooks: Hookable<KubbHooks>): void {
  * the generation ends. `summary()` is empty until then.
  */
 function trackSummary(hooks: Hookable<KubbHooks>): { summary: () => string } {
-  const tracker = trackFileChanges({ hooks, enabled: true })
+  const tracker = createFileChangeTracker({ hooks, enabled: true })
   let summary = ''
   hooks.hook('kubb:generation:end', async ({ config, storage, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) => {
     const run = tracker.take()

@@ -1,8 +1,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Hookable } from './hookable.ts'
 import { describe, expect, it } from 'vitest'
-import { diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
+import { createFileChangeTracker, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
+import type { Config, KubbHooks } from './types.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 
 describe('diffOutput', () => {
@@ -71,5 +73,29 @@ describe('readOutputFingerprints', () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('FileChangeTracker', () => {
+  it('counts each file as the run writes it, and a file only the old output had as deleted', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
+    await mkdir(join(root, 'gen'))
+    await writeFile(join(root, 'gen', 'old.ts'), 'export {}\n')
+    const storage = { name: 'fs', readItem: async () => null } as unknown as Config['storage']
+    const config = { root, output: { path: 'gen', clean: true }, storage } as Config
+    const hooks = new Hookable<KubbHooks>()
+    const tracker = createFileChangeTracker({ hooks, enabled: true })
+    const pet = join(root, 'gen', 'pet.ts')
+
+    await hooks.callHook('kubb:generation:start', { config } as never)
+    await hooks.callHook('kubb:plugins:end', { config } as never)
+    await hooks.callHook('kubb:file:processed', { file: { path: pet }, source: 'export type Pet = {\n  id: number\n}', stored: null } as never)
+    await hooks.callHook('kubb:files:processing:end', { files: [{ path: pet }], unchanged: [] } as never)
+    const generation = tracker.take()
+
+    expect(generation?.paths).toStrictEqual(new Set([pet]))
+    expect(await generation?.count({ config, storage })).toMatchObject({ added: 1, deleted: 1, linesAdded: 3, linesRemoved: 1 })
+    expect(tracker.take()).toBeUndefined()
+    await rm(root, { recursive: true, force: true })
   })
 })
