@@ -98,8 +98,8 @@ async function renderSummary(result: GenerationResult): Promise<string> {
   try {
     await reporter.report(result, { logLevel: logLevels.info })
   } finally {
-    if (colored) process.env.FORCE_COLOR = previous
-    if (previous === undefined) delete process.env.FORCE_COLOR
+    delete process.env.FORCE_COLOR
+    if (previous !== undefined) process.env.FORCE_COLOR = previous
   }
   const text = lines.join('\n')
   return colored ? text : stripVTControlCharacters(text)
