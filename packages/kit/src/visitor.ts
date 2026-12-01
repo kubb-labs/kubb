@@ -24,6 +24,9 @@ type VisitState = {
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
   // Names the walk leaves out whatever the rules say.
   skipped: ReadonlySet<string>
+  // The schemas the walk leaves out, with the options each renders with when another plugin asks for it. Only a plugin
+  // with a schemaName override keeps them, since a schema also takes that rule from the schema that references it.
+  omitted: Map<SchemaNode, Resolved<SchemaNode>> | undefined
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
@@ -153,10 +156,16 @@ function retainSchema(ctx: PluginVisitContext, state: VisitState, node: SchemaNo
   const { resolver } = state.context
   try {
     // Macros run for a skipped schema too, so every plugin sees the same macro calls.
-    const resolved = resolveNode(ctx, resolver, state.macros, node, skip)
-    const schemaName = resolved?.transformedNode.name
-    if (!resolved || state.skipped.has(schemaName ?? '')) return null
+    const transformedNode = ast.macro.apply(node, state.macros)
+    const options = resolveRules(ctx, resolver, transformedNode, skip)
+    const schemaName = transformedNode.name
+    if (options === null || state.skipped.has(schemaName ?? '')) {
+      omitSchema({ ctx, state, node, transformedNode })
+      return null
+    }
+    const resolved = { transformedNode, options }
     state.schemas.set(node, resolved)
+    state.omitted?.delete(node)
     if (schemaName) resolver.reserveNames([resolver.name(schemaName)])
     return resolved
   } catch (caughtError) {
@@ -165,6 +174,22 @@ function retainSchema(ctx: PluginVisitContext, state: VisitState, node: SchemaNo
     state.failed = true
     return null
   }
+}
+
+// Remembers a schema the walk leaves out, unless the `exclude` rules drop it.
+function omitSchema({
+  ctx,
+  state,
+  node,
+  transformedNode,
+}: {
+  ctx: PluginVisitContext
+  state: VisitState
+  node: SchemaNode
+  transformedNode: SchemaNode
+}): void {
+  const options = state.omitted && resolveRules(ctx, state.context.resolver, transformedNode, { skipInclude: true })
+  if (options) state.omitted?.set(node, { transformedNode, options })
 }
 
 // Calls `visit` for each reference of each schema, read after its macros ran. A schema added to `schemas` meanwhile is walked too.
@@ -192,14 +217,15 @@ function keepReferenced(ctx: PluginVisitContext, state: VisitState, kept: Map<st
 }
 
 // A schemaName override also applies to the schemas the matched schemas reference, unless they match an override themselves.
-function inheritOverrides(base: NormalizedPlugin['options'], kept: Map<string, Resolved<SchemaNode>>): void {
+// Only a schema in `targets` takes one.
+function inheritOverrides(base: NormalizedPlugin['options'], sources: Iterable<Resolved<SchemaNode>>, targets: Map<string, Resolved<SchemaNode>>): void {
   const overridden: Array<Resolved<SchemaNode>> = []
-  for (const resolved of kept.values()) {
+  for (const resolved of sources) {
     if (resolved.options !== base) overridden.push(resolved)
   }
 
   followReferences(overridden, (name, from) => {
-    const target = kept.get(name)
+    const target = targets.get(name)
     if (!target || target.options !== base) return
     target.options = from.options
     overridden.push(target)
@@ -218,7 +244,30 @@ function followSchemaNameRules(ctx: PluginVisitContext, state: VisitState): void
     if (node.name && !(resolved instanceof Error)) kept.set(node.name, resolved)
   }
   if (keeps) keepReferenced(ctx, state, kept)
-  if (inherits) inheritOverrides(options, kept)
+  if (!inherits) return
+  inheritOverrides(options, kept.values(), kept)
+
+  // A schema the walk leaves out takes the same overrides, so it renders in the folder the schema that references it
+  // imports it from. Its options come from every schema, kept or not, so they do not depend on which plugin asks first.
+  const omitted = new Map<string, Resolved<SchemaNode>>()
+  for (const [node, resolved] of state.omitted ?? []) {
+    if (node.name) omitted.set(node.name, resolved)
+  }
+  inheritOverrides(options, [...kept.values(), ...omitted.values()], omitted)
+}
+
+// The options a node another plugin asks for renders with, or null when the `exclude` rules drop it.
+function pendingRules({
+  ctx,
+  state,
+  node,
+}: {
+  ctx: PluginVisitContext
+  state: VisitState
+  node: SchemaNode | OperationNode
+}): NormalizedPlugin['options'] | null {
+  const omitted = node.kind === ast.node.kinds.schema ? state.omitted?.get(node) : undefined
+  return omitted ? omitted.options : resolveRules(ctx, state.context.resolver, node, { skipInclude: true })
 }
 
 // Runs a template's `render` with `ctx` as `this`, as its context argument and as `useKubb()`.
@@ -296,7 +345,7 @@ async function renderPending({ ctx, state, node }: { ctx: PluginVisitContext; st
     await renderOperation({ ctx, state, resolved })
     return
   }
-  const resolved = resolveNode(ctx, resolver, state.macros, node, { skipInclude: true })
+  const resolved = state.omitted?.get(node) ?? resolveNode(ctx, resolver, state.macros, node, { skipInclude: true })
   if (!resolved) return
   addPendingSchemas({ ctx, state, node: resolved.transformedNode })
   await renderSchema({ ctx, state, resolved })
@@ -316,24 +365,24 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!templates.length) return
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)
 
-      const schemas: VisitState['schemas'] = new Map()
-      const peer = createPeer({
-        kinds: new Set(templates.map((template) => template.kind)),
-        schemas,
-        rules: (node, skip) => resolveRules(ctx, resolver, node, skip),
-      })
       const state: VisitState = {
         context: { ...ctx, resolver, getResolver: ((pluginName: string) => getResolver(pluginName, ctx.memo)) as VisitState['context']['getResolver'] },
         macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
-        schemas,
+        schemas: new Map(),
         skipped: NO_NAMES,
+        omitted: hasSchemaName(pluginOptions(ctx).override) ? new Map() : undefined,
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
       }
+      const peer = createPeer({
+        kinds: new Set(templates.map((template) => template.kind)),
+        schemas: state.schemas,
+        rules: (node, skip) => (skip?.skipInclude ? pendingRules({ ctx, state, node }) : resolveRules(ctx, resolver, node)),
+      })
       ctx.memo.set(slot.visit(name), state)
       ctx.memo.set(slot.peer(name), peer)
 

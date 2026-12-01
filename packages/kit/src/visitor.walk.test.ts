@@ -749,6 +749,23 @@ describe('on-demand peers', () => {
     expect(unresolved(asked, written)).toStrictEqual([])
   })
 
+  it('writes what a pending schema references to the folder its override moves them to', async () => {
+    const asked: Array<Asked> = []
+    const types = peer({
+      name: 'types',
+      options: {
+        include: [{ type: 'schemaName' as const, pattern: '^Store$' }],
+        override: [{ type: 'schemaName' as const, pattern: '^Pet$', options: { output: { path: 'pets' } } }],
+      },
+    })
+
+    const { written } = await run([types, peer({ name: 'zod', asked, asks: 'types' })], referencingAdapter())
+
+    const inPets = [...written].filter((path) => path.includes('/pets/')).map((path) => path.split('/').at(-1))
+    expect(inPets.sort()).toStrictEqual(['address.ts', 'owner.ts', 'pet.ts'])
+    expect(unresolved(asked, written)).toStrictEqual([])
+  })
+
   it('writes a schema once when a plugin asks with the schema its own macro changed', async () => {
     const rendered: Array<string> = []
     const zod: Plugin = {
