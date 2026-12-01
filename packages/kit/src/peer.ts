@@ -1,10 +1,12 @@
 import type { OperationNode, SchemaNode } from '@kubb/ast'
+import type { Memo } from '@kubb/core'
+import { slot } from './composables.ts'
 import type { LocationOptions } from './file.ts'
 import type { TemplateKind } from './types.ts'
 
-type PeerNode = SchemaNode | OperationNode
+export type PeerNode = SchemaNode | OperationNode
 
-type PeerOptions = {
+export type PeerOptions = {
   // Template kinds the plugin renders. A node of another kind gets no file, asked for or not.
   kinds: ReadonlySet<TemplateKind>
   // The schemas the walk renders, by input node, with the options of each. An `Error` marks a schema whose macros threw.
@@ -17,7 +19,7 @@ type PeerOptions = {
  * What one plugin writes for the templates that read it through `from()`. A node its `include` rules leave out is queued
  * when a template asks for it, and the plugin renders the queue in `visit:demand`.
  */
-export class Peer {
+class Peer {
   // Schema names the walk leaves out because only schemas the `exclude` rules drop use them.
   excluded: ReadonlySet<string> = new Set()
   readonly #kinds: PeerOptions['kinds']
@@ -73,4 +75,9 @@ export class Peer {
 
 export function createPeer(options: PeerOptions): Peer {
   return new Peer(options)
+}
+
+/** The peer of `plugin`, which its walk stores in memo. `undefined` for a plugin without templates. */
+export function getPeer(memo: Memo, plugin: string): Peer | undefined {
+  return memo.get(slot.peer(plugin)) as Peer | undefined
 }

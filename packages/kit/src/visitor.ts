@@ -6,7 +6,7 @@ import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom, schemasByName } from './from.ts'
-import { createPeer, type Peer } from './peer.ts'
+import { createPeer, getPeer } from './peer.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
@@ -24,8 +24,6 @@ type VisitState = {
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
   // Names the walk leaves out whatever the rules say.
   skipped: ReadonlySet<string>
-  // What other plugins read through `from()`, with the nodes they ask this plugin to render after the walk.
-  peer: Peer
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
@@ -278,12 +276,13 @@ function inputOperation({ operations, node }: { operations: ReadonlyArray<Operat
 
 // The schemas a demanded node uses need files too, unless the walk renders them already. `exclude` still drops them when they render.
 function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): void {
-  if (!state.templates.Schema.length) return
+  const peer = getPeer(ctx.memo, ctx.plugin.name)
+  if (!peer || !state.templates.Schema.length) return
   const byName = schemasByName(ctx)
   // Without a schema list to follow, this returns the node's own references. Each schema demanded here adds its own when it renders.
   for (const name of ast.graph.getUsedNames([node], [])) {
     const schema = byName.get(name)
-    if (schema && !state.schemas.has(schema)) state.peer.demand(schema)
+    if (schema && !state.schemas.has(schema)) peer.demand(schema)
   }
 }
 
@@ -329,7 +328,6 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
         schemas,
         skipped: NO_NAMES,
-        peer,
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
@@ -381,8 +379,9 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     // template's list, which ran in `visit:end`.
     async 'kubb:plugin:visit:demand'(ctx) {
       const state = getState(ctx)
-      if (!state) return false
-      const nodes = state.peer.take()
+      const peer = getPeer(ctx.memo, ctx.plugin.name)
+      if (!state || !peer) return false
+      const nodes = peer.take()
       for (const node of nodes) await renderDemanded({ ctx, state, node })
       return nodes.length > 0
     },

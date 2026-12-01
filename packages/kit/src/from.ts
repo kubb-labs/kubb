@@ -3,7 +3,7 @@ import { Diagnostics, type DiagnosticLocation, type PluginName } from '@kubb/cor
 import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
 import { providedResolver, slot } from './composables.ts'
-import type { Peer } from './peer.ts'
+import { getPeer } from './peer.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -98,7 +98,7 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
 
 // The options `plugin` writes `node` with. A node its walk leaves out is queued, so the plugin renders it after the walk.
 function peerOptions({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): LocationOptions | null {
-  const peer = ctx.memo.get(slot.peer(plugin)) as Peer | undefined
+  const peer = getPeer(ctx.memo, plugin)
   // `ref()` gets a schema after the asking plugin's macros. The peer lists the input schema, which has the same name.
   const input = node.kind === 'Operation' ? node : schemasByName(ctx).get(node.name ?? '')
   if (!peer || !input || !peer.renders(input)) return resolvePluginOptions({ ctx, node, plugin })
