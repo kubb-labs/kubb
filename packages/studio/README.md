@@ -26,7 +26,8 @@ Kubb Studio client runtime.
 
 Connects a Kubb project to [Kubb Studio](https://kubb.studio) through typed Cap'n Web RPC over one
 authenticated WebSocket, and publishes snapshots from CI in one HTTP request. It backs the `kubb studio`
-CLI command and the `kubblabs/kubb-agent` Docker image.
+CLI command and the `kubblabs/kubb-agent` Docker image. `serveAgent` serves the same commands to one
+local peer over a pipe, which is how Studio's sandbox runs Kubb in the browser.
 
 Most people never install this directly. Reach for `kubb studio` instead, which pairs your machine
 and runs this for you.
@@ -52,8 +53,6 @@ Every permission is off by default, and each covers one trust boundary:
 | `allowSaveInput`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it. Needs `allowConfigEdit` too.                     |
 | `allowRead`       | Studio may read existing output files and the files a generation produced.                                                      |
 | `allowReadAst`    | Studio may read back the parsed spec (the Kubb AST).                                                                            |
-
-A sandbox never writes, edits config, or manages extensions. A sandbox the host declares with `agentType: 'sandbox'` or `'global'` always allows reads.
 
 ## Supporting Kubb
 

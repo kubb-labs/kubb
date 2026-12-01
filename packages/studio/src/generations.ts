@@ -39,8 +39,6 @@ export type KeptSet = {
 export type KeptGeneration = {
   jobId: string
   initial?: boolean
-  /** When the store took it, in epoch milliseconds. Absent on an index written before it existed. */
-  keptAt?: number
   output: KeptSet
   inputBytes?: number
 }
@@ -187,9 +185,6 @@ export type GenerationStoreOptions = {
   storage: Storage
   maxCount: number
   maxMb: number
-  /** How long a generation stays readable. Unset, it stays until count or size pushes it out. */
-  ttlMs?: number
-  now?: () => number
 }
 
 // Hashed so a job id from the wire can never point outside the store.
@@ -205,9 +200,8 @@ function parseIndex(stored: string | null): Array<KeptGeneration> {
 
 /**
  * Keeps recent generations by job id in `storage`, with an index next to them so a store on disk
- * survives a restart. A generation is only ever looked up by its job id, so on a pooled sandbox one
- * tenant never reaches another's output. Initial disk output and generated jobs each get their
- * own `maxCount` and `maxMb` budget. Each budget always keeps its newest entry.
+ * survives a restart. A generation is only ever looked up by its job id. Initial disk output and
+ * generated jobs each get their own `maxCount` and `maxMb` budget. Each budget always keeps its newest entry.
  *
  * @example
  * ```ts
@@ -218,23 +212,14 @@ export class GenerationStore {
   readonly #storage: Storage
   readonly #maxCount: number
   readonly #maxMb: number
-  readonly #ttlMs: number | undefined
-  readonly #now: () => number
   #index: Array<KeptGeneration> | undefined
   // Index mutations read, drop, and write across awaits, so they run one at a time.
   #indexLock: Promise<unknown> = Promise.resolve()
 
-  constructor({ storage, maxCount, maxMb, ttlMs, now = Date.now }: GenerationStoreOptions) {
+  constructor({ storage, maxCount, maxMb }: GenerationStoreOptions) {
     this.#storage = storage
     this.#maxCount = maxCount
     this.#maxMb = maxMb
-    this.#ttlMs = ttlMs
-    this.#now = now
-  }
-
-  // An entry from before `keptAt` existed never expires, so upgrading drops nothing.
-  #isLive(generation: KeptGeneration): boolean {
-    return this.#ttlMs === undefined || generation.keptAt === undefined || this.#now() - generation.keptAt < this.#ttlMs
   }
 
   async #load(): Promise<Array<KeptGeneration>> {
@@ -296,11 +281,10 @@ export class GenerationStore {
 
   async #add(generation: KeptGeneration): Promise<void> {
     const current = await this.#load()
-    for (const expired of current.filter((entry) => !this.#isLive(entry))) await this.drop(expired.jobId)
-    const live = current.filter((entry) => entry.jobId !== generation.jobId && this.#isLive(entry))
+    const live = current.filter((entry) => entry.jobId !== generation.jobId)
     const sharesBudget = (entry: KeptGeneration) => Boolean(entry.initial) === Boolean(generation.initial)
     const entries = live.filter(sharesBudget)
-    entries.push({ ...generation, keptAt: this.#now() })
+    entries.push(generation)
     while (entries.length > 1 && (entries.length > this.#maxCount || totalBytes(entries) > this.#maxMb * MB)) {
       await this.drop(entries.shift()!.jobId)
     }
@@ -321,7 +305,6 @@ export class GenerationStore {
       const previous = (await this.#load()).findLast(
         (entry) =>
           entry.initial &&
-          this.#isLive(entry) &&
           entry.output.paths.length === output.paths.length &&
           Object.keys(entry.output.hashes).length === hashes.length &&
           hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
@@ -360,7 +343,7 @@ export class GenerationStore {
   }
 
   async get(jobId: string): Promise<KeptGeneration | undefined> {
-    return (await this.#load()).find((generation) => generation.jobId === jobId && this.#isLive(generation))
+    return (await this.#load()).find((generation) => generation.jobId === jobId)
   }
 
   /**

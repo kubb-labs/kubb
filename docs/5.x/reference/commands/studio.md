@@ -230,10 +230,10 @@ On connect, the agent reports each extension with a valid `kubb-extension.json` 
 
 #### Plugins the agent runs
 
-| Agent                           | Plugins it can run                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------- |
-| `kubb studio` on your machine   | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
-| Docker agent and hosted sandbox | Only the packages in their image, with no runtime installs                            |
+| Agent                            | Plugins it can run                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| `kubb studio` on your machine    | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
+| Docker agent and browser sandbox | Only the packages in their image, with no runtime installs                            |
 
 The agent calls the factory the manifest names in `export`. It refuses any other package name before importing anything, and config edits follow the same rule.
 

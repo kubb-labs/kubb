@@ -407,8 +407,7 @@ describe('agentHarness', () => {
       { ...project, security: { read: true } },
       { '/specs/pet.yaml': true, '/specs/.env': false },
     ],
-    ['a sandbox agent to no file, whatever the config allows', { ...project, agentType: 'sandbox', security: { read: true } }, { '/project/pet.yaml': false }],
-    ['a global agent to no file', { ...project, agentType: 'global', checkoutDir: '/checkout' }, { '/checkout/pet.yaml': false }],
+    ['a managed agent to no file, whatever the config allows', { ...project, agentType: 'managed', security: { read: true } }, { '/project/pet.yaml': false }],
     [
       'a managed agent to its checkout alone',
       { ...project, agentType: 'managed', checkoutDir: '/checkout' },
@@ -425,8 +424,7 @@ describe('agentHarness', () => {
   it.each([
     ['a project agent', project, false],
     ['a project agent whose config allows the host', { ...project, security: hostAllowed }, true],
-    ['a sandbox agent, whatever the config allows', { ...project, agentType: 'sandbox', security: { net: true } }, false],
-    ['a managed agent', { ...project, agentType: 'managed' }, false],
+    ['a managed agent, whatever the config allows', { ...project, agentType: 'managed', security: { net: true } }, false],
   ] as const)('reaches a private host on %s: %s', (_label, options, expected) => {
     expect(agentHarness(options).allows(privateUrl)).toBe(expected)
   })

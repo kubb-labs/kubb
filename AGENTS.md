@@ -44,7 +44,7 @@ When an extension's options change here, update its `docs/options.md` in the sam
 
 ## Kubb Studio
 
-`@kubb/studio` holds only the connection between Kubb Studio and an agent: `kubb studio`, CI snapshots, MCP, and the Docker sandbox. That covers pairing, the socket and its wire types, the commands Studio calls on an agent, and the checks that must run where Kubb runs, such as permissions and output path limits.
+`@kubb/studio` holds only the connection between Kubb Studio and an agent: `kubb studio`, CI snapshots, MCP, and the Docker agent. That covers pairing, the socket and its wire types, the commands Studio calls on an agent, and the checks that must run where Kubb runs, such as permissions and output path limits.
 
 - Logic that turns what an agent sends into a Studio feature, such as diffs or code index lookups, belongs in [kubb-labs/platform](https://github.com/kubb-labs/platform). It ships with a Studio deploy and stays closed source.
 - The agent sends raw facts. Keep work on the agent only when it needs the user's machine: the config, the plugins, the parser, or the adapter.

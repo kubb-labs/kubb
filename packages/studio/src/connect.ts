@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { getErrorMessage, read, rm } from '@internals/utils'
-import { Diagnostics, cacheStorage, type Config, Hookable, type KubbHooks, type ProblemCode, resolveCacheDir } from '@kubb/core'
-import { RpcTarget } from 'capnweb'
+import { getErrorMessage, read } from '@internals/utils'
+import { Diagnostics, cacheStorage, type Config, Hookable, type KubbHooks, type ProblemCode } from '@kubb/core'
+import { RpcSession, RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { saveConfig } from './configSave.ts'
@@ -53,7 +52,6 @@ import { createWebSocketRpc, emit, type OpenRpc, type Session } from './session.
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
-const SHARED_AGENT_TYPES = new Set<AgentType>(['sandbox', 'global'])
 // Studio marks an agent offline after its liveness window, so a slower cadence would look dead.
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000
 // A shorter cadence sends pings back to back, each racing its own timeout.
@@ -64,8 +62,6 @@ const CONNECT_TIMEOUT_MS = 30_000
 const MAX_RETRY_DELAY_MS = 30_000
 const DISK_SNAPSHOT_MAX_FILES = 10_000
 const MAX_REQUESTED_BY_LENGTH = 64
-// Sandboxes keep temporary output sets with a short lifetime.
-const SANDBOX_GENERATION_TTL_MS = 15 * 60_000
 
 /**
  * Studio closed with {@link AgentCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
@@ -173,9 +169,8 @@ export type ConnectAgentOptions = {
    */
   permissions?: Partial<AgentPermissions>
   /**
-   * The kind of agent the host runs. A `'sandbox'` or `'global'` agent is shared, and lets Studio read what it generated.
-   * Studio's `sandbox` flag only takes permissions away. Its `managed` flag also lets Studio send the spec to
-   * generate from, as a URL or a git file as well as content, which this agent then fetches or checks out.
+   * The kind of agent the host runs. Studio's `managed` flag also lets Studio send the spec to generate from, as
+   * content, a URL or a git file, which this agent then fetches or checks out.
    * @default 'user'
    */
   agentType?: AgentType
@@ -197,7 +192,7 @@ export type ConnectAgentOptions = {
    */
   heartbeatInterval?: number
   /**
-   * Sends error stacks with generation events. Leave it off for shared agents, since stacks show local paths.
+   * Sends error stacks with generation events. Stacks show local paths.
    * @default false
    */
   debug?: boolean
@@ -209,6 +204,31 @@ type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' |
   privateKey?: string
   permissions: AgentPermissions
   configFile: string
+}
+
+// What the agent's commands read, whichever way the peer reaches them.
+type HostOptions = Pick<
+  ResolvedConnectAgentOptions,
+  'configPath' | 'configFile' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'agentType' | 'kubbBin' | 'privateKey' | 'hooks' | 'debug'
+>
+
+/**
+ * A message channel to one peer, one JSON string per message. `receive` rejects once the peer is gone.
+ */
+export type AgentTransport = {
+  send: (message: string) => void | Promise<void>
+  receive: () => Promise<string>
+  abort?: (reason: unknown) => void
+}
+
+export type ServeAgentOptions = Pick<
+  ConnectAgentOptions,
+  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'agentType' | 'kubbBin' | 'hooks' | 'signal' | 'debug'
+> & {
+  /**
+   * Carries the commands of the one peer this agent serves, such as {@link lineTransport} over a pipe.
+   */
+  transport: AgentTransport
 }
 
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
@@ -223,15 +243,14 @@ function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>
   return Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_PAGE_LINES
 }
 
-type AgentOptions = { options: ResolvedConnectAgentOptions; session: Session }
+type AgentOptions = { options: HostOptions; session: Session }
 
 // Cap'n Web exposes only prototype methods, so the public methods are exactly `AgentApi`.
 class Agent extends RpcTarget implements AgentApi {
-  readonly #options: ResolvedConnectAgentOptions
+  readonly #options: HostOptions
   readonly #session: Session
   readonly #limits = resolveGenerationLimits()
   #store: GenerationStore | undefined
-  readonly #sandboxCacheRoot = path.join(tmpdir(), `kubb-studio-${randomUUID()}`)
 
   constructor({ options, session }: AgentOptions) {
     super()
@@ -239,53 +258,27 @@ class Agent extends RpcTarget implements AgentApi {
     this.#session = session
   }
 
-  get #sandbox(): boolean {
-    return SHARED_AGENT_TYPES.has(this.#options.agentType) || this.#session.info?.sandbox === true
-  }
-
   get #managed(): boolean {
     return this.#options.agentType === 'managed' || this.#session.info?.managed === true
   }
 
-  // The host's kind, unless Studio's flags narrow it to a sandbox or a managed agent.
+  // The host's kind, unless Studio's flag narrows it to a managed agent.
   get #agentType(): AgentType {
-    if (this.#sandbox) return 'sandbox'
-    if (this.#managed) return 'managed'
-    return this.#options.agentType
+    return this.#managed ? 'managed' : this.#options.agentType
   }
 
-  // A sandbox has no project to write to or edit. Only the host's `agentType` grants reads.
   get #permissions(): AgentPermissions {
-    const { permissions, agentType } = this.#options
-    const sandbox = SHARED_AGENT_TYPES.has(agentType)
-    if (!this.#sandbox) return permissions
-
-    return {
-      ...permissions,
-      allowWrite: false,
-      allowConfigEdit: false,
-      allowInstall: false,
-      allowUpdate: false,
-      allowRemove: false,
-      allowSaveInput: false,
-      allowRead: sandbox || permissions.allowRead,
-      allowReadAst: sandbox || permissions.allowReadAst,
-    }
+    return this.#options.permissions
   }
 
-  // Owned agents retain output in the project cache. Each sandbox connection has a temporary cache.
+  // Kept in the project cache, so a generation survives a reconnect.
   get #generations(): GenerationStore {
     this.#store ??= createGenerationStore({
-      storage: cacheStorage({ root: this.#sandbox ? this.#sandboxCacheRoot : this.#options.root }),
+      storage: cacheStorage({ root: this.#options.root }),
       maxCount: this.#limits.maxCount,
       maxMb: this.#limits.maxMb,
-      ttlMs: this.#sandbox ? SANDBOX_GENERATION_TTL_MS : undefined,
     })
     return this.#store
-  }
-
-  async clear() {
-    if (this.#sandbox) await rm(resolveCacheDir(this.#sandboxCacheRoot), { recursive: true, force: true })
   }
 
   #warn({ message, permission }: { message: string; permission?: AgentPermission }): Promise<void> {
@@ -367,7 +360,7 @@ class Agent extends RpcTarget implements AgentApi {
   }
 
   async #readDiskOutput(config: Config): Promise<DiskOutput | undefined> {
-    if (this.#sandbox || !this.#permissions.allowRead || this.#session.active) return undefined
+    if (!this.#permissions.allowRead || this.#session.active) return undefined
     const files = await listDisk({ root: this.#options.root, outputPath: config.output.path, maxFiles: DISK_SNAPSHOT_MAX_FILES })
     if (!files) return undefined
 
@@ -410,7 +403,6 @@ class Agent extends RpcTarget implements AgentApi {
     if (this.#session.saving) return this.#refuse({ message: AgentMessage.SAVE_IN_PROGRESS })
     // Read once, so a `connect()` during the run cannot change its mode.
     const mode: GenerationMode = {
-      sandbox: this.#sandbox,
       managed: this.#managed,
       agentType: this.#agentType,
       permissions: this.#permissions,
@@ -586,9 +578,16 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   )
 
   const close = await rpc.closed
-  session.closed = true
   clearTimeout(timer)
   signal?.removeEventListener('abort', rpc.close)
+  await endSession({ session, hooks })
+
+  return { ...close, connected: session.info !== undefined }
+}
+
+// Stops what the peer started, once it is gone.
+async function endSession({ session, hooks }: { session: Session; hooks: Hookable<KubbHooks> }): Promise<void> {
+  session.closed = true
   session.connected.reject(new Error('The socket closed before Studio called connect()'))
   // Captured and aborted before the warning, so a slow listener neither keeps the run going nor
   // sees it finish and clear `session.active` first.
@@ -600,9 +599,18 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   await active?.settled
   session.install?.abort()
   await session.install?.settled
-  await agent.clear()
+}
 
-  return { ...close, connected: session.info !== undefined }
+const NO_PERMISSIONS: AgentPermissions = {
+  allowWrite: false,
+  allowConfigEdit: false,
+  allowInstall: false,
+  allowUpdate: false,
+  allowRemove: false,
+  allowSaveInput: false,
+  allowExec: false,
+  allowRead: false,
+  allowReadAst: false,
 }
 
 /**
@@ -616,18 +624,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     root,
     agentType: options.agentType ?? 'user',
     configFile: path.resolve(root, options.configPath),
-    permissions: {
-      allowWrite: false,
-      allowConfigEdit: false,
-      allowInstall: false,
-      allowUpdate: false,
-      allowRemove: false,
-      allowSaveInput: false,
-      allowExec: false,
-      allowRead: false,
-      allowReadAst: false,
-      ...options.permissions,
-    },
+    permissions: { ...NO_PERMISSIONS, ...options.permissions },
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
@@ -671,4 +668,54 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
  */
 export function connectAgent(options: ConnectAgentOptions): Promise<void> {
   return runAgent({ options, openRpc: createWebSocketRpc })
+}
+
+/**
+ * Serves this project's agent commands to one peer over `transport` until it closes or `signal` aborts. For a host
+ * that runs next to its Studio, such as the sandbox in the browser: there is no pairing, token, heartbeat or reconnect.
+ * The peer calls `connect()` first, as Studio does.
+ *
+ * @example
+ * ```ts
+ * await serveAgent({
+ *   transport: lineTransport({ input: process.stdin, output: process.stdout }),
+ *   configPath: 'kubb.config.ts',
+ *   loadConfigs,
+ *   version: '1.0.0',
+ *   agentType: 'managed',
+ * })
+ * ```
+ */
+export async function serveAgent({ transport, signal, ...options }: ServeAgentOptions): Promise<void> {
+  if (signal?.aborted) return
+  const root = options.root ?? process.cwd()
+  const hooks = options.hooks ?? new Hookable<KubbHooks>()
+  const session: Session = { connected: Promise.withResolvers(), closed: false }
+  // Nothing here waits for the handshake, so its rejection when the peer leaves first is expected.
+  session.connected.promise.catch(() => {})
+  const agent = new Agent({
+    session,
+    options: {
+      ...options,
+      root,
+      hooks,
+      agentType: options.agentType ?? 'user',
+      configFile: path.resolve(root, options.configPath),
+      permissions: { ...NO_PERMISSIONS, ...options.permissions },
+      debug: options.debug ?? false,
+    },
+  })
+  const peer = new RpcSession(transport, agent).getRemoteMain()
+  const closed = Promise.withResolvers<void>()
+  const stop = () => {
+    peer[Symbol.dispose]()
+    transport.abort?.(new Error('The agent stopped'))
+    closed.resolve()
+  }
+  peer.onRpcBroken(() => closed.resolve())
+  signal?.addEventListener('abort', stop, { once: true })
+
+  await closed.promise
+  signal?.removeEventListener('abort', stop)
+  await endSession({ session, hooks })
 }

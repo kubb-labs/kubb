@@ -88,22 +88,6 @@ describe('createGenerationStore', () => {
     })
   })
 
-  it('stops serving a generation once it is older than ttlMs, and drops its files on the next add', async () => {
-    const storage = memoryStorage()
-    let clock = 0
-    const store = createGenerationStore({ storage, maxCount: 4, maxMb: 10, ttlMs: 1_000, now: () => clock })
-    await addRun({ store, jobId: 'job-1', files: { 'a.ts': 'one' } })
-
-    clock = 999
-    expect((await store.get('job-1'))?.jobId).toBe('job-1')
-
-    clock = 1_000
-    expect(await store.get('job-1')).toBeUndefined()
-
-    await addRun({ store, jobId: 'job-2', files: { 'b.ts': 'two' } })
-    expect((await storage.readKeys()).some((key) => key.endsWith('a.ts'))).toBe(false)
-  })
-
   it('keeps both of two generations added at the same time', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 8, maxMb: 10 })
     const [first, second] = await Promise.all(['job-1', 'job-2'].map((jobId) => store.keep({ jobId, files: sourceFiles({ 'a.ts': jobId }), maxSetMb: 1 })))

@@ -308,7 +308,7 @@ export default defineConfig([
 When `animals.json` and `fruits.json` both define `Name`, Kubb writes `src/gen/common/types/Name.ts` once, and `src/gen/animals/types/Animal.ts` imports it.
 
 - When configs define a schema differently, the largest matching group shares it, the others keep their own copy, and Kubb warns with its name.
-- A plugin with `output.mode: 'file'` or a custom `file.path` shares nothing. Neither does a sandbox or managed Studio agent.
+- A plugin with `output.mode: 'file'` or a custom `file.path` shares nothing. Neither does a managed Studio agent.
 - Barrels re-export the shared schemas a config defines. The shared directory gets no barrels.
 - [`output.format`](#outputformat), [`output.lint`](#outputlint) and [`output.clean`](#outputclean) apply to the shared directory too.
 - Keep `path` outside every `output.path`, and give the configs the same plugin options. Kubb warns when two configs write a shared file differently, and the last one wins.
@@ -482,7 +482,6 @@ What a `$ref` may read depends on where Kubb runs:
 | `kubb generate` with `security`               | What the rules allow                            | What the rules allow |
 | A URL input                                   | None, so a fetched spec cannot read your files  | As above          |
 | The MCP server, a Kubb Studio agent you host  | Files inside the project or the input's folder  | Public hosts only |
-| A shared (sandbox) Kubb Studio agent          | None                                            | Public hosts only |
 | A hosted (managed) Kubb Studio agent          | Files in the repository of a git input          | Public hosts only |
 
 A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.

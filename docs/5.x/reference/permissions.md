@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Permissions - What Kubb Studio may do on your machine
-description: Reference for the permissions a Kubb Studio agent grants. Each --allow flag of kubb studio, what it lets Studio do, how to turn one off, and what a sandbox removes.
+description: Reference for the permissions a Kubb Studio agent grants. Each --allow flag of kubb studio, what it lets Studio do, and how to turn one off.
 outline:
   - 2
   - 3
@@ -50,6 +50,6 @@ npx kubb studio connect --allow-read --allow-write
 > [!WARNING]
 > Flags only add permissions, and `login` resets the saved ones. To turn one off, run `kubb studio permissions`, then restart a running connection, since it keeps the old permissions. Restart with the same `--url` and `--config`, but without that permission's `--allow-*` flag, which would grant it again.
 
-## Sandbox and managed agents {#sandbox}
+## Managed agents {#managed}
 
-A shared (sandbox) agent has no project, so it never writes files, edits the config, or installs, updates, or removes extensions, whatever its flags say. A hosted (managed) agent keeps the permissions it was started with.
+A hosted (managed) agent keeps the permissions it was started with.

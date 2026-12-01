@@ -35,9 +35,8 @@ export type JSONKubbConfig = {
     disabled?: boolean
   }>
   /**
-   * Raw OpenAPI / Swagger spec content (YAML or JSON string), never a file path.
-   * Required by a 'sandbox' agent, which has no disk config of its own and refuses anything else.
-   * A 'managed' agent also takes a URL or a `git+<repo>#<ref>:<path>` input, and falls back to its disk config without one.
+   * The spec a 'managed' agent generates from: raw OpenAPI / Swagger content (YAML or JSON string), a URL, or a
+   * `git+<repo>#<ref>:<path>` input, never a file path. Without one it falls back to its disk config.
    * Any other agent always reads its spec from disk, so this is ignored with a `kubb:warn`.
    */
   input?: string
@@ -180,7 +179,7 @@ export type GenerationEvent = {
 /**
  * Asks the agent to run one generation. `jobId` tags every event the run emits so a caller
  * watching several runs can tell them apart. `requestedBy` names the Studio user in the agent's
- * command log, and Studio leaves it out for a shared agent.
+ * command log.
  */
 export type GenerateInput = {
   jobId: string
@@ -315,7 +314,6 @@ export const AgentMessage = {
   GENERATION_IN_PROGRESS: 'A generation is already in progress, please wait for it to finish',
   INSTALL_IN_PROGRESS: 'An extension install or update is running, please wait for it to finish',
   SAVE_IN_PROGRESS: 'The config is being saved, please wait for it to finish',
-  SANDBOX_INPUT_ONLY: 'A sandbox agent generates only from the OpenAPI document content Studio sends, not from a file path or URL',
   MANAGED_INPUT_KIND: 'A managed agent generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
   JOB_REQUIRED: 'The request must name a job',
@@ -361,28 +359,20 @@ export type GenerationRun = {
 /**
  * Every kind of agent Studio knows. A host passes its own kind to `connectAgent`.
  */
-export type AgentType = 'user' | 'local' | 'ci' | 'sandbox' | 'global' | 'managed'
+export type AgentType = 'user' | 'local' | 'ci' | 'managed'
 
 /**
  * What Studio knows about the agent on the other end of a socket. Studio passes it with every
- * {@link AgentApi.connect} call. Its `sandbox` flag can only take permissions away. Its `managed` flag also lets
- * Studio send the spec, as content, a URL or a git file, which the agent fetches or checks out. The host decides the rest.
+ * {@link AgentApi.connect} call. Its `managed` flag lets Studio send the spec, as content, a URL or a git file,
+ * which the agent fetches or checks out. The host decides the rest.
  */
 export type AgentConnectInfo = {
-  /**
-   * A shared `sandbox` or `global` agent. It keeps generations on temporary disk, runs each job in a
-   * temporary root, and generates from the spec Studio sends without editing a project or its config.
-   */
-  sandbox: boolean
   /**
    * A `managed` agent Studio hosts for the organization. It has no project spec on disk, so it
    * may generate from a spec Studio sends: the content, a URL, or a git file.
    */
   managed?: boolean
   agentSlug: string
-  /**
-   * Absent for a sandbox or global agent, which belongs to no organization.
-   */
   organizationSlug?: string
   studioVersion: string
   /**
@@ -543,7 +533,7 @@ export type ConfigEntryView = {
   outputOptions?: object
   /**
    * The output directory's current file list, readable through `readFiles` without generating.
-   * Absent for a sandbox or when the host has not granted `allowRead`.
+   * Absent when the host has not granted `allowRead`.
    */
   disk?: DiskOutput
   plugins: Array<{
@@ -561,12 +551,11 @@ export type ConfigEntryView = {
 }
 
 /**
- * What an agent may do in the project it serves. Every one is off unless the host granted it, and
- * a sandbox narrows them further.
+ * What an agent may do in the project it serves. Every one is off unless the host granted it.
  */
 export type AgentPermissions = {
   /**
-   * Whether the agent writes generated files to disk. Always false for a sandbox.
+   * Whether the agent writes generated files to disk.
    */
   allowWrite: boolean
   /**
@@ -589,12 +578,12 @@ export type AgentPermissions = {
   allowSaveInput: boolean
   /**
    * Whether the agent shares existing output on connect and hands back file source through
-   * `readFiles`. A sandbox the host declares always permits reads of its generated files.
+   * `readFiles`.
    */
   allowRead: boolean
   /**
    * Whether the agent hands back the parsed spec (the Kubb AST) in response to `readInput`.
-   * Separate from `allowRead`, which covers generated files. Always true for a sandbox the host declares.
+   * Separate from `allowRead`, which covers generated files.
    */
   allowReadAst: boolean
 }

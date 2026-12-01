@@ -150,7 +150,6 @@ describe('startPairing', () => {
   it.each([
     ['local', { client_id: 'kubb-cli' }],
     ['user', { client_id: 'kubb-agent', agent_kind: 'user' }],
-    ['sandbox', { client_id: 'kubb-agent', agent_kind: 'sandbox' }],
   ] as const)('sends the client id, the agent kind and the hashed machine id for a %s machine', async (type, client) => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
 

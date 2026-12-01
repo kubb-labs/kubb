@@ -3,13 +3,13 @@ import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PassThrough } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import {
   type Adapter,
   type AdapterParseOptions,
-  cacheStorage,
   checkoutGitInput,
   type Config,
   defineExtension,
@@ -17,13 +17,14 @@ import {
   fsStorage,
   Hookable,
   type KubbHooks,
-  resolveCacheDir,
   type Storage,
 } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { read } from '@internals/utils'
+import { RpcSession, type RpcStub } from 'capnweb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ConnectAgentOptions, connectAgent, IncompatibleAgentError, InvalidAgentTokenError, runAgent } from './connect.ts'
+import { type ConnectAgentOptions, connectAgent, IncompatibleAgentError, InvalidAgentTokenError, runAgent, serveAgent } from './connect.ts'
+import { lineTransport } from './lineTransport.ts'
 import type { OpenRpc } from './session.ts'
 import {
   AGENT_INSTANCE_HEADER,
@@ -56,7 +57,7 @@ vi.mock('tinyexec', () => ({ x }))
 // Studio may add a plugin of its own, which the agent imports by package name.
 vi.mock('@kubb/plugin-ts', () => ({ pluginTs: (options: unknown) => ({ name: 'plugin-ts', options }) }))
 
-// Recorded but real, so a sandbox run's job root can be checked without faking the filesystem.
+// Recorded but real, so a run's staging folder can be checked without faking the filesystem.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return { ...actual, mkdtemp: vi.fn(actual.mkdtemp), rm: vi.fn(actual.rm) }
@@ -83,7 +84,7 @@ vi.mock('@kubb/core', async (importOriginal) => {
 })
 
 const studioUrl = 'https://studio.test'
-const info: AgentConnectInfo = { sandbox: false, agentSlug: 'brave-otter', organizationSlug: 'acme', studioVersion: '1.0.0' }
+const info: AgentConnectInfo = { agentSlug: 'brave-otter', organizationSlug: 'acme', studioVersion: '1.0.0' }
 const cleanups: Array<() => Promise<void>> = []
 
 afterEach(async () => {
@@ -481,28 +482,7 @@ describe('heartbeat', () => {
   })
 })
 
-describe('a sandbox job', () => {
-  it('runs under its own temporary root, removed with its manifest cache once the job ends', async () => {
-    const { agent } = await connectStudio({ connectInfo: { sandbox: true, agentSlug: 'sandbox', studioVersion: '1.0.0' } })
-
-    await agent.startGeneration({ jobId: 'job-1', config: { input: 'openapi: 3.1.0' } }).result()
-
-    const jobRoot = await vi.mocked(mkdtemp).mock.results[0]?.value
-    expect(jobRoot).toContain(join(tmpdir(), 'kubb-job-'))
-    expect(vi.mocked(rm)).toHaveBeenCalledWith(jobRoot, { recursive: true, force: true })
-    expect(vi.mocked(rm)).toHaveBeenCalledWith(resolveCacheDir(jobRoot), { recursive: true, force: true })
-  })
-
-  it('refuses a file path instead of reading it', async () => {
-    const { hooks, heard } = withHooks()
-    const warn = heard('studio:warn')
-    const { agent } = await connectStudio({ hooks, connectInfo: { sandbox: true, agentSlug: 'sandbox', studioVersion: '1.0.0' } })
-
-    await expect(agent.startGeneration({ jobId: 'job-1', config: { input: '/etc/passwd' } }).result()).rejects.toThrow(AgentMessage.SANDBOX_INPUT_ONLY)
-    expect(warn).toHaveBeenCalledOnce()
-    expect(vi.mocked(mkdtemp).mock.results).toHaveLength(1)
-  })
-
+describe('a managed job', () => {
   it('refuses a file path from Studio on a managed agent, which has no business reading its disk', async () => {
     const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
@@ -518,10 +498,7 @@ describe('a sandbox job', () => {
     await expect(agent.startGeneration({ jobId: 'job-1', config: { input } }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
 
-  it.each([
-    ['a managed', { managed: true }, {}],
-    ['a sandbox', { sandbox: true }, { input: 'openapi: 3.1.0' }],
-  ])('limits the harness of %s agent to public addresses, and leaves the global fetch alone', async (_label, kind, config) => {
+  it('limits the harness of a managed agent to public addresses, and leaves the global fetch alone', async () => {
     const original = globalThis.fetch
     let global: typeof fetch | undefined
     const parse: Adapter['parse'] = async (_source, options) => {
@@ -531,9 +508,9 @@ describe('a sandbox job', () => {
       return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, ...kind } })
+    const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
-    await expect(agent.startGeneration({ jobId: 'job-1', config }).result()).rejects.toThrow('not a public address')
+    await expect(agent.startGeneration({ jobId: 'job-1', config: {} }).result()).rejects.toThrow('not a public address')
     // The token refresh runs in the same process and posts through the global fetch, so it must not be swapped.
     expect(global).toBe(original)
   })
@@ -578,24 +555,6 @@ describe('a sandbox job', () => {
     expect(reply.permissions.allowWrite).toBe(true)
   })
 
-  it('keeps a sandbox generation in the sandbox cache when Studio connects again during it', async () => {
-    const gate = Promise.withResolvers<void>()
-    let calls = 0
-    const loadConfigs = async () => {
-      if (++calls === 2) await gate.promise
-      return [projectConfig()]
-    }
-    const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, sandbox: true } })
-
-    const run = agent.startGeneration({ jobId: 'job-1', config: { input: 'openapi: 3.1.0' } }).result()
-    await vi.waitFor(() => expect(calls).toBe(2))
-    await agent.connect({ ...info, sandbox: false })
-    gate.resolve()
-    await run
-
-    expect(vi.mocked(cacheStorage)).toHaveBeenLastCalledWith({ root: expect.stringContaining(join(tmpdir(), 'kubb-studio-')) })
-  })
-
   it('refuses a managed input that names a file through a non-http URL', async () => {
     const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
@@ -623,18 +582,6 @@ describe('a sandbox job', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('reports writes and config edits off and reads on for a host-declared sandbox, whatever the host granted', async () => {
-    const { agent } = await connectStudio({
-      agentType: 'sandbox',
-      permissions: { allowWrite: true, allowConfigEdit: true },
-      connectInfo: { ...info, sandbox: true },
-    })
-
-    await expect(agent.connect({ ...info, sandbox: true })).resolves.toMatchObject({
-      permissions: { allowWrite: false, allowConfigEdit: false, allowInstall: false, allowRead: true, allowReadAst: true },
-    })
-  })
-
   it('lets a managed agent read $ref files inside its git checkout, and nowhere else', async () => {
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose: async () => {} })
     let harness: AdapterParseOptions['harness']
@@ -652,23 +599,6 @@ describe('a sandbox job', () => {
     await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(false)
   })
 
-  it('takes permissions away but never grants reads when only Studio says sandbox', async () => {
-    const { agent } = await connectStudio({ permissions: { allowWrite: true }, connectInfo: { ...info, sandbox: true } })
-
-    await expect(agent.connect({ ...info, sandbox: true })).resolves.toMatchObject({
-      permissions: { allowWrite: false, allowRead: false, allowReadAst: false },
-    })
-  })
-
-  it('takes write, config edit and install away from an agent Studio marks both sandbox and managed', async () => {
-    const connectInfo = { ...info, sandbox: true, managed: true }
-    const { agent } = await connectStudio({ permissions: { allowWrite: true, allowConfigEdit: true, allowInstall: true }, connectInfo })
-
-    await expect(agent.connect(connectInfo)).resolves.toMatchObject({
-      permissions: { allowWrite: false, allowConfigEdit: false, allowInstall: false },
-    })
-  })
-
   it('checks a managed agent out of its config git input on public addresses only', async () => {
     const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
@@ -678,14 +608,6 @@ describe('a sandbox job', () => {
 
   it.each([
     ['a managed agent with local file refs off', {}, { managed: true }, {}, { inside: false, outside: false }],
-    ['a sandbox agent with local file refs off', {}, { sandbox: true }, { input: 'openapi: 3.1.0' }, { inside: false, outside: false }],
-    [
-      'a host-declared global agent with local file refs off',
-      { agentType: 'global' as const },
-      {},
-      { input: 'openapi: 3.1.0' },
-      { inside: false, outside: false },
-    ],
     ['a host-declared managed agent with local file refs off', { agentType: 'managed' as const }, {}, {}, { inside: false, outside: false }],
     ['a project agent with local file refs inside its root', {}, {}, {}, { inside: true, outside: false }],
   ])('parses the spec of %s', async (_label, options, kind, config, expected) => {
@@ -938,7 +860,7 @@ describe('generation reports', () => {
 
     expect(seen).toContainEqual({
       type: 'kubb:warn',
-      data: [{ message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a sandbox or managed agent', info: undefined }],
+      data: [{ message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed agent', info: undefined }],
     })
   })
 
@@ -1136,14 +1058,6 @@ describe('current disk output', () => {
     const { agent } = await connectStudio()
 
     expect((await agent.connect(info)).config.configs[0]!.disk).toBeUndefined()
-  })
-
-  it('omits the disk output for a sandbox even when it allows reads', async () => {
-    await seedDisk({ 'src/gen/pet.ts': 'private' })
-    const connectInfo = { ...info, sandbox: true }
-    const { agent } = await connectStudio({ connectInfo, permissions: { allowRead: true } })
-
-    expect((await agent.connect(connectInfo)).config.configs[0]!.disk).toBeUndefined()
   })
 
   it('does not list the project when the output path is the root', async () => {
@@ -1445,5 +1359,85 @@ describe('disconnect during generation', () => {
     await expect(generation).rejects.toThrow('Generation canceled')
     expect(warn).toHaveBeenCalledWith({ message: 'Canceled the running generation: the connection to Kubb Studio closed' })
     heard.resolve()
+  })
+})
+
+describe('serveAgent', () => {
+  // Two pipes, the way a host process and the peer that spawned it are wired.
+  function servePeer(overrides: Partial<Parameters<typeof serveAgent>[0]> = {}) {
+    const toAgent = new PassThrough()
+    const toPeer = new PassThrough()
+    const shutdown = new AbortController()
+    const done = serveAgent({
+      transport: lineTransport({ input: toAgent, output: toPeer }),
+      configPath: 'kubb.config.ts',
+      version: '2.0.0',
+      root,
+      loadConfigs: async () => [projectConfig()],
+      agentType: 'managed',
+      permissions: { allowRead: true },
+      signal: shutdown.signal,
+      ...overrides,
+    })
+    const agent: RpcStub<AgentApi> = new RpcSession<AgentApi>(lineTransport({ input: toPeer, output: toAgent })).getRemoteMain()
+    cleanups.push(async () => {
+      shutdown.abort()
+      await done
+    })
+
+    return { agent, done, shutdown, toAgent }
+  }
+
+  it('answers the handshake, generates from the spec the peer sends and hands back the files', async () => {
+    const { agent } = servePeer()
+
+    await expect(agent.connect(info)).resolves.toMatchObject({
+      versions: { agent: '2.0.0' },
+      config: { path: 'kubb.config.ts' },
+      permissions: { allowRead: true, allowWrite: false },
+    })
+    const run = agent.startGeneration({ jobId: 'job-1', config: { input: 'openapi: 3.1.0' } })
+    await expect(run.result()).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
+    await expect(agent.readFiles({ jobId: 'job-1', paths: ['src/gen/pet.ts'] })).resolves.toMatchObject({
+      files: { 'src/gen/pet.ts': expect.stringContaining('export const pet = 1') },
+    })
+  })
+
+  it('refuses a command before the handshake', async () => {
+    const { agent } = servePeer()
+
+    await expect(agent.readFiles({ jobId: 'job-1', paths: [] })).rejects.toThrow('Studio must call connect() before any other command')
+  })
+
+  it('resolves once the peer closes its end, and cancels the generation it left running', async () => {
+    const { hooks, heard } = withHooks()
+    const warn = heard('studio:warn')
+    const gate = Promise.withResolvers<void>()
+    let calls = 0
+    // The second call is the generation's own; the gate holds it while the peer leaves.
+    const loadConfigs = async () => {
+      if (++calls === 2) await gate.promise
+      return [projectConfig()]
+    }
+    const { agent, done, toAgent } = servePeer({ hooks, loadConfigs })
+    await agent.connect(info)
+    const result = agent.startGeneration({ jobId: 'job-1', config: {} }).result()
+    void result.catch(() => {})
+    await vi.waitFor(() => expect(calls).toBe(2))
+
+    toAgent.end()
+    gate.resolve()
+
+    await expect(done).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledWith({ message: 'Canceled the running generation: the connection to Kubb Studio closed' })
+  })
+
+  it('resolves when the host aborts', async () => {
+    const { agent, done, shutdown } = servePeer()
+    await agent.connect(info)
+
+    shutdown.abort()
+
+    await expect(done).resolves.toBeUndefined()
   })
 })

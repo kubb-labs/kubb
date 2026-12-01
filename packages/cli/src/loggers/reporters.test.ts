@@ -374,7 +374,6 @@ describe('studio session events', () => {
       await hooks.callHook('studio:connected', {
         url: 'http://localhost:3000',
         versions: { studio: '5.1.0', kubb: '5.0.6', agent: '5.0.6' },
-        sandbox: false,
         agentSlug: 'brave-otter',
         studioVersion: '5.1.0',
       })
@@ -402,7 +401,6 @@ describe('studio session events', () => {
       await hooks.callHook('studio:connected', {
         url: 'http://localhost:3000',
         versions: { studio: '5.1.0', kubb: '5.0.6', agent: '5.0.6' },
-        sandbox: false,
         agentSlug: 'brave-otter',
         studioVersion: '5.1.0',
       })

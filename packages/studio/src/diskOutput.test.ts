@@ -52,7 +52,7 @@ it('reviews disk output, stages a run, and retains both across reconnects within
   vi.stubEnv('KUBB_AGENT_MAX_GENERATIONS', '1')
   vi.stubEnv('KUBB_AGENT_MAX_GENERATIONS_MB', String(64 / (1024 * 1024)))
   const instances = [startAgent(root)]
-  const info = { sandbox: false, agentSlug: 'test', studioVersion: 'test' }
+  const info = { agentSlug: 'test', studioVersion: 'test' }
   try {
     const agent = await instances[0]!.agent
     const output = (await agent.connect(info)).config.configs[0]!.disk!
