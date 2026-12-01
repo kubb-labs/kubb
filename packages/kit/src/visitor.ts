@@ -269,36 +269,36 @@ async function renderOperation({ ctx, state, resolved }: { ctx: PluginVisitConte
 }
 
 // `from()` gets an operation after the asking plugin's macros, so the input operation with the same pointer stands in for it.
-// A demanded schema is already the input node.
+// A pending schema is already the input node.
 function inputOperation({ operations, node }: { operations: ReadonlyArray<OperationNode>; node: OperationNode }): OperationNode {
   return operations.find((candidate) => candidate === node || (node.pointer !== undefined && candidate.pointer === node.pointer)) ?? node
 }
 
-// The schemas a demanded node uses need files too, unless the walk renders them already. `exclude` still drops them when they render.
-function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): void {
+// The schemas a pending node uses need files too, unless the walk renders them already. `exclude` still drops them when they render.
+function addPendingSchemas({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): void {
   const peer = getPeer(ctx.memo, ctx.plugin.name)
   if (!peer || !state.templates.Schema.length) return
   const byName = schemasByName(ctx)
-  // Without a schema list to follow, this returns the node's own references. Each schema demanded here adds its own when it renders.
+  // Without a schema list to follow, this returns the node's own references. Each schema added here adds its own when it renders.
   for (const name of ast.graph.getUsedNames([node], [])) {
     const schema = byName.get(name)
-    if (schema && !state.schemas.has(schema)) peer.demand(schema)
+    if (schema && !state.schemas.has(schema)) peer.addPending(schema)
   }
 }
 
 // Renders a node another plugin asked for with this plugin's macros, templates and rules, except `include`.
-async function renderDemanded({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): Promise<void> {
+async function renderPending({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): Promise<void> {
   const { resolver } = state.context
   if (node.kind === ast.node.kinds.operation) {
     const resolved = resolveNode(ctx, resolver, state.macros, inputOperation({ operations: ctx.operations, node }), { skipInclude: true })
     if (!resolved) return
-    demandUsedSchemas({ ctx, state, node: resolved.transformedNode })
+    addPendingSchemas({ ctx, state, node: resolved.transformedNode })
     await renderOperation({ ctx, state, resolved })
     return
   }
   const resolved = resolveNode(ctx, resolver, state.macros, node, { skipInclude: true })
   if (!resolved) return
-  demandUsedSchemas({ ctx, state, node: resolved.transformedNode })
+  addPendingSchemas({ ctx, state, node: resolved.transformedNode })
   await renderSchema({ ctx, state, resolved })
 }
 
@@ -377,12 +377,12 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     },
     // Renders the nodes other plugins asked for through `from()` since the last call. They are not in the `Operations`
     // template's list, which ran in `visit:end`.
-    async 'kubb:plugin:visit:demand'(ctx) {
+    async 'kubb:plugin:visit:pending'(ctx) {
       const state = getState(ctx)
       const peer = getPeer(ctx.memo, ctx.plugin.name)
       if (!state || !peer) return false
-      const nodes = peer.take()
-      for (const node of nodes) await renderDemanded({ ctx, state, node })
+      const nodes = peer.takePending()
+      for (const node of nodes) await renderPending({ ctx, state, node })
       return nodes.length > 0
     },
   }

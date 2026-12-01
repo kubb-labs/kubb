@@ -718,7 +718,7 @@ describe('on-demand peers', () => {
     expect(unresolved(asked, written)).toStrictEqual([])
   })
 
-  it('also writes the schemas a demanded schema references, down the chain', async () => {
+  it('also writes the schemas a pending schema references, down the chain', async () => {
     const asked: Array<Asked> = []
     const rendered: Array<string> = []
     const types = peer({ name: 'types', options: { include: [{ type: 'schemaName' as const, pattern: '^Store$' }] }, rendered })
@@ -837,8 +837,8 @@ describe('on-demand peers', () => {
     expect(unresolved(asked, written)).toStrictEqual([])
   })
 
-  it('stops a demand hook that keeps returning true, and fails its plugin', async () => {
-    const endless: Plugin = { name: 'endless', hooks: { 'kubb:plugin:visit:demand': () => true } }
+  it('stops a pending hook that keeps returning true, and fails its plugin', async () => {
+    const endless: Plugin = { name: 'endless', hooks: { 'kubb:plugin:visit:pending': () => true } }
 
     const { diagnostics } = await run([endless])
 

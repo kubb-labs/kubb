@@ -52,7 +52,7 @@ const VISIT_HOOKS = [
   'kubb:plugin:visit:schema',
   'kubb:plugin:visit:operation',
   'kubb:plugin:visit:end',
-  'kubb:plugin:visit:demand',
+  'kubb:plugin:visit:pending',
 ] as const
 
 function hasVisitHooks(plugin: NormalizedPlugin): boolean {
@@ -158,32 +158,32 @@ function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
   return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
 }
 
-type DemandState = { context: PluginVisitContext; hooks: Pick<PluginVisitHooks, 'kubb:plugin:visit:demand'>; error: Error | null }
+type PendingState = { context: PluginVisitContext; hooks: Pick<PluginVisitHooks, 'kubb:plugin:visit:pending'>; error: Error | null }
 
 /**
- * Calls every plugin's `visit:demand` until none renders. A template can ask another plugin for a node that plugin's
+ * Calls every plugin's `visit:pending` until none renders. A template can ask another plugin for a node that plugin's
  * `include` left out, also from `visit:end`, and a node rendered on request can ask for more.
  */
-async function drainDemands({ states, nodeCount }: { states: Array<DemandState>; nodeCount: number }): Promise<void> {
+async function drainPending({ states, nodeCount }: { states: Array<PendingState>; nodeCount: number }): Promise<void> {
   // Each round that renders serves at least one new node for one plugin, so the plugin and node pairs bound the rounds.
   const limit = states.length * nodeCount + 1
   let roundsLeft = limit
   let rendering = states
   while (rendering.length > 0 && roundsLeft > 0) {
-    rendering = await demandRound(states)
+    rendering = await pendingRound(states)
     roundsLeft--
   }
   // Only a hook that keeps returning `true` without rendering anything new is still rendering here.
-  for (const state of rendering) state.error ??= new Error(`"kubb:plugin:visit:demand" still returned true after ${limit} rounds, so Kubb stopped calling it.`)
+  for (const state of rendering) state.error ??= new Error(`"kubb:plugin:visit:pending" still returned true after ${limit} rounds, so Kubb stopped calling it.`)
 }
 
-// Calls each plugin's `visit:demand` once, in plugin order, and returns the plugins that rendered something.
-async function demandRound(states: Array<DemandState>): Promise<Array<DemandState>> {
-  const rendered: Array<DemandState> = []
+// Calls each plugin's `visit:pending` once, in plugin order, and returns the plugins that rendered something.
+async function pendingRound(states: Array<PendingState>): Promise<Array<PendingState>> {
+  const rendered: Array<PendingState> = []
   for (const state of states) {
     if (state.error) continue
     try {
-      if (await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:demand']?.call(ctx, ctx))) rendered.push(state)
+      if (await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:pending']?.call(ctx, ctx))) rendered.push(state)
     } catch (caughtError) {
       state.error = toError(caughtError)
     }
@@ -397,7 +397,7 @@ export class Driver {
       'kubb:plugin:visit:schema': _schema,
       'kubb:plugin:visit:operation': _operation,
       'kubb:plugin:visit:end': _end,
-      'kubb:plugin:visit:demand': _demand,
+      'kubb:plugin:visit:pending': _pending,
       ...configHooks
     } = hooks
 
@@ -726,7 +726,7 @@ export class Driver {
       }
     }
 
-    await drainDemands({ states, nodeCount: schemas.length + operations.length })
+    await drainPending({ states, nodeCount: schemas.length + operations.length })
 
     // Close out every plugin in dependency order, so `kubb:plugin:end` and the timing diagnostics
     // still count up in plugin order for the CLI's `Plugins N/M` line.

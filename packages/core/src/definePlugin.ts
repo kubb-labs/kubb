@@ -462,7 +462,7 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
 
 /**
  * Hooks the driver calls for one plugin while it walks the input: `start`, then every schema, then
- * every operation, then `end`, then `demand` until no plugin renders more. They never reach the
+ * every operation, then `end`, then `pending` until no plugin renders more. They never reach the
  * shared hooks bus. Each runs through `withContext`, so `this`, `ctx` and `useKubb()` are the same
  * plugin visit context.
  */
@@ -476,7 +476,7 @@ export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
    * Return `true` only when it rendered something. If it still returns `true` after one round per plugin and node, Kubb stops
    * calling it and reports the plugin as failed.
    */
-  'kubb:plugin:visit:demand'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): boolean | Promise<boolean>
+  'kubb:plugin:visit:pending'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): boolean | Promise<boolean>
 }
 
 /**

@@ -96,7 +96,7 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
   })
 }
 
-// The options `plugin` writes `node` with. A node its walk leaves out is queued, so the plugin renders it after the walk.
+// The options `plugin` writes `node` with. A node its walk leaves out becomes pending, so the plugin renders it after the walk.
 function peerOptions({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): LocationOptions | null {
   const peer = getPeer(ctx.memo, plugin)
   // `ref()` gets a schema after the asking plugin's macros. The peer lists the input schema, which has the same name.

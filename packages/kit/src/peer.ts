@@ -16,8 +16,8 @@ export type PeerOptions = {
 }
 
 /**
- * What one plugin writes for the templates that read it through `from()`. A node its `include` rules leave out is queued
- * when a template asks for it, and the plugin renders the queue in `visit:demand`.
+ * What one plugin writes for the templates that read it through `from()`. A node its `include` rules leave out becomes
+ * pending when a template asks for it, and the plugin renders its pending nodes in `visit:pending`.
  */
 class Peer {
   // Schema names the walk leaves out because only schemas the `exclude` rules drop use them.
@@ -25,9 +25,9 @@ class Peer {
   readonly #kinds: PeerOptions['kinds']
   readonly #schemas: PeerOptions['schemas']
   readonly #rules: PeerOptions['rules']
-  // Every node queued so far, by pointer, so two plugins asking for one operation render it once.
-  readonly #demanded = new Set<string | PeerNode>()
-  #queue: Array<PeerNode> = []
+  // Every node that was ever pending, by pointer, so two plugins asking for one operation render it once.
+  readonly #seen = new Set<string | PeerNode>()
+  #pending: Array<PeerNode> = []
 
   constructor({ kinds, schemas, rules }: PeerOptions) {
     this.#kinds = kinds
@@ -39,25 +39,25 @@ class Peer {
     return this.#kinds.has(node.kind)
   }
 
-  /** The options the plugin writes `node` with, which queues a node its walk leaves out. `null` when its `exclude` rules drop `node`. */
+  /** The options the plugin writes `node` with. A node its walk leaves out becomes pending. `null` when its `exclude` rules drop `node`. */
   options(node: PeerNode): LocationOptions | null {
-    return this.#walked(node) ?? this.#requested(node)
+    return this.#walkedOptions(node) ?? this.#pendingOptions(node)
   }
 
-  /** Queues `node` to render after the walk, once. */
-  demand(node: PeerNode): void {
+  /** Adds `node` to the pending nodes, once. The plugin renders them after the walk. */
+  addPending(node: PeerNode): void {
     const key = node.pointer ?? node
-    if (this.#demanded.has(key)) return
-    this.#demanded.add(key)
-    this.#queue.push(node)
+    if (this.#seen.has(key)) return
+    this.#seen.add(key)
+    this.#pending.push(node)
   }
 
-  /** The nodes queued since the last call. */
-  take(): Array<PeerNode> {
-    return this.#queue.splice(0)
+  /** Hands over the pending nodes and forgets them. */
+  takePending(): Array<PeerNode> {
+    return this.#pending.splice(0)
   }
 
-  #walked(node: PeerNode): LocationOptions | null {
+  #walkedOptions(node: PeerNode): LocationOptions | null {
     if (node.kind === ast.node.kinds.operation) return this.#rules(node)
     const kept = this.#schemas.get(node)
     // What the walk stored, so a schema that takes its override from the schema that references it keeps that location.
@@ -65,10 +65,10 @@ class Peer {
   }
 
   // A node the walk leaves out is rendered after the walk, whatever the `include` rules say.
-  #requested(node: PeerNode): LocationOptions | null {
+  #pendingOptions(node: PeerNode): LocationOptions | null {
     if (node.kind === ast.node.kinds.schema && this.excluded.has(node.name ?? '')) return null
     const options = this.#rules(node, { skipInclude: true })
-    if (options) this.demand(node)
+    if (options) this.addPending(node)
     return options
   }
 }
