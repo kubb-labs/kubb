@@ -198,7 +198,9 @@ The first argument of a resolver method picks the file to import from:
 - A schema node, `{ name }` or a schema name: the plugin's file for that schema. The schema must be in the document.
 - Anything else, such as a status code: no import.
 
-A name also gets no import when the result is not an identifier, such as a description, or when the plugin's `include` or `exclude` rules leave the node out.
+A name also gets no import when the result is not an identifier, such as a description, or when the plugin's `exclude` rules drop the node. That case also reports [`KUBB_PEER_EXCLUDED`](/docs/5.x/reference/diagnostics#kubb-peer-excluded).
+
+A node the plugin's `include` rules leave out still gets its import. The plugin writes that node after the walk, with its own templates, macros and options, so every name `from()` hands out has a file.
 
 You pass only the node. The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file.
 

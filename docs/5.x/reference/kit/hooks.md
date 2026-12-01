@@ -134,14 +134,15 @@ When your plugin listens through its `hooks` map, it gets the hooks from `kubb:s
 
 ### Visit hooks {#visit-hooks}
 
-A plugin's `hooks` map can also hold four visit hooks. Kubb calls them for that plugin only, while it walks the input, and they never reach `kubb.hooks`.
+A plugin's `hooks` map can also hold five visit hooks. Kubb calls them for that plugin only, while it walks the input, and they never reach `kubb.hooks`.
 
-| Hook                          | Payload       | Fires                                        |
-| ----------------------------- | ------------- | -------------------------------------------- |
-| `kubb:plugin:visit:start`     | `(ctx)`       | Once, before the first schema.               |
-| `kubb:plugin:visit:schema`    | `(node, ctx)` | For each schema node, before the operations. |
-| `kubb:plugin:visit:operation` | `(node, ctx)` | For each operation node.                     |
-| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.              |
+| Hook                          | Payload       | Fires                                                                                                                                                     |
+| ----------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kubb:plugin:visit:start`     | `(ctx)`       | Once, before the first schema.                                                                                                                            |
+| `kubb:plugin:visit:schema`    | `(node, ctx)` | For each schema node, before the operations.                                                                                                              |
+| `kubb:plugin:visit:operation` | `(node, ctx)` | For each operation node.                                                                                                                                  |
+| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.                                                                                                                           |
+| `kubb:plugin:visit:demand`    | `(ctx)`       | After every plugin's `end`, and again for every plugin while one call returns `true`. Kit writes the nodes other plugins asked for through `from()` here. |
 
 `ctx` is the template context without `resolver`, `getResolver` and per-node `options`, which only templates get. `this`, `ctx` and `useKubb()` are the same object, the one the plugin's other hooks get, and composables such as `memo()` work there. A plugin defined with `defineExtension` from `kubb/kit` runs its templates before its own visit hooks, with a resolver fixed when the walk starts. Each node reaches every plugin in plugin order before the walk moves on. When a visit hook throws, Kubb stops that plugin, reports `KUBB_PLUGIN_FAILED`, and runs the other plugins to the end. For the schema and operation hooks, the diagnostic names the node it failed on.
 

@@ -462,7 +462,7 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
 
 /**
  * Hooks the driver calls for one plugin while it walks the input: `start`, then every schema, then
- * every operation, then `end`. They never reach the shared hooks bus. Each runs through `withContext`, so
+ * every operation, then `end`, then `demand` until no plugin renders more. They never reach the shared hooks bus. Each runs through `withContext`, so
  * `this`, `ctx` and `useKubb()` are the same plugin visit context.
  */
 export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
@@ -470,6 +470,10 @@ export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
   'kubb:plugin:visit:schema'?(this: PluginVisitContext<TFactory>, node: SchemaNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
   'kubb:plugin:visit:operation'?(this: PluginVisitContext<TFactory>, node: OperationNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
   'kubb:plugin:visit:end'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
+  /**
+   * Renders the nodes other plugins asked for after `end`. Kubb calls it again, for every plugin, while any call returns `true`.
+   */
+  'kubb:plugin:visit:demand'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): boolean | Promise<boolean>
 }
 
 /**

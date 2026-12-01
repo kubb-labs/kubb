@@ -47,7 +47,13 @@ export type RequirePluginContext = {
   requiredBy?: string
 }
 
-const VISIT_HOOKS = ['kubb:plugin:visit:start', 'kubb:plugin:visit:schema', 'kubb:plugin:visit:operation', 'kubb:plugin:visit:end'] as const
+const VISIT_HOOKS = [
+  'kubb:plugin:visit:start',
+  'kubb:plugin:visit:schema',
+  'kubb:plugin:visit:operation',
+  'kubb:plugin:visit:end',
+  'kubb:plugin:visit:demand',
+] as const
 
 function hasVisitHooks(plugin: NormalizedPlugin): boolean {
   return VISIT_HOOKS.some((name) => plugin.hooks?.[name])
@@ -358,6 +364,7 @@ export class Driver {
       'kubb:plugin:visit:schema': _schema,
       'kubb:plugin:visit:operation': _operation,
       'kubb:plugin:visit:end': _end,
+      'kubb:plugin:visit:demand': _demand,
       ...configHooks
     } = hooks
 
@@ -683,6 +690,22 @@ export class Driver {
         await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:end']?.call(ctx, ctx))
       } catch (caughtError) {
         state.error = toError(caughtError)
+      }
+    }
+
+    // A template can ask another plugin for a node that plugin's `include` left out, also from `visit:end`.
+    // Each plugin renders what it was asked for, and a rendered node can ask for more, so repeat until none renders.
+    // A node renders at most once per plugin, so the node count bounds the rounds even if a hook keeps returning `true`.
+    let rendered = true
+    for (let round = 0; rendered && round <= schemas.length + operations.length; round++) {
+      rendered = false
+      for (const state of states) {
+        if (state.error) continue
+        try {
+          if (await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:demand']?.call(ctx, ctx))) rendered = true
+        } catch (caughtError) {
+          state.error = toError(caughtError)
+        }
       }
     }
 

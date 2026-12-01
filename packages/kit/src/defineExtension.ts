@@ -64,8 +64,10 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
     const kit = visitor[name] as AnyHook
     hooks[name] = own
       ? async function (this: unknown, ...args: Array<never>) {
-          await kit.apply(this, args)
-          await own.apply(this, args)
+          const kitResult = await kit.apply(this, args)
+          const ownResult = await own.apply(this, args)
+          // `visit:demand` returns whether either one rendered. The other visit hooks return nothing.
+          return kitResult || ownResult
         }
       : kit
   }

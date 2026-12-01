@@ -3,7 +3,7 @@ import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
-import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { getResolver, type PeerState, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
@@ -14,15 +14,13 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
-type VisitState = {
+type VisitState = PeerState & {
   // The resolver is fixed for the whole walk, so reservations and templates agree on names.
   context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
   macros: Array<Macro>
   // One list per kind, so the walk skips the work for a kind no template writes.
   templates: Record<TemplateKind, Array<RegisteredTemplate>>
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
-  // Names the walk leaves out whatever the rules say.
-  skipped: ReadonlySet<string>
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
@@ -116,23 +114,24 @@ function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operatio
   return unused
 }
 
-// Names the walk leaves out: schemas only an excluded schema uses, and schemas an operation-based include does not use.
-function skippedSchemaNames({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): ReadonlySet<string> {
+// Names the walk leaves out: schemas only an excluded schema uses, kept apart as `excluded`, and schemas an operation-based include does not use.
+function skippedSchemaNames({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): { skipped: ReadonlySet<string>; excluded: ReadonlySet<string> } {
   const { resolver } = state.context
   const { include, exclude } = pluginOptions(ctx)
   const byExclude = hasSchemaName(exclude)
   const byOperation = !hasSchemaName(include) && include?.some(({ type }) => operationFilterTypes.has(type))
   // Most configs set neither, and then no schema or operation is read here.
-  if (!byExclude && !byOperation) return NO_NAMES
+  if (!byExclude && !byOperation) return { skipped: NO_NAMES, excluded: NO_NAMES }
 
   const operations = keptOperations({ ctx, state })
-  const skipped = byExclude ? unusedSchemaNames(ctx, resolver, operations) : new Set<string>()
-  if (!byOperation) return skipped
+  const excluded = byExclude ? unusedSchemaNames(ctx, resolver, operations) : NO_NAMES
+  if (!byOperation) return { skipped: excluded, excluded }
+  const skipped = new Set(excluded)
   const used = ast.graph.getUsedNames(operations, ctx.schemas)
   for (const { name } of ctx.schemas) {
     if (name && !used.has(name)) skipped.add(name)
   }
-  return skipped
+  return { skipped, excluded }
 }
 
 // Keeps a schema the rules allow and reserves its name. Returns null when the rules leave it out.
@@ -242,6 +241,37 @@ async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[T
   }
 }
 
+async function renderSchema({ ctx, state, resolved }: { ctx: PluginVisitContext; state: VisitState; resolved: Resolved<SchemaNode> }): Promise<void> {
+  const { transformedNode, options } = resolved
+  const generatorContext = withPrinter(state, { ...state.context, options })
+  await render(state.templates.Schema, transformedNode, generatorContext, transformedNode.pointer)
+  await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', transformedNode, generatorContext))
+}
+
+async function renderOperation({ ctx, state, resolved }: { ctx: PluginVisitContext; state: VisitState; resolved: Resolved<OperationNode> }): Promise<void> {
+  const { transformedNode, options } = resolved
+  const generatorContext = withPrinter(state, { ...state.context, options })
+  await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
+  await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
+}
+
+// `from()` gets the node after the asking plugin's macros, so the input node with the same pointer stands in for it.
+function inputNode<TNode extends SchemaNode | OperationNode>({ nodes, node }: { nodes: ReadonlyArray<TNode>; node: TNode }): TNode {
+  return nodes.find((candidate) => candidate === node || (node.pointer !== undefined && candidate.pointer === node.pointer)) ?? node
+}
+
+// Renders a node another plugin asked for with this plugin's macros, templates and rules, except `include`.
+async function renderDemanded({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): Promise<void> {
+  const { resolver } = state.context
+  if (node.kind === 'Operation') {
+    const resolved = resolveNode(ctx, resolver, state.macros, inputNode({ nodes: ctx.operations, node }), { skipInclude: true })
+    if (resolved) await renderOperation({ ctx, state, resolved })
+    return
+  }
+  const resolved = resolveNode(ctx, resolver, state.macros, inputNode({ nodes: ctx.schemas, node }), { skipInclude: true })
+  if (resolved) await renderSchema({ ctx, state, resolved })
+}
+
 /**
  * Visit hooks that run a plugin's templates, macros and filters from memo. Kit's `defineExtension`
  * adds them to every plugin.
@@ -260,8 +290,12 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         context: { ...ctx, resolver, getResolver: ((pluginName: string) => getResolver(pluginName, ctx.memo)) as VisitState['context']['getResolver'] },
         macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
+        kinds: new Set(templates.map((template) => template.kind)),
         schemas: new Map(),
         skipped: NO_NAMES,
+        excludedNames: NO_NAMES,
+        demanded: new Map(),
+        served: new Set(),
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
@@ -273,7 +307,9 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!state.templates.Schema.length) return
 
       // Reserve names before generation, with the same macros and filters, so later collisions get suffixes.
-      state.skipped = skippedSchemaNames({ ctx, state })
+      const { skipped, excluded } = skippedSchemaNames({ ctx, state })
+      state.skipped = skipped
+      state.excludedNames = excluded
       for (const node of ctx.schemas) retainSchema(ctx, state, node)
 
       followSchemaNameRules(ctx, state)
@@ -283,11 +319,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const resolved = state?.schemas.get(node)
       if (resolved instanceof Error) throw resolved
       if (!state || !resolved) return
-
-      const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Schema, transformedNode, generatorContext, transformedNode.pointer)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', transformedNode, generatorContext))
+      await renderSchema({ ctx, state, resolved })
     },
     async 'kubb:plugin:visit:operation'(node, ctx) {
       const state = getState(ctx)
@@ -300,11 +332,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
 
       state.operations.push(resolved.transformedNode)
       if (!state.templates.Operation.length) return
-
-      const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
+      await renderOperation({ ctx, state, resolved })
     },
     async 'kubb:plugin:visit:end'(ctx) {
       const state = getState(ctx)
@@ -313,6 +341,19 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const generatorContext = withPrinter(state, { ...state.context, options: pluginOptions(ctx) })
       await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), generatorContext)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operations', state.operations, generatorContext))
+    },
+    // Writes the nodes other plugins asked for through `from()` since the last call. A demanded node is not part of the
+    // `Operations` template's list, since that template ran in `visit:end`.
+    async 'kubb:plugin:visit:demand'(ctx) {
+      const state = getState(ctx)
+      if (!state?.demanded.size) return false
+      const pending = [...state.demanded].filter(([key]) => !state.served.has(key))
+      state.demanded.clear()
+      for (const [key, node] of pending) {
+        state.served.add(key)
+        await renderDemanded({ ctx, state, node })
+      }
+      return pending.length > 0
     },
   }
 }

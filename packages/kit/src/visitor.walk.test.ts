@@ -585,3 +585,119 @@ test('keeps one resolver for the walk when a visit hook replaces it in memo', as
   expect(new Set(seen).size).toBe(1)
   expect(seen[0]).not.toBe(getResolver('swap', driver.memo))
 })
+
+describe('on-demand peers', () => {
+  type Asked = { name: string; path: string | null }
+
+  // Writes one file per schema and per operation, and records each node it renders.
+  function types(options: object, rendered: Array<string> = []): Plugin {
+    return {
+      name: 'types',
+      options,
+      hooks: {
+        'kubb:plugin:setup'() {
+          addGenerator({
+            name: 'types-gen',
+            schema(node: SchemaNode) {
+              rendered.push(node.name ?? '')
+              return [fileNode(`types/schemas/${node.name}.ts`)]
+            },
+            operation(node: OperationNode) {
+              rendered.push(node.operationId)
+              return [fileNode(`types/operations/${node.operationId}.ts`)]
+            },
+          })
+        },
+      },
+    }
+  }
+
+  // Asks `types` for the name of every schema it renders.
+  function schemaCaller(name: string, asked: Array<Asked>): Plugin {
+    return {
+      name,
+      hooks: {
+        'kubb:plugin:setup'() {
+          addGenerator({
+            name: `${name}-gen`,
+            schema(node: SchemaNode, ctx: TemplateContext) {
+              const ref = ctx.from('types').resolver.name(node.name ?? '')
+              asked.push({ name: ref.name, path: ref.import?.path ?? null })
+              return []
+            },
+          })
+        },
+      },
+    }
+  }
+
+  const pathsUnder = (driver: Driver, folder: string) =>
+    driver.fileManager.files
+      .map((file) => file.path)
+      .filter((path) => path.startsWith(folder))
+      .sort()
+
+  it('writes a schema its include leaves out once when other plugins ask for it', async () => {
+    const asked: Array<Asked> = []
+    const rendered: Array<string> = []
+    const plugins = [
+      types({ include: [{ type: 'schemaName' as const, pattern: '^Store$' }] }, rendered),
+      schemaCaller('zod', asked),
+      schemaCaller('valibot', asked),
+    ]
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }))
+    await driver.setup()
+
+    const { diagnostics } = await driver.run()
+
+    expect(pathsUnder(driver, 'types/schemas/')).toStrictEqual(['types/schemas/Pet.ts', 'types/schemas/Store.ts'])
+    expect(rendered.filter((name) => name === 'Pet')).toHaveLength(1)
+    expect(asked.filter(({ path }) => path === null)).toStrictEqual([])
+    expect(diagnostics.filter(({ severity }) => severity !== 'info')).toStrictEqual([])
+  })
+
+  it('writes no file for a schema its exclude drops, and warns that the name has no import', async () => {
+    const asked: Array<Asked> = []
+    const plugins = [types({ exclude: [{ type: 'schemaName' as const, pattern: '^Pet$' }] }), schemaCaller('zod', asked)]
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }))
+    await driver.setup()
+
+    const { diagnostics } = await driver.run()
+
+    expect(pathsUnder(driver, 'types/schemas/')).toStrictEqual(['types/schemas/Store.ts'])
+    // Only the excluded schema, Pet, comes back without an import.
+    expect(asked.filter(({ path }) => path === null)).toHaveLength(1)
+    expect(diagnostics.filter(({ code }) => code === 'KUBB_PEER_EXCLUDED')).toMatchObject([
+      { severity: 'warning', plugin: 'zod', location: { kind: 'schema', pointer: '#/components/schemas/Pet' } },
+    ])
+  })
+
+  it('writes an operation another plugin asks for from its operations template, after every visit has ended', async () => {
+    const asked: Array<Asked> = []
+    const client: Plugin = {
+      name: 'client',
+      hooks: {
+        'kubb:plugin:setup'() {
+          addGenerator({
+            name: 'client-gen',
+            operations(nodes: Array<OperationNode>, ctx: TemplateContext) {
+              for (const node of nodes) {
+                const ref = ctx.from('types').ref(node, `${node.operationId}Type`)
+                asked.push({ name: ref.name, path: ref.import?.path ?? null })
+              }
+              return []
+            },
+          })
+        },
+      },
+    }
+    const plugins = [types({ include: [{ type: 'operationId' as const, pattern: '^getPet$' }] }), client]
+    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }))
+    await driver.setup()
+
+    await driver.run()
+
+    expect(pathsUnder(driver, 'types/operations/')).toStrictEqual(['types/operations/getPet.ts', 'types/operations/listPets.ts'])
+    expect(asked.filter(({ path }) => path === null)).toStrictEqual([])
+  })
+})

@@ -125,6 +125,13 @@ const diagnosticCatalog = {
     cause: 'A parser threw an unexpected error while printing a generated file.',
     fix: 'Check the parser options. If it is a bug, report it with the stack at `report:`.',
   },
+  peerExcluded: {
+    code: 'KUBB_PEER_EXCLUDED',
+    title: 'Peer excluded',
+    cause:
+      "A template used a name from another plugin through `from()`, but that plugin's `exclude` rules drop the node, so no file has it and the name gets no import.",
+    fix: 'Remove the matching `exclude` entry from the other plugin, or exclude the same node in the plugin that asks for it.',
+  },
   pluginWarning: {
     code: 'KUBB_PLUGIN_WARNING',
     title: 'Plugin warning',

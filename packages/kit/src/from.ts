@@ -1,8 +1,8 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { PluginName } from '@kubb/core'
-import { type FileContext, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
+import { Diagnostics, type DiagnosticLocation, type PluginName } from '@kubb/core'
+import { type FileContext, type LocationOptions, resolveDemandedOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver, slot } from './composables.ts'
+import { type PeerState, providedResolver, slot } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -11,7 +11,7 @@ import type { ProvideName, ResolverFor } from './types.ts'
 export type RefName = {
   readonly name: string
   /**
-   * `null` when the first argument names no generated file: no node, an unknown schema name, or a node the plugin's rules leave out.
+   * `null` when the first argument names no generated file: no node, an unknown schema name, or a node the plugin's `exclude` rules drop.
    */
   readonly import: ImportNode | null
   toString(): string
@@ -72,6 +72,41 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
   return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? (schemas.get(arg.name) ?? null) : null
 }
 
+// The file stays unwritten, so the caller has to stop asking for the node or the plugin has to stop excluding it.
+function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): void {
+  const caller = ctx.plugin.name
+  const isOperation = node.kind === 'Operation'
+  const what = isOperation ? `operation "${node.operationId}"` : `schema "${node.name}"`
+  const location: DiagnosticLocation | undefined = node.pointer ? { kind: isOperation ? 'operation' : 'schema', pointer: node.pointer } : undefined
+  Diagnostics.report({
+    code: Diagnostics.code.peerExcluded,
+    severity: 'warning',
+    plugin: caller,
+    message: `"${caller}" uses ${what} from "${plugin}", but "${plugin}" excludes it, so the name has no import.`,
+    help: `Remove the exclude entry of "${plugin}" that matches it, or exclude the same node in "${caller}".`,
+    ...(location && { location }),
+  })
+}
+
+// The options `plugin` writes `node` with. A node its `include` rules leave out is demanded, so the plugin writes it after the walk.
+// One its `exclude` rules drop gets `null` and a `KUBB_PEER_EXCLUDED` warning.
+function peerOptions({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): LocationOptions | null {
+  const options = resolvePluginOptions({ ctx, node, plugin })
+  const peer = ctx.memo.get(slot.visit(plugin)) as PeerState | undefined
+  const isOperation = node.kind === 'Operation'
+  const name = isOperation ? '' : (node.name ?? '')
+  if (!peer?.kinds.has(isOperation ? 'Operation' : 'Schema')) return options
+  if (options && !peer.skipped.has(name)) return options
+
+  const demanded = peer.excludedNames.has(name) ? null : (options ?? resolveDemandedOptions({ ctx, node, plugin }))
+  if (!demanded) {
+    reportExcluded({ ctx, node, plugin })
+    return null
+  }
+  peer.demanded.set(node.pointer ?? node, node)
+  return demanded
+}
+
 /**
  * Another plugin's resolver, read from the current generator context, whose name members return the name plus the import from that plugin's file.
  * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that registers it with `provide()`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
@@ -79,7 +114,8 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
  * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
- * A node the plugin's `include` or `exclude` rules leave out gets no import.
+ * A node the plugin's `include` rules leave out is written by that plugin after the walk, so its import resolves. A node its
+ * `exclude` rules drop gets no import and a `KUBB_PEER_EXCLUDED` warning.
  *
  * @example
  * `from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
@@ -98,7 +134,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
   const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
-    const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName })
+    const nodeOptions = node && peerOptions({ ctx, node, plugin: pluginName })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }

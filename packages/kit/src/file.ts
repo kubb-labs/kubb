@@ -62,6 +62,22 @@ export function resolvePluginOptions({
   return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
 }
 
+/**
+ * `resolvePluginOptions` without the plugin's `include` rules, for a node another plugin asks for. `null` when the `exclude` rules drop it.
+ */
+export function resolveDemandedOptions({
+  ctx,
+  node,
+  plugin,
+}: {
+  ctx: FileContext
+  node: SchemaNode | OperationNode
+  plugin: PluginName
+}): LocationOptions | null {
+  const base = ctx.requirePlugin(plugin).options as LocationOptions
+  return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, override: base.override })
+}
+
 function toLocation({
   ctx,
   node,

@@ -32,6 +32,23 @@ export const slot = {
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
 
+/**
+ * What one plugin's walk shares, under `slot.visit`, with `from()` in the templates of every plugin. `from()` adds a node
+ * the plugin's `include` rules leave out to `demanded`, and the plugin renders it after the walk.
+ */
+export type PeerState = {
+  // Template kinds the plugin writes. A node of another kind gets no file, demanded or not.
+  kinds: ReadonlySet<TemplateKind>
+  // Schema names the walk leaves out although the rules keep them.
+  skipped: ReadonlySet<string>
+  // The part of `skipped` that only schemas the `exclude` rules drop use.
+  excludedNames: ReadonlySet<string>
+  // Nodes to render after the walk, keyed by pointer, so two plugins asking for one operation render it once.
+  demanded: Map<string | SchemaNode | OperationNode, SchemaNode | OperationNode>
+  // Keys of `demanded` already rendered.
+  served: Set<string | SchemaNode | OperationNode>
+}
+
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
 /**
