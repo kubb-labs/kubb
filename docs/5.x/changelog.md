@@ -9,6 +9,47 @@ outline: 2
 
 # Changelog
 
+## v5.29.3 — Dec 1, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- `adapterOas` checks the spec only with `validate: true`, so `kubb generate` is about 0.5 s faster on a large spec. Output and exit codes stay the same. Run `kubb validate` to check a spec on its own. ([#4856](https://github.com/kubb-labs/kubb/pull/4856))
+
+  ```diff
+  - adapter: adapterOas(),
+  + adapter: adapterOas({ validate: true }),
+  ```
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb generate` starts about 12 ms sooner on macOS. Only `generate --watch`, `studio`, and `mcp` set the process title, and the `--check` code loads only with `--check` or `--diff`. ([#4860](https://github.com/kubb-labs/kubb/pull/4860))
+
+## v5.29.2 — Nov 30, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Bundle external `$ref`s with `api-ref-bundler` 1.0.0, which fixes a prototype pollution bypass (CWE-1321). ([#4849](https://github.com/kubb-labs/kubb/pull/4849))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb generate --check` on Windows no longer reports the root barrel as deleted when `output.clean` is on. ([#4852](https://github.com/kubb-labs/kubb/pull/4852))
+
+## v5.29.1 — Nov 30, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb_generate` and `kubb studio snapshot` print the same change summary as `kubb generate`, such as `3 modified · +11 −7`. ([#4846](https://github.com/kubb-labs/kubb/pull/4846))
+
 ## v5.29.0 — Nov 29, 2026
 
 ### @kubb/adapter-oas
