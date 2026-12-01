@@ -21,7 +21,7 @@
       "key": "validate",
       "path": ["validate"],
       "label": "Validate",
-      "description": "Validate the spec while generating. Each problem is reported as a warning and generation continues. Off by default, because it slows down a large spec.",
+      "description": "Check the spec while generating and report each problem as a warning, without stopping the build. The check is off by default because it slows down a large spec.",
       "type": "boolean",
       "default": false
     },

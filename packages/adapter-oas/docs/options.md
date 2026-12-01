@@ -27,16 +27,13 @@ Pass these options to `adapterOas()`. All of them are optional.
 
 #### validate
 
-Set it to `true` to report each spec problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning while generating. Generation continues. The check is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
+Set it to `true` to check the spec while generating and report each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning, without stopping the build. The check is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
 
 |          |           |
 | -------- | --------- |
 | Type     | `boolean` |
 | Required | `false`   |
 | Default  | `false`   |
-
-> [!NOTE]
-> OpenAPI 3.2 documents are not validated yet, and get one warning that says so.
 
 #### contentType
 
