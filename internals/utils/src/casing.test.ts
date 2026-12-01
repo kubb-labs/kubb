@@ -28,6 +28,10 @@ describe('casing', () => {
     ['hello@world', 'helloworld'],
     // dots are treated as a separator and collapsed into a single token
     ['pet.petId', 'petPetId'],
+    // an all-caps word after a separator keeps its case
+    ['pet_ID', 'petID'],
+    // text with a non-ASCII letter takes the general path, which drops that letter
+    ['café au lait', 'cafAuLait'],
     // empty
     ['', ''],
   ])('camelCase(%s) -> %s', (input, expected) => {

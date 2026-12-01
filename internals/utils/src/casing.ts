@@ -7,6 +7,55 @@ export type CasingOptions = {
   suffix?: string
 }
 
+const LOWER = 1
+const UPPER = 2
+const DIGIT = 3
+const SEPARATOR = 4
+
+// The kind of each ASCII character. Zero marks a character the result drops.
+const kinds = new Uint8Array(128)
+for (let code = 97; code <= 122; code++) kinds[code] = LOWER
+for (let code = 65; code <= 90; code++) kinds[code] = UPPER
+for (let code = 48; code <= 57; code++) kinds[code] = DIGIT
+for (const separator of ' \t\n\v\f\r-_./\\:') kinds[separator.charCodeAt(0)] = SEPARATOR
+
+// Whether a word starts at `at`, as in `petType`, `sensor2Reading`, and `HTTPResponse`. A status range such as `2xx` stays one word.
+function startsWord(text: string, at: number, kind: number | undefined): boolean {
+  const before = kinds[text.charCodeAt(at - 1)]
+  if (kind === UPPER) return before === LOWER || before === DIGIT || (before === UPPER && kinds[text.charCodeAt(at + 1)] === LOWER)
+  if (kind !== LOWER || before !== DIGIT) return false
+  return !(text.startsWith('xx', at) && kinds[text.charCodeAt(at + 2)] !== LOWER)
+}
+
+// `convertAny` in one pass, for ASCII text. Nearly every name in a spec is ASCII, and a large spec has tens of thousands of them.
+function convertAscii(text: string, pascal: boolean): string | undefined {
+  let result = ''
+  let first = true
+  let start = 0
+  for (let at = 0; at <= text.length; at++) {
+    // A space after the last character ends the last word.
+    const code = at < text.length ? text.charCodeAt(at) : 32
+    if (code > 127) return undefined
+    const kind = kinds[code]
+    if (kind !== SEPARATOR && !(at > start && startsWord(text, at, kind))) continue
+    if (at > start) {
+      let hasLower = false
+      let isClean = true
+      for (let i = start; i < at; i++) {
+        const charKind = kinds[text.charCodeAt(i)]
+        if (charKind === LOWER) hasLower = true
+        else if (charKind === 0) isClean = false
+      }
+      const head = first && !pascal ? text.charAt(start).toLowerCase() : text.charAt(start).toUpperCase()
+      const word = at - start > 1 && !hasLower ? text.slice(start, at) : head + text.slice(start + 1, at)
+      result += isClean ? word : word.replace(/[^a-zA-Z0-9]/g, '')
+      first = false
+    }
+    start = kind === SEPARATOR ? at + 1 : at
+  }
+  return result
+}
+
 /**
  * Shared implementation for camelCase and PascalCase conversion.
  * Splits on common word boundaries (spaces, hyphens, underscores, dots, slashes, colons)
@@ -15,6 +64,11 @@ export type CasingOptions = {
  * When `pascal` is `true` the first word is also capitalized (PascalCase), otherwise only subsequent words are.
  */
 function convert(text: string, pascal: boolean): string {
+  return convertAscii(text, pascal) ?? convertAny(text, pascal)
+}
+
+// `convert` for any text. `convertAscii` gives the same result for ASCII.
+function convertAny(text: string, pascal: boolean): string {
   return (
     text
       .trim()
