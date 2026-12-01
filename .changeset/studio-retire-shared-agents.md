@@ -1,5 +1,5 @@
 ---
-'@kubb/studio': minor
+'@kubb/studio': patch
 ---
 
 Remove the shared `sandbox` and `global` agent kinds. Kubb Studio now runs its free sandbox in the browser, and a hosted agent is always `managed`.
