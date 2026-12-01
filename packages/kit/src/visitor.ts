@@ -3,9 +3,10 @@ import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
-import { getResolver, type PeerState, type RegisteredTemplate, slot } from './composables.ts'
+import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom, schemasByName } from './from.ts'
+import { createPeer, type Peer } from './peer.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
@@ -14,7 +15,7 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
-type VisitState = Omit<PeerState, 'schemas'> & {
+type VisitState = {
   // The resolver is fixed for the whole walk, so reservations and templates agree on names.
   context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
   macros: Array<Macro>
@@ -23,6 +24,8 @@ type VisitState = Omit<PeerState, 'schemas'> & {
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
   // Names the walk leaves out whatever the rules say.
   skipped: ReadonlySet<string>
+  // What other plugins read through `from()`, with the nodes they ask this plugin to render after the walk.
+  peer: Peer
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
@@ -46,7 +49,22 @@ function isEmpty(filters: ReadonlyArray<unknown> | undefined): boolean {
   return !filters?.length
 }
 
-// Applies the plugin's macros, then its include, exclude and override rules. Returns null for a node the rules leave out.
+// The plugin's options for `node` after its include, exclude and override rules. Returns null for a node the rules leave out.
+function resolveRules(
+  ctx: PluginVisitContext,
+  resolver: Resolver,
+  node: SchemaNode | OperationNode,
+  skip?: { skipInclude?: boolean },
+): NormalizedPlugin['options'] | null {
+  const options = pluginOptions(ctx)
+  const { exclude, override } = options
+  const include = skip?.skipInclude ? undefined : options.include
+  if (isEmpty(exclude) && isEmpty(include) && isEmpty(override)) return options
+
+  return resolver.default.options<NormalizedPlugin['options']>(node, { options, exclude, include, override })
+}
+
+// Applies the plugin's macros, then its rules. Returns null for a node the rules leave out.
 function resolveNode<TNode extends SchemaNode | OperationNode>(
   ctx: PluginVisitContext,
   resolver: Resolver,
@@ -55,13 +73,8 @@ function resolveNode<TNode extends SchemaNode | OperationNode>(
   skip?: { skipInclude?: boolean },
 ): Resolved<TNode> | null {
   const transformedNode = ast.macro.apply(node, macros)
-  const options = pluginOptions(ctx)
-  const { exclude, override } = options
-  const include = skip?.skipInclude ? undefined : options.include
-  if (isEmpty(exclude) && isEmpty(include) && isEmpty(override)) return { transformedNode, options }
-
-  const resolved = resolver.default.options<NormalizedPlugin['options']>(transformedNode, { options, exclude, include, override })
-  return resolved === null ? null : { transformedNode, options: resolved }
+  const options = resolveRules(ctx, resolver, transformedNode, skip)
+  return options === null ? null : { transformedNode, options }
 }
 
 function hasSchemaName(filters: ReadonlyArray<{ type: string }> | undefined): boolean {
@@ -270,7 +283,7 @@ function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; stat
   // Without a schema list to follow, this returns the node's own references. Each schema demanded here adds its own when it renders.
   for (const name of ast.graph.getUsedNames([node], [])) {
     const schema = byName.get(name)
-    if (schema && !state.schemas.has(schema)) state.demanded.set(schema.pointer ?? schema, schema)
+    if (schema && !state.schemas.has(schema)) state.peer.demand(schema)
   }
 }
 
@@ -304,16 +317,19 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!templates.length) return
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)
 
+      const schemas: VisitState['schemas'] = new Map()
+      const peer = createPeer({
+        kinds: new Set(templates.map((template) => template.kind)),
+        schemas,
+        rules: (node, skip) => resolveRules(ctx, resolver, node, skip),
+      })
       const state: VisitState = {
         context: { ...ctx, resolver, getResolver: ((pluginName: string) => getResolver(pluginName, ctx.memo)) as VisitState['context']['getResolver'] },
         macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
         templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
-        kinds: new Set(templates.map((template) => template.kind)),
-        schemas: new Map(),
+        schemas,
         skipped: NO_NAMES,
-        excludedNames: NO_NAMES,
-        demanded: new Map(),
-        served: new Set(),
+        peer,
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
@@ -321,13 +337,14 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         printers: new WeakMap(),
       }
       ctx.memo.set(slot.visit(name), state)
+      ctx.memo.set(slot.peer(name), peer)
 
       if (!state.templates.Schema.length) return
 
       // Reserve names before generation, with the same macros and filters, so later collisions get suffixes.
       const { skipped, excluded } = skippedSchemaNames({ ctx, state })
       state.skipped = skipped
-      state.excludedNames = excluded
+      peer.excluded = excluded
       for (const node of ctx.schemas) retainSchema(ctx, state, node)
 
       followSchemaNameRules(ctx, state)
@@ -364,14 +381,10 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     // template's list, which ran in `visit:end`.
     async 'kubb:plugin:visit:demand'(ctx) {
       const state = getState(ctx)
-      if (!state?.demanded.size) return false
-      const pending = [...state.demanded].filter(([key]) => !state.served.has(key))
-      state.demanded.clear()
-      for (const [key, node] of pending) {
-        state.served.add(key)
-        await renderDemanded({ ctx, state, node })
-      }
-      return pending.length > 0
+      if (!state) return false
+      const nodes = state.peer.take()
+      for (const node of nodes) await renderDemanded({ ctx, state, node })
+      return nodes.length > 0
     },
   }
 }

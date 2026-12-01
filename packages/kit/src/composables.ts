@@ -1,7 +1,6 @@
 import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
-import type { LocationOptions } from './file.ts'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import type {
@@ -28,27 +27,11 @@ export const slot = {
   macros: (name: string) => `${name}:macros`,
   printer: (name: string) => `${name}:printer`,
   visit: (name: string) => `${name}:visit`,
+  peer: (name: string) => `${name}:peer`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
-
-/**
- * What one plugin's walk shares, under `slot.visit`, with `from()` in the templates of every plugin. `from()` adds a node
- * the plugin's `include` rules leave out to `demanded`, and the plugin renders it after the walk.
- */
-export type PeerState = {
-  // Template kinds the plugin renders. A node of another kind gets no file, demanded or not.
-  kinds: ReadonlySet<TemplateKind>
-  // The schemas the walk renders, by input node, with the options it renders each with. An `Error` marks a schema whose macros threw.
-  schemas: ReadonlyMap<SchemaNode, { options: LocationOptions } | Error>
-  // Schema names the walk leaves out because only schemas the `exclude` rules drop use them.
-  excludedNames: ReadonlySet<string>
-  // Nodes to render after the walk, keyed by pointer, so two plugins asking for one operation render it once.
-  demanded: Map<string | SchemaNode | OperationNode, SchemaNode | OperationNode>
-  // Keys of `demanded` already rendered.
-  served: Set<string | SchemaNode | OperationNode>
-}
 
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 

@@ -2,7 +2,8 @@ import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb
 import { Diagnostics, type DiagnosticLocation, type PluginName } from '@kubb/core'
 import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { type PeerState, providedResolver, slot } from './composables.ts'
+import { providedResolver, slot } from './composables.ts'
+import type { Peer } from './peer.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -95,37 +96,15 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
   })
 }
 
-type PeerArgs = { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }
-
-// The options the plugin's walk renders `node` with, or `null` when the walk leaves it out.
-function writtenOptions({ node, peer, options }: Pick<PeerArgs, 'node'> & { peer: PeerState; options: LocationOptions | null }): LocationOptions | null {
-  if (node.kind === 'Operation') return options
-  const kept = peer.schemas.get(node)
-  // What the walk stored, so a schema that takes its override from the schema that references it keeps that location.
-  return !kept || kept instanceof Error ? null : kept.options
-}
-
-// Asks the plugin to render `node` after the walk. A node its `exclude` rules drop stays out, with a `KUBB_PEER_EXCLUDED` warning.
-function demand({ ctx, node, plugin, peer }: PeerArgs & { peer: PeerState }): LocationOptions | null {
-  const pruned = node.kind !== 'Operation' && peer.excludedNames.has(node.name ?? '')
-  const options = pruned ? null : resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
-  if (!options) {
-    reportExcluded({ ctx, node, plugin })
-    return null
-  }
-  peer.demanded.set(node.pointer ?? node, node)
-  return options
-}
-
-// The options `plugin` renders `node` with. A node its walk leaves out is demanded, so the plugin renders it after the walk.
-function peerOptions({ ctx, node, plugin }: PeerArgs): LocationOptions | null {
-  const options = resolvePluginOptions({ ctx, node, plugin })
-  const peer = ctx.memo.get(slot.visit(plugin)) as PeerState | undefined
-  if (!peer?.kinds.has(node.kind === 'Operation' ? 'Operation' : 'Schema')) return options
-  // `ref()` gets a schema after the asking plugin's macros. The walk lists the input schema, which has the same name.
+// The options `plugin` writes `node` with. A node its walk leaves out is queued, so the plugin renders it after the walk.
+function peerOptions({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): LocationOptions | null {
+  const peer = ctx.memo.get(slot.peer(plugin)) as Peer | undefined
+  // `ref()` gets a schema after the asking plugin's macros. The peer lists the input schema, which has the same name.
   const input = node.kind === 'Operation' ? node : schemasByName(ctx).get(node.name ?? '')
-  if (!input) return options
-  return writtenOptions({ node: input, peer, options }) ?? demand({ ctx, node: input, plugin, peer })
+  if (!peer || !input || !peer.renders(input)) return resolvePluginOptions({ ctx, node, plugin })
+  const options = peer.options(input)
+  if (!options) reportExcluded({ ctx, node: input, plugin })
+  return options
 }
 
 /**
