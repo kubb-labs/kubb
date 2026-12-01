@@ -110,6 +110,118 @@ function indexEvents(events: ReadonlyArray<Event>): EventIndex {
   return { types, styles, starts, ends, collections: new Map() }
 }
 
+// Character codes of the JSON punctuation.
+const QUOTE = 34
+const COMMA = 44
+const COLON = 58
+const OPEN_BRACKET = 91
+const BACKSLASH = 92
+const CLOSE_BRACKET = 93
+const OPEN_BRACE = 123
+const CLOSE_BRACE = 125
+
+const jsonLiteral = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y
+
+function grown<TArray extends Uint8Array | Int32Array>(from: TArray, to: TArray): TArray {
+  to.set(from)
+  return to
+}
+
+/**
+ * Builds the index of `indexEvents` straight from plain JSON, which `js-yaml` reads several times slower on a
+ * large spec. Returns `undefined` for any other text, so `js-yaml` reads it.
+ */
+function indexJson(source: string): EventIndex | undefined {
+  let types = new Uint8Array(1024)
+  let styles = new Uint8Array(1024)
+  let starts = new Int32Array(1024)
+  let ends = new Int32Array(1024)
+  let count = 0
+  let at = 0
+
+  const push = (type: number, style = 0, start = 0, end = 0): void => {
+    if (count === types.length) {
+      types = grown(types, new Uint8Array(count * 2))
+      styles = grown(styles, new Uint8Array(count * 2))
+      starts = grown(starts, new Int32Array(count * 2))
+      ends = grown(ends, new Int32Array(count * 2))
+    }
+    types[count] = type
+    styles[count] = style
+    starts[count] = start
+    ends[count++] = end
+  }
+
+  // The code of the next character that is not a space, tab or line break. `NaN` at the end of the text.
+  const peek = (): number => {
+    while (true) {
+      const code = source.charCodeAt(at)
+      if (code !== 32 && code !== 9 && code !== 10 && code !== 13) return code
+      at++
+    }
+  }
+
+  const readString = (): boolean => {
+    let end = at
+    while (true) {
+      end = source.indexOf('"', end + 1)
+      if (end < 0) return false
+      let escapes = 0
+      while (source.charCodeAt(end - 1 - escapes) === BACKSLASH) escapes++
+      // A quote after an odd number of backslashes is part of the string.
+      if (escapes % 2 === 0) break
+    }
+    push(EVENT_ID.SCALAR, SCALAR_STYLE.DOUBLE_QUOTED, at, end + 1)
+    at = end + 1
+    return true
+  }
+
+  const readValue = (): boolean => {
+    const code = peek()
+    if (code === QUOTE) return readString()
+    if (code !== OPEN_BRACE && code !== OPEN_BRACKET) {
+      jsonLiteral.lastIndex = at
+      if (!jsonLiteral.test(source)) return false
+      push(EVENT_ID.SCALAR, SCALAR_STYLE.PLAIN, at, jsonLiteral.lastIndex)
+      at = jsonLiteral.lastIndex
+      return true
+    }
+
+    const isMapping = code === OPEN_BRACE
+    const close = isMapping ? CLOSE_BRACE : CLOSE_BRACKET
+    push(isMapping ? EVENT_ID.MAPPING : EVENT_ID.SEQUENCE, COLLECTION_STYLE.FLOW, at++)
+    if (peek() !== close) {
+      while (true) {
+        if (isMapping) {
+          if (peek() !== QUOTE || !readString() || peek() !== COLON) return false
+          at++
+        }
+        if (!readValue()) return false
+        const next = peek()
+        if (next === close) break
+        if (next !== COMMA) return false
+        at++
+      }
+    }
+    at++
+    push(EVENT_ID.POP)
+    return true
+  }
+
+  push(EVENT_ID.DOCUMENT)
+  const first = peek()
+  if (first !== OPEN_BRACE && first !== OPEN_BRACKET) return undefined
+  try {
+    if (!readValue() || !Number.isNaN(peek())) return undefined
+  } catch {
+    // JSON nested deeper than the call stack.
+    return undefined
+  }
+  push(EVENT_ID.POP)
+
+  return { types: types.slice(0, count), styles: styles.slice(0, count), starts: starts.slice(0, count), ends: ends.slice(0, count), collections: new Map() }
+}
+
 type SourceLocatorOptions = { index: EventIndex; source: string }
 
 class SourceLocator {
@@ -241,7 +353,7 @@ function createSourceLocator(options: SourceLocatorOptions): SourceLocator {
 
 function parse(source: string): EventIndex | undefined {
   try {
-    return indexEvents(parseEvents(source, { maxDepth: Number.POSITIVE_INFINITY }))
+    return indexJson(source) ?? indexEvents(parseEvents(source, { maxDepth: Number.POSITIVE_INFINITY }))
   } catch {
     // Text that is not YAML has no locations.
     return undefined
