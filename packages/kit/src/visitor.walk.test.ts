@@ -634,23 +634,28 @@ describe('on-demand peers', () => {
     return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations: [] }) })
   }
 
-  // Pet references Owner, which nothing else uses.
+  // Pet references Owner, and Owner references Address. Nothing else uses either.
   function referencingAdapter() {
-    const owner = ast.factory.createSchema({ type: 'ref', name: 'Owner', ref: '#/components/schemas/Owner' })
-    return schemasAdapter([
+    const object = (name: string, uses?: string) =>
       ast.factory.createSchema({
         type: 'object',
-        name: 'Pet',
-        pointer: '#/components/schemas/Pet',
-        properties: [ast.factory.createProperty({ name: 'owner', required: false, schema: owner })],
-      }),
-      ast.factory.createSchema({ type: 'object', name: 'Owner', properties: [], pointer: '#/components/schemas/Owner' }),
-      ast.factory.createSchema({ type: 'object', name: 'Store', properties: [], pointer: '#/components/schemas/Store' }),
-    ])
+        name,
+        pointer: `#/components/schemas/${name}`,
+        properties: uses
+          ? [
+              ast.factory.createProperty({
+                name: 'uses',
+                required: false,
+                schema: ast.factory.createSchema({ type: 'ref', name: uses, ref: `#/components/schemas/${uses}` }),
+              }),
+            ]
+          : [],
+      })
+    return schemasAdapter([object('Pet', 'Owner'), object('Owner', 'Address'), object('Address'), object('Store')])
   }
 
-  async function run(plugins: Array<Plugin>, adapter = inputAdapter()) {
-    const driver = makeDriver(makeConfig({ adapter, plugins }))
+  async function run(plugins: Array<Plugin>, adapter = inputAdapter(), hooks?: Hookable<KubbHooks>) {
+    const driver = makeDriver(makeConfig({ adapter, plugins }), hooks)
     await driver.setup()
     const { diagnostics } = await driver.run()
     const written = new Set(driver.fileManager.files.map((file) => file.path))
@@ -713,14 +718,14 @@ describe('on-demand peers', () => {
     expect(unresolved(asked, written)).toStrictEqual([])
   })
 
-  it('also writes the schemas a demanded schema references', async () => {
+  it('also writes the schemas a demanded schema references, down the chain', async () => {
     const asked: Array<Asked> = []
     const rendered: Array<string> = []
     const types = peer({ name: 'types', options: { include: [{ type: 'schemaName' as const, pattern: '^Store$' }] }, rendered })
 
     await run([types, peer({ name: 'zod', asked, asks: 'types', only: 'Pet' })], referencingAdapter())
 
-    expect(rendered.filter((entry) => entry.startsWith('types:')).sort()).toStrictEqual(['types:Owner', 'types:Pet', 'types:Store'])
+    expect(rendered.filter((entry) => entry.startsWith('types:')).sort()).toStrictEqual(['types:Address', 'types:Owner', 'types:Pet', 'types:Store'])
   })
 
   it('does not write a schema again that the walk keeps because a kept schema references it', async () => {
@@ -732,6 +737,86 @@ describe('on-demand peers', () => {
 
     expect(rendered.filter((entry) => entry === 'types:Owner')).toHaveLength(1)
     expect(unresolved(asked, written)).toStrictEqual([])
+  })
+
+  it('imports a referenced schema from the folder the override of the schema that references it moves it to', async () => {
+    const asked: Array<Asked> = []
+    const types = peer({ name: 'types', options: { override: [{ type: 'schemaName' as const, pattern: '^Pet$', options: { output: { path: 'pets' } } }] } })
+
+    const { written } = await run([types, peer({ name: 'zod', asked, asks: 'types' })], referencingAdapter())
+
+    expect(asked).toHaveLength(4)
+    expect(unresolved(asked, written)).toStrictEqual([])
+  })
+
+  it('writes a schema once when a plugin asks with the schema its own macro changed', async () => {
+    const rendered: Array<string> = []
+    const zod: Plugin = {
+      name: 'zod',
+      hooks: {
+        'kubb:plugin:setup'() {
+          addMacro({ name: 'describe', schema: (node: SchemaNode) => ({ ...node, description: 'macro' }) })
+          addGenerator({
+            name: 'zod-gen',
+            schema(node: SchemaNode, ctx: TemplateContext) {
+              ctx.from('types').ref(node, `${node.name}Type`)
+              return []
+            },
+          })
+        },
+      },
+    }
+
+    await run([peer({ name: 'types', rendered }), zod])
+
+    expect(rendered.filter((entry) => entry === 'types:Pet')).toHaveLength(1)
+  })
+
+  it('generates no schema for a plugin without schema templates when it writes a requested operation', async () => {
+    const generated: Array<string> = []
+    const rendered: Array<string> = []
+    const operationOnly = (name: string, options: object, operation: (node: OperationNode, ctx: TemplateContext) => Array<FileNode>): Plugin => ({
+      name,
+      options: { output: { path: name }, ...options },
+      hooks: {
+        'kubb:plugin:setup'() {
+          addGenerator({ name: `${name}-gen`, operation })
+        },
+      },
+    })
+    const client = operationOnly('client', { include: [{ type: 'operationId' as const, pattern: '^None$' }] }, (node, ctx) => {
+      rendered.push(node.operationId)
+      return [fileNode(ctx.file(node).path)]
+    })
+    const query = operationOnly('query', {}, (node, ctx) => {
+      ctx.from('client').ref(node, node.operationId)
+      return []
+    })
+    const pet = ast.factory.createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet' })
+    const adapter = createMockedAdapter({
+      parse: async () =>
+        ast.factory.createInput({
+          schemas: [ast.factory.createSchema({ type: 'object', name: 'Pet', properties: [], pointer: '#/components/schemas/Pet' })],
+          operations: [
+            ast.factory.createOperation({
+              operationId: 'getPet',
+              method: 'GET',
+              path: '/pet',
+              pointer: '#/paths/~1pet/get',
+              parameters: [ast.factory.createParameter({ name: 'pet', in: 'query', required: false, schema: pet })],
+            }),
+          ],
+        }),
+    })
+    const hooks = new Hookable<KubbHooks>()
+    hooks.hook('kubb:generate:schema', (node, ctx) => {
+      generated.push(`${ctx.plugin.name}:${node.name}`)
+    })
+
+    await run([client, query], adapter, hooks)
+
+    expect(rendered).toStrictEqual(['getPet'])
+    expect(generated).toStrictEqual([])
   })
 
   it('serves a chain of requests that runs against the plugin order', async () => {

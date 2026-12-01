@@ -1,6 +1,7 @@
 import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
+import type { LocationOptions } from './file.ts'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
 import type {
@@ -39,8 +40,8 @@ export const slot = {
 export type PeerState = {
   // Template kinds the plugin renders. A node of another kind gets no file, demanded or not.
   kinds: ReadonlySet<TemplateKind>
-  // The schemas the walk renders, by input node. An `Error` marks a schema whose macros threw.
-  schemas: ReadonlyMap<SchemaNode, object | Error>
+  // The schemas the walk renders, by input node, with the options it renders each with. An `Error` marks a schema whose macros threw.
+  schemas: ReadonlyMap<SchemaNode, { options: LocationOptions } | Error>
   // Schema names the walk leaves out because only schemas the `exclude` rules drop use them.
   excludedNames: ReadonlySet<string>
   // Nodes to render after the walk, keyed by pointer, so two plugins asking for one operation render it once.

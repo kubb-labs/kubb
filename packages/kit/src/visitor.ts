@@ -265,8 +265,10 @@ function inputOperation({ operations, node }: { operations: ReadonlyArray<Operat
 
 // The schemas a demanded node uses need files too, unless the walk renders them already. `exclude` still drops them when they render.
 function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): void {
+  if (!state.templates.Schema.length) return
   const byName = schemasByName(ctx)
-  for (const name of ast.graph.getUsedNames([node], ctx.schemas)) {
+  // Without a schema list to follow, this returns the node's own references. Each schema demanded here adds its own when it renders.
+  for (const name of ast.graph.getUsedNames([node], [])) {
     const schema = byName.get(name)
     if (schema && !state.schemas.has(schema)) state.demanded.set(schema.pointer ?? schema, schema)
   }

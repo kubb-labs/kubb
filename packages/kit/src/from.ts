@@ -98,12 +98,11 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
 type PeerArgs = { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }
 
 // The options the plugin's walk renders `node` with, or `null` when the walk leaves it out.
-function writtenOptions({ ctx, node, plugin, peer, options }: PeerArgs & { peer: PeerState; options: LocationOptions | null }): LocationOptions | null {
+function writtenOptions({ node, peer, options }: Pick<PeerArgs, 'node'> & { peer: PeerState; options: LocationOptions | null }): LocationOptions | null {
   if (node.kind === 'Operation') return options
   const kept = peer.schemas.get(node)
-  if (!kept || kept instanceof Error) return null
-  // A schema kept because a kept schema references it matches no `include` entry.
-  return options ?? resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
+  // What the walk stored, so a schema that takes its override from the schema that references it keeps that location.
+  return !kept || kept instanceof Error ? null : kept.options
 }
 
 // Asks the plugin to render `node` after the walk. A node its `exclude` rules drop stays out, with a `KUBB_PEER_EXCLUDED` warning.
@@ -123,7 +122,10 @@ function peerOptions({ ctx, node, plugin }: PeerArgs): LocationOptions | null {
   const options = resolvePluginOptions({ ctx, node, plugin })
   const peer = ctx.memo.get(slot.visit(plugin)) as PeerState | undefined
   if (!peer?.kinds.has(node.kind === 'Operation' ? 'Operation' : 'Schema')) return options
-  return writtenOptions({ ctx, node, plugin, peer, options }) ?? demand({ ctx, node, plugin, peer })
+  // `ref()` gets a schema after the asking plugin's macros. The walk lists the input schema, which has the same name.
+  const input = node.kind === 'Operation' ? node : schemasByName(ctx).get(node.name ?? '')
+  if (!input) return options
+  return writtenOptions({ node: input, peer, options }) ?? demand({ ctx, node: input, plugin, peer })
 }
 
 /**
