@@ -32,7 +32,7 @@ import { createSpinner } from '../../ui/spinner.ts'
 import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
-import { createOutputCheck, type OutputCheck } from './outputCheck.ts'
+import type { OutputCheck } from './outputCheck.ts'
 import { nameProcess } from '../../utils/env.ts'
 import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
@@ -239,14 +239,15 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
 
 /**
  * Starts a check for `--check`, which cannot run with `--watch`. With a check, exit code 1 means
- * "out of date", so a failure moves to 2.
+ * "out of date", so a failure moves to 2. The check and its `diff` dependency load only then.
  */
-function startOutputCheck({ check = false, diff = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'lockfile'>): {
+async function startOutputCheck({ check = false, diff = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'lockfile'>): Promise<{
   outputCheck?: OutputCheck
   failureExitCode: number
-} {
+}> {
   if (!check) return { failureExitCode: 1 }
 
+  const { createOutputCheck } = await import('./outputCheck.ts')
   return { outputCheck: createOutputCheck({ diff, lockfile }), failureExitCode: 2 }
 }
 
@@ -427,7 +428,7 @@ export async function run({
     process.exitCode = 2
     return
   }
-  const { outputCheck, failureExitCode } = startOutputCheck({ check, diff, lockfile })
+  const { outputCheck, failureExitCode } = await startOutputCheck({ check, diff, lockfile })
 
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
   const updateCheck = new AbortController()
