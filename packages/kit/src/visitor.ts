@@ -257,12 +257,13 @@ async function renderOperation({ ctx, state, resolved }: { ctx: PluginVisitConte
   await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
 }
 
-// `from()` gets the node after the asking plugin's macros, so the input node with the same pointer stands in for it.
-function inputNode<TNode extends SchemaNode | OperationNode>({ nodes, node }: { nodes: ReadonlyArray<TNode>; node: TNode }): TNode {
-  return nodes.find((candidate) => candidate === node || (node.pointer !== undefined && candidate.pointer === node.pointer)) ?? node
+// `from()` gets an operation after the asking plugin's macros, so the input operation with the same pointer stands in for it.
+// A demanded schema is already the input node.
+function inputOperation({ operations, node }: { operations: ReadonlyArray<OperationNode>; node: OperationNode }): OperationNode {
+  return operations.find((candidate) => candidate === node || (node.pointer !== undefined && candidate.pointer === node.pointer)) ?? node
 }
 
-// The schemas a demanded node uses need files too, unless the walk writes them already. `exclude` still drops them when they render.
+// The schemas a demanded node uses need files too, unless the walk renders them already. `exclude` still drops them when they render.
 function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): void {
   const byName = schemasByName(ctx)
   for (const name of ast.graph.getUsedNames([node], ctx.schemas)) {
@@ -275,13 +276,13 @@ function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; stat
 async function renderDemanded({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): Promise<void> {
   const { resolver } = state.context
   if (node.kind === 'Operation') {
-    const resolved = resolveNode(ctx, resolver, state.macros, inputNode({ nodes: ctx.operations, node }), { skipInclude: true })
+    const resolved = resolveNode(ctx, resolver, state.macros, inputOperation({ operations: ctx.operations, node }), { skipInclude: true })
     if (!resolved) return
     demandUsedSchemas({ ctx, state, node: resolved.transformedNode })
     await renderOperation({ ctx, state, resolved })
     return
   }
-  const resolved = resolveNode(ctx, resolver, state.macros, inputNode({ nodes: ctx.schemas, node }), { skipInclude: true })
+  const resolved = resolveNode(ctx, resolver, state.macros, node, { skipInclude: true })
   if (!resolved) return
   demandUsedSchemas({ ctx, state, node: resolved.transformedNode })
   await renderSchema({ ctx, state, resolved })
@@ -357,8 +358,8 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), generatorContext)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operations', state.operations, generatorContext))
     },
-    // Writes the nodes other plugins asked for through `from()` since the last call. A demanded node is not part of the
-    // `Operations` template's list, since that template ran in `visit:end`.
+    // Renders the nodes other plugins asked for through `from()` since the last call. They are not in the `Operations`
+    // template's list, which ran in `visit:end`.
     async 'kubb:plugin:visit:demand'(ctx) {
       const state = getState(ctx)
       if (!state?.demanded.size) return false

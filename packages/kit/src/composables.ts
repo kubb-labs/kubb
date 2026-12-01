@@ -37,9 +37,9 @@ export const slot = {
  * the plugin's `include` rules leave out to `demanded`, and the plugin renders it after the walk.
  */
 export type PeerState = {
-  // Template kinds the plugin writes. A node of another kind gets no file, demanded or not.
+  // Template kinds the plugin renders. A node of another kind gets no file, demanded or not.
   kinds: ReadonlySet<TemplateKind>
-  // The schemas the walk writes, by input node. An `Error` marks a schema whose macros threw.
+  // The schemas the walk renders, by input node. An `Error` marks a schema whose macros threw.
   schemas: ReadonlyMap<SchemaNode, object | Error>
   // Schema names the walk leaves out because only schemas the `exclude` rules drop use them.
   excludedNames: ReadonlySet<string>

@@ -79,7 +79,7 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
   return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? (schemas.get(arg.name) ?? null) : null
 }
 
-// The file stays unwritten, so the caller has to stop asking for the node or the plugin has to stop excluding it.
+// The plugin renders nothing for an excluded node, so the caller must stop asking for it or the plugin must stop excluding it.
 function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): void {
   const caller = ctx.plugin.name
   const isOperation = node.kind === 'Operation'
@@ -97,7 +97,7 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
 
 type PeerArgs = { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }
 
-// The options the plugin's walk writes `node` with, or `null` when the walk leaves it out.
+// The options the plugin's walk renders `node` with, or `null` when the walk leaves it out.
 function writtenOptions({ ctx, node, plugin, peer, options }: PeerArgs & { peer: PeerState; options: LocationOptions | null }): LocationOptions | null {
   if (node.kind === 'Operation') return options
   const kept = peer.schemas.get(node)
@@ -106,10 +106,10 @@ function writtenOptions({ ctx, node, plugin, peer, options }: PeerArgs & { peer:
   return options ?? resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
 }
 
-// Asks the plugin to write `node` after the walk. A node its `exclude` rules drop stays out, with a `KUBB_PEER_EXCLUDED` warning.
+// Asks the plugin to render `node` after the walk. A node its `exclude` rules drop stays out, with a `KUBB_PEER_EXCLUDED` warning.
 function demand({ ctx, node, plugin, peer }: PeerArgs & { peer: PeerState }): LocationOptions | null {
-  const name = node.kind === 'Operation' ? '' : (node.name ?? '')
-  const options = peer.excludedNames.has(name) ? null : resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
+  const pruned = node.kind !== 'Operation' && peer.excludedNames.has(node.name ?? '')
+  const options = pruned ? null : resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
   if (!options) {
     reportExcluded({ ctx, node, plugin })
     return null
@@ -118,7 +118,7 @@ function demand({ ctx, node, plugin, peer }: PeerArgs & { peer: PeerState }): Lo
   return options
 }
 
-// The options `plugin` writes `node` with. A node its walk leaves out is demanded, so the plugin writes it after the walk.
+// The options `plugin` renders `node` with. A node its walk leaves out is demanded, so the plugin renders it after the walk.
 function peerOptions({ ctx, node, plugin }: PeerArgs): LocationOptions | null {
   const options = resolvePluginOptions({ ctx, node, plugin })
   const peer = ctx.memo.get(slot.visit(plugin)) as PeerState | undefined
@@ -133,7 +133,7 @@ function peerOptions({ ctx, node, plugin }: PeerArgs): LocationOptions | null {
  * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
- * A node the plugin's `include` rules leave out is written by that plugin after the walk, so its import resolves. A node its
+ * A node the plugin's `include` rules leave out is rendered by that plugin after the walk, so its import resolves. A node its
  * `exclude` rules drop gets no import and a `KUBB_PEER_EXCLUDED` warning.
  *
  * @example
