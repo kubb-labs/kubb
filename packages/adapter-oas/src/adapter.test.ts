@@ -1117,7 +1117,7 @@ describe('adapterOas options', () => {
     expect(adapterOas({ unknownType: 'any' }).options).toStrictEqual({ unknownType: 'any' })
   })
 
-  it('validates the spec only with validate: true', async () => {
+  it('reports KUBB_INVALID_SPEC only when validate is true', async () => {
     // A response without a `description` fails OpenAPI validation.
     const invalid = { openapi: '3.0.3', info: { title: 'Invalid API', version: '1.0.0' }, paths: { '/pets': { get: { responses: { '200': {} } } } } }
     const invalidSpecWarnings = async (adapter: ReturnType<typeof adapterOas>) => {
