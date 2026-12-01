@@ -79,5 +79,5 @@ export function createPeer(options: PeerOptions) {
 
 /** The peer of `plugin`, which its walk stores in memo. `undefined` for a plugin without templates. */
 export function getPeer(memo: Memo, plugin: string) {
-  return memo.get(slot.peer(plugin)) as Peer | undefined
+  return memo.get(slot.peer(plugin)) as ReturnType<typeof createPeer> | undefined
 }
