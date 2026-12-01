@@ -19,7 +19,7 @@ navigation:
 | ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------- |
 | `kubb studio`                                                | Your machine        | Your own project                                                                  |
 | [Docker agent](https://hub.docker.com/r/kubblabs/kubb-agent) | Your infrastructure | A team connection that stays up. An organization admin approves its pairing code. |
-| Shared sandbox                                               | Studio              | A quick trial, with a spec you are fine sharing                                   |
+| Browser sandbox                                              | Your browser        | A quick trial without an account. The spec stays on your device.                  |
 | `kubb studio snapshot`                                       | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
 
 ## Connect your project

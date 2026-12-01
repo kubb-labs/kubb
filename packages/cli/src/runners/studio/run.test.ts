@@ -343,7 +343,6 @@ function fakeTty() {
 const connected = {
   url: options.studioUrl,
   versions: { studio: '1.0.0', kubb: '5.0.0', agent: '0.0.0' },
-  sandbox: false,
   agentSlug: 'slug',
   studioVersion: '1.0.0',
 }

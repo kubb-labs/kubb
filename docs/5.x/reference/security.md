@@ -116,7 +116,6 @@ A host on NO_PROXY gets a direct connection, with the address check. An entry is
 | --- | --- | --- |
 | A Kubb Studio agent you host | The built-in rules | Open and close |
 | The MCP server | The built-in rules | Open and close |
-| A shared Kubb Studio agent | None | Only close |
 | A hosted Kubb Studio agent | Only the repository of a git input | Only close |
 
 - "Only close" means a deny list, `false`, and `net.public: false` apply. An `allow` list and `true` do not.

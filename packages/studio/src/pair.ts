@@ -39,18 +39,15 @@ export type PairingResult = {
      * Display name chosen at pairing time.
      */
     name: string
-    /**
-     * This agent's organization slug, absent for a sandbox or global agent, which has none.
-     */
     organizationSlug?: string
   }
 }
 
 /**
  * What this machine registers as. Any member may approve `local` (`kubb studio`); only an admin may
- * approve `user` and `sandbox` (the Docker image). A `ci` agent never pairs.
+ * approve `user` (the Docker image). A `ci` agent never pairs.
  */
-export type PairingAgentType = 'local' | 'user' | 'sandbox'
+export type PairingAgentType = 'local' | 'user'
 
 /** Labels, not secrets: a person approving the code in the browser is what authorizes a pairing. */
 const CLIENT_IDS = { cli: 'kubb-cli', agent: 'kubb-agent' } as const

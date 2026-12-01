@@ -12,7 +12,6 @@ import {
   type InputKind,
   type ProblemCode,
   type Storage,
-  resolveCacheDir,
 } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
 import { readInstalledExtensions } from './extensions.ts'
@@ -40,7 +39,7 @@ export function isFileInput(input: string, kind = getInputKind(input)): boolean 
   return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
 }
 
-export type GenerationMode = { sandbox: boolean; managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
+export type GenerationMode = { managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
 
 export type GenerationContext = {
   options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
@@ -117,19 +116,13 @@ export async function runGeneration({
   const { options, session } = context
   const settled = Promise.withResolvers<void>()
   session.active = { jobId: input.jobId, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
-  let root = options.root
   let outputRoot: string | undefined
 
   try {
-    // Kubb keys its manifest cache by root, so sandbox tenants sharing one root would read each other's.
-    if (mode.sandbox) root = await mkdtemp(path.join(tmpdir(), 'kubb-job-'))
-    if (!mode.sandbox && !mode.permissions.allowWrite) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
-    return await generateJob({ input, mode, root, outputRoot, signal: controller.signal, context })
+    if (!mode.permissions.allowWrite) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
+    return await generateJob({ input, mode, root: options.root, outputRoot, signal: controller.signal, context })
   } finally {
     try {
-      if (root !== options.root) {
-        await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })]).catch(() => {})
-      }
       if (outputRoot) await rm(outputRoot, { recursive: true, force: true })
     } finally {
       session.active = undefined
@@ -150,11 +143,8 @@ type JobOptions = {
   context: GenerationContext
 }
 
-// A sandbox only generates from content Studio sends, and a managed agent refuses a file path: either would read host files.
+// A managed agent refuses a file path, which would read the container's disk.
 function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studioInput?: string }): AgentMessage | undefined {
-  if (mode.sandbox && (typeof studioInput !== 'string' || !studioInput.trim() || getInputKind(studioInput) !== 'inline')) {
-    return AgentMessage.SANDBOX_INPUT_ONLY
-  }
   if (mode.managed && studioInput !== undefined && (!MANAGED_INPUT_KINDS.has(getInputKind(studioInput)) || isFileInput(studioInput))) {
     return AgentMessage.MANAGED_INPUT_KIND
   }
@@ -218,9 +208,9 @@ function describeJob({ mode, pluginCount, fromStudio }: { mode: GenerationMode; 
 
 // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
 async function warnIgnoredSpec({ input, mode, context }: JobOptions): Promise<void> {
-  if (!input.config?.input || mode.sandbox || mode.managed) return
+  if (!input.config?.input || mode.managed) return
   await emit(context.options.hooks, 'kubb:warn', {
-    message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a sandbox or managed agent',
+    message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed agent',
   })
 }
 
@@ -264,9 +254,8 @@ function build({
   checkout?: Checkout
 }) {
   const { input, mode, root, signal, context } = job
-  const isolated = mode.sandbox || mode.managed
-  // Sharing parses the other entries' specs, which a sandbox or managed agent must not read from its own disk.
-  const buildConfigs = isolated ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
+  // Sharing parses the other entries' specs, which a managed agent must not read from its own disk.
+  const buildConfigs = mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
   return generate({
     configs: buildConfigs,
     only: buildConfigs.indexOf(buildConfig),
@@ -295,7 +284,7 @@ async function generateJob(job: JobOptions): Promise<GenerateResult> {
   const { input, mode, root, context } = job
   const { options } = context
   const patch = input.config
-  const studioInput = mode.sandbox || mode.managed ? patch?.input : undefined
+  const studioInput = mode.managed ? patch?.input : undefined
   const refused = refusedStudioInput({ mode, studioInput })
   if (refused) return context.refuse({ message: refused })
 

@@ -17,7 +17,7 @@ export type GenerationStreamOptions = {
 const isDiscardable = (type: GenerationEventType) => type === 'kubb:files:processing:update' || type === 'kubb:info' || type === 'kubb:success'
 
 function createProjections({ debug, root }: { debug: boolean; root: () => string }): Projections {
-  // Stacks hold local paths and source lines, which a shared agent must not hand to Studio.
+  // Stacks hold local paths and source lines, so they are sent only with `debug`.
   // Every text a plugin or child process wrote reaches the Studio UI, so terminal escape codes are stripped from all of them.
   const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
   return {

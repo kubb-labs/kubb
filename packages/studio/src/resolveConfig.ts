@@ -403,8 +403,8 @@ export function assertOutputPaths({
 }
 
 /**
- * The harness for a generation on each kind of agent. Studio may have sent the spec, so a shared agent reads no
- * local file, and a managed agent only the git checkout it made itself. A project agent reads its `root` and the
+ * The harness for a generation on each kind of agent. Studio may have sent the spec, so a managed agent reads no
+ * local file but the git checkout it made itself. A project agent reads its `root` and the
  * folder of the file `input` in its own config, and what the `security` of that config opens. It trusts the
  * host of a URL `input`, as the CLI does.
  */
@@ -421,7 +421,6 @@ export function agentHarness({
   security?: Config['security']
   checkoutDir?: string
 }): Harness {
-  if (agentType === 'sandbox' || agentType === 'global') return createHarness({ root, security: { ...security, read: false }, locked: true })
   if (agentType === 'managed') {
     const harness = createHarness({ root, security: { ...security, read: false }, locked: true })
     return checkoutDir ? harness.withFolder(checkoutDir) : harness

@@ -1,5 +1,14 @@
 export { generateAgentKey, getAgentPublicKey, getTokenRefreshPayload, signAgentPayload, verifyAgentSignature } from './agentKey.ts'
-export { connectAgent, IncompatibleAgentError, InvalidAgentTokenError, type ConnectAgentOptions, type StudioConnectedContext } from './connect.ts'
+export {
+  connectAgent,
+  IncompatibleAgentError,
+  InvalidAgentTokenError,
+  serveAgent,
+  type ConnectAgentOptions,
+  type ServeAgentOptions,
+  type StudioConnectedContext,
+} from './connect.ts'
+export { lineTransport } from './lineTransport.ts'
 export {
   pairAgent,
   PAIRING_CODE_PREFIX,
