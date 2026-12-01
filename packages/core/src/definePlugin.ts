@@ -472,6 +472,7 @@ export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
   'kubb:plugin:visit:end'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
   /**
    * Renders the nodes other plugins asked for after `end`. Kubb calls it again, for every plugin, while any call returns `true`.
+   * Return `true` only when it rendered something: a hook still returning `true` after one round per plugin and node fails its plugin.
    */
   'kubb:plugin:visit:demand'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): boolean | Promise<boolean>
 }

@@ -587,43 +587,40 @@ test('keeps one resolver for the walk when a visit hook replaces it in memo', as
 })
 
 describe('on-demand peers', () => {
-  type Asked = { name: string; path: string | null }
+  type Asked = { by: string; path: string | null }
 
-  // Writes one file per schema and per operation, and records each node it renders.
-  function types(options: object, rendered: Array<string> = []): Plugin {
-    return {
-      name: 'types',
-      options,
-      hooks: {
-        'kubb:plugin:setup'() {
-          addGenerator({
-            name: 'types-gen',
-            schema(node: SchemaNode) {
-              rendered.push(node.name ?? '')
-              return [fileNode(`types/schemas/${node.name}.ts`)]
-            },
-            operation(node: OperationNode) {
-              rendered.push(node.operationId)
-              return [fileNode(`types/operations/${node.operationId}.ts`)]
-            },
-          })
-        },
-      },
-    }
-  }
-
-  // Asks `types` for the name of every schema it renders.
-  function schemaCaller(name: string, asked: Array<Asked>): Plugin {
+  // Writes the file `from()` points at for each schema and operation it renders, and records them as `plugin:node`.
+  // With `asks`, it asks that plugin for each schema it renders, or only for `only`.
+  function peer({
+    name,
+    options = {},
+    rendered = [],
+    asked = [],
+    asks,
+    only,
+  }: {
+    name: string
+    options?: object
+    rendered?: Array<string>
+    asked?: Array<Asked>
+    asks?: string
+    only?: string
+  }): Plugin {
     return {
       name,
+      options: { output: { path: name }, ...options },
       hooks: {
         'kubb:plugin:setup'() {
           addGenerator({
             name: `${name}-gen`,
             schema(node: SchemaNode, ctx: TemplateContext) {
-              const ref = ctx.from('types').resolver.name(node.name ?? '')
-              asked.push({ name: ref.name, path: ref.import?.path ?? null })
-              return []
+              rendered.push(`${name}:${node.name}`)
+              if (asks && (!only || node.name === only)) asked.push({ by: name, path: ctx.from(asks).resolver.name(node.name ?? '').import?.path ?? null })
+              return [fileNode(ctx.file(node).path)]
+            },
+            operation(node: OperationNode, ctx: TemplateContext) {
+              rendered.push(`${name}:${node.operationId}`)
+              return [fileNode(ctx.file(node).path)]
             },
           })
         },
@@ -631,42 +628,60 @@ describe('on-demand peers', () => {
     }
   }
 
-  const pathsUnder = (driver: Driver, folder: string) =>
-    driver.fileManager.files
-      .map((file) => file.path)
-      .filter((path) => path.startsWith(folder))
-      .sort()
+  const leaveOut = { include: [{ type: 'schemaName' as const, pattern: '^None$' }] }
+
+  function schemasAdapter(schemas: Array<SchemaNode>) {
+    return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations: [] }) })
+  }
+
+  // Pet references Owner, which nothing else uses.
+  function referencingAdapter() {
+    const owner = ast.factory.createSchema({ type: 'ref', name: 'Owner', ref: '#/components/schemas/Owner' })
+    return schemasAdapter([
+      ast.factory.createSchema({
+        type: 'object',
+        name: 'Pet',
+        pointer: '#/components/schemas/Pet',
+        properties: [ast.factory.createProperty({ name: 'owner', required: false, schema: owner })],
+      }),
+      ast.factory.createSchema({ type: 'object', name: 'Owner', properties: [], pointer: '#/components/schemas/Owner' }),
+      ast.factory.createSchema({ type: 'object', name: 'Store', properties: [], pointer: '#/components/schemas/Store' }),
+    ])
+  }
+
+  async function run(plugins: Array<Plugin>, adapter = inputAdapter()) {
+    const driver = makeDriver(makeConfig({ adapter, plugins }))
+    await driver.setup()
+    const { diagnostics } = await driver.run()
+    const written = new Set(driver.fileManager.files.map((file) => file.path))
+    return { diagnostics, written }
+  }
+
+  // The asks whose import points at no written file.
+  const unresolved = (asked: Array<Asked>, written: Set<string>) => asked.filter(({ path }) => path === null || !written.has(path))
 
   it('writes a schema its include leaves out once when other plugins ask for it', async () => {
     const asked: Array<Asked> = []
     const rendered: Array<string> = []
-    const plugins = [
-      types({ include: [{ type: 'schemaName' as const, pattern: '^Store$' }] }, rendered),
-      schemaCaller('zod', asked),
-      schemaCaller('valibot', asked),
-    ]
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }))
-    await driver.setup()
+    const types = peer({ name: 'types', options: { include: [{ type: 'schemaName' as const, pattern: '^Store$' }] }, rendered })
 
-    const { diagnostics } = await driver.run()
+    const { diagnostics, written } = await run([types, peer({ name: 'zod', asked, asks: 'types' }), peer({ name: 'valibot', asked, asks: 'types' })])
 
-    expect(pathsUnder(driver, 'types/schemas/')).toStrictEqual(['types/schemas/Pet.ts', 'types/schemas/Store.ts'])
-    expect(rendered.filter((name) => name === 'Pet')).toHaveLength(1)
-    expect(asked.filter(({ path }) => path === null)).toStrictEqual([])
+    expect(rendered.filter((entry) => entry === 'types:Pet')).toHaveLength(1)
+    expect(asked).toHaveLength(4)
+    expect(unresolved(asked, written)).toStrictEqual([])
     expect(diagnostics.filter(({ severity }) => severity !== 'info')).toStrictEqual([])
   })
 
   it('writes no file for a schema its exclude drops, and warns that the name has no import', async () => {
     const asked: Array<Asked> = []
-    const plugins = [types({ exclude: [{ type: 'schemaName' as const, pattern: '^Pet$' }] }), schemaCaller('zod', asked)]
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }))
-    await driver.setup()
+    const rendered: Array<string> = []
+    const types = peer({ name: 'types', options: { exclude: [{ type: 'schemaName' as const, pattern: '^Pet$' }] }, rendered })
 
-    const { diagnostics } = await driver.run()
+    const { diagnostics, written } = await run([types, peer({ name: 'zod', asked, asks: 'types' })])
 
-    expect(pathsUnder(driver, 'types/schemas/')).toStrictEqual(['types/schemas/Store.ts'])
-    // Only the excluded schema, Pet, comes back without an import.
-    expect(asked.filter(({ path }) => path === null)).toHaveLength(1)
+    expect(rendered).not.toContain('types:Pet')
+    expect(unresolved(asked, written)).toStrictEqual([{ by: 'zod', path: null }])
     expect(diagnostics.filter(({ code }) => code === 'KUBB_PEER_EXCLUDED')).toMatchObject([
       { severity: 'warning', plugin: 'zod', location: { kind: 'schema', pointer: '#/components/schemas/Pet' } },
     ])
@@ -674,6 +689,7 @@ describe('on-demand peers', () => {
 
   it('writes an operation another plugin asks for from its operations template, after every visit has ended', async () => {
     const asked: Array<Asked> = []
+    const rendered: Array<string> = []
     const client: Plugin = {
       name: 'client',
       hooks: {
@@ -681,23 +697,68 @@ describe('on-demand peers', () => {
           addGenerator({
             name: 'client-gen',
             operations(nodes: Array<OperationNode>, ctx: TemplateContext) {
-              for (const node of nodes) {
-                const ref = ctx.from('types').ref(node, `${node.operationId}Type`)
-                asked.push({ name: ref.name, path: ref.import?.path ?? null })
-              }
+              for (const node of nodes) asked.push({ by: 'client', path: ctx.from('types').ref(node, `${node.operationId}Type`).import?.path ?? null })
               return []
             },
           })
         },
       },
     }
-    const plugins = [types({ include: [{ type: 'operationId' as const, pattern: '^getPet$' }] }), client]
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins }))
-    await driver.setup()
+    const types = peer({ name: 'types', options: { include: [{ type: 'operationId' as const, pattern: '^getPet$' }] }, rendered })
 
-    await driver.run()
+    const { written } = await run([types, client])
 
-    expect(pathsUnder(driver, 'types/operations/')).toStrictEqual(['types/operations/getPet.ts', 'types/operations/listPets.ts'])
-    expect(asked.filter(({ path }) => path === null)).toStrictEqual([])
+    expect(rendered).toContain('types:listPets')
+    expect(asked).toHaveLength(2)
+    expect(unresolved(asked, written)).toStrictEqual([])
+  })
+
+  it('also writes the schemas a demanded schema references', async () => {
+    const asked: Array<Asked> = []
+    const rendered: Array<string> = []
+    const types = peer({ name: 'types', options: { include: [{ type: 'schemaName' as const, pattern: '^Store$' }] }, rendered })
+
+    await run([types, peer({ name: 'zod', asked, asks: 'types', only: 'Pet' })], referencingAdapter())
+
+    expect(rendered.filter((entry) => entry.startsWith('types:')).sort()).toStrictEqual(['types:Owner', 'types:Pet', 'types:Store'])
+  })
+
+  it('does not write a schema again that the walk keeps because a kept schema references it', async () => {
+    const asked: Array<Asked> = []
+    const rendered: Array<string> = []
+    const types = peer({ name: 'types', options: { include: [{ type: 'schemaName' as const, pattern: '^Pet$' }] }, rendered })
+
+    const { written } = await run([types, peer({ name: 'zod', asked, asks: 'types' })], referencingAdapter())
+
+    expect(rendered.filter((entry) => entry === 'types:Owner')).toHaveLength(1)
+    expect(unresolved(asked, written)).toStrictEqual([])
+  })
+
+  it('serves a chain of requests that runs against the plugin order', async () => {
+    const asked: Array<Asked> = []
+    const rendered: Array<string> = []
+    const pet = ast.factory.createSchema({ type: 'object', name: 'Pet', properties: [], pointer: '#/components/schemas/Pet' })
+    // a asks d, d asks c, c asks b: each request lands on a plugin that already had its turn in that round.
+    const plugins = [
+      peer({ name: 'a', asked, asks: 'd' }),
+      peer({ name: 'b', options: leaveOut, rendered }),
+      peer({ name: 'c', options: leaveOut, rendered, asked, asks: 'b' }),
+      peer({ name: 'd', options: leaveOut, rendered, asked, asks: 'c' }),
+    ]
+
+    const { written } = await run(plugins, schemasAdapter([pet]))
+
+    expect(rendered.sort()).toStrictEqual(['b:Pet', 'c:Pet', 'd:Pet'])
+    expect(unresolved(asked, written)).toStrictEqual([])
+  })
+
+  it('stops a demand hook that keeps returning true, and fails its plugin', async () => {
+    const endless: Plugin = { name: 'endless', hooks: { 'kubb:plugin:visit:demand': () => true } }
+
+    const { diagnostics } = await run([endless])
+
+    expect(diagnostics.filter(({ severity }) => severity === 'error')).toMatchObject([
+      { plugin: 'endless', message: expect.stringContaining('still returned true') },
+    ])
   })
 })

@@ -2,7 +2,7 @@ import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
-import type { PluginVisitContext } from './definePlugin.ts'
+import type { PluginVisitContext, PluginVisitHooks } from './definePlugin.ts'
 import type { InlineResult, Parser } from './defineParser.ts'
 import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './definePlugin.ts'
 import { normalizeOutput } from './definePlugin.ts'
@@ -156,6 +156,32 @@ function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
   }
   const label = node.method && node.path ? `operation "${node.operationId}" (${node.method.toUpperCase()} ${node.path})` : `operation "${node.operationId}"`
   return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
+}
+
+type DemandState = { context: PluginVisitContext; hooks: Pick<PluginVisitHooks, 'kubb:plugin:visit:demand'>; error: Error | null }
+
+/**
+ * Calls every plugin's `visit:demand` until none renders. A template can ask another plugin for a node that plugin's
+ * `include` left out, also from `visit:end`, and a node rendered on request can ask for more.
+ */
+async function drainDemands({ states, nodeCount }: { states: Array<DemandState>; nodeCount: number }): Promise<void> {
+  // Each round that renders serves at least one new node for one plugin, so the plugin and node pairs bound the rounds.
+  const limit = states.length * nodeCount + 1
+  let rendering = states
+  for (let round = 0; rendering.length > 0 && round < limit; round++) {
+    const next: Array<DemandState> = []
+    for (const state of states) {
+      if (state.error) continue
+      try {
+        if (await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:demand']?.call(ctx, ctx))) next.push(state)
+      } catch (caughtError) {
+        state.error = toError(caughtError)
+      }
+    }
+    rendering = next
+  }
+  // Only a hook that keeps returning `true` without rendering anything new is still rendering here.
+  for (const state of rendering) state.error ??= new Error(`"kubb:plugin:visit:demand" still returned true after ${limit} rounds, so Kubb stopped calling it.`)
 }
 
 export class Driver {
@@ -693,21 +719,7 @@ export class Driver {
       }
     }
 
-    // A template can ask another plugin for a node that plugin's `include` left out, also from `visit:end`.
-    // Each plugin renders what it was asked for, and a rendered node can ask for more, so repeat until none renders.
-    // A node renders at most once per plugin, so the node count bounds the rounds even if a hook keeps returning `true`.
-    let rendered = true
-    for (let round = 0; rendered && round <= schemas.length + operations.length; round++) {
-      rendered = false
-      for (const state of states) {
-        if (state.error) continue
-        try {
-          if (await withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:demand']?.call(ctx, ctx))) rendered = true
-        } catch (caughtError) {
-          state.error = toError(caughtError)
-        }
-      }
-    }
+    await drainDemands({ states, nodeCount: schemas.length + operations.length })
 
     // Close out every plugin in dependency order, so `kubb:plugin:end` and the timing diagnostics
     // still count up in plugin order for the CLI's `Plugins N/M` line.

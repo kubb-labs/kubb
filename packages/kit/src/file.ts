@@ -48,34 +48,22 @@ export type LocationOptions = {
 
 /**
  * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
+ * `ignoreInclude` skips the `include` rules, for a node another plugin asks for.
  */
 export function resolvePluginOptions({
   ctx,
   node,
   plugin,
+  ignoreInclude = false,
 }: {
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
+  ignoreInclude?: boolean
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
-  return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
-}
-
-/**
- * `resolvePluginOptions` without the plugin's `include` rules, for a node another plugin asks for. `null` when the `exclude` rules drop it.
- */
-export function resolveDemandedOptions({
-  ctx,
-  node,
-  plugin,
-}: {
-  ctx: FileContext
-  node: SchemaNode | OperationNode
-  plugin: PluginName
-}): LocationOptions | null {
-  const base = ctx.requirePlugin(plugin).options as LocationOptions
-  return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, override: base.override })
+  const include = ignoreInclude ? undefined : base.include
+  return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include, override: base.override })
 }
 
 function toLocation({

@@ -5,7 +5,7 @@ import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type PeerState, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
-import { resolveFrom } from './from.ts'
+import { resolveFrom, schemasByName } from './from.ts'
 import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
@@ -14,13 +14,15 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
-type VisitState = PeerState & {
+type VisitState = Omit<PeerState, 'schemas'> & {
   // The resolver is fixed for the whole walk, so reservations and templates agree on names.
   context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
   macros: Array<Macro>
   // One list per kind, so the walk skips the work for a kind no template writes.
   templates: Record<TemplateKind, Array<RegisteredTemplate>>
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
+  // Names the walk leaves out whatever the rules say.
+  skipped: ReadonlySet<string>
   // Set by the first schema that throws. Later schemas are skipped.
   failed: boolean
   operations: Array<OperationNode>
@@ -260,16 +262,29 @@ function inputNode<TNode extends SchemaNode | OperationNode>({ nodes, node }: { 
   return nodes.find((candidate) => candidate === node || (node.pointer !== undefined && candidate.pointer === node.pointer)) ?? node
 }
 
+// The schemas a demanded node uses need files too, unless the walk writes them already. `exclude` still drops them when they render.
+function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): void {
+  const byName = schemasByName(ctx)
+  for (const name of ast.graph.getUsedNames([node], ctx.schemas)) {
+    const schema = byName.get(name)
+    if (schema && !state.schemas.has(schema)) state.demanded.set(schema.pointer ?? schema, schema)
+  }
+}
+
 // Renders a node another plugin asked for with this plugin's macros, templates and rules, except `include`.
 async function renderDemanded({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): Promise<void> {
   const { resolver } = state.context
   if (node.kind === 'Operation') {
     const resolved = resolveNode(ctx, resolver, state.macros, inputNode({ nodes: ctx.operations, node }), { skipInclude: true })
-    if (resolved) await renderOperation({ ctx, state, resolved })
+    if (!resolved) return
+    demandUsedSchemas({ ctx, state, node: resolved.transformedNode })
+    await renderOperation({ ctx, state, resolved })
     return
   }
   const resolved = resolveNode(ctx, resolver, state.macros, inputNode({ nodes: ctx.schemas, node }), { skipInclude: true })
-  if (resolved) await renderSchema({ ctx, state, resolved })
+  if (!resolved) return
+  demandUsedSchemas({ ctx, state, node: resolved.transformedNode })
+  await renderSchema({ ctx, state, resolved })
 }
 
 /**

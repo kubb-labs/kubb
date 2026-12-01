@@ -1,6 +1,6 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics, type DiagnosticLocation, type PluginName } from '@kubb/core'
-import { type FileContext, type LocationOptions, resolveDemandedOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
+import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
 import { type PeerState, providedResolver, slot } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
@@ -64,8 +64,15 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
+/**
+ * The input's named schemas by name, built once per build.
+ */
+export function schemasByName(ctx: Pick<FileContext, 'memo' | 'schemas'>): Map<string, SchemaNode> {
+  return ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
+}
+
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
-  const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
+  const schemas = schemasByName(ctx)
   if (typeof arg === 'string') return schemas.get(arg) ?? null
   if (!isNamespace(arg)) return null
   if (arg.kind === 'Operation') return arg as unknown as OperationNode
@@ -88,23 +95,35 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
   })
 }
 
-// The options `plugin` writes `node` with. A node its `include` rules leave out is demanded, so the plugin writes it after the walk.
-// One its `exclude` rules drop gets `null` and a `KUBB_PEER_EXCLUDED` warning.
-function peerOptions({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): LocationOptions | null {
-  const options = resolvePluginOptions({ ctx, node, plugin })
-  const peer = ctx.memo.get(slot.visit(plugin)) as PeerState | undefined
-  const isOperation = node.kind === 'Operation'
-  const name = isOperation ? '' : (node.name ?? '')
-  if (!peer?.kinds.has(isOperation ? 'Operation' : 'Schema')) return options
-  if (options && !peer.skipped.has(name)) return options
+type PeerArgs = { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }
 
-  const demanded = peer.excludedNames.has(name) ? null : (options ?? resolveDemandedOptions({ ctx, node, plugin }))
-  if (!demanded) {
+// The options the plugin's walk writes `node` with, or `null` when the walk leaves it out.
+function writtenOptions({ ctx, node, plugin, peer, options }: PeerArgs & { peer: PeerState; options: LocationOptions | null }): LocationOptions | null {
+  if (node.kind === 'Operation') return options
+  const kept = peer.schemas.get(node)
+  if (!kept || kept instanceof Error) return null
+  // A schema kept because a kept schema references it matches no `include` entry.
+  return options ?? resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
+}
+
+// Asks the plugin to write `node` after the walk. A node its `exclude` rules drop stays out, with a `KUBB_PEER_EXCLUDED` warning.
+function demand({ ctx, node, plugin, peer }: PeerArgs & { peer: PeerState }): LocationOptions | null {
+  const name = node.kind === 'Operation' ? '' : (node.name ?? '')
+  const options = peer.excludedNames.has(name) ? null : resolvePluginOptions({ ctx, node, plugin, ignoreInclude: true })
+  if (!options) {
     reportExcluded({ ctx, node, plugin })
     return null
   }
   peer.demanded.set(node.pointer ?? node, node)
-  return demanded
+  return options
+}
+
+// The options `plugin` writes `node` with. A node its walk leaves out is demanded, so the plugin writes it after the walk.
+function peerOptions({ ctx, node, plugin }: PeerArgs): LocationOptions | null {
+  const options = resolvePluginOptions({ ctx, node, plugin })
+  const peer = ctx.memo.get(slot.visit(plugin)) as PeerState | undefined
+  if (!peer?.kinds.has(node.kind === 'Operation' ? 'Operation' : 'Schema')) return options
+  return writtenOptions({ ctx, node, plugin, peer, options }) ?? demand({ ctx, node, plugin, peer })
 }
 
 /**
