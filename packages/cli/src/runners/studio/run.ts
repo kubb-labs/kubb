@@ -22,7 +22,7 @@ import installReporters from '../../loggers/reporters.ts'
 import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
-import { canUseTTY, isRichOutput } from '../../utils/env.ts'
+import { canUseTTY, isRichOutput, nameProcess } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { loadConfigs } from '../../config.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
@@ -501,6 +501,7 @@ export async function runStudio(
   action: (options: StudioOptions) => Promise<unknown>,
   { block = false, json = false }: { block?: boolean; json?: boolean } = {},
 ): Promise<void> {
+  nameProcess()
   const options: StudioOptions = {
     version,
     configPath: values.config,

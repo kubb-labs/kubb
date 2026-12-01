@@ -33,6 +33,7 @@ import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import { createOutputCheck, type OutputCheck } from './outputCheck.ts'
+import { nameProcess } from '../../utils/env.ts'
 import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 
@@ -170,6 +171,7 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
     if (!quiet) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
     return generate({ configs, hooks, lockfile })
   }
+  nameProcess()
 
   const label = styleText('yellow', `Watching ${watchPaths.map((watchPath) => path.relative(process.cwd(), watchPath)).join(', ')}`)
   const tracker = createBuildTracker(hooks)
