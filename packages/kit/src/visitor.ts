@@ -289,7 +289,7 @@ function demandUsedSchemas({ ctx, state, node }: { ctx: PluginVisitContext; stat
 // Renders a node another plugin asked for with this plugin's macros, templates and rules, except `include`.
 async function renderDemanded({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: SchemaNode | OperationNode }): Promise<void> {
   const { resolver } = state.context
-  if (node.kind === 'Operation') {
+  if (node.kind === ast.node.kinds.operation) {
     const resolved = resolveNode(ctx, resolver, state.macros, inputOperation({ operations: ctx.operations, node }), { skipInclude: true })
     if (!resolved) return
     demandUsedSchemas({ ctx, state, node: resolved.transformedNode })

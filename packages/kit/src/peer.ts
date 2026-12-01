@@ -1,4 +1,4 @@
-import type { OperationNode, SchemaNode } from '@kubb/ast'
+import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Memo } from '@kubb/core'
 import { slot } from './composables.ts'
 import type { LocationOptions } from './file.ts'
@@ -36,7 +36,7 @@ class Peer {
   }
 
   renders(node: PeerNode): boolean {
-    return this.#kinds.has(node.kind === 'Operation' ? 'Operation' : 'Schema')
+    return this.#kinds.has(node.kind)
   }
 
   /** The options the plugin writes `node` with, which queues a node its walk leaves out. `null` when its `exclude` rules drop `node`. */
@@ -58,7 +58,7 @@ class Peer {
   }
 
   #walked(node: PeerNode): LocationOptions | null {
-    if (node.kind === 'Operation') return this.#rules(node)
+    if (node.kind === ast.node.kinds.operation) return this.#rules(node)
     const kept = this.#schemas.get(node)
     // What the walk stored, so a schema that takes its override from the schema that references it keeps that location.
     return !kept || kept instanceof Error ? null : kept.options
@@ -66,7 +66,7 @@ class Peer {
 
   // A node the walk leaves out is rendered after the walk, whatever the `include` rules say.
   #requested(node: PeerNode): LocationOptions | null {
-    if (node.kind !== 'Operation' && this.excluded.has(node.name ?? '')) return null
+    if (node.kind === ast.node.kinds.schema && this.excluded.has(node.name ?? '')) return null
     const options = this.#rules(node, { skipInclude: true })
     if (options) this.demand(node)
     return options

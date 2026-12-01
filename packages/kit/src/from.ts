@@ -76,14 +76,14 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
   const schemas = schemasByName(ctx)
   if (typeof arg === 'string') return schemas.get(arg) ?? null
   if (!isNamespace(arg)) return null
-  if (arg.kind === 'Operation') return arg as unknown as OperationNode
-  return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? (schemas.get(arg.name) ?? null) : null
+  if (arg.kind === ast.node.kinds.operation) return arg as unknown as OperationNode
+  return (arg.kind === undefined || arg.kind === ast.node.kinds.schema) && typeof arg.name === 'string' ? (schemas.get(arg.name) ?? null) : null
 }
 
 // The plugin renders nothing for an excluded node, so the caller must stop asking for it or the plugin must stop excluding it.
 function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): void {
   const caller = ctx.plugin.name
-  const isOperation = node.kind === 'Operation'
+  const isOperation = node.kind === ast.node.kinds.operation
   const what = isOperation ? `operation "${node.operationId}"` : `schema "${node.name}"`
   const location: DiagnosticLocation | undefined = node.pointer ? { kind: isOperation ? 'operation' : 'schema', pointer: node.pointer } : undefined
   Diagnostics.report({
@@ -100,7 +100,7 @@ function reportExcluded({ ctx, node, plugin }: { ctx: FileContext; node: SchemaN
 function peerOptions({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): LocationOptions | null {
   const peer = getPeer(ctx.memo, plugin)
   // `ref()` gets a schema after the asking plugin's macros. The peer lists the input schema, which has the same name.
-  const input = node.kind === 'Operation' ? node : schemasByName(ctx).get(node.name ?? '')
+  const input = node.kind === ast.node.kinds.operation ? node : schemasByName(ctx).get(node.name ?? '')
   if (!peer || !input || !peer.renders(input)) return resolvePluginOptions({ ctx, node, plugin })
   const options = peer.options(input)
   if (!options) reportExcluded({ ctx, node: input, plugin })
