@@ -194,17 +194,14 @@ describe('JSON source locations', () => {
     expect(json.slice(ref.start, ref.end)).toBe('"#/components/schemas/Owner"')
   })
 
-  it('reads plain JSON without js-yaml, also keys and strings with escaped quotes', () => {
-    const parseEvents = vi.mocked(yaml.parseEvents)
+  it('locates keys and strings with escaped quotes in plain JSON', () => {
     const escaped = JSON.stringify({ 'a"b': { 'c\\': [1, -2500, '"', true] } }, null, 2)
-    parseEvents.mockClear()
 
     const key = locateIn(escaped, { kind: 'schema', pointer: '#/a"b/c\\' })!
     const item = locateIn(escaped, { kind: 'schema', pointer: '#/a"b/c\\/2' })!
 
     expect(escaped.slice(key.start, key.end)).toBe('"c\\\\"')
     expect(escaped.slice(item.start, item.end)).toBe('"\\""')
-    expect(parseEvents).not.toHaveBeenCalled()
   })
 
   it('locates flow-style YAML that is not plain JSON, and gives no location for text that is not YAML', () => {

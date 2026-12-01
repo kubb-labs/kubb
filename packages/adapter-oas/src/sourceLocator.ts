@@ -110,7 +110,6 @@ function indexEvents(events: ReadonlyArray<Event>): EventIndex {
   return { types, styles, starts, ends, collections: new Map() }
 }
 
-// Character codes of the JSON punctuation.
 const QUOTE = 34
 const COMMA = 44
 const COLON = 58
@@ -122,7 +121,7 @@ const CLOSE_BRACE = 125
 
 const jsonLiteral = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y
 
-function grown<TArray extends Uint8Array | Int32Array>(from: TArray, to: TArray): TArray {
+function grown<TArray extends Uint8Array | Int32Array>({ from, to }: { from: TArray; to: TArray }): TArray {
   to.set(from)
   return to
 }
@@ -141,10 +140,10 @@ function indexJson(source: string): EventIndex | undefined {
 
   const push = (type: number, style = 0, start = 0, end = 0): void => {
     if (count === types.length) {
-      types = grown(types, new Uint8Array(count * 2))
-      styles = grown(styles, new Uint8Array(count * 2))
-      starts = grown(starts, new Int32Array(count * 2))
-      ends = grown(ends, new Int32Array(count * 2))
+      types = grown({ from: types, to: new Uint8Array(count * 2) })
+      styles = grown({ from: styles, to: new Uint8Array(count * 2) })
+      starts = grown({ from: starts, to: new Int32Array(count * 2) })
+      ends = grown({ from: ends, to: new Int32Array(count * 2) })
     }
     types[count] = type
     styles[count] = style
@@ -211,12 +210,7 @@ function indexJson(source: string): EventIndex | undefined {
   push(EVENT_ID.DOCUMENT)
   const first = peek()
   if (first !== OPEN_BRACE && first !== OPEN_BRACKET) return undefined
-  try {
-    if (!readValue() || !Number.isNaN(peek())) return undefined
-  } catch {
-    // JSON nested deeper than the call stack.
-    return undefined
-  }
+  if (!readValue() || !Number.isNaN(peek())) return undefined
   push(EVENT_ID.POP)
 
   return { types: types.slice(0, count), styles: styles.slice(0, count), starts: starts.slice(0, count), ends: ends.slice(0, count), collections: new Map() }

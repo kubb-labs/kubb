@@ -44,7 +44,7 @@ function convertAscii(text: string, pascal: boolean): string | undefined {
       for (let i = start; i < at; i++) {
         const charKind = kinds[text.charCodeAt(i)]
         if (charKind === LOWER) hasLower = true
-        else if (charKind === 0) isClean = false
+        if (charKind === 0) isClean = false
       }
       const head = first && !pascal ? text.charAt(start).toLowerCase() : text.charAt(start).toUpperCase()
       const word = at - start > 1 && !hasLower ? text.slice(start, at) : head + text.slice(start + 1, at)
