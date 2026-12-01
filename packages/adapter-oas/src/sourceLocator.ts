@@ -175,36 +175,47 @@ function indexJson(source: string): EventIndex | undefined {
     return true
   }
 
-  const readValue = (): boolean => {
-    const code = peek()
-    if (code === QUOTE) return readString()
-    if (code !== OPEN_BRACE && code !== OPEN_BRACKET) {
-      jsonLiteral.lastIndex = at
-      if (!jsonLiteral.test(source)) return false
-      push(EVENT_ID.SCALAR, SCALAR_STYLE.PLAIN, at, jsonLiteral.lastIndex)
-      at = jsonLiteral.lastIndex
-      return true
-    }
+  const readLiteral = (): boolean => {
+    jsonLiteral.lastIndex = at
+    if (!jsonLiteral.test(source)) return false
+    push(EVENT_ID.SCALAR, SCALAR_STYLE.PLAIN, at, jsonLiteral.lastIndex)
+    at = jsonLiteral.lastIndex
+    return true
+  }
 
-    const isMapping = code === OPEN_BRACE
-    const close = isMapping ? CLOSE_BRACE : CLOSE_BRACKET
-    push(isMapping ? EVENT_ID.MAPPING : EVENT_ID.SEQUENCE, COLLECTION_STYLE.FLOW, at++)
-    if (peek() !== close) {
-      while (true) {
-        if (isMapping) {
-          if (peek() !== QUOTE || !readString() || peek() !== COLON) return false
-          at++
-        }
-        if (!readValue()) return false
-        const next = peek()
-        if (next === close) break
-        if (next !== COMMA) return false
-        at++
-      }
-    }
+  const readKey = (): boolean => {
+    if (peek() !== QUOTE || !readString() || peek() !== COLON) return false
+    at++
+    return true
+  }
+
+  const closeCollection = (): boolean => {
     at++
     push(EVENT_ID.POP)
     return true
+  }
+
+  // A mapping entry is a key, a colon and a value. A sequence item is only a value.
+  const readItem = (isMapping: boolean): boolean => (!isMapping || readKey()) && readValue()
+
+  const readCollection = (isMapping: boolean): boolean => {
+    const close = isMapping ? CLOSE_BRACE : CLOSE_BRACKET
+    push(isMapping ? EVENT_ID.MAPPING : EVENT_ID.SEQUENCE, COLLECTION_STYLE.FLOW, at++)
+    if (peek() === close) return closeCollection()
+    while (readItem(isMapping)) {
+      const next = peek()
+      if (next === close) return closeCollection()
+      if (next !== COMMA) return false
+      at++
+    }
+    return false
+  }
+
+  const readValue = (): boolean => {
+    const code = peek()
+    if (code === QUOTE) return readString()
+    if (code === OPEN_BRACE || code === OPEN_BRACKET) return readCollection(code === OPEN_BRACE)
+    return readLiteral()
   }
 
   push(EVENT_ID.DOCUMENT)

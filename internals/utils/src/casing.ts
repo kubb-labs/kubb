@@ -27,29 +27,39 @@ function startsWord(text: string, at: number, kind: number | undefined): boolean
   return !(text.startsWith('xx', at) && kinds[text.charCodeAt(at + 2)] !== LOWER)
 }
 
+// Whether the word that began at `start` ends before `at`: at a separator, or where the next word starts.
+function endsWord(text: string, at: number, start: number, kind: number | undefined): boolean {
+  return kind === SEPARATOR || (at > start && startsWord(text, at, kind))
+}
+
+// The word from `start` to `end`, starting with a capital unless `lowerHead`. An all-caps word keeps its case.
+function toWord(text: string, start: number, end: number, lowerHead: boolean): string {
+  let hasLower = false
+  let isClean = true
+  for (let i = start; i < end; i++) {
+    const kind = kinds[text.charCodeAt(i)]
+    if (kind === LOWER) hasLower = true
+    if (kind === 0) isClean = false
+  }
+  const head = lowerHead ? text.charAt(start).toLowerCase() : text.charAt(start).toUpperCase()
+  const word = end - start > 1 && !hasLower ? text.slice(start, end) : head + text.slice(start + 1, end)
+  return isClean ? word : word.replace(/[^a-zA-Z0-9]/g, '')
+}
+
 // `convertAny` in one pass, for ASCII text. Nearly every name in a spec is ASCII, and a large spec has tens of thousands of them.
 function convertAscii(text: string, pascal: boolean): string | undefined {
   let result = ''
-  let first = true
+  let lowerHead = !pascal
   let start = 0
   for (let at = 0; at <= text.length; at++) {
     // A space after the last character ends the last word.
     const code = at < text.length ? text.charCodeAt(at) : 32
     if (code > 127) return undefined
     const kind = kinds[code]
-    if (kind !== SEPARATOR && !(at > start && startsWord(text, at, kind))) continue
+    if (!endsWord(text, at, start, kind)) continue
     if (at > start) {
-      let hasLower = false
-      let isClean = true
-      for (let i = start; i < at; i++) {
-        const charKind = kinds[text.charCodeAt(i)]
-        if (charKind === LOWER) hasLower = true
-        if (charKind === 0) isClean = false
-      }
-      const head = first && !pascal ? text.charAt(start).toLowerCase() : text.charAt(start).toUpperCase()
-      const word = at - start > 1 && !hasLower ? text.slice(start, at) : head + text.slice(start + 1, at)
-      result += isClean ? word : word.replace(/[^a-zA-Z0-9]/g, '')
-      first = false
+      result += toWord(text, start, at, lowerHead)
+      lowerHead = false
     }
     start = kind === SEPARATOR ? at + 1 : at
   }
