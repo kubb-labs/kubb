@@ -1,5 +1,45 @@
 # Changelog
 
+## v5.29.3 — Dec 1, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- `adapterOas` checks the spec only with `validate: true`, which makes `kubb generate` about 0.5 s faster on a large spec.
+  
+  - Generates the same files and exits with the same code. Only the `KUBB_INVALID_SPEC` warnings no longer print by default.
+  - Run `kubb validate` to check a spec on its own, for example in CI before `kubb generate`.
+  
+  ```diff
+  - adapter: adapterOas(),
+  + adapter: adapterOas({ validate: true }),
+  ``` ([#4856](https://github.com/kubb-labs/kubb/pull/4856), [`43f058b`](https://github.com/kubb-labs/kubb/commit/43f058b20d8443578ce212bf510ed73bf8b77ec6))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb generate` starts about 12 ms sooner on macOS, with the same output.
+  
+  - Only `generate --watch`, `studio` and `mcp` name the process `Kubb`. Setting the title costs about 10 ms on macOS, so a one-shot command now shows up as `node` while it runs.
+  - The `--check` output check and its `diff` dependency load only with `--check` or `--diff`. ([#4860](https://github.com/kubb-labs/kubb/pull/4860), [`d589625`](https://github.com/kubb-labs/kubb/commit/d589625b2cb10b6b7d97b381eca31a9645ee62be))
+
+### kubb
+
+#### Bug Fixes
+
+- `kubb generate` starts about 12 ms sooner on macOS, with the same output.
+  
+  - Only `generate --watch`, `studio` and `mcp` name the process `Kubb`. Setting the title costs about 10 ms on macOS, so a one-shot command now shows up as `node` while it runs.
+  - The `--check` output check and its `diff` dependency load only with `--check` or `--diff`. ([#4860](https://github.com/kubb-labs/kubb/pull/4860), [`d589625`](https://github.com/kubb-labs/kubb/commit/d589625b2cb10b6b7d97b381eca31a9645ee62be))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.2 — Nov 30, 2026
 
 ### @kubb/adapter-oas
