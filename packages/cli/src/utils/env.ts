@@ -29,3 +29,11 @@ export function canUseTTY(): boolean {
 export function isRichOutput(): boolean {
   return canUseTTY() && !getAgentProfile().isAgent
 }
+
+/**
+ * Names the process `Kubb` in `ps` and Activity Monitor. Only the long-running commands call it: on macOS the
+ * setter costs about 10 ms, which a one-shot run would pay for a name nobody sees.
+ */
+export function nameProcess(): void {
+  process.title = 'Kubb'
+}
