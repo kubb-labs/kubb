@@ -236,7 +236,7 @@ Generates only the operations and schemas that match an entry. Default: everythi
 
 ::
 
-A schema or operation another plugin's template asks for through [`from()`](/docs/5.x/reference/kit/templates#from) is generated as well, so its import resolves.
+A schema or operation that `include` leaves out is still generated when another plugin's template asks for it through [`from()`](/docs/5.x/reference/kit/templates#from), so the import in that template resolves.
 
 ### How filters match
 
@@ -300,7 +300,7 @@ Skips every operation or schema that matches an entry. Entries match as in [How 
 
 A `schemaName` entry also drops the schemas only the excluded schemas reference. See [Filters](#filters).
 
-An excluded node stays out even when another plugin's template asks for it through [`from()`](/docs/5.x/reference/kit/templates#from). That name gets no import, and Kubb reports [`KUBB_PEER_EXCLUDED`](/docs/5.x/reference/diagnostics#kubb-peer-excluded).
+An excluded node is never generated, not even when another plugin's template asks for it through [`from()`](/docs/5.x/reference/kit/templates#from). The template gets the name without an import, and Kubb reports [`KUBB_PEER_EXCLUDED`](/docs/5.x/reference/diagnostics#kubb-peer-excluded).
 
 ```typescript [kubb.config.ts]
 import { pluginTs } from '@kubb/plugin-ts'

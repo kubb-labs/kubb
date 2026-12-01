@@ -380,7 +380,7 @@ A plugin wrote a file outside `output.path` and `shared.path`. Kubb still writes
 
 ### KUBB_PEER_EXCLUDED {#kubb-peer-excluded}
 
-A template used a name from another plugin through [`from()`](/docs/5.x/reference/kit/templates#from), but that plugin's [`exclude`](/docs/5.x/reference/plugin-options#exclude) rules drop the schema or operation. That plugin writes no file for it, so the name has no import. A node its `include` rules leave out is written on request instead, with no warning.
+A template used a name from another plugin through [`from()`](/docs/5.x/reference/kit/templates#from), but that plugin's [`exclude`](/docs/5.x/reference/plugin-options#exclude) rules drop the schema or operation. The plugin generates no file for it, so the name has no import. The warning is only about `exclude`. When the other plugin's `include` rules leave a node out, Kubb generates it on request instead.
 
 **Fix:** Remove the matching `exclude` entry from the other plugin, or exclude the same node in the plugin that asks for it.
 
