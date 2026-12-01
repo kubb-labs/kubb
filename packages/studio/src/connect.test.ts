@@ -3,7 +3,7 @@ import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { PassThrough } from 'node:stream'
+import { Duplex, PassThrough } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
@@ -1447,6 +1447,15 @@ describe('lineTransport', () => {
     const sent = lineTransport({ input: new PassThrough(), output }).send('{}')
 
     output.destroy()
+
+    await expect(sent).rejects.toThrow('aborted')
+  })
+
+  it('rejects a send that waits on a socket whose writable side ended', async () => {
+    const output = new Duplex({ writableHighWaterMark: 1, read() {}, write: (_chunk, _encoding, done) => setImmediate(done) })
+    const sent = lineTransport({ input: new PassThrough(), output }).send('{}')
+
+    output.end()
 
     await expect(sent).rejects.toThrow('aborted')
   })

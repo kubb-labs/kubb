@@ -17,7 +17,7 @@ export function lineTransport({ input, output }: { input: Readable; output: Writ
     output.end()
   }
   // Also hears an error of the output, which would otherwise end the process.
-  finished(output, abort)
+  finished(output, { readable: false }, abort)
 
   return {
     async send(message) {
