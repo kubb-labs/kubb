@@ -21,9 +21,9 @@
       "key": "validate",
       "path": ["validate"],
       "label": "Validate",
-      "description": "Validate the spec before parsing. Each problem is reported as a warning and generation continues. Turn it off to speed up a large spec.",
+      "description": "Validate the spec while generating. Each problem is reported as a warning and generation continues. Off by default, because it slows down a large spec.",
       "type": "boolean",
-      "default": true
+      "default": false
     },
     {
       "key": "dateType",

@@ -196,12 +196,12 @@ export type ServerOptions = {
  */
 export type AdapterOasOptions = {
   /**
-   * Validate the OpenAPI spec with `@readme/openapi-parser` before parsing. Each problem is
-   * reported as a `KUBB_INVALID_SPEC` warning and generation continues. Set to `false` to skip the
-   * check, which also makes generation faster on a large spec. An OpenAPI 3.2 document is not
-   * validated yet and gets one warning that says so.
+   * Validate the OpenAPI spec with `@readme/openapi-parser` while generating. Each problem is
+   * reported as a `KUBB_INVALID_SPEC` warning and generation continues. Off by default, because the
+   * check slows generation on a large spec. Run `kubb validate` to check a spec on its own. An
+   * OpenAPI 3.2 document is not validated yet and gets one warning that says so.
    *
-   * @default true
+   * @default false
    */
   validate?: boolean
   /**

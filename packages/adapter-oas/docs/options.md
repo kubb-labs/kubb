@@ -7,7 +7,7 @@ Pass these options to `adapterOas()`. All of them are optional.
 | Option                                  | Purpose                              | Default               |
 | --------------------------------------- | ------------------------------------ | --------------------- |
 | **Reading the spec**                    |                                      |                       |
-| [`validate`](#validate)                 | Validate the spec.                   | `true`                |
+| [`validate`](#validate)                 | Validate the spec.                   | `false`               |
 | [`contentType`](#contenttype)           | Media type to keep.                  | Every media type      |
 | [`server`](#server)                     | Server that sets `baseURL`.          | None                  |
 | **Schema shape**                        |                                      |                       |
@@ -27,13 +27,13 @@ Pass these options to `adapterOas()`. All of them are optional.
 
 #### validate
 
-Reports each spec problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning, and generation continues. Set it to `false` to speed up a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
+Set it to `true` to report each spec problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning while generating. Generation continues. The check is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
 
 |          |           |
 | -------- | --------- |
 | Type     | `boolean` |
 | Required | `false`   |
-| Default  | `true`    |
+| Default  | `false`   |
 
 > [!NOTE]
 > OpenAPI 3.2 documents are not validated yet, and get one warning that says so.

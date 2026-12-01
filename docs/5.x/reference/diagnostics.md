@@ -362,7 +362,7 @@ Two operations share an `operationId`, so Kubb adds a `_2`, `_3`, … suffix to 
 
 ### KUBB_INVALID_SPEC {#kubb-invalid-spec}
 
-The spec fails OpenAPI schema validation, so the output can be incomplete or wrong.
+The spec fails OpenAPI schema validation, so the output can be incomplete or wrong. `kubb generate` reports it only when the adapter has [`validate: true`](/extensions/kubb-labs/adapter-oas/options#validate).
 
 **Fix:** Run [`kubb validate`](/docs/5.x/reference/commands/validate) to list every problem, or set [`validate: false`](/extensions/kubb-labs/adapter-oas/options#validate) on the adapter to skip the check.
 

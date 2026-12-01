@@ -285,9 +285,9 @@ function toInputMeta({ document, server, authSchemes }: { document: Document; se
 
 /**
  * Default Kubb adapter for OpenAPI 2.0, 3.0, 3.1, and 3.2 specifications. Reads the
- * spec from `input` (a file path, URL, inline content, or parsed object), validates
- * it, resolves the base URL, and converts every schema and operation into the
- * universal AST that every downstream plugin consumes.
+ * spec from `input` (a file path, URL, inline content, or parsed object), resolves
+ * the base URL, and converts every schema and operation into the universal AST that
+ * every downstream plugin consumes. Set `validate: true` to also check the spec.
  *
  * Configure once on `defineConfig`. The adapter's choices (date representation,
  * integer width, server URL) apply to every plugin in the build.
@@ -314,7 +314,7 @@ export const adapterOas = defineExtension<AdapterOas>({
   kind: 'adapter',
   meta: { name: adapterOasName, version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
   setup: ({
-    validate = true,
+    validate = false,
     contentType,
     server,
     discriminator = 'preserve',
