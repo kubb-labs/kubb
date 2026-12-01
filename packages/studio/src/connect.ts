@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { getErrorMessage, read } from '@internals/utils'
 import { Diagnostics, cacheStorage, type Config, Hookable, type KubbHooks, type ProblemCode } from '@kubb/core'
-import { RpcSession, RpcTarget } from 'capnweb'
+import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { saveConfig } from './configSave.ts'
@@ -207,19 +207,7 @@ type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' |
 }
 
 // What the agent's commands read, whichever way the peer reaches them.
-type HostOptions = Pick<
-  ResolvedConnectAgentOptions,
-  'configPath' | 'configFile' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'agentType' | 'kubbBin' | 'privateKey' | 'hooks' | 'debug'
->
-
-/**
- * A message channel to one peer, one JSON string per message. `receive` rejects once the peer is gone.
- */
-export type AgentTransport = {
-  send: (message: string) => void | Promise<void>
-  receive: () => Promise<string>
-  abort?: (reason: unknown) => void
-}
+type HostOptions = Omit<ResolvedConnectAgentOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'>
 
 export type ServeAgentOptions = Pick<
   ConnectAgentOptions,
@@ -228,7 +216,7 @@ export type ServeAgentOptions = Pick<
   /**
    * Carries the commands of the one peer this agent serves, such as {@link lineTransport} over a pipe.
    */
-  transport: AgentTransport
+  transport: RpcTransport
 }
 
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {

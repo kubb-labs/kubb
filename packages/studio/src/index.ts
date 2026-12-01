@@ -4,7 +4,6 @@ export {
   IncompatibleAgentError,
   InvalidAgentTokenError,
   serveAgent,
-  type AgentTransport,
   type ConnectAgentOptions,
   type ServeAgentOptions,
   type StudioConnectedContext,
