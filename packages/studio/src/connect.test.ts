@@ -1363,7 +1363,6 @@ describe('disconnect during generation', () => {
 })
 
 describe('serveAgent', () => {
-  // Two pipes, the way a host process and the peer that spawned it are wired.
   function servePeer(overrides: Partial<Parameters<typeof serveAgent>[0]> = {}) {
     const toAgent = new PassThrough()
     const toPeer = new PassThrough()
@@ -1414,7 +1413,6 @@ describe('serveAgent', () => {
     const warn = heard('studio:warn')
     const gate = Promise.withResolvers<void>()
     let calls = 0
-    // The second call is the generation's own; the gate holds it while the peer leaves.
     const loadConfigs = async () => {
       if (++calls === 2) await gate.promise
       return [projectConfig()]
@@ -1432,12 +1430,33 @@ describe('serveAgent', () => {
     expect(warn).toHaveBeenCalledWith({ message: 'Canceled the running generation: the connection to Kubb Studio closed' })
   })
 
-  it('resolves when the host aborts', async () => {
-    const { agent, done, shutdown } = servePeer()
-    await agent.connect(info)
+  it('resolves when the host aborts, and fails the command the peer waits for', async () => {
+    const { agent, done, shutdown } = servePeer({ loadConfigs: () => new Promise(() => {}) })
+    const pending = agent.connect(info)
 
     shutdown.abort()
 
     await expect(done).resolves.toBeUndefined()
+    await expect(pending).rejects.toThrow('The peer closed the stream')
+  })
+})
+
+describe('lineTransport', () => {
+  it('rejects a send that waits on a full output once that output closes', async () => {
+    const output = new PassThrough({ highWaterMark: 1 })
+    const sent = lineTransport({ input: new PassThrough(), output }).send('{}')
+
+    output.destroy()
+
+    await expect(sent).rejects.toThrow('aborted')
+  })
+
+  it('ends the session instead of the process when the output fails', async () => {
+    const output = new PassThrough()
+    const transport = lineTransport({ input: new PassThrough(), output })
+
+    output.destroy(new Error('EPIPE'))
+
+    await expect(transport.receive()).rejects.toThrow('The peer closed the stream')
   })
 })

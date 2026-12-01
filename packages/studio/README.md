@@ -54,6 +54,23 @@ Every permission is off by default, and each covers one trust boundary:
 | `allowRead`       | Studio may read existing output files and the files a generation produced.                                                      |
 | `allowReadAst`    | Studio may read back the parsed spec (the Kubb AST).                                                                            |
 
+## Serve a local peer
+
+`serveAgent` needs no pairing or token. `lineTransport` sends one JSON message per line, here over stdin and stdout,
+and ends `output` when the session ends:
+
+```ts
+import { lineTransport, serveAgent } from '@kubb/studio'
+
+await serveAgent({
+  transport: lineTransport({ input: process.stdin, output: process.stdout }),
+  configPath: 'kubb.config.ts',
+  loadConfigs,
+  version: '1.0.0',
+  agentType: 'managed',
+})
+```
+
 ## Supporting Kubb
 
 Kubb is an open source project, and its development is funded entirely by sponsors. If you would like to become a sponsor, please consider:

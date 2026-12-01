@@ -206,16 +206,13 @@ type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' |
   configFile: string
 }
 
-// What the agent's commands read, whichever way the peer reaches them.
 type HostOptions = Omit<ResolvedConnectAgentOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'>
 
 export type ServeAgentOptions = Pick<
   ConnectAgentOptions,
   'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'agentType' | 'kubbBin' | 'hooks' | 'signal' | 'debug'
 > & {
-  /**
-   * Carries the commands of the one peer this agent serves, such as {@link lineTransport} over a pipe.
-   */
+  /** Carries the commands of the one peer this agent serves, such as {@link lineTransport} over a pipe. */
   transport: RpcTransport
 }
 
@@ -573,7 +570,6 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   return { ...close, connected: session.info !== undefined }
 }
 
-// Stops what the peer started, once it is gone.
 async function endSession({ session, hooks }: { session: Session; hooks: Hookable<KubbHooks> }): Promise<void> {
   session.closed = true
   session.connected.reject(new Error('The socket closed before Studio called connect()'))
@@ -659,20 +655,8 @@ export function connectAgent(options: ConnectAgentOptions): Promise<void> {
 }
 
 /**
- * Serves this project's agent commands to one peer over `transport` until it closes or `signal` aborts. For a host
- * that runs next to its Studio, such as the sandbox in the browser: there is no pairing, token, heartbeat or reconnect.
- * The peer calls `connect()` first, as Studio does.
- *
- * @example
- * ```ts
- * await serveAgent({
- *   transport: lineTransport({ input: process.stdin, output: process.stdout }),
- *   configPath: 'kubb.config.ts',
- *   loadConfigs,
- *   version: '1.0.0',
- *   agentType: 'managed',
- * })
- * ```
+ * Serves this project's agent commands to one peer over `transport` until it closes or `signal` aborts, with no
+ * pairing, token, heartbeat or reconnect. The peer calls `connect()` first, as Studio does.
  */
 export async function serveAgent({ transport, signal, ...options }: ServeAgentOptions): Promise<void> {
   if (signal?.aborted) return
@@ -695,11 +679,8 @@ export async function serveAgent({ transport, signal, ...options }: ServeAgentOp
   })
   const peer = new RpcSession(transport, agent).getRemoteMain()
   const closed = Promise.withResolvers<void>()
-  const stop = () => {
-    peer[Symbol.dispose]()
-    transport.abort?.(new Error('The agent stopped'))
-    closed.resolve()
-  }
+  // Disposing the main stub shuts the session down, which aborts the transport.
+  const stop = () => peer[Symbol.dispose]()
   peer.onRpcBroken(() => closed.resolve())
   signal?.addEventListener('abort', stop, { once: true })
 
