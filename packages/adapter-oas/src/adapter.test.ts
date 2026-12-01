@@ -1116,6 +1116,25 @@ describe('adapterOas options', () => {
     expect(adapterOas().options).toStrictEqual({})
     expect(adapterOas({ unknownType: 'any' }).options).toStrictEqual({ unknownType: 'any' })
   })
+
+  it('reports KUBB_INVALID_SPEC only when validate is true', async () => {
+    // A response without a `description` fails OpenAPI validation.
+    const invalid = { openapi: '3.0.3', info: { title: 'Invalid API', version: '1.0.0' }, paths: { '/pets': { get: { responses: { '200': {} } } } } }
+    const invalidSpecWarnings = async (adapter: ReturnType<typeof adapterOas>) => {
+      const diagnostics: Array<Diagnostic> = []
+      await Diagnostics.scope(
+        (diagnostic) => diagnostics.push(diagnostic),
+        async () => {
+          await adapter.parse({ type: 'data', data: invalid })
+          await adapter.settle?.()
+        },
+      )
+      return diagnostics.filter((diagnostic) => diagnostic.code === Diagnostics.code.invalidSpec)
+    }
+
+    expect(await invalidSpecWarnings(adapterOas())).toStrictEqual([])
+    expect((await invalidSpecWarnings(adapterOas({ validate: true }))).length).toBeGreaterThan(0)
+  })
 })
 
 describe('adapterOas ref targetName', () => {

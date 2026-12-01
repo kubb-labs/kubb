@@ -96,7 +96,7 @@ export default defineConfig({
 | `serverIndex`, `serverVariables`                                                                    | `server: { index, variables }`. |
 | `discriminator: 'strict'`                                                                           | `'preserve'`, the default.      |
 | `discriminator: 'inherit'`                                                                          | `'propagate'`.                  |
-| `validate`                                                                                          | Unchanged, `true` by default.   |
+| `validate`                                                                                          | Now `false` by default.         |
 
 ### Output layout {#output-layout}
 

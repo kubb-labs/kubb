@@ -14,7 +14,7 @@ No setup is needed. `defineConfig` uses `adapterOas()` by default. Set `adapter`
 
 | Option                                                                                           | Default          | What it does                                                                                                     |
 | ------------------------------------------------------------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [`validate`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#validate)                 | `true`           | Checks the spec and reports each problem as a warning. Turn it off to speed up a large spec.                     |
+| [`validate`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#validate)                 | `false`          | `true` checks the spec while generating and reports each problem as a warning.                                   |
 | [`dateType`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#datetype)                 | `'string'`       | Types `date-time`, `date`, and `time` as strings or as `Date` objects.                                           |
 | [`integerType`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#integertype)           | `'bigint'`       | Types `int64` and `uint64` as `bigint` or `number`. Choose `'number'` for most JSON APIs.                        |
 | [`enums`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#enums)                       | `'inline'`       | `'root'` lifts inline enums to top-level schemas, such as `PetStatusEnum`.                                       |
