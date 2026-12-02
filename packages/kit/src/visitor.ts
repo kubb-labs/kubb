@@ -6,7 +6,7 @@ import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
-import { operationFilterTypes, resolveVariantOptions, resolveVariants } from './resolver/resolveOptions.ts'
+import { operationFilterTypes, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
@@ -235,36 +235,16 @@ function hasVariantRules({ exclude, include, override }: NormalizedPlugin['optio
   return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
 }
 
-type VariantsOption = Array<Variants<NormalizedPlugin['options']>> | undefined
-
-// The options of each variant of a node, by name: `main`, then the template's own variants, then the ones the plugin's `variants` option adds.
-function variantOptions(
-  template: RegisteredTemplate,
-  node: TemplateNode[TemplateKind],
-  options: NormalizedPlugin['options'],
-  added: VariantsOption,
-): Map<string, NormalizedPlugin['options']> {
-  const variants = new Map<string, NormalizedPlugin['options']>([[MAIN_VARIANT, options]])
-  for (const [name, matches] of Object.entries(template.variants ?? {})) {
-    if (matches({ node, options })) variants.set(name, options)
-  }
-  for (const [name, resolved] of resolveVariants(node, { options, variants: added ?? [] })) variants.set(name, resolved)
-  return variants
-}
-
-// The contexts one template renders a node with, one per variant the rules keep.
+// The contexts one template renders a node with, one per variant the rules keep: `main`, the template's own, and the ones the plugin's `variants` option adds.
 function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
-  const options = ctx.options as NormalizedPlugin['options']
-  const added = (options as { variants?: VariantsOption }).variants
+  const options = ctx.options as NormalizedPlugin['options'] & { variants?: Array<Variants<NormalizedPlugin['options']>> }
   // Most templates and configs name no variant, so the node renders once with the context it has.
-  if (node.kind === ast.node.kinds.operations || (!template.variants && !added?.length && !hasVariantRules(options))) return [ctx]
+  if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
 
-  const { exclude, include, override } = options
-  return [...variantOptions(template, node, options, added)].flatMap(([variant, variantOptions]) => {
-    const resolved = resolveVariantOptions(variant, { options: variantOptions, exclude, include, override })
-    if (resolved === null) return []
-    return variant === MAIN_VARIANT && resolved === options ? [ctx] : [withPrinter(state, { ...state.context, options: resolved }, variant)]
-  })
+  const declared = Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : []))
+  return [...resolveVariants(node, [MAIN_VARIANT, ...declared], { ...options, options })].map(([variant, resolved]) =>
+    variant === MAIN_VARIANT && resolved === options ? ctx : withPrinter(state, { ...state.context, options: resolved }, variant),
+  )
 }
 
 // An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.

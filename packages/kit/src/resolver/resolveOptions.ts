@@ -110,11 +110,10 @@ function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOp
 /** Returns `null` for filtered nodes, and with `variant` for a filtered variant of the node. */
 export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
   const options = resolveNodeOptions(node, context)
-  const { variant, variants = [] } = context
+  const { variant } = context
   if (options === null || variant === undefined) return options
 
-  const added = resolveVariants(node, { options, variants }).get(variant)
-  return resolveVariantOptions(variant, { ...context, options: added ?? options })
+  return resolveVariants(node, [variant], { ...context, options }).get(variant) ?? null
 }
 
 function resolveNodeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
@@ -132,13 +131,28 @@ function matchesVariant(variant: string, filter: Filter): boolean {
   return filter.type === 'variant' && testPattern(variant, filter.pattern)
 }
 
-/**
- * The options for one variant of a node's output: `options` are the node's own, and only the `variant` entries of the
- * rules apply. Returns `null` for a variant the rules leave out.
- */
-export function resolveVariantOptions<TOptions>(
+// A `variants` entry applies to the operations or schemas its filter matches.
+function matchesNode(node: Node, filter: Filter): boolean {
+  if (node.kind === ast.node.kinds.operation) return matchesOperation(node, filter)
+  return node.kind === ast.node.kinds.schema && matchesSchema(node, filter) === true
+}
+
+// The variants the plugin's `variants` option adds to a node, by name. The first entry that names a variant decides its options.
+function addedVariants<TOptions>(node: Node, options: TOptions, variants: ReadonlyArray<Variants<TOptions>>): Map<string, TOptions> {
+  const added = new Map<string, TOptions>()
+  for (const entry of variants.filter((filter) => matchesNode(node, filter))) {
+    for (const [name, variant] of Object.entries(entry.variants)) {
+      if (!added.has(name)) added.set(name, variant.options ? applyOverride(options, variant as Override<TOptions>) : options)
+    }
+  }
+  return added
+}
+
+// One variant's options after the `variant` entries of the rules, or `null` when they leave the variant out.
+function variantOptions<TOptions>(
   variant: string,
-  { options, exclude = [], include = [], override = [] }: ResolveOptionsContext<TOptions>,
+  options: TOptions,
+  { exclude = [], include = [], override = [] }: ResolveOptionsContext<TOptions>,
 ): TOptions | null {
   if (exclude.some((filter) => matchesVariant(variant, filter))) return null
   const named = include.filter((filter) => filter.type === 'variant')
@@ -151,21 +165,19 @@ export function resolveVariantOptions<TOptions>(
 }
 
 /**
- * The variants a plugin's `variants` option adds to a node, by name, with each one's options merged over `options`.
- * The first entry that names a variant decides its options.
+ * The options of each variant of a node the rules keep, by name. `names` are the variants to resolve, such as `main`
+ * and the ones a template declares, and the plugin's `variants` option adds its own. `options` are the node's own.
  */
-export function resolveVariants<TOptions>(
-  node: Node,
-  { options, variants }: { options: TOptions; variants: ReadonlyArray<Variants<TOptions>> },
-): Map<string, TOptions> {
+export function resolveVariants<TOptions>(node: Node, names: Iterable<string>, context: ResolveOptionsContext<TOptions>): Map<string, TOptions> {
+  const { options, variants = [] } = context
+  const candidates = new Map<string, TOptions>()
+  for (const name of names) candidates.set(name, options)
+  for (const [name, added] of addedVariants(node, options, variants)) candidates.set(name, added)
+
   const resolved = new Map<string, TOptions>()
-  for (const entry of variants) {
-    const matches =
-      node.kind === ast.node.kinds.operation ? matchesOperation(node, entry) : node.kind === ast.node.kinds.schema && matchesSchema(node, entry) === true
-    if (!matches) continue
-    for (const [name, variant] of Object.entries(entry.variants)) {
-      if (!resolved.has(name)) resolved.set(name, variant.options ? applyOverride(options, variant as Override<TOptions>) : options)
-    }
+  for (const [name, candidate] of candidates) {
+    const kept = variantOptions(name, candidate, context)
+    if (kept !== null) resolved.set(name, kept)
   }
   return resolved
 }

@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import type { Variants } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { resolveOptions, resolveVariantOptions, resolveVariants } from './resolveOptions.ts'
+import { resolveOptions, resolveVariants } from './resolveOptions.ts'
 
 type Options = { output: string }
 
@@ -85,7 +85,7 @@ describe('resolveOptions', () => {
   })
 })
 
-describe('resolveVariantOptions', () => {
+describe('resolveVariants', () => {
   it('ignores variant entries when it filters an operation', () => {
     const options = fresh()
 
@@ -94,7 +94,7 @@ describe('resolveVariantOptions', () => {
     )
   })
 
-  it('applies only the variant entries to a variant', () => {
+  it('applies only the variant entries to the named variants', () => {
     const options = fresh()
     const context = {
       options,
@@ -104,11 +104,28 @@ describe('resolveVariantOptions', () => {
         { type: 'variant', pattern: 'infinite', options: { output: 'b' } } as const,
       ],
     }
+    const resolved = resolveVariants<Options>(operation, ['main', 'suspense', 'infinite'], context)
 
-    expect(resolveVariantOptions<Options>('suspense', context)).toBeNull()
-    expect(resolveVariantOptions<Options>('main', context)).toBe(options)
-    expect(resolveVariantOptions<Options>('infinite', context)).toEqual({ output: 'b' })
-    expect(resolveVariantOptions<Options>('infinite', context)).toBe(resolveVariantOptions<Options>('infinite', context))
+    expect([...resolved.keys()]).toEqual(['main', 'infinite'])
+    expect(resolved.get('main')).toBe(options)
+    expect(resolved.get('infinite')).toEqual({ output: 'b' })
+    expect(resolved.get('infinite')).toBe(resolveVariants<Options>(operation, ['infinite'], context).get('infinite'))
+  })
+
+  it('adds the variants of the entries that match the node, first entry first', () => {
+    const options = fresh()
+    const variants: Array<Variants<Options>> = [
+      { type: 'schemaName', pattern: 'Pet', variants: { input: { options: { output: 'schema' } } } },
+      { type: 'tag', pattern: 'pets', variants: { error: { options: { output: 'b' } }, slow: {} } },
+      { type: 'operationId', pattern: 'listPets', variants: { error: { options: { output: 'c' } } } },
+    ]
+
+    expect([...resolveVariants<Options>(operation, ['main'], { options, variants })]).toEqual([
+      ['main', options],
+      ['error', { output: 'b' }],
+      ['slow', options],
+    ])
+    expect([...resolveVariants<Options>(schema, [], { options, variants })]).toEqual([['input', { output: 'schema' }]])
   })
 })
 
@@ -126,22 +143,5 @@ describe('resolveOptions with a variant', () => {
     expect(resolveOptions<Options>(operation, { ...context, variant: 'mock' })).toEqual({ output: 'mock' })
     expect(resolveOptions<Options>(operation, { ...context, variant: 'hidden' })).toBeNull()
     expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type: 'tag', pattern: 'pets' }], variant: 'main' })).toBeNull()
-  })
-})
-
-describe('resolveVariants', () => {
-  it('returns the variants of the entries that match the node, first entry first', () => {
-    const options = fresh()
-    const variants: Array<Variants<Options>> = [
-      { type: 'schemaName', pattern: 'Pet', variants: { input: { options: { output: 'schema' } } } },
-      { type: 'tag', pattern: 'pets', variants: { error: { options: { output: 'b' } }, slow: {} } },
-      { type: 'operationId', pattern: 'listPets', variants: { error: { options: { output: 'c' } } } },
-    ]
-
-    expect([...resolveVariants<Options>(operation, { options, variants })]).toEqual([
-      ['error', { output: 'b' }],
-      ['slow', options],
-    ])
-    expect([...resolveVariants<Options>(schema, { options, variants })]).toEqual([['input', { output: 'schema' }]])
   })
 })
