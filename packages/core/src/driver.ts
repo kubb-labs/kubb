@@ -4,7 +4,7 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './definePlugin.ts'
 import type { InlineResult, Parser } from './defineParser.ts'
-import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './definePlugin.ts'
+import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType, Variants } from './definePlugin.ts'
 import { normalizeOutput } from './definePlugin.ts'
 import { checkCompatibility, checkDependencies, resolveMeta } from './defineExtension.ts'
 import { kubbContext, withContext } from './composables.ts'
@@ -68,29 +68,44 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...(rawOptions ?? {}) }
   const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
   options.output = normalizeOutput({ output: options.output, group, pluginName })
-  // An override replaces `output` as a whole, so its `output` needs the same `mode` default.
-  options.override = options.override?.map((entry) => {
-    const { output } = entry.options as { output?: Output }
+  // An override or a variant replaces `output` as a whole, so its `output` needs the same `mode` default.
+  const normalizeEntry = <TEntry extends { options?: object }>(entry: TEntry): TEntry => {
+    const { output } = (entry.options ?? {}) as { output?: Output }
     if (!output) return entry
-    const entryGroup = 'group' in entry.options ? (entry.options.group as Group | null | undefined) : group
+    const entryGroup = 'group' in entry.options! ? (entry.options.group as Group | null | undefined) : group
     return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
-  })
+  }
+  options.override = options.override?.map(normalizeEntry)
   assertFilterPatterns({ options, pluginName })
+  // `variants` is an option a plugin adds itself, so core's options type does not list it.
+  const withVariants = options as { variants?: Array<Variants<object>> }
+  if (withVariants.variants) {
+    withVariants.variants = withVariants.variants.map((entry) => ({
+      ...entry,
+      variants: Object.fromEntries(Object.entries(entry.variants).map(([name, variant]) => [name, normalizeEntry(variant)])),
+    }))
+  }
   return options
 }
 
 // Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
 function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
-  // `variants` is an option a plugin adds itself, so only its filter-shaped entries are checked.
-  const { variants } = options as { variants?: unknown }
-  const lists = {
-    include: options.include,
-    exclude: options.exclude,
-    override: options.override,
-    variants: Array.isArray(variants) ? variants.filter((entry) => typeof entry === 'object' && entry !== null) : undefined,
-  }
+  const { variants } = options as { variants?: Array<unknown> }
+  const lists = { include: options.include, exclude: options.exclude, override: options.override, variants }
   for (const [option, filters] of Object.entries(lists)) {
     for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
+  }
+  for (const entry of variants ?? []) {
+    const names = (entry as { variants?: unknown }).variants
+    if (typeof names === 'object' && names !== null) continue
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidPluginOptions,
+      severity: 'error',
+      plugin: pluginName,
+      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} without a \`variants\` object.`,
+      help: "Give the entry the variants it adds, such as `{ type: 'tag', pattern: 'pet', variants: { error: {} } }`.",
+      location: { kind: 'config' },
+    })
   }
 }
 

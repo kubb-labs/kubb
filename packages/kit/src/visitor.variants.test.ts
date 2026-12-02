@@ -137,6 +137,22 @@ describe('generatorVisitor variants', () => {
     ])
   })
 
+  it('gives the output of a variant the same mode default as the plugin output', async () => {
+    const modes: Array<string> = []
+    const template = defineTemplate({
+      kind: 'Operation',
+      render(_node, ctx) {
+        const { output } = ctx.options as { output: { path: string; mode?: string } }
+        modes.push(`${ctx.variant}:${output.path}:${output.mode}`)
+        return null
+      },
+    })
+    const variants = [{ type: 'operationId', pattern: 'getPet', variants: { mock: { options: { output: { path: 'mocks' } } } } }]
+    await build({ operations: [operation('getPet')] }, variantsPlugin({ variants }, [template]))
+
+    expect(modes).toEqual(['main:.:directory', 'mock:mocks:directory'])
+  })
+
   it('renders schema variants, and an Operations template once', async () => {
     const seen: Array<string> = []
     const schemaTemplate = defineTemplate({

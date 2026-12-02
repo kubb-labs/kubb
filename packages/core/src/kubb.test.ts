@@ -287,6 +287,19 @@ describe('createKubb', () => {
     ])
   })
 
+  it.each([
+    { title: 'that is not an object', entry: 'pet', message: 'has an `variants` entry "pet" that is not a filter object.' },
+    { title: 'without a variants object', entry: { type: 'tag', pattern: 'pet' }, message: 'without a `variants` object.' },
+  ])('fails with KUBB_INVALID_PLUGIN_OPTIONS for a `variants` entry $title', async ({ entry, message }) => {
+    const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ variants: [entry] }) })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      { code: Diagnostics.code.invalidPluginOptions, plugin: 'plugin-filter', message: expect.stringContaining(message) },
+    ])
+  })
+
   it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
     const filtered = defineExtension({
       kind: 'plugin',
