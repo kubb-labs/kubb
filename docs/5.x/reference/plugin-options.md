@@ -238,7 +238,7 @@ Generates only the operations and schemas that match an entry. Default: everythi
 
 ### How filters match
 
-`include`, [`exclude`](#exclude), and [`override`](#override) entries share one shape: a `type`, and usually a `pattern`. Every type except `schemaName` matches operations.
+`include`, [`exclude`](#exclude), and [`override`](#override) entries share one shape: a `type`, and usually a `pattern`. Every type except `schemaName` and `variant` matches operations.
 
 | `type`        | Tests `pattern` against                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------- |
@@ -249,6 +249,7 @@ Generates only the operations and schemas that match an entry. Default: everythi
 | `contentType` | Each request body content type                                                               |
 | `schemaName`  | The `#/components/schemas` name, for schemas                                                 |
 | `extension`   | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set |
+| `variant`     | The name of one output of a node, such as `suspense`. See [Variants](#variants)              |
 
 > [!WARNING]
 > A string `pattern` becomes `new RegExp(pattern)`, so it matches anywhere: `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match. A string that is not a valid regular expression, such as `'('`, fails the run with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options) before generation starts.
@@ -257,7 +258,7 @@ Without a `schemaName` entry, `include` keeps only the schemas its operations us
 
 ```typescript [Type definition]
 export type Include =
-  | { type: 'tag' | 'operationId' | 'path' | 'contentType' | 'schemaName'; pattern: string | RegExp }
+  | { type: 'tag' | 'operationId' | 'path' | 'contentType' | 'schemaName' | 'variant'; pattern: string | RegExp }
   | { type: 'method'; pattern: HttpMethod | RegExp }
   | { type: 'extension'; key: `x-${string}`; value?: unknown }
 ```
@@ -432,6 +433,46 @@ A matching [`override`](#override) entry applies its `options` like this:
 
 - `options` takes any plugin option except `override`.
 - An `output` without `mode` reads it from `output.path`.
+
+### Variants {#variants}
+
+A plugin can write several outputs for one operation or schema, such as a hook and its suspense hook. Each output is a variant with a name. The output every node gets is named `main`. A plugin that writes other variants lists their names on its options page. For a plugin without them, a `variant` entry only matches `main`.
+
+A `variant` entry matches no operation or schema. It applies to each variant of the nodes the other entries keep:
+
+- In `exclude`, it skips the variants it matches.
+- In `include`, it keeps only the variants it matches. An `include` with only `variant` entries keeps every operation and schema.
+- In `override`, the first `variant` entry that matches adds its `options` on top of the node's options, so a node entry and a `variant` entry can both apply.
+
+```typescript [kubb.config.ts]
+import { pluginHooks } from './pluginHooks.ts'
+
+// pluginHooks is your own plugin, with `suspense` and `infinite` variants.
+pluginHooks({
+  exclude: [{ type: 'variant', pattern: '^suspense$' }],
+  override: [{ type: 'variant', pattern: '^infinite$', options: { output: { path: 'infinite' } } }],
+})
+```
+
+```mermaid
+flowchart LR
+  node[Kept operation or schema] --> expand[One variant per output]
+  expand --> ex{A variant exclude matches?}
+  ex -- yes --> skip[Variant skipped]
+  ex -- no --> inc{include has variant entries and none matches?}
+  inc -- yes --> skip
+  inc -- no --> ov[Node options + first variant override]:::core
+```
+
+Some plugins also take a `variants` option that adds outputs of your own. Each entry is a filter with a `variants` map from a name to the options of that output:
+
+```typescript [Type definition]
+export type Variants = Exclude<Include, { type: 'variant' }> & {
+  variants: Record<string, { options?: Omit<Partial<ResolvedOptions>, 'override' | 'variants'> }>
+}
+```
+
+When two entries match a node and name the same variant, the first one decides its options.
 
 ### Group folders {#group-folders}
 

@@ -208,9 +208,9 @@ export function assertPluginOption({
  * `tag` matches any of an operation's OpenAPI `tags`, `operationId` its id, `path` its full URL path,
  * `contentType` a request body content type, and `schemaName` a `#/components/schemas` name.
  */
-export type ByPattern<T extends 'tag' | 'operationId' | 'path' | 'schemaName' | 'contentType'> = {
+export type ByPattern<T extends 'tag' | 'operationId' | 'path' | 'schemaName' | 'contentType' | 'variant'> = {
   /**
-   * Field to match: `'tag'`, `'operationId'`, `'path'`, `'schemaName'`, or `'contentType'`.
+   * Field to match: `'tag'`, `'operationId'`, `'path'`, `'schemaName'`, `'contentType'`, or `'variant'`.
    */
   type: T
   /**
@@ -257,6 +257,12 @@ export type BySchemaName = ByPattern<'schemaName'>
  */
 export type ByContentType = ByPattern<'contentType'>
 
+/**
+ * Filter by the variant of a template's output, such as `'suspense'`. It matches no operation or schema: it applies
+ * to each variant of a node the other entries keep. The output without a variant is named `'main'`.
+ */
+export type ByVariant = ByPattern<'variant'>
+
 export type ByExtension = {
   /** Filter operations by a vendor extension (`x-*` key) on the source operation. Does not apply to schemas. */
   type: 'extension'
@@ -268,9 +274,12 @@ export type ByExtension = {
 
 /**
  * Pattern filter for include, exclude, and override rules. Matches operations or schemas
- * by tag, operationId, path, method, content type, schema name, or vendor extension.
+ * by tag, operationId, path, method, content type, schema name, or vendor extension, and a template's output by variant.
  */
-export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
+export type Filter = NodeFilter | ByVariant
+
+// The filters that match an operation or a schema.
+type NodeFilter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
 
 /**
  * @deprecated Use `Filter` instead. Removed in Kubb v6.
@@ -307,6 +316,27 @@ export type Include = Filter
  */
 export type Override<TOptions> = Filter & {
   options: Omit<Partial<TOptions>, 'override'>
+}
+
+/**
+ * Filter paired with extra variants: for each operation or schema the filter matches, every template of the plugin
+ * also renders once per name in `variants`, with that entry's `options` merged over the node's options.
+ * A plugin opts in by adding `variants?: Array<Variants<ResolvedOptions>>` to its options, and its templates name
+ * their output by `ctx.variant`.
+ *
+ * @example
+ * ```ts
+ * variants: [
+ *   {
+ *     type: 'operationId',
+ *     pattern: 'listUsers',
+ *     variants: { error: { options: { status: 500 } } },
+ *   },
+ * ]
+ * ```
+ */
+export type Variants<TOptions> = NodeFilter & {
+  variants: Record<string, { options?: Omit<Partial<TOptions>, 'override' | 'variants'> }>
 }
 
 /** Options every generator plugin accepts. `TResolvedOptions` is the options object an `override` entry can set. */

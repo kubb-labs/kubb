@@ -107,6 +107,7 @@ export type {
   PluginVisitHooks,
   ResolvedPluginOptions,
   ResolvePluginOptions,
+  Variants,
   BannerMeta,
 } from './definePlugin.ts'
 export * from './types.ts'

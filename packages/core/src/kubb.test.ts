@@ -269,6 +269,24 @@ describe('createKubb', () => {
     ])
   })
 
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS for an invalid string pattern in a `variants` entry', async () => {
+    const filtered = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-filter' },
+      setup: () => ({ variants: [{ type: 'operationId', pattern: '(', variants: { error: {} } }] }),
+    })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      {
+        code: Diagnostics.code.invalidPluginOptions,
+        plugin: 'plugin-filter',
+        message: expect.stringContaining('Plugin "plugin-filter" has an invalid `variants` pattern "(" for type "operationId"'),
+      },
+    ])
+  })
+
   it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
     const filtered = defineExtension({
       kind: 'plugin',

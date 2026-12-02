@@ -14,6 +14,7 @@ import type {
   TemplateKind,
   TemplateNode,
   TemplateResult,
+  TemplateVariant,
 } from './types.ts'
 
 /**
@@ -103,6 +104,7 @@ export type RegisteredTemplate = {
   name: string
   kind: TemplateKind
   render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
+  variants?: Record<string, TemplateVariant>
   renderer?: RendererFactory | null
 }
 
@@ -122,6 +124,7 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
       name: `${ctx.plugin.name} ${template.kind} template`,
       kind: template.kind,
       render: template.render as RegisteredTemplate['render'],
+      variants: template.variants as RegisteredTemplate['variants'],
       renderer: options.renderer as RendererFactory | null | undefined,
     },
   ])

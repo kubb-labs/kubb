@@ -53,7 +53,18 @@ export { createResolver } from './resolver/createResolver.ts'
 export { defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './defineExtension.ts'
 export type { KitSetupContext } from './defineExtension.ts'
-export type { ProvideName, Generator, GeneratorContext, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
+export type {
+  ProvideName,
+  Generator,
+  GeneratorContext,
+  PluginType,
+  PrinterContext,
+  PrinterFactory,
+  Template,
+  TemplateContext,
+  TemplateKind,
+  TemplateVariant,
+} from './types.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
   ResolveBannerContext,
@@ -117,4 +128,5 @@ export type {
   Security,
   Storage,
   Transport,
+  Variants,
 } from '@kubb/core'

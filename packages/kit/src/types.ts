@@ -57,6 +57,11 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterC
   /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
   printer: Exclude<TOptions['printer'], undefined>
   /**
+   * The variant of the output this `render` call writes: `'main'`, a key of the template's `variants`, or a name from the
+   * plugin's `variants` option. `ctx.options` already holds that variant's options.
+   */
+  variant: string
+  /**
    * The `<File>` props for the file `node` is written to. See the `file` composable.
    */
   file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget
@@ -85,9 +90,23 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
   [K in TemplateKind]: TemplateOf<K, TOptions, TElement>
 }[TemplateKind]
 
+/** Decides whether a template also renders one variant for a node. `options` are the node's options. */
+export type TemplateVariant<TKind extends TemplateKind = TemplateKind, TOptions extends PluginType = PluginType> = (props: {
+  node: TemplateNode[TKind]
+  options: TOptions['resolvedOptions']
+}) => boolean
+
 /** A {@link Template} of one kind. */
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
+  /**
+   * Named alternatives of the output for one node. `render` always runs as `'main'`, then once per key whose function
+   * returns `true`, with the key in `ctx.variant`. An `'Operations'` template has no variants.
+   *
+   * @example
+   * `variants: { suspense: ({ options }) => !!options.suspense }`
+   */
+  variants?: TKind extends 'Operations' ? never : Record<string, TemplateVariant<TKind, TOptions>>
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
 } & ThisType<TemplateContext<TOptions>>
 

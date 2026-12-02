@@ -1,16 +1,18 @@
 import { memo, toError } from '@internals/utils'
 import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
+import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, type Variants, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
-import { operationFilterTypes } from './resolver/resolveOptions.ts'
+import { operationFilterTypes, resolveVariantOptions, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
+// The variant of the output a template writes without naming one.
+const MAIN_VARIANT = 'main'
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
@@ -214,9 +216,10 @@ function run<TArgs extends Array<unknown>, TResult>(ctx: object, fn: (...args: T
   return withContext(ctx, () => fn.apply(ctx, args))
 }
 
-function withPrinter(state: VisitState, ctx: PrinterContext): TemplateContext {
+function withPrinter(state: VisitState, ctx: PrinterContext, variant = MAIN_VARIANT): TemplateContext {
   const generatorContext: TemplateContext = {
     ...ctx,
+    variant,
     printer: undefined,
     file: (node, options) => resolveFile(generatorContext, node, options),
     from: (source) => resolveFrom(generatorContext, source),
@@ -228,17 +231,46 @@ function withPrinter(state: VisitState, ctx: PrinterContext): TemplateContext {
   return generatorContext
 }
 
+function hasVariantRules({ exclude, include, override }: NormalizedPlugin['options']): boolean {
+  return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
+}
+
+// The contexts one template renders a node with: `main`, then the template's own variants, then the ones the plugin's `variants` option adds.
+function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
+  const options = ctx.options as NormalizedPlugin['options']
+  const added = (options as { variants?: Array<Variants<NormalizedPlugin['options']>> }).variants
+  // Most templates and configs name no variant, so the node renders once with the context it has.
+  if (node.kind === ast.node.kinds.operations || (!template.variants && !added?.length && !hasVariantRules(options))) return [ctx]
+
+  const variants = new Map<string, NormalizedPlugin['options']>([[MAIN_VARIANT, options]])
+  for (const [name, matches] of Object.entries(template.variants ?? {})) {
+    if (matches({ node, options })) variants.set(name, options)
+  }
+  if (added?.length) {
+    for (const [name, variantOptions] of resolveVariants(node, { options, variants: added })) variants.set(name, variantOptions)
+  }
+
+  const { exclude, include, override } = options
+  return [...variants].flatMap(([variant, variantOptions]) => {
+    const resolved = resolveVariantOptions(variant, { options: variantOptions, exclude, include, override })
+    if (resolved === null) return []
+    return variant === MAIN_VARIANT && resolved === options ? [ctx] : [withPrinter(state, { ...state.context, options: resolved }, variant)]
+  })
+}
+
 // An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
-async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
-  for (const template of templates) {
-    const result = await run(ctx, template.render, node, ctx)
-    const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
-    if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
-      ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
-        help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
-      })
+async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
+  for (const template of state.templates[node.kind]) {
+    for (const variantContext of variantContexts(state, template, node, ctx)) {
+      const result = await run(variantContext, template.render, node, variantContext)
+      const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
+      if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
+        variantContext.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
+          help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
+        })
+      }
+      await variantContext.dispatch({ result, renderer, pointer })
     }
-    await ctx.dispatch({ result, renderer, pointer })
   }
 }
 
@@ -286,7 +318,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
 
       const { transformedNode, options } = resolved
       const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Schema, transformedNode, generatorContext, transformedNode.pointer)
+      await render(state, transformedNode, generatorContext, transformedNode.pointer)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:operation'(node, ctx) {
@@ -303,7 +335,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
 
       const { transformedNode, options } = resolved
       const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
+      await render(state, transformedNode, generatorContext, transformedNode.pointer)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:end'(ctx) {
@@ -311,7 +343,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (!state?.templates.Operations.length) return
 
       const generatorContext = withPrinter(state, { ...state.context, options: pluginOptions(ctx) })
-      await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), generatorContext)
+      await render(state, ast.factory.createOperations({ operations: state.operations }), generatorContext)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operations', state.operations, generatorContext))
     },
   }

@@ -81,7 +81,14 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
 
 // Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
 function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
-  const lists = { include: options.include, exclude: options.exclude, override: options.override }
+  // `variants` is an option a plugin adds itself, so only its filter-shaped entries are checked.
+  const { variants } = options as { variants?: unknown }
+  const lists = {
+    include: options.include,
+    exclude: options.exclude,
+    override: options.override,
+    variants: Array.isArray(variants) ? variants.filter((entry) => typeof entry === 'object' && entry !== null) : undefined,
+  }
   for (const [option, filters] of Object.entries(lists)) {
     for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
   }

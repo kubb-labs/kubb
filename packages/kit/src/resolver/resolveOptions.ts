@@ -1,6 +1,6 @@
 import { memo } from '@internals/utils'
 import { ast, type Node, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { Filter, Override } from '@kubb/core'
+import type { Filter, Override, Variants } from '@kubb/core'
 
 /** Filters and overrides applied to an operation or schema's options. */
 export type ResolveOptionsContext<TOptions> = {
@@ -30,7 +30,7 @@ function testMethod(method: string, pattern: string | RegExp): boolean {
 }
 
 // Every filter type with a `pattern` that matches operations, so a new one cannot miss its matcher.
-const operationMatchers: Record<Exclude<Filter['type'], 'schemaName' | 'extension'>, (node: OperationNode, pattern: string | RegExp) => boolean> = {
+const operationMatchers: Record<Exclude<Filter['type'], 'schemaName' | 'extension' | 'variant'>, (node: OperationNode, pattern: string | RegExp) => boolean> = {
   tag: (node, pattern) => node.tags.some((tag) => testPattern(tag, pattern)),
   operationId: (node, pattern) => testPattern(node.operationId, pattern),
   path: (node, pattern) => node.path !== undefined && testPattern(node.path, pattern),
@@ -49,7 +49,7 @@ export const operationFilterTypes: ReadonlySet<Filter['type']> = new Set([...(Ob
 
 function matchesOperation(node: OperationNode, filter: Filter): boolean {
   if (filter.type === 'extension') return matchesExtension(node, filter)
-  if (filter.type === 'schemaName') return false
+  if (filter.type === 'schemaName' || filter.type === 'variant') return false
   return operationMatchers[filter.type](node, filter.pattern)
 }
 
@@ -73,7 +73,9 @@ function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | 
 
 function operationOptions<TOptions>(node: OperationNode, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
   if (exclude.some((filter) => matchesOperation(node, filter))) return null
-  if (include && !include.some((filter) => matchesOperation(node, filter))) return null
+  // An `include` of only variant entries restricts the variants, not the operations.
+  const restricts = include && (include.length === 0 || include.some((filter) => filter.type !== 'variant'))
+  if (restricts && !include.some((filter) => matchesOperation(node, filter))) return null
 
   return applyOverride(
     options,
@@ -108,4 +110,46 @@ export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsCont
 
   const cache = memo(context.include ? nodeCaches : unfilteredNodeCaches, options, () => new WeakMap<Node, unknown>())
   return memo(cache, node, () => computeOptions(node, context)) as TOptions | null
+}
+
+function matchesVariant(variant: string, filter: Filter): boolean {
+  return filter.type === 'variant' && testPattern(variant, filter.pattern)
+}
+
+/**
+ * The options for one variant of a node's output: `options` are the node's own, and only the `variant` entries of the
+ * rules apply. Returns `null` for a variant the rules leave out.
+ */
+export function resolveVariantOptions<TOptions>(
+  variant: string,
+  { options, exclude = [], include = [], override = [] }: ResolveOptionsContext<TOptions>,
+): TOptions | null {
+  if (exclude.some((filter) => matchesVariant(variant, filter))) return null
+  const named = include.filter((filter) => filter.type === 'variant')
+  if (named.length > 0 && !named.some((filter) => matchesVariant(variant, filter))) return null
+
+  return applyOverride(
+    options,
+    override.find((filter) => matchesVariant(variant, filter)),
+  )
+}
+
+/**
+ * The variants a plugin's `variants` option adds to a node, by name, with each one's options merged over `options`.
+ * The first entry that names a variant decides its options.
+ */
+export function resolveVariants<TOptions>(
+  node: Node,
+  { options, variants }: { options: TOptions; variants: ReadonlyArray<Variants<TOptions>> },
+): Map<string, TOptions> {
+  const resolved = new Map<string, TOptions>()
+  for (const entry of variants) {
+    const matches =
+      node.kind === ast.node.kinds.operation ? matchesOperation(node, entry) : node.kind === ast.node.kinds.schema && matchesSchema(node, entry) === true
+    if (!matches) continue
+    for (const [name, variant] of Object.entries(entry.variants)) {
+      if (!resolved.has(name)) resolved.set(name, variant.options ? applyOverride(options, variant as Override<TOptions>) : options)
+    }
+  }
+  return resolved
 }

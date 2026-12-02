@@ -1,0 +1,182 @@
+import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin, setOptions } from '@kubb/core'
+import { createMockedAdapter } from '@kubb/core/mocks'
+import { describe, expect, it } from 'vitest'
+import { addTemplate, setPrinter } from './composables.ts'
+import { defineExtension } from './defineExtension.ts'
+import { defineTemplate } from './defineTemplate.ts'
+import type { Template } from './types.ts'
+
+type Options = { suspense?: boolean; status?: number }
+type Seen = { id: string; variant: string } & Options
+
+async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, plugin: Plugin) {
+  const config: Config = {
+    root: '.',
+    input: './petStore.yaml',
+    output: { path: './gen' },
+    parsers: [],
+    reporters: [],
+    adapter: createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations }) }),
+    plugins: [plugin],
+    storage: memoryStorage(),
+  }
+  await createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
+}
+
+function variantsPlugin(options: Record<string, unknown>, templates: Array<Template>, setup?: () => void): Plugin {
+  return defineExtension({
+    kind: 'plugin',
+    meta: { name: 'variants-plugin' },
+    hooks: {
+      'kubb:plugin:setup'() {
+        setOptions({ output: { path: '.' }, exclude: [], override: [], ...options } as never)
+        setup?.()
+        for (const template of templates) addTemplate(template)
+      },
+    },
+  })()
+}
+
+const operation = (operationId: string) =>
+  ast.factory.createOperation({ operationId, method: 'GET', path: `/${operationId}`, parameters: [], responses: [], tags: [] })
+
+const operations = [operation('listPets'), operation('getPet')]
+
+// One operation template with a `suspense` variant for `listPets`, which records every render.
+async function run(options: Record<string, unknown>): Promise<Array<Seen>> {
+  const seen: Array<Seen> = []
+  const template = defineTemplate({
+    kind: 'Operation',
+    variants: {
+      suspense: ({ node, options }) => node.operationId === 'listPets' && (options as Options).suspense !== false,
+    },
+    render(node, ctx) {
+      const { suspense, status } = ctx.options as Options
+      seen.push({ id: node.operationId, variant: ctx.variant, ...(suspense === undefined ? {} : { suspense }), ...(status === undefined ? {} : { status }) })
+      return null
+    },
+  })
+  await build({ operations }, variantsPlugin(options, [template]))
+  return seen
+}
+
+describe('generatorVisitor variants', () => {
+  it('renders a template without variants once, as main', async () => {
+    const seen: Array<string> = []
+    const template = defineTemplate({
+      kind: 'Operation',
+      render(node, ctx) {
+        seen.push(`${node.operationId}:${ctx.variant}`)
+        return null
+      },
+    })
+    await build({ operations }, variantsPlugin({}, [template]))
+
+    expect(seen).toEqual(['listPets:main', 'getPet:main'])
+  })
+
+  it('renders main, then each variant whose function returns true', async () => {
+    expect(await run({})).toEqual([
+      { id: 'listPets', variant: 'main' },
+      { id: 'listPets', variant: 'suspense' },
+      { id: 'getPet', variant: 'main' },
+    ])
+  })
+
+  it('reads the node options in a variant function, after override', async () => {
+    const seen = await run({ override: [{ type: 'operationId', pattern: 'listPets', options: { suspense: false } }] })
+
+    expect(seen.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:main', 'getPet:main'])
+  })
+
+  it('skips a variant that exclude names, and keeps the others', async () => {
+    const withoutSuspense = await run({ exclude: [{ type: 'variant', pattern: 'suspense' }] })
+    const withoutMain = await run({ exclude: [{ type: 'variant', pattern: '^main$' }] })
+
+    expect(withoutSuspense.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:main', 'getPet:main'])
+    expect(withoutMain.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:suspense'])
+  })
+
+  it('keeps every operation and only the variants that include names', async () => {
+    const seen = await run({ include: [{ type: 'variant', pattern: 'suspense' }] })
+
+    expect(seen.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:suspense'])
+  })
+
+  it('merges a variant override over the node override', async () => {
+    const seen = await run({
+      override: [
+        { type: 'operationId', pattern: 'listPets', options: { status: 200 } },
+        { type: 'variant', pattern: 'suspense', options: { suspense: true } },
+      ],
+    })
+
+    expect(seen).toEqual([
+      { id: 'listPets', variant: 'main', status: 200 },
+      { id: 'listPets', variant: 'suspense', status: 200, suspense: true },
+      { id: 'getPet', variant: 'main' },
+    ])
+  })
+
+  it('adds the variants of the plugin option to the nodes its filter matches', async () => {
+    const seen = await run({
+      suspense: false,
+      variants: [
+        { type: 'operationId', pattern: 'getPet', variants: { error: { options: { status: 500 } }, empty: {} } },
+        { type: 'operationId', pattern: 'Pet', variants: { error: { options: { status: 400 } } } },
+      ],
+    })
+
+    expect(seen).toEqual([
+      { id: 'listPets', variant: 'main', suspense: false },
+      { id: 'listPets', variant: 'error', suspense: false, status: 400 },
+      { id: 'getPet', variant: 'main', suspense: false },
+      { id: 'getPet', variant: 'error', suspense: false, status: 500 },
+      { id: 'getPet', variant: 'empty', suspense: false },
+    ])
+  })
+
+  it('renders schema variants, and an Operations template once', async () => {
+    const seen: Array<string> = []
+    const schemaTemplate = defineTemplate({
+      kind: 'Schema',
+      variants: { input: ({ node }) => node.name === 'Pet' },
+      render(node, ctx) {
+        seen.push(`${node.name}:${ctx.variant}`)
+        return null
+      },
+    })
+    const operationsTemplate = defineTemplate({
+      kind: 'Operations',
+      render(node, ctx) {
+        seen.push(`operations(${node.operations.length}):${ctx.variant}`)
+        return null
+      },
+    })
+    const schemas = [ast.factory.createSchema({ type: 'object', name: 'Pet' }), ast.factory.createSchema({ type: 'object', name: 'Owner' })]
+    await build({ schemas, operations }, variantsPlugin({ exclude: [{ type: 'variant', pattern: 'main' }] }, [schemaTemplate, operationsTemplate]))
+
+    expect(seen).toEqual(['Pet:input', 'operations(2):main'])
+  })
+
+  it('builds one printer per variant options', async () => {
+    const printed: Array<string> = []
+    const template = defineTemplate({
+      kind: 'Operation',
+      render(node, ctx) {
+        printed.push(`${node.operationId}:${ctx.variant}:${ctx.printer}`)
+        return null
+      },
+    })
+    let built = 0
+    await build(
+      { operations },
+      variantsPlugin({ variants: [{ type: 'operationId', pattern: 'Pet', variants: { error: { options: { status: 500 } } } }] }, [template], () =>
+        setPrinter((ctx) => `printer${++built}(${(ctx.options as Options).status ?? 'none'})`),
+      ),
+    )
+
+    expect(printed).toEqual(['listPets:main:printer1(none)', 'listPets:error:printer2(500)', 'getPet:main:printer1(none)', 'getPet:error:printer2(500)'])
+  })
+})
