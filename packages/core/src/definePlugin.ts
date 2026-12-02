@@ -276,10 +276,7 @@ export type ByExtension = {
  * Pattern filter for include, exclude, and override rules. Matches operations or schemas
  * by tag, operationId, path, method, content type, schema name, or vendor extension, and a template's output by variant.
  */
-export type Filter = NodeFilter | ByVariant
-
-// The filters that match an operation or a schema.
-type NodeFilter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
+export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension | ByVariant
 
 /**
  * @deprecated Use `Filter` instead. Removed in Kubb v6.
@@ -335,7 +332,7 @@ export type Override<TOptions> = Filter & {
  * ]
  * ```
  */
-export type Variants<TOptions> = NodeFilter & {
+export type Variants<TOptions> = (ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension) & {
   variants: Record<string, { options?: Omit<Partial<TOptions>, 'override' | 'variants'> }>
 }
 

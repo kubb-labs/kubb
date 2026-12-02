@@ -3,7 +3,7 @@ import { defineResolver } from '../resolver/resolver.ts'
 import { operationKey } from './operationKey.ts'
 
 /** Picks the name of one variant of a response or request body, such as `'json'` for one of several content types. */
-export type ResponseNameOptions = {
+type ResponseNameOptions = {
   /** The variant's name. It is added to the declaration's name and to its `resolveName` key. */
   variant?: string
 }

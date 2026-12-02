@@ -235,23 +235,32 @@ function hasVariantRules({ exclude, include, override }: NormalizedPlugin['optio
   return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
 }
 
-// The contexts one template renders a node with: `main`, then the template's own variants, then the ones the plugin's `variants` option adds.
-function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
-  const options = ctx.options as NormalizedPlugin['options']
-  const added = (options as { variants?: Array<Variants<NormalizedPlugin['options']>> }).variants
-  // Most templates and configs name no variant, so the node renders once with the context it has.
-  if (node.kind === ast.node.kinds.operations || (!template.variants && !added?.length && !hasVariantRules(options))) return [ctx]
+type VariantsOption = Array<Variants<NormalizedPlugin['options']>> | undefined
 
+// The options of each variant of a node, by name: `main`, then the template's own variants, then the ones the plugin's `variants` option adds.
+function variantOptions(
+  template: RegisteredTemplate,
+  node: TemplateNode[TemplateKind],
+  options: NormalizedPlugin['options'],
+  added: VariantsOption,
+): Map<string, NormalizedPlugin['options']> {
   const variants = new Map<string, NormalizedPlugin['options']>([[MAIN_VARIANT, options]])
   for (const [name, matches] of Object.entries(template.variants ?? {})) {
     if (matches({ node, options })) variants.set(name, options)
   }
-  if (added?.length) {
-    for (const [name, variantOptions] of resolveVariants(node, { options, variants: added })) variants.set(name, variantOptions)
-  }
+  for (const [name, resolved] of resolveVariants(node, { options, variants: added ?? [] })) variants.set(name, resolved)
+  return variants
+}
+
+// The contexts one template renders a node with, one per variant the rules keep.
+function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
+  const options = ctx.options as NormalizedPlugin['options']
+  const added = (options as { variants?: VariantsOption }).variants
+  // Most templates and configs name no variant, so the node renders once with the context it has.
+  if (node.kind === ast.node.kinds.operations || (!template.variants && !added?.length && !hasVariantRules(options))) return [ctx]
 
   const { exclude, include, override } = options
-  return [...variants].flatMap(([variant, variantOptions]) => {
+  return [...variantOptions(template, node, options, added)].flatMap(([variant, variantOptions]) => {
     const resolved = resolveVariantOptions(variant, { options: variantOptions, exclude, include, override })
     if (resolved === null) return []
     return variant === MAIN_VARIANT && resolved === options ? [ctx] : [withPrinter(state, { ...state.context, options: resolved }, variant)]
@@ -272,6 +281,13 @@ async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: 
       await variantContext.dispatch({ result, renderer, pointer })
     }
   }
+}
+
+// Renders the templates of one kept schema or operation, and returns the context its `kubb:generate:*` hook gets.
+async function renderNode(state: VisitState, { transformedNode, options }: Resolved<SchemaNode | OperationNode>): Promise<TemplateContext> {
+  const generatorContext = withPrinter(state, { ...state.context, options })
+  await render(state, transformedNode, generatorContext, transformedNode.pointer)
+  return generatorContext
 }
 
 /**
@@ -316,10 +332,8 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (resolved instanceof Error) throw resolved
       if (!state || !resolved) return
 
-      const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state, transformedNode, generatorContext, transformedNode.pointer)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', transformedNode, generatorContext))
+      const generatorContext = await renderNode(state, resolved)
+      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', resolved.transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:operation'(node, ctx) {
       const state = getState(ctx)
@@ -333,10 +347,8 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       state.operations.push(resolved.transformedNode)
       if (!state.templates.Operation.length) return
 
-      const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state, transformedNode, generatorContext, transformedNode.pointer)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
+      const generatorContext = await renderNode(state, resolved)
+      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', resolved.transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:end'(ctx) {
       const state = getState(ctx)
