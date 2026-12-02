@@ -12,7 +12,7 @@ import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, Tem
 
 const NO_NAMES: ReadonlySet<string> = new Set()
 // The variant of the output a template writes without naming one.
-const MAIN_VARIANT = 'main'
+const DEFAULT_VARIANT = 'default'
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
@@ -216,7 +216,7 @@ function run<TArgs extends Array<unknown>, TResult>(ctx: object, fn: (...args: T
   return withContext(ctx, () => fn.apply(ctx, args))
 }
 
-function withPrinter(state: VisitState, ctx: PrinterContext, variant = MAIN_VARIANT): TemplateContext {
+function withPrinter(state: VisitState, ctx: PrinterContext, variant = DEFAULT_VARIANT): TemplateContext {
   const generatorContext: TemplateContext = {
     ...ctx,
     variant,
@@ -235,15 +235,15 @@ function hasVariantRules({ exclude, include, override }: NormalizedPlugin['optio
   return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
 }
 
-// The contexts one template renders a node with, one per variant the rules keep: `main`, the template's own, and the ones the plugin's `variants` option adds.
+// The contexts one template renders a node with, one per variant the rules keep: `default`, the template's own, and the ones the plugin's `variants` option adds.
 function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
   const options = ctx.options as NormalizedPlugin['options'] & { variants?: Array<Variants<NormalizedPlugin['options']>> }
   // Most templates and configs name no variant, so the node renders once with the context it has.
   if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
 
   const declared = Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : []))
-  return [...resolveVariants(node, [MAIN_VARIANT, ...declared], { ...options, options })].map(([variant, resolved]) =>
-    variant === MAIN_VARIANT && resolved === options ? ctx : withPrinter(state, { ...state.context, options: resolved }, variant),
+  return [...resolveVariants(node, [DEFAULT_VARIANT, ...declared], { ...options, options })].map(([variant, resolved]) =>
+    variant === DEFAULT_VARIANT && resolved === options ? ctx : withPrinter(state, { ...state.context, options: resolved }, variant),
   )
 }
 

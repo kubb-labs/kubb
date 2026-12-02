@@ -57,7 +57,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterC
   /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
   printer: Exclude<TOptions['printer'], undefined>
   /**
-   * The variant of the output this `render` call writes: `'main'`, a key of the template's `variants`, or a name from the
+   * The variant of the output this `render` call writes: `'default'`, a key of the template's `variants`, or a name from the
    * plugin's `variants` option. `ctx.options` already holds that variant's options.
    */
   variant: string
@@ -100,7 +100,7 @@ export type TemplateVariant<TKind extends TemplateKind = TemplateKind, TOptions 
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
   /**
-   * Named alternatives of the output for one node. `render` always runs as `'main'`, then once per key whose function
+   * Named alternatives of the output for one node. `render` always runs as `'default'`, then once per key whose function
    * returns `true`, with the key in `ctx.variant`. An `'Operations'` template has no variants.
    *
    * @example

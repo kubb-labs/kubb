@@ -259,7 +259,7 @@ export type ByContentType = ByPattern<'contentType'>
 
 /**
  * Filter by the variant of a template's output, such as `'suspense'`. It matches no operation or schema: it applies
- * to each variant of a node the other entries keep. The output without a variant is named `'main'`.
+ * to each variant of a node the other entries keep. The output without a variant is named `'default'`.
  */
 export type ByVariant = ByPattern<'variant'>
 

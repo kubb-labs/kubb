@@ -62,7 +62,7 @@ async function run(options: Record<string, unknown>): Promise<Array<Seen>> {
 }
 
 describe('generatorVisitor variants', () => {
-  it('renders a template without variants once, as main', async () => {
+  it('renders a template without variants once, as default', async () => {
     const seen: Array<string> = []
     const template = defineTemplate({
       kind: 'Operation',
@@ -73,29 +73,29 @@ describe('generatorVisitor variants', () => {
     })
     await build({ operations }, variantsPlugin({}, [template]))
 
-    expect(seen).toEqual(['listPets:main', 'getPet:main'])
+    expect(seen).toEqual(['listPets:default', 'getPet:default'])
   })
 
-  it('renders main, then each variant whose function returns true', async () => {
+  it('renders default, then each variant whose function returns true', async () => {
     expect(await run({})).toEqual([
-      { id: 'listPets', variant: 'main' },
+      { id: 'listPets', variant: 'default' },
       { id: 'listPets', variant: 'suspense' },
-      { id: 'getPet', variant: 'main' },
+      { id: 'getPet', variant: 'default' },
     ])
   })
 
   it('reads the node options in a variant function, after override', async () => {
     const seen = await run({ override: [{ type: 'operationId', pattern: 'listPets', options: { suspense: false } }] })
 
-    expect(seen.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:main', 'getPet:main'])
+    expect(seen.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:default', 'getPet:default'])
   })
 
   it('skips a variant that exclude names, and keeps the others', async () => {
     const withoutSuspense = await run({ exclude: [{ type: 'variant', pattern: 'suspense' }] })
-    const withoutMain = await run({ exclude: [{ type: 'variant', pattern: '^main$' }] })
+    const withoutDefault = await run({ exclude: [{ type: 'variant', pattern: '^default$' }] })
 
-    expect(withoutSuspense.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:main', 'getPet:main'])
-    expect(withoutMain.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:suspense'])
+    expect(withoutSuspense.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:default', 'getPet:default'])
+    expect(withoutDefault.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:suspense'])
   })
 
   it('keeps every operation and only the variants that include names', async () => {
@@ -113,9 +113,9 @@ describe('generatorVisitor variants', () => {
     })
 
     expect(seen).toEqual([
-      { id: 'listPets', variant: 'main', status: 200 },
+      { id: 'listPets', variant: 'default', status: 200 },
       { id: 'listPets', variant: 'suspense', status: 200, suspense: true },
-      { id: 'getPet', variant: 'main' },
+      { id: 'getPet', variant: 'default' },
     ])
   })
 
@@ -129,9 +129,9 @@ describe('generatorVisitor variants', () => {
     })
 
     expect(seen).toEqual([
-      { id: 'listPets', variant: 'main', suspense: false },
+      { id: 'listPets', variant: 'default', suspense: false },
       { id: 'listPets', variant: 'error', suspense: false, status: 400 },
-      { id: 'getPet', variant: 'main', suspense: false },
+      { id: 'getPet', variant: 'default', suspense: false },
       { id: 'getPet', variant: 'error', suspense: false, status: 500 },
       { id: 'getPet', variant: 'empty', suspense: false },
     ])
@@ -150,7 +150,7 @@ describe('generatorVisitor variants', () => {
     const variants = [{ type: 'operationId', pattern: 'getPet', variants: { mock: { options: { output: { path: 'mocks' } } } } }]
     await build({ operations: [operation('getPet')] }, variantsPlugin({ variants }, [template]))
 
-    expect(modes).toEqual(['main:.:directory', 'mock:mocks:directory'])
+    expect(modes).toEqual(['default:.:directory', 'mock:mocks:directory'])
   })
 
   it('renders schema variants, and an Operations template once', async () => {
@@ -171,9 +171,9 @@ describe('generatorVisitor variants', () => {
       },
     })
     const schemas = [ast.factory.createSchema({ type: 'object', name: 'Pet' }), ast.factory.createSchema({ type: 'object', name: 'Owner' })]
-    await build({ schemas, operations }, variantsPlugin({ exclude: [{ type: 'variant', pattern: 'main' }] }, [schemaTemplate, operationsTemplate]))
+    await build({ schemas, operations }, variantsPlugin({ exclude: [{ type: 'variant', pattern: 'default' }] }, [schemaTemplate, operationsTemplate]))
 
-    expect(seen).toEqual(['Pet:input', 'operations(2):main'])
+    expect(seen).toEqual(['Pet:input', 'operations(2):default'])
   })
 
   it('builds one printer per variant options', async () => {
@@ -193,6 +193,6 @@ describe('generatorVisitor variants', () => {
       ),
     )
 
-    expect(printed).toEqual(['listPets:main:printer1(none)', 'listPets:error:printer2(500)', 'getPet:main:printer1(none)', 'getPet:error:printer2(500)'])
+    expect(printed).toEqual(['listPets:default:printer1(none)', 'listPets:error:printer2(500)', 'getPet:default:printer1(none)', 'getPet:error:printer2(500)'])
   })
 })

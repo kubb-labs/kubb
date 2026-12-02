@@ -165,7 +165,7 @@ function variantOptions<TOptions>(
 }
 
 /**
- * The options of each variant of a node the rules keep, by name. `names` are the variants to resolve, such as `main`
+ * The options of each variant of a node the rules keep, by name. `names` are the variants to resolve, such as `default`
  * and the ones a template declares, and the plugin's `variants` option adds its own. `options` are the node's own.
  */
 export function resolveVariants<TOptions>(node: Node, names: Iterable<string>, context: ResolveOptionsContext<TOptions>): Map<string, TOptions> {

@@ -77,7 +77,7 @@ A resolver decides identifiers, file names, and paths. A plugin that builds on a
 
 ### Variants {#variants}
 
-A variant is a named version of the output a template writes for one node. The output every node gets is named `main`. A template declares the others, and Kubb calls `render` once more for each one that applies to the node.
+A variant is a named version of the output a template writes for one node. The output every node gets is named `default`. A template declares the others, and Kubb calls `render` once more for each one that applies to the node.
 
 One operation or schema often needs several outputs: a query hook and its suspense hook, or one type per content type of a request body. A name on each output lets every part of Kubb address it:
 

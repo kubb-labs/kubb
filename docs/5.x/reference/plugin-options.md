@@ -436,7 +436,7 @@ A matching [`override`](#override) entry applies its `options` like this:
 
 ### Variants {#variants}
 
-A plugin can write several outputs for one operation or schema, such as a hook and its suspense hook. Each output is a variant with a name. The output every node gets is named `main`. A plugin that writes other variants lists their names on its options page. For a plugin without them, a `variant` entry only matches `main`.
+A plugin can write several outputs for one operation or schema, such as a hook and its suspense hook. Each output is a variant with a name. The output every node gets is named `default`. A plugin that writes other variants lists their names on its options page. For a plugin without them, a `variant` entry only matches `default`.
 
 A `variant` entry matches no operation or schema. It applies to each variant of the nodes the other entries keep:
 

@@ -104,10 +104,10 @@ describe('resolveVariants', () => {
         { type: 'variant', pattern: 'infinite', options: { output: 'b' } } as const,
       ],
     }
-    const resolved = resolveVariants<Options>(operation, ['main', 'suspense', 'infinite'], context)
+    const resolved = resolveVariants<Options>(operation, ['default', 'suspense', 'infinite'], context)
 
-    expect([...resolved.keys()]).toEqual(['main', 'infinite'])
-    expect(resolved.get('main')).toBe(options)
+    expect([...resolved.keys()]).toEqual(['default', 'infinite'])
+    expect(resolved.get('default')).toBe(options)
     expect(resolved.get('infinite')).toEqual({ output: 'b' })
     expect(resolved.get('infinite')).toBe(resolveVariants<Options>(operation, ['infinite'], context).get('infinite'))
   })
@@ -120,8 +120,8 @@ describe('resolveVariants', () => {
       { type: 'operationId', pattern: 'listPets', variants: { error: { options: { output: 'c' } } } },
     ]
 
-    expect([...resolveVariants<Options>(operation, ['main'], { options, variants })]).toEqual([
-      ['main', options],
+    expect([...resolveVariants<Options>(operation, ['default'], { options, variants })]).toEqual([
+      ['default', options],
       ['error', { output: 'b' }],
       ['slow', options],
     ])
@@ -139,9 +139,9 @@ describe('resolveOptions with a variant', () => {
       variants: [{ type: 'tag', pattern: 'pets', variants: { mock: { options: { output: 'mock' } } } } as const],
     }
 
-    expect(resolveOptions<Options>(operation, { ...context, variant: 'main' })).toEqual({ output: 'tag' })
+    expect(resolveOptions<Options>(operation, { ...context, variant: 'default' })).toEqual({ output: 'tag' })
     expect(resolveOptions<Options>(operation, { ...context, variant: 'mock' })).toEqual({ output: 'mock' })
     expect(resolveOptions<Options>(operation, { ...context, variant: 'hidden' })).toBeNull()
-    expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type: 'tag', pattern: 'pets' }], variant: 'main' })).toBeNull()
+    expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type: 'tag', pattern: 'pets' }], variant: 'default' })).toBeNull()
   })
 })
