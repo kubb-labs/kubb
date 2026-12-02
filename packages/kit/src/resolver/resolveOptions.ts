@@ -8,6 +8,13 @@ export type ResolveOptionsContext<TOptions> = {
   exclude?: Array<Filter>
   include?: Array<Filter>
   override?: Array<Override<TOptions>>
+  /**
+   * The variant of the node's output to resolve the options for. The result is then that variant's options, or `null`
+   * when the rules leave the variant out.
+   */
+  variant?: string
+  /** The plugin's `variants` option, for a `variant` it adds. */
+  variants?: ReadonlyArray<Variants<TOptions>>
 }
 
 const patterns = memo.create<string, RegExp>()
@@ -100,8 +107,17 @@ function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOp
   return context.options
 }
 
-/** Returns `null` for filtered nodes. */
+/** Returns `null` for filtered nodes, and with `variant` for a filtered variant of the node. */
 export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
+  const options = resolveNodeOptions(node, context)
+  const { variant, variants = [] } = context
+  if (options === null || variant === undefined) return options
+
+  const added = resolveVariants(node, { options, variants }).get(variant)
+  return resolveVariantOptions(variant, { ...context, options: added ?? options })
+}
+
+function resolveNodeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
   const { options } = context
   // Primitive options cannot be WeakMap keys.
   if (typeof options !== 'object' || options === null) {

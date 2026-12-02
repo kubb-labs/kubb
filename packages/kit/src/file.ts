@@ -1,6 +1,5 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb, type Variants } from '@kubb/core'
-import { resolveVariantOptions, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
@@ -64,12 +63,8 @@ export function resolvePluginOptions({
   variant?: string
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
-  const options = ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
-  if (options === null || variant === undefined) return options
-
-  const { exclude, include, override, variants = [] } = options
-  const added = resolveVariants(node, { options, variants }).get(variant)
-  return resolveVariantOptions(variant, { options: added ?? options, exclude, include, override })
+  const { exclude, include, override, variants } = base
+  return ctx.getResolver(plugin).default.options(node, { options: base, exclude, include, override, variant, variants })
 }
 
 function toLocation({

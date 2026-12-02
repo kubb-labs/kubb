@@ -112,6 +112,23 @@ describe('resolveVariantOptions', () => {
   })
 })
 
+describe('resolveOptions with a variant', () => {
+  it('resolves the node rules, then the variant rules and the variants option', () => {
+    const options = fresh()
+    const context = {
+      options,
+      exclude: [{ type: 'variant', pattern: 'hidden' } as const],
+      override: [{ type: 'tag', pattern: 'pets', options: { output: 'tag' } } as const],
+      variants: [{ type: 'tag', pattern: 'pets', variants: { mock: { options: { output: 'mock' } } } } as const],
+    }
+
+    expect(resolveOptions<Options>(operation, { ...context, variant: 'main' })).toEqual({ output: 'tag' })
+    expect(resolveOptions<Options>(operation, { ...context, variant: 'mock' })).toEqual({ output: 'mock' })
+    expect(resolveOptions<Options>(operation, { ...context, variant: 'hidden' })).toBeNull()
+    expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type: 'tag', pattern: 'pets' }], variant: 'main' })).toBeNull()
+  })
+})
+
 describe('resolveVariants', () => {
   it('returns the variants of the entries that match the node, first entry first', () => {
     const options = fresh()
