@@ -30,16 +30,6 @@ describe('resolver parts', () => {
     expect(resolver.response.headers(node, '200')).toBe('ListPetsStatus200Headers')
   })
 
-  it('names a variant of a response or body next to the name without one', () => {
-    const resolver = createPartsResolver()
-    resolver.reserveNames(['ListPetsBodyFormData'])
-
-    expect(resolver.response.status(node, '200', { variant: 'json' })).toBe('ListPetsStatus200Json')
-    expect(resolver.response.status(node, '200')).toBe('ListPetsStatus200')
-    expect(resolver.response.body(node, { variant: 'formData' })).toBe('ListPetsBodyFormData2')
-    expect(resolver.response.body(node)).toBe('ListPetsBody')
-  })
-
   it('suffixes a name that another declaration already took', () => {
     const resolver = createPartsResolver()
     resolver.reserveNames(['ListPetsQuery'])

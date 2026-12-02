@@ -136,8 +136,6 @@ setResolver([resolverReactQuery, resolverHook])
 | `resolverOperationResponse`   | `response.status`, `response.headers`, `response.body`, `response.responses`, `response.response` |
 | `resolverCasedFile(caseLast)` | `file.baseName` that nests dotted names and cases the file name with `caseLast`                   |
 
-`response.status` and `response.body` take `{ variant }` as their last argument, for a response or body with several declarations. `resolver.response.body(node, { variant: 'formData' })` returns `UploadFileBodyFormData` next to `UploadFileBody`, so another plugin asks for the name instead of building it. [`from`](/docs/5.x/reference/kit/templates#from) then imports the name from that variant's file.
-
 ```typescript [resolverTs.ts]
 import { casing, createResolver, resolverCasedFile, resolverOperationParams, resolverOperationResponse } from 'kubb/kit'
 
