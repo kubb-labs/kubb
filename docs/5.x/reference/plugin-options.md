@@ -368,10 +368,9 @@ export type Variants = Exclude<Include, { type: 'variant' }> & {
 Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`. When two entries match a node and name the same variant, the first one decides its options.
 
 ```typescript [kubb.config.ts]
-import { pluginHooks } from './pluginHooks.ts'
+import { pluginTs } from '@kubb/plugin-ts'
 
-// pluginHooks is your own plugin, built on `PluginOptions`.
-pluginHooks({
+pluginTs({
   variants: [
     {
       type: 'tag',
