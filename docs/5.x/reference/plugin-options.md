@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Shared plugin options
-description: The output, group, include, exclude, override, resolver, and macros options of every Kubb plugin that writes files, with types, defaults, and variants.
+description: The output, group, include, exclude, override, variants, resolver, and macros options of every Kubb plugin that writes files, with types and defaults.
 outline:
   - 2
   - 3
@@ -240,16 +240,16 @@ Generates only the operations and schemas that match an entry. Default: everythi
 
 `include`, [`exclude`](#exclude), and [`override`](#override) entries share one shape: a `type`, and usually a `pattern`. Every type except `schemaName` and `variant` matches operations.
 
-| `type`        | Tests `pattern` against                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| `tag`         | Each operation tag                                                                           |
-| `operationId` | The `operationId`                                                                            |
-| `path`        | The full URL path, such as `/pet/{petId}`                                                    |
-| `method`      | The HTTP method, ignoring case                                                               |
-| `contentType` | Each request body content type                                                               |
-| `schemaName`  | The `#/components/schemas` name, for schemas                                                 |
-| `extension`   | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set |
-| `variant`     | The name of one output of a node, such as `suspense`. See [Variants](#variants)              |
+| `type`        | Tests `pattern` against                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `tag`         | Each operation tag                                                                            |
+| `operationId` | The `operationId`                                                                             |
+| `path`        | The full URL path, such as `/pet/{petId}`                                                     |
+| `method`      | The HTTP method, ignoring case                                                                |
+| `contentType` | Each request body content type                                                                |
+| `schemaName`  | The `#/components/schemas` name, for schemas                                                  |
+| `extension`   | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set  |
+| `variant`     | The name of one output of a node, such as `suspense`. See [Variant filters](#variant-filters) |
 
 > [!WARNING]
 > A string `pattern` becomes `new RegExp(pattern)`, so it matches anywhere: `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match. A string that is not a valid regular expression, such as `'('`, fails the run with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options) before generation starts.
@@ -349,6 +349,41 @@ pluginTs({
 })
 ```
 
+## variants {#variants}
+
+::field-group
+
+:::field{type="Array<Variants>"}
+Adds named variants to matching operations or schemas. Each template of the plugin renders a matching node once more per name, with that variant's `options` on top of the node's options. Entries match as in [How filters match](#how-filters-match). Default: none.
+:::
+
+::
+
+```typescript [Type definition]
+export type Variants = Exclude<Include, { type: 'variant' }> & {
+  variants: Record<string, { options?: Omit<Partial<ResolvedOptions>, 'override' | 'variants'> }>
+}
+```
+
+Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`. When two entries match a node and name the same variant, the first one decides its options.
+
+```typescript [kubb.config.ts]
+import { pluginHooks } from './pluginHooks.ts'
+
+// pluginHooks is your own plugin, built on `PluginOptions`.
+pluginHooks({
+  variants: [
+    {
+      type: 'tag',
+      pattern: 'admin',
+      variants: { legacy: { options: { output: { path: 'legacy' } } } },
+    },
+  ],
+})
+```
+
+A [`variant` filter](#variant-filters) in `include`, `exclude`, or `override` picks or changes one variant by name.
+
 ## resolver {#resolver}
 
 ::field-group
@@ -434,7 +469,7 @@ A matching [`override`](#override) entry applies its `options` like this:
 - `options` takes any plugin option except `override`.
 - An `output` without `mode` reads it from `output.path`.
 
-### Variants {#variants}
+### Variant filters {#variant-filters}
 
 A plugin can write several outputs for one operation or schema, such as a hook and its suspense hook. Each output is a variant with a name. The output every node gets is named `default`. A plugin that writes other variants lists their names on its options page. For a plugin without them, a `variant` entry only matches `default`.
 
@@ -464,15 +499,7 @@ flowchart LR
   inc -- no --> ov[Node options + first variant override]:::core
 ```
 
-A plugin can also take a `variants` option that adds variants of your own. Its options page says so. Each entry is a filter with a `variants` map from a name to the options of that variant:
-
-```typescript [Type definition]
-export type Variants = Exclude<Include, { type: 'variant' }> & {
-  variants: Record<string, { options?: Omit<Partial<ResolvedOptions>, 'override' | 'variants'> }>
-}
-```
-
-When two entries match a node and name the same variant, the first one decides its options.
+The [`variants`](#variants) option adds variants of your own.
 
 ### Group folders {#group-folders}
 

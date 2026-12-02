@@ -1,6 +1,6 @@
 import { memo, toError } from '@internals/utils'
 import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, type Variants, withContext } from '@kubb/core'
+import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
@@ -237,7 +237,7 @@ function hasVariantRules({ exclude, include, override }: NormalizedPlugin['optio
 
 // The contexts one template renders a node with, one per variant the rules keep: `default`, the template's own, and the ones the plugin's `variants` option adds.
 function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
-  const options = ctx.options as NormalizedPlugin['options'] & { variants?: Array<Variants<NormalizedPlugin['options']>> }
+  const options = ctx.options as NormalizedPlugin['options']
   // Most templates and configs name no variant, so the node renders once with the context it has.
   if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
 

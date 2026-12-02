@@ -318,8 +318,7 @@ export type Override<TOptions> = Filter & {
 /**
  * Filter paired with extra variants: for each operation or schema the filter matches, every template of the plugin
  * also renders once per name in `variants`, with that entry's `options` merged over the node's options.
- * A plugin opts in by adding `variants?: Array<Variants<ResolvedOptions>>` to its options, and its templates name
- * their output by `ctx.variant`.
+ * Every plugin takes it as the `variants` option, and its templates name their output by `ctx.variant`.
  *
  * @example
  * ```ts
@@ -344,6 +343,8 @@ export type PluginOptions<TResolvedOptions> = OutputOptions & {
   include?: Array<Filter>
   /** Apply a different options object to operations matching a pattern. */
   override?: Array<Override<TResolvedOptions>>
+  /** Render every template once more per named variant, for the operations or schemas an entry matches. */
+  variants?: Array<Variants<TResolvedOptions>>
 }
 
 /** The `PluginOptions` keys after a plugin applies its defaults. An interface, so a plugin's `ResolvedOptions` can pass itself as `TResolvedOptions`. */
@@ -352,6 +353,7 @@ export interface ResolvedPluginOptions<TResolvedOptions> {
   exclude: Array<Filter>
   include: Array<Filter> | undefined
   override: Array<Override<TResolvedOptions>>
+  variants?: Array<Variants<TResolvedOptions>>
   group: Group | null
 }
 
@@ -574,6 +576,7 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
     include?: Array<Filter>
     exclude: Array<Filter>
     override: Array<Override<TOptions['resolvedOptions']>>
+    variants?: Array<Variants<TOptions['resolvedOptions']>>
   }
 }
 

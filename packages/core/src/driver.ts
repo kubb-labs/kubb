@@ -4,7 +4,7 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './definePlugin.ts'
 import type { InlineResult, Parser } from './defineParser.ts'
-import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType, Variants } from './definePlugin.ts'
+import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './definePlugin.ts'
 import { normalizeOutput } from './definePlugin.ts'
 import { checkCompatibility, checkDependencies, resolveMeta } from './defineExtension.ts'
 import { kubbContext, withContext } from './composables.ts'
@@ -78,26 +78,22 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   }
   options.override = options.override?.map(normalizeEntry)
   assertFilterPatterns({ options, pluginName })
-  // `variants` is an option a plugin adds itself, so core's options type does not list it.
-  const withVariants = options as { variants?: Array<Variants<object>> }
-  if (withVariants.variants) {
-    withVariants.variants = withVariants.variants.map((entry) => ({
-      ...entry,
-      variants: Object.fromEntries(Object.entries(entry.variants).map(([name, variant]) => [name, normalizeEntry(variant)])),
-    }))
-  }
+  options.variants = options.variants?.map((entry) => ({
+    ...entry,
+    variants: Object.fromEntries(Object.entries(entry.variants).map(([name, variant]) => [name, normalizeEntry(variant)])),
+  }))
   return options
 }
 
 // Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
 function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
-  const { variants } = options as { variants?: Array<unknown> }
+  const { variants } = options
   const lists = { include: options.include, exclude: options.exclude, override: options.override, variants }
   for (const [option, filters] of Object.entries(lists)) {
     for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
   }
   for (const entry of variants ?? []) {
-    const names = (entry as { variants?: unknown }).variants
+    const names: unknown = entry.variants
     if (typeof names === 'object' && names !== null) continue
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,

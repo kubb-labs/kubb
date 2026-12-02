@@ -101,7 +101,7 @@ export const queryOperation = defineTemplate<PluginQuery>({
 
 - A variant function gets the node and its options after `exclude`, `include`, and `override`.
 - Give each variant its own file or export name. Two variants that write the same name collide.
-- A user drops or changes one variant with a [`variant` filter](/docs/5.x/reference/plugin-options#variants), and `ctx.options` then holds that variant's options.
+- A user drops or changes one variant with a [`variant` filter](/docs/5.x/reference/plugin-options#variant-filters), and `ctx.options` then holds that variant's options.
 - An `'Operations'` template has no variants. Its `ctx.variant` is `'default'`. To learn whether a variant of a node is written, pass `variant` to `ctx.resolver.default.options`. It returns that variant's options, or `null` when a filter leaves the variant out.
 
 ```typescript [hookOptions.ts]
@@ -109,15 +109,7 @@ const { exclude, include, override } = ctx.options
 const suspenseOptions = ctx.resolver.default.options(node, { options: ctx.options, exclude, include, override, variant: 'suspense' })
 ```
 
-To let users add variants from the config, add a `variants` option to your plugin. Kit reads it from the plugin's options and renders each template once more per name, for the nodes the entry matches:
-
-```typescript [types.ts]
-import type { PluginOptions, Variants } from 'kubb/kit'
-
-export type Options = PluginOptions<ResolvedOptions> & {
-  variants?: Array<Variants<ResolvedOptions>>
-}
-```
+Users add variants from the config with the [`variants`](/docs/5.x/reference/plugin-options#variants) option, which is part of `PluginOptions`. Kit renders each template once more per name, for the nodes the entry matches. A template that writes one output per node returns `null` when `ctx.variant` is a name it does not know.
 
 ### Writing `FileNode`s {#filenodes}
 
@@ -162,7 +154,7 @@ This template writes `operations/<operationId>.ts` in the output folder. When yo
 | `ctx.config`     | `Config`                       | The resolved Kubb config.                                                                                                   |
 | `ctx.root`       | `string`                       | Absolute path of the root output folder, the same for every plugin.                                                         |
 | `ctx.options`    | `TResolvedOptions`             | The node's options after `exclude`, `include`, and `override`. In `operations()`, the plugin's options.                     |
-| `ctx.variant`    | `string`                       | The [variant](#variants) this call writes: `'default'`, or a variant's name.                                                   |
+| `ctx.variant`    | `string`                       | The [variant](#variants) this call writes: `'default'`, or a variant's name.                                                |
 | `ctx.plugin`     | `Plugin`                       | The current plugin.                                                                                                         |
 | `ctx.resolver`   | `Resolver`                     | The current plugin's [resolver](/docs/5.x/reference/kit/resolvers).                                                         |
 | `ctx.printer`    | `Printer \| undefined`         | The printer from the plugin's [`setPrinter`](/docs/5.x/reference/kit/plugins#printer) factory, or `undefined` without one.  |

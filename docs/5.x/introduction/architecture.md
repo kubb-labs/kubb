@@ -89,7 +89,7 @@ One operation or schema often needs several outputs: a query hook and its suspen
 
 Use a variant for another version of the same output. Use a second template for a different output, such as an index file.
 
-See [Variants](/docs/5.x/reference/kit/templates#variants) to declare them in a template, and [the `variant` filter](/docs/5.x/reference/plugin-options#variants) to pick them in a config.
+See [Variants](/docs/5.x/reference/kit/templates#variants) to declare them in a template, and [the `variant` filter](/docs/5.x/reference/plugin-options#variant-filters) to pick them in a config.
 
 ### Macros and printers {#macros}
 
