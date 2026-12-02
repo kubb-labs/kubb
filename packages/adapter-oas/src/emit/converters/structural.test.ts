@@ -65,4 +65,18 @@ describe('tuple', () => {
     if (rest) expect(tuple.rest).toMatchObject(rest)
     else expect(tuple.rest).toBeUndefined()
   })
+
+  it.each([
+    { maxItems: 2, items: [{ type: 'integer' }, { type: 'string' }], rest: undefined },
+    { maxItems: 1, items: [{ type: 'integer' }], rest: undefined },
+    { maxItems: 3, items: [{ type: 'integer' }, { type: 'string' }], rest: { type: 'boolean' } },
+  ])('closes the tuple when maxItems $maxItems is at most the prefixItems count', ({ maxItems, items, rest }) => {
+    const node = parse({ prefixItems: [{ type: 'integer' }, { type: 'string' }], items: { type: 'boolean' }, maxItems } as SchemaObject)
+    const tuple = ast.schema.narrow(node, 'tuple')!
+
+    expect(tuple.items).toMatchObject(items)
+    expect(tuple.max).toBe(maxItems)
+    if (rest) expect(tuple.rest).toMatchObject(rest)
+    else expect(tuple.rest).toBeUndefined()
+  })
 })
