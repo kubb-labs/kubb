@@ -64,6 +64,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
+// A name member takes the variant it names as `{ variant }` in its last argument.
+function toVariant(arg: unknown): string | undefined {
+  return isPlainObject(arg) && typeof arg.variant === 'string' ? arg.variant : undefined
+}
+
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
   const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
   if (typeof arg === 'string') return schemas.get(arg) ?? null
@@ -80,6 +85,7 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
  * A node the plugin's `include` or `exclude` rules leave out gets no import.
+ * A member called with `{ variant }` as its last argument gets the file of that variant, and no import when the plugin's rules leave the variant out.
  *
  * @example
  * `from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
@@ -97,8 +103,8 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
-    const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName })
+  const toRefName = (name: string, node: SchemaNode | OperationNode | null, variant?: string): RefName => {
+    const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }
@@ -109,7 +115,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     return (...args: Array<unknown>) => {
       const result = value.apply(self, args)
       if (typeof result !== 'string') return result
-      return toRefName(result, identifier.test(result) ? toNode(ctx, args[0]) : null)
+      return toRefName(result, identifier.test(result) ? toNode(ctx, args[0]) : null, toVariant(args.at(-1)))
     }
   }
 

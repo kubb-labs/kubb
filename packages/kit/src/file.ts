@@ -1,5 +1,6 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
-import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb } from '@kubb/core'
+import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb, type Variants } from '@kubb/core'
+import { resolveVariantOptions, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
@@ -44,22 +45,31 @@ export type LocationOptions = {
   exclude?: Array<Filter>
   include?: Array<Filter>
   override?: Array<Override<LocationOptions>>
+  variants?: Array<Variants<LocationOptions>>
 }
 
 /**
  * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
+ * With `variant`, the options that variant of `node` renders with, or `null` when the rules leave the variant out.
  */
 export function resolvePluginOptions({
   ctx,
   node,
   plugin,
+  variant,
 }: {
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
+  variant?: string
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
-  return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
+  const options = ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
+  if (options === null || variant === undefined) return options
+
+  const { exclude, include, override, variants = [] } = options
+  const added = resolveVariants(node, { options, variants }).get(variant)
+  return resolveVariantOptions(variant, { options: added ?? options, exclude, include, override })
 }
 
 function toLocation({

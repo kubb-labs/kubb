@@ -30,7 +30,7 @@ type TestResolver = Resolver & {
   tags(): Array<string>
   reserved: Array<string>
   lookup: Map<string, number>
-  nested: { deep: { options(node: ast.OperationNode): string } }
+  nested: { deep: { options(node: ast.OperationNode, options?: { variant?: string }): string } }
 }
 
 const tsResolver = new Resolver({
@@ -95,6 +95,22 @@ describe('from', () => {
 
     expect(types.response.options(listPets).import?.path).toBe('/root/src/gen/types/listPets.ts')
     expect(types.response.options(pointOperation).import?.path).toBe('/root/src/gen/types/pointOperation.ts')
+  })
+
+  it('points a variant name at the file its variant options give, and leaves out a variant the rules exclude', () => {
+    const ctx = createContext()
+    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
+      exclude: [{ type: 'variant', pattern: 'hidden' }],
+      override: [{ type: 'variant', pattern: 'legacy', options: { output: { path: 'legacy', mode: 'directory' } } }],
+      variants: [{ type: 'operationId', pattern: 'listPets', variants: { mock: { options: { output: { path: 'mocks', mode: 'directory' } } } } }],
+    })
+    const { resolver: types } = fromIn(ctx, 'plugin-ts')
+    const variantPath = (variant: string) => types.nested.deep.options(listPets, { variant }).import?.path
+
+    expect(variantPath('main')).toBe('/root/src/gen/types/listPets.ts')
+    expect(variantPath('legacy')).toBe('/root/src/gen/legacy/listPets.ts')
+    expect(variantPath('mock')).toBe('/root/src/gen/mocks/listPets.ts')
+    expect(variantPath('hidden')).toBeUndefined()
   })
 
   it('leaves out the import when the first argument names no generated file', () => {
