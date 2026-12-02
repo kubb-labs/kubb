@@ -75,6 +75,22 @@ A template turns AST nodes of one kind into files.
 
 A resolver decides identifiers, file names, and paths. A plugin that builds on another reads its resolver, so the Axios client still imports the right names after you rename the types. See [Resolvers](/docs/5.x/how-to/customize#resolvers).
 
+### Variants {#variants}
+
+A variant is a named version of the output a template writes for one node. The output every node gets is named `main`. A template declares the others, and Kubb calls `render` once more for each one that applies to the node.
+
+One operation or schema often needs several outputs: a query hook and its suspense hook, or one type per content type of a request body. A name on each output lets every part of Kubb address it:
+
+| Part           | Uses the name to                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Template       | Declare the variants it can write, and read `ctx.variant` in `render`                                                             |
+| Config         | Skip one variant or give it other options, with a `variant` entry in `include`, `exclude`, or `override`                          |
+| Another plugin | Ask the resolver for the name of one variant, such as `response.body(node, { variant: 'formData' })`, and import it from its file |
+
+Use a variant for another version of the same output. Use a second template for a different output, such as an index file.
+
+See [Variants](/docs/5.x/reference/kit/templates#variants) to declare them in a template, and [the `variant` filter](/docs/5.x/reference/plugin-options#variants) to pick them in a config.
+
 ### Macros and printers {#macros}
 
 A macro rewrites AST nodes before the templates see them, per plugin, so a change reaches every template of that plugin and no other. A printer turns a schema node into code for one target, such as a TypeScript type or a Zod expression. See [Macros](/docs/5.x/how-to/customize#macros) and [Printers](/docs/5.x/how-to/customize#printers).
@@ -90,7 +106,7 @@ A renderer turns the elements a template returns into `FileNode`s. `jsxRenderer`
 
 1. The adapter parses the spec.
 2. Each plugin's `setup` and `kubb:plugin:setup` run once, in [plugin order](#dependencies).
-3. Kubb walks the AST once, schemas first. Each node goes to every plugin, through its macros and `include`, `exclude`, and `override` filters.
+3. Kubb walks the AST once, schemas first. Each node goes to every plugin, through its macros and `include`, `exclude`, and `override` filters. A template then renders the node once per [variant](#variants).
 4. Each plugin's `operations` handler runs, then `kubb:plugin:end` fires.
 5. After `kubb:plugins:end`, Kubb writes all files through the parsers and storage.
 6. Format, lint, and `postGenerate` run when the config sets them.

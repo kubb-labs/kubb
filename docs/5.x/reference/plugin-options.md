@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Shared plugin options
-description: The output, group, include, exclude, override, resolver, and macros options every Kubb plugin that writes files accepts, with types, defaults, and precedence.
+description: The output, group, include, exclude, override, resolver, and macros options of every Kubb plugin that writes files, with types, defaults, and variants.
 outline:
   - 2
   - 3
@@ -464,7 +464,7 @@ flowchart LR
   inc -- no --> ov[Node options + first variant override]:::core
 ```
 
-Some plugins also take a `variants` option that adds outputs of your own. Each entry is a filter with a `variants` map from a name to the options of that output:
+A plugin can also take a `variants` option that adds variants of your own. Its options page says so. Each entry is a filter with a `variants` map from a name to the options of that variant:
 
 ```typescript [Type definition]
 export type Variants = Exclude<Include, { type: 'variant' }> & {
