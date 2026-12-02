@@ -117,6 +117,61 @@ function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<stri
 }
 
 /**
+ * Keywords that narrow a string, number or array value.
+ */
+const narrowingKeys = [
+  'format',
+  'minLength',
+  'maxLength',
+  'pattern',
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+  'minItems',
+  'maxItems',
+  'uniqueItems',
+] as const
+
+const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
+
+/**
+ * The parser reads these into `conditionals` from the schema it was called with, so a merged copy leaves them out.
+ */
+const conditionalKeys = new Set(['if', 'then', 'else', 'dependentRequired', 'dependentSchemas'])
+
+/**
+ * Merges the narrowing keywords next to a `$ref`, or next to a one-member `allOf`, into the schema it ends at,
+ * the same way a component that is a `$ref` with keywords inlines its target. A target that composes schemas,
+ * lists `enum` values, is not a string, number or array, or already sets one of the keywords to another value
+ * returns `undefined`, so it stays a reference.
+ */
+function mergeIntoTarget(member: SchemaObject | ReferenceObject, keywords: SchemaObject, refs: Refs): SchemaObject | undefined {
+  const narrowing = narrowingKeys.filter((key) => keywords[key] !== undefined)
+  if (!narrowing.length) return undefined
+
+  const seen = new Set<string>()
+  let resolved: SchemaObject | ReferenceObject | null = member
+  // Only an alias, a schema that is only a `$ref`, is followed: keywords beside a `$ref` further down would be lost.
+  while (resolved && isReference(resolved) && Object.keys(resolved).length === 1 && !seen.has(resolved.$ref)) {
+    seen.add(resolved.$ref)
+    resolved = refs.resolve<SchemaObject>(resolved.$ref, { report: false })
+  }
+  const target = resolved
+  if (!target || isReference(target) || target.allOf || target.anyOf || target.oneOf || target.not || target.enum || 'const' in target) return undefined
+
+  const types = (Array.isArray(target.type) ? target.type : [target.type]).filter((type) => type !== 'null')
+  if (types.length !== 1 || !narrowableTypes.has(types[0]!)) return undefined
+  if (narrowing.some((key) => target[key] !== undefined && target[key] !== keywords[key])) return undefined
+
+  const usage = Object.fromEntries(Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key)))
+  const merged = { ...target, ...usage }
+
+  return merged as SchemaObject
+}
+
+/**
  * Converts a `$ref` schema into a `RefSchemaNode`.
  *
  * The resolved schema is stored in `node.schema`. Usage-site sibling fields
@@ -125,6 +180,10 @@ function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<stri
  * Circular refs are detected in `refs.resolveNode` and leave `schema` as `null`.
  */
 export function convertRef({ schema, name, nullable, defaultValue, document, parse, refs, renames }: ConvertContext): ast.SchemaNode {
+  const { $ref: _ref, ...keywords } = schema
+  const merged = mergeIntoTarget({ $ref: schema.$ref! }, keywords, refs)
+  if (merged) return parse({ schema: merged, name })
+
   const refPath = schema.$ref
   const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : null
   const ctx = { schema, name, nullable, defaultValue }
@@ -257,6 +316,10 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
 
   if (isSingleMemberAllOf(schema)) {
     const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
+    const { allOf: _allOf, ...keywords } = schema
+    const merged = mergeIntoTarget(memberSchema!, keywords, refs)
+    if (merged) return parse({ schema: merged, name })
+
     const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
     const { kind: _kind, ...memberNodeProps } = memberNode
     const mergedNullable = nullable || memberNode.nullable || undefined

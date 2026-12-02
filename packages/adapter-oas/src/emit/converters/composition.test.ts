@@ -237,6 +237,66 @@ describe('parseSchema enum next to a nullable type or a union', () => {
   })
 })
 
+describe('keywords next to a $ref', () => {
+  const document = {
+    openapi: '3.1.0',
+    info: { title: 'Ref keywords', version: '1' },
+    paths: {},
+    components: {
+      schemas: {
+        Text: { type: 'string' },
+        Count: { type: 'integer' },
+        Tags: { type: 'array', items: { type: 'string' } },
+        NullableText: { type: ['string', 'null'] },
+        TextAlias: { $ref: '#/components/schemas/Text' },
+        Short: { type: 'string', maxLength: 20 },
+        Status: { type: 'string', enum: ['on', 'off'] },
+        TextOrCount: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
+        Pet: { type: 'object', properties: { id: { type: 'string' } } },
+      },
+    },
+  } as unknown as Document
+  const ctx: SchemaParserOptions = { document, refs: createRefs(document) }
+  const usages: Array<[string, (ref: string, keywords: SchemaObject) => SchemaObject]> = [
+    ['$ref', (ref, keywords) => ({ $ref: ref, ...keywords })],
+    ['one-member allOf', (ref, keywords) => ({ allOf: [{ $ref: ref }], ...keywords })],
+  ]
+
+  describe.each(usages)('beside a %s', (_usage, toSchema) => {
+    it.each([
+      {
+        title: 'maxLength and pattern to a string',
+        target: 'Text',
+        keywords: { maxLength: 10, pattern: '^[a-z]+$' },
+        expected: { type: 'string', max: 10, pattern: '^[a-z]+$' },
+      },
+      {
+        title: 'a format to a string',
+        target: 'Text',
+        keywords: { format: 'email', description: 'Contact' },
+        expected: { type: 'email', description: 'Contact' },
+      },
+      { title: 'maximum to an integer', target: 'Count', keywords: { maximum: 5 }, expected: { type: 'integer', max: 5 } },
+      { title: 'maxItems to an array', target: 'Tags', keywords: { maxItems: 3 }, expected: { type: 'array', max: 3, items: [{ type: 'string' }] } },
+      { title: 'minLength to a nullable string', target: 'NullableText', keywords: { minLength: 1 }, expected: { type: 'string', min: 1, nullable: true } },
+      { title: 'minLength through an alias', target: 'TextAlias', keywords: { minLength: 1 }, expected: { type: 'string', min: 1 } },
+    ])('applies $title', ({ target, keywords, expected }) => {
+      expect(parseSchema(ctx, { schema: toSchema(`#/components/schemas/${target}`, keywords) })).toMatchObject(expected)
+    })
+
+    it.each([
+      { title: 'an enum', target: 'Status', keywords: { maxLength: 2 } },
+      { title: 'a union', target: 'TextOrCount', keywords: { maximum: 5 } },
+      { title: 'an object', target: 'Pet', keywords: { maxLength: 2 } },
+      { title: 'a target with another bound', target: 'Short', keywords: { maxLength: 30 } },
+    ])('keeps the reference to $title', ({ target, keywords }) => {
+      const ref = `#/components/schemas/${target}`
+
+      expect(parseSchema(ctx, { schema: toSchema(ref, keywords) })).toMatchObject({ type: 'ref', ref })
+    })
+  })
+})
+
 describe('collectSiblingProperties', () => {
   it('keeps an own `__proto__` property from an allOf member and from the outer properties', () => {
     const member = JSON.parse('{ "properties": { "__proto__": { "type": "string" }, "name": { "type": "string" } } }') as SchemaObject
