@@ -70,10 +70,11 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   options.output = normalizeOutput({ output: options.output, group, pluginName })
   // An override or a variant replaces `output` as a whole, so its `output` needs the same `mode` default.
   const normalizeEntry = <TEntry extends { options?: object }>(entry: TEntry): TEntry => {
-    const { output } = (entry.options ?? {}) as { output?: Output }
+    const entryOptions: { output?: Output; group?: Group | null } = entry.options ?? {}
+    const { output } = entryOptions
     if (!output) return entry
-    const entryGroup = 'group' in entry.options! ? (entry.options.group as Group | null | undefined) : group
-    return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
+    const entryGroup = 'group' in entryOptions ? entryOptions.group : group
+    return { ...entry, options: { ...entryOptions, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
   }
   options.override = options.override?.map(normalizeEntry)
   assertFilterPatterns({ options, pluginName })

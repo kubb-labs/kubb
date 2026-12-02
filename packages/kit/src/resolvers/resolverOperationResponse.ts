@@ -8,28 +8,23 @@ type ResponseNameOptions = {
   variant?: string
 }
 
+const withVariant = (name: string, variant: string | undefined): string => (variant === undefined ? name : `${name} ${variant}`)
+const variantKey = (variant: string | undefined): Array<string> => (variant === undefined ? [] : ['variant', variant])
+
 /** Names an operation's responses (`response.*`) through the plugin's top-level `name`. */
 export const resolverOperationResponse = defineResolver({
   response: {
     status(node: OperationNode, statusCode: StatusCode, { variant }: ResponseNameOptions = {}): string {
-      if (variant === undefined) {
-        const name = this.name(`${node.operationId} Status ${statusCode}`)
-        return this.resolveName({ key: operationKey(node, 'response', 'status', statusCode), name })
-      }
-      const name = this.name(`${node.operationId} Status ${statusCode} ${variant}`)
-      return this.resolveName({ key: operationKey(node, 'response', 'status', statusCode, 'variant', variant), name })
+      const name = this.name(withVariant(`${node.operationId} Status ${statusCode}`, variant))
+      return this.resolveName({ key: operationKey(node, 'response', 'status', statusCode, ...variantKey(variant)), name })
     },
     headers(node: OperationNode, statusCode: StatusCode): string {
       const name = this.name(`${node.operationId} Status ${statusCode} Headers`)
       return this.resolveName({ key: operationKey(node, 'response', 'headers', statusCode), name })
     },
     body(node: OperationNode, { variant }: ResponseNameOptions = {}): string {
-      if (variant === undefined) {
-        const name = this.name(`${node.operationId} Body`)
-        return this.resolveName({ key: operationKey(node, 'response', 'body'), name })
-      }
-      const name = this.name(`${node.operationId} Body ${variant}`)
-      return this.resolveName({ key: operationKey(node, 'response', 'body', 'variant', variant), name })
+      const name = this.name(withVariant(`${node.operationId} Body`, variant))
+      return this.resolveName({ key: operationKey(node, 'response', 'body', ...variantKey(variant)), name })
     },
     responses(node: OperationNode): string {
       const name = this.name(`${node.operationId} Responses`)
