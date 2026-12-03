@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.29.5 — Dec 3, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- With `discriminator: 'propagate'`, propagate a discriminator declared on a property or on array `items` of a component schema. Each `$ref` member, such as `TargetOne`, now gets the required discriminant property, such as `type: 'one'`, the same as for a discriminator at the root of a schema. ([#4872](https://github.com/kubb-labs/kubb/pull/4872), [`2b881ad`](https://github.com/kubb-labs/kubb/commit/2b881ad0cc6c68b305805343012ecd5138e3523a))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Speed up inlining on large specs by reading a function's body as statements inside a function, where `return` is allowed. Before, each client body failed to parse and was parsed four more times before falling back, so a 1,200-operation spec spent 4,800 extra parses. The generated output does not change. ([#4870](https://github.com/kubb-labs/kubb/pull/4870), [`fc4ce7b`](https://github.com/kubb-labs/kubb/commit/fc4ce7b7f9aa20788512eb09d8e83d87771026bc))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.4 — Dec 2, 2026
 
 ### @kubb/adapter-oas
