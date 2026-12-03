@@ -223,8 +223,9 @@ function runProblem(input: { runId?: unknown; jobId?: unknown } | null | undefin
 }
 
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
-  if (runProblem(input) === AgentMessage.STUDIO_OUTDATED) return AgentMessage.STUDIO_OUTDATED
-  if (!Array.isArray(input?.paths) || typeof input.runId !== 'string' || !input.runId) return AgentMessage.FILE_REQUEST_INVALID
+  const unnamed = runProblem(input)
+  if (unnamed === AgentMessage.STUDIO_OUTDATED) return unnamed
+  if (unnamed || !Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
