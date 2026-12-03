@@ -14,9 +14,9 @@ function sourceFiles(files: Record<string, string>): SourceFiles {
   return { storage, root: '/project', paths: new Set(Object.keys(files)) }
 }
 
-async function addRun({ store, jobId, files }: { store: GenerationStore; jobId: string; files: Record<string, string> }) {
-  const output = await store.keep({ jobId, files: sourceFiles(files), maxSetMb: 1 })
-  await store.add({ jobId, output })
+async function addRun({ store, runId, files }: { store: GenerationStore; runId: string; files: Record<string, string> }) {
+  const output = await store.keep({ runId, files: sourceFiles(files), maxSetMb: 1 })
+  await store.add({ runId, output })
 }
 
 describe('createGenerationStore', () => {
@@ -26,44 +26,57 @@ describe('createGenerationStore', () => {
     const input = ast.factory.createInput({ schemas: [pet, ast.factory.createSchema({ type: 'array', name: 'Pets', items: [ref] })] })
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
 
-    await store.keepInput({ jobId: 'job-1', maxSetMb: 1, input })
-    const kept = await store.readInput('job-1')
+    await store.keepInput({ runId: 'run-1', maxSetMb: 1, input })
+    const kept = await store.readInput('run-1')
 
     expect(kept?.schemas[1]).toMatchObject({ type: 'array', items: [{ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet' }] })
     expect(JSON.stringify(kept)).not.toContain('"schema":')
   })
 
-  it('counts a kept input toward the size limit and drops it with its job', async () => {
+  it('counts a kept input toward the size limit and drops it with its run', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 100 / (1024 * 1024) })
     const inputBytes = await store.keepInput({
       maxSetMb: 1,
-      jobId: 'job-1',
+      runId: 'run-1',
       input: ast.factory.createInput({ meta: { description: 'x'.repeat(200) } }),
     })
-    const output = await store.keep({ jobId: 'job-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
-    await store.add({ jobId: 'job-1', output, inputBytes })
-    await addRun({ store, jobId: 'job-2', files: { 'b.ts': 'two' } })
+    const output = await store.keep({ runId: 'run-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
+    await store.add({ runId: 'run-1', output, inputBytes })
+    await addRun({ store, runId: 'run-2', files: { 'b.ts': 'two' } })
 
-    expect(await store.get('job-1')).toBeUndefined()
-    await expect(store.readInput('job-1')).resolves.toBeUndefined()
+    expect(await store.get('run-1')).toBeUndefined()
+    await expect(store.readInput('run-1')).resolves.toBeUndefined()
   })
 
-  it('reads a generation back by its job id only, including after a restart', async () => {
+  it('ignores an index entry without a run id, and still keeps new generations', async () => {
     const storage = memoryStorage()
-    await addRun({ store: createGenerationStore({ storage, maxCount: 4, maxMb: 10 }), jobId: 'job-1', files: { 'a.ts': 'one' } })
+    await addRun({ store: createGenerationStore({ storage, maxCount: 4, maxMb: 10 }), runId: 'run-1', files: { 'a.ts': 'one' } })
+    const index = JSON.parse((await storage.readItem('studio/generations.json'))!) as Array<{ runId: string }>
+    await storage.writeItem('studio/generations.json', JSON.stringify(index.map(({ runId: _runId, ...entry }) => entry)))
+
+    const upgraded = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
+    expect(await upgraded.get('run-1')).toBeUndefined()
+
+    await addRun({ store: upgraded, runId: 'run-2', files: { 'b.ts': 'two' } })
+    expect((await upgraded.get('run-2'))?.runId).toBe('run-2')
+  })
+
+  it('reads a generation back by its run id only, including after a restart', async () => {
+    const storage = memoryStorage()
+    await addRun({ store: createGenerationStore({ storage, maxCount: 4, maxMb: 10 }), runId: 'run-1', files: { 'a.ts': 'one' } })
 
     const restarted = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
-    const generation = await restarted.get('job-1')
+    const generation = await restarted.get('run-1')
 
-    expect(await restarted.get('job-2')).toBeUndefined()
+    expect(await restarted.get('run-2')).toBeUndefined()
     expect(generation?.output.hashes['a.ts']).toMatch(/^[0-9a-f]{16}$/)
     await expect(restarted.read({ generation: generation!, paths: ['a.ts', 'b.ts'] })).resolves.toStrictEqual({ files: { 'a.ts': 'one' } })
   })
 
   it('hashes the exact stored bytes, including leading and trailing whitespace', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
-    const output = await store.keep({ jobId: 'job-1', files: sourceFiles({ 'a.ts': '\nexport const a = 1' }), maxSetMb: 1 })
-    const disk = await store.keep({ jobId: 'job-2', files: sourceFiles({ 'a.ts': 'export const a = 1\n' }), maxSetMb: 1 })
+    const output = await store.keep({ runId: 'run-1', files: sourceFiles({ 'a.ts': '\nexport const a = 1' }), maxSetMb: 1 })
+    const disk = await store.keep({ runId: 'run-2', files: sourceFiles({ 'a.ts': 'export const a = 1\n' }), maxSetMb: 1 })
 
     expect(output.hashes['a.ts']).toBe(hashOf('\nexport const a = 1'))
     expect(output.hashes['a.ts']).not.toBe(disk.hashes['a.ts'])
@@ -71,8 +84,8 @@ describe('createGenerationStore', () => {
 
   it('pages through a file split on any line ending until nextCursor is null', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
-    await addRun({ store, jobId: 'job-1', files: { 'a.ts': 'l0\r\nl1\rl2\nl3\nl4' } })
-    const generation = (await store.get('job-1'))!
+    await addRun({ store, runId: 'run-1', files: { 'a.ts': 'l0\r\nl1\rl2\nl3\nl4' } })
+    const generation = (await store.get('run-1'))!
 
     await expect(store.read({ generation, paths: ['a.ts'], limit: 2 })).resolves.toStrictEqual({
       files: { 'a.ts': 'l0\nl1' },
@@ -90,12 +103,12 @@ describe('createGenerationStore', () => {
 
   it('keeps both of two generations added at the same time', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 8, maxMb: 10 })
-    const [first, second] = await Promise.all(['job-1', 'job-2'].map((jobId) => store.keep({ jobId, files: sourceFiles({ 'a.ts': jobId }), maxSetMb: 1 })))
+    const [first, second] = await Promise.all(['run-1', 'run-2'].map((runId) => store.keep({ runId, files: sourceFiles({ 'a.ts': runId }), maxSetMb: 1 })))
 
-    await Promise.all([store.add({ jobId: 'job-1', output: first! }), store.add({ jobId: 'job-2', output: second! })])
+    await Promise.all([store.add({ runId: 'run-1', output: first! }), store.add({ runId: 'run-2', output: second! })])
 
-    expect((await store.get('job-1'))?.jobId).toBe('job-1')
-    expect((await store.get('job-2'))?.jobId).toBe('job-2')
+    expect((await store.get('run-1'))?.runId).toBe('run-1')
+    expect((await store.get('run-2'))?.runId).toBe('run-2')
   })
 
   it('keeps the index whole when an add lands while keepInitial reuses an entry', async () => {
@@ -113,19 +126,19 @@ describe('createGenerationStore', () => {
     const store = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
     const files = sourceFiles({ 'a.ts': 'same' })
     const first = await store.keepInitial(files)
-    const other = await store.keep({ jobId: 'job-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
+    const other = await store.keep({ runId: 'run-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
     let added: Promise<void> | undefined
     // The reuse drops its candidate copy. An initial add that evicts the match starts right then.
     onEmpty = () => {
-      added = store.add({ jobId: 'job-b', output: other, initial: true })
+      added = store.add({ runId: 'run-b', output: other, initial: true })
     }
 
     const reused = await store.keepInitial(files)
     await added
 
-    expect(reused.jobId).toBe(first.jobId)
+    expect(reused.runId).toBe(first.runId)
     // The later add wins, and the index still points at files that exist.
-    expect((await store.get('job-b'))?.jobId).toBe('job-b')
+    expect((await store.get('run-b'))?.runId).toBe('run-b')
     expect((await storage.readKeys()).some((key) => key.endsWith('b.ts'))).toBe(true)
   })
 
@@ -146,23 +159,23 @@ describe('createGenerationStore', () => {
       },
     }
     const store = createGenerationStore({ storage, maxCount: 8, maxMb: 10 })
-    const output = await store.keep({ jobId: 'job-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
+    const output = await store.keep({ runId: 'run-1', files: sourceFiles({ 'a.ts': 'one' }), maxSetMb: 1 })
 
-    const reading = store.get('job-1')
-    await store.add({ jobId: 'job-1', output })
+    const reading = store.get('run-1')
+    await store.add({ runId: 'run-1', output })
     slow.resolve()
 
-    expect((await reading)?.jobId).toBe('job-1')
-    expect((await store.get('job-1'))?.jobId).toBe('job-1')
+    expect((await reading)?.runId).toBe('run-1')
+    expect((await store.get('run-1'))?.runId).toBe('run-1')
   })
 
   it('drops the oldest past the count, and their files with them', async () => {
     const storage = memoryStorage()
     const store = createGenerationStore({ storage, maxCount: 2, maxMb: 10 })
-    for (const jobId of ['job-1', 'job-2', 'job-3']) await addRun({ store, jobId, files: { 'a.ts': jobId } })
+    for (const runId of ['run-1', 'run-2', 'run-3']) await addRun({ store, runId, files: { 'a.ts': runId } })
 
-    expect(await store.get('job-1')).toBeUndefined()
-    expect((await store.get('job-3'))?.jobId).toBe('job-3')
+    expect(await store.get('run-1')).toBeUndefined()
+    expect((await store.get('run-3'))?.runId).toBe('run-3')
     expect((await storage.readKeys()).filter((key) => key.endsWith('a.ts'))).toHaveLength(2)
   })
 })

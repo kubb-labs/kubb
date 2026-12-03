@@ -18,7 +18,7 @@ export type Session = {
   // Set once the connect deadline passed during a pending connect(), which closes the socket if it fails.
   closeIfFailed?: () => void
   closed: boolean
-  active?: { jobId: string; abort: () => void; settled: Promise<void> }
+  active?: { runId: string; abort: () => void; settled: Promise<void> }
   install?: { abort: () => void; settled: Promise<void> }
   saving?: boolean
 }

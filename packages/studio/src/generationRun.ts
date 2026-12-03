@@ -115,12 +115,12 @@ export async function runGeneration({
 }): Promise<GenerateResult> {
   const { options, session } = context
   const settled = Promise.withResolvers<void>()
-  session.active = { jobId: input.jobId, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
+  session.active = { runId: input.runId, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
   let outputRoot: string | undefined
 
   try {
     if (!mode.permissions.allowWrite) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
-    return await generateJob({ input, mode, root: options.root, outputRoot, signal: controller.signal, context })
+    return await generateRun({ input, mode, root: options.root, outputRoot, signal: controller.signal, context })
   } finally {
     try {
       if (outputRoot) await rm(outputRoot, { recursive: true, force: true })
@@ -134,7 +134,7 @@ export async function runGeneration({
 type Checkout = Awaited<ReturnType<typeof checkoutGitInput>>
 type Merged = Awaited<ReturnType<typeof mergeStudioExtensions>>
 
-type JobOptions = {
+type RunOptions = {
   input: GenerateInput
   mode: GenerationMode
   root: string
@@ -179,8 +179,8 @@ function mergeStudioExtensions({
 }
 
 // A managed agent checks out any git input itself, the config's too, so the fetch stays on public addresses.
-async function checkoutManagedInput({ job, studioInput, config }: { job: JobOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
-  const { input, mode, signal, context } = job
+async function checkoutManagedInput({ run, studioInput, config }: { run: RunOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
+  const { input, mode, signal, context } = run
   const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
   if (typeof managedInput !== 'string' || getInputKind(managedInput) !== 'git') return undefined
   return checkoutGitInput(managedInput, signal, { publicOnly: true, authorization: input.gitAuth?.authorization }).catch((error: unknown) =>
@@ -189,25 +189,25 @@ async function checkoutManagedInput({ job, studioInput, config }: { job: JobOpti
 }
 
 // The parsed input is kept only for `readInput`, which needs `allowReadAst`.
-async function keepJob({ job, files }: { job: JobOptions; files: Awaited<ReturnType<typeof generate>> }) {
-  const { input, mode, context } = job
-  const { jobId } = input
-  const output = await mode.generations.keep({ jobId, files, maxSetMb: context.maxSetMb })
-  const inputBytes = await mode.generations.keepInput({ jobId, input: mode.permissions.allowReadAst ? files.input : null, maxSetMb: context.maxSetMb })
+async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnType<typeof generate>> }) {
+  const { input, mode, context } = run
+  const { runId } = input
+  const output = await mode.generations.keep({ runId, files, maxSetMb: context.maxSetMb })
+  const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadAst ? files.input : null, maxSetMb: context.maxSetMb })
   if (!output.paths.length && Object.keys(output.hashes).length) {
     await context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
   }
-  await mode.generations.add({ jobId, output, inputBytes })
+  await mode.generations.add({ runId, output, inputBytes })
   return output
 }
 
-function describeJob({ mode, pluginCount, fromStudio }: { mode: GenerationMode; pluginCount: number; fromStudio: boolean }): string {
+function describeRun({ mode, pluginCount, fromStudio }: { mode: GenerationMode; pluginCount: number; fromStudio: boolean }): string {
   const plugins = `${pluginCount} plugin${pluginCount === 1 ? '' : 's'}`
   return `${plugins}, ${mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'}${fromStudio ? ', from a Studio spec' : ''}`
 }
 
 // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
-async function warnIgnoredSpec({ input, mode, context }: JobOptions): Promise<void> {
+async function warnIgnoredSpec({ input, mode, context }: RunOptions): Promise<void> {
   if (!input.config?.input || mode.managed) return
   await emit(context.options.hooks, 'kubb:warn', {
     message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed agent',
@@ -215,19 +215,19 @@ async function warnIgnoredSpec({ input, mode, context }: JobOptions): Promise<vo
 }
 
 function toBuildConfig({
-  job,
+  run,
   config,
   studioInput,
   checkout,
   merged: [plugins, adapter, parsers],
 }: {
-  job: JobOptions
+  run: RunOptions
   config: Config
   studioInput?: string
   checkout?: Checkout
   merged: Merged
 }): Config {
-  const { input, root, outputRoot } = job
+  const { input, root, outputRoot } = run
   return {
     ...config,
     root,
@@ -241,19 +241,19 @@ function toBuildConfig({
 }
 
 function build({
-  job,
+  run,
   configs,
   config,
   buildConfig,
   checkout,
 }: {
-  job: JobOptions
+  run: RunOptions
   configs: Array<Config>
   config: Config
   buildConfig: Config
   checkout?: Checkout
 }) {
-  const { input, mode, root, signal, context } = job
+  const { input, mode, root, signal, context } = run
   // Sharing parses the other entries' specs, which a managed agent must not read from its own disk.
   const buildConfigs = mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
   return generate({
@@ -273,15 +273,15 @@ function build({
     }),
   })
     .catch(async (error: unknown) => {
-      await mode.generations.drop(input.jobId)
+      await mode.generations.drop(input.runId)
       await context.logCommand('generate', getErrorMessage(error), input.requestedBy, true)
       throw error
     })
     .finally(() => checkout?.dispose())
 }
 
-async function generateJob(job: JobOptions): Promise<GenerateResult> {
-  const { input, mode, root, context } = job
+async function generateRun(run: RunOptions): Promise<GenerateResult> {
+  const { input, mode, root, context } = run
   const { options } = context
   const patch = input.config
   const studioInput = mode.managed ? patch?.input : undefined
@@ -292,13 +292,13 @@ async function generateJob(job: JobOptions): Promise<GenerateResult> {
   const config = pickConfig(configs, patch?.config)
   if (!config) return context.refuse({ message: AgentMessage.CONFIG_ENTRY_NOT_FOUND })
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
-  await warnIgnoredSpec(job)
+  await warnIgnoredSpec(run)
 
-  const checkout = await checkoutManagedInput({ job, studioInput, config })
-  const buildConfig = toBuildConfig({ job, config, studioInput, checkout, merged })
-  const files = await build({ job, configs, config, buildConfig, checkout })
-  const output = await keepJob({ job, files })
-  await context.logCommand('generate', describeJob({ mode, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
+  const checkout = await checkoutManagedInput({ run, studioInput, config })
+  const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
+  const files = await build({ run, configs, config, buildConfig, checkout })
+  const output = await keepRun({ run, files })
+  await context.logCommand('generate', describeRun({ mode, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
 
   return {
     status: 'success',
