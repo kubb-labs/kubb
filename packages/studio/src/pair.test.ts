@@ -335,12 +335,6 @@ describe('redeemPairingCode', () => {
     await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'agent-token', expiresIn: 3600, agent, ...expected })
   })
 
-  it('resolves the organization that a Studio from before organization.slug names on the agent', async () => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'agent-token', expires_in: 3600, agent: { ...agent, organizationSlug: 'kubb-labs' } }))
-
-    await expect(redeemPairingCode(options)).resolves.toMatchObject({ organization: { slug: 'kubb-labs' } })
-  })
-
   it('rejects an answer without expires_in', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'agent-token', agent }))
 

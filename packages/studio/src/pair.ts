@@ -525,16 +525,10 @@ export async function redeemPairingCode({
     })
   }
 
-  // A Studio from before `organization.slug` sends `agent.organizationSlug`.
-  const organization = toOrganization(data.organization) ?? toOrganization({ slug: (data.agent as { organizationSlug?: unknown }).organizationSlug })
+  // Crosses the network, so only an organization with a slug counts.
+  const slug = (data.organization as { slug?: unknown } | null | undefined)?.slug
 
-  return { token: data.token, agent: data.agent, ...(organization && { organization }), expiresIn }
-}
-
-// Crosses the network, so only an object with a slug counts.
-function toOrganization(organization: unknown): PairingResult['organization'] {
-  const slug = organization && typeof organization === 'object' ? (organization as Record<string, unknown>).slug : undefined
-  return typeof slug === 'string' && slug ? { slug } : undefined
+  return { token: data.token, agent: data.agent, ...(typeof slug === 'string' && slug && { organization: { slug } }), expiresIn }
 }
 
 function isAgent(agent: unknown): agent is PairingResult['agent'] {

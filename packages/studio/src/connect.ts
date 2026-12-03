@@ -41,8 +41,6 @@ import {
   type InstallExtensionResult,
   type RemoveExtensionInput,
   type RemoveExtensionResult,
-  runIdOf,
-  runRef,
   type SaveConfigInput,
   type SaveResult,
   type UpdateExtensionsInput,
@@ -218,8 +216,14 @@ export type ServeAgentOptions = Pick<
   transport: RpcTransport
 }
 
+/** The id of the run a request names, or `undefined` when it names none. */
+function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): string | undefined {
+  const id = input?.run?.id
+  return typeof id === 'string' && id ? id : undefined
+}
+
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
-  if (!runIdOf(input) || !Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
+  if (!Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
@@ -310,13 +314,7 @@ class Agent extends RpcTarget implements AgentApi {
     })
   }
 
-  async #connect(sent: AgentConnectInfo): Promise<ConnectMessagePayload> {
-    // A Studio from before `agent.slug` sends the flat names.
-    const info: AgentConnectInfo = {
-      ...sent,
-      agent: sent.agent ?? { slug: sent.agentSlug ?? '' },
-      ...(!sent.organization && sent.organizationSlug && { organization: { slug: sent.organizationSlug } }),
-    }
+  async #connect(info: AgentConnectInfo): Promise<ConnectMessagePayload> {
     this.#session.info = info
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
@@ -358,11 +356,11 @@ class Agent extends RpcTarget implements AgentApi {
     if (!files) return undefined
 
     const { runId, output } = await this.#generations.keepInitial(files)
-    return { ...runRef(runId), files: output.paths, hashes: output.hashes }
+    return { run: { id: runId }, files: output.paths, hashes: output.hashes }
   }
 
   startGeneration(input: GenerateInput): GenerationRun {
-    // An older Studio names the run `runId` or `jobId`. A request that names none gets an empty id, which `#runGeneration` refuses.
+    // A request that names no run gets an empty id, which `#runGeneration` refuses.
     const runId = runIdOf(input) ?? ''
     const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
     const controller = new AbortController()
@@ -514,9 +512,9 @@ class Agent extends RpcTarget implements AgentApi {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
     const runId = runIdOf(input)
+    if (!runId) return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
     const problem = fileRequestProblem(input)
-    // `fileRequestProblem` already refuses a request without a run. The second check only narrows the type.
-    if (problem || !runId) return this.#refuse({ message: problem ?? AgentMessage.FILE_REQUEST_INVALID })
+    if (problem) return this.#refuse({ message: problem })
     const { paths } = input
 
     const generation = await this.#generations.get(runId)

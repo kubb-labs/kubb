@@ -19,8 +19,6 @@ describe('Generation event stream', () => {
       value: {
         version: 1,
         run: { id: 'run-1' },
-        runId: 'run-1',
-        jobId: 'run-1',
         type: 'kubb:error',
         data: [{ message: 'broken', stack: undefined }],
         timestamp: expect.any(Number),

@@ -284,15 +284,6 @@ describe('the handshake', () => {
     expect(config.configs[0]!.input).toBe('git+https://example.com/api.git?depth=1#main:specs/openapi.yaml')
   })
 
-  it('announces a Studio that sends the deprecated agentSlug and organizationSlug under agent and organization', async () => {
-    const { hooks, heard } = withHooks()
-    const connected = heard('studio:connected')
-    const { agent } = await connectStudio({ hooks })
-    await agent.connect({ agentSlug: 'brave-otter', organizationSlug: 'acme', studioVersion: '1.0.0' } as unknown as AgentConnectInfo)
-
-    await vi.waitFor(() => expect(connected).toHaveBeenCalledWith(expect.objectContaining({ agent: { slug: 'brave-otter' }, organization: { slug: 'acme' } })))
-  })
-
   it('announces the connection once per socket, with what Studio sent', async () => {
     const { hooks, heard } = withHooks()
     const connected = heard('studio:connected')
@@ -575,7 +566,7 @@ describe('a managed run', () => {
   it.each([
     ['a missing run id', { run: { id: '' } }, AgentMessage.RUN_REQUIRED],
     ['a run id that is not a string', { run: { id: 42 } }, AgentMessage.RUN_REQUIRED],
-    ['a deprecated runId that is not a string', { runId: 42 }, AgentMessage.RUN_REQUIRED],
+    ['a runId, as a Studio from before run.id sends', { runId: 'run-1' }, AgentMessage.RUN_REQUIRED],
     ['plugins that are not a list', { run: { id: 'run-1' }, config: { plugins: 'plugin-ts' } }, AgentMessage.CONFIG_PATCH_INVALID],
   ])('refuses %s before it generates', async (_label, input, message) => {
     const { agent } = await connectStudio()
@@ -945,20 +936,6 @@ describe('readFiles', () => {
     })
   })
 
-  it.each(['runId', 'jobId'] as const)('still serves a Studio that names the run as the deprecated %s, and names the run every way in return', async (name) => {
-    const { agent } = await connectStudio({ permissions: { allowRead: true } })
-    const generation = agent.startGeneration({ [name]: 'run-1', config: {} } as unknown as GenerateInput)
-    const reader = (await generation.events()).getReader()
-    const { value: event } = await reader.read()
-    await reader.cancel()
-
-    await expect(generation.result()).resolves.toMatchObject({ status: 'success' })
-    expect(event).toMatchObject({ run: { id: 'run-1' }, runId: 'run-1', jobId: 'run-1' })
-    await expect(agent.readFiles({ [name]: 'run-1', paths: ['src/gen/pet.ts'] } as never)).resolves.toStrictEqual({
-      files: { 'src/gen/pet.ts': 'export const pet = 1' },
-    })
-  })
-
   it('refuses a page longer than the maximum', async () => {
     const { agent } = await connectStudio({ permissions: { allowRead: true } })
     await run({ agent, runId: 'run-1' })
@@ -1019,8 +996,6 @@ describe('readInput', () => {
     const { agent } = await connectStudio({ permissions: { allowReadAst: true } })
 
     await expect(agent.readInput({ run: { id: 'run-1' } })).resolves.toStrictEqual({ input: JSON.parse(JSON.stringify(input)) })
-    // The deprecated name, as a Studio from before `run.id` sends it.
-    await expect(agent.readInput({ runId: 'run-1' } as never)).resolves.toStrictEqual({ input: JSON.parse(JSON.stringify(input)) })
     await expect(agent.readInput({ run: { id: 'run-unknown' } })).rejects.toThrow(AgentMessage.GENERATION_GONE)
   })
 
