@@ -43,6 +43,14 @@ describe('mergeAdjacentObjects', () => {
     expect(mergeAdjacentObjects([makeObject(['a']), makeObject(['b'])])[0]?.conditionals).toBeUndefined()
   })
 
+  it.each([{ additionalProperties: false }, { min: 1 }, { nullable: true }] as const)('keeps a member with %o on its own', (keywords) => {
+    const constrained = { ...makeObject(['b']), ...keywords }
+    const result = mergeAdjacentObjects([makeObject(['a']), constrained])
+
+    expect(result).toHaveLength(2)
+    expect(result[1]).toBe(constrained)
+  })
+
   it('does not merge across a named object', () => {
     const result = mergeAdjacentObjects([makeObject(['a']), makeObject(['b'], 'Named'), makeObject(['c'])])
     expect(summarize(result)).toStrictEqual([

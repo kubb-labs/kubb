@@ -10,11 +10,26 @@ function mergeObjects(left: ast.SchemaNodeByType['object'], right: ast.SchemaNod
   })
 }
 
+// `mergeObjects` cannot move these keywords onto the object before it.
+function hasOwnConstraints(node: ast.SchemaNodeByType['object']): boolean {
+  return (
+    node.additionalProperties !== undefined ||
+    !!node.patternProperties ||
+    !!node.propertyNames ||
+    node.min !== undefined ||
+    node.max !== undefined ||
+    !!node.nullable
+  )
+}
+
 /**
  * Merges a run of adjacent anonymous object members into one. Named or non-object members break the
  * run and pass through unchanged. The merge follows member order, so callers control which members
- * combine by where they place them in the sequence. The merged object keeps the `if`/`then`/`else`
- * conditionals of every member, because each one applies to the whole value.
+ * combine by where they place them in the sequence.
+ *
+ * The merged object keeps the properties, extensions and `conditionals` (`if`/`then`/`else`,
+ * `dependentRequired` and `dependentSchemas`) of every member. A member with `additionalProperties`,
+ * `patternProperties`, `propertyNames`, a property count limit or `nullable` starts a new run.
  *
  * @example
  * ```ts
@@ -26,7 +41,7 @@ export function* mergeAdjacentObjectsLazy(members: Iterable<SchemaNode>): Genera
 
   for (const member of members) {
     const objectMember = ast.schema.narrow(member, 'object')
-    if (objectMember && !objectMember.name && acc !== undefined) {
+    if (objectMember && !objectMember.name && !hasOwnConstraints(objectMember) && acc !== undefined) {
       const accObject = ast.schema.narrow(acc, 'object')
       if (accObject && !accObject.name) {
         acc = mergeObjects(accObject, objectMember)
