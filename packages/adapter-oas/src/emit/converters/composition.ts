@@ -323,7 +323,8 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
   }
 
   if (keepsOwnKeywords(schema)) {
-    const { allOf: _allOf, ...schemaWithoutAllOf } = schema
+    // The parser reads the conditionals of `schema` onto the intersection, so the member leaves them out.
+    const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...schemaWithoutAllOf } = schema
     // Don't pass `name` here, the result must stay anonymous so it can be merged with the
     // adjacent synthetic object in `mergeAdjacentObjectsLazy`. Nested enum qualification
     // happens upstream via `convertObject`'s `setEnumName` propagation.
