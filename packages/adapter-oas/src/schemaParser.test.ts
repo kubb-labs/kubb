@@ -2237,7 +2237,7 @@ describe('parseSchema not keyword', () => {
     expect(node).toMatchObject({ type: 'intersection', members: [{ type: 'ref', ref: '#/components/schemas/Pet' }, { type: 'not' }] })
   })
 
-  it('keeps a keyword-only `not` as emptySchemaType plus the negation', () => {
+  it('keeps a keyword-only `not` as unknown plus the negation', () => {
     const node = parseSchema(emptyCtx, { schema: { not: { type: 'string' } } })
 
     expect(node).toMatchObject({ type: 'intersection', members: [{ type: 'unknown' }, { type: 'not', members: [{ type: 'string' }] }] })
@@ -3431,6 +3431,72 @@ describe('JSON Schema 2020-12 applicators', () => {
       },
     ])
     expect(item.properties.find((property) => property.name === 'note')?.schema.type).toBe('void')
+  })
+
+  describe('checks with emptySchemaType: void and unknownType: void', async () => {
+    const root = await parseOas(
+      {
+        openapi: '3.1.0',
+        info: { title: 'Test', version: '1.0.0' },
+        paths: {},
+        components: {
+          schemas: {
+            Empty: {},
+            Alias: { $ref: '#/components/schemas/Empty' },
+            RefBranch: { type: 'object', if: { required: ['a'] }, then: { $ref: '#/components/schemas/Alias' }, not: { $ref: '#/components/schemas/Empty' } },
+            Tags: { type: 'array', contains: {} },
+            Open: { type: 'object', if: { required: ['a'] }, then: { type: 'object', additionalProperties: {} } },
+            Shipping: { type: 'object', properties: { express: { type: 'boolean' } }, dependentSchemas: { express: { properties: { fee: {} } } } },
+            Forbidden: { type: 'object', if: { required: ['a'] }, then: false, dependentSchemas: { b: false } },
+            Nothing: { not: true },
+            Items: { type: 'array', items: { type: 'string' }, if: { minItems: 2 }, then: { contains: { const: 'x' } } },
+          },
+        },
+      },
+      { emptySchemaType: 'void', unknownType: 'void' },
+    )
+
+    it('reads a `$ref` to an empty schema as unknown inside then and not', () => {
+      const node = ast.schema.narrow(findSchema(root, 'RefBranch'), 'intersection')!
+
+      expect(node.conditionals).toMatchObject([{ then: { type: 'unknown' } }])
+      expect(node.members?.[1]).toMatchObject({ type: 'not', members: [{ type: 'unknown' }] })
+      expect(findSchema(root, 'Empty')?.type).toBe('void')
+    })
+
+    it('reads a typeless `contains` as unknown', () => {
+      expect(findSchema(root, 'Tags')).toMatchObject({ type: 'array', contains: { schema: { type: 'unknown' } } })
+    })
+
+    it('reads the unknownType of a branch and a typeless dependentSchemas entry as unknown', () => {
+      expect(findSchema(root, 'Open')?.conditionals).toMatchObject([{ then: { type: 'object', additionalProperties: { type: 'unknown' } } }])
+      expect(findSchema(root, 'Shipping')?.conditionals).toMatchObject([
+        { then: { type: 'object', properties: [{ name: 'fee', schema: { type: 'unknown' } }] } },
+      ])
+    })
+
+    it('keeps a boolean branch and `not: true`', () => {
+      expect(findSchema(root, 'Forbidden')?.conditionals).toMatchObject([{ then: { type: 'never' } }, { if: { type: 'object' }, then: { type: 'never' } }])
+      expect(findSchema(root, 'Nothing')).toMatchObject({
+        type: 'intersection',
+        members: [{ type: 'unknown' }, { type: 'not', members: [{ type: 'unknown' }] }],
+      })
+    })
+
+    it('reads array keywords without a type as an array check in a branch', () => {
+      expect(findSchema(root, 'Items')?.conditionals).toMatchObject([
+        { if: { type: 'array', min: 2 }, then: { type: 'array', contains: { schema: { type: 'enum', enumValues: ['x'] } } } },
+      ])
+    })
+  })
+
+  it('reads the conditionals of a schema with `not` once, onto the intersection', () => {
+    const node = parseSchema(emptyCtx, {
+      schema: { type: 'object', properties: { a: { type: 'string' } }, not: { required: ['z'] }, if: { required: ['a'] }, then: { required: ['b'] } },
+    })
+
+    expect(node.conditionals).toHaveLength(1)
+    expect(ast.schema.narrow(node, 'intersection')?.members?.[0]?.conditionals).toBeUndefined()
   })
 })
 

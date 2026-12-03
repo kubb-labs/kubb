@@ -92,7 +92,8 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
  * match/convert/fall-through contract.
  */
 export const schemaRules: Array<SchemaRule> = [
-  { match: ({ schema }) => typeof schema.not === 'object' && schema.not !== null, convert: convertNot },
+  // `not: true` rejects every value. `not: false` rejects none, so it is left out.
+  { match: ({ schema }) => (schema.not as unknown) === true || (typeof schema.not === 'object' && schema.not !== null), convert: convertNot },
   { match: ({ schema }) => isReference(schema) && !('const' in schema && schema.const !== undefined), convert: convertRef },
   { match: ({ schema }) => !!schema.allOf?.length, convert: convertAllOf },
   { match: ({ schema }) => !!(schema.oneOf?.length || schema.anyOf?.length), convert: convertUnion },

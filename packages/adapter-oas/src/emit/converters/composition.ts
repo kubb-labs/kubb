@@ -167,20 +167,44 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
   })
 }
 
+function resolvesToVoid(node: ast.SchemaNode | null | undefined): boolean {
+  const seen = new Set<ast.SchemaNode>()
+  let target = node
+  while (target?.type === ast.schema.types.ref && !seen.has(target)) {
+    seen.add(target)
+    target = target.schema
+  }
+  return target?.type === ast.schema.types.void
+}
+
 /**
- * `not` and the `if`/`then`/`else` branches check a value and are not its type, so a subschema without a type accepts
- * every value there. A `void` from `emptySchemaType` or `unknownType` would reject them all, so it becomes `unknown`.
+ * `not`, `contains` and the `if`/`then`/`else` branches check a value and are not its type, so a subschema without a
+ * type accepts every value there. A `void` from `emptySchemaType` or `unknownType` would reject them all, so it becomes
+ * `unknown`, also behind a `$ref`. With `depth: 'shallow'` only the node itself changes and a `$ref` keeps its target.
  */
 export function acceptAnyValue(node: ast.SchemaNode, depth: 'shallow' | 'deep' = 'deep'): ast.SchemaNode {
   return ast.node.transform(node, {
     depth,
-    schema: (child) => (child.type === ast.schema.types.void ? { ...child, type: ast.schema.types.unknown, primitive: 'unknown' } : undefined),
+    schema: (child) => {
+      if (child.type === ast.schema.types.void) return { ...child, type: ast.schema.types.unknown, primitive: 'unknown' }
+      if (depth === 'deep' && child.type === ast.schema.types.ref && resolvesToVoid(child)) return ast.factory.createSchema({ type: ast.schema.types.unknown })
+      return undefined
+    },
   })
 }
 
 /** Converts `{ ...rest, not: X }` into `intersection[rest, not[X]]`; a bare `required` inside `not` borrows the outer `properties`. */
 export function convertNot({ schema, name, nullable, defaultValue, parse }: ConvertContext): ast.SchemaNode {
-  const { not, ...rest } = schema as SchemaObject & { not: SchemaObject }
+  // The parser reads the conditionals of `schema` onto the intersection, so `rest` leaves them out.
+  const {
+    not,
+    if: _if,
+    then: _then,
+    else: _else,
+    dependentRequired: _required,
+    dependentSchemas: _schemas,
+    ...rest
+  } = schema as SchemaObject & { not: SchemaObject }
   const [subschema] = resolveUnionMembers([not], (rest.properties ?? {}) as Record<string, unknown>) as [SchemaObject]
   const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [acceptAnyValue(parse({ schema: subschema }))] })
   // A schema with only `not` allows every value the negation leaves, and the properties of `rest` keep their own type.

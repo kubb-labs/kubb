@@ -32,6 +32,8 @@ function hasUnevaluatedSiblings(schema: SchemaObject): boolean {
   return [schema.allOf, schema.anyOf, schema.oneOf, schema.if, schema.dependentSchemas, schema.$ref].some((value) => value !== undefined)
 }
 
+const arrayKeywords = ['minItems', 'maxItems', 'uniqueItems', 'contains'] as const
+
 function isKeyList(value: unknown): value is Array<string> {
   return Array.isArray(value) && value.length > 0 && value.every((name) => typeof name === 'string')
 }
@@ -137,11 +139,15 @@ export class SchemaParser {
   }
 
   #toBranch(value: unknown): ast.SchemaNode | undefined {
+    // A boolean schema is a branch too: `then: false` fails every value that reaches it.
+    if (typeof value === 'boolean') return acceptAnyValue(this.parse({ schema: value as unknown as SchemaObject }))
     if (!value || typeof value !== 'object') return undefined
     const { required, type, ...rest } = value as SchemaObject
     // A subschema with only `required`, such as `{ required: ['postalCode'] }`, would otherwise parse as `unknown`.
     if (Array.isArray(required) && required.length && (type === undefined || type === 'object') && !Object.keys(rest).length) return this.#requireKeys(required)
-    return acceptAnyValue(this.parse({ schema: value as SchemaObject }))
+    // As a type, array keywords without `type` infer nothing. A branch checks the value, so they count there.
+    const isArrayCheck = type === undefined && arrayKeywords.some((key) => rest[key] !== undefined)
+    return acceptAnyValue(this.parse({ schema: (isArrayCheck ? { ...value, type: 'array' } : value) as SchemaObject }))
   }
 
   #toConditionals(schema: SchemaObject): NonNullable<ast.SchemaNode['conditionals']> {
