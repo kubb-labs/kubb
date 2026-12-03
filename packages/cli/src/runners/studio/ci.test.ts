@@ -33,8 +33,10 @@ describe('detectCi', () => {
       name: 'acme/api#42',
       commit: 'head1234',
       base: { branch: 'main', id: 'gh:123456:refs/heads/main' },
+      repository: 'acme/api',
+      pullRequestNumber: 42,
     })
-    expect(branch).toEqual({ id: 'gh:123456:refs/heads/main', name: 'acme/api#main', commit: 'merge5678' })
+    expect(branch).toEqual({ id: 'gh:123456:refs/heads/main', name: 'acme/api#main', commit: 'merge5678', repository: 'acme/api' })
   })
 
   it.each([
@@ -42,7 +44,7 @@ describe('detectCi', () => {
       ci: 'GitHub Actions',
       fallback: 'the run id',
       env: { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY_ID: '123456', GITHUB_REPOSITORY: 'acme/api', GITHUB_RUN_ID: '987' },
-      expected: { id: 'gh:123456:987', name: 'acme/api#987' },
+      expected: { id: 'gh:123456:987', name: 'acme/api#987', repository: 'acme/api' },
     },
     {
       ci: 'GitLab CI',

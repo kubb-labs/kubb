@@ -624,6 +624,14 @@ export type SnapshotUploadMetadata = {
    */
   baseId?: string
   /**
+   * The repository the CI run builds, as `owner/name` on GitHub. Absent on a provider the CLI reads none from.
+   */
+  repository?: string
+  /**
+   * The pull request the CI run belongs to. Absent on a branch run.
+   */
+  pullRequestNumber?: number
+  /**
    * Content fingerprint per generated file, keyed by path relative to the project root.
    */
   hashes: Record<string, string>

@@ -35,7 +35,15 @@ async function findPackageJson(directory: string): Promise<{ name: string; versi
 function resolveCiIdentity(options: SnapshotOptions): CiContext {
   const detected = detectCi()
   // A custom --id drops the detected base, since runs on that branch may use a custom id too.
-  const ci = options.id ? { id: options.id, name: detected?.name ?? options.id, commit: detected?.commit } : detected
+  const ci = options.id
+    ? {
+        id: options.id,
+        name: detected?.name ?? options.id,
+        commit: detected?.commit,
+        repository: detected?.repository,
+        pullRequestNumber: detected?.pullRequestNumber,
+      }
+    : detected
 
   if (!ci) {
     throw new Diagnostics.Error({
@@ -243,6 +251,8 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
       version: pkg.version,
       commit: ci.commit,
       baseId: ci.base?.id,
+      repository: ci.repository,
+      pullRequestNumber: ci.pullRequestNumber,
     })
     const result = toResult({ studioUrl: options.studioUrl, snapshot: published, ci })
 

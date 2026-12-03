@@ -196,6 +196,19 @@ describe('snapshot', () => {
     expect(vi.mocked(createSnapshot).mock.calls.map(([options]) => options.baseId)).toStrictEqual([undefined, undefined])
   })
 
+  it('passes on the repository and the pull request of the run, with a custom --id too', async () => {
+    const detected = { id: 'gh:123:42', name: 'acme/api#42', repository: 'acme/api', pullRequestNumber: 42 }
+    vi.mocked(detectCi).mockReturnValueOnce(detected).mockReturnValueOnce(detected)
+
+    await snapshot(baseOptions())
+    await snapshot(baseOptions({ id: 'custom:pr-42' }))
+
+    expect(vi.mocked(createSnapshot).mock.calls.map(([options]) => [options.id, options.repository, options.pullRequestNumber])).toStrictEqual([
+      ['gh:123:42', 'acme/api', 42],
+      ['custom:pr-42', 'acme/api', 42],
+    ])
+  })
+
   it('logs the run to stderr in JSON mode', async () => {
     await snapshot(baseOptions({ json: true }))
 

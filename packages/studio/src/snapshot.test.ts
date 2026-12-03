@@ -195,7 +195,9 @@ describe('createSnapshot', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/snapshots')
     expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_key')
+    expect(new Headers(init.headers).get('prefer')).toBe('respond-async')
     expect(init.redirect).toBe('error')
+    expect(fetchMock).toHaveBeenCalledOnce()
     const body = init.body as FormData
     expect(JSON.parse(String(body.get('metadata'))) as SnapshotUploadMetadata).toStrictEqual({
       id: 'gh:1:pr-2',
@@ -310,6 +312,106 @@ describe('createSnapshot', () => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot }, { status: 201 }))
 
     await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(snapshot)
+  })
+
+  it('sends the repository and the pull request of the CI run', async () => {
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: published }, { status: 201 }))
+
+    await createSnapshot({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(String((init.body as FormData).get('metadata'))) as SnapshotUploadMetadata).toMatchObject({
+      repository: 'acme/api',
+      pullRequestNumber: 2,
+    })
+  })
+
+  describe('when Studio stores the snapshot in the background', () => {
+    const accepted = (headers?: HeadersInit) => Response.json({ snapshot: published }, { status: 202, headers })
+    const pending = (headers?: HeadersInit) => new Response(null, { status: 202, headers })
+
+    /**
+     * Runs `createSnapshot` on a fake clock and returns the seconds between the answer to each request and the next request.
+     */
+    async function publish(responses: Array<() => Response>, fallback: () => Response = () => new Response('tarball')) {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      const waits: Array<number> = []
+      let answeredAt = 0
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+        if (fetchMock.mock.calls.length > 1) waits.push((Date.now() - answeredAt) / 1000)
+        answeredAt = Date.now()
+        return (responses.shift() ?? fallback)()
+      })
+
+      let settled = false
+      const result = createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).finally(() => {
+        settled = true
+      })
+      result.catch(() => {})
+      while (!settled) {
+        await vi.advanceTimersByTimeAsync(500)
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+
+      return { result, waits, fetchMock }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('polls the package URL with the CI key until Studio answers 200', async () => {
+      const { result, waits, fetchMock } = await publish([accepted, pending])
+
+      await expect(result).resolves.toStrictEqual(published)
+      expect(waits).toStrictEqual([2, 2])
+      const [url, init] = fetchMock.mock.calls[2] as [URL, RequestInit]
+      expect(url.href).toBe('https://studio.test/snapshots/snap-1.tgz')
+      expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_key')
+      expect(init.redirect).toBe('error')
+    })
+
+    it('waits as long as Retry-After asks, between one and 30 seconds', async () => {
+      const { waits } = await publish([
+        () => accepted({ 'retry-after': '5' }),
+        () => pending({ 'retry-after': '0' }),
+        () => pending({ 'retry-after': '600' }),
+        () => pending({ 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' }),
+      ])
+
+      expect(waits).toStrictEqual([5, 1, 30, 2])
+    })
+
+    it('fails with the reason when Studio answers 409 for a failed run', async () => {
+      const { result, fetchMock } = await publish([accepted, pending, () => Response.json({ message: 'Storage is full' }, { status: 409 })])
+
+      await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot (status 409): Storage is full')
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+
+    it('fails when the snapshot is gone', async () => {
+      const { result } = await publish([accepted, () => new Response(null, { status: 404 })])
+
+      await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot (status 404)')
+    })
+
+    it('stops polling after five minutes', async () => {
+      const { result, waits } = await publish([accepted], pending)
+
+      await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot within 5 minutes')
+      expect(waits.reduce((sum, wait) => sum + wait, 0)).toBeLessThan(300)
+      expect(waits.length).toBeGreaterThan(100)
+    })
+
+    it('refuses to send the CI key to a snapshot URL on another host', async () => {
+      const { result, fetchMock } = await publish([
+        () => Response.json({ snapshot: { ...published, snapshotIdUrl: 'https://evil.test/snapshots/snap-1.tgz' } }, { status: 202 }),
+      ])
+
+      await expect(result).rejects.toThrow('Kubb Studio returned a snapshot URL outside https://studio.test')
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
   })
 
   it('names the upgrade page when Studio refuses the snapshot over a limit', async () => {
