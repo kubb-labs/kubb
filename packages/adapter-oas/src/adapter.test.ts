@@ -1111,7 +1111,42 @@ describe('adapterOas options', () => {
     )!
     const cat = ast.schema.narrow(ast.ref.getSchema(pet.members![0]!), 'intersection')
 
-    expect(cat?.members?.flatMap((member) => member.conditionals ?? [])).toHaveLength(1)
+    const merged = ast.schema.narrow(cat?.members?.[1], 'object')
+
+    expect(merged?.properties.map((property) => property.name)).toStrictEqual(['note', 'result'])
+    expect(merged?.conditionals).toMatchObject([
+      { if: { properties: [{ name: 'result', required: true }] }, then: { properties: [{ name: 'note', required: true }] } },
+    ])
+  })
+
+  it('reads the conditionals next to allOf and properties once', async () => {
+    const { node } = await adapterOas({ validate: false }).parse({
+      type: 'data',
+      data: {
+        openapi: '3.1.0',
+        info: { title: 'r', version: '1' },
+        paths: {},
+        components: {
+          schemas: {
+            Animal: { type: 'object', properties: { id: { type: 'string' } } },
+            Cat: {
+              allOf: [{ $ref: '#/components/schemas/Animal' }],
+              properties: { note: { type: 'string' }, result: { type: 'string' } },
+              if: { required: ['result'] },
+              then: { required: ['note'] },
+            },
+          },
+        },
+      },
+    })
+
+    const cat = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Cat'),
+      'intersection',
+    )
+
+    expect(cat?.conditionals).toHaveLength(1)
+    expect(cat?.members?.flatMap((member) => member.conditionals ?? [])).toStrictEqual([])
   })
 
   it('preserves separate alias and target conditional pairs and their used refs', async () => {
