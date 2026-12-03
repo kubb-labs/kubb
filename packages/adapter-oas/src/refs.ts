@@ -23,6 +23,7 @@ export class Refs {
   readonly #document: Document
   readonly #pointerCache = new Map<string, unknown>()
   readonly #resolvedNodeCache = memo.create<string, ast.SchemaNode | null>()
+  readonly #mergedNodeCache = memo.create<string, ast.SchemaNode>()
   readonly #resolvingRefs = new Set<string>()
 
   constructor(document: Document) {
@@ -108,20 +109,25 @@ export class Refs {
         throw error
       }
       if (referenced === null) return null
-      return this.whileResolving(refPath, () => parse({ schema: referenced }))
+      return this.#parseResolving(refPath, () => parse({ schema: referenced }))
     })
   }
 
   /**
-   * Runs `fn` with `refPath` marked as resolving, as `resolveNode` marks it while it parses the target,
-   * so a `$ref` back to `refPath` inside `fn` resolves as a cycle. Returns `null` without running `fn`
-   * when `refPath` is already resolving.
+   * Parses a schema built from the target of `refPath`, such as the target with the keywords next to a
+   * `$ref` merged in, once per `key`. Like `resolveNode`, it marks `refPath` as resolving while `parse`
+   * runs, so a `$ref` back to it resolves as a cycle, and returns `null` when `refPath` already is.
    */
-  whileResolving<T>(refPath: string, fn: () => T): T | null {
+  resolveMergedNode(refPath: string, key: string, parse: () => ast.SchemaNode): ast.SchemaNode | null {
     if (this.#resolvingRefs.has(refPath)) return null
+
+    return memo(this.#mergedNodeCache, key, () => this.#parseResolving(refPath, parse))
+  }
+
+  #parseResolving<T>(refPath: string, parse: () => T): T {
     this.#resolvingRefs.add(refPath)
     try {
-      return fn()
+      return parse()
     } finally {
       this.#resolvingRefs.delete(refPath)
     }

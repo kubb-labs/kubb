@@ -119,7 +119,7 @@ function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<stri
 /**
  * Keywords that narrow a string, number or array value.
  */
-const narrowingKeys = [
+const narrowingKeys = new Set([
   'format',
   'minLength',
   'maxLength',
@@ -132,7 +132,7 @@ const narrowingKeys = [
   'minItems',
   'maxItems',
   'uniqueItems',
-] as const
+])
 
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
@@ -144,8 +144,9 @@ const conditionalKeys = new Set(['if', 'then', 'else', 'dependentRequired', 'dep
 /**
  * Parses the narrowing keywords next to a `$ref`, or next to a one-member `allOf`, merged into the schema it ends at,
  * the same way a component that is a `$ref` with keywords inlines its target. Returns `undefined`, so it stays a
- * reference, for a target that composes schemas, lists `enum` values, is not a string, number or array, sets a
- * keyword next to the `$ref` to another value, or is already being parsed, as it is at a `$ref` back to itself.
+ * reference, when other keywords than narrowing ones and annotations sit next to the `$ref`, and for a target that
+ * composes schemas, lists `enum` values, is not a string, number or array, sets one of the keywords to another value,
+ * or is already being parsed, as it is at a `$ref` back to itself.
  */
 function parseIntoTarget({
   member,
@@ -154,7 +155,8 @@ function parseIntoTarget({
   parse,
   refs,
 }: Pick<ConvertContext, 'name' | 'parse' | 'refs'> & { member: SchemaObject | ReferenceObject; keywords: SchemaObject }): ast.SchemaNode | undefined {
-  if (!narrowingKeys.some((key) => keywords[key] !== undefined)) return undefined
+  const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
+  if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
 
   const seen = new Set<string>()
   let ref: string | undefined
@@ -172,18 +174,22 @@ function parseIntoTarget({
   const types = (Array.isArray(target.type) ? target.type : [target.type]).filter((type) => type !== 'null')
   if (types.length !== 1 || !narrowableTypes.has(types[0]!)) return undefined
 
-  const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   const own = target as Record<string, unknown>
-  if (usage.some(([key, value]) => !annotationKeys.has(key) && own[key] !== undefined && own[key] !== value)) return undefined
+  // Any other keyword, such as `anyOf` or `items`, changes how the merged schema parses, which can drop the target's own keywords.
+  const merges = ([key, value]: [string, unknown]) =>
+    annotationKeys.has(key) || key.startsWith('x-') || (own[key] === undefined ? narrowingKeys.has(key) || key === 'nullable' : own[key] === value)
+  if (!usage.every(merges)) return undefined
   // A `format` the target lacks parses the merged schema as that format, and a format node such as `email` has no `pattern`.
   const addsFormat = keywords.format !== undefined && target.format === undefined
   if (addsFormat && Object.keys(target).some((key) => key !== 'type' && key !== 'nullable' && !annotationKeys.has(key))) return undefined
 
-  const merged = { ...target, ...Object.fromEntries(usage) }
+  // `example` and `examples` hold one annotation, so either next to the `$ref` replaces both of the target's.
+  const { example: _example, examples: _examples, ...withoutExamples } = target
+  const merged = { ...(extractExamples(keywords) ? withoutExamples : target), ...Object.fromEntries(usage) }
   const parseMerged = () => parse({ schema: merged, name })
   if (!ref) return parseMerged()
 
-  return refs.whileResolving(ref, parseMerged) ?? undefined
+  return refs.resolveMergedNode(ref, JSON.stringify([ref, name ?? null, usage]), parseMerged) ?? undefined
 }
 
 /**
