@@ -333,7 +333,7 @@ describe('createSnapshot', () => {
     /**
      * Runs `createSnapshot` on a fake clock and returns the seconds between the answer to each request and the next request.
      */
-    async function publish(responses: Array<() => Response>, fallback: () => Response = () => new Response('tarball')) {
+    async function publish(responses: Array<() => Response>, fallback: () => Response = () => new Response(null, { status: 200 })) {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
       const waits: Array<number> = []
       let answeredAt = 0
@@ -361,13 +361,13 @@ describe('createSnapshot', () => {
       vi.restoreAllMocks()
     })
 
-    it('polls the package URL with the CI key until Studio answers 200', async () => {
+    it('polls the status of the snapshot with the CI key until Studio answers 200', async () => {
       const { result, waits, fetchMock } = await publish([accepted, pending])
 
       await expect(result).resolves.toStrictEqual(published)
       expect(waits).toStrictEqual([2, 2])
       const [url, init] = fetchMock.mock.calls[2] as [URL, RequestInit]
-      expect(url.href).toBe('https://studio.test/snapshots/snap-1.tgz')
+      expect(url.href).toBe('https://api.studio.test/v1/snapshots/snap-1')
       expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_key')
       expect(init.redirect).toBe('error')
     })
@@ -402,15 +402,6 @@ describe('createSnapshot', () => {
       await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot within 5 minutes')
       expect(waits.reduce((sum, wait) => sum + wait, 0)).toBeLessThan(300)
       expect(waits.length).toBeGreaterThan(100)
-    })
-
-    it('refuses to send the CI key to a snapshot URL on another host', async () => {
-      const { result, fetchMock } = await publish([
-        () => Response.json({ snapshot: { ...published, snapshotIdUrl: 'https://evil.test/snapshots/snap-1.tgz' } }, { status: 202 }),
-      ])
-
-      await expect(result).rejects.toThrow('Kubb Studio returned a snapshot URL outside https://studio.test')
-      expect(fetchMock).toHaveBeenCalledOnce()
     })
   })
 

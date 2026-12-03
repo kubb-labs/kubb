@@ -10,7 +10,7 @@ import { generationFailure, hashOf, relativeStoragePath } from './generations.ts
 import { MAX_SNAPSHOT_BYTES, type PublishedSnapshot, type SnapshotUploadMetadata } from './protocol.ts'
 import { toPackageName } from './resolveConfig.ts'
 import { runTool } from './runTool.ts'
-import { defaultStudioUrl, publicApiUrl, secureUrl } from './url.ts'
+import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const UPLOAD_TIMEOUT_MS = 120_000
 // How long Studio gets to store a snapshot it accepted with a 202, so a CI job never waits on it forever.
@@ -288,28 +288,11 @@ export async function createSnapshot({
 
   const snapshot = await uploadSnapshot({ url, apiKey, body, signal })
   if (snapshot.retryAfter !== undefined) {
-    await waitForStoredSnapshot({ url: packageUrl({ studioUrl, path: snapshot.published.snapshotIdUrl }), apiKey, delay: snapshot.retryAfter, signal })
+    const status = publicApiUrl({ studioUrl, path: `/snapshots/${encodeURIComponent(snapshot.published.id)}` })
+    await waitForStoredSnapshot({ url: status, apiKey, delay: snapshot.retryAfter, signal })
   }
 
   return snapshot.published
-}
-
-/**
- * Where a published snapshot's package is, on the Studio origin. A path that leaves that origin is refused, so the CI
- * key only goes to the Studio it was made for.
- */
-function packageUrl({ studioUrl, path }: { studioUrl: string; path: string }): URL {
-  const origin = secureUrl({ studioUrl, path: '' }).origin
-  const url = new URL(path, origin)
-  if (url.origin !== origin)
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.inputRequestFailed,
-      severity: 'error',
-      message: `Kubb Studio returned a snapshot URL outside ${origin}`,
-      help: 'Try again later.',
-    })
-
-  return url
 }
 
 /**
@@ -337,8 +320,8 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Polls the package URL of a snapshot Studio accepted with a 202 until Studio has stored it. Throws when Studio answers
- * anything but 200 or 202, such as 409 for a failed run, and when the snapshot is not stored within five minutes.
+ * Polls `GET /v1/snapshots/{id}` for a snapshot Studio accepted with a 202 until Studio has stored it. Throws when Studio
+ * answers anything but 200 or 202, such as 409 for a failed run, and when the snapshot is not stored within five minutes.
  */
 async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
   const deadline = Date.now() + STORE_TIMEOUT_MS
@@ -351,7 +334,7 @@ async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL;
     // A redirect would forward the CI key to wherever it points.
     const response = await fetch(url, { headers: { 'x-api-key': apiKey }, redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
     if (response.status === 200) {
-      // Only the status matters, not the tarball.
+      // Only the status matters, not the body.
       await response.body?.cancel()
       return
     }
