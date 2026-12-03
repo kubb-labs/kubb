@@ -49,7 +49,7 @@ type ParseInputContext = {
 type ParsedSchemas = {
   parsedByName: Map<string, ast.SchemaNode>
   refAliasMap: Map<string, ast.RefSchemaNode>
-  discriminatorChildMap: Map<string, DiscriminatorTarget> | null
+  discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null
 }
 
 class Adapter {
@@ -194,7 +194,7 @@ class Adapter {
       }
     }
 
-    const discriminatorChildMap: Map<string, DiscriminatorTarget> | null =
+    const discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null =
       discriminatorParentNodes.length > 0 ? buildDiscriminatorChildMap(discriminatorParentNodes) : null
 
     return { parsedByName, refAliasMap, discriminatorChildMap }
@@ -246,8 +246,7 @@ function resolveSchemaNodes({
     const aliasTarget = refAliasMap.get(name)?.name
     const aliased = aliasTarget ? parsedByName.get(aliasTarget) : undefined
     const parsed = parsedByName.get(name)!
-    const child = discriminatorChildMap?.get(name)
-    const base = child ? patchDiscriminatorNode(parsed, child) : parsed
+    const base = (discriminatorChildMap?.get(name) ?? []).reduce(patchDiscriminatorNode, parsed)
     const resolved = aliased ? { ...aliased, name, pointer: parsed.pointer } : base
     const node = isAliasCycle(name) ? createCycleNode(name, parsed.pointer) : resolved
 

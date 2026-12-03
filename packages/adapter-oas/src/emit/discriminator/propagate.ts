@@ -25,7 +25,7 @@ function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; 
 }
 
 /**
- * Maps each child schema's emitted name to its discriminator patch data by scanning the given
+ * Maps each child schema's emitted name to its discriminator patch data, one entry per discriminator property, by scanning the given
  * AST schema nodes, and the schemas nested in them, for union schemas that carry a `discriminatorPropertyName`.
  * A union can sit at the root, inside an intersection (a union with shared properties), on a property, or on array `items`.
  * Ref targets are not followed.
@@ -33,8 +33,8 @@ function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; 
  * Called on a small pre-parsed subset of schemas (only the discriminator parents)
  * rather than on all schemas at once.
  */
-export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<string, DiscriminatorTarget> {
-  const childMap = new Map<string, DiscriminatorTarget>()
+export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<string, Array<DiscriminatorTarget>> {
+  const childMap = new Map<string, Array<DiscriminatorTarget>>()
   const unions = schemas.flatMap((schema) => ast.node.collect<ast.SchemaNodeByType['union']>(schema, { schema: (node) => ast.schema.narrow(node, 'union') }))
 
   for (const unionNode of unions) {
@@ -44,9 +44,12 @@ export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<
     for (const member of unionNode.members) {
       const child = memberDiscriminant({ member, propertyName })
       if (!child) continue
-      const existing = childMap.get(child.name)
-      const enumValues = [...new Set([...(existing?.enumValues ?? []), ...child.enumValues])]
-      childMap.set(child.name, { propertyName: existing?.propertyName ?? propertyName, enumValues })
+      // Values merge per property name, so a child of unions on different properties gets one discriminant for each.
+      const targets = childMap.get(child.name) ?? []
+      const existing = targets.find((target) => target.propertyName === propertyName)
+      if (existing) existing.enumValues = [...new Set([...existing.enumValues, ...child.enumValues])]
+      else targets.push({ propertyName, enumValues: child.enumValues })
+      childMap.set(child.name, targets)
     }
   }
 

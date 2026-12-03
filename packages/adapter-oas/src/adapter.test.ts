@@ -654,6 +654,27 @@ describe('adapterOas options', () => {
     expect(one?.properties.at(-1)?.schema).toMatchObject({ type: 'enum', enumValues: expect.arrayContaining(['one', 'first']) })
   })
 
+  it('pins one discriminant per property name when unions on different properties target the same child', async () => {
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          NestedObject: { type: 'object', properties: { test: nestedUnion } },
+          Root: { ...nestedUnion, discriminator: { propertyName: 'kind', mapping: { first: '#/components/schemas/TargetOne' } } },
+          ...targets,
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+    const one = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'TargetOne'),
+      'object',
+    )
+
+    expect(one?.properties.find((property) => property.name === 'type')?.schema).toMatchObject({ type: 'enum', enumValues: ['one'] })
+    expect(one?.properties.find((property) => property.name === 'kind')?.schema).toMatchObject({ type: 'enum', enumValues: ['first'] })
+  })
+
   it('leaves children of a nested discriminated union unchanged for discriminator: preserve', async () => {
     const spec = { ...minimalSpec, components: { schemas: { NestedObject: { type: 'object', properties: { test: nestedUnion } }, ...targets } } }
     const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
