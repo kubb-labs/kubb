@@ -1082,6 +1082,38 @@ describe('adapterOas options', () => {
     expect(statusIn('Order')).toMatchObject({ type: 'enum', enumValues: ['shipped'] })
   })
 
+  it('keeps the conditionals of an allOf member in the schema a ref resolves to', async () => {
+    const { node } = await adapterOas({ validate: false }).parse({
+      type: 'data',
+      data: {
+        openapi: '3.1.0',
+        info: { title: 'r', version: '1' },
+        paths: {},
+        components: {
+          schemas: {
+            Animal: { type: 'object', required: ['kind'], properties: { kind: { type: 'string', enum: ['cat', 'dog'] } } },
+            Cat: {
+              allOf: [
+                { $ref: '#/components/schemas/Animal' },
+                { type: 'object', properties: { note: { type: 'string' }, result: { type: 'string', enum: ['OK', 'ESCALATE'] } } },
+                { type: 'object', if: { required: ['result'], properties: { result: { const: 'ESCALATE' } } }, then: { required: ['note'] } },
+              ],
+            },
+            Pet: { oneOf: [{ $ref: '#/components/schemas/Cat' }] },
+          },
+        },
+      },
+    })
+
+    const pet = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Pet'),
+      'union',
+    )
+    const cat = ast.schema.narrow(ast.schema.narrow(pet?.members?.[0], 'ref')?.schema ?? undefined, 'intersection')
+
+    expect(cat?.members?.flatMap((member) => member.conditionals ?? [])).toHaveLength(1)
+  })
+
   it('preserves separate alias and target conditional pairs and their used refs', async () => {
     const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
     const target = { type: 'number', description: 'target', if: ref('TargetIf'), then: ref('TargetThen') }

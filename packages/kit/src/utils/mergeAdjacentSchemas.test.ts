@@ -33,6 +33,16 @@ describe('mergeAdjacentObjects', () => {
     expect(mergeAdjacentObjects([makeObject(['a']), makeObject(['b'])])[0]?.extensions).toBeUndefined()
   })
 
+  it('keeps the conditionals of merged members', () => {
+    const condition = (prop: string) => ({ if: makeObject([prop]), then: makeObject(['note']) })
+    const [merged] = mergeAdjacentObjects([
+      { ...makeObject(['a']), conditionals: [condition('a')] },
+      { ...makeObject([]), conditionals: [condition('b')] },
+    ])
+    expect(merged?.conditionals).toStrictEqual([condition('a'), condition('b')])
+    expect(mergeAdjacentObjects([makeObject(['a']), makeObject(['b'])])[0]?.conditionals).toBeUndefined()
+  })
+
   it('does not merge across a named object', () => {
     const result = mergeAdjacentObjects([makeObject(['a']), makeObject(['b'], 'Named'), makeObject(['c'])])
     expect(summarize(result)).toStrictEqual([

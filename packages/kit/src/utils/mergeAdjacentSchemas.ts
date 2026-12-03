@@ -4,7 +4,8 @@ import type { SchemaNode } from '@kubb/ast'
 /**
  * Merges a run of adjacent anonymous object members into one. Named or non-object members break the
  * run and pass through unchanged. The merge follows member order, so callers control which members
- * combine by where they place them in the sequence.
+ * combine by where they place them in the sequence. The merged object keeps the `if`/`then`/`else`
+ * conditionals of every member, because each one applies to the whole value.
  *
  * @example
  * ```ts
@@ -23,6 +24,9 @@ export function* mergeAdjacentObjectsLazy(members: Iterable<SchemaNode>): Genera
           ...accObject,
           properties: [...(accObject.properties ?? []), ...(objectMember.properties ?? [])],
           ...((accObject.extensions || objectMember.extensions) && { extensions: { ...accObject.extensions, ...objectMember.extensions } }),
+          ...((accObject.conditionals || objectMember.conditionals) && {
+            conditionals: [...(accObject.conditionals ?? []), ...(objectMember.conditionals ?? [])],
+          }),
         })
         continue
       }
