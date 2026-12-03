@@ -9,6 +9,67 @@ outline: 2
 
 # Changelog
 
+## v5.30.0 — Dec 3, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- `not`, `contains`, and `if`/`then`/`else` checks keep working with `emptySchemaType: 'void'` or `unknownType: 'void'`. A subschema without a type inside them reads as `unknown`. ([#4878](https://github.com/kubb-labs/kubb/pull/4878))
+- `if`/`then`/`else`, `dependentRequired`, and `dependentSchemas` of an inline `allOf` member stay in the schema a `$ref` resolves to. ([#4879](https://github.com/kubb-labs/kubb/pull/4879))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio snapshot` sends the repository and pull request of a GitHub Actions run, and waits until Kubb Studio has stored the snapshot. ([#4873](https://github.com/kubb-labs/kubb/pull/4873))
+
+### @kubb/studio
+
+#### Features
+
+- Breaking for the Studio connection: `jobId` is now `runId`, and `AgentMessage.JOB_REQUIRED` is now `AgentMessage.RUN_REQUIRED`. Upgrade Kubb Studio and its agents together. ([#4876](https://github.com/kubb-labs/kubb/pull/4876))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- An `enum` declared inside a function compiles to an object instead of being dropped. ([#4880](https://github.com/kubb-labs/kubb/pull/4880))
+
+## v5.29.5 — Dec 3, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- With `discriminator: 'propagate'`, a discriminator on a property or on array `items` gives each `$ref` member its required discriminant, such as `type: 'one'`. ([#4872](https://github.com/kubb-labs/kubb/pull/4872))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Inlining is faster on large specs, because a function body parses once instead of five times. The generated output stays the same. ([#4870](https://github.com/kubb-labs/kubb/pull/4870))
+
+## v5.29.4 — Dec 2, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- A `prefixItems` tuple is closed when `maxItems` is no larger than its length, so `@kubb/plugin-zod` and `@kubb/plugin-valibot` print it without a rest element. ([#4865](https://github.com/kubb-labs/kubb/pull/4865))
+
+  ```diff
+  - export const coordinateSchema = z.tuple([z.number(), z.number()], z.unknown())
+  + export const coordinateSchema = z.tuple([z.number(), z.number()])
+  ```
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Remove the `sandbox` and `global` agent kinds. Kubb Studio runs its free sandbox in the browser, and a hosted agent is always `managed`. ([#4862](https://github.com/kubb-labs/kubb/pull/4862))
+- Add `serveAgent` and `lineTransport`, which serve the agent's commands to one local peer over a socket or stdin and stdout. ([#4862](https://github.com/kubb-labs/kubb/pull/4862))
+
 ## v5.29.3 — Dec 1, 2026
 
 ### @kubb/adapter-oas
