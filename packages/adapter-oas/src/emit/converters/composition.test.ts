@@ -253,6 +253,9 @@ describe('keywords next to a $ref', () => {
         Status: { type: 'string', enum: ['on', 'off'] },
         TextOrCount: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
         Pet: { type: 'object', properties: { id: { type: 'string' } } },
+        CompanyMail: { type: 'string', pattern: '@example[.]com$' },
+        Switches: { type: 'array', items: { type: 'string', enum: ['on', 'off'] } },
+        Anything: true,
       },
     },
   } as unknown as Document
@@ -289,10 +292,24 @@ describe('keywords next to a $ref', () => {
       { title: 'a union', target: 'TextOrCount', keywords: { maximum: 5 } },
       { title: 'an object', target: 'Pet', keywords: { maxLength: 2 } },
       { title: 'a target with another bound', target: 'Short', keywords: { maxLength: 30 } },
+      { title: 'a pattern a new format would drop', target: 'CompanyMail', keywords: { format: 'email' } },
+      { title: 'items the usage would replace', target: 'Switches', keywords: { maxItems: 3, items: { type: 'string' as const } } },
+      { title: 'a boolean schema', target: 'Anything', keywords: { maxLength: 2 } },
     ])('keeps the reference to $title', ({ target, keywords }) => {
       const ref = `#/components/schemas/${target}`
 
       expect(parseSchema(ctx, { schema: toSchema(ref, keywords) })).toMatchObject({ type: 'ref', ref })
+    })
+
+    it('keeps a reference where the target refers back to itself', () => {
+      const ref = '#/components/schemas/Tree'
+      const tree = { type: 'array', items: toSchema(ref, { maxItems: 3 }) } as SchemaObject
+      const treeDocument = { ...document, components: { schemas: { Tree: tree } } } as Document
+
+      expect(parseSchema({ document: treeDocument, refs: createRefs(treeDocument) }, { schema: tree })).toMatchObject({
+        type: 'array',
+        items: [{ type: 'array', max: 3, items: [{ type: 'ref', ref }] }],
+      })
     })
   })
 })

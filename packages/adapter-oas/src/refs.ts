@@ -108,13 +108,23 @@ export class Refs {
         throw error
       }
       if (referenced === null) return null
-      this.#resolvingRefs.add(refPath)
-      try {
-        return parse({ schema: referenced })
-      } finally {
-        this.#resolvingRefs.delete(refPath)
-      }
+      return this.whileResolving(refPath, () => parse({ schema: referenced }))
     })
+  }
+
+  /**
+   * Runs `fn` with `refPath` marked as resolving, as `resolveNode` marks it while it parses the target,
+   * so a `$ref` back to `refPath` inside `fn` resolves as a cycle. Returns `null` without running `fn`
+   * when `refPath` is already resolving.
+   */
+  whileResolving<T>(refPath: string, fn: () => T): T | null {
+    if (this.#resolvingRefs.has(refPath)) return null
+    this.#resolvingRefs.add(refPath)
+    try {
+      return fn()
+    } finally {
+      this.#resolvingRefs.delete(refPath)
+    }
   }
 
   /**
