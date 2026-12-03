@@ -258,6 +258,7 @@ describe('keywords next to a $ref', () => {
         Anything: true,
         Positive: { type: 'number', minimum: 0 },
         Sampled: { type: 'string', examples: ['base'] },
+        NotNullText: { type: 'string', nullable: false },
       },
     },
   } as unknown as Document
@@ -273,7 +274,7 @@ describe('keywords next to a $ref', () => {
         title: 'maxLength and pattern to a string',
         target: 'Text',
         keywords: { maxLength: 10, pattern: '^[a-z]+$' },
-        expected: { type: 'string', max: 10, pattern: '^[a-z]+$' },
+        expected: { type: 'string', max: 10, pattern: '^[a-z]+$', nullable: undefined },
       },
       {
         title: 'a format to a string',
@@ -290,6 +291,12 @@ describe('keywords next to a $ref', () => {
         target: 'Sampled',
         keywords: { maxLength: 10, example: 'usage' },
         expected: { type: 'string', max: 10, examples: ['usage'] },
+      },
+      {
+        title: 'an x-nullable over the nullable of the target',
+        target: 'NotNullText',
+        keywords: { maxLength: 10, 'x-nullable': true },
+        expected: { type: 'string', max: 10, nullable: true },
       },
     ])('applies $title', ({ target, keywords, expected }) => {
       expect(parseSchema(ctx, { schema: toSchema(`#/components/schemas/${target}`, keywords) })).toMatchObject(expected)

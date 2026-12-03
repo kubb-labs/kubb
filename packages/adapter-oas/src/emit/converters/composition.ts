@@ -137,59 +137,119 @@ const narrowingKeys = new Set([
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
 /**
+ * Keywords that make a schema a composition or a fixed set of values.
+ */
+const compositionKeys = new Set(['allOf', 'anyOf', 'oneOf', 'not', 'enum', 'const'])
+
+/**
  * The parser reads these into `conditionals` from the schema it was called with, so a merged copy leaves them out.
  */
 const conditionalKeys = new Set(['if', 'then', 'else', 'dependentRequired', 'dependentSchemas'])
 
 /**
- * Parses the narrowing keywords next to a `$ref`, or next to a one-member `allOf`, merged into the schema it ends at,
- * the same way a component that is a `$ref` with keywords inlines its target. Returns `undefined`, so it stays a
- * reference, when other keywords than narrowing ones and annotations sit next to the `$ref`, and for a target that
- * composes schemas, lists `enum` values, is not a string, number or array, sets one of the keywords to another value,
- * or is already being parsed, as it is at a `$ref` back to itself.
+ * Spellings of one keyword: any of them next to a `$ref` replaces all of the target's.
  */
-function parseIntoTarget({
-  member,
-  keywords,
-  name,
-  parse,
-  refs,
-}: Pick<ConvertContext, 'name' | 'parse' | 'refs'> & { member: SchemaObject | ReferenceObject; keywords: SchemaObject }): ast.SchemaNode | undefined {
+const spellings = [
+  ['example', 'examples'],
+  ['nullable', 'x-nullable'],
+]
+
+/**
+ * Parses `{ $ref, ...keywords }` with the keywords merged into the target, or returns `undefined` to keep the reference.
+ */
+export function convertNarrowedRef({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
+  const { $ref, ...keywords } = schema
+
+  return parseNarrowed({ $ref: $ref! }, keywords, { name, parse, refs })
+}
+
+/**
+ * Parses `{ allOf: [member], ...keywords }` with the keywords merged into the member's target, or returns `undefined`.
+ */
+export function convertNarrowedAllOf({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
+  const { allOf, ...keywords } = mergeAnnotations(schema)
+
+  return allOf?.length === 1 ? parseNarrowed(allOf[0], keywords, { name, parse, refs }) : undefined
+}
+
+/**
+ * Follows `member` through aliases to a plain string, number or array target, checks that every keyword next to it
+ * can merge, and parses the merge once per target and keywords. A target already being parsed keeps the reference.
+ */
+function parseNarrowed(
+  member: unknown,
+  keywords: SchemaObject,
+  { name, parse, refs }: { name: ConvertContext['name']; parse: ConvertContext['parse']; refs: Refs },
+): ast.SchemaNode | undefined {
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
 
-  const seen = new Set<string>()
-  let ref: string | undefined
-  let resolved: unknown = member
-  // Only an alias, a schema that is only a `$ref`, is followed: keywords beside a `$ref` further down would be lost.
-  while (isReference(resolved) && Object.keys(resolved).length === 1 && !seen.has(resolved.$ref)) {
-    ref = resolved.$ref
-    seen.add(ref)
-    resolved = refs.resolve(ref, { report: false })
-  }
-  if (!resolved || typeof resolved !== 'object' || isReference(resolved)) return undefined
-  const target = resolved as SchemaObject
-  if (target.allOf || target.anyOf || target.oneOf || target.not || target.enum || 'const' in target) return undefined
+  const { ref, target } = resolveAlias(member, refs)
+  if (!isNarrowable(target) || !usage.every(([key, value]) => canMerge(target, key, value))) return undefined
 
-  const types = (Array.isArray(target.type) ? target.type : [target.type]).filter((type) => type !== 'null')
-  if (types.length !== 1 || !narrowableTypes.has(types[0]!)) return undefined
-
-  const own = target as Record<string, unknown>
-  // Any other keyword, such as `anyOf` or `items`, changes how the merged schema parses, which can drop the target's own keywords.
-  const merges = ([key, value]: [string, unknown]) =>
-    annotationKeys.has(key) || key.startsWith('x-') || (own[key] === undefined ? narrowingKeys.has(key) || key === 'nullable' : own[key] === value)
-  if (!usage.every(merges)) return undefined
-  // A `format` the target lacks parses the merged schema as that format, and a format node such as `email` has no `pattern`.
-  const addsFormat = keywords.format !== undefined && target.format === undefined
-  if (addsFormat && Object.keys(target).some((key) => key !== 'type' && key !== 'nullable' && !annotationKeys.has(key))) return undefined
-
-  // `example` and `examples` hold one annotation, so either next to the `$ref` replaces both of the target's.
-  const { example: _example, examples: _examples, ...withoutExamples } = target
-  const merged = { ...(extractExamples(keywords) ? withoutExamples : target), ...Object.fromEntries(usage) }
-  const parseMerged = () => parse({ schema: merged, name })
+  const parseMerged = () => parse({ schema: mergeKeywords(target, usage), name })
   if (!ref) return parseMerged()
 
   return refs.resolveMergedNode(ref, JSON.stringify([ref, name ?? null, usage]), parseMerged) ?? undefined
+}
+
+/**
+ * Follows aliases, schemas that are only a `$ref`, to the schema they end at. A `$ref` with keywords of its own ends the walk.
+ */
+function resolveAlias(member: unknown, refs: Refs): { ref: string | undefined; target: unknown } {
+  const seen = new Set<string>()
+  let ref: string | undefined
+  let target = member
+  while (isReference(target) && Object.keys(target).length === 1 && !seen.has(target.$ref)) {
+    ref = target.$ref
+    seen.add(ref)
+    target = refs.resolve(ref, { report: false })
+  }
+
+  return { ref, target }
+}
+
+/**
+ * Whether the target is one plain string, number or array schema.
+ */
+function isNarrowable(target: unknown): target is SchemaObject {
+  if (!target || typeof target !== 'object' || isReference(target)) return false
+  if (Object.keys(target).some((key) => compositionKeys.has(key))) return false
+  const { type } = target as SchemaObject
+  const types = (Array.isArray(type) ? type : [type]).filter((entry) => entry !== 'null')
+
+  return types.length === 1 && narrowableTypes.has(types[0]!)
+}
+
+/**
+ * Whether a keyword next to a `$ref` replaces the target's: an annotation, `nullable` or an `x-` extension.
+ */
+function isOverride(key: string): boolean {
+  return annotationKeys.has(key) || key === 'nullable' || key.startsWith('x-')
+}
+
+/**
+ * Whether a keyword next to a `$ref` merges into the target without changing how the target parses.
+ */
+function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
+  if (isOverride(key)) return true
+  const own = (target as Record<string, unknown>)[key]
+  if (own !== undefined) return own === value
+  // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
+  if (key === 'format') return Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
+
+  return narrowingKeys.has(key)
+}
+
+/**
+ * The target with the keywords next to a `$ref` on top.
+ */
+function mergeKeywords(target: SchemaObject, usage: Array<[string, unknown]>): SchemaObject {
+  const keys = new Set(usage.map(([key]) => key))
+  const replaced = new Set(spellings.filter((group) => group.some((key) => keys.has(key))).flat())
+  const kept = Object.entries(target).filter(([key]) => !replaced.has(key))
+
+  return Object.fromEntries([...kept, ...usage]) as SchemaObject
 }
 
 /**
@@ -201,10 +261,6 @@ function parseIntoTarget({
  * Circular refs are detected in `refs.resolveNode` and leave `schema` as `null`.
  */
 export function convertRef({ schema, name, nullable, defaultValue, document, parse, refs, renames }: ConvertContext): ast.SchemaNode {
-  const { $ref: _ref, ...keywords } = schema
-  const merged = parseIntoTarget({ member: { $ref: schema.$ref! }, keywords, name, parse, refs })
-  if (merged) return merged
-
   const refPath = schema.$ref
   const resolvedSchema = refPath ? refs.resolveNode(refPath, parse) : null
   const ctx = { schema, name, nullable, defaultValue }
@@ -337,10 +393,6 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
 
   if (isSingleMemberAllOf(schema)) {
     const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
-    const { allOf: _allOf, ...keywords } = schema
-    const merged = parseIntoTarget({ member: memberSchema!, keywords, name, parse, refs })
-    if (merged) return merged
-
     const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
     const { kind: _kind, ...memberNodeProps } = memberNode
     const mergedNullable = nullable || memberNode.nullable || undefined
