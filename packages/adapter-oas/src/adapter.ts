@@ -49,7 +49,7 @@ type ParseInputContext = {
 type ParsedSchemas = {
   parsedByName: Map<string, ast.SchemaNode>
   refAliasMap: Map<string, ast.RefSchemaNode>
-  discriminatorChildMap: Map<string, DiscriminatorTarget> | null
+  discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null
 }
 
 class Adapter {
@@ -194,15 +194,25 @@ class Adapter {
       }
     }
 
-    const discriminatorChildMap: Map<string, DiscriminatorTarget> | null =
+    const discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null =
       discriminatorParentNodes.length > 0 ? buildDiscriminatorChildMap(discriminatorParentNodes) : null
 
     return { parsedByName, refAliasMap, discriminatorChildMap }
   }
 }
 
-function isDiscriminatorParent(schema: SchemaObject): boolean {
-  return Boolean((schema.oneOf ?? schema.anyOf) && schema.discriminator?.propertyName)
+/**
+ * Returns `true` when the schema, or any schema nested in it, is a `oneOf`/`anyOf` with a discriminator,
+ * such as a union declared on a property or on array `items`.
+ */
+function isDiscriminatorParent(schema: unknown, seen = new WeakSet<object>()): boolean {
+  if (!schema || typeof schema !== 'object' || seen.has(schema)) return false
+  seen.add(schema)
+
+  const { oneOf, anyOf, discriminator } = schema as SchemaObject
+  if ((oneOf ?? anyOf) && discriminator?.propertyName) return true
+
+  return Object.values(schema).some((value) => isDiscriminatorParent(value, seen))
 }
 
 function resolveSchemaNodes({
@@ -236,8 +246,7 @@ function resolveSchemaNodes({
     const aliasTarget = refAliasMap.get(name)?.name
     const aliased = aliasTarget ? parsedByName.get(aliasTarget) : undefined
     const parsed = parsedByName.get(name)!
-    const child = discriminatorChildMap?.get(name)
-    const base = child ? patchDiscriminatorNode(parsed, child) : parsed
+    const base = (discriminatorChildMap?.get(name) ?? []).reduce(patchDiscriminatorNode, parsed)
     const resolved = aliased ? { ...aliased, name, pointer: parsed.pointer } : base
     const node = isAliasCycle(name) ? createCycleNode(name, parsed.pointer) : resolved
 
