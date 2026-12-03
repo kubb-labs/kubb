@@ -1,6 +1,6 @@
 import { ast } from '@kubb/kit'
 import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
-import { isAnnotationMember } from './emit/converters/composition.ts'
+import { acceptAnyValue, isAnnotationMember } from './emit/converters/composition.ts'
 import { createNode } from './emit/createNode.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
 import { flattenSchema } from './emit/schemaShape.ts'
@@ -141,7 +141,7 @@ export class SchemaParser {
     const { required, type, ...rest } = value as SchemaObject
     // A subschema with only `required`, such as `{ required: ['postalCode'] }`, would otherwise parse as `unknown`.
     if (Array.isArray(required) && required.length && (type === undefined || type === 'object') && !Object.keys(rest).length) return this.#requireKeys(required)
-    return this.parse({ schema: value as SchemaObject })
+    return acceptAnyValue(this.parse({ schema: value as SchemaObject }))
   }
 
   #toConditionals(schema: SchemaObject): NonNullable<ast.SchemaNode['conditionals']> {
