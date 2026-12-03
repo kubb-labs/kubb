@@ -3,7 +3,7 @@ import { ast, type CodeNode, type NodeKind } from '@kubb/ast'
 /**
  * What a piece of node text holds, so a fragment such as a type or a parameter list is parsed as one.
  */
-export type InlineTextKind = 'code' | 'type' | 'value' | 'parameters' | 'typeParameters'
+export type InlineTextKind = 'code' | 'body' | 'type' | 'value' | 'parameters' | 'typeParameters'
 
 // The string fields of each node kind and what they hold. `inherit` is the kind of the text around the node.
 const TEXT_FIELDS: Partial<Record<NodeKind, Readonly<Record<string, InlineTextKind | 'inherit'>>>> = {
@@ -14,8 +14,9 @@ const TEXT_FIELDS: Partial<Record<NodeKind, Readonly<Record<string, InlineTextKi
   Const: { type: 'type' },
 }
 
-// What the nested `nodes` of a node hold: a type's body, a constant's value, or code.
-const NESTED_KIND: Partial<Record<NodeKind, InlineTextKind>> = { Type: 'type', Const: 'value', Function: 'code', ArrowFunction: 'code' }
+// What the nested `nodes` of a node hold: a type's body, a constant's value, a function's statements, or code. An arrow
+// function stays `code`, because a single-line one holds an expression instead of statements.
+const NESTED_KIND: Partial<Record<NodeKind, InlineTextKind>> = { Type: 'type', Const: 'value', Function: 'body', ArrowFunction: 'code' }
 
 /**
  * Rewrites every string field of `nodes`, passing what each one holds. JSDoc stays as written.

@@ -30,7 +30,7 @@ describe('rewriteNodes', () => {
         ['pet: Pet', 'parameters'],
         ['T = Pet', 'typeParameters'],
         ['Pet', 'type'],
-        ['return pet', 'code'],
+        ['return pet', 'body'],
       ],
     },
     {
