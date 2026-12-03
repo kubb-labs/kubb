@@ -201,8 +201,19 @@ class Adapter {
   }
 }
 
-function isDiscriminatorParent(schema: SchemaObject): boolean {
-  return Boolean((schema.oneOf ?? schema.anyOf) && schema.discriminator?.propertyName)
+/**
+ * Returns `true` when the schema, or any schema nested in it, is a `oneOf`/`anyOf` with a discriminator,
+ * such as a union declared on a property or on array `items`.
+ */
+function isDiscriminatorParent(schema: unknown, seen = new WeakSet<object>()): boolean {
+  if (!schema || typeof schema !== 'object' || seen.has(schema)) return false
+  seen.add(schema)
+  if (Array.isArray(schema)) return schema.some((item) => isDiscriminatorParent(item, seen))
+
+  const { oneOf, anyOf, discriminator } = schema as SchemaObject
+  if ((oneOf ?? anyOf) && discriminator?.propertyName) return true
+
+  return Object.values(schema).some((value) => isDiscriminatorParent(value, seen))
 }
 
 function resolveSchemaNodes({
