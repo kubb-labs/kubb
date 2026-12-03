@@ -1,5 +1,39 @@
 # Changelog
 
+## v5.30.1 — Dec 3, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- A command, event, or result of the Studio connection now names another resource as an object. The earlier names are gone, so an agent on this release needs a Kubb Studio that sends the new ones.
+  
+  - A run is `run.id` in `GenerateInput`, `ReadFilesInput`, `ReadInputInput`, `GenerationEvent`, and `DiskOutput`, where it was `runId`.
+  - `AgentConnectInfo` has `agent.slug` and `organization.slug`, where it had `agentSlug` and `organizationSlug`. The `studio:connected` hook gets the new names.
+  - `PairingResult` has `organization.slug` next to `agent`, where it had `agent.organizationSlug`.
+  - `AgentMessage.STUDIO_OUTDATED` is removed. A request that names no `run.id` is refused with `AgentMessage.RUN_REQUIRED`.
+  
+  `baseId` in the snapshot metadata and the credentials `kubb studio` stores stay as they are. ([#4882](https://github.com/kubb-labs/kubb/pull/4882), [`22b4b13`](https://github.com/kubb-labs/kubb/commit/22b4b13502ea0506678a0675096f8a959eaff893))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- A command, event, or result of the Studio connection now names another resource as an object. The earlier names are gone, so an agent on this release needs a Kubb Studio that sends the new ones.
+  
+  - A run is `run.id` in `GenerateInput`, `ReadFilesInput`, `ReadInputInput`, `GenerationEvent`, and `DiskOutput`, where it was `runId`.
+  - `AgentConnectInfo` has `agent.slug` and `organization.slug`, where it had `agentSlug` and `organizationSlug`. The `studio:connected` hook gets the new names.
+  - `PairingResult` has `organization.slug` next to `agent`, where it had `agent.organizationSlug`.
+  - `AgentMessage.STUDIO_OUTDATED` is removed. A request that names no `run.id` is refused with `AgentMessage.RUN_REQUIRED`.
+  
+  `baseId` in the snapshot metadata and the credentials `kubb studio` stores stay as they are. ([#4882](https://github.com/kubb-labs/kubb/pull/4882), [`22b4b13`](https://github.com/kubb-labs/kubb/commit/22b4b13502ea0506678a0675096f8a959eaff893))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.30.0 — Dec 3, 2026
 
 ### @kubb/adapter-oas
