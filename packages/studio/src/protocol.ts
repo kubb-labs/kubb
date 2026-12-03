@@ -165,24 +165,63 @@ export type GenerationEventPayloads = {
 }
 
 /**
+ * How a request, an event, or an output set names its run. Send and read `run.id`.
+ */
+export type RunRef = {
+  run: { id: string }
+  /**
+   * @deprecated Use `run.id`. A copy for a Kubb Studio or an agent from before `run.id`.
+   */
+  runId?: string
+  /**
+   * @deprecated Use `run.id`. A copy for a Kubb Studio or an agent from before `runId`.
+   */
+  jobId?: string
+}
+
+/**
+ * Names a run for a peer of any version: `run.id`, plus the deprecated `runId` and `jobId` copies an older peer reads.
+ *
+ * @example
+ * ```ts
+ * agent.startGeneration({ ...runRef(run.id), config })
+ * ```
+ */
+export function runRef(id: string): Required<RunRef> {
+  return { run: { id }, runId: id, jobId: id }
+}
+
+/**
+ * The id of the run a peer names, or `undefined` when it names none. Reads `run.id` first, then the `runId` or `jobId` an older peer sends.
+ *
+ * @example
+ * ```ts
+ * const runId = runIdOf(event)
+ * ```
+ */
+export function runIdOf(ref: { run?: { id?: unknown } | null; runId?: unknown; jobId?: unknown } | null | undefined): string | undefined {
+  const id = ref?.run?.id ?? ref?.runId ?? ref?.jobId
+  return typeof id === 'string' && id ? id : undefined
+}
+
+/**
  * Versioned envelope around one lifecycle event. Cap'n Web streams preserve the order the agent
  * emitted them in, so the receiver replays a run by reading the stream straight through.
  */
 export type GenerationEvent = {
   [Type in GenerationEventType]: { type: Type; data: GenerationEventPayloads[Type] }
-}[GenerationEventType] & {
-  version: 1
-  runId: string
-  timestamp: number
-}
+}[GenerationEventType] &
+  RunRef & {
+    version: 1
+    timestamp: number
+  }
 
 /**
- * Asks the agent to run one generation. `runId` tags every event the run emits so a caller
+ * Asks the agent to run one generation. `run.id` tags every event the run emits so a caller
  * watching several runs can tell them apart. `requestedBy` names the Studio user in the agent's
  * command log.
  */
-export type GenerateInput = {
-  runId: string
+export type GenerateInput = RunRef & {
   config: JSONKubbConfig
   /**
    * Display name of the Studio user who asked for the run, shown in the agent's run log.
@@ -280,8 +319,7 @@ export type RemoveExtensionResult = { removed: boolean; reason?: string; permiss
 /**
  * Reads an immutable output set kept on disk, from a generation or the initial connection.
  */
-export type ReadFilesInput = {
-  runId: string
+export type ReadFilesInput = RunRef & {
   paths: Array<string>
   cursor?: number
   limit?: number
@@ -300,7 +338,7 @@ export type ReadFilesResult = { files: Record<string, string>; pages?: Record<st
 /**
  * Asks for the Kubb AST one run parsed its spec into. A run the agent no longer keeps fails with {@link AgentMessage.GENERATION_GONE}.
  */
-export type ReadInputInput = { runId: string }
+export type ReadInputInput = RunRef
 
 /**
  * The run's `InputNode`, as JSON. A ref schema names its target, which `input.schemas` holds, without a copy.
@@ -318,7 +356,7 @@ export const AgentMessage = {
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
   RUN_REQUIRED: 'The request must name a run',
   /**
-   * A request that names its run as `jobId`, as Kubb Studio did before `runId`.
+   * @deprecated No request is refused with it anymore: the agent reads `runId` and `jobId` as `run.id`.
    */
   STUDIO_OUTDATED: 'This Kubb Studio is older than this agent. Upgrade Kubb Studio, or run the Kubb version it supports',
   CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins and parsers as lists of named entries and the adapter as an object',
@@ -376,7 +414,16 @@ export type AgentConnectInfo = {
    * may generate from a spec Studio sends: the content, a URL, or a git file.
    */
   managed?: boolean
-  agentSlug: string
+  agent: { slug: string }
+  /** The organization that owns the agent. Absent when Studio sends none. */
+  organization?: { slug: string }
+  /**
+   * @deprecated Use `agent.slug`. What a Kubb Studio from before `agent.slug` sends.
+   */
+  agentSlug?: string
+  /**
+   * @deprecated Use `organization.slug`. What a Kubb Studio from before `organization.slug` sends.
+   */
   organizationSlug?: string
   studioVersion: string
   /**
@@ -517,8 +564,7 @@ export type ConnectMessagePayload = {
   signature?: string
 }
 
-export type DiskOutput = {
-  runId: string
+export type DiskOutput = RunRef & {
   files: Array<string>
   hashes: Record<string, string>
 }

@@ -16,7 +16,15 @@ describe('Generation event stream', () => {
 
     await expect(reading).resolves.toStrictEqual({
       done: false,
-      value: { version: 1, runId: 'run-1', type: 'kubb:error', data: [{ message: 'broken', stack: undefined }], timestamp: expect.any(Number) },
+      value: {
+        version: 1,
+        run: { id: 'run-1' },
+        runId: 'run-1',
+        jobId: 'run-1',
+        type: 'kubb:error',
+        data: [{ message: 'broken', stack: undefined }],
+        timestamp: expect.any(Number),
+      },
     })
     await expect(reader.read()).resolves.toStrictEqual({ done: true, value: undefined })
   })

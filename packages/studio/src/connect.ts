@@ -41,6 +41,8 @@ import {
   type InstallExtensionResult,
   type RemoveExtensionInput,
   type RemoveExtensionResult,
+  runIdOf,
+  runRef,
   type SaveConfigInput,
   type SaveResult,
   type UpdateExtensionsInput,
@@ -216,16 +218,8 @@ export type ServeAgentOptions = Pick<
   transport: RpcTransport
 }
 
-/** Why a request does not name its run, or `undefined` when it does. A Studio from before `runId` sends `jobId`. */
-function runProblem(input: { runId?: unknown; jobId?: unknown } | null | undefined): AgentMessage | undefined {
-  if (typeof input?.runId === 'string' && input.runId) return undefined
-  return typeof input?.jobId === 'string' ? AgentMessage.STUDIO_OUTDATED : AgentMessage.RUN_REQUIRED
-}
-
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
-  const unnamed = runProblem(input)
-  if (unnamed === AgentMessage.STUDIO_OUTDATED) return unnamed
-  if (unnamed || !Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
+  if (!runIdOf(input) || !Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
@@ -316,7 +310,13 @@ class Agent extends RpcTarget implements AgentApi {
     })
   }
 
-  async #connect(info: AgentConnectInfo): Promise<ConnectMessagePayload> {
+  async #connect(sent: AgentConnectInfo): Promise<ConnectMessagePayload> {
+    // A Studio from before `agent.slug` sends the flat names.
+    const info: AgentConnectInfo = {
+      ...sent,
+      agent: sent.agent ?? { slug: sent.agentSlug ?? '' },
+      ...(!sent.organization && sent.organizationSlug && { organization: { slug: sent.organizationSlug } }),
+    }
     this.#session.info = info
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
@@ -358,13 +358,15 @@ class Agent extends RpcTarget implements AgentApi {
     if (!files) return undefined
 
     const { runId, output } = await this.#generations.keepInitial(files)
-    return { runId, files: output.paths, hashes: output.hashes }
+    return { ...runRef(runId), files: output.paths, hashes: output.hashes }
   }
 
   startGeneration(input: GenerateInput): GenerationRun {
-    const stream = createGenerationStream({ hooks: this.#options.hooks, runId: input.runId, debug: this.#options.debug })
+    // An older Studio names the run `runId` or `jobId`. A request that names none gets an empty id, which `#runGeneration` refuses.
+    const runId = runIdOf(input) ?? ''
+    const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
     const controller = new AbortController()
-    const result = this.#runGeneration(input, controller).then(
+    const result = this.#runGeneration({ ...input, run: { id: runId } }, controller).then(
       (value) => stream.close().then(() => value),
       (error: unknown) => {
         stream.fail(error)
@@ -389,8 +391,7 @@ class Agent extends RpcTarget implements AgentApi {
     // Checked before the first `await`, so two calls in the same tick can't both pass.
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
     // The run id becomes a key for the kept output, so a malformed one is refused before any work.
-    const unnamed = runProblem(input)
-    if (unnamed) return this.#refuse({ message: unnamed })
+    if (!input.run.id) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
     if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: AgentMessage.CONFIG_PATCH_INVALID })
     if (this.#session.active) return this.#refuse({ message: AgentMessage.GENERATION_IN_PROGRESS })
     if (this.#session.install) return this.#refuse({ message: AgentMessage.INSTALL_IN_PROGRESS })
@@ -493,13 +494,13 @@ class Agent extends RpcTarget implements AgentApi {
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
     if (!this.#permissions.allowReadAst) return this.#refuse({ message: AgentMessage.READ_AST_NOT_ALLOWED, permission: AgentPermission.READ_AST })
-    const unnamed = runProblem(input)
-    if (unnamed) return this.#refuse({ message: unnamed })
+    const runId = runIdOf(input)
+    if (!runId) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
 
-    const generation = await this.#generations.get(input.runId)
+    const generation = await this.#generations.get(runId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
-    const kept = generation.inputBytes ? await this.#generations.readInput(input.runId) : undefined
+    const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: AgentMessage.NO_INPUT })
     await this.#logCommand('readInput', 'read the API input')
 
@@ -512,11 +513,13 @@ class Agent extends RpcTarget implements AgentApi {
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
+    const runId = runIdOf(input)
     const problem = fileRequestProblem(input)
-    if (problem) return this.#refuse({ message: problem })
+    // `fileRequestProblem` already refuses a request without a run. The second check only narrows the type.
+    if (problem || !runId) return this.#refuse({ message: problem ?? AgentMessage.FILE_REQUEST_INVALID })
     const { paths } = input
 
-    const generation = await this.#generations.get(input.runId)
+    const generation = await this.#generations.get(runId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
 
     // Only paths the set holds are read, never an arbitrary path.
@@ -655,7 +658,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
  * @example
  * ```ts
  * const hooks = new Hookable<KubbHooks>()
- * hooks.hook('studio:connected', ({ agentSlug }) => console.log(`Connected as ${agentSlug}`))
+ * hooks.hook('studio:connected', ({ agent }) => console.log(`Connected as ${agent.slug}`))
  *
  * await connectAgent({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', hooks, signal })
  * ```
