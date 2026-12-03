@@ -17,6 +17,10 @@ export type CiContext = {
   commit?: string
   /** The branch a pull request merges into, and the `id` runs on that branch register under. */
   base?: { branch: string; id: string }
+  /** The repository the run builds, as `owner/name`. Read on GitHub Actions only. */
+  repository?: string
+  /** The pull request the run belongs to. Read on GitHub Actions only. */
+  pullRequestNumber?: number
 }
 
 type GithubPullRequest = { number: number; head?: { sha?: string }; base?: { ref?: string } }
@@ -63,6 +67,8 @@ export function detectCi(env: Record<string, string | undefined> = process.env):
       // The head commit, not the merge commit a pull request run checks out.
       commit: pullRequest?.head?.sha ?? env.GITHUB_SHA,
       base: baseBranch ? { branch: baseBranch, id: `gh:${repositoryId}:refs/heads/${baseBranch}` } : undefined,
+      repository: env.GITHUB_REPOSITORY,
+      pullRequestNumber: pullRequest?.number,
     }
   }
 

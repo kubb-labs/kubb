@@ -179,6 +179,10 @@ In CI, `kubb studio snapshot` identifies the CI agent and compares the new snaps
 
 It uploads to the Studio's public API: `POST /v1/snapshots` on the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio` and `https://api.dev.kubb.studio` for `https://dev.kubb.studio`. A Studio on `localhost` takes it on its own origin.
 
+On GitHub Actions, the upload also names the repository and the pull request of the run.
+
+The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI then polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
+
 #### JSON output
 
 `--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `agentUrl`.
