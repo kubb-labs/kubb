@@ -172,17 +172,17 @@ export type GenerationEvent = {
   [Type in GenerationEventType]: { type: Type; data: GenerationEventPayloads[Type] }
 }[GenerationEventType] & {
   version: 1
-  runId: string
+  run: { id: string }
   timestamp: number
 }
 
 /**
- * Asks the agent to run one generation. `runId` tags every event the run emits so a caller
+ * Asks the agent to run one generation. `run.id` tags every event the run emits so a caller
  * watching several runs can tell them apart. `requestedBy` names the Studio user in the agent's
  * command log.
  */
 export type GenerateInput = {
-  runId: string
+  run: { id: string }
   config: JSONKubbConfig
   /**
    * Display name of the Studio user who asked for the run, shown in the agent's run log.
@@ -281,7 +281,7 @@ export type RemoveExtensionResult = { removed: boolean; reason?: string; permiss
  * Reads an immutable output set kept on disk, from a generation or the initial connection.
  */
 export type ReadFilesInput = {
-  runId: string
+  run: { id: string }
   paths: Array<string>
   cursor?: number
   limit?: number
@@ -300,7 +300,7 @@ export type ReadFilesResult = { files: Record<string, string>; pages?: Record<st
 /**
  * Asks for the Kubb AST one run parsed its spec into. A run the agent no longer keeps fails with {@link AgentMessage.GENERATION_GONE}.
  */
-export type ReadInputInput = { runId: string }
+export type ReadInputInput = { run: { id: string } }
 
 /**
  * The run's `InputNode`, as JSON. A ref schema names its target, which `input.schemas` holds, without a copy.
@@ -317,10 +317,6 @@ export const AgentMessage = {
   MANAGED_INPUT_KIND: 'A managed agent generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
   RUN_REQUIRED: 'The request must name a run',
-  /**
-   * A request that names its run as `jobId`, as Kubb Studio did before `runId`.
-   */
-  STUDIO_OUTDATED: 'This Kubb Studio is older than this agent. Upgrade Kubb Studio, or run the Kubb version it supports',
   CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins and parsers as lists of named entries and the adapter as an object',
   FILE_REQUEST_INVALID: 'The request must name an output set and carry paths',
   TOO_MANY_FILES: 'Too many paths were requested at once',
@@ -376,8 +372,9 @@ export type AgentConnectInfo = {
    * may generate from a spec Studio sends: the content, a URL, or a git file.
    */
   managed?: boolean
-  agentSlug: string
-  organizationSlug?: string
+  agent: { slug: string }
+  /** The organization that owns the agent. Absent when Studio sends none. */
+  organization?: { slug: string }
   studioVersion: string
   /**
    * A challenge that an agent with a key signs in {@link ConnectMessagePayload.signature}.
@@ -518,7 +515,7 @@ export type ConnectMessagePayload = {
 }
 
 export type DiskOutput = {
-  runId: string
+  run: { id: string }
   files: Array<string>
   hashes: Record<string, string>
 }

@@ -115,7 +115,7 @@ export async function runGeneration({
 }): Promise<GenerateResult> {
   const { options, session } = context
   const settled = Promise.withResolvers<void>()
-  session.active = { runId: input.runId, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
+  session.active = { runId: input.run.id, abort: () => controller.abort(new Error('Generation canceled')), settled: settled.promise }
   let outputRoot: string | undefined
 
   try {
@@ -191,7 +191,7 @@ async function checkoutManagedInput({ run, studioInput, config }: { run: RunOpti
 // The parsed input is kept only for `readInput`, which needs `allowReadAst`.
 async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnType<typeof generate>> }) {
   const { input, mode, context } = run
-  const { runId } = input
+  const runId = input.run.id
   const output = await mode.generations.keep({ runId, files, maxSetMb: context.maxSetMb })
   const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadAst ? files.input : null, maxSetMb: context.maxSetMb })
   if (!output.paths.length && Object.keys(output.hashes).length) {
@@ -273,7 +273,7 @@ function build({
     }),
   })
     .catch(async (error: unknown) => {
-      await mode.generations.drop(input.runId)
+      await mode.generations.drop(input.run.id)
       await context.logCommand('generate', getErrorMessage(error), input.requestedBy, true)
       throw error
     })

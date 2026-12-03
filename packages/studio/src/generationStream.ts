@@ -133,7 +133,7 @@ export class GenerationStream {
   #emit<Type extends GenerationEventType>({ type, data }: { type: Type; data: GenerationEventPayloads[Type] }): void {
     if (this.#closed) return
     const controller = this.#controller
-    const event = { runId: this.#runId, type, data, version: 1 as const, timestamp: Date.now() } as unknown as GenerationEvent
+    const event = { run: { id: this.#runId }, type, data, version: 1 as const, timestamp: Date.now() } as unknown as GenerationEvent
     if (controller.desiredSize! <= RESERVED_EVENTS && isDiscardable(type)) return
     if (controller.desiredSize! <= 0) {
       this.fail(new Error(`Generation event stream exceeded ${MAX_QUEUED_EVENTS} queued events`))

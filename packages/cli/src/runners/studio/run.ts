@@ -118,7 +118,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
 
   try {
     const privateKey = generateAgentKey()
-    const { token, agent } = await pairAgent({
+    const { token, agent, organization } = await pairAgent({
       studioUrl,
       type: 'local',
       name: path.basename(process.cwd()),
@@ -160,7 +160,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       },
     })
     clearInterval(countdown)
-    spinner.stop(`Paired as ${agent.name}${agent.organizationSlug ? ` · org ${agent.organizationSlug}` : ''}`)
+    spinner.stop(`Paired as ${agent.name}${organization?.slug ? ` · org ${organization.slug}` : ''}`)
 
     const paired: Credentials = {
       studioUrl,
@@ -169,7 +169,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       privateKey,
       agentId: agent.id,
       agentSlug: agent.slug,
-      ...(agent.organizationSlug ? { organizationSlug: agent.organizationSlug } : {}),
+      ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
     }
     const credentials = await updateCredentials((stored) => {
       // Read under the lock, so permissions saved while the pairing waited are kept.
@@ -225,7 +225,7 @@ export async function redeemPairing(
   { pairingCode, signal }: { pairingCode: string; signal?: AbortSignal },
 ): Promise<Credentials> {
   const privateKey = generateAgentKey()
-  const { token, agent, expiresIn } = await redeemPairingCode({
+  const { token, agent, organization, expiresIn } = await redeemPairingCode({
     studioUrl,
     pairingCode,
     name: path.basename(process.cwd()),
@@ -243,7 +243,7 @@ export async function redeemPairing(
     privateKey,
     agentId: agent.id,
     agentSlug: agent.slug,
-    ...(agent.organizationSlug ? { organizationSlug: agent.organizationSlug } : {}),
+    ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
   }
   // Pairing again from the same client and machine finds the same agent, so its saved permissions carry forward.
   const credentials = await updateCredentials((stored) => {
@@ -251,7 +251,7 @@ export async function redeemPairing(
     return { ...paired, ...(keepsIdentity && stored.projects ? { projects: stored.projects } : {}) }
   })
 
-  logStep(`Paired as ${agent.name}${agent.organizationSlug ? ` · org ${agent.organizationSlug}` : ''} with a pairing code`)
+  logStep(`Paired as ${agent.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
   console.log(`Credentials stored in ${getCredentialsPath()}`)
 
   return credentials

@@ -140,7 +140,7 @@ function mockPairing(agentId: string = credentials.agentId, organizationSlug?: s
       1,
     )
 
-    return { token: 'new-token', agent: { id: agentId, slug: 'slug', name: 'demo', organizationSlug } }
+    return { token: 'new-token', agent: { id: agentId, slug: 'slug', name: 'demo' }, ...(organizationSlug && { organization: { slug: organizationSlug } }) }
   })
 }
 
@@ -343,7 +343,7 @@ function fakeTty() {
 const connected = {
   url: options.studioUrl,
   versions: { studio: '1.0.0', kubb: '5.0.0', agent: '0.0.0' },
-  agentSlug: 'slug',
+  agent: { slug: 'slug' },
   studioVersion: '1.0.0',
 }
 

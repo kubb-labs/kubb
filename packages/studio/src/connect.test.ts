@@ -84,7 +84,7 @@ vi.mock('@kubb/core', async (importOriginal) => {
 })
 
 const studioUrl = 'https://studio.test'
-const info: AgentConnectInfo = { agentSlug: 'brave-otter', organizationSlug: 'acme', studioVersion: '1.0.0' }
+const info: AgentConnectInfo = { agent: { slug: 'brave-otter' }, organization: { slug: 'acme' }, studioVersion: '1.0.0' }
 const cleanups: Array<() => Promise<void>> = []
 
 afterEach(async () => {
@@ -163,7 +163,7 @@ function withHooks(): { hooks: Hookable<KubbHooks>; heard: (name: keyof KubbHook
 }
 
 async function run({ agent, runId, requestedBy }: { agent: AgentApi; runId: string; requestedBy?: string }) {
-  return agent.startGeneration({ runId, config: {}, requestedBy }).result()
+  return agent.startGeneration({ run: { id: runId }, config: {}, requestedBy }).result()
 }
 
 // A refusal has a diagnostic; an allowed path that does not exist fails as a missing file.
@@ -319,7 +319,7 @@ describe('the handshake', () => {
     const { sockets } = startAgent({ permissions: { allowRead: true } })
     await vi.waitFor(() => expect(sockets).toHaveLength(1))
 
-    await expect(sockets[0]!.agent.readFiles({ runId: 'run-1', paths: [] })).rejects.toThrow('Studio must call connect() before any other command')
+    await expect(sockets[0]!.agent.readFiles({ run: { id: 'run-1' }, paths: [] })).rejects.toThrow('Studio must call connect() before any other command')
   })
 })
 
@@ -486,7 +486,7 @@ describe('a managed run', () => {
   it('refuses a file path from Studio on a managed agent, which has no business reading its disk', async () => {
     const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: { input: '/etc/passwd' } }).result()).rejects.toThrow(AgentMessage.MANAGED_INPUT_KIND)
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input: '/etc/passwd' } }).result()).rejects.toThrow(AgentMessage.MANAGED_INPUT_KIND)
   })
 
   it.each([
@@ -495,7 +495,7 @@ describe('a managed run', () => {
   ])('refuses %s before it fetches anything', async (_label, input) => {
     const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: { input } }).result()).rejects.toThrow(/https repository URL|not a public address/)
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input } }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
 
   it('limits the harness of a managed agent to public addresses, and leaves the global fetch alone', async () => {
@@ -510,7 +510,7 @@ describe('a managed run', () => {
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: {} }).result()).rejects.toThrow('not a public address')
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow('not a public address')
     // The token refresh runs in the same process and posts through the global fetch, so it must not be swapped.
     expect(global).toBe(original)
   })
@@ -524,7 +524,7 @@ describe('a managed run', () => {
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs })
 
-    await agent.startGeneration({ runId: 'run-1', config: {} }).result()
+    await agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
 
     expect(options?.harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
   })
@@ -544,7 +544,7 @@ describe('a managed run', () => {
     }
     const { agent } = await connectStudio({ loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
 
-    const run = agent.startGeneration({ runId: 'run-1', config: {} }).result()
+    const run = agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
     await vi.waitFor(() => expect(calls).toBe(2))
     const reply = await agent.connect({ ...info, managed: false })
     gate.resolve()
@@ -558,16 +558,16 @@ describe('a managed run', () => {
   it('refuses a managed input that names a file through a non-http URL', async () => {
     const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: { input: 'C:\\specs\\openapi.yaml' } }).result()).rejects.toThrow(
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'C:\\specs\\openapi.yaml' } }).result()).rejects.toThrow(
       AgentMessage.MANAGED_INPUT_KIND,
     )
   })
 
   it.each([
-    ['a missing run id', { runId: '' }, AgentMessage.RUN_REQUIRED],
-    ['a run id that is not a string', { runId: 42 }, AgentMessage.RUN_REQUIRED],
-    ['a jobId, as a Studio from before runId sends', { jobId: 'job-1' }, AgentMessage.STUDIO_OUTDATED],
-    ['plugins that are not a list', { runId: 'run-1', config: { plugins: 'plugin-ts' } }, AgentMessage.CONFIG_PATCH_INVALID],
+    ['a missing run id', { run: { id: '' } }, AgentMessage.RUN_REQUIRED],
+    ['a run id that is not a string', { run: { id: 42 } }, AgentMessage.RUN_REQUIRED],
+    ['a runId, as a Studio from before run.id sends', { runId: 'run-1' }, AgentMessage.RUN_REQUIRED],
+    ['plugins that are not a list', { run: { id: 'run-1' }, config: { plugins: 'plugin-ts' } }, AgentMessage.CONFIG_PATCH_INVALID],
   ])('refuses %s before it generates', async (_label, input, message) => {
     const { agent } = await connectStudio()
 
@@ -579,7 +579,7 @@ describe('a managed run', () => {
     const warn = heard('kubb:warn')
     const { agent } = await connectStudio({ hooks, connectInfo: { ...info, managed: true } })
 
-    await agent.startGeneration({ runId: 'run-1', config: { input: 'openapi: 3.1.0' } }).result()
+    await agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } }).result()
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -593,7 +593,7 @@ describe('a managed run', () => {
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
-    await agent.startGeneration({ runId: 'run-1', config: { input: 'git+https://example.com/api.git#main:specs/openapi.yaml' } }).result()
+    await agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'git+https://example.com/api.git#main:specs/openapi.yaml' } }).result()
 
     expect(parse).toHaveBeenCalledWith({ type: 'path', path: '/checkout/specs/openapi.yaml' }, expect.anything())
     await expect(readsThrough(harness, '/checkout/specs/pet.yaml')).resolves.toBe(true)
@@ -604,7 +604,7 @@ describe('a managed run', () => {
     const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
     const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: {} }).result()).rejects.toThrow(/https repository URL|not a public address/)
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
 
   it.each([
@@ -620,7 +620,7 @@ describe('a managed run', () => {
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { agent } = await connectStudio({ ...options, loadConfigs, connectInfo: { ...info, ...kind } })
 
-    await agent.startGeneration({ runId: 'run-1', config }).result()
+    await agent.startGeneration({ run: { id: 'run-1' }, config }).result()
 
     await expect(readsThrough(harness, join(root, 'pet.yaml'))).resolves.toBe(expected.inside)
     await expect(readsThrough(harness, '/kubb-outside/pet.yaml')).resolves.toBe(expected.outside)
@@ -637,7 +637,7 @@ it('ignores a security option Studio sends with a generation', async () => {
   const { agent } = await connectStudio({ loadConfigs })
   const config = { security: { read: true, net: true } }
 
-  await agent.startGeneration({ runId: 'run-1', config: config as never }).result()
+  await agent.startGeneration({ run: { id: 'run-1' }, config: config as never }).result()
 
   expect(harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
 })
@@ -691,7 +691,7 @@ describe('installExtension', () => {
       reason: AgentMessage.INSTALL_IN_PROGRESS,
     })
     await expect(agent.updateExtensions({})).resolves.toMatchObject({ updated: false, reason: AgentMessage.INSTALL_IN_PROGRESS })
-    await expect(agent.startGeneration({ runId: 'run-1', config: {} }).result()).rejects.toThrow(AgentMessage.INSTALL_IN_PROGRESS)
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow(AgentMessage.INSTALL_IN_PROGRESS)
 
     socket.close(1006)
     await vi.waitFor(() => expect(signal.aborted).toBe(true))
@@ -795,7 +795,7 @@ describe('installExtension', () => {
 
     await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: AgentMessage.SAVE_IN_PROGRESS })
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toMatchObject({ outcomes: [{ applied: false, reason: AgentMessage.SAVE_IN_PROGRESS }] })
-    await expect(agent.startGeneration({ runId: 'run-1', config: {} }).result()).rejects.toThrow(AgentMessage.SAVE_IN_PROGRESS)
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow(AgentMessage.SAVE_IN_PROGRESS)
     await expect(save).resolves.toMatchObject({ outcomes: [{ edit }] })
     expect(x).not.toHaveBeenCalled()
   })
@@ -856,7 +856,7 @@ describe('generation reports', () => {
   it('tells Studio, through the event stream, that a project agent ignored its spec', async () => {
     const { agent } = await connectStudio()
 
-    const run = agent.startGeneration({ runId: 'run-1', config: { input: 'openapi: 3.1.0' } })
+    const run = agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
     const [seen] = await Promise.all([events(run), run.result()])
 
     expect(seen).toContainEqual({
@@ -870,7 +870,7 @@ describe('generation reports', () => {
     const error = heard('kubb:error')
     const { agent } = await connectStudio({ hooks })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: { plugins: [{ name: 'not-a-plugin' }] } }).result()).rejects.toThrow(
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: 'not-a-plugin' }] } }).result()).rejects.toThrow(
       'is not an installed Kubb plugin',
     )
     expect(error).toHaveBeenCalledWith({ error: expect.objectContaining({ message: expect.stringContaining('is not an installed Kubb plugin') }) })
@@ -882,9 +882,9 @@ describe('generation reports', () => {
     const { agent } = await connectStudio({ hooks, permissions: { allowWrite: true } })
     const output = { path: '../../../home/alice/.ssh/authorized_keys' }
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: { plugins: [{ name: '@kubb/plugin-ts', options: { output } }] } }).result()).rejects.toThrow(
-      'Plugin "plugin-ts" would write to "/home/alice/.ssh/authorized_keys", outside the output folder',
-    )
+    await expect(
+      agent.startGeneration({ run: { id: 'run-1' }, config: { plugins: [{ name: '@kubb/plugin-ts', options: { output } }] } }).result(),
+    ).rejects.toThrow('Plugin "plugin-ts" would write to "/home/alice/.ssh/authorized_keys", outside the output folder')
     expect(error).toHaveBeenCalledOnce()
     expect(disk.storage).toBeUndefined()
   })
@@ -896,8 +896,8 @@ describe('a config array', () => {
   it('generates from the entry Studio names, by position or by name, and the first one otherwise', async () => {
     const { agent } = await connectStudio({ loadConfigs: async () => configs(), permissions: { allowRead: true } })
     const content = async (runId: string, config?: ConfigRef) => {
-      await agent.startGeneration({ runId, config: { config } }).result()
-      return (await agent.readFiles({ runId, paths: ['src/gen/pet.ts'], limit: 10 })).files['src/gen/pet.ts']
+      await agent.startGeneration({ run: { id: runId }, config: { config } }).result()
+      return (await agent.readFiles({ run: { id: runId }, paths: ['src/gen/pet.ts'], limit: 10 })).files['src/gen/pet.ts']
     }
 
     await expect(content('run-1')).resolves.toBe('export const pet = 1')
@@ -908,7 +908,7 @@ describe('a config array', () => {
   it('refuses an entry the file does not have', async () => {
     const { agent } = await connectStudio({ loadConfigs: async () => configs() })
 
-    await expect(agent.startGeneration({ runId: 'run-1', config: { config: 'billing' } }).result()).rejects.toThrow(AgentMessage.CONFIG_ENTRY_NOT_FOUND)
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { config: 'billing' } }).result()).rejects.toThrow(AgentMessage.CONFIG_ENTRY_NOT_FOUND)
     expect(disk.storage).toBeUndefined()
   })
 })
@@ -919,8 +919,10 @@ describe('readFiles', () => {
     const warn = heard('studio:warn')
     const { agent } = await connectStudio({ hooks })
 
-    await expect(agent.readFiles({ runId: 'run-1', paths: ['src/gen/pet.ts'] })).rejects.toThrow(AgentMessage.READ_NOT_ALLOWED)
-    await expect(agent.readFiles({ runId: 'run-1', paths: ['src/gen/pet.ts'] })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_COMMAND_REFUSED' } })
+    await expect(agent.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).rejects.toThrow(AgentMessage.READ_NOT_ALLOWED)
+    await expect(agent.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).rejects.toMatchObject({
+      diagnostic: { code: 'KUBB_STUDIO_COMMAND_REFUSED' },
+    })
     expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowRead' })
   })
 
@@ -928,7 +930,7 @@ describe('readFiles', () => {
     const { agent } = await connectStudio({ permissions: { allowRead: true } })
     await run({ agent, runId: 'run-1' })
 
-    await expect(agent.readFiles({ runId: 'run-1', paths: ['../../etc/passwd', 'src/gen/pet.ts'], limit: 10 })).resolves.toStrictEqual({
+    await expect(agent.readFiles({ run: { id: 'run-1' }, paths: ['../../etc/passwd', 'src/gen/pet.ts'], limit: 10 })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'export const pet = 1' },
       pages: { 'src/gen/pet.ts': { nextCursor: null, totalLines: 1 } },
     })
@@ -938,18 +940,17 @@ describe('readFiles', () => {
     const { agent } = await connectStudio({ permissions: { allowRead: true } })
     await run({ agent, runId: 'run-1' })
 
-    await expect(agent.readFiles({ runId: 'run-1', paths: ['src/gen/pet.ts'], cursor: 0, limit: MAX_PAGE_LINES + 1 })).rejects.toThrow(
+    await expect(agent.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'], cursor: 0, limit: MAX_PAGE_LINES + 1 })).rejects.toThrow(
       AgentMessage.INVALID_PAGE,
     )
   })
 
   it.each([
-    ['no run id', { runId: '', paths: ['src/gen/pet.ts'] }, AgentMessage.FILE_REQUEST_INVALID],
-    ['a jobId, as a Studio from before runId sends', { jobId: 'job-1', paths: ['src/gen/pet.ts'] }, AgentMessage.STUDIO_OUTDATED],
-    ['paths that are not an array', { runId: 'run-1', paths: 'src/gen/pet.ts' }, AgentMessage.FILE_REQUEST_INVALID],
+    ['no run id', { run: { id: '' }, paths: ['src/gen/pet.ts'] }, AgentMessage.FILE_REQUEST_INVALID],
+    ['paths that are not an array', { run: { id: 'run-1' }, paths: 'src/gen/pet.ts' }, AgentMessage.FILE_REQUEST_INVALID],
     [
       'too many paths',
-      { runId: 'run-1', paths: Array.from({ length: MAX_FILES_PER_REQUEST + 1 }, (_, index) => `src/gen/${index}.ts`) },
+      { run: { id: 'run-1' }, paths: Array.from({ length: MAX_FILES_PER_REQUEST + 1 }, (_, index) => `src/gen/${index}.ts`) },
       AgentMessage.TOO_MANY_FILES,
     ],
   ])('refuses a request with %s', async (_label, input, message) => {
@@ -984,7 +985,7 @@ describe('readInput', () => {
     const warn = heard('studio:warn')
     const { agent } = await connectStudio({ hooks })
 
-    await expect(agent.readInput({ runId: 'run-1' })).rejects.toThrow(AgentMessage.READ_AST_NOT_ALLOWED)
+    await expect(agent.readInput({ run: { id: 'run-1' } })).rejects.toThrow(AgentMessage.READ_AST_NOT_ALLOWED)
     expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadAst' })
   })
 
@@ -994,8 +995,8 @@ describe('readInput', () => {
 
     const { agent } = await connectStudio({ permissions: { allowReadAst: true } })
 
-    await expect(agent.readInput({ runId: 'run-1' })).resolves.toStrictEqual({ input: JSON.parse(JSON.stringify(input)) })
-    await expect(agent.readInput({ runId: 'run-unknown' })).rejects.toThrow(AgentMessage.GENERATION_GONE)
+    await expect(agent.readInput({ run: { id: 'run-1' } })).resolves.toStrictEqual({ input: JSON.parse(JSON.stringify(input)) })
+    await expect(agent.readInput({ run: { id: 'run-unknown' } })).rejects.toThrow(AgentMessage.GENERATION_GONE)
   })
 
   it('keeps no input for a run without allowReadAstAst, so a later grant finds none, not even an earlier one with the same id', async () => {
@@ -1006,7 +1007,7 @@ describe('readInput', () => {
 
     const { agent } = await connectStudio({ permissions: { allowReadAst: true } })
 
-    await expect(agent.readInput({ runId: 'run-1' })).rejects.toThrow(AgentMessage.NO_INPUT)
+    await expect(agent.readInput({ run: { id: 'run-1' } })).rejects.toThrow(AgentMessage.NO_INPUT)
   })
 })
 
@@ -1038,7 +1039,7 @@ describe('current disk output', () => {
     const output = (await agent.connect(info)).config.configs[0]!.disk
 
     expect(output?.files.toSorted()).toStrictEqual(['src/gen/empty.ts', 'src/gen/pet.ts'])
-    await expect(agent.readFiles({ runId: output!.runId, paths: ['src/gen/pet.ts', 'src/gen/empty.ts', 'src/other.ts'] })).resolves.toStrictEqual({
+    await expect(agent.readFiles({ run: { id: output!.run.id }, paths: ['src/gen/pet.ts', 'src/gen/empty.ts', 'src/other.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'on disk\n', 'src/gen/empty.ts': '' },
     })
     expect(generationStarted).not.toHaveBeenCalled()
@@ -1050,7 +1051,7 @@ describe('current disk output', () => {
     const { agent } = await connectStudio({ permissions: { allowRead: true } })
     const output = (await agent.connect(info)).config.configs[0]!.disk
     await seedDisk({ 'src/gen/pet.ts': 'second' })
-    await expect(agent.readFiles({ runId: output!.runId, paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
+    await expect(agent.readFiles({ run: { id: output!.run.id }, paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'first' },
     })
   })
@@ -1397,9 +1398,9 @@ describe('serveAgent', () => {
       config: { path: 'kubb.config.ts' },
       permissions: { allowRead: true, allowWrite: false },
     })
-    const run = agent.startGeneration({ runId: 'run-1', config: { input: 'openapi: 3.1.0' } })
+    const run = agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } })
     await expect(run.result()).resolves.toMatchObject({ status: 'success', files: ['src/gen/pet.ts'] })
-    await expect(agent.readFiles({ runId: 'run-1', paths: ['src/gen/pet.ts'] })).resolves.toMatchObject({
+    await expect(agent.readFiles({ run: { id: 'run-1' }, paths: ['src/gen/pet.ts'] })).resolves.toMatchObject({
       files: { 'src/gen/pet.ts': expect.stringContaining('export const pet = 1') },
     })
   })
@@ -1407,7 +1408,7 @@ describe('serveAgent', () => {
   it('refuses a command before the handshake', async () => {
     const { agent } = servePeer()
 
-    await expect(agent.readFiles({ runId: 'run-1', paths: [] })).rejects.toThrow('Studio must call connect() before any other command')
+    await expect(agent.readFiles({ run: { id: 'run-1' }, paths: [] })).rejects.toThrow('Studio must call connect() before any other command')
   })
 
   it('resolves once the peer closes its end, and cancels the generation it left running', async () => {
@@ -1421,7 +1422,7 @@ describe('serveAgent', () => {
     }
     const { agent, done, toAgent } = servePeer({ hooks, loadConfigs })
     await agent.connect(info)
-    const result = agent.startGeneration({ runId: 'run-1', config: {} }).result()
+    const result = agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
     void result.catch(() => {})
     await vi.waitFor(() => expect(calls).toBe(2))
 

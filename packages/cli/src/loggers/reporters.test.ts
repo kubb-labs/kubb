@@ -374,7 +374,7 @@ describe('studio session events', () => {
       await hooks.callHook('studio:connected', {
         url: 'http://localhost:3000',
         versions: { studio: '5.1.0', kubb: '5.0.6', agent: '5.0.6' },
-        agentSlug: 'brave-otter',
+        agent: { slug: 'brave-otter' },
         studioVersion: '5.1.0',
       })
       await hooks.callHook('studio:command', { command: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts' })
@@ -401,7 +401,7 @@ describe('studio session events', () => {
       await hooks.callHook('studio:connected', {
         url: 'http://localhost:3000',
         versions: { studio: '5.1.0', kubb: '5.0.6', agent: '5.0.6' },
-        agentSlug: 'brave-otter',
+        agent: { slug: 'brave-otter' },
         studioVersion: '5.1.0',
       })
       const generation = {
