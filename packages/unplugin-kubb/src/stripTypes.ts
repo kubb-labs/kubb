@@ -1,7 +1,6 @@
 import {
   type AccessorProperty,
-  type ClassDeclaration,
-  type ClassExpression,
+  type Class,
   type Expression,
   type FunctionParameter,
   type MethodDefinition,
@@ -28,10 +27,7 @@ const nodeTypes = {
   variableDeclaration: 'VariableDeclaration',
   variableDeclarator: 'VariableDeclarator',
   objectExpression: 'ObjectExpression',
-  classDeclaration: 'ClassDeclaration',
   importSpecifier: 'ImportSpecifier',
-  tsEnumDeclaration: 'TSEnumDeclaration',
-  tsTypeAliasDeclaration: 'TSTypeAliasDeclaration',
   tsInterfaceDeclaration: 'TSInterfaceDeclaration',
   tsDeclareFunction: 'TSDeclareFunction',
   tsModuleDeclaration: 'TSModuleDeclaration',
@@ -116,20 +112,16 @@ function unwrap(node: { expression: Expression }, ctx: WalkContext): void {
 }
 
 /**
- * Whether a declaration leaves no JavaScript behind: a type, an overload signature, a namespace, an `import =`, or anything under `declare`.
+ * Whether an exported declaration leaves no JavaScript behind: an interface, an overload signature, a namespace, or an `import =`.
+ * An export of a type alias or of anything under `declare` already has the `type` export kind.
  */
 function isTypeOnly(declaration: Node): boolean {
   switch (declaration.type) {
-    case nodeTypes.tsTypeAliasDeclaration:
     case nodeTypes.tsInterfaceDeclaration:
     case nodeTypes.tsDeclareFunction:
     case nodeTypes.tsModuleDeclaration:
     case nodeTypes.tsImportEqualsDeclaration:
       return true
-    case nodeTypes.variableDeclaration:
-    case nodeTypes.classDeclaration:
-    case nodeTypes.tsEnumDeclaration:
-      return declaration.declare === true
     default:
       return false
   }
@@ -157,7 +149,7 @@ function stripParameter(node: FunctionParameter, ctx: WalkContext): void {
 /**
  * Removes a class under `declare` and clears `abstract` on any other.
  */
-function stripClass(node: ClassDeclaration | ClassExpression, ctx: WalkContext): void {
+function stripClass(node: Class, ctx: WalkContext): void {
   if (node.declare) {
     ctx.remove()
     return
@@ -181,7 +173,7 @@ function stripClassMember(node: PropertyDefinition | AccessorProperty | MethodDe
 }
 
 /**
- * What to do with each TypeScript-only node. Every other node is JavaScript already and stays as it is.
+ * How each node loses its TypeScript syntax. A node type not listed has none.
  */
 const visitors: Visitors = {
   TSTypeAliasDeclaration: remove,
@@ -205,8 +197,11 @@ const visitors: Visitors = {
   TSTypeAssertion: unwrap,
   TSInstantiationExpression: unwrap,
   TSEnumDeclaration(node, ctx) {
-    if (node.declare) ctx.remove()
-    else ctx.replace(enumToObject(node))
+    if (node.declare) {
+      ctx.remove()
+      return
+    }
+    ctx.replace(enumToObject(node))
   },
   TSParameterProperty(node, ctx) {
     ctx.replace(node.parameter)
@@ -237,21 +232,17 @@ const visitors: Visitors = {
   VariableDeclarator(node) {
     node.definite = false
   },
-  ClassDeclaration: stripClass,
-  ClassExpression: stripClass,
+  Class: stripClass,
   PropertyDefinition: stripClassMember,
   AccessorProperty: stripClassMember,
   MethodDefinition: stripClassMember,
   Identifier: stripParameter,
-  ObjectPattern: stripParameter,
-  ArrayPattern: stripParameter,
-  AssignmentPattern: stripParameter,
-  RestElement: stripParameter,
+  Pattern: stripParameter,
 }
 
 /**
  * Turns generated TypeScript into JavaScript: types are stripped and enums become plain objects, as `tsc` emits them.
- * Syntax with no JavaScript form, such as a namespace or a constructor parameter property, is dropped.
+ * A namespace is dropped, and a constructor parameter property keeps its parameter without assigning the field.
  */
 export function stripTypes(source: string, fileName: string): string {
   const { program, diagnostics } = parse(source, { lang: 'ts', sourceType: 'module' })
