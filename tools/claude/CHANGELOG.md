@@ -1,5 +1,9 @@
 # @kubb/claude-plugin
 
+## 5.30.0
+
+No changes in this release.
+
 ## 5.29.5
 
 No changes in this release.
