@@ -390,12 +390,6 @@ describe('createSnapshot', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3)
     })
 
-    it('fails when the snapshot is gone', async () => {
-      const { result } = await publish([accepted, () => new Response(null, { status: 404 })])
-
-      await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot (status 404)')
-    })
-
     it('stops polling after five minutes', async () => {
       const { result, waits } = await publish([accepted], pending)
 

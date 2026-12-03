@@ -286,13 +286,14 @@ export async function createSnapshot({
   body.set('metadata', JSON.stringify({ ...metadata, hashes, peerDependencies } satisfies SnapshotUploadMetadata))
   body.set('tarball', new Blob([new Uint8Array(bytes)], { type: 'application/gzip' }), 'snapshot.tgz')
 
-  const snapshot = await uploadSnapshot({ url, apiKey, body, signal })
-  if (snapshot.retryAfter !== undefined) {
-    const status = publicApiUrl({ studioUrl, path: `/snapshots/${encodeURIComponent(snapshot.published.id)}` })
-    await waitForStoredSnapshot({ url: status, apiKey, delay: snapshot.retryAfter, signal })
+  const { published, status, headers } = await uploadSnapshot({ url, apiKey, body, signal })
+  // A Studio that stores the snapshot in the request answers 201.
+  if (status === 202) {
+    const statusUrl = publicApiUrl({ studioUrl, path: `/snapshots/${encodeURIComponent(published.id)}` })
+    await waitForStoredSnapshot({ url: statusUrl, apiKey, delay: pollDelay(headers), signal })
   }
 
-  return snapshot.published
+  return published
 }
 
 /**
@@ -361,8 +362,7 @@ async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL;
 }
 
 /**
- * Sends the snapshot and asks Studio to store it in the background. `retryAfter` is set when Studio does, with a 202:
- * the wait in milliseconds before the first poll. A Studio that stores it in the request answers 201 and sets none.
+ * Sends the snapshot and asks Studio to store it in the background, which Studio confirms with a 202.
  */
 async function uploadSnapshot({
   url,
@@ -374,7 +374,7 @@ async function uploadSnapshot({
   apiKey: string
   body: FormData
   signal?: AbortSignal
-}): Promise<{ published: PublishedSnapshot; retryAfter?: number }> {
+}): Promise<{ published: PublishedSnapshot; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
   const { ok, status, headers, _data } = await ofetch.raw<{ snapshot?: PublishedSnapshot; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
@@ -402,7 +402,7 @@ async function uploadSnapshot({
       message: `Kubb Studio returned no snapshot (status ${status})`,
       help: 'Try again later.',
     })
-  return { published: snapshot, retryAfter: status === 202 ? pollDelay(headers) : undefined }
+  return { published: snapshot, status, headers }
 }
 
 function isStringArray(value: unknown): value is Array<string> {

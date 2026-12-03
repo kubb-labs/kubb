@@ -181,7 +181,7 @@ It uploads to the Studio's public API: `POST /v1/snapshots` on the `--url` host 
 
 On GitHub Actions, the upload also names the repository and the pull request of the run.
 
-The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI then polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It waits as long as the `Retry-After` header asks, between 1 and 30 seconds, and 2 seconds without one. It fails when Studio reports that storing failed, or after 5 minutes.
+The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI then polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
 
 #### JSON output
 
