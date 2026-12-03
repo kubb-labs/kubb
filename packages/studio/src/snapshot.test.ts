@@ -394,19 +394,19 @@ describe('createSnapshot', () => {
       const { result, waits } = await publish([accepted], pending)
 
       await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot within 5 minutes')
-      expect(waits.reduce((sum, wait) => sum + wait, 0)).toBe(300)
+      expect(waits.reduce((sum, wait) => sum + wait, 0)).toBe(299)
       expect(waits).toHaveLength(150)
     })
 
-    it('polls a last time at the five minute limit, with a request limit that fits the time left', async () => {
+    it('polls a last time a second before the five minute limit, with a request limit that fits the time left', async () => {
       const slow = () => pending({ 'retry-after': '30' })
       const timeouts = vi.spyOn(AbortSignal, 'timeout')
 
       const { result, waits } = await publish([() => accepted({ 'retry-after': '30' }), ...Array.from({ length: 9 }, () => slow)])
 
       await expect(result).resolves.toStrictEqual(published)
-      expect(waits).toStrictEqual(Array.from({ length: 10 }, () => 30))
-      // The upload, nine polls with the full limit, and the poll at the deadline.
+      expect(waits).toStrictEqual([...Array.from({ length: 9 }, () => 30), 29])
+      // The upload, nine polls with the full limit, and the last poll.
       expect(timeouts.mock.calls.map(([ms]) => ms)).toStrictEqual([120_000, ...Array.from({ length: 9 }, () => 30_000), 1_000])
     })
   })

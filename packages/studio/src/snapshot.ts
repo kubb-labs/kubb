@@ -327,13 +327,13 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
   const deadline = Date.now() + STORE_TIMEOUT_MS
 
-  // The last poll runs at the deadline, so a snapshot stored just before it still counts.
-  for (let next = delay, left = STORE_TIMEOUT_MS; left > 0; left = deadline - Date.now()) {
+  // The last poll starts a second before the deadline, so a snapshot stored just before it still counts.
+  for (let next = delay, left = STORE_TIMEOUT_MS; left > MIN_POLL_INTERVAL_MS; left = deadline - Date.now()) {
     signal?.throwIfAborted()
-    await wait(Math.min(next, left), signal)
+    await wait(Math.min(next, left - MIN_POLL_INTERVAL_MS), signal)
 
-    // A request never runs far past the deadline, and the last one still gets a second.
-    const timeout = AbortSignal.timeout(Math.min(POLL_TIMEOUT_MS, Math.max(deadline - Date.now(), MIN_POLL_INTERVAL_MS)))
+    // No request runs past the deadline.
+    const timeout = AbortSignal.timeout(Math.min(POLL_TIMEOUT_MS, deadline - Date.now()))
     // A redirect would forward the CI key to wherever it points.
     const response = await fetch(url, { headers: { 'x-api-key': apiKey }, redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
     if (response.status === 200) {
