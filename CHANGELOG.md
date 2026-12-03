@@ -1,5 +1,36 @@
 # Changelog
 
+## v5.29.4 — Dec 2, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Close a `prefixItems` tuple when `maxItems` is no larger than its length. The tuple node gets no `rest` and keeps only the first `maxItems` items, so plugins such as `@kubb/plugin-zod` and `@kubb/plugin-valibot` print a closed tuple like the TypeScript type.
+  
+  ```diff
+  - export const coordinateSchema = z.tuple([z.number(), z.number()], z.unknown())
+  + export const coordinateSchema = z.tuple([z.number(), z.number()])
+  ``` ([#4865](https://github.com/kubb-labs/kubb/pull/4865), [`d4ae239`](https://github.com/kubb-labs/kubb/commit/d4ae239cc2ce839c94233676a549b57cf4ef2eb7))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Remove the shared `sandbox` and `global` agent kinds. Kubb Studio now runs its free sandbox in the browser, and a hosted agent is always `managed`.
+  
+  - `AgentType` is `'user' | 'local' | 'ci' | 'managed'`, and `PairingAgentType` is `'local' | 'user'`.
+  - `AgentConnectInfo` has no `sandbox` flag. Studio's `managed` flag is the only one that lets it send the spec.
+  - An agent keeps every generation in its project cache until the `KUBB_AGENT_MAX_GENERATIONS` caps push it out. The 15-minute lifetime of sandbox output is gone.
+  - `AgentMessage.SANDBOX_INPUT_ONLY` is removed.
+  - Add `serveAgent`, which serves the agent's commands to one local peer over a transport, with no pairing, token or reconnect. `lineTransport` carries it over a byte stream such as a socket or stdin and stdout. ([#4862](https://github.com/kubb-labs/kubb/pull/4862), [`96e06d9`](https://github.com/kubb-labs/kubb/commit/96e06d9a1c7e2de75d896b093c335e3133aec6ce))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.3 — Dec 1, 2026
 
 ### @kubb/adapter-oas
