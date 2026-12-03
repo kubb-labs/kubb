@@ -48,17 +48,23 @@ describe('createGenerationStore', () => {
     await expect(store.readInput('run-1')).resolves.toBeUndefined()
   })
 
-  it('ignores an index entry without a run id, and still keeps new generations', async () => {
+  it('removes the files of an entry an older agent indexed by jobId, and keeps the entries around a malformed one', async () => {
     const storage = memoryStorage()
-    await addRun({ store: createGenerationStore({ storage, maxCount: 4, maxMb: 10 }), runId: 'run-1', files: { 'a.ts': 'one' } })
+    const older = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
+    await addRun({ store: older, runId: 'old-1', files: { 'a.ts': 'one' } })
+    await addRun({ store: older, runId: 'run-1', files: { 'b.ts': 'two' } })
     const index = JSON.parse((await storage.readItem('studio/generations.json'))!) as Array<{ runId: string }>
-    await storage.writeItem('studio/generations.json', JSON.stringify(index.map(({ runId: _runId, ...entry }) => entry)))
+    const stored = index.map(({ runId, ...entry }) => (runId === 'old-1' ? { jobId: runId, ...entry } : { runId, ...entry }))
+    await storage.writeItem('studio/generations.json', JSON.stringify([null, ...stored]))
+    const old = (await older.get('old-1'))!
 
-    const upgraded = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
-    expect(await upgraded.get('run-1')).toBeUndefined()
+    const upgraded = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
 
-    await addRun({ store: upgraded, runId: 'run-2', files: { 'b.ts': 'two' } })
-    expect((await upgraded.get('run-2'))?.runId).toBe('run-2')
+    expect(await upgraded.get('old-1')).toBeUndefined()
+    expect((await upgraded.get('run-1'))?.runId).toBe('run-1')
+    await expect(upgraded.read({ generation: old, paths: ['a.ts'] })).resolves.toStrictEqual({ files: {} })
+    await addRun({ store: upgraded, runId: 'run-2', files: { 'c.ts': 'three' } })
+    expect(JSON.parse((await storage.readItem('studio/generations.json'))!)).toMatchObject([{ runId: 'run-1' }, { runId: 'run-2' }])
   })
 
   it('reads a generation back by its run id only, including after a restart', async () => {

@@ -317,6 +317,10 @@ export const AgentMessage = {
   MANAGED_INPUT_KIND: 'A managed agent generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
   RUN_REQUIRED: 'The request must name a run',
+  /**
+   * A request that names its run as `jobId`, as Kubb Studio did before `runId`.
+   */
+  STUDIO_OUTDATED: 'This Kubb Studio is older than this agent. Upgrade Kubb Studio, or run the Kubb version it supports',
   CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins and parsers as lists of named entries and the adapter as an object',
   FILE_REQUEST_INVALID: 'The request must name an output set and carry paths',
   TOO_MANY_FILES: 'Too many paths were requested at once',

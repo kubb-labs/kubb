@@ -566,6 +566,7 @@ describe('a managed run', () => {
   it.each([
     ['a missing run id', { runId: '' }, AgentMessage.RUN_REQUIRED],
     ['a run id that is not a string', { runId: 42 }, AgentMessage.RUN_REQUIRED],
+    ['a jobId, as a Studio from before runId sends', { jobId: 'job-1' }, AgentMessage.STUDIO_OUTDATED],
     ['plugins that are not a list', { runId: 'run-1', config: { plugins: 'plugin-ts' } }, AgentMessage.CONFIG_PATCH_INVALID],
   ])('refuses %s before it generates', async (_label, input, message) => {
     const { agent } = await connectStudio()
@@ -944,6 +945,7 @@ describe('readFiles', () => {
 
   it.each([
     ['no run id', { runId: '', paths: ['src/gen/pet.ts'] }, AgentMessage.FILE_REQUEST_INVALID],
+    ['a jobId, as a Studio from before runId sends', { jobId: 'job-1', paths: ['src/gen/pet.ts'] }, AgentMessage.STUDIO_OUTDATED],
     ['paths that are not an array', { runId: 'run-1', paths: 'src/gen/pet.ts' }, AgentMessage.FILE_REQUEST_INVALID],
     [
       'too many paths',

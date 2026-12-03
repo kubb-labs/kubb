@@ -216,7 +216,14 @@ export type ServeAgentOptions = Pick<
   transport: RpcTransport
 }
 
+/** Why a request does not name its run, or `undefined` when it does. A Studio from before `runId` sends `jobId`. */
+function runProblem(input: { runId?: unknown; jobId?: unknown } | null | undefined): AgentMessage | undefined {
+  if (typeof input?.runId === 'string' && input.runId) return undefined
+  return typeof input?.jobId === 'string' ? AgentMessage.STUDIO_OUTDATED : AgentMessage.RUN_REQUIRED
+}
+
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
+  if (runProblem(input) === AgentMessage.STUDIO_OUTDATED) return AgentMessage.STUDIO_OUTDATED
   if (!Array.isArray(input?.paths) || typeof input.runId !== 'string' || !input.runId) return AgentMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
@@ -381,7 +388,8 @@ class Agent extends RpcTarget implements AgentApi {
     // Checked before the first `await`, so two calls in the same tick can't both pass.
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
     // The run id becomes a key for the kept output, so a malformed one is refused before any work.
-    if (typeof input?.runId !== 'string' || !input.runId) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
+    const unnamed = runProblem(input)
+    if (unnamed) return this.#refuse({ message: unnamed })
     if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: AgentMessage.CONFIG_PATCH_INVALID })
     if (this.#session.active) return this.#refuse({ message: AgentMessage.GENERATION_IN_PROGRESS })
     if (this.#session.install) return this.#refuse({ message: AgentMessage.INSTALL_IN_PROGRESS })
@@ -484,7 +492,8 @@ class Agent extends RpcTarget implements AgentApi {
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
     if (!this.#permissions.allowReadAst) return this.#refuse({ message: AgentMessage.READ_AST_NOT_ALLOWED, permission: AgentPermission.READ_AST })
-    if (typeof input?.runId !== 'string' || !input.runId) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
+    const unnamed = runProblem(input)
+    if (unnamed) return this.#refuse({ message: unnamed })
 
     const generation = await this.#generations.get(input.runId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })

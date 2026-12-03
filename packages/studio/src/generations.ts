@@ -190,14 +190,22 @@ export type GenerationStoreOptions = {
 // Hashed so a run id from the wire can never point outside the store.
 const dirOf = (runId: string) => `studio/generations/${hashOf(runId)}/`
 
-function parseIndex(stored: string | null): Array<KeptGeneration> {
-  try {
-    const entries = stored ? (JSON.parse(stored) as Array<Partial<KeptGeneration>>) : []
+type StoredEntry = (Partial<KeptGeneration> & { jobId?: unknown }) | null
 
-    // An entry without a run id comes from an index this version did not write, and nothing can look it up.
-    return entries.filter((entry): entry is KeptGeneration => typeof entry.runId === 'string')
+/**
+ * Reads the stored index. `stale` holds the ids of the entries an agent from before `runId` wrote: nothing can look
+ * them up, so their files are only removed.
+ */
+function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale: Array<string> } {
+  try {
+    const entries = stored ? (JSON.parse(stored) as Array<StoredEntry>) : []
+
+    return {
+      kept: entries.filter((entry): entry is KeptGeneration => typeof entry?.runId === 'string'),
+      stale: entries.flatMap((entry) => (typeof entry?.runId !== 'string' && typeof entry?.jobId === 'string' ? [entry.jobId] : [])),
+    }
   } catch {
-    return []
+    return { kept: [], stale: [] }
   }
 }
 
@@ -228,8 +236,10 @@ export class GenerationStore {
   async #load(): Promise<Array<KeptGeneration>> {
     if (this.#index) return this.#index
     const stored = await this.#storage.readItem(INDEX_KEY).catch(() => null)
+    const { kept, stale } = parseIndex(stored)
     // An add that finished while this read waited wins over the older copy on disk.
-    this.#index ??= parseIndex(stored)
+    this.#index ??= kept
+    await Promise.all(stale.map((id) => this.drop(id)))
     return this.#index
   }
 
