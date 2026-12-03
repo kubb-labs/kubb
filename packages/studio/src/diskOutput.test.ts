@@ -56,26 +56,26 @@ it('reviews disk output, stages a run, and retains both across reconnects within
   try {
     const agent = await instances[0]!.agent
     const output = (await agent.connect(info)).config.configs[0]!.disk!
-    await expect(agent.readFiles({ jobId: output.jobId, paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({ files: { 'src/gen/pet.ts': original } })
-    await agent.startGeneration({ jobId: 'generated', config: {} }).result()
+    await expect(agent.readFiles({ runId: output.runId, paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({ files: { 'src/gen/pet.ts': original } })
+    await agent.startGeneration({ runId: 'generated', config: {} }).result()
     expect(await readFile(join(root, 'src/gen/pet.ts'), 'utf8')).toBe(original)
     await instances[0]!.stop()
 
     const restart = startAgent(root)
     instances.push(restart)
     const reconnected = await restart.agent
-    expect((await reconnected.connect(info)).config.configs[0]!.disk?.jobId).toBe(output.jobId)
-    await expect(reconnected.readFiles({ jobId: 'generated', paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
+    expect((await reconnected.connect(info)).config.configs[0]!.disk?.runId).toBe(output.runId)
+    await expect(reconnected.readFiles({ runId: 'generated', paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'export const pet = 1\n' },
     })
-    const kept = await reconnected.readFiles({ jobId: output.jobId, paths: ['src/gen/pet.ts'] })
+    const kept = await reconnected.readFiles({ runId: output.runId, paths: ['src/gen/pet.ts'] })
     expect(kept.files['src/gen/pet.ts']).toContain('  // local note')
 
     await writeFile(join(root, 'src/gen/pet.ts'), 'changed local output\n')
     const changed = (await reconnected.connect(info)).config.configs[0]!.disk!
-    expect(changed.jobId).not.toBe(output.jobId)
-    await expect(reconnected.readFiles({ jobId: output.jobId, paths: ['src/gen/pet.ts'] })).rejects.toThrow(AgentMessage.GENERATION_GONE)
-    await expect(reconnected.readFiles({ jobId: 'generated', paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
+    expect(changed.runId).not.toBe(output.runId)
+    await expect(reconnected.readFiles({ runId: output.runId, paths: ['src/gen/pet.ts'] })).rejects.toThrow(AgentMessage.GENERATION_GONE)
+    await expect(reconnected.readFiles({ runId: 'generated', paths: ['src/gen/pet.ts'] })).resolves.toStrictEqual({
       files: { 'src/gen/pet.ts': 'export const pet = 1\n' },
     })
   } finally {

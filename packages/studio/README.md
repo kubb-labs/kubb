@@ -44,7 +44,7 @@ Every permission is off by default, and each covers one trust boundary:
 
 | Option            | What it grants                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `allowWrite`      | Generated files are written to the project. Off means the agent writes them to a temporary folder and deletes it after the job. |
+| `allowWrite`      | Generated files are written to the project. Off means the agent writes them to a temporary folder and deletes it after the run. |
 | `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes. They run only when `allowWrite` is on too.         |
 | `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                                                           |
 | `allowInstall`    | Studio may install extensions with `kubb add`. Needs `allowConfigEdit` too.                                                     |

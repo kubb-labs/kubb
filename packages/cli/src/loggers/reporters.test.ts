@@ -385,9 +385,9 @@ describe('studio session events', () => {
 
     expect(lines).toStrictEqual([
       '✓ Connected to http://localhost:3000 · v5.0.6 · Studio v5.1.0',
-      'Ready for jobs',
+      'Ready for runs',
       '14:05:02  saveConfig ✓ (applied 2/3 edits to kubb.config.ts)',
-      'Ready for jobs',
+      'Ready for runs',
       'Retrying connection to Kubb Studio in 30.00s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
       '⚠ Another process connected to Kubb Studio as this agent, so this one stopped',
@@ -395,7 +395,7 @@ describe('studio session events', () => {
     vi.useRealTimers()
   })
 
-  it('logs a generate job with who asked, its file count and duration, and a failed one with its errors', async () => {
+  it('logs a generate run with who asked, its file count and duration, and a failed one with its errors', async () => {
     vi.useFakeTimers({ now: new Date(2026, 0, 1, 14, 9, 13) })
     const lines = await render(async (hooks) => {
       await hooks.callHook('studio:connected', {

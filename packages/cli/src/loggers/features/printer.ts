@@ -83,7 +83,7 @@ export class Printer {
       if (silent && diagnostic.severity !== 'error') {
         return
       }
-      // A Studio job's problems show in Studio; its job line counts the errors.
+      // A Studio run's problems show in Studio; its run line counts the errors.
       if (ctx.session && !Diagnostics.isUpdate(diagnostic)) {
         return
       }

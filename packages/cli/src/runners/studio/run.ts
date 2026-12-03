@@ -437,7 +437,7 @@ export async function connect(
         permissions = await resolveConnectionPermissions(options, credentials, configPath)
       }
     }
-    // Stops the "Ready for jobs" spinner, which would otherwise keep drawing under the closing line.
+    // Stops the "Ready for runs" spinner, which would otherwise keep drawing under the closing line.
     await hooks.callHook('kubb:lifecycle:end')
     unwatch?.()
     if (background) return await handOffToWorker(options)

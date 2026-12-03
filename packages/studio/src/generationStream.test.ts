@@ -6,7 +6,7 @@ import { createGenerationStream, GenerationStream } from './generationStream.ts'
 describe('Generation event stream', () => {
   it('serializes an error without its stack for a waiting reader and skips core hooks outside the public catalog', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1' })
+    const generation = createGenerationStream({ hooks, runId: 'run-1' })
     const reader = generation.stream.getReader()
     const reading = reader.read()
 
@@ -16,14 +16,14 @@ describe('Generation event stream', () => {
 
     await expect(reading).resolves.toStrictEqual({
       done: false,
-      value: { version: 1, jobId: 'job-1', type: 'kubb:error', data: [{ message: 'broken', stack: undefined }], timestamp: expect.any(Number) },
+      value: { version: 1, runId: 'run-1', type: 'kubb:error', data: [{ message: 'broken', stack: undefined }], timestamp: expect.any(Number) },
     })
     await expect(reader.read()).resolves.toStrictEqual({ done: true, value: undefined })
   })
 
   it('sends error stacks only in debug mode', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = new GenerationStream({ hooks, jobId: 'job-1', debug: true })
+    const generation = new GenerationStream({ hooks, runId: 'run-1', debug: true })
 
     await hooks.callHook('kubb:error', { error: new Error('broken') })
     await generation.close()
@@ -37,7 +37,7 @@ describe('Generation event stream', () => {
     { debug: true, stack: expect.stringContaining('broken') },
   ])('sends diagnostic and hook error stacks only when debug is $debug', async ({ debug, stack }) => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1', debug })
+    const generation = createGenerationStream({ hooks, runId: 'run-1', debug })
 
     await hooks.callHook('kubb:diagnostic', {
       diagnostic: { code: 'KUBB_UNKNOWN', severity: 'error', message: 'broken', cause: new Error('broken') },
@@ -52,7 +52,7 @@ describe('Generation event stream', () => {
 
   it('strips terminal escape codes from error, diagnostic, and hook texts', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1', debug: true })
+    const generation = createGenerationStream({ hooks, runId: 'run-1', debug: true })
     const red = (text: string) => `\u001b[31m${text}\u001b[39m`
     const error = Object.assign(new Error(red('broken')), { stack: red('stack') })
 
@@ -71,7 +71,7 @@ describe('Generation event stream', () => {
 
   it('keeps errors when progress fills the event queue', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1' })
+    const generation = createGenerationStream({ hooks, runId: 'run-1' })
 
     for (let i = 0; i < 1_025; i++) await hooks.callHook('kubb:info', { message: `step ${i}` })
     await hooks.callHook('kubb:error', { error: new Error('broken') })
@@ -84,7 +84,7 @@ describe('Generation event stream', () => {
 
   it('lets the event loop run after a step event, so a run busy rendering in memory still sends it', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1' })
+    const generation = createGenerationStream({ hooks, runId: 'run-1' })
     let ticked = false
     setImmediate(() => {
       ticked = true
@@ -98,7 +98,7 @@ describe('Generation event stream', () => {
 
   it('strips terminal styling from messages, which core writes for a console', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1' })
+    const generation = createGenerationStream({ hooks, runId: 'run-1' })
 
     await hooks.callHook('kubb:success', { message: 'Formatting with \u001b[2mprettier\u001b[22m successfully' })
     await generation.close()
@@ -111,7 +111,7 @@ describe('Generation event stream', () => {
 describe('hook events from a command core runs', () => {
   it('publishes hook:start, one hook:line per stdout line and a successful hook:end under one id', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const generation = createGenerationStream({ hooks, jobId: 'job-1' })
+    const generation = createGenerationStream({ hooks, runId: 'run-1' })
     const args = ['-e', "console.log('first');console.log('second')"]
 
     await runHook({ hooks, command: process.execPath, args })
