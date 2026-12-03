@@ -27,17 +27,15 @@ function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; 
 /**
  * Maps each child schema's emitted name to its discriminator patch data by scanning the given
  * AST schema nodes, and the schemas nested in them, for union schemas that carry a `discriminatorPropertyName`.
- * A nested union is one declared on a property or on array `items`. Ref targets are not followed.
+ * A union can sit at the root, inside an intersection (a union with shared properties), on a property, or on array `items`.
+ * Ref targets are not followed.
  *
  * Called on a small pre-parsed subset of schemas (only the discriminator parents)
  * rather than on all schemas at once.
  */
 export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<string, DiscriminatorTarget> {
   const childMap = new Map<string, DiscriminatorTarget>()
-  // A union can sit at the root, inside an intersection (a union with shared properties), on a property, or on array `items`.
-  const unions = schemas.flatMap((schema) =>
-    ast.node.collect<ast.SchemaNodeByType['union']>(schema, { schema: (node) => ast.schema.narrow(node, 'union') ?? undefined }),
-  )
+  const unions = schemas.flatMap((schema) => ast.node.collect<ast.SchemaNodeByType['union']>(schema, { schema: (node) => ast.schema.narrow(node, 'union') }))
 
   for (const unionNode of unions) {
     if (!unionNode.discriminatorPropertyName || !unionNode.members) continue

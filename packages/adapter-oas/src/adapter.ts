@@ -208,7 +208,6 @@ class Adapter {
 function isDiscriminatorParent(schema: unknown, seen = new WeakSet<object>()): boolean {
   if (!schema || typeof schema !== 'object' || seen.has(schema)) return false
   seen.add(schema)
-  if (Array.isArray(schema)) return schema.some((item) => isDiscriminatorParent(item, seen))
 
   const { oneOf, anyOf, discriminator } = schema as SchemaObject
   if ((oneOf ?? anyOf) && discriminator?.propertyName) return true
