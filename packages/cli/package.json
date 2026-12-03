@@ -82,7 +82,7 @@
     "package-manager-detector": "^1.10.0",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0",
-    "yuku": "^0.28.1"
+    "yuku": "^0.29.0"
   },
   "devDependencies": {
     "@internals/shared": "workspace:*",

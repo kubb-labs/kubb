@@ -1,4 +1,21 @@
-import { type Expression, type ObjectProperty, parse, print, type TSEnumDeclaration, type VariableDeclaration } from 'yuku'
+import {
+  type AccessorProperty,
+  type ClassDeclaration,
+  type ClassExpression,
+  type Expression,
+  type FunctionParameter,
+  type MethodDefinition,
+  type Node,
+  type ObjectProperty,
+  type PropertyDefinition,
+  parse,
+  print,
+  type TSEnumDeclaration,
+  type VariableDeclaration,
+  type Visitors,
+  type WalkContext,
+  walk,
+} from 'yuku'
 
 /**
  * Node types this module reads from the yuku AST.
@@ -11,8 +28,15 @@ const nodeTypes = {
   variableDeclaration: 'VariableDeclaration',
   variableDeclarator: 'VariableDeclarator',
   objectExpression: 'ObjectExpression',
+  classDeclaration: 'ClassDeclaration',
+  importSpecifier: 'ImportSpecifier',
   tsEnumDeclaration: 'TSEnumDeclaration',
-  exportNamedDeclaration: 'ExportNamedDeclaration',
+  tsTypeAliasDeclaration: 'TSTypeAliasDeclaration',
+  tsInterfaceDeclaration: 'TSInterfaceDeclaration',
+  tsDeclareFunction: 'TSDeclareFunction',
+  tsModuleDeclaration: 'TSModuleDeclaration',
+  tsImportEqualsDeclaration: 'TSImportEqualsDeclaration',
+  tsEmptyBodyFunctionExpression: 'TSEmptyBodyFunctionExpression',
 } as const
 
 /**
@@ -78,20 +102,163 @@ function enumToObject(declaration: TSEnumDeclaration): VariableDeclaration {
 }
 
 /**
+ * Removes a node that only exists for the type checker.
+ */
+function remove(_node: Node, ctx: WalkContext): void {
+  ctx.remove()
+}
+
+/**
+ * Replaces a type-only wrapper, such as `value as Type` or `value!`, with the expression inside it.
+ */
+function unwrap(node: { expression: Expression }, ctx: WalkContext): void {
+  ctx.replace(node.expression)
+}
+
+/**
+ * Whether a declaration leaves no JavaScript behind: a type, an overload signature, a namespace, an `import =`, or anything under `declare`.
+ */
+function isTypeOnly(declaration: Node): boolean {
+  switch (declaration.type) {
+    case nodeTypes.tsTypeAliasDeclaration:
+    case nodeTypes.tsInterfaceDeclaration:
+    case nodeTypes.tsDeclareFunction:
+    case nodeTypes.tsModuleDeclaration:
+    case nodeTypes.tsImportEqualsDeclaration:
+      return true
+    case nodeTypes.variableDeclaration:
+    case nodeTypes.classDeclaration:
+    case nodeTypes.tsEnumDeclaration:
+      return declaration.declare === true
+    default:
+      return false
+  }
+}
+
+/**
+ * Whether an import or export lists names and every one is `type`. One with no names stays, as it runs the module.
+ */
+function everyTypeOnly(kinds: Array<string | undefined>): boolean {
+  return kinds.length > 0 && kinds.every((kind) => kind === 'type')
+}
+
+/**
+ * Removes the `this` parameter, and clears the `?` and the decorators of any other.
+ */
+function stripParameter(node: FunctionParameter, ctx: WalkContext): void {
+  if (node.type === nodeTypes.identifier && node.name === 'this' && ctx.key === 'params') {
+    ctx.remove()
+    return
+  }
+  if ('optional' in node) node.optional = false
+  if ('decorators' in node) node.decorators = []
+}
+
+/**
+ * Removes a class under `declare` and clears `abstract` on any other.
+ */
+function stripClass(node: ClassDeclaration | ClassExpression, ctx: WalkContext): void {
+  if (node.declare) {
+    ctx.remove()
+    return
+  }
+  node.abstract = false
+}
+
+/**
+ * Removes a class member with no JavaScript output, a `declare` field or an overload signature, and clears the TypeScript modifiers of any other.
+ */
+function stripClassMember(node: PropertyDefinition | AccessorProperty | MethodDefinition, ctx: WalkContext): void {
+  if (('declare' in node && node.declare) || node.value?.type === nodeTypes.tsEmptyBodyFunctionExpression) {
+    ctx.remove()
+    return
+  }
+  node.accessibility = null
+  node.override = false
+  node.optional = false
+  if ('readonly' in node) node.readonly = false
+  if ('definite' in node) node.definite = false
+}
+
+/**
+ * What to do with each TypeScript-only node. Every other node is JavaScript already and stays as it is.
+ */
+const visitors: Visitors = {
+  TSTypeAliasDeclaration: remove,
+  TSInterfaceDeclaration: remove,
+  TSDeclareFunction: remove,
+  TSModuleDeclaration: remove,
+  TSImportEqualsDeclaration: remove,
+  TSExportAssignment: remove,
+  TSNamespaceExportDeclaration: remove,
+  TSIndexSignature: remove,
+  TSAbstractMethodDefinition: remove,
+  TSAbstractPropertyDefinition: remove,
+  TSAbstractAccessorProperty: remove,
+  TSTypeAnnotation: remove,
+  TSTypeParameterDeclaration: remove,
+  TSTypeParameterInstantiation: remove,
+  TSClassImplements: remove,
+  TSAsExpression: unwrap,
+  TSSatisfiesExpression: unwrap,
+  TSNonNullExpression: unwrap,
+  TSTypeAssertion: unwrap,
+  TSInstantiationExpression: unwrap,
+  TSEnumDeclaration(node, ctx) {
+    if (node.declare) ctx.remove()
+    else ctx.replace(enumToObject(node))
+  },
+  TSParameterProperty(node, ctx) {
+    ctx.replace(node.parameter)
+  },
+  ImportDeclaration(node, ctx) {
+    const kinds = node.specifiers.map((specifier) => (specifier.type === nodeTypes.importSpecifier ? specifier.importKind : undefined))
+    if (node.importKind === 'type' || everyTypeOnly(kinds)) ctx.remove()
+  },
+  ImportSpecifier(node, ctx) {
+    if (node.importKind === 'type') ctx.remove()
+  },
+  ExportNamedDeclaration(node, ctx) {
+    const typeOnly = node.declaration ? isTypeOnly(node.declaration) : everyTypeOnly(node.specifiers.map((specifier) => specifier.exportKind))
+    if (node.exportKind === 'type' || typeOnly) ctx.remove()
+  },
+  ExportSpecifier(node, ctx) {
+    if (node.exportKind === 'type') ctx.remove()
+  },
+  ExportAllDeclaration(node, ctx) {
+    if (node.exportKind === 'type') ctx.remove()
+  },
+  ExportDefaultDeclaration(node, ctx) {
+    if (isTypeOnly(node.declaration)) ctx.remove()
+  },
+  VariableDeclaration(node, ctx) {
+    if (node.declare) ctx.remove()
+  },
+  VariableDeclarator(node) {
+    node.definite = false
+  },
+  ClassDeclaration: stripClass,
+  ClassExpression: stripClass,
+  PropertyDefinition: stripClassMember,
+  AccessorProperty: stripClassMember,
+  MethodDefinition: stripClassMember,
+  Identifier: stripParameter,
+  ObjectPattern: stripParameter,
+  ArrayPattern: stripParameter,
+  AssignmentPattern: stripParameter,
+  RestElement: stripParameter,
+}
+
+/**
  * Turns generated TypeScript into JavaScript: types are stripped and enums become plain objects, as `tsc` emits them.
+ * Syntax with no JavaScript form, such as a namespace or a constructor parameter property, is dropped.
  */
 export function stripTypes(source: string, fileName: string): string {
   const { program, diagnostics } = parse(source, { lang: 'ts', sourceType: 'module' })
   const error = diagnostics.find((diagnostic) => diagnostic.severity === 'error')
   if (error) throw new SyntaxError(`${fileName}: ${error.message}`)
 
-  program.body = program.body.map((statement) => {
-    if (statement.type === nodeTypes.tsEnumDeclaration && !statement.declare) return enumToObject(statement)
-    if (statement.type === nodeTypes.exportNamedDeclaration && statement.declaration?.type === nodeTypes.tsEnumDeclaration && !statement.declaration.declare) {
-      return { ...statement, declaration: enumToObject(statement.declaration) }
-    }
-    return statement
-  })
+  walk(program, visitors)
 
-  return print(program, { strip: true }).code
+  return print(program).code
 }

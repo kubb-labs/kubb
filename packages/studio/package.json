@@ -89,7 +89,7 @@
     "capnweb": "^0.13.1",
     "ofetch": "^1.5.1",
     "tinyexec": "catalog:",
-    "yuku": "^0.28.1"
+    "yuku": "^0.29.0"
   },
   "devDependencies": {
     "@internals/shared": "workspace:*",
