@@ -1,5 +1,99 @@
 # Changelog
 
+## v5.30.0 — Dec 3, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Keep `not`, `contains` and `if`/`then`/`else` checks working with `emptySchemaType: 'void'` or `unknownType: 'void'`.
+  
+  - Reads a subschema without a type inside `not`, `if`, `then`, `else`, `dependentSchemas` and `contains` as `unknown`, also behind a `$ref`.
+  - Keeps a boolean branch such as `then: false`, and `not: true`, which were dropped.
+  - Reads `minItems`, `maxItems`, `uniqueItems` and `contains` without a `type` as an array check inside a branch.
+  
+  ```diff
+  - z.void().refine((value) => !z.object({ deletedAt: z.void() }).safeParse(value).success)
+  + z.unknown().refine((value) => !z.object({ deletedAt: z.unknown() }).safeParse(value).success)
+  ``` ([#4878](https://github.com/kubb-labs/kubb/pull/4878), [`3b74a73`](https://github.com/kubb-labs/kubb/commit/3b74a73bbee9d1cc05d1fe9d7f0866e6f8827d3a))
+- Update `@scalar/openapi-upgrader` to 0.5.4 and `package-manager-detector` to 1.10.0. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to.
+  
+  - Keeps `additionalProperties`, `patternProperties`, `propertyNames`, `minProperties`, `maxProperties` and `nullable` of such a member too.
+  - Reads `if`/`then`/`else` next to `allOf` and `properties` once, where the same check ran twice.
+  
+  ```diff
+  - export const petSchema = z.discriminatedUnion('kind', [
+  -   catSchema.extend({ kind: z.enum(['cat']) }),
+  + export const petSchema = z.union([
+  +   catSchema.and(z.object({ kind: z.enum(['cat']) })),
+  ``` ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio snapshot` sends the repository and the pull request of a GitHub Actions run as `repository` and `pullRequestNumber` in the upload metadata. It also sends `Prefer: respond-async`. When Kubb Studio answers `202`, it polls `GET /v1/snapshots/{id}` until the snapshot is stored, and fails when storing failed or after 5 minutes. ([#4873](https://github.com/kubb-labs/kubb/pull/4873), [`e46f4af`](https://github.com/kubb-labs/kubb/commit/e46f4af8c43db21e572bc7ccdb0e32af6d41601a))
+
+#### Bug Fixes
+
+- Update `@scalar/openapi-upgrader` to 0.5.4 and `package-manager-detector` to 1.10.0. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+- Breaking for the Studio connection: `jobId` is now `runId` in every command, event and result of `@kubb/studio`, and `AgentMessage.JOB_REQUIRED` is now `AgentMessage.RUN_REQUIRED`. Upgrade Kubb Studio and its agents together. An agent no longer finds the generations an earlier version kept on disk, and removes their files. A Studio that still sends `jobId` is told that it is older than the agent. `kubb studio` now says run where it said job, such as `Ready for runs`. ([#4876](https://github.com/kubb-labs/kubb/pull/4876), [`f7e2c2b`](https://github.com/kubb-labs/kubb/commit/f7e2c2b91afe6d4c63c6dcfb9e3ef930e1e1d10f))
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to.
+  
+  - Keeps `additionalProperties`, `patternProperties`, `propertyNames`, `minProperties`, `maxProperties` and `nullable` of such a member too.
+  - Reads `if`/`then`/`else` next to `allOf` and `properties` once, where the same check ran twice.
+  
+  ```diff
+  - export const petSchema = z.discriminatedUnion('kind', [
+  -   catSchema.extend({ kind: z.enum(['cat']) }),
+  + export const petSchema = z.union([
+  +   catSchema.and(z.object({ kind: z.enum(['cat']) })),
+  ``` ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### @kubb/studio
+
+#### Features
+
+- Breaking for the Studio connection: `jobId` is now `runId` in every command, event and result of `@kubb/studio`, and `AgentMessage.JOB_REQUIRED` is now `AgentMessage.RUN_REQUIRED`. Upgrade Kubb Studio and its agents together. An agent no longer finds the generations an earlier version kept on disk, and removes their files. A Studio that still sends `jobId` is told that it is older than the agent. `kubb studio` now says run where it said job, such as `Ready for runs`. ([#4876](https://github.com/kubb-labs/kubb/pull/4876), [`f7e2c2b`](https://github.com/kubb-labs/kubb/commit/f7e2c2b91afe6d4c63c6dcfb9e3ef930e1e1d10f))
+- `kubb studio snapshot` sends the repository and the pull request of a GitHub Actions run as `repository` and `pullRequestNumber` in the upload metadata. It also sends `Prefer: respond-async`. When Kubb Studio answers `202`, it polls `GET /v1/snapshots/{id}` until the snapshot is stored, and fails when storing failed or after 5 minutes. ([#4873](https://github.com/kubb-labs/kubb/pull/4873), [`e46f4af`](https://github.com/kubb-labs/kubb/commit/e46f4af8c43db21e572bc7ccdb0e32af6d41601a))
+
+#### Bug Fixes
+
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.5 — Dec 3, 2026
 
 ### @kubb/adapter-oas
