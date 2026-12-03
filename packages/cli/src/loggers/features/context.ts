@@ -12,7 +12,7 @@ export type LoggerContext = {
   logLevel: number
   silent: boolean
   human: boolean
-  /** Set once a rich `kubb studio` session connects: each run then shows as one job line. */
+  /** Set once a rich `kubb studio` session connects: each run then shows as one line. */
   session: boolean
   /** Whether a config's group is open, so a problem can wait for its end. */
   groupOpen: boolean
@@ -20,7 +20,7 @@ export type LoggerContext = {
   text: (message: string) => string
   /** `✓ message info`, with the info dimmed. */
   line: (symbol: string, message: string, info?: string) => string
-  /** Registers a per-run hook. In a Studio session the job line stands for the whole run, so these stay quiet. */
+  /** Registers a per-run hook. In a Studio session the run line stands for the whole run, so these stay quiet. */
   onRun: <Name extends keyof KubbHooks & string>(name: Name, fn: (...args: KubbHooks[Name]) => unknown) => () => void
 }
 

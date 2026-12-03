@@ -1,7 +1,7 @@
 import type { LogStatus, WriterSpinner } from '../types.ts'
 import type { LoggerContext } from './context.ts'
 
-/** The step whose end is not known when it starts: the spec parse, the node walk, a phase, or a Studio session waiting for jobs. */
+/** The step whose end is not known when it starts: the spec parse, the node walk, a phase, or a Studio session waiting for runs. */
 export class Spinner {
   readonly #ctx: LoggerContext
   #spinner: WriterSpinner | null = null
