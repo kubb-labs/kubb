@@ -267,7 +267,7 @@ Callers can use the value without type checks.
 :::
 
 :::field{name="'void'"}
-Marks a value callers should not use, to match a legacy API. Inside `not`, `if`, `then`, `else`, `dependentSchemas` and `contains` it reads as `unknown`, also behind a `$ref`, because those keywords check a value and `void` would reject every one. A schema that holds only `not` reads as `unknown` too.
+Marks a value callers should not use, to match a legacy API. Inside `not`, `if`, `then`, `else`, `dependentSchemas` and `contains`, and for a schema that holds only `not`, it reads as `unknown`.
 :::
 
 ::

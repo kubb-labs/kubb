@@ -140,7 +140,7 @@ export class SchemaParser {
 
   #toBranch(value: unknown): ast.SchemaNode | undefined {
     // A boolean schema is a branch too: `then: false` fails every value that reaches it.
-    if (typeof value === 'boolean') return acceptAnyValue(this.parse({ schema: value as unknown as SchemaObject }))
+    if (typeof value === 'boolean') return acceptAnyValue(this.parse({ schema: value }))
     if (!value || typeof value !== 'object') return undefined
     const { required, type, ...rest } = value as SchemaObject
     // A subschema with only `required`, such as `{ required: ['postalCode'] }`, would otherwise parse as `unknown`.

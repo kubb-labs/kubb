@@ -167,27 +167,16 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
   })
 }
 
-function resolvesToVoid(node: ast.SchemaNode | null | undefined): boolean {
-  const seen = new Set<ast.SchemaNode>()
-  let target = node
-  while (target?.type === ast.schema.types.ref && !seen.has(target)) {
-    seen.add(target)
-    target = target.schema
-  }
-  return target?.type === ast.schema.types.void
-}
-
 /**
  * `not`, `contains` and the `if`/`then`/`else` branches check a value and are not its type, so a subschema without a
  * type accepts every value there. A `void` from `emptySchemaType` or `unknownType` would reject them all, so it becomes
- * `unknown`, also behind a `$ref`. With `depth: 'shallow'` only the node itself changes and a `$ref` keeps its target.
+ * `unknown`, also behind a `$ref`.
  */
-export function acceptAnyValue(node: ast.SchemaNode, depth: 'shallow' | 'deep' = 'deep'): ast.SchemaNode {
+export function acceptAnyValue(node: ast.SchemaNode): ast.SchemaNode {
   return ast.node.transform(node, {
-    depth,
     schema: (child) => {
       if (child.type === ast.schema.types.void) return { ...child, type: ast.schema.types.unknown, primitive: 'unknown' }
-      if (depth === 'deep' && child.type === ast.schema.types.ref && resolvesToVoid(child)) return ast.factory.createSchema({ type: ast.schema.types.unknown })
+      if (ast.ref.getSchema(child).type === ast.schema.types.void) return ast.factory.createSchema({ type: ast.schema.types.unknown })
       return undefined
     },
   })
@@ -207,8 +196,10 @@ export function convertNot({ schema, name, nullable, defaultValue, parse }: Conv
   } = schema as SchemaObject & { not: SchemaObject }
   const [subschema] = resolveUnionMembers([not], (rest.properties ?? {}) as Record<string, unknown>) as [SchemaObject]
   const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [acceptAnyValue(parse({ schema: subschema }))] })
+  const parsedRest = parse({ schema: rest, name })
   // A schema with only `not` allows every value the negation leaves, and the properties of `rest` keep their own type.
-  const restNode = acceptAnyValue(parse({ schema: rest, name }), 'shallow')
+  const restNode: ast.SchemaNode =
+    parsedRest.type === ast.schema.types.void ? { ...parsedRest, type: ast.schema.types.unknown, primitive: 'unknown' } : parsedRest
 
   return createNode({ schema, name, nullable, defaultValue }, { type: ast.schema.types.intersection, members: [restNode, notNode] })
 }
