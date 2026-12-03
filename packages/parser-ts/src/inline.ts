@@ -18,6 +18,7 @@ const placeholder = '__kubb'
 // comment cannot swallow it.
 const contexts: Record<InlineTextKind, [before: string, after: string]> = {
   code: ['', ''],
+  body: [`function ${placeholder}() {`, '\n}'],
   type: [`type ${placeholder} = `, ''],
   value: [`const ${placeholder} = (`, '\n)'],
   parameters: [`function ${placeholder}(`, '\n) {}'],

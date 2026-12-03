@@ -30,6 +30,11 @@ describe('replaceIdentifiers', () => {
     expect(swap('enum E { Name }', 'code')).toBe('enum E { Name }')
   })
 
+  it('reads a function body, where `return` is allowed, as `body`', () => {
+    expect(swap('const pet: Name = load()\nreturn { pet, other: Name }', 'body')).toBe('const pet: Pet = load()\nreturn { pet, other: Pet }')
+    expect(swap('return withUnwrap<Name>(client<Name>({ ...config }))', 'body')).toBe('return withUnwrap<Pet>(client<Pet>({ ...config }))')
+  })
+
   it('keeps the key of a shorthand property', () => {
     expect(swap('{ Name, other: 1 }', 'value')).toBe('{ Name: Pet, other: 1 }')
   })
