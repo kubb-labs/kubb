@@ -1091,11 +1091,11 @@ describe('adapterOas options', () => {
         paths: {},
         components: {
           schemas: {
-            Animal: { type: 'object', required: ['kind'], properties: { kind: { type: 'string', enum: ['cat', 'dog'] } } },
+            Animal: { type: 'object', properties: { id: { type: 'string' } } },
             Cat: {
               allOf: [
                 { $ref: '#/components/schemas/Animal' },
-                { type: 'object', properties: { note: { type: 'string' }, result: { type: 'string', enum: ['OK', 'ESCALATE'] } } },
+                { type: 'object', properties: { note: { type: 'string' }, result: { type: 'string' } } },
                 { type: 'object', if: { required: ['result'], properties: { result: { const: 'ESCALATE' } } }, then: { required: ['note'] } },
               ],
             },
@@ -1108,8 +1108,8 @@ describe('adapterOas options', () => {
     const pet = ast.schema.narrow(
       node.schemas.find((schema) => schema.name === 'Pet'),
       'union',
-    )
-    const cat = ast.schema.narrow(ast.schema.narrow(pet?.members?.[0], 'ref')?.schema ?? undefined, 'intersection')
+    )!
+    const cat = ast.schema.narrow(ast.ref.getSchema(pet.members![0]!), 'intersection')
 
     expect(cat?.members?.flatMap((member) => member.conditionals ?? [])).toHaveLength(1)
   })
