@@ -114,8 +114,9 @@ The client works in one organization and runs only your own agents, plus the age
 An agent's own [permissions](/docs/5.x/integrations/studio#permissions) decide what leaves your machine, whatever the client was granted:
 
 - Without `--allow-read`, Studio gets file paths and hashes and no file content. A run has no diff, and a dry run is refused.
-- Without `--allow-read-ast`, the agent sends no code index, and `kubb_studio_lookup` answers how to turn it on.
+- With `--allow-read-ast`, Studio reads the spec as Kubb parsed it, even without `--allow-read`. Without it, the agent sends no code index, and `kubb_studio_lookup` answers how to turn it on.
 - Without `--allow-write`, a run leaves your output folder unchanged.
+- With `--allow-exec` and `--allow-write`, a run without errors also runs the formatter, the linter, and the commands in [`output.postGenerate`](/docs/5.x/reference/configuration#output-postgenerate).
 
 The [Kubb Studio privacy policy](https://kubb.studio/privacy) lists what a connected client can read and how long Studio keeps it.
 
@@ -153,7 +154,7 @@ Studio does not store your spec or the content of your generated files. Your age
 
 :::accordion-item{label="Can a run change files I did not pick?"}
 
-No. A run writes only to the output folders of the `kubb.config.ts` in the agent's checkout, and only when the agent runs with `--allow-write`. Use a dry run to see the changes first.
+Kubb writes only to the output folders of the `kubb.config.ts` in the agent's checkout, and only when the agent runs with `--allow-write`. One exception: an agent with `--allow-exec` also runs the commands in your `output.postGenerate`, and such a command can change other files. Use a dry run to see the generated changes first.
 
 :::
 
