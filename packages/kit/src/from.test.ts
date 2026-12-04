@@ -28,6 +28,7 @@ const adminOperation = ast.factory.createOperation({ operationId: 'listUsers', m
 type TestResolver = Resolver & {
   response: { options(node: ast.OperationNode): string; description(node: ast.OperationNode): string }
   status(code: number): string
+  schemaType(name: string): string
   tags(): Array<string>
   reserved: Array<string>
   lookup: Map<string, number>
@@ -43,6 +44,7 @@ const tsResolver = new Resolver({
     description: (node: ast.OperationNode) => `Lists ${node.operationId}.`,
   },
   status: (code: number) => `Status${code}`,
+  schemaType: (name: string) => `${name}Type`,
   tags: () => ['pets'],
   reserved: ['Pet'],
   nested: { deep: { options: (node: ast.OperationNode) => `${node.operationId}Deep` } },
@@ -152,6 +154,21 @@ describe('from', () => {
 
     expect(ref.name).toBe('listAllPetsDeep')
     expect(ref.import?.path).toBe('/root/src/gen/paged/listAllPets.ts')
+  })
+
+  it("applies the target's macros in ref() and to operations without a pointer, and passes a schema name as given", () => {
+    const ctx = createContext()
+    const first = ast.factory.createOperation({ operationId: 'first' })
+    const second = ast.factory.createOperation({ operationId: 'second' })
+    const rename = defineMacro({ name: 'rename', operation: (node) => ({ ...node, operationId: `${node.operationId}Renamed` }) })
+    const annotate = defineMacro({ name: 'annotate', schema: (node) => ({ ...node, description: 'changed' }) })
+    Object.assign(ctx, { operations: [listPets, first, second] })
+    ctx.memo.set(slot.macros('plugin-ts'), [rename, annotate])
+    const { resolver: types, ref } = fromIn(ctx, 'plugin-ts')
+
+    expect(types.nested.deep.options(first).name).toBe('firstRenamedDeep')
+    expect(ref(listPets, 'Pets').import?.path).toBe('/root/src/gen/types/listPetsRenamed.ts')
+    expect(types.schemaType('Point')).toMatchObject({ name: 'PointType', import: { path: '/root/src/gen/types/point.ts' } })
   })
 
   it('applies the variant rules for the default output to a member called without a variant', () => {

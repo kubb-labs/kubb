@@ -73,9 +73,10 @@ function toVariant(arg: unknown): string | undefined {
 
 const renderedNodes = memo.create<ReadonlyArray<Macro>, WeakMap<SchemaNode | OperationNode, SchemaNode | OperationNode>>({ weak: true })
 
-// Pointers and paths survive macros. An adapter without pointers still has the method and path.
-function operationKey(operation: OperationNode): string {
-  return operation.pointer ?? `${operation.method} ${operation.path}`
+// Pointers and paths survive macros. A generic operation without a pointer has no key.
+function operationKey(operation: OperationNode): string | undefined {
+  if (operation.pointer) return operation.pointer
+  return operation.protocol === 'http' ? `${operation.method} ${operation.path}` : undefined
 }
 
 // The node as `plugin` renders it: the input node after that plugin's macros.
@@ -85,7 +86,8 @@ function renderedNode(ctx: FileContext, plugin: PluginName, node: SchemaNode | O
   if (macros.length === 0) return node
   // A template passes its node after its own plugin's macros, so start again from the input operation.
   const operations = ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operationKey(operation), operation] as const)))
-  const input = node.kind === ast.node.kinds.operation ? (operations.get(operationKey(node)) ?? node) : node
+  const key = node.kind === ast.node.kinds.operation ? operationKey(node) : undefined
+  const input = key ? (operations.get(key) ?? node) : node
   const cache = memo(renderedNodes, macros, () => new WeakMap())
   return memo(cache, input, () => ast.macro.apply(input, macros))
 }
@@ -145,8 +147,8 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     return (...args: Array<unknown>) => {
       const input = toNode(ctx, args[0])
       const node = renderedNode(ctx, pluginName, input)
-      // A member gets the node a target macro changed, so it names what the target writes.
-      const result = value.apply(self, node === input ? args : [node, ...args.slice(1)])
+      // A member gets the node a target macro changed, so it names what the target writes. A schema name stays a string.
+      const result = value.apply(self, node === input || typeof args[0] === 'string' ? args : [node, ...args.slice(1)])
       if (typeof result !== 'string') return result
       return toRefName({ name: result, node: identifier.test(result) ? node : null, requested: toVariant(args.at(-1)) })
     }
@@ -158,6 +160,6 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   }
   return {
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
-    ref: (node, name) => toRefName({ name, node }),
+    ref: (node, name) => toRefName({ name, node: renderedNode(ctx, pluginName, node) }),
   }
 }
