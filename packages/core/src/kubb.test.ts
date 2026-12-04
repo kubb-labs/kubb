@@ -303,18 +303,21 @@ describe('createKubb', () => {
   })
 
   it.each([
-    { title: 'leaves the plugin group of a `variants` file output to each node', ownOptions: {}, problems: [] },
+    { title: 'leaves the plugin group of a `variants` file output to each node', key: 'variants', ownOptions: {}, problems: [] },
+    { title: 'leaves the plugin group of a variant `override` file output to each node', key: 'override', ownOptions: {}, problems: [] },
     {
       title: 'fails for a `variants` file output with its own group',
+      key: 'variants',
       ownOptions: { group: { type: 'tag' } },
       problems: [{ code: Diagnostics.code.invalidPluginOptions, message: expect.stringContaining("resolves `output.mode` to 'file'") }],
     },
-  ])('$title', async ({ ownOptions, problems }) => {
+  ])('$title', async ({ key, ownOptions, problems }) => {
     const options = { output: { path: 'single.ts' }, ...ownOptions }
+    const entry = key === 'variants' ? { type: 'tag', pattern: 'pet', name: 'single', options } : { type: 'variant', pattern: 'single', options }
     const grouped = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-grouped' },
-      setup: () => ({ group: { type: 'tag' }, variants: [{ type: 'tag', pattern: 'pet', name: 'single', options }] }),
+      setup: () => ({ group: { type: 'tag' }, [key]: [entry] }),
     })()
 
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [grouped] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
