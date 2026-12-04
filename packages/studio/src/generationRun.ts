@@ -213,10 +213,15 @@ async function hashFiles(files: Awaited<ReturnType<typeof generate>>): Promise<R
   return Object.fromEntries(entries.flatMap(([relative, content]) => (content === null ? [] : [[relative, hashOf(content)]])))
 }
 
+function whereWritten(run: RunOptions): string {
+  if (run.input.dryRun) return 'dry run, nothing written'
+  if (run.mode.permissions.allowWrite) return 'written to disk'
+  return 'staged on disk'
+}
+
 function describeRun({ run, pluginCount, fromStudio }: { run: RunOptions; pluginCount: number; fromStudio: boolean }): string {
   const plugins = `${pluginCount} plugin${pluginCount === 1 ? '' : 's'}`
-  const where = run.input.dryRun ? 'dry run, nothing written' : run.mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'
-  return `${plugins}, ${where}${fromStudio ? ', from a Studio spec' : ''}`
+  return `${plugins}, ${whereWritten(run)}${fromStudio ? ', from a Studio spec' : ''}`
 }
 
 /**
@@ -256,7 +261,7 @@ async function diffWithDisk({
       changes.push({ path: relative, status: 'deleted', linesAdded: 0, linesRemoved: lines ? lines.split('\n').length : 0 })
     }
   }
-  return changes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  return changes.sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path))
 }
 
 // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
