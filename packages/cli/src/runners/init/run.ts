@@ -82,7 +82,6 @@ export type InitOptions = {
   /**
    * When `true`, overwrites an existing `kubb.config.ts` without asking. Without it, `--yes` stops
    * when the config exists.
-   * @default false
    */
   force?: boolean
   /**
@@ -164,7 +163,7 @@ function generateCommand({ packageManager, script, watch }: { packageManager: Pa
 export async function run({ yes, force = false, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
   const cwd = process.cwd()
   const configPath = path.join(cwd, KUBB_CONFIG_FILENAME)
-  // Flags for all three choices leave nothing to ask or review, as before the review step existed
+  // Flags for all three choices leave nothing to ask or review.
   const answered = yes || Boolean(inputFlag && outputFlag && pluginsFlag)
 
   if (!yes) logIntro({ title: isInteractiveRun({ yes, dryRun: dryRun.enabled }) ? undefined : 'Set up Kubb' })

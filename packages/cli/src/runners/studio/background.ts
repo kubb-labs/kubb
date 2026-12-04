@@ -234,7 +234,9 @@ export function controlPort(): number {
 
 export type WorkerServerOptions = { shutdown: AbortController }
 
-/** The control handle of the worker that owns the project lock. */
+/**
+ * The control handle of the worker that owns the project lock.
+ */
 export type WorkerControl = {
   state(state: WorkerState): Promise<void>
   close(): Promise<void>

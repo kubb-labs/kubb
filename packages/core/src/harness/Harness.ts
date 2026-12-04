@@ -36,8 +36,9 @@ export type HarnessOptions = {
    */
   locked?: boolean
   /**
-   * `true` for a run whose config sets no `security`: a read the `read.deny` list would refuse warns and goes ahead,
-   * and every host is fetched as before. A later minor refuses those reads.
+   * `true` for a run whose config sets no `security`. A read the `read.deny` list would refuse then warns
+   * and goes ahead, and every host is fetched.
+   * @note A later minor refuses those reads.
    */
   warnOnly?: boolean
 }

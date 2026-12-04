@@ -109,7 +109,6 @@ async function keepInput({ edit, context }: { edit: ConfigEdit; context: ConfigS
   return kind === 'inline' ? toDocumentEdit(edit) : edit
 }
 
-// Only a URL or git input reaches the network. A file input stays inside the project.
 function isRemoteInput(input: string): boolean {
   const kind = getInputKind(input)
   return (kind === 'url' || kind === 'git') && !isFileInput(input, kind)

@@ -97,7 +97,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
       },
     })
   } catch (error) {
-    // An error from a command reaches here after `onErrorCommand`; one gunshi throws before the command runs does not.
+    // A command error reaches here after `onErrorCommand` printed it. An error gunshi throws before the command runs was not printed.
     process.exitCode = 1
     if (!printed) await printCommandError(error)
   }

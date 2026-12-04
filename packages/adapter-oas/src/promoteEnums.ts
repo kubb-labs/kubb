@@ -57,7 +57,6 @@ export function refPromotedEnums<T extends ast.Node>(node: T, promoted: Readonly
   return ast.node.transform(node, {
     schema(schemaNode) {
       if (schemaNode.type !== 'enum' || !schemaNode.name) return undefined
-      // An enum whose values differ from the promoted one of its name stays inline.
       if (enumKey(promoted.get(schemaNode.name)) !== enumKey(schemaNode)) return undefined
 
       return ast.factory.createSchema({

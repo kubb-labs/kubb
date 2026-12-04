@@ -1135,7 +1135,6 @@ describe('saveConfig', () => {
   describe('a URL or git input Studio saved', () => {
     const input = 'http://localhost:1/openapi.yaml'
 
-    // What the adapter does for a URL input: fetch it through the harness of the run.
     async function generateFrom({ save }: { save: boolean }) {
       const project = await projectWithConfig()
       let fetchError: unknown

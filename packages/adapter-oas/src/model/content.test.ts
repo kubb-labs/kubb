@@ -21,7 +21,6 @@ const document = {
 } as unknown as Document
 const refs = createRefs(document)
 
-// Records the schema each entry hands to `parse`.
 function parseEntry({ content, contentType, omit = 'readOnly' }: { content: ContentMap; contentType: string | undefined; omit?: 'readOnly' | 'writeOnly' }) {
   const parsed: Array<SchemaObject | null> = []
   const entry = parseContentEntry({

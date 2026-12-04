@@ -148,7 +148,7 @@ export function convertTuple({ schema, name, nullable, defaultValue, options, pa
 export function convertArray({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
   const rawItems = schema.items
   const itemName = isSchemaObject(rawItems) && rawItems.enum?.length && name ? enumPropName(null, name, options.enumSuffix) : name
-  // `items: true` and `null`, such as an empty YAML value, are parsed too. `null` is then reported.
+  // `null`, such as an empty YAML value, is parsed so the parser reports it.
   const items = isSchemaObject(rawItems) || rawItems === true || rawItems === null ? [parse({ schema: rawItems, name: itemName })] : []
 
   return createNode(

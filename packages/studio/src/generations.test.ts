@@ -125,7 +125,6 @@ describe('createGenerationStore', () => {
 
     const [kept] = await Promise.all([store.keepInitial(files), store.add({ runId: 'run-b', output: other, initial: true })])
 
-    // Whichever add came last, every indexed run still reads back its files.
     const indexed = [await store.get(kept.runId), await store.get('run-b')].filter((generation) => generation !== undefined)
     expect(indexed).not.toHaveLength(0)
     for (const generation of indexed) {

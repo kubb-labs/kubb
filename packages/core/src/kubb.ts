@@ -438,7 +438,6 @@ export class Kubb {
     }
   }
 
-  // The part of `generate` between `kubb:generation:start` and its end, which `end` reports.
   async #generate({
     options,
     hrStart,

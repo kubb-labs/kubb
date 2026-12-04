@@ -47,10 +47,6 @@ type BootstrapOptions = {
   force?: boolean
   lockfile?: boolean
   dryRun?: boolean
-  /**
-   * The config file the mocked loader reports.
-   * @default `<cwd>/kubb.config.ts`
-   */
   configPath?: string
 }
 

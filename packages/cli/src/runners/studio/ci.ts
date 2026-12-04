@@ -63,14 +63,13 @@ function githubPullRequestRun(pullRequest: GithubPullRequest, repositoryId: stri
   }
 }
 
-/** A branch run is scoped by its ref, which a pull request number never collides with; any other run by its run id. */
+/** A branch run is scoped by its ref, which never collides with a pull request number. Any other run is scoped by its run id. */
 function githubBranchRun(env: Env): GithubRun | undefined {
   const branch = env.GITHUB_REF?.startsWith('refs/heads/') ? env.GITHUB_REF.slice('refs/heads/'.length) : undefined
   if (branch) return { scope: `refs/heads/${branch}`, label: branch }
   return env.GITHUB_RUN_ID ? { scope: env.GITHUB_RUN_ID, label: env.GITHUB_RUN_ID } : undefined
 }
 
-/** The identity of a GitHub Actions run, or `null` when the repository or the run's scope is unknown. */
 function detectGithub(env: Env): CiContext | null {
   const repositoryId = env.GITHUB_REPOSITORY_ID || env.GITHUB_REPOSITORY
   if (!repositoryId) return null
@@ -88,7 +87,6 @@ function detectGithub(env: Env): CiContext | null {
   }
 }
 
-/** The identity of a GitLab CI pipeline, or `null` when the project or the pipeline's scope is unknown. */
 function detectGitlab(env: Env): CiContext | null {
   const projectId = env.CI_PROJECT_ID
   const scope = env.CI_MERGE_REQUEST_IID || env.CI_COMMIT_REF_SLUG
@@ -103,7 +101,6 @@ function detectGitlab(env: Env): CiContext | null {
   }
 }
 
-/** The identity of a Bitbucket Pipelines build, or `null` when the repository or the build's scope is unknown. */
 function detectBitbucket(env: Env): CiContext | null {
   const repositoryId = env.BITBUCKET_REPO_UUID
   const scope = env.BITBUCKET_PR_ID || env.BITBUCKET_BRANCH
@@ -112,7 +109,6 @@ function detectBitbucket(env: Env): CiContext | null {
   return { id: `bb:${repositoryId}:${scope}`, name: `${env.BITBUCKET_REPO_FULL_NAME ?? 'bitbucket'}#${scope}`, commit: env.BITBUCKET_COMMIT }
 }
 
-/** The identity of a CircleCI job, or `null` when the project, its owner, or the job's scope is unknown. */
 function detectCircle(env: Env): CiContext | null {
   // Owner-qualified: two projects with the same name under different CircleCI orgs must not
   // collide on one agent, since registering it purges the other project's live sessions.
@@ -128,8 +124,8 @@ function detectCircle(env: Env): CiContext | null {
  * Detects the CI provider from its environment variables and derives a stable identity from it.
  * The GitHub row reproduces `gh:<repositoryId>:<prNumber>`, the identity `kubb-labs/action` has
  * always registered agents under, so an existing repository keeps reusing its agent.
- * Returns `null` outside a known CI, and when the provider leaves out the repository or the run's
- * scope: an id such as `gh::` would be shared with other projects, and registering it purges their live sessions.
+ * Returns `null` outside a known CI and when the repository or the run's scope is missing, since an id
+ * such as `gh::` would be shared with other projects and registering it purges their live sessions.
  */
 export function detectCi(env: Record<string, string | undefined> = process.env): CiContext | null {
   if (env.GITHUB_ACTIONS) return detectGithub(env)

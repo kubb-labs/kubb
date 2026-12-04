@@ -11,7 +11,6 @@ import type { Document, SchemaObject } from '../types.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.
 const workerSpy = vi.hoisted(() => vi.fn())
-// Set to make the next worker fail to start, as a missing worker file does.
 const workerStart = vi.hoisted(() => ({ error: undefined as Error | undefined }))
 
 vi.mock('node:worker_threads', async (importOriginal) => {

@@ -406,12 +406,17 @@ export function docsUrl(code: string): string {
   return `https://kubb.dev/docs/${docsMajor}.x/reference/diagnostics#${slug}`
 }
 
-/** The catalog entry for a code, or `undefined` for a code this copy of core does not know. */
+/**
+ * Returns the catalog entry for a code, or `undefined` for a code this copy of core does not know.
+ */
 export function findDoc(code: string): ValueOf<typeof diagnosticCatalog> | undefined {
   return docsByCode.get(code as DiagnosticCode)
 }
 
-/** The catalog entry for a code, or the `KUBB_UNKNOWN` entry for a code it does not know. Backs `Diagnostics.explain`. */
+/**
+ * Returns the catalog entry for a code, or the `KUBB_UNKNOWN` entry for a code it does not know.
+ * Backs `Diagnostics.explain`.
+ */
 export function explain(code: DiagnosticCode): ValueOf<typeof diagnosticCatalog> {
   return findDoc(code) ?? diagnosticCatalog.unknown
 }

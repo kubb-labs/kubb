@@ -28,12 +28,13 @@ export type RegisteredTemplate = {
   renderer?: RendererFactory | null
 }
 
-/** The registered templates of a plugin. */
 export function templatesOf(memo: Pick<Memo, 'get'>, pluginName: string): Array<RegisteredTemplate> {
   return (memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined) ?? []
 }
 
-/** The variants `template` declares for `node` whose function returns `true` for the node's `options`. */
+/**
+ * Returns the variants `template` declares for `node` whose function returns `true` for the node's `options`.
+ */
 export function templateVariants(template: RegisteredTemplate, node: Node, options: unknown): Array<string> {
   if (template.kind !== node.kind) return []
   type Props = Parameters<TemplateVariant>[0]

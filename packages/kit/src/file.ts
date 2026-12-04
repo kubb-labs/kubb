@@ -62,6 +62,7 @@ export function resolvePluginOptions({
   node: SchemaNode | OperationNode
   plugin: PluginName
   /**
+   * The variant whose options to return.
    * @default 'default'
    */
   variant?: string

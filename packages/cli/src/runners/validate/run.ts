@@ -29,14 +29,13 @@ function targetOf({ config, input }: { config: Config; input: string }): Target 
   return { adapter: config.adapter, input: resolved, harness }
 }
 
-/** Prints a warning a harness reports while validating, such as a read the built-in deny list refuses. */
 function logDiagnostic(diagnostic: Diagnostic): void {
   logWarn(Diagnostics.format(diagnostic).join('\n'))
 }
 
 /**
- * Loads the config from `--config`, or the one found by search. A found config that does not load must
- * not block validating a file, so it is skipped with a warning; an explicit `--config` still fails.
+ * Loads the config from `--config`, or the one found by search. A found config that does not load is
+ * skipped with a warning, so it does not block validating a file. An explicit `--config` still fails.
  */
 async function loadValidateConfigs({ configPath, input }: { configPath?: string; input: string }) {
   const configFile = configPath ?? findConfigFile()
@@ -91,7 +90,6 @@ async function resolveTargets({ configPath, input, onFallback }: ValidateOptions
   return [...unique.values()]
 }
 
-/** Prints the failure, then a summary that says how to install the OpenAPI adapter when it is missing. */
 function logFailure({
   error,
   input,

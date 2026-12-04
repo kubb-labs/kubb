@@ -64,7 +64,6 @@ function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: object; 
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
   const scan: DocumentScan = { externalRef: false, schemaIds: false, pathRefs: false }
-  // The objects on the current path, so an object input with a cycle is walked once around it.
   const ancestors = new WeakSet<object>()
   const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string }): void => {
     if (!node || typeof node !== 'object' || ancestors.has(node)) return

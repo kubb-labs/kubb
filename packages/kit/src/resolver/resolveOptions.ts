@@ -23,7 +23,9 @@ export type ResolveOptionsContext<TOptions> = {
   declaredVariants?: (node: Node, options: TOptions) => Iterable<string> | undefined
 }
 
-/** The variant of a node's output that every template writes without naming one. */
+/**
+ * The variant of a node's output that every template writes without naming one.
+ */
 export const DEFAULT_VARIANT = 'default'
 
 const patterns = memo.create<string, RegExp>()

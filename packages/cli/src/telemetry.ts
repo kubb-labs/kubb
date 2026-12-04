@@ -80,10 +80,11 @@ export function isDisabled(): boolean {
   return !cliHarness().allows(OTLP_ENDPOINT)
 }
 
-/** The page that lists what telemetry sends and how to turn it off. */
 const TELEMETRY_DOCS_URL = 'https://kubb.dev/docs/5.x/reference/telemetry'
 
-/** The notice the CLI prints to stderr before a command runs while telemetry is on. */
+/**
+ * The notice the CLI prints to stderr before a command runs while telemetry is on.
+ */
 export function telemetryNotice(): string {
   return [
     `${styleText('yellow', 'Notice:')} Kubb sends anonymous usage data: the command, the plugin names, and the shape of their options. It does not send your spec or your code.`,

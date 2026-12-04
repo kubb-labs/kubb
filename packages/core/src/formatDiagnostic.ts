@@ -12,7 +12,6 @@ function getHelp(problem: ProblemDiagnostic): string | undefined {
   return findDoc(problem.code)?.fix
 }
 
-/** The catalog cause, or `undefined` for a code this copy of core does not know. */
 const getCause = (problem: ProblemDiagnostic): string | undefined => findDoc(problem.code)?.cause
 
 /** The `cause` chain's messages, outermost first, minus those `message` already contains. */

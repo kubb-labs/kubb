@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { createFileChangeTracker, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
 import { type Config, Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
 
-// Recorded but real, so a test can see which files the tracker reads.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return { ...actual, readFile: vi.fn(actual.readFile) }

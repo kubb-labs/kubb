@@ -448,7 +448,7 @@ export async function validateDocumentInWorker(document: Document): Promise<void
 }
 
 async function runValidationWorker(Worker: typeof WorkerThread, document: Document): Promise<WorkerResult> {
-  // Tests run the `.ts` source; the build emits `validateWorker.js` next to the bundle.
+  // Tests run the `.ts` source. The build emits `validateWorker.js` next to the bundle.
   const workerFile = import.meta.url.endsWith('.ts') ? './validateWorker.ts' : './validateWorker.js'
   // `workerData` is a structured clone, so the worker can dereference it without touching the cached document.
   const worker = new Worker(new URL(workerFile, import.meta.url), { workerData: document, resourceLimits: VALIDATION_WORKER_LIMITS })
