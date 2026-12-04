@@ -46,12 +46,12 @@ sequenceDiagram
 An agent that an MCP client starts pairs itself, with no person approving it. The `kubb_studio_connect` MCP tool hands out a one-time code and the command to run:
 
 ```shell [Terminal]
-KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --no-open --url https://kubb.studio
+KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
 ```
 
 - When `KUBB_STUDIO_PAIRING_CODE` is set, `connect`, `start`, and `login` redeem the code instead of showing a pairing code. The CLI reads the code from the environment, so it never shows in the process list, and never logs it.
 - A code works once and lasts 5 minutes. The CLI sends it once and never again, even when Studio refuses it.
-- Only the flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough for a factory.
+- Only the flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough to generate. The other flags let the MCP client read the output, and change `kubb.config.ts` and its extensions. An install or update runs your package manager, install scripts included.
 - No browser opens, with or without `--no-open`.
 - The token lasts an hour. A connected CLI refreshes it at 70 to 85 percent of its lifetime, picked at random so many agents do not refresh at once.
 - The same person, MCP client, and project folder pairing again gets the same agent and a new token.
