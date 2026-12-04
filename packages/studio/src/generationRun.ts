@@ -9,6 +9,7 @@ import {
   createLockfile,
   fsStorage,
   getInputKind,
+  memoryStorage,
   type Hookable,
   type KubbHooks,
   type InputKind,
@@ -18,13 +19,13 @@ import {
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
-import { generate, type GenerationStore } from './generations.ts'
+import { generate, type GenerationStore, hashOf } from './generations.ts'
 import {
   AgentMessage,
   type AgentPermissions,
   type AgentType,
   type ConfigRef,
-  type FileChange,
+  type DryRunChange,
   type GenerateInput,
   type GenerateResult,
   type GenerationEvent,
@@ -123,7 +124,7 @@ export async function runGeneration({
   let outputRoot: string | undefined
 
   try {
-    if (!mode.permissions.allowWrite || input.dryRun) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
+    if (!mode.permissions.allowWrite && !input.dryRun) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
     return await generateRun({ input, mode, root: options.root, outputRoot, signal: controller.signal, context })
   } finally {
     try {
@@ -205,6 +206,13 @@ async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnT
   return output
 }
 
+async function hashFiles(files: Awaited<ReturnType<typeof generate>>): Promise<Record<string, string>> {
+  const entries = await Promise.all(
+    [...files.paths].map(async (relative) => [relative, await files.storage.readItem(path.resolve(files.root, relative))] as const),
+  )
+  return Object.fromEntries(entries.flatMap(([relative, content]) => (content === null ? [] : [[relative, hashOf(content)]])))
+}
+
 function describeRun({ run, pluginCount, fromStudio }: { run: RunOptions; pluginCount: number; fromStudio: boolean }): string {
   const plugins = `${pluginCount} plugin${pluginCount === 1 ? '' : 's'}`
   const where = run.input.dryRun ? 'dry run, nothing written' : run.mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'
@@ -212,22 +220,23 @@ function describeRun({ run, pluginCount, fromStudio }: { run: RunOptions; plugin
 }
 
 /**
- * What a dry run would change on disk: each staged file against its copy in the project, and with `output.clean` each
- * file of the output directory the run no longer generates. `kubb-lock.json` on disk recognizes a file the formatter
- * already rewrote, as `kubb generate --dry-run` does.
+ * What a dry run would change on disk: each generated file against its copy in the project, and with `output.clean`
+ * each file of the output directory the run no longer generates.
  */
 async function diffWithDisk({
   root,
   config,
   files,
+  signal,
 }: {
   root: string
   config: Config
   files: Awaited<ReturnType<typeof generate>>
-}): Promise<Array<FileChange>> {
+  signal: AbortSignal
+}): Promise<Array<DryRunChange>> {
   const disk = fsStorage()
   const lockfile = await createLockfile({ storage: disk, root })
-  const changes: Array<FileChange> = []
+  const changes: Array<DryRunChange> = []
   await forEachChangedFile({
     paths: files.paths,
     readAfter: (relative) => files.storage.readItem(path.resolve(root, relative)),
@@ -237,16 +246,17 @@ async function diffWithDisk({
       changes.push({ path: change.path, status: changeStatusNames[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 })
     },
   })
-  if (config.output.clean) {
-    const outputDir = path.resolve(root, config.output.path)
+  const outputDir = path.resolve(root, config.output.path)
+  if (config.output.clean && isPathInside(outputDir, root)) {
     for (const key of await disk.readKeys(outputDir)) {
+      signal.throwIfAborted()
       const relative = path.relative(root, path.resolve(outputDir, key)).replaceAll('\\', '/')
       if (files.paths.has(relative) || relative.split('/').includes('node_modules')) continue
       const lines = (await disk.readItem(path.resolve(outputDir, key)))?.trimEnd()
       changes.push({ path: relative, status: 'deleted', linesAdded: 0, linesRemoved: lines ? lines.split('\n').length : 0 })
     }
   }
-  return changes.sort((a, b) => a.path.localeCompare(b.path))
+  return changes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
 // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
@@ -276,7 +286,8 @@ function toBuildConfig({
     root,
     input: checkout?.path ?? studioInput ?? config.input,
     output: mergeOutput({ output: config.output, studio: input.config?.output }),
-    storage: outputRoot ? stagingStorage({ root, directory: outputRoot }) : fsStorage(),
+    // A dry run keeps the source Kubb printed, so `kubb-lock.json` matches it as `kubb generate --dry-run` does.
+    storage: input.dryRun ? memoryStorage() : outputRoot ? stagingStorage({ root, directory: outputRoot }) : fsStorage(),
     plugins: plugins ?? config.plugins,
     adapter,
     parsers,
@@ -304,7 +315,7 @@ function build({
     only: buildConfigs.indexOf(buildConfig),
     hooks: context.options.hooks,
     signal,
-    // A dry run runs no formatter, linter or post-generate command: `kubb-lock.json` recognizes what they rewrite.
+    // A dry run must not run a command in the project, so it skips the formatter, linter and post-generate commands.
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
     codeIndex: mode.permissions.allowReadAst,
     // Built from the config on disk, so a spec Studio sent gains no trust from it.
@@ -341,8 +352,9 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const checkout = await checkoutManagedInput({ run, studioInput, config })
   const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
   const files = await build({ run, configs, config, buildConfig, checkout })
-  const output = await keepRun({ run, files })
-  const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files }) : undefined
+  const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined
+  // A dry run stays out of the history, so the next run still diffs against what was written.
+  const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, files })
   await context.logCommand('generate', describeRun({ run, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
 
   return {

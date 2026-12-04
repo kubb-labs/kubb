@@ -1035,6 +1035,8 @@ describe('generation history', () => {
 })
 
 describe('a dry run', () => {
+  const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+
   async function seedDisk(files: Record<string, string>) {
     for (const [path, value] of Object.entries(files)) await fsStorage().writeItem(`${root}/${path}`, value)
   }
@@ -1049,8 +1051,41 @@ describe('a dry run', () => {
 
     expect(result.changes).toStrictEqual([{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }])
     await expect(fsStorage().readItem(`${root}/src/gen/pet.ts`)).resolves.toBe('export const pet = 0\n')
-    expect(vi.mocked(mkdtemp)).toHaveBeenCalledWith(expect.stringContaining('kubb-output-'))
+    expect(vi.mocked(mkdtemp)).not.toHaveBeenCalled()
     expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, dry run, nothing written', requestedBy: 'Stijn' })
+  })
+
+  it('runs no formatter, linter or post-generate command, and stays out of the run history', async () => {
+    const { agent } = await connectStudio({
+      permissions: { allowWrite: true, allowExec: true, allowReadAst: true },
+      loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } } as Config],
+    })
+
+    const result = await agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
+
+    expect(result.hashes).toStrictEqual({ 'src/gen/pet.ts': expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(x).not.toHaveBeenCalled()
+    await expect(agent.readInput({ run: { id: 'run-1' } })).rejects.toThrow(AgentMessage.GENERATION_GONE)
+  })
+
+  it('reports no change for a file the formatter rewrote when kubb-lock.json records it', async () => {
+    const { hooks } = withHooks()
+    let source = ''
+    hooks.hook('kubb:file:processed', ({ source: printed }) => {
+      source = printed
+    })
+    const { agent } = await connectStudio({ hooks, permissions: { allowWrite: true } })
+    await agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
+    const formatted = 'export const pet = 1;\n'
+    await seedDisk({
+      'src/gen/pet.ts': formatted,
+      'kubb-lock.json': JSON.stringify({ lockfileVersion: 1, files: { 'src/gen/pet.ts': { source: sha256(source), output: sha256(formatted) } } }),
+    })
+
+    const result = await agent.startGeneration({ run: { id: 'run-2' }, config: {}, dryRun: true }).result()
+
+    expect(source).not.toBe('')
+    expect(result.changes).toStrictEqual([])
   })
 
   it('reports a new file as added and, with output.clean, a file it no longer generates as deleted', async () => {
