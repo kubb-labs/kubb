@@ -7,17 +7,6 @@ export type DiscriminatorTarget = {
 
 type ChildDiscriminant = { name: string; enumValues: DiscriminatorTarget['enumValues'] }
 
-// A union, or an intersection that wraps one, as for a union with shared properties.
-function findUnion(schema: ast.SchemaNode): ast.SchemaNodeByType['union'] | null | undefined {
-  return (
-    ast.schema.narrow(schema, 'union') ??
-    ast.schema
-      .narrow(schema, 'intersection')
-      ?.members?.map((member) => ast.schema.narrow(member, 'union'))
-      .find((union) => union)
-  )
-}
-
 function pinnedValues({ objNode, propertyName }: { objNode: ast.SchemaNodeByType['object']; propertyName: string }): DiscriminatorTarget['enumValues'] {
   const prop = objNode.properties.find((p) => p.name === propertyName)
   const enumNode = prop ? ast.schema.narrow(prop.schema, 'enum') : null
@@ -36,26 +25,31 @@ function memberDiscriminant({ member, propertyName }: { member: ast.SchemaNode; 
 }
 
 /**
- * Maps each child schema's emitted name to its discriminator patch data by scanning the given
- * top-level AST schema nodes for union schemas that carry a `discriminatorPropertyName`.
+ * Maps each child schema's emitted name to its discriminator patch data, one entry per discriminator property, by scanning the given
+ * AST schema nodes, and the schemas nested in them, for union schemas that carry a `discriminatorPropertyName`.
+ * A union can sit at the root, inside an intersection (a union with shared properties), on a property, or on array `items`.
+ * Ref targets are not followed.
  *
  * Called on a small pre-parsed subset of schemas (only the discriminator parents)
  * rather than on all schemas at once.
  */
-export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<string, DiscriminatorTarget> {
-  const childMap = new Map<string, DiscriminatorTarget>()
+export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<string, Array<DiscriminatorTarget>> {
+  const childMap = new Map<string, Array<DiscriminatorTarget>>()
+  const unions = schemas.flatMap((schema) => ast.node.collect<ast.SchemaNodeByType['union']>(schema, { schema: (node) => ast.schema.narrow(node, 'union') }))
 
-  for (const schema of schemas) {
-    const unionNode = findUnion(schema)
-    if (!unionNode?.discriminatorPropertyName || !unionNode.members) continue
+  for (const unionNode of unions) {
+    if (!unionNode.discriminatorPropertyName || !unionNode.members) continue
     const propertyName = unionNode.discriminatorPropertyName
 
     for (const member of unionNode.members) {
       const child = memberDiscriminant({ member, propertyName })
       if (!child) continue
-      const existing = childMap.get(child.name)
-      const enumValues = [...new Set([...(existing?.enumValues ?? []), ...child.enumValues])]
-      childMap.set(child.name, { propertyName: existing?.propertyName ?? propertyName, enumValues })
+      // Values merge per property name, so a child of unions on different properties gets one discriminant for each.
+      const targets = childMap.get(child.name) ?? []
+      const existing = targets.find((target) => target.propertyName === propertyName)
+      if (existing) existing.enumValues = [...new Set([...existing.enumValues, ...child.enumValues])]
+      else targets.push({ propertyName, enumValues: child.enumValues })
+      childMap.set(child.name, targets)
     }
   }
 

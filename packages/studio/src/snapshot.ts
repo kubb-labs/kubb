@@ -13,6 +13,12 @@ import { runTool } from './runTool.ts'
 import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const UPLOAD_TIMEOUT_MS = 120_000
+// How long Studio gets to store a snapshot it accepted with a 202, so a CI job never waits on it forever.
+const STORE_TIMEOUT_MS = 5 * 60_000
+const POLL_TIMEOUT_MS = 30_000
+const POLL_INTERVAL_MS = 2_000
+const MIN_POLL_INTERVAL_MS = 1_000
+const MAX_POLL_INTERVAL_MS = 30_000
 
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
 const BUILD_OPTIONS = { format: ['esm', 'cjs'], dts: false, sourcemap: false, unbundle: true, report: false, logLevel: 'silent', fixedExtension: true }
@@ -185,6 +191,7 @@ export type CreateSnapshotOptions = Omit<SnapshotUploadMetadata, 'hashes' | 'pee
 
 /**
  * Generates the project, packs it as an npm tarball, and publishes it to Studio's snapshots route in one request.
+ * When Studio stores the snapshot in the background, this also waits until it is stored, for five minutes at most.
  *
  * @example
  * ```ts
@@ -279,15 +286,102 @@ export async function createSnapshot({
   body.set('metadata', JSON.stringify({ ...metadata, hashes, peerDependencies } satisfies SnapshotUploadMetadata))
   body.set('tarball', new Blob([new Uint8Array(bytes)], { type: 'application/gzip' }), 'snapshot.tgz')
 
-  return uploadSnapshot({ url, apiKey, body, signal })
+  const { published, status, headers } = await uploadSnapshot({ url, apiKey, body, signal })
+  // A Studio that stores the snapshot in the request answers 201.
+  if (status === 202) {
+    const statusUrl = publicApiUrl({ studioUrl, path: `/snapshots/${encodeURIComponent(published.id)}` })
+    await waitForStoredSnapshot({ url: statusUrl, apiKey, delay: pollDelay(headers), signal })
+  }
+
+  return published
 }
 
-async function uploadSnapshot({ url, apiKey, body, signal }: { url: URL; apiKey: string; body: FormData; signal?: AbortSignal }): Promise<PublishedSnapshot> {
+/**
+ * The wait a `Retry-After` header in seconds asks for, kept between one and 30 seconds. Two seconds without one.
+ */
+function pollDelay(headers: Headers): number {
+  const retryAfter = headers.get('retry-after')?.trim()
+  if (!retryAfter || !/^\d+$/.test(retryAfter)) return POLL_INTERVAL_MS
+
+  return Math.min(Math.max(Number(retryAfter) * 1000, MIN_POLL_INTERVAL_MS), MAX_POLL_INTERVAL_MS)
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', abort, { once: true })
+  })
+}
+
+/**
+ * Polls `GET /v1/snapshots/{id}` for a snapshot Studio accepted with a 202 until Studio has stored it. Throws when Studio
+ * answers anything but 200 or 202, such as 409 for a failed run, and when the snapshot is not stored within five minutes.
+ */
+async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
+  const deadline = Date.now() + STORE_TIMEOUT_MS
+
+  // The last poll starts a second before the deadline, so a snapshot stored just before it still counts.
+  for (let next = delay, left = STORE_TIMEOUT_MS; left > MIN_POLL_INTERVAL_MS; left = deadline - Date.now()) {
+    signal?.throwIfAborted()
+    await wait(Math.min(next, left - MIN_POLL_INTERVAL_MS), signal)
+
+    // No request runs past the deadline.
+    const timeout = AbortSignal.timeout(Math.min(POLL_TIMEOUT_MS, deadline - Date.now()))
+    // A redirect would forward the CI key to wherever it points.
+    const response = await fetch(url, { headers: { 'x-api-key': apiKey }, redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+    if (response.status === 200) {
+      // Only the status matters, not the body.
+      await response.body?.cancel()
+      return
+    }
+    if (response.status !== 202) {
+      const data: unknown = await response.json().catch(() => undefined)
+      const message = isPlainObject(data) && typeof data.message === 'string' ? `: ${data.message}` : ''
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: `Kubb Studio did not store the snapshot (status ${response.status})${message}`,
+        help: 'Try again later.',
+      })
+    }
+    await response.body?.cancel()
+    next = pollDelay(response.headers)
+  }
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.inputRequestFailed,
+    severity: 'error',
+    message: `Kubb Studio did not store the snapshot within ${STORE_TIMEOUT_MS / 60_000} minutes`,
+    help: 'Try again later.',
+  })
+}
+
+/**
+ * Sends the snapshot and asks Studio to store it in the background, which Studio confirms with a 202.
+ */
+async function uploadSnapshot({
+  url,
+  apiKey,
+  body,
+  signal,
+}: {
+  url: URL
+  apiKey: string
+  body: FormData
+  signal?: AbortSignal
+}): Promise<{ published: PublishedSnapshot; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
-  const { ok, status, _data } = await ofetch.raw<{ snapshot?: PublishedSnapshot; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
+  const { ok, status, headers, _data } = await ofetch.raw<{ snapshot?: PublishedSnapshot; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
     method: 'POST',
-    headers: { 'x-api-key': apiKey },
+    headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
     body,
     redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -310,7 +404,7 @@ async function uploadSnapshot({ url, apiKey, body, signal }: { url: URL; apiKey:
       message: `Kubb Studio returned no snapshot (status ${status})`,
       help: 'Try again later.',
     })
-  return snapshot
+  return { published: snapshot, status, headers }
 }
 
 function isStringArray(value: unknown): value is Array<string> {

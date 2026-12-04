@@ -37,7 +37,7 @@ export type KeptSet = {
 }
 
 export type KeptGeneration = {
-  jobId: string
+  runId: string
   initial?: boolean
   output: KeptSet
   inputBytes?: number
@@ -187,21 +187,32 @@ export type GenerationStoreOptions = {
   maxMb: number
 }
 
-// Hashed so a job id from the wire can never point outside the store.
-const dirOf = (jobId: string) => `studio/generations/${hashOf(jobId)}/`
+// Hashed so a run id from the wire can never point outside the store.
+const dirOf = (runId: string) => `studio/generations/${hashOf(runId)}/`
 
-function parseIndex(stored: string | null): Array<KeptGeneration> {
+type StoredEntry = (Partial<KeptGeneration> & { jobId?: unknown }) | null
+
+/**
+ * Reads the stored index. `stale` holds the ids of the entries an agent from before `runId` wrote: nothing can look
+ * them up, so their files are only removed.
+ */
+function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale: Array<string> } {
   try {
-    return stored ? (JSON.parse(stored) as Array<KeptGeneration>) : []
+    const entries = stored ? (JSON.parse(stored) as Array<StoredEntry>) : []
+
+    return {
+      kept: entries.filter((entry): entry is KeptGeneration => typeof entry?.runId === 'string'),
+      stale: entries.flatMap((entry) => (typeof entry?.runId !== 'string' && typeof entry?.jobId === 'string' ? [entry.jobId] : [])),
+    }
   } catch {
-    return []
+    return { kept: [], stale: [] }
   }
 }
 
 /**
- * Keeps recent generations by job id in `storage`, with an index next to them so a store on disk
- * survives a restart. A generation is only ever looked up by its job id. Initial disk output and
- * generated jobs each get their own `maxCount` and `maxMb` budget. Each budget always keeps its newest entry.
+ * Keeps recent generations by run id in `storage`, with an index next to them so a store on disk
+ * survives a restart. A generation is only ever looked up by its run id. Initial disk output and
+ * generated runs each get their own `maxCount` and `maxMb` budget. Each budget always keeps its newest entry.
  *
  * @example
  * ```ts
@@ -225,15 +236,17 @@ export class GenerationStore {
   async #load(): Promise<Array<KeptGeneration>> {
     if (this.#index) return this.#index
     const stored = await this.#storage.readItem(INDEX_KEY).catch(() => null)
+    const { kept, stale } = parseIndex(stored)
     // An add that finished while this read waited wins over the older copy on disk.
-    this.#index ??= parseIndex(stored)
+    this.#index ??= kept
+    await Promise.all(stale.map((id) => this.drop(id)))
     return this.#index
   }
 
   /**
-   * Copies `files` into the store as one set of `jobId`. Above `maxSetMb` only the hashes are kept.
+   * Copies `files` into the store as one set of `runId`. Above `maxSetMb` only the hashes are kept.
    */
-  async keep({ jobId, files, maxSetMb }: { jobId: string; files: SourceFiles; maxSetMb: number }): Promise<KeptSet> {
+  async keep({ runId, files, maxSetMb }: { runId: string; files: SourceFiles; maxSetMb: number }): Promise<KeptSet> {
     const storage = this.#storage
     const maxSetBytes = maxSetMb * MB
     const hashes: Record<string, string> = {}
@@ -248,18 +261,18 @@ export class GenerationStore {
         if (content === null) return
         hashes[path] = hashOf(content)
         bytes += Buffer.byteLength(content)
-        if (bytes <= maxSetBytes) await storage.writeItem(`${dirOf(jobId)}output/${path}`, content)
+        if (bytes <= maxSetBytes) await storage.writeItem(`${dirOf(runId)}output/${path}`, content)
       },
     })
     if (bytes > maxSetBytes) {
-      await storage.empty(`${dirOf(jobId)}output/`)
+      await storage.empty(`${dirOf(runId)}output/`)
       return { paths: [], hashes, bytes: 0 }
     }
     return { paths: Object.keys(hashes), hashes, bytes }
   }
 
-  async drop(jobId: string): Promise<void> {
-    await this.#storage.empty(dirOf(jobId))
+  async drop(runId: string): Promise<void> {
+    await this.#storage.empty(dirOf(runId))
   }
 
   /**
@@ -281,12 +294,12 @@ export class GenerationStore {
 
   async #add(generation: KeptGeneration): Promise<void> {
     const current = await this.#load()
-    const live = current.filter((entry) => entry.jobId !== generation.jobId)
+    const live = current.filter((entry) => entry.runId !== generation.runId)
     const sharesBudget = (entry: KeptGeneration) => Boolean(entry.initial) === Boolean(generation.initial)
     const entries = live.filter(sharesBudget)
     entries.push(generation)
     while (entries.length > 1 && (entries.length > this.#maxCount || totalBytes(entries) > this.#maxMb * MB)) {
-      await this.drop(entries.shift()!.jobId)
+      await this.drop(entries.shift()!.runId)
     }
     this.#index = [...live.filter((entry) => !sharesBudget(entry)), ...entries]
     await this.#storage.writeItem(INDEX_KEY, JSON.stringify(this.#index))
@@ -297,8 +310,8 @@ export class GenerationStore {
    * A temporary candidate is discarded on reuse, so reconnects do not consume retention slots.
    */
   async keepInitial(files: SourceFiles): Promise<KeptGeneration> {
-    const jobId = randomUUID()
-    const output = await this.keep({ jobId, files, maxSetMb: this.#maxMb })
+    const runId = randomUUID()
+    const output = await this.keep({ runId, files, maxSetMb: this.#maxMb })
     const hashes = Object.entries(output.hashes)
     // The lookup and the add run as one locked step, so a queued add cannot evict the match in between.
     return this.#withIndexLock(async () => {
@@ -310,40 +323,40 @@ export class GenerationStore {
           hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
       )
       if (previous) {
-        await this.drop(jobId)
+        await this.drop(runId)
         await this.#add(previous)
         return previous
       }
-      const generation = { jobId, output, initial: true }
+      const generation = { runId, output, initial: true }
       await this.#add(generation)
       return generation
     })
   }
 
   /**
-   * Keeps the `InputNode` of `jobId` and returns its size in bytes, or 0 when it keeps none. A ref schema loses
+   * Keeps the `InputNode` of `runId` and returns its size in bytes, or 0 when it keeps none. A ref schema loses
    * the copy of its target, which `input.schemas` holds: with it, a large spec outgrows what `JSON.stringify` can return.
    */
-  async keepInput({ jobId, input, maxSetMb }: { jobId: string; input: InputNode | null; maxSetMb: number }): Promise<number> {
+  async keepInput({ runId, input, maxSetMb }: { runId: string; input: InputNode | null; maxSetMb: number }): Promise<number> {
     if (!input) return 0
     const json = serializeInput(input)
     if (json === null) return 0
     const bytes = Buffer.byteLength(json)
     if (bytes > maxSetMb * MB) return 0
-    await this.#storage.writeItem(`${dirOf(jobId)}input.json`, json)
+    await this.#storage.writeItem(`${dirOf(runId)}input.json`, json)
     return bytes
   }
 
   /**
-   * The input `keepInput` kept for `jobId`, or `undefined` when there is none.
+   * The input `keepInput` kept for `runId`, or `undefined` when there is none.
    */
-  async readInput(jobId: string): Promise<InputNode | undefined> {
-    const stored = await this.#storage.readItem(`${dirOf(jobId)}input.json`)
+  async readInput(runId: string): Promise<InputNode | undefined> {
+    const stored = await this.#storage.readItem(`${dirOf(runId)}input.json`)
     return stored === null ? undefined : (JSON.parse(stored) as InputNode)
   }
 
-  async get(jobId: string): Promise<KeptGeneration | undefined> {
-    return (await this.#load()).find((generation) => generation.jobId === jobId)
+  async get(runId: string): Promise<KeptGeneration | undefined> {
+    return (await this.#load()).find((generation) => generation.runId === runId)
   }
 
   /**
@@ -368,7 +381,7 @@ export class GenerationStore {
       items: paths.filter((path) => kept.has(path)),
       limit: READ_CONCURRENCY,
       run: async (path) => {
-        const content = await storage.readItem(`${dirOf(generation.jobId)}output/${path}`)
+        const content = await storage.readItem(`${dirOf(generation.runId)}output/${path}`)
         if (content === null) return
         if (limit === undefined) {
           files[path] = content

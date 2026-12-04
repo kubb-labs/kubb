@@ -598,6 +598,94 @@ describe('adapterOas options', () => {
     expect(cat?.properties[0]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['cat'] } })
   })
 
+  const nestedUnion = {
+    oneOf: [{ $ref: '#/components/schemas/TargetOne' }, { $ref: '#/components/schemas/TargetTwo' }],
+    discriminator: {
+      propertyName: 'type',
+      mapping: { one: '#/components/schemas/TargetOne', two: '#/components/schemas/TargetTwo' },
+    },
+  }
+  const targets = {
+    TargetOne: { type: 'object', properties: { keyOne: { type: 'string' } } },
+    TargetTwo: { type: 'object', properties: { keyTwo: { type: 'string' } } },
+  }
+
+  it.each([
+    { title: 'an object property', parent: { NestedObject: { type: 'object', properties: { test: nestedUnion } } } },
+    { title: 'array items', parent: { NestedArray: { type: 'array', items: nestedUnion } } },
+    {
+      title: 'a deeply nested property',
+      parent: { Deep: { type: 'object', properties: { list: { type: 'array', items: { type: 'object', properties: { test: nestedUnion } } } } } },
+    },
+  ])('pins the discriminator on each child of a union declared on $title for discriminator: propagate', async ({ parent }) => {
+    const spec = { ...minimalSpec, components: { schemas: { ...parent, ...targets } } }
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+
+    const one = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'TargetOne'),
+      'object',
+    )
+    const two = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'TargetTwo'),
+      'object',
+    )
+
+    expect(one?.properties.at(-1)).toMatchObject({ name: 'type', required: true, schema: { type: 'enum', enumValues: ['one'] } })
+    expect(two?.properties.at(-1)).toMatchObject({ name: 'type', required: true, schema: { type: 'enum', enumValues: ['two'] } })
+  })
+
+  it('merges mapping values from a top-level and a nested discriminator on the same child', async () => {
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          NestedObject: { type: 'object', properties: { test: nestedUnion } },
+          Root: { ...nestedUnion, discriminator: { propertyName: 'type', mapping: { first: '#/components/schemas/TargetOne' } } },
+          ...targets,
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+    const one = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'TargetOne'),
+      'object',
+    )
+
+    expect(one?.properties.at(-1)?.schema).toMatchObject({ type: 'enum', enumValues: expect.arrayContaining(['one', 'first']) })
+  })
+
+  it('pins one discriminant per property name when unions on different properties target the same child', async () => {
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          NestedObject: { type: 'object', properties: { test: nestedUnion } },
+          Root: { ...nestedUnion, discriminator: { propertyName: 'kind', mapping: { first: '#/components/schemas/TargetOne' } } },
+          ...targets,
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+    const one = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'TargetOne'),
+      'object',
+    )
+
+    expect(one?.properties.find((property) => property.name === 'type')?.schema).toMatchObject({ type: 'enum', enumValues: ['one'] })
+    expect(one?.properties.find((property) => property.name === 'kind')?.schema).toMatchObject({ type: 'enum', enumValues: ['first'] })
+  })
+
+  it('leaves children of a nested discriminated union unchanged for discriminator: preserve', async () => {
+    const spec = { ...minimalSpec, components: { schemas: { NestedObject: { type: 'object', properties: { test: nestedUnion } }, ...targets } } }
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
+    const one = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'TargetOne'),
+      'object',
+    )
+
+    expect(one?.properties.map((property) => property.name)).toStrictEqual(['keyOne'])
+  })
+
   it.each([{ type: 'integer', keys: ['1', '2'], expected: [[1], [2]] }])(
     'coerces mapping keys to the discriminator property type $type $keys',
     async ({ type, keys, expected }) => {
@@ -992,6 +1080,73 @@ describe('adapterOas options', () => {
     expect(node.schemas.map((schema) => schema.name)).toStrictEqual(['Pet', 'Order'])
     expect(statusIn('Pet')).toMatchObject({ type: 'enum', enumValues: ['sold'] })
     expect(statusIn('Order')).toMatchObject({ type: 'enum', enumValues: ['shipped'] })
+  })
+
+  it('keeps the conditionals of an allOf member in the schema a ref resolves to', async () => {
+    const { node } = await adapterOas({ validate: false }).parse({
+      type: 'data',
+      data: {
+        openapi: '3.1.0',
+        info: { title: 'r', version: '1' },
+        paths: {},
+        components: {
+          schemas: {
+            Animal: { type: 'object', properties: { id: { type: 'string' } } },
+            Cat: {
+              allOf: [
+                { $ref: '#/components/schemas/Animal' },
+                { type: 'object', properties: { note: { type: 'string' }, result: { type: 'string' } } },
+                { type: 'object', if: { required: ['result'], properties: { result: { const: 'ESCALATE' } } }, then: { required: ['note'] } },
+              ],
+            },
+            Pet: { oneOf: [{ $ref: '#/components/schemas/Cat' }] },
+          },
+        },
+      },
+    })
+
+    const pet = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Pet'),
+      'union',
+    )!
+    const cat = ast.schema.narrow(ast.ref.getSchema(pet.members![0]!), 'intersection')
+
+    const merged = ast.schema.narrow(cat?.members?.[1], 'object')
+
+    expect(merged?.properties.map((property) => property.name)).toStrictEqual(['note', 'result'])
+    expect(merged?.conditionals).toMatchObject([
+      { if: { properties: [{ name: 'result', required: true }] }, then: { properties: [{ name: 'note', required: true }] } },
+    ])
+  })
+
+  it('reads the conditionals next to allOf and properties once', async () => {
+    const { node } = await adapterOas({ validate: false }).parse({
+      type: 'data',
+      data: {
+        openapi: '3.1.0',
+        info: { title: 'r', version: '1' },
+        paths: {},
+        components: {
+          schemas: {
+            Animal: { type: 'object', properties: { id: { type: 'string' } } },
+            Cat: {
+              allOf: [{ $ref: '#/components/schemas/Animal' }],
+              properties: { note: { type: 'string' }, result: { type: 'string' } },
+              if: { required: ['result'] },
+              then: { required: ['note'] },
+            },
+          },
+        },
+      },
+    })
+
+    const cat = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Cat'),
+      'intersection',
+    )
+
+    expect(cat?.conditionals).toHaveLength(1)
+    expect(cat?.members?.flatMap((member) => member.conditionals ?? [])).toStrictEqual([])
   })
 
   it('preserves separate alias and target conditional pairs and their used refs', async () => {

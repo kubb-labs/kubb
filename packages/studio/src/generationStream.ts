@@ -10,7 +10,7 @@ const MAX_QUEUED_EVENTS = 1_024
 const RESERVED_EVENTS = 64
 export type GenerationStreamOptions = {
   hooks: Hookable<KubbHooks>
-  jobId: string
+  runId: string
   debug?: boolean
 }
 
@@ -84,23 +84,23 @@ function createProjections({ debug, root }: { debug: boolean; root: () => string
  *
  * @example
  * ```ts
- * const generation = createGenerationStream({ hooks, jobId })
+ * const generation = createGenerationStream({ hooks, runId })
  * await generation.close()
  * ```
  */
 export class GenerationStream {
   readonly stream: ReadableStream<GenerationEvent>
   readonly #hooks: Hookable<KubbHooks>
-  readonly #jobId: string
+  readonly #runId: string
   readonly #projections: Projections
   readonly #unhooks: Array<() => void> = []
   #controller!: ReadableStreamDefaultController<GenerationEvent>
   #root = ''
   #closed = false
 
-  constructor({ hooks, jobId, debug = false }: GenerationStreamOptions) {
+  constructor({ hooks, runId, debug = false }: GenerationStreamOptions) {
     this.#hooks = hooks
-    this.#jobId = jobId
+    this.#runId = runId
     this.#projections = createProjections({ debug, root: () => this.#root })
     this.stream = new ReadableStream<GenerationEvent>(
       {
@@ -133,7 +133,7 @@ export class GenerationStream {
   #emit<Type extends GenerationEventType>({ type, data }: { type: Type; data: GenerationEventPayloads[Type] }): void {
     if (this.#closed) return
     const controller = this.#controller
-    const event = { jobId: this.#jobId, type, data, version: 1 as const, timestamp: Date.now() } as unknown as GenerationEvent
+    const event = { run: { id: this.#runId }, type, data, version: 1 as const, timestamp: Date.now() } as unknown as GenerationEvent
     if (controller.desiredSize! <= RESERVED_EVENTS && isDiscardable(type)) return
     if (controller.desiredSize! <= 0) {
       this.fail(new Error(`Generation event stream exceeded ${MAX_QUEUED_EVENTS} queued events`))

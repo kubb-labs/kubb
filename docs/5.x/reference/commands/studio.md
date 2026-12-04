@@ -33,12 +33,12 @@ sequenceDiagram
   Studio-->>CLI: Token
   CLI->>You: Ask which permissions to grant
   CLI->>Studio: Connect
-  Studio->>CLI: Generation jobs
+  Studio->>CLI: Generation runs
 ```
 
 - Approve the code before it expires. The CLI copies it to the clipboard when it can.
 - The permission list starts unchecked. The CLI remembers your answers per project folder.
-- Each job logs one line: time, command, requester, and result. Steps and diagnostics stay in Studio.
+- Each run logs one line: time, command, requester, and result. Steps and diagnostics stay in Studio.
 - Press `b` to move the session to the background worker, like `kubb studio start`.
 
 ## Pair with a code {#pair-with-a-code}
@@ -179,6 +179,10 @@ In CI, `kubb studio snapshot` identifies the CI agent and compares the new snaps
 
 It uploads to the Studio's public API: `POST /v1/snapshots` on the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio` and `https://api.dev.kubb.studio` for `https://dev.kubb.studio`. A Studio on `localhost` takes it on its own origin.
 
+On GitHub Actions, the upload also names the repository and the pull request of the run.
+
+The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI then polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
+
 #### JSON output
 
 `--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `agentUrl`.
@@ -248,7 +252,7 @@ When you pair a machine, the CLI stores the credentials, worker state, and worke
 - A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) lasts an hour and renews before it expires.
 - Pairing also creates a key that never leaves your machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.
 - A project paired with an earlier release has no key and keeps working. `kubb studio login` adds one.
-- `stop` waits for a running generation to clean up. An interrupted job does not run again.
+- `stop` waits for a running generation to clean up. An interrupted run does not start again.
 
 ### Studio permissions {#studio-permissions}
 

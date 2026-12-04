@@ -4,13 +4,14 @@ import { getMappingKeys, propertyTypeOf, typedKeys } from '../discriminator/pres
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
 import type { ConvertContext } from '../parseSchema.ts'
+import { acceptAnyValue } from './composition.ts'
 
 function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick<ast.ArraySchemaNode, 'contains'> {
   const { contains, minContains, maxContains } = schema
   if (!contains || typeof contains !== 'object') return {}
   return {
     contains: {
-      schema: parse({ schema: contains as SchemaObject }),
+      schema: acceptAnyValue(parse({ schema: contains as SchemaObject })),
       ...(typeof minContains === 'number' && { min: minContains }),
       ...(typeof maxContains === 'number' && { max: maxContains }),
     },

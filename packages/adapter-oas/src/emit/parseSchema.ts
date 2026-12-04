@@ -23,7 +23,7 @@ import type { ParserOptions } from '../parserOptions.ts'
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
  * so each converter stays a standalone function.
  */
-export type ParseFn = (entry: { schema: SchemaObject; name?: string | null }) => ast.SchemaNode
+export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | null }) => ast.SchemaNode
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's
@@ -92,7 +92,8 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
  * match/convert/fall-through contract.
  */
 export const schemaRules: Array<SchemaRule> = [
-  { match: ({ schema }) => typeof schema.not === 'object' && schema.not !== null, convert: convertNot },
+  // `not: true` rejects every value. `not: false` rejects none, so it is left out.
+  { match: ({ schema }) => schema.not === true || (typeof schema.not === 'object' && schema.not !== null), convert: convertNot },
   { match: ({ schema }) => isReference(schema) && !('const' in schema && schema.const !== undefined), convert: convertRef },
   { match: ({ schema }) => !!schema.allOf?.length, convert: convertAllOf },
   { match: ({ schema }) => !!(schema.oneOf?.length || schema.anyOf?.length), convert: convertUnion },

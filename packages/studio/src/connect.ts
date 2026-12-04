@@ -216,8 +216,14 @@ export type ServeAgentOptions = Pick<
   transport: RpcTransport
 }
 
+/** The id of the run a request names, or `undefined` when it names none. */
+function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): string | undefined {
+  const id = input?.run?.id
+  return typeof id === 'string' && id ? id : undefined
+}
+
 function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
-  if (!Array.isArray(input?.paths) || typeof input.jobId !== 'string' || !input.jobId) return AgentMessage.FILE_REQUEST_INVALID
+  if (!Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
   if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
   return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
 }
@@ -349,14 +355,16 @@ class Agent extends RpcTarget implements AgentApi {
     const files = await listDisk({ root: this.#options.root, outputPath: config.output.path, maxFiles: DISK_SNAPSHOT_MAX_FILES })
     if (!files) return undefined
 
-    const { jobId, output } = await this.#generations.keepInitial(files)
-    return { jobId, files: output.paths, hashes: output.hashes }
+    const { runId, output } = await this.#generations.keepInitial(files)
+    return { run: { id: runId }, files: output.paths, hashes: output.hashes }
   }
 
   startGeneration(input: GenerateInput): GenerationRun {
-    const stream = createGenerationStream({ hooks: this.#options.hooks, jobId: input.jobId, debug: this.#options.debug })
+    // A request that names no run gets an empty id, which `#runGeneration` refuses.
+    const runId = runIdOf(input) ?? ''
+    const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
     const controller = new AbortController()
-    const result = this.#runGeneration(input, controller).then(
+    const result = this.#runGeneration({ ...input, run: { id: runId } }, controller).then(
       (value) => stream.close().then(() => value),
       (error: unknown) => {
         stream.fail(error)
@@ -380,8 +388,8 @@ class Agent extends RpcTarget implements AgentApi {
     this.#assertConnected()
     // Checked before the first `await`, so two calls in the same tick can't both pass.
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
-    // The job id becomes a key for the kept output, so a malformed one is refused before any work.
-    if (typeof input?.jobId !== 'string' || !input.jobId) return this.#refuse({ message: AgentMessage.JOB_REQUIRED })
+    // The run id becomes a key for the kept output, so a malformed one is refused before any work.
+    if (!input.run.id) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
     if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: AgentMessage.CONFIG_PATCH_INVALID })
     if (this.#session.active) return this.#refuse({ message: AgentMessage.GENERATION_IN_PROGRESS })
     if (this.#session.install) return this.#refuse({ message: AgentMessage.INSTALL_IN_PROGRESS })
@@ -479,17 +487,18 @@ class Agent extends RpcTarget implements AgentApi {
   }
 
   /**
-   * Returns the Kubb AST a kept job parsed its spec into. Refused without `allowReadAst`.
+   * Returns the Kubb AST a kept run parsed its spec into. Refused without `allowReadAst`.
    */
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
     if (!this.#permissions.allowReadAst) return this.#refuse({ message: AgentMessage.READ_AST_NOT_ALLOWED, permission: AgentPermission.READ_AST })
-    if (typeof input?.jobId !== 'string' || !input.jobId) return this.#refuse({ message: AgentMessage.JOB_REQUIRED })
+    const runId = runIdOf(input)
+    if (!runId) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
 
-    const generation = await this.#generations.get(input.jobId)
+    const generation = await this.#generations.get(runId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
-    // A rerun of the job can leave an earlier run's input on disk, so trust only what this run kept.
-    const kept = generation.inputBytes ? await this.#generations.readInput(input.jobId) : undefined
+    // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
+    const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: AgentMessage.NO_INPUT })
     await this.#logCommand('readInput', 'read the API input')
 
@@ -497,16 +506,18 @@ class Agent extends RpcTarget implements AgentApi {
   }
 
   /**
-   * Returns the requested files of a kept job, one page of lines at a time. Refused without `allowRead`.
+   * Returns the requested files of a kept run, one page of lines at a time. Refused without `allowRead`.
    */
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
     if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
+    const runId = runIdOf(input)
+    if (!runId) return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
     const problem = fileRequestProblem(input)
     if (problem) return this.#refuse({ message: problem })
     const { paths } = input
 
-    const generation = await this.#generations.get(input.jobId)
+    const generation = await this.#generations.get(runId)
     if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
 
     // Only paths the set holds are read, never an arbitrary path.
@@ -645,7 +656,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
  * @example
  * ```ts
  * const hooks = new Hookable<KubbHooks>()
- * hooks.hook('studio:connected', ({ agentSlug }) => console.log(`Connected as ${agentSlug}`))
+ * hooks.hook('studio:connected', ({ agent }) => console.log(`Connected as ${agent.slug}`))
  *
  * await connectAgent({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', hooks, signal })
  * ```

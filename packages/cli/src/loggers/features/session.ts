@@ -6,8 +6,8 @@ import { pluralize, toPermissionFlag } from '../../ui/text.ts'
 import { clock, type LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
-/** One line of a Studio session's job log: the time, the command, who asked for it, and how it ended. */
-function formatJobLine({ command, result, requestedBy }: { command: string; result: string; requestedBy?: string }): string {
+/** One line of a Studio session's run log: the time, the command, who asked for it, and how it ended. */
+function formatRunLine({ command, result, requestedBy }: { command: string; result: string; requestedBy?: string }): string {
   const by = requestedBy ? `${styleText('dim', `by ${requestedBy}`.padEnd(16))} ` : ''
   return `${styleText('dim', clock())}  ${command.padEnd(10)} ${by}${result}`
 }
@@ -16,11 +16,11 @@ export type SessionOptions = { ctx: LoggerContext; spinner: Spinner }
 
 /**
  * A `kubb studio` session. It emits these on the same emitter as its generations, so one logger
- * renders the whole command: the connection, then one job line per command.
+ * renders the whole command: the connection, then one run line per command.
  */
 class Session {
-  // The last generation's outcome, for the job line `studio:command` prints after it.
-  #job: { fileCount: number; ms: number; errors: number } | null = null
+  // The last generation's outcome, for the run line `studio:command` prints after it.
+  #run: { fileCount: number; ms: number; errors: number } | null = null
 
   constructor({ ctx, spinner }: SessionOptions) {
     const { writer, silent, human, logLevel, text, hooks } = ctx
@@ -44,11 +44,11 @@ class Session {
         return
       }
       const remedy = permission ? `; pass ${toPermissionFlag(permission)} to allow it` : ''
-      // A warning drawn under a running spinner leaves a stale spinner frame above it, so it pauses the spinner like a job line does.
+      // A warning drawn under a running spinner leaves a stale spinner frame above it, so it pauses the spinner like a run line does.
       const paused = spinner.active
       spinner.stop()
       writer.warn(text(`⚠ ${message}${remedy}`))
-      if (paused) spinner.start('Ready for jobs')
+      if (paused) spinner.start('Ready for runs')
     })
 
     // Unguarded, like `kubb:error`: a failure stays visible even at silent.
@@ -70,7 +70,7 @@ class Session {
       // The runtime version shows only when it differs from the host's.
       const versions = [`v${agent}`, kubb !== agent ? `runtime v${kubb}` : undefined, `Studio v${studio}`].filter(Boolean).join(' · ')
       writer.success(text(`✓ Connected to ${styleText('cyan', url)} ${styleText('dim', `· ${versions}`)}`))
-      spinner.start('Ready for jobs')
+      spinner.start('Ready for runs')
     })
 
     hooks.hook('kubb:generation:start', () => {
@@ -78,19 +78,19 @@ class Session {
     })
 
     hooks.hook('kubb:generation:end', ({ diagnostics = [], filesCreated = 0, status, hrStart = process.hrtime() }) => {
-      this.#job = { fileCount: filesCreated, ms: getElapsedMs(hrStart), errors: status === 'failed' ? Diagnostics.count(diagnostics).errors : 0 }
+      this.#run = { fileCount: filesCreated, ms: getElapsedMs(hrStart), errors: status === 'failed' ? Diagnostics.count(diagnostics).errors : 0 }
     })
 
     hooks.hook('studio:command', ({ command, info, requestedBy, failed }) => {
       spinner.stop()
-      const job = this.#job
-      const took = command === 'generate' && job ? `${pluralize(job.fileCount, 'file')} in ${formatMs(job.ms)} ` : ''
+      const run = this.#run
+      const took = command === 'generate' && run ? `${pluralize(run.fileCount, 'file')} in ${formatMs(run.ms)} ` : ''
       const result = failed
-        ? `${styleText('red', '✖')} ${job?.errors ? pluralize(job.errors, 'error') : 'failed'}, see Studio`
+        ? `${styleText('red', '✖')} ${run?.errors ? pluralize(run.errors, 'error') : 'failed'}, see Studio`
         : `${styleText('green', '✓')} ${took}${styleText('dim', `(${info})`)}`
-      writer.info(formatJobLine({ command, requestedBy, result }))
-      this.#job = null
-      spinner.start('Ready for jobs')
+      writer.info(formatRunLine({ command, requestedBy, result }))
+      this.#run = null
+      spinner.start('Ready for runs')
     })
 
     hooks.hook('studio:reconnecting', ({ delayMs }) => {

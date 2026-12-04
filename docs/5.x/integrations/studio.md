@@ -13,7 +13,7 @@ navigation:
 
 [Kubb Studio](https://kubb.studio) lets you generate and review your project's clients, types, schemas, hooks, and mocks from the browser. `kubb studio` connects your project as an agent: Studio sends the job, and Kubb runs on your machine.
 
-`kubb studio` needs Kubb 5.11.6 or later. Studio refuses older agents. Pick the agent that fits:
+`kubb studio` needs Kubb 5.30.1 or later. Studio refuses older agents. Pick the agent that fits:
 
 | Agent                                                        | Runs on             | Use it for                                                                        |
 | ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------- |

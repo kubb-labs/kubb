@@ -172,20 +172,20 @@ export type GenerationEvent = {
   [Type in GenerationEventType]: { type: Type; data: GenerationEventPayloads[Type] }
 }[GenerationEventType] & {
   version: 1
-  jobId: string
+  run: { id: string }
   timestamp: number
 }
 
 /**
- * Asks the agent to run one generation. `jobId` tags every event the run emits so a caller
+ * Asks the agent to run one generation. `run.id` tags every event the run emits so a caller
  * watching several runs can tell them apart. `requestedBy` names the Studio user in the agent's
  * command log.
  */
 export type GenerateInput = {
-  jobId: string
+  run: { id: string }
   config: JSONKubbConfig
   /**
-   * Display name of the Studio user who asked for the run, shown in the agent's job log.
+   * Display name of the Studio user who asked for the run, shown in the agent's run log.
    */
   requestedBy?: string
   /**
@@ -242,7 +242,7 @@ export type InputPositions = { path: string; positions: Record<string, { line: n
 export type SaveConfigInput = {
   edits: Array<ConfigEdit>
   /**
-   * Display name of the Studio user who asked for the save, shown in the agent's job log.
+   * Display name of the Studio user who asked for the save, shown in the agent's run log.
    */
   requestedBy?: string
 }
@@ -281,7 +281,7 @@ export type RemoveExtensionResult = { removed: boolean; reason?: string; permiss
  * Reads an immutable output set kept on disk, from a generation or the initial connection.
  */
 export type ReadFilesInput = {
-  jobId: string
+  run: { id: string }
   paths: Array<string>
   cursor?: number
   limit?: number
@@ -298,12 +298,12 @@ export type FilePage = { nextCursor: number | null; totalLines: number }
 export type ReadFilesResult = { files: Record<string, string>; pages?: Record<string, FilePage> }
 
 /**
- * Asks for the Kubb AST one job parsed its spec into. A job the agent no longer keeps fails with {@link AgentMessage.GENERATION_GONE}.
+ * Asks for the Kubb AST one run parsed its spec into. A run the agent no longer keeps fails with {@link AgentMessage.GENERATION_GONE}.
  */
-export type ReadInputInput = { jobId: string }
+export type ReadInputInput = { run: { id: string } }
 
 /**
- * The job's `InputNode`, as JSON. A ref schema names its target, which `input.schemas` holds, without a copy.
+ * The run's `InputNode`, as JSON. A ref schema names its target, which `input.schemas` holds, without a copy.
  */
 export type ReadInputResult = { input: InputNode }
 
@@ -316,13 +316,13 @@ export const AgentMessage = {
   SAVE_IN_PROGRESS: 'The config is being saved, please wait for it to finish',
   MANAGED_INPUT_KIND: 'A managed agent generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
-  JOB_REQUIRED: 'The request must name a job',
+  RUN_REQUIRED: 'The request must name a run',
   CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins and parsers as lists of named entries and the adapter as an object',
   FILE_REQUEST_INVALID: 'The request must name an output set and carry paths',
   TOO_MANY_FILES: 'Too many paths were requested at once',
   INVALID_PAGE: 'The requested file page is invalid',
   /**
-   * A read for a job whose files the agent no longer keeps.
+   * A read for a run whose files the agent no longer keeps.
    */
   GENERATION_GONE: 'The files of this generation are no longer kept on the agent, run the generation again',
   READ_NOT_ALLOWED: 'The agent was not granted permission to read generated files',
@@ -330,7 +330,7 @@ export const AgentMessage = {
    * Reading the parsed spec is its own permission.
    */
   READ_AST_NOT_ALLOWED: 'The agent was not granted permission to read the parsed spec',
-  NO_INPUT: 'This job kept no API input',
+  NO_INPUT: 'This run kept no API input',
   /**
    * A config save, install, or remove without `allowConfigEdit`. The result names {@link AgentPermission.CONFIG_EDIT}.
    */
@@ -372,8 +372,9 @@ export type AgentConnectInfo = {
    * may generate from a spec Studio sends: the content, a URL, or a git file.
    */
   managed?: boolean
-  agentSlug: string
-  organizationSlug?: string
+  agent: { slug: string }
+  /** The organization that owns the agent. Absent when Studio sends none. */
+  organization?: { slug: string }
   studioVersion: string
   /**
    * A challenge that an agent with a key signs in {@link ConnectMessagePayload.signature}.
@@ -514,7 +515,7 @@ export type ConnectMessagePayload = {
 }
 
 export type DiskOutput = {
-  jobId: string
+  run: { id: string }
   files: Array<string>
   hashes: Record<string, string>
 }
@@ -623,6 +624,14 @@ export type SnapshotUploadMetadata = {
    * The `id` of another CI agent, such as the base branch's, to also compare with.
    */
   baseId?: string
+  /**
+   * The repository the CI run builds, as `owner/name` on GitHub. Absent on a provider the CLI reads none from.
+   */
+  repository?: string
+  /**
+   * The pull request the CI run belongs to. Absent on a branch run.
+   */
+  pullRequestNumber?: number
   /**
    * Content fingerprint per generated file, keyed by path relative to the project root.
    */

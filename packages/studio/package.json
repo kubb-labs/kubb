@@ -1,6 +1,6 @@
 {
   "name": "@kubb/studio",
-  "version": "5.29.3",
+  "version": "5.30.1",
   "description": "Kubb Studio client runtime. Connects a Kubb project to Kubb Studio over one WebSocket and publishes CI snapshots, shared by the `kubb studio` CLI command and the Docker agent.",
   "keywords": [
     "agent",
@@ -89,7 +89,7 @@
     "capnweb": "^0.13.1",
     "ofetch": "^1.5.1",
     "tinyexec": "catalog:",
-    "yuku": "^0.28.1"
+    "yuku": "^0.29.0"
   },
   "devDependencies": {
     "@internals/shared": "workspace:*",

@@ -1,5 +1,184 @@
 # Changelog
 
+## v5.30.1 — Dec 3, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- A command, event, or result of the Studio connection now names another resource as an object. The earlier names are gone, so an agent on this release needs a Kubb Studio that sends the new ones.
+  
+  - A run is `run.id` in `GenerateInput`, `ReadFilesInput`, `ReadInputInput`, `GenerationEvent`, and `DiskOutput`, where it was `runId`.
+  - `AgentConnectInfo` has `agent.slug` and `organization.slug`, where it had `agentSlug` and `organizationSlug`. The `studio:connected` hook gets the new names.
+  - `PairingResult` has `organization.slug` next to `agent`, where it had `agent.organizationSlug`.
+  - `AgentMessage.STUDIO_OUTDATED` is removed. A request that names no `run.id` is refused with `AgentMessage.RUN_REQUIRED`.
+  
+  `baseId` in the snapshot metadata and the credentials `kubb studio` stores stay as they are. ([#4882](https://github.com/kubb-labs/kubb/pull/4882), [`22b4b13`](https://github.com/kubb-labs/kubb/commit/22b4b13502ea0506678a0675096f8a959eaff893))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- A command, event, or result of the Studio connection now names another resource as an object. The earlier names are gone, so an agent on this release needs a Kubb Studio that sends the new ones.
+  
+  - A run is `run.id` in `GenerateInput`, `ReadFilesInput`, `ReadInputInput`, `GenerationEvent`, and `DiskOutput`, where it was `runId`.
+  - `AgentConnectInfo` has `agent.slug` and `organization.slug`, where it had `agentSlug` and `organizationSlug`. The `studio:connected` hook gets the new names.
+  - `PairingResult` has `organization.slug` next to `agent`, where it had `agent.organizationSlug`.
+  - `AgentMessage.STUDIO_OUTDATED` is removed. A request that names no `run.id` is refused with `AgentMessage.RUN_REQUIRED`.
+  
+  `baseId` in the snapshot metadata and the credentials `kubb studio` stores stay as they are. ([#4882](https://github.com/kubb-labs/kubb/pull/4882), [`22b4b13`](https://github.com/kubb-labs/kubb/commit/22b4b13502ea0506678a0675096f8a959eaff893))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
+## v5.30.0 — Dec 3, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Keep `not`, `contains` and `if`/`then`/`else` checks working with `emptySchemaType: 'void'` or `unknownType: 'void'`.
+  
+  - Reads a subschema without a type inside `not`, `if`, `then`, `else`, `dependentSchemas` and `contains` as `unknown`, also behind a `$ref`.
+  - Keeps a boolean branch such as `then: false`, and `not: true`, which were dropped.
+  - Reads `minItems`, `maxItems`, `uniqueItems` and `contains` without a `type` as an array check inside a branch.
+  
+  ```diff
+  - z.void().refine((value) => !z.object({ deletedAt: z.void() }).safeParse(value).success)
+  + z.unknown().refine((value) => !z.object({ deletedAt: z.unknown() }).safeParse(value).success)
+  ``` ([#4878](https://github.com/kubb-labs/kubb/pull/4878), [`3b74a73`](https://github.com/kubb-labs/kubb/commit/3b74a73bbee9d1cc05d1fe9d7f0866e6f8827d3a))
+- Update `@scalar/openapi-upgrader` to 0.5.4 and `package-manager-detector` to 1.10.0. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to.
+  
+  - Keeps `additionalProperties`, `patternProperties`, `propertyNames`, `minProperties`, `maxProperties` and `nullable` of such a member too.
+  - Reads `if`/`then`/`else` next to `allOf` and `properties` once, where the same check ran twice.
+  
+  ```diff
+  - export const petSchema = z.discriminatedUnion('kind', [
+  -   catSchema.extend({ kind: z.enum(['cat']) }),
+  + export const petSchema = z.union([
+  +   catSchema.and(z.object({ kind: z.enum(['cat']) })),
+  ``` ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio snapshot` sends the repository and the pull request of a GitHub Actions run as `repository` and `pullRequestNumber` in the upload metadata. It also sends `Prefer: respond-async`. When Kubb Studio answers `202`, it polls `GET /v1/snapshots/{id}` until the snapshot is stored, and fails when storing failed or after 5 minutes. ([#4873](https://github.com/kubb-labs/kubb/pull/4873), [`e46f4af`](https://github.com/kubb-labs/kubb/commit/e46f4af8c43db21e572bc7ccdb0e32af6d41601a))
+
+#### Bug Fixes
+
+- Update `@scalar/openapi-upgrader` to 0.5.4 and `package-manager-detector` to 1.10.0. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+- Breaking for the Studio connection: `jobId` is now `runId` in every command, event and result of `@kubb/studio`, and `AgentMessage.JOB_REQUIRED` is now `AgentMessage.RUN_REQUIRED`. Upgrade Kubb Studio and its agents together. An agent no longer finds the generations an earlier version kept on disk, and removes their files. A Studio that still sends `jobId` is told that it is older than the agent. `kubb studio` now says run where it said job, such as `Ready for runs`. ([#4876](https://github.com/kubb-labs/kubb/pull/4876), [`f7e2c2b`](https://github.com/kubb-labs/kubb/commit/f7e2c2b91afe6d4c63c6dcfb9e3ef930e1e1d10f))
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Keep `if`/`then`/`else`, `dependentRequired` and `dependentSchemas` of an inline `allOf` member in the schema a `$ref` resolves to.
+  
+  - Keeps `additionalProperties`, `patternProperties`, `propertyNames`, `minProperties`, `maxProperties` and `nullable` of such a member too.
+  - Reads `if`/`then`/`else` next to `allOf` and `properties` once, where the same check ran twice.
+  
+  ```diff
+  - export const petSchema = z.discriminatedUnion('kind', [
+  -   catSchema.extend({ kind: z.enum(['cat']) }),
+  + export const petSchema = z.union([
+  +   catSchema.and(z.object({ kind: z.enum(['cat']) })),
+  ``` ([#4879](https://github.com/kubb-labs/kubb/pull/4879), [`5b11806`](https://github.com/kubb-labs/kubb/commit/5b11806307cde4d3bb07c1c87ad4842f6eaaf093))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### @kubb/studio
+
+#### Features
+
+- Breaking for the Studio connection: `jobId` is now `runId` in every command, event and result of `@kubb/studio`, and `AgentMessage.JOB_REQUIRED` is now `AgentMessage.RUN_REQUIRED`. Upgrade Kubb Studio and its agents together. An agent no longer finds the generations an earlier version kept on disk, and removes their files. A Studio that still sends `jobId` is told that it is older than the agent. `kubb studio` now says run where it said job, such as `Ready for runs`. ([#4876](https://github.com/kubb-labs/kubb/pull/4876), [`f7e2c2b`](https://github.com/kubb-labs/kubb/commit/f7e2c2b91afe6d4c63c6dcfb9e3ef930e1e1d10f))
+- `kubb studio snapshot` sends the repository and the pull request of a GitHub Actions run as `repository` and `pullRequestNumber` in the upload metadata. It also sends `Prefer: respond-async`. When Kubb Studio answers `202`, it polls `GET /v1/snapshots/{id}` until the snapshot is stored, and fails when storing failed or after 5 minutes. ([#4873](https://github.com/kubb-labs/kubb/pull/4873), [`e46f4af`](https://github.com/kubb-labs/kubb/commit/e46f4af8c43db21e572bc7ccdb0e32af6d41601a))
+
+#### Bug Fixes
+
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Update `yuku` to 0.29. Generated code stays the same.
+  
+  - Compiles an `enum` declared inside a function to an object. `unplugin-kubb` dropped it before. ([#4880](https://github.com/kubb-labs/kubb/pull/4880), [`fbf24ab`](https://github.com/kubb-labs/kubb/commit/fbf24abce17e879ecf37b418be6bb2aa6113d167))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
+## v5.29.5 — Dec 3, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- With `discriminator: 'propagate'`, propagate a discriminator declared on a property or on array `items` of a component schema. Each `$ref` member, such as `TargetOne`, now gets the required discriminant property, such as `type: 'one'`, the same as for a discriminator at the root of a schema. ([#4872](https://github.com/kubb-labs/kubb/pull/4872), [`2b881ad`](https://github.com/kubb-labs/kubb/commit/2b881ad0cc6c68b305805343012ecd5138e3523a))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Speed up inlining on large specs by reading a function's body as statements inside a function, where `return` is allowed. Before, each client body failed to parse and was parsed four more times before falling back, so a 1,200-operation spec spent 4,800 extra parses. The generated output does not change. ([#4870](https://github.com/kubb-labs/kubb/pull/4870), [`fc4ce7b`](https://github.com/kubb-labs/kubb/commit/fc4ce7b7f9aa20788512eb09d8e83d87771026bc))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
+## v5.29.4 — Dec 2, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Close a `prefixItems` tuple when `maxItems` is no larger than its length. The tuple node gets no `rest` and keeps only the first `maxItems` items, so plugins such as `@kubb/plugin-zod` and `@kubb/plugin-valibot` print a closed tuple like the TypeScript type.
+  
+  ```diff
+  - export const coordinateSchema = z.tuple([z.number(), z.number()], z.unknown())
+  + export const coordinateSchema = z.tuple([z.number(), z.number()])
+  ``` ([#4865](https://github.com/kubb-labs/kubb/pull/4865), [`d4ae239`](https://github.com/kubb-labs/kubb/commit/d4ae239cc2ce839c94233676a549b57cf4ef2eb7))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Remove the shared `sandbox` and `global` agent kinds. Kubb Studio now runs its free sandbox in the browser, and a hosted agent is always `managed`.
+  
+  - `AgentType` is `'user' | 'local' | 'ci' | 'managed'`, and `PairingAgentType` is `'local' | 'user'`.
+  - `AgentConnectInfo` has no `sandbox` flag. Studio's `managed` flag is the only one that lets it send the spec.
+  - An agent keeps every generation in its project cache until the `KUBB_AGENT_MAX_GENERATIONS` caps push it out. The 15-minute lifetime of sandbox output is gone.
+  - `AgentMessage.SANDBOX_INPUT_ONLY` is removed.
+  - Add `serveAgent`, which serves the agent's commands to one local peer over a transport, with no pairing, token or reconnect. `lineTransport` carries it over a byte stream such as a socket or stdin and stdout. ([#4862](https://github.com/kubb-labs/kubb/pull/4862), [`96e06d9`](https://github.com/kubb-labs/kubb/commit/96e06d9a1c7e2de75d896b093c335e3133aec6ce))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.29.3 — Dec 1, 2026
 
 ### @kubb/adapter-oas

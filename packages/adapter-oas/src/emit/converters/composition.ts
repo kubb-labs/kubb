@@ -167,13 +167,41 @@ export function convertRef({ schema, name, nullable, defaultValue, document, par
   })
 }
 
+/**
+ * `not`, `contains` and the `if`/`then`/`else` branches check a value and are not its type, so a subschema without a
+ * type accepts every value there. A `void` from `emptySchemaType` or `unknownType` would reject them all, so it becomes
+ * `unknown`, also behind a `$ref`.
+ */
+export function acceptAnyValue(node: ast.SchemaNode): ast.SchemaNode {
+  return ast.node.transform(node, {
+    schema: (child) => {
+      if (child.type === ast.schema.types.void) return { ...child, type: ast.schema.types.unknown, primitive: 'unknown' }
+      if (ast.ref.getSchema(child).type === ast.schema.types.void) return ast.factory.createSchema({ type: ast.schema.types.unknown })
+      return undefined
+    },
+  })
+}
+
 /** Converts `{ ...rest, not: X }` into `intersection[rest, not[X]]`; a bare `required` inside `not` borrows the outer `properties`. */
 export function convertNot({ schema, name, nullable, defaultValue, parse }: ConvertContext): ast.SchemaNode {
-  const { not, ...rest } = schema as SchemaObject & { not: SchemaObject }
+  // The parser reads the conditionals of `schema` onto the intersection, so `rest` leaves them out.
+  const {
+    not,
+    if: _if,
+    then: _then,
+    else: _else,
+    dependentRequired: _required,
+    dependentSchemas: _schemas,
+    ...rest
+  } = schema as SchemaObject & { not: SchemaObject }
   const [subschema] = resolveUnionMembers([not], (rest.properties ?? {}) as Record<string, unknown>) as [SchemaObject]
-  const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [parse({ schema: subschema })] })
+  const notNode = ast.factory.createSchema({ type: ast.schema.types.not, members: [acceptAnyValue(parse({ schema: subschema }))] })
+  const parsedRest = parse({ schema: rest, name })
+  // A schema with only `not` allows every value the negation leaves, and the properties of `rest` keep their own type.
+  const restNode: ast.SchemaNode =
+    parsedRest.type === ast.schema.types.void ? { ...parsedRest, type: ast.schema.types.unknown, primitive: 'unknown' } : parsedRest
 
-  return createNode({ schema, name, nullable, defaultValue }, { type: ast.schema.types.intersection, members: [parse({ schema: rest, name }), notNode] })
+  return createNode({ schema, name, nullable, defaultValue }, { type: ast.schema.types.intersection, members: [restNode, notNode] })
 }
 
 /**
@@ -295,7 +323,8 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
   }
 
   if (keepsOwnKeywords(schema)) {
-    const { allOf: _allOf, ...schemaWithoutAllOf } = schema
+    // The parser reads the conditionals of `schema` onto the intersection, so the member leaves them out.
+    const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...schemaWithoutAllOf } = schema
     // Don't pass `name` here, the result must stay anonymous so it can be merged with the
     // adjacent synthetic object in `mergeAdjacentObjectsLazy`. Nested enum qualification
     // happens upstream via `convertObject`'s `setEnumName` propagation.

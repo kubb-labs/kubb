@@ -59,7 +59,7 @@ describe('buildDiscriminatorChildMap', () => {
     const outerIntersection = ast.factory.createSchema({ type: 'intersection', members: [innerUnion] })
 
     const map = buildDiscriminatorChildMap([outerIntersection])
-    expect(map.get('Dog')).toStrictEqual({ propertyName: 'kind', enumValues: ['dog'] })
+    expect(map.get('Dog')).toStrictEqual([{ propertyName: 'kind', enumValues: ['dog'] }])
   })
 
   it('merges enum values when the same child appears in multiple parents', () => {
@@ -75,6 +75,6 @@ describe('buildDiscriminatorChildMap', () => {
     const unionB = ast.factory.createSchema({ type: 'union', members: [memberB], discriminatorPropertyName: 'kind' })
 
     const map = buildDiscriminatorChildMap([unionA, unionB])
-    expect(map.get('Pet')).toStrictEqual({ propertyName: 'kind', enumValues: ['cat', 'kitten'] })
+    expect(map.get('Pet')).toStrictEqual([{ propertyName: 'kind', enumValues: ['cat', 'kitten'] }])
   })
 })
