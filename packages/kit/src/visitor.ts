@@ -6,7 +6,7 @@ import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
-import { operationFilterTypes, resolveVariants } from './resolver/resolveOptions.ts'
+import { declaredVariants, operationFilterTypes, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
@@ -244,15 +244,16 @@ function variantContexts({ state, template, node, ctx }: RenderArgs): Array<Temp
   // Most templates and configs name no variant, so the node renders once with the context it has.
   if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
 
-  const declared = Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : []))
+  const declared = declaredVariants({ templates: [template], node, options })
   return [...resolveVariants({ node, names: [DEFAULT_VARIANT, ...declared], context: { ...options, options } })].map(([variant, resolved]) =>
     variant === DEFAULT_VARIANT && resolved === options ? ctx : withPrinter({ state, ctx: { ...state.context, options: resolved }, variant }),
   )
 }
 
-// A file with an unnamed source cannot be compared, so it has no key.
+// Keyed like `combineSources` dedupes. A file with an unnamed source cannot be compared, so it has no key.
 function declarationKeys(files: ReadonlyArray<FileNode>): Array<string> | null {
-  const sources = files.flatMap((file) => file.sources.map((source) => (source.name ? `${file.path}\0${source.name}` : null)))
+  const sourceKey = (source: FileNode['sources'][number]) => `${source.name}:${ast.file.isExported(source)}:${ast.file.getSpace(source)}`
+  const sources = files.flatMap((file) => file.sources.map((source) => (source.name ? `${file.path}\0${sourceKey(source)}` : null)))
   return sources.length && sources.every((key) => key !== null) ? (sources as Array<string>) : null
 }
 

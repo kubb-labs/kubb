@@ -380,6 +380,15 @@ describe('FileManager#dispatch', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
+  it('resolves to the stored files for a file array', async () => {
+    const fileManager = new FileManager()
+
+    const stored = await fileManager.dispatch({ result: [makeFile('/gen/a.ts', 'const a = 1'), makeFile('/gen/b.ts', 'const b = 1')] })
+
+    expect(stored.map((file) => file.path)).toStrictEqual(['/gen/a.ts', '/gen/b.ts'])
+    expect(stored).toStrictEqual(fileManager.files)
+  })
+
   it('links each source without a pointer to the node it was generated from', () => {
     const fileManager = new FileManager()
     const file = ast.factory.createFile({

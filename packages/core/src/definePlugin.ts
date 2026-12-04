@@ -206,7 +206,7 @@ export function assertPluginOption({
 /**
  * Pattern filter on one operation or schema field: a literal string or a regex, matched case-sensitive.
  * `tag` matches any of an operation's OpenAPI `tags`, `operationId` its id, `path` its full URL path,
- * `contentType` a request body content type, and `schemaName` a `#/components/schemas` name.
+ * `contentType` a request body content type, `schemaName` a `#/components/schemas` name, and `variant` a variant name.
  */
 export type ByPattern<T extends 'tag' | 'operationId' | 'path' | 'schemaName' | 'contentType' | 'variant'> = {
   /**

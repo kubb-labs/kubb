@@ -85,7 +85,7 @@ One operation or schema often needs several outputs: a query hook and its suspen
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Template       | Declare the variants it can write, and read `ctx.variant` in `render`                                                             |
 | Config         | Skip one variant or give it other options, with a `variant` entry in `include`, `exclude`, or `override`                          |
-| Another plugin | Ask the resolver for the name of one variant, such as `response.body(node, { variant: 'formData' })`, and import it from its file |
+| Another plugin | Ask the resolver for the name of one variant, such as `query.name(node, { variant: 'suspense' })`, and import it from its file    |
 
 Use a variant for another version of the same output. Use a second template for a different output, such as an index file.
 

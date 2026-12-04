@@ -53,12 +53,12 @@ function hasVisitHooks(plugin: NormalizedPlugin): boolean {
   return VISIT_HOOKS.some((name) => plugin.hooks?.[name])
 }
 
+type EntryOptions = { output?: Output; group?: Group | null }
+
 /**
  * The options bag a `NormalizedPlugin` starts with before a plugin refines it: a directory output
  * at the plugin root and empty filter lists.
  */
-type EntryOptions = { output?: Output; group?: Group | null }
-
 const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
 
 /**
@@ -92,18 +92,24 @@ function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlug
     for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
   }
   for (const entry of variants ?? []) {
-    // A `variant` filter matches no node, so a `variants` entry cannot use one.
-    const { type, name } = entry as { type?: unknown; name?: unknown }
-    if (type !== 'variant' && typeof name === 'string' && name !== '') continue
+    const reason = invalidVariantReason(entry as { type?: unknown; name?: unknown })
+    if (!reason) continue
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
       plugin: pluginName,
-      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} that is a \`variant\` filter or has no \`name\`.`,
+      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} that ${reason}.`,
       help: "Give the entry the name of the variant it adds, such as `{ type: 'tag', pattern: 'pet', name: 'error' }`.",
       location: { kind: 'config' },
     })
   }
+}
+
+function invalidVariantReason({ type, name }: { type?: unknown; name?: unknown }): string | null {
+  if (type === 'variant') return 'is a `variant` filter, which matches no node'
+  if (typeof name !== 'string' || name === '') return 'has no `name`'
+  if (name === 'default') return 'is named `default`, the output every node already writes'
+  return null
 }
 
 function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
@@ -119,7 +125,7 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
     })
   if (typeof filter !== 'object' || filter === null) {
     throw invalid({
-      message: `has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`,
+      message: `has an entry in \`${option}\` that is not a filter object: ${JSON.stringify(filter)}.`,
       help: "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.",
     })
   }

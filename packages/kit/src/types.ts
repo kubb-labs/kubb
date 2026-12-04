@@ -169,11 +169,11 @@ declare global {
      */
     interface KubbHooksRegistry {
       /**
-       * Fires for each schema node the plugin keeps, after its `schema` generators ran. `ctx` describes the `default` output.
+       * Fires for each schema node the plugin keeps, after its `schema` generators ran. `ctx` holds the node's options before the variant rules.
        */
       'kubb:generate:schema': [node: SchemaNode, ctx: TemplateContext]
       /**
-       * Fires for each operation node the plugin keeps, after its `operation` generators ran. `ctx` describes the `default` output.
+       * Fires for each operation node the plugin keeps, after its `operation` generators ran. `ctx` holds the node's options before the variant rules.
        */
       'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
       /** Fires once after the walk, after the `operations` generators ran with every kept operation. */

@@ -288,9 +288,10 @@ describe('createKubb', () => {
   })
 
   it.each([
-    { title: 'that is not an object', entry: 'pet', message: 'has an `variants` entry "pet" that is not a filter object.' },
-    { title: 'without a name', entry: { type: 'tag', pattern: 'pet' }, message: 'has no `name`.' },
-    { title: 'with a variant filter', entry: { type: 'variant', pattern: 'x', name: 'a' }, message: 'that is a `variant` filter' },
+    { title: 'that is not an object', entry: 'pet', message: 'has an entry in `variants` that is not a filter object: "pet".' },
+    { title: 'without a name', entry: { type: 'tag', pattern: 'pet' }, message: 'that has no `name`.' },
+    { title: 'with a variant filter', entry: { type: 'variant', pattern: 'x', name: 'a' }, message: 'that is a `variant` filter, which matches no node.' },
+    { title: 'named default', entry: { type: 'tag', pattern: 'pet', name: 'default' }, message: 'that is named `default`' },
   ])('fails with KUBB_INVALID_PLUGIN_OPTIONS for a `variants` entry $title', async ({ entry, message }) => {
     const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ variants: [entry] }) })()
 
@@ -315,7 +316,7 @@ describe('createKubb', () => {
       {
         code: Diagnostics.code.invalidPluginOptions,
         plugin: 'plugin-filter',
-        message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
+        message: 'Plugin "plugin-filter" has an entry in `include` that is not a filter object: "pet".',
       },
     ])
   })
@@ -326,7 +327,7 @@ describe('createKubb', () => {
     const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
 
     expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
-      { code: Diagnostics.code.invalidPluginOptions, message: 'Plugin "plugin-filter" has an `override` entry null that is not a filter object.' },
+      { code: Diagnostics.code.invalidPluginOptions, message: 'Plugin "plugin-filter" has an entry in `override` that is not a filter object: null.' },
     ])
   })
 

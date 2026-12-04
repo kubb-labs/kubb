@@ -136,6 +136,18 @@ describe('from', () => {
     expect(types.nested.deep.options(listPets, { variant: 'formData' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
   })
 
+  it('looks up a variant another kind or node declares in the default output', () => {
+    const ctx = createContext()
+    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
+      include: [{ type: 'variant', pattern: '^default$' }],
+      variants: [{ type: 'operationId', pattern: '^point$', name: 'formData' }],
+    })
+    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.schema, variants: { formData: () => true } }])
+    const { resolver: types } = fromIn(ctx, 'plugin-ts')
+
+    expect(types.nested.deep.options(listPets, { variant: 'formData' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
+  })
+
   it('leaves out the import when the first argument names no generated file', () => {
     const { resolver: types } = fromIn(createContext(), 'plugin-ts')
 

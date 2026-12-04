@@ -1,6 +1,7 @@
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName } from '@kubb/core'
 import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
+import { matchesNode } from './resolver/resolveOptions.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
 import { providedResolver, type RegisteredTemplate, slot } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
@@ -104,13 +105,14 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  const isTemplateVariant = (variant: string): boolean => {
+  const isVariantOf = ({ variant, node }: { variant: string; node: SchemaNode | OperationNode }): boolean => {
     const templates = (ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined) ?? []
     const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions
-    return templates.some((template) => Object.hasOwn(template.variants ?? {}, variant)) || variants.some((entry) => entry.name === variant)
+    const declared = templates.some((template) => template.kind === node.kind && Object.hasOwn(template.variants ?? {}, variant))
+    return declared || variants.some((entry) => entry.name === variant && matchesNode({ node, filter: entry }))
   }
   const toRefName = ({ name, node, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
-    const variant = requested !== undefined && isTemplateVariant(requested) ? requested : 'default'
+    const variant = node && requested !== undefined && isVariantOf({ variant: requested, node }) ? requested : 'default'
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file

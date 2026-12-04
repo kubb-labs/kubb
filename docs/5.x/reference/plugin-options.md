@@ -354,19 +354,23 @@ pluginTs({
 ::field-group
 
 :::field{type="Array<Variants>"}
-Adds a named variant to matching operations or schemas. Each template of the plugin renders a matching node once more as `name`, with the entry's `options` on top of the node's options. Entries match as in [How filters match](#how-filters-match). Default: none.
+Adds a named variant to matching operations or schemas. Each `Schema` and `Operation` template of the plugin renders a matching node once more as `name`, with the entry's `options` on top of the node's options. Entries match as in [How filters match](#how-filters-match). Default: none.
 :::
 
 ::
 
 ```typescript [Type definition]
-export type Variants = Exclude<Include, { type: 'variant' }> & {
+export type Variants = (
+  | { type: 'tag' | 'operationId' | 'path' | 'contentType' | 'schemaName'; pattern: string | RegExp }
+  | { type: 'method'; pattern: HttpMethod | RegExp }
+  | { type: 'extension'; key: `x-${string}`; value?: unknown }
+) & {
   name: string
   options?: Omit<Partial<ResolvedOptions>, 'override' | 'variants'>
 }
 ```
 
-Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. To add two variants to the same nodes, write two entries. When two entries match a node and have the same `name`, the first one decides its options.
+Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. The `name` cannot be `default`. To add two variants to the same nodes, write two entries. When two entries match a node and have the same `name`, the first one decides its options.
 
 ```typescript [kubb.config.ts]
 import { pluginTs } from '@kubb/plugin-ts'

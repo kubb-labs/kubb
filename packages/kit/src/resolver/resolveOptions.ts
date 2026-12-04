@@ -1,6 +1,8 @@
 import { memo } from '@internals/utils'
 import { ast, type Node, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Filter, Override, Variants } from '@kubb/core'
+import type { RegisteredTemplate } from '../composables.ts'
+import type { TemplateVariant } from '../types.ts'
 
 /** Filters and overrides applied to an operation or schema's options. */
 export type ResolveOptionsContext<TOptions> = {
@@ -48,7 +50,7 @@ function matchesExtension({ extensions }: OperationNode, { key, value }: Extract
 }
 
 /**
- * The filter types that match operations rather than schemas: every type except `schemaName`.
+ * The filter types that match operations rather than schemas: every type except `schemaName` and `variant`.
  */
 export const operationFilterTypes: ReadonlySet<Filter['type']> = new Set([...(Object.keys(operationMatchers) as Array<Filter['type']>), 'extension'])
 
@@ -131,7 +133,10 @@ function matchesVariant({ variant, filter }: { variant: string; filter: Filter }
   return filter.type === 'variant' && testPattern(variant, filter.pattern)
 }
 
-function matchesNode({ node, filter }: { node: Node; filter: Filter }): boolean {
+/**
+ * Returns `true` when `filter` matches the operation or schema `node`. Other nodes match no filter.
+ */
+export function matchesNode({ node, filter }: { node: Node; filter: Filter }): boolean {
   if (node.kind === ast.node.kinds.operation) return matchesOperation(node, filter)
   return node.kind === ast.node.kinds.schema && matchesSchema(node, filter) === true
 }
@@ -193,4 +198,13 @@ export function resolveVariants<TOptions>({
     if (kept !== null) resolved.set(name, kept)
   }
   return resolved
+}
+
+/**
+ * The variants the `templates` of the node's kind declare for `node`, read from their `variants` functions.
+ */
+export function declaredVariants({ templates, ...props }: Parameters<TemplateVariant>[0] & { templates: ReadonlyArray<RegisteredTemplate> }): Array<string> {
+  return templates
+    .filter((template) => template.kind === props.node.kind)
+    .flatMap((template) => Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches(props) ? [name] : [])))
 }

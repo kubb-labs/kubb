@@ -203,7 +203,7 @@ export class FileManager {
   }
 
   /**
-   * Stores a generator result: a file or a file array is upserted as is, an element renders through `renderer` first, falsy is a no-op.
+   * Stores a generator result and returns the files it stored: a file or a file array is upserted as is, an element renders through `renderer` first, falsy stores none.
    */
   async dispatch<TElement = unknown>({
     result,

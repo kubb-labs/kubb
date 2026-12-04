@@ -1,6 +1,6 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb, type Variants } from '@kubb/core'
-import { resolveVariants } from './resolver/resolveOptions.ts'
+import { declaredVariants, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
@@ -70,10 +70,8 @@ export function resolvePluginOptions({
   if (!options) return null
 
   const templates = (ctx.memo.get(slot.templates(plugin)) as Array<RegisteredTemplate> | undefined) ?? []
-  const declared = templates
-    .filter((template) => template.kind === node.kind)
-    .flatMap((template) => Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : [])))
-  return resolveVariants({ node, names: ['default', ...declared], context: { ...options, options } }).get(variant) ?? null
+  const names = variant === 'default' ? [variant] : declaredVariants({ templates, node, options })
+  return resolveVariants({ node, names, context: { ...options, options } }).get(variant) ?? null
 }
 
 function toLocation({

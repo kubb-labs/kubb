@@ -82,8 +82,10 @@ export const getOperation = defineTemplate({
 
 A variant is a named alternative of the output for one node, such as a suspense hook next to the plain hook. Declare the variants a template can write in `variants`. Kit runs `render` once as `'default'`, then once per key whose function returns `true`, and sets `ctx.variant` to the name.
 
-```typescript [queryOperation.ts]
+```tsx [queryOperation.tsx]
 import { defineTemplate } from 'kubb/kit'
+import { File } from '@kubb/renderer-jsx'
+import type { PluginQuery } from './types.ts'
 
 export const queryOperation = defineTemplate<PluginQuery>({
   kind: 'Operation',
@@ -93,8 +95,8 @@ export const queryOperation = defineTemplate<PluginQuery>({
   },
   render(node, ctx) {
     // ctx.variant is 'default', 'suspense' or 'infinite'
-    const suffix = ctx.variant === 'default' ? '' : ctx.variant
-    return null
+    const suffix = ctx.variant === 'default' ? '' : ` ${ctx.variant}`
+    return <File {...ctx.file(node, { name: `${node.operationId}${suffix}` })}>…</File>
   },
 })
 ```
@@ -102,7 +104,7 @@ export const queryOperation = defineTemplate<PluginQuery>({
 - A variant function gets the node and its options after `exclude`, `include`, and `override`.
 - Give each variant its own file or export name. Two variants that write the same name collide.
 - A user drops or changes one variant with a [`variant` filter](/docs/5.x/reference/plugin-options#variant-filters), and `ctx.options` then holds that variant's options.
-- An `'Operations'` template has no variants. Its `ctx.variant` is `'default'`. To learn whether a variant of a node is written, pass `variant` to `ctx.resolver.default.options`. It returns that variant's options, or `null` when a filter leaves the variant out.
+- An `'Operations'` template has no variants. Its `ctx.variant` is `'default'`. Pass `variant` to `ctx.resolver.default.options` to get one variant's options. It applies the filters and the `variants` option, not a template's `variants` functions, so it does not tell whether a template writes that variant. It returns `null` when a filter leaves the variant out.
 
 ```typescript [hookOptions.ts]
 const { exclude, include, override, variants } = ctx.options
