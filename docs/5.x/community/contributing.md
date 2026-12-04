@@ -35,7 +35,6 @@ Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requ
 | `packages/plugin-barrel/`           | Barrel file plugin                                            |
 | `packages/renderer-jsx/`            | JSX renderer                                                  |
 | `packages/cli/`                     | The `kubb` CLI                                                |
-| `packages/mcp/`                     | MCP server                                                    |
 | `packages/studio/`                  | The Studio connection behind `kubb studio`                    |
 | `packages/unplugin-kubb/`           | [Build tool integrations](/docs/5.x/integrations/build-tools) |
 | `packages/kubb/`                    | The main package: public APIs and `defineConfig`              |

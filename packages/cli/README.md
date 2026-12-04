@@ -43,7 +43,6 @@ npm install -D @kubb/cli
 - [`kubb generate`](#kubb-generate): run code generation
 - [`kubb studio`](#kubb-studio): connect this project to Kubb Studio
 - [`kubb validate`](#kubb-validate): validate an OpenAPI spec
-- [`kubb mcp`](#kubb-mcp): start the MCP server for AI assistants
 - [`kubb add`](https://kubb.dev/docs/5.x/reference/commands/add): install an extension from the registry
 - [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update): update installed extensions
 - [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove): remove an extension
@@ -251,39 +250,6 @@ npx kubb validate ./openapi.yaml
 
 # Validate a remote spec
 npx kubb validate https://petstore3.swagger.io/api/v3/openapi.json
-```
-
----
-
-### `kubb mcp`
-
-Start a Model Context Protocol (MCP) server with a tool for every `kubb` command except `studio` and `mcp`: `generate`, `diff`, `validate`, `init`, `add`, `update`, `remove`, and `list`. Once your AI client connects, the assistant can validate a spec, scaffold a `kubb.config.ts`, manage extensions, preview changes, and run generation without leaving the chat.
-
-The server uses stdio, so the client starts it as a local process. It looks for `kubb.config.*` in the folder the client starts it in.
-
-```bash
-npx kubb mcp
-```
-
-#### MCP client configuration
-
-In Claude Code, run this from your project root:
-
-```bash
-claude mcp add kubb -- npx kubb mcp
-```
-
-For other clients, add the following to your MCP client config, such as `claude_desktop_config.json` for Claude Desktop:
-
-```json
-{
-  "mcpServers": {
-    "kubb": {
-      "command": "npx",
-      "args": ["kubb", "mcp"]
-    }
-  }
-}
 ```
 
 ## Supporting Kubb

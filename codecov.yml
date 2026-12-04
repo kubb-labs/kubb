@@ -40,10 +40,6 @@ component_management:
       name: '@kubb/kit'
       paths:
         - packages/kit/**
-    - component_id: mcp
-      name: '@kubb/mcp'
-      paths:
-        - packages/mcp/**
     - component_id: parser-md
       name: '@kubb/parser-md'
       paths:

@@ -11,7 +11,6 @@ import { resolveDeprecatedFlags } from './deprecatedFlags.ts'
 const commandLoaders = {
   init: () => import('./commands/init.ts'),
   validate: () => import('./commands/validate.ts'),
-  mcp: () => import('./commands/mcp.ts'),
   studio: () => import('./commands/studio/index.ts'),
   add: () => import('./commands/add.ts'),
   update: () => import('./commands/update.ts'),
@@ -47,14 +46,14 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   const isJsonOutput =
     args.includes('--json') || args.some((arg, index) => /^--reporter=.*\bjson\b/.test(arg) || (arg === '--reporter' && /\bjson\b/.test(args[index + 1] ?? '')))
 
-  // stderr, so the notice never lands in a stream a client parses, such as `kubb mcp` stdio.
+  // stderr, so the notice never lands in a stream a script parses.
   if (!isTelemetryDisabled() && !isQuietFlag) {
     console.error(
       `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )
   }
 
-  // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/mcp, @kubb/studio) loads only then.
+  // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/studio) loads only then.
   await cli(args, generateCommand, {
     name: 'kubb',
     version,

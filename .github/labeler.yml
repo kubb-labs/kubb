@@ -16,10 +16,6 @@
   - changed-files:
       - all-globs-to-any-file: ['packages/kubb/**', '!packages/kubb/package.json']
 
-'@kubb/mcp':
-  - changed-files:
-      - all-globs-to-any-file: ['packages/mcp/**', '!packages/mcp/package.json']
-
 'unplugin-kubb':
   - changed-files:
       - all-globs-to-any-file: ['packages/unplugin-kubb/**', '!packages/unplugin-kubb/package.json']

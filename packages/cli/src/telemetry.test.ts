@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape } from './telemetry.ts'
-import type { OtlpPayloadOptions, OtlpSpan } from './telemetry.ts'
+import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
 
@@ -65,14 +65,6 @@ describe('buildOtlpPayload', () => {
     process.stdin.isTTY = original
 
     expect(attribute).toStrictEqual({ key: 'kubb.tty', value: { boolValue: expected } })
-  })
-
-  it('adds the MCP client name only when one is given, capped at 64 characters', () => {
-    const find = (span: OtlpSpan) => span.attributes.find((attribute) => attribute.key === 'kubb.mcp_client')
-
-    expect(find(getSpan())).toBeUndefined()
-    expect(find(getSpan({ command: 'mcp', mcpClient: 'claude-code' }))).toStrictEqual({ key: 'kubb.mcp_client', value: { stringValue: 'claude-code' } })
-    expect(find(getSpan({ command: 'mcp', mcpClient: 'x'.repeat(100) }))?.value).toStrictEqual({ stringValue: 'x'.repeat(64) })
   })
 
   it.each([

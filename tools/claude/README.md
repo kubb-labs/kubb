@@ -15,13 +15,13 @@ Slash commands that run the Kubb CLI:
 A `config` skill teaches Claude how to write `kubb.config.ts` and pick the right
 `@kubb/plugin-*` packages, and an `output` skill teaches it how to import and use the generated
 types, clients, hooks, schemas and mocks. A `kubb-expert` agent handles whole "add Kubb to my
-project" tasks from spec to generated code. The plugin also wires in the
-[Kubb MCP server](https://www.npmjs.com/package/@kubb/mcp) (`kubb mcp`) for conversational
-generation when you would rather chat than run a command.
+project" tasks from spec to generated code.
+When Claude runs the CLI, Kubb detects it and prints a short report: the changed files, and each
+problem with its line, fix, and docs link.
 
 ## Requirements
 
-The plugin requires Kubb v5 or higher, since it targets the v5 CLI and the built-in MCP server.
+The plugin requires Kubb v5 or higher, since it targets the v5 CLI.
 
 The commands run `npx kubb`, so install Kubb yourself, in the project or globally:
 

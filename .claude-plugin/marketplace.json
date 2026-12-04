@@ -10,9 +10,9 @@
     {
       "name": "kubb",
       "source": "./tools/claude",
-      "description": "Turn your API spec into type-safe code: TypeScript types, Zod schemas, Axios clients, React Query hooks and more from an OpenAPI spec, with the Kubb MCP server wired in.",
+      "description": "Turn your API spec into type-safe code: TypeScript types, Zod schemas, Axios clients, React Query hooks and more from an OpenAPI spec, run through the Kubb CLI.",
       "category": "development",
-      "keywords": ["kubb", "openapi", "swagger", "codegen", "typescript", "zod", "axios", "react-query", "mcp"]
+      "keywords": ["kubb", "openapi", "swagger", "codegen", "typescript", "zod", "axios", "react-query"]
     }
   ]
 }

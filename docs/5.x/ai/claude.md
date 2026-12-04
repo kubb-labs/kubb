@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Set up the Claude Code plugin
-description: Install the Kubb Claude Code plugin to get /kubb slash commands, the kubb-expert agent, two skills, and the Kubb MCP server in Claude Code.
+description: Install the Kubb Claude Code plugin to get /kubb slash commands, the kubb-expert agent, and two skills in Claude Code.
 outline:
   - 2
   - 3
@@ -13,7 +13,7 @@ navigation:
 
 # Set up the Claude Code plugin
 
-The Kubb plugin for [Claude Code](https://code.claude.com) adds slash commands, an agent, two skills, and the Kubb MCP server. The commands run the `kubb` CLI, so a build from the chat matches one from the terminal.
+The Kubb plugin for [Claude Code](https://code.claude.com) adds slash commands, an agent, and two skills. The commands run the `kubb` CLI, so a build from the chat matches one from the terminal.
 
 ::steps{level="2"}
 
@@ -65,9 +65,6 @@ The `kubb-expert` agent handles "add Kubb to my project": it validates the spec,
 
 ## Generate from a conversation
 
-The plugin registers the Kubb MCP server (`npx kubb mcp`). Describe what you want, and Claude calls the server's [tools](/docs/5.x/reference/commands/mcp#tools) or runs the matching `/kubb:` command. Start Claude Code from your project root, so the server finds your `kubb.config.ts`.
+Describe what you want, and Claude runs `kubb generate` or `kubb validate`, or the matching `/kubb:` command. Start Claude Code from your project root, so the CLI finds your `kubb.config.ts`.
 
-> [!NOTE]
-> When `kubb.config.ts` exports an array, the MCP [`kubb_generate`](/docs/5.x/reference/commands/mcp#kubb-generate) tool runs only its first config. The `/kubb:generate` command runs them all.
-
-[Set up the MCP server](/docs/5.x/ai/mcp) covers other clients.
+The CLI detects Claude Code and prints [agent output](/docs/5.x/reference/commands/generate#agent-output): the changed files, and each problem with its line, fix, and docs link. To run Kubb on a paired agent instead, [connect Claude to Kubb Studio](/docs/5.x/ai/studio).

@@ -6,8 +6,7 @@ description: How to author a kubb.config.ts and pick the right @kubb/plugin-* pa
 # Config Skill
 
 This skill instructs agents on authoring a `kubb.config.ts` and picking the right
-`@kubb/plugin-*` packages. Generation runs through the `kubb` CLI (`kubb generate`), and the same
-build powers the bundled MCP server.
+`@kubb/plugin-*` packages. Generation runs through the `kubb` CLI (`kubb generate`).
 
 ## When to Use
 

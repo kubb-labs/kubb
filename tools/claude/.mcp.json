@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "kubb": {
-      "command": "npx",
-      "args": ["kubb", "mcp"]
-    }
-  }
-}

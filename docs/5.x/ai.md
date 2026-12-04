@@ -11,12 +11,11 @@ navigation:
 
 # AI assistants
 
-Your AI assistant can run Kubb through the CLI or the built-in MCP server, and read the Kubb docs to write a correct config. When an agent runs `kubb generate` or `kubb validate`, the CLI detects it and prints [agent output](/docs/5.x/reference/commands/generate#agent-output): the changed files, and each problem with its line, fix, and docs link.
+Your AI assistant can run Kubb through the CLI or Kubb Studio, and read the Kubb docs to write a correct config. When an agent runs `kubb generate` or `kubb validate`, the CLI detects it and prints [agent output](/docs/5.x/reference/commands/generate#agent-output): the changed files, and each problem with its line, fix, and docs link.
 
 | Tool                                | What it does                                                              | Guide                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Claude Code                         | Slash commands, an agent, and skills that run the `kubb` CLI              | [Set up the Claude Code plugin](/docs/5.x/ai/claude)                               |
-| Claude Desktop, Cursor, VS Code     | Run `kubb_generate` and `kubb_validate` over MCP                          | [Set up the MCP server](/docs/5.x/ai/mcp)                                          |
 | Claude, Claude Code, any MCP client | Run Kubb on the agents paired with Kubb Studio and look up generated code | [Connect Claude to Kubb Studio](/docs/5.x/ai/studio)                               |
 | Context7                            | Current Kubb docs inside any assistant with Context7                      | [Give an assistant the Kubb docs](/docs/5.x/ai/docs#context7)                      |
 | Any assistant that reads URLs       | `llms.txt` and `llms-full.txt` feeds                                      | [Give an assistant the Kubb docs](/docs/5.x/ai/docs#llms-txt)                      |

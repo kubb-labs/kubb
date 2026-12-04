@@ -3,7 +3,7 @@
   "name": "kubb",
   "displayName": "Kubb",
   "version": "5.31.0",
-  "description": "Kubb turns your API spec into type-safe code. Generate TypeScript types, Zod schemas, Axios and fetch clients, React Query and Vue Query hooks, Faker mocks and more from an OpenAPI spec. The commands run the Kubb CLI, and a bundled MCP server adds conversational generation.",
+  "description": "Kubb turns your API spec into type-safe code. Generate TypeScript types, Zod schemas, Axios and fetch clients, React Query and Vue Query hooks, Faker mocks and more from an OpenAPI spec. The commands run the Kubb CLI, which prints a compact report for agents.",
   "author": {
     "name": "stijnvanhulle",
     "url": "https://github.com/kubb-labs"
@@ -11,6 +11,5 @@
   "homepage": "https://kubb.dev",
   "repository": "https://github.com/kubb-labs/kubb",
   "license": "MIT",
-  "keywords": ["kubb", "openapi", "swagger", "codegen", "typescript", "mcp"],
-  "mcpServers": "./.mcp.json"
+  "keywords": ["kubb", "openapi", "swagger", "codegen", "typescript"]
 }

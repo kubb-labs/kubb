@@ -33,7 +33,7 @@ pnpm build
 
 Kubb spans a few repositories. Knowing where code lives saves time:
 
-- [kubb-labs/kubb](https://github.com/kubb-labs/kubb) (this repo) is the core. It holds the engine that runs the plugin system, the OpenAPI adapter, the AST and JSX renderer, the CLI, and the MCP server. Work here on generation internals, plugin APIs, the command line, or the MCP integration.
+- [kubb-labs/kubb](https://github.com/kubb-labs/kubb) (this repo) is the core. It holds the engine that runs the plugin system, the OpenAPI adapter, the AST and JSX renderer, and the CLI. Work here on generation internals, plugin APIs, or the command line.
 - [kubb-labs/plugins](https://github.com/kubb-labs/plugins) holds the official plugins (TypeScript, client, React Query, Vue Query, SWR, Zod, Faker, MSW, Cypress, ReDoc, MCP) and a runnable example per plugin. Work here on a specific generator or to add a new plugin.
 - [kubb-labs/platform](https://github.com/kubb-labs/platform) holds the kubb.dev site, its blog, and Kubb Studio. kubb.dev renders the docs from this repo's `docs/` folder.
 
@@ -52,7 +52,6 @@ kubb/
 │   ├── plugin-barrel/       # Barrel export generation (enforce: 'post' plugin)
 │   ├── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)
 │   ├── cli/                 # Command-line interface (kubb init, kubb generate)
-│   ├── mcp/                 # Model Context Protocol server for AI assistants
 │   └── kubb/                # Main package, re-exports the public APIs
 ├── internals/               # Non-published helpers (changelog, shared logic, utils)
 ├── configs/                 # Shared build and test configuration
