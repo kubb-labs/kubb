@@ -71,16 +71,19 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
   options.output = normalizeOutput({ output: options.output, group, pluginName })
   // An override or a variant replaces `output` as a whole, so its `output` needs the same `mode` default.
-  const normalizeEntry = <TEntry extends { options?: object }>(entry: TEntry): TEntry => {
-    const entryOptions: EntryOptions = entry.options ?? {}
-    const { output } = entryOptions
-    if (!output) return entry
-    const entryGroup = 'group' in entryOptions ? entryOptions.group : group
-    return { ...entry, options: { ...entryOptions, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
-  }
+  // A variant merges over the node's options, whose `group` is known only per node, so kit checks it there.
+  const normalizeEntry =
+    (inherited: Group | null | undefined) =>
+    <TEntry extends { options?: object }>(entry: TEntry): TEntry => {
+      const entryOptions: EntryOptions = entry.options ?? {}
+      const { output } = entryOptions
+      if (!output) return entry
+      const entryGroup = 'group' in entryOptions ? entryOptions.group : inherited
+      return { ...entry, options: { ...entryOptions, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
+    }
   assertFilterPatterns({ options, pluginName })
-  options.override = options.override?.map(normalizeEntry)
-  options.variants = options.variants?.map(normalizeEntry)
+  options.override = options.override?.map(normalizeEntry(group))
+  options.variants = options.variants?.map(normalizeEntry(undefined))
   return options
 }
 

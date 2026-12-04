@@ -131,6 +131,18 @@ describe('resolveVariants', () => {
     ])
     expect([...resolveVariants<Options>({ node: schema, names: [], context: { options, variants } })]).toEqual([['input', { output: 'schema' }]])
   })
+  it('checks a file output against the group of each node', () => {
+    type Grouped = { output: { path: string; mode: 'directory' | 'file' }; group: { type: 'tag' } | null }
+    const options: Grouped = { output: { path: 'a', mode: 'directory' }, group: { type: 'tag' } }
+    const variants: Array<Variants<Grouped>> = [{ type: 'tag', pattern: 'pets', name: 'single', options: { output: { path: 'single.ts', mode: 'file' } } }]
+    const cleared: Grouped = { ...options, group: null }
+
+    expect(() => resolveVariants<Grouped>({ node: operation, names: [], context: { options, variants } })).toThrow(`Variant "single" resolves`)
+    expect(resolveVariants<Grouped>({ node: operation, names: [], context: { options: cleared, variants } }).get('single')).toEqual({
+      output: { path: 'single.ts', mode: 'file' },
+      group: null,
+    })
+  })
 })
 
 describe('resolveOptions with a variant', () => {

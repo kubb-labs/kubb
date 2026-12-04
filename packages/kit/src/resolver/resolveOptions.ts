@@ -1,6 +1,6 @@
 import { memo } from '@internals/utils'
 import { ast, type Node, type OperationNode, type SchemaNode } from '@kubb/ast'
-import type { Filter, Override, Variants } from '@kubb/core'
+import { Diagnostics, type Filter, type Override, type Variants } from '@kubb/core'
 import type { RegisteredTemplate } from '../composables.ts'
 import type { TemplateVariant } from '../types.ts'
 
@@ -179,6 +179,19 @@ function variantOptions<TOptions>({
   )
 }
 
+// Setup cannot check a variant's file output against `group`, since a node override can clear it.
+function assertVariantOutput({ variant, options }: { variant: string; options: unknown }): void {
+  const { output, group } = (options ?? {}) as { output?: { mode?: string }; group?: unknown }
+  if (output?.mode !== 'file' || !group) return
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidPluginOptions,
+    severity: 'error',
+    message: `Variant "${variant}" resolves \`output.mode\` to 'file' for a node that has a \`group\`.`,
+    help: "A single-file output has nothing to group. Set `group: null` in the variant's options, or give it a directory output.",
+    location: { kind: 'config' },
+  })
+}
+
 // `names` are the variants a template declares. The plugin's `variants` option adds its own.
 export function resolveVariants<TOptions>({
   node,
@@ -197,7 +210,9 @@ export function resolveVariants<TOptions>({
   const resolved = new Map<string, TOptions>()
   for (const [name, candidate] of candidates) {
     const kept = variantOptions({ variant: name, options: candidate, context })
-    if (kept !== null) resolved.set(name, kept)
+    if (kept === null) continue
+    if (kept !== options) assertVariantOutput({ variant: name, options: kept })
+    resolved.set(name, kept)
   }
   return resolved
 }
