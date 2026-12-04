@@ -94,12 +94,14 @@ function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlug
   }
   for (const entry of variants ?? []) {
     const names: unknown = entry.variants
-    if (typeof names === 'object' && names !== null) continue
+    // Each variant is an object too, so `{ legacy: null }` fails here and not later with a `TypeError`.
+    const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null
+    if (isObject(names) && Object.values(names as object).every(isObject)) continue
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
       plugin: pluginName,
-      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} without a \`variants\` object.`,
+      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} whose \`variants\` is not an object of variant objects.`,
       help: "Give the entry the variants it adds, such as `{ type: 'tag', pattern: 'pet', variants: { error: {} } }`.",
       location: { kind: 'config' },
     })

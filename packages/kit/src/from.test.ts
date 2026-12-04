@@ -104,6 +104,7 @@ describe('from', () => {
       override: [{ type: 'variant', pattern: 'legacy', options: { output: { path: 'legacy', mode: 'directory' } } }],
       variants: [{ type: 'operationId', pattern: 'listPets', variants: { mock: { options: { output: { path: 'mocks', mode: 'directory' } } } } }],
     })
+    ctx.memo.set(slot.templates('plugin-ts'), [{ variants: { legacy: () => true, hidden: () => true } }])
     const { resolver: types } = fromIn(ctx, 'plugin-ts')
     const variantPath = (variant: string) => types.nested.deep.options(listPets, { variant }).import?.path
 
@@ -111,6 +112,17 @@ describe('from', () => {
     expect(variantPath('legacy')).toBe('/root/src/gen/legacy/listPets.ts')
     expect(variantPath('mock')).toBe('/root/src/gen/mocks/listPets.ts')
     expect(variantPath('hidden')).toBeUndefined()
+  })
+
+  it('looks up a variant name the plugin has no variant for in the default output', () => {
+    const ctx = createContext()
+    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
+      include: [{ type: 'variant', pattern: '^default$' }],
+      override: [{ type: 'variant', pattern: 'formData', options: { output: { path: 'forms', mode: 'directory' } } }],
+    })
+    const { resolver: types } = fromIn(ctx, 'plugin-ts')
+
+    expect(types.nested.deep.options(listPets, { variant: 'formData' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
   })
 
   it('leaves out the import when the first argument names no generated file', () => {

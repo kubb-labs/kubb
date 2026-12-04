@@ -367,7 +367,7 @@ describe('FileManager#dispatch', () => {
     const fileManager = new FileManager()
     const renderer = vi.fn()
 
-    await expect(fileManager.dispatch({ result, renderer: renderer as never })).resolves.toBeUndefined()
+    await expect(fileManager.dispatch({ result, renderer: renderer as never })).resolves.toEqual([])
     expect(renderer).not.toHaveBeenCalled()
   })
 

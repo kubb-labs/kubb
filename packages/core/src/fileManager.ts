@@ -202,7 +202,10 @@ export class FileManager {
     return this.#store(files, true)
   }
 
-  /** Stores a generator result: a file or a file array is upserted as is, an element renders through `renderer` first, falsy is a no-op. */
+  /**
+   * Stores a generator result: a file or a file array is upserted as is, an element renders through `renderer` first, falsy is a no-op.
+   * Returns the files the result held.
+   */
   async dispatch<TElement = unknown>({
     result,
     renderer,
@@ -214,29 +217,23 @@ export class FileManager {
      * Pointer of the node the result was generated from, set on each source that carries none.
      */
     pointer?: string
-  }): Promise<void> {
-    if (!result) return
+  }): Promise<ReadonlyArray<FileNode>> {
+    if (!result) return []
 
-    if (Array.isArray(result)) {
-      this.#defer(withPointer(result as Array<FileNode>, pointer))
-      return
-    }
+    if (Array.isArray(result)) return this.#defer(withPointer(result as Array<FileNode>, pointer))
 
-    if ((result as { kind?: unknown }).kind === ast.node.kinds.file) {
-      this.#defer(withPointer([result as FileNode], pointer))
-      return
-    }
+    if ((result as { kind?: unknown }).kind === ast.node.kinds.file) return this.#defer(withPointer([result as FileNode], pointer))
 
-    if (!renderer) return
+    if (!renderer) return []
 
     using instance = renderer()
     await instance.render(result as TElement)
 
-    this.#defer(withPointer(instance.files, pointer))
+    return this.#defer(withPointer(instance.files, pointer))
   }
 
   /** Upserts without normalizing: the raw merge waits in `#pending` until the file is read. */
-  #defer(files: ReadonlyArray<FileNode>): void {
+  #defer(files: ReadonlyArray<FileNode>): ReadonlyArray<FileNode> {
     for (const file of files) {
       this.#pending.add(file.path)
       const existing = this.#cache.get(file.path)
@@ -259,6 +256,7 @@ export class FileManager {
       existing.exports.push(...file.exports)
     }
     if (files.length > 0) this.#sorted = null
+    return files
   }
 
   /** Normalizes the pending raw merges, so every entry in `#cache` is a `createFile` result. */

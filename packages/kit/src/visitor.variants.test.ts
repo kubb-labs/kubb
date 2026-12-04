@@ -21,7 +21,7 @@ async function build({ schemas = [], operations = [] }: { schemas?: Array<Schema
     plugins: [plugin],
     storage: memoryStorage(),
   }
-  await createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
+  return createKubb(config, { hooks: new Hookable<KubbHooks>() }).build()
 }
 
 function variantsPlugin(options: Record<string, unknown>, templates: Array<Template>, setup?: () => void): Plugin {
@@ -194,5 +194,29 @@ describe('generatorVisitor variants', () => {
     )
 
     expect(printed).toEqual(['listPets:default:printer1(none)', 'listPets:error:printer2(500)', 'getPet:default:printer1(none)', 'getPet:error:printer2(500)'])
+  })
+
+  it.each([
+    { title: 'warns for a variant that writes the same file and names as default', options: { status: 500 }, warned: true },
+    { title: 'does not warn for a variant that moves its output', options: { output: { path: 'errors' } }, warned: false },
+  ])('$title', async ({ options, warned }) => {
+    const template = defineTemplate({
+      kind: 'Operation',
+      render(node, ctx) {
+        const { path } = (ctx.options as { output: { path: string } }).output
+        return ast.factory.createFile({
+          baseName: `${node.operationId}.ts`,
+          path: `${path}/${node.operationId}.ts`,
+          sources: [ast.factory.createSource({ name: node.operationId, nodes: [ast.factory.createText('export {}')] })],
+        })
+      },
+    })
+    const { diagnostics } = await build(
+      { operations },
+      variantsPlugin({ variants: [{ type: 'operationId', pattern: 'Pet', variants: { error: { options } } }] }, [template]),
+    )
+    const warnings = diagnostics.map((diagnostic) => diagnostic.message).filter((message) => message.startsWith('Variant'))
+
+    expect(warnings).toEqual(warned ? ['Variant "error" of "variants-plugin" writes the same files and names as "default", so its output is dropped.'] : [])
   })
 })

@@ -1,5 +1,5 @@
 import { memo, toError } from '@internals/utils'
-import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
@@ -33,6 +33,8 @@ type VisitState = {
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
   printers: WeakMap<object, unknown>
+  // Variants already reported as writing only what `default` wrote.
+  droppedVariants: Set<string>
 }
 
 // The driver hands visit hooks the normalized plugin, so its options are filled in.
@@ -247,9 +249,26 @@ function variantContexts(state: VisitState, template: RegisteredTemplate, node: 
   )
 }
 
+// The declarations a render wrote, as `path` plus name. A file with an unnamed source cannot be compared, so it has no key.
+function declarationKeys(files: ReadonlyArray<FileNode>): Array<string> | null {
+  const sources = files.flatMap((file) => file.sources.map((source) => (source.name ? `${file.path}\0${source.name}` : null)))
+  return sources.length && sources.every((key) => key !== null) ? (sources as Array<string>) : null
+}
+
+// Warns once per variant that only repeats what `default` wrote: the file manager keeps the first declaration of a name, so the variant's output is dropped.
+function warnDroppedVariant(state: VisitState, ctx: TemplateContext, written: ReadonlySet<string>, files: ReadonlyArray<FileNode>): void {
+  const keys = declarationKeys(files)
+  if (!keys?.every((key) => written.has(key)) || state.droppedVariants.has(ctx.variant)) return
+  state.droppedVariants.add(ctx.variant)
+  ctx.warn(`Variant "${ctx.variant}" of "${ctx.plugin.name}" writes the same files and names as "default", so its output is dropped.`, {
+    help: 'Give the variant options that move its output, such as `output.path`.',
+  })
+}
+
 // An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
 async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
   for (const template of state.templates[node.kind]) {
+    const written = new Set<string>()
     for (const variantContext of variantContexts(state, template, node, ctx)) {
       const result = await run(variantContext, template.render, node, variantContext)
       const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
@@ -258,7 +277,9 @@ async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: 
           help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
         })
       }
-      await variantContext.dispatch({ result, renderer, pointer })
+      const files = await variantContext.dispatch({ result, renderer, pointer })
+      if (variantContext.variant === DEFAULT_VARIANT) for (const key of declarationKeys(files) ?? []) written.add(key)
+      else warnDroppedVariant(state, variantContext, written, files)
     }
   }
 }
@@ -295,6 +316,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         resolvedOperations: new Map(),
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
+        droppedVariants: new Set(),
       }
       ctx.memo.set(slot.visit(name), state)
 

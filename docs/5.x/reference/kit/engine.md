@@ -19,10 +19,10 @@ navigation:
 
 `createKubb(config, options?)` returns a `Kubb` instance with the same defaults as `defineConfig`, so a config generates the same files from the CLI and from a script. `createKubb` from `@kubb/core` skips those defaults.
 
-| Option    | Type                  | Does                                                                                                                                                   |
-| --------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.                                                                               |
-| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                           |
+| Option    | Type                  | Does                                                                                                                                     |
+| --------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.                                                                 |
+| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                             |
 | `harness` | `Harness`             | What the input may make Kubb read. It wins over the config's [`security`](/docs/5.x/reference/security). Build one with `createHarness`. |
 
 This script builds `petStore.yaml` and exits on any error:
@@ -104,13 +104,13 @@ for await (const { success, files, kubb } of Kubb.generate(configs)) {
 
 ### `BuildOutput` fields {#buildoutput-fields}
 
-| Field         | Type                | Description                                                          |
-| ------------- | ------------------- | -------------------------------------------------------------------- |
-| `files`       | `Array<FileNode>`   | The generated files.                                                 |
-| `storage`     | `Storage`           | The storage backend.                                                 |
-| `driver`      | driver handle       | Deprecated. The plugin driver, already disposed: only `plugins` and `config` keep their values. |
-| `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin. |
-| `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.             |
+| Field         | Type                | Description                                                                                                               |
+| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `files`       | `Array<FileNode>`   | The generated files.                                                                                                      |
+| `storage`     | `Storage`           | The storage backend.                                                                                                      |
+| `driver`      | driver handle       | Deprecated. The plugin driver, already disposed: only `plugins` and `config` keep their values.                           |
+| `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin.                                                      |
+| `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.                                                                  |
 | `sources`     | `Array<string>`     | The files and URLs the adapter read for the spec. `undefined` when the adapter does not track them or nothing was parsed. |
 
 A problem diagnostic has a `code`, a `severity` (`error`, `warning`, or `info`), a `message`, and the `plugin` that produced it. It can add a `location`, `help`, and an `issues` URL. A failed plugin keeps its original error on `cause`.

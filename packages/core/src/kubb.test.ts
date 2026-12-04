@@ -289,7 +289,12 @@ describe('createKubb', () => {
 
   it.each([
     { title: 'that is not an object', entry: 'pet', message: 'has an `variants` entry "pet" that is not a filter object.' },
-    { title: 'without a variants object', entry: { type: 'tag', pattern: 'pet' }, message: 'without a `variants` object.' },
+    { title: 'without a variants object', entry: { type: 'tag', pattern: 'pet' }, message: 'whose `variants` is not an object of variant objects.' },
+    {
+      title: 'with a variant that is not an object',
+      entry: { type: 'tag', pattern: 'pet', variants: { legacy: null } },
+      message: 'whose `variants` is not an object of variant objects.',
+    },
   ])('fails with KUBB_INVALID_PLUGIN_OPTIONS for a `variants` entry $title', async ({ entry, message }) => {
     const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ variants: [entry] }) })()
 
