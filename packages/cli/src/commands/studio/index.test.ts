@@ -30,11 +30,35 @@ describe('routeStudioFlags', () => {
 })
 
 describe('studio connect flags', () => {
-  it('parses the command kubb_studio_connect hands out: write access only, no browser', () => {
-    const tokens = parseArgs(['--allow-write', '--no-open', '--url', 'https://kubb.studio'])
+  it('parses the command kubb_studio_connect hands out: no exec, no browser', () => {
+    const tokens = parseArgs([
+      '--allow-write',
+      '--allow-read',
+      '--allow-read-ast',
+      '--allow-config-edit',
+      '--allow-install',
+      '--allow-remove',
+      '--allow-update',
+      '--allow-save-input',
+      '--no-open',
+      '--url',
+      'https://kubb.studio',
+    ])
     const { values } = resolveArgs(connectCommand.args!, tokens, { toKebab: true })
 
-    expect(values).toMatchObject({ allowWrite: true, open: false, url: 'https://kubb.studio', allowRead: false, allowExec: false, allowConfigEdit: false })
+    expect(values).toMatchObject({
+      allowWrite: true,
+      allowRead: true,
+      allowReadAst: true,
+      allowConfigEdit: true,
+      allowInstall: true,
+      allowRemove: true,
+      allowUpdate: true,
+      allowSaveInput: true,
+      allowExec: false,
+      open: false,
+      url: 'https://kubb.studio',
+    })
   })
 
   it('offers --token on snapshot only, the one command that reads the CI API key', () => {

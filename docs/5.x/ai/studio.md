@@ -165,7 +165,9 @@ Studio does not store your spec or the content of your generated files. Your age
 
 :::accordion-item{label="Can a run change files I did not pick?"}
 
-Kubb writes only to the output folders of the `kubb.config.ts` in the agent's checkout, and only when the agent runs with `--allow-write`. One exception: an agent with `--allow-exec` also runs the commands in your `output.postGenerate`, and such a command can change other files. Use a dry run to see the generated changes first.
+A run writes only to the output folders of the `kubb.config.ts` in the agent's checkout, and only when the agent runs with `--allow-write`. One exception: an agent with `--allow-exec` also runs the commands in your `output.postGenerate`, and such a command can change other files. Use a dry run to see the generated changes first.
+
+The config and extension tools change more. `kubb_studio_config` edits `kubb.config.ts`. `kubb_studio_add`, `kubb_studio_update`, and `kubb_studio_remove` also change `package.json` and the lockfile, and run your package manager, whose install scripts can change any file. An agent you pair with `kubb studio` allows them only when you grant those permissions.
 
 :::
 
