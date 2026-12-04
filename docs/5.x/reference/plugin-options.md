@@ -365,7 +365,7 @@ export type Variants = Exclude<Include, { type: 'variant' }> & {
 }
 ```
 
-Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. When two entries match a node and name the same variant, the first one decides its options. A variant cannot be named `default`, which is the name of the output every node gets.
+Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. When two entries match a node and name the same variant, the first one decides its options. Kubb rejects a variant named `default`, because every node already writes a `default` output.
 
 ```typescript [kubb.config.ts]
 import { pluginTs } from '@kubb/plugin-ts'

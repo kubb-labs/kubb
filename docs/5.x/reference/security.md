@@ -28,7 +28,7 @@ export default defineConfig({
 
 The same rules apply wherever Kubb runs: on your machine, on a CI runner, in the MCP server, and on a Kubb Studio agent.
 
-Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. In `kubb generate` and `unplugin-kubb`, a `$ref` to a [secret file](#secret-files) still reads, but reports a `KUBB_ACCESS_REFUSED` warning. A later minor version refuses that read. The MCP server and a Kubb Studio agent always apply the [built-in rules](#built-in).
+Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. They report a `KUBB_ACCESS_REFUSED` warning for a `$ref` to a [secret file](#secret-files), or to a file or host outside the input's folder or origin. A later minor version refuses a secret file. The MCP server and a Kubb Studio agent always apply the [built-in rules](#built-in).
 
 [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case. What Kubb Studio may do on your machine, such as writing files, is a separate topic: see [Permissions](/docs/5.x/reference/permissions).
 
@@ -71,7 +71,7 @@ A host is not public when it is `localhost`, a private network address, or a clo
 
 ## Secret files {#secret-files}
 
-Kubb refuses these files always, and `read: true` does not change that. Without `security`, Kubb reads them for now and reports a warning:
+With `security` set, Kubb always refuses these files, and `read: true` does not change that. Without `security`, Kubb reads them and reports a warning:
 
 - `.env` and `.env.*`
 - Key and certificate files: `*.crt`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.cer`, `*.der`

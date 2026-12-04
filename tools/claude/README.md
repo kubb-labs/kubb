@@ -30,7 +30,7 @@ npm install -D kubb   # in the project
 npm install -g kubb   # or globally
 ```
 
-The MCP server starts with `npx --no-install kubb mcp`, so it needs that local or global `kubb` too.
+The MCP server starts with `npx --no-install kubb mcp`, so it also needs `kubb` installed in the project or globally.
 
 A `SessionStart` hook checks for `kubb` when a session starts in a project that has a Kubb config
 or a `kubb` dependency, and warns you when it is missing, so you can install it before running a
