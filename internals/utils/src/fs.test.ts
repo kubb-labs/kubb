@@ -79,6 +79,8 @@ describe('listFiles', () => {
   })
 
   test('takes in hidden files and folders with dot', async () => {
+    await writeRaw(path.join(directory, 'nested', 'output.ts'), '')
+    await writeRaw(path.join(directory, '.hidden'), 'hidden')
     await writeRaw(path.join(directory, '.kubb', 'fetch.ts'), '')
     const files = await Array.fromAsync(listFiles(directory, { dot: true }))
     expect(files.toSorted()).toStrictEqual(['.hidden', '.kubb/fetch.ts', 'nested/output.ts'])
