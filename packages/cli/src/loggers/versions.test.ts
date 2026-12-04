@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -6,6 +6,16 @@ import { version } from '../../package.json'
 import { readVersions } from './versions.ts'
 
 const dirs: Array<string> = []
+
+const manifest = {
+  kind: 'parser',
+  name: 'docs',
+  export: 'parserDocs',
+  displayName: 'Docs',
+  description: 'Writes docs files from the Kubb AST.',
+  category: 'docs',
+  compatibility: { kubb: '>=5.0.0', node: '>=22' },
+}
 
 afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
@@ -19,8 +29,7 @@ async function project(packages: Record<string, { version: string; extension: bo
     const dir = path.join(root, 'node_modules', name)
     await mkdir(dir, { recursive: true })
     await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version: packageVersion }))
-    // A real manifest, so the test does not depend on what makes one valid.
-    if (extension) await copyFile(path.resolve(import.meta.dirname, '../../../parser-md/kubb-extension.json'), path.join(dir, 'kubb-extension.json'))
+    if (extension) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
   }
   return root
 }

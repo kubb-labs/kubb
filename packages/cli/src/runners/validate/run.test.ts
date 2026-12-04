@@ -130,33 +130,72 @@ describe('runValidate', () => {
     process.exitCode = undefined
   })
 
-  it.each(['json', 'agent'] as const)('prints a failed validation with its code, fix, and docs link for --reporter %s', async (reporter) => {
-    vi.doMock('@kubb/adapter-oas', () => ({
-      adapterOas: () => ({
-        name: 'oas',
-        validate: async () => {
-          throw new Error('API definition schema validation failed.')
-        },
-      }),
-    }))
+  const failingAdapter = () => ({
+    adapterOas: () => ({
+      name: 'oas',
+      validate: async () => {
+        throw new Error('API definition schema validation failed.')
+      },
+    }),
+  })
+
+  // Runs `kubb validate --reporter json` and parses the object it writes to stdout.
+  type ValidateJson = Record<string, unknown> & { diagnostics: Array<Record<string, unknown>> }
+
+  async function runJson(): Promise<ValidateJson> {
     const writes: Array<string> = []
     using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
       writes.push(String(chunk))
       return true
     })
-    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
+    await run({ input: 'spec.yaml', reporter: 'json' })
+    return JSON.parse(writes.join('')) as ValidateJson
+  }
 
-    await run({ input: 'spec.yaml', reporter })
+  it('prints a failed validation as one json object', async () => {
+    vi.doMock('@kubb/adapter-oas', failingAdapter)
+
+    const result = await runJson()
 
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
-    if (reporter === 'json') {
-      const result = JSON.parse(writes.join('')) as { diagnostics: Array<unknown> }
-      expect(result).toMatchObject({ status: 'failed', input: 'spec.yaml', adapters: ['oas'] })
-      expect(result.diagnostics[0]).toMatchObject({ severity: 'error', message: 'API definition schema validation failed.' })
-      return
-    }
+    expect(result).toMatchObject({ status: 'failed', input: 'spec.yaml', adapters: ['oas'] })
+    expect(result.diagnostics[0]).toMatchObject({ severity: 'error', message: 'API definition schema validation failed.' })
+  })
+
+  it('prints a passed validation as one json object without diagnostics', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
+
+    const result = await runJson()
+
+    expect(process.exitCode).toBeUndefined()
+    expect(result).toMatchObject({ status: 'success', input: 'spec.yaml', adapters: ['oas'], diagnostics: [] })
+  })
+
+  it('gives the install command as the fix in json when @kubb/adapter-oas is missing', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({
+      adapterOas: () => {
+        throw new Error("Cannot find module '@kubb/adapter-oas'")
+      },
+    }))
+
+    const result = await runJson()
+
+    process.exitCode = undefined
+    expect(result).toMatchObject({ status: 'failed', adapters: ['@kubb/adapter-oas'] })
+    expect(result.diagnostics[0]?.help).toBe('Install it with `npm install @kubb/adapter-oas`.')
+  })
+
+  it('prints a failed validation with its code and next step for --reporter agent', async () => {
+    vi.doMock('@kubb/adapter-oas', failingAdapter)
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'spec.yaml', reporter: 'agent' })
+
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
     const text = log.mock.calls.flat().join('\n')
     expect(text).toMatch(/^✗ kubb validate failed · spec\.yaml · oas · /)
     expect(text).toContain('error KUBB_UNKNOWN: API definition schema validation failed.')

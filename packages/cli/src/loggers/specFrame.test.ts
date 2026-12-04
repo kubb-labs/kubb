@@ -1,9 +1,9 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import type { Adapter, Diagnostic } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { locateDiagnostics, locateInSpec } from './specFrame.ts'
 
 // Places the pointer at the first occurrence of its last token in the source.
@@ -52,19 +52,22 @@ describe('locateDiagnostics', () => {
   const problem: Diagnostic = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing', location: { kind: 'schema', pointer: '#/b/name' } }
   const unlocated: Diagnostic = { code: 'KUBB_UNKNOWN', severity: 'error', message: 'boom' }
 
-  it('places each located problem in a local spec, relative to the working directory', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'kubb-locate-'))
-    try {
-      const input = join(dir, 'openapi.yaml')
-      await writeFile(input, 'a: 1\nb:\n  name: x\n')
+  let dir: string | undefined
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true })
+    dir = undefined
+  })
 
-      const positions = await locateDiagnostics({ adapter, input, diagnostics: [problem, unlocated] })
+  it('places each located problem in a local spec, relative to the root', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'kubb-locate-'))
+    const input = join(dir, 'specs', 'openapi.yaml')
+    await mkdir(join(dir, 'specs'))
+    await writeFile(input, 'a: 1\nb:\n  name: x\n')
 
-      expect(positions.get(problem)).toStrictEqual({ file: relative(process.cwd(), input), line: 3, column: 3 })
-      expect(positions.has(unlocated)).toBe(false)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    const positions = await locateDiagnostics({ adapter, input, root: dir, diagnostics: [problem, unlocated] })
+
+    expect(positions.get(problem)).toStrictEqual({ file: join('specs', 'openapi.yaml'), line: 3, column: 3 })
+    expect(positions.has(unlocated)).toBe(false)
   })
 
   it.each([
@@ -73,6 +76,6 @@ describe('locateDiagnostics', () => {
     ['an adapter without locate', { adapter: {} as Adapter, input: join(tmpdir(), 'kubb-missing-spec.yaml') }],
     ['no input', { adapter, input: undefined }],
   ])('returns no positions for %s', async (_label, options) => {
-    expect((await locateDiagnostics({ ...options, diagnostics: [problem] })).size).toBe(0)
+    expect((await locateDiagnostics({ ...options, root: tmpdir(), diagnostics: [problem] })).size).toBe(0)
   })
 })

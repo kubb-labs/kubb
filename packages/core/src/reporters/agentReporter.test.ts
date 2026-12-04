@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { GenerationResult } from '../createReporter.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
+import { logLevel } from '../createReporter.ts'
 import { AGENT_MAX_DIAGNOSTICS, AGENT_MAX_FILES, agentReporter, formatAgentReport } from './agentReporter.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
@@ -134,5 +135,13 @@ describe('agentReporter', () => {
     await agentReporter.report(result({}), { logLevel: 3 })
 
     expect(writes.map((chunk) => chunk.startsWith('\n'))).toStrictEqual([false, true, false])
+  })
+
+  it('prints nothing with --silent', async () => {
+    using write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+
+    await agentReporter.report(result({}), { logLevel: logLevel.silent })
+
+    expect(write).not.toHaveBeenCalled()
   })
 })

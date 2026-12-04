@@ -12,6 +12,7 @@ import {
   fsStorage,
   Harness,
   Hookable,
+  Kubb,
   type KubbHooks,
   memoryStorage,
   type PostGenerateCommand,
@@ -257,6 +258,34 @@ describe('reporters', () => {
     expect(lines.written).toContain('output: ./gen')
     expect(lines.written).toContain('next: fix the errors above, then run `kubb generate` again')
     expect(lines.filter((line) => line.includes('Generation failed'))).toStrictEqual([])
+    expect(lines.at(-1)).toBe('exit 1')
+  })
+
+  it('starts the agent output with the failed headline when generation throws', async () => {
+    using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(() => {
+      throw new Error('lockfile write failed')
+    })
+
+    const lines = await bootstrapWritten({ configs: [config as unknown as Config], reporters: ['agent'] })
+
+    expect(lines.stdout[0]).toBe('✗ kubb generate failed')
+    expect(lines.stdout.join('\n')).toContain('lockfile write failed')
+    expect(lines.at(-1)).toBe('exit 1')
+  })
+
+  it('prints only the failed json report when an error ends a run of several configs early', async () => {
+    const generate = Kubb.generate.bind(Kubb)
+    using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(async function* (configs, options) {
+      yield* generate(configs.slice(0, 1), options)
+      throw new Error('second config crashed')
+    })
+
+    const lines = await bootstrapWritten({ configs: [config, config] as unknown as Array<Config>, reporters: ['json'] })
+
+    // The json reporter drains at `kubb:lifecycle:end`, which the error skips, so the first config's report is lost.
+    const reports = JSON.parse(lines.written) as Array<{ status: string; diagnostics: Array<{ message: string }> }>
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toMatchObject({ status: 'failed', diagnostics: [{ message: 'second config crashed' }] })
     expect(lines.at(-1)).toBe('exit 1')
   })
 

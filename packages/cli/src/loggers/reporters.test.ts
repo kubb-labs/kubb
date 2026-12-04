@@ -20,7 +20,7 @@ import {
 } from '@kubb/core'
 import { createMockedPlugin } from '@kubb/core/mocks'
 import { getAgentProfile } from 'gunshi/agent'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as env from '../utils/env.ts'
 import installReporters from './reporters.ts'
 import { createPlainWriter } from './plainWriter.ts'
@@ -259,20 +259,24 @@ describe('installReporters', () => {
     expect(text.includes('Generating gen/a.ts')).toBe(named)
   })
 
-  it.each([
-    ['json', jsonReporter],
-    ['agent', agentReporter],
-  ])('hands the %s reporter each changed file with its status and line counts', async (_name, reporter) => {
-    const root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
-    const writes: Array<string> = []
-    using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-      writes.push(String(chunk))
-      return true
+  describe('changed files', () => {
+    let root: string | undefined
+    afterEach(async () => {
+      if (root) await rm(root, { recursive: true, force: true })
+      root = undefined
     })
-    try {
+
+    // Generates an edited `pet.ts` and a new `tag.ts` with `reporter` installed, and returns what it wrote to stdout.
+    async function generateWith(reporter: typeof jsonReporter): Promise<string> {
+      root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
+      const writes: Array<string> = []
+      using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+        writes.push(String(chunk))
+        return true
+      })
       const output = join(root, 'gen')
-      const pet = join(output, 'pet.ts'),
-        tag = join(output, 'tag.ts')
+      const pet = join(output, 'pet.ts')
+      const tag = join(output, 'tag.ts')
       await mkdir(output, { recursive: true })
       await writeFile(pet, 'a\nb')
       const storage = fsStorage()
@@ -291,21 +295,25 @@ describe('installReporters', () => {
       })
       await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
       await hooks.callHook('kubb:lifecycle:end')
+      return writes.join('')
+    }
 
-      const text = writes.join('')
-      if (reporter === jsonReporter) {
-        expect((JSON.parse(text) as Array<{ files: unknown }>)[0]?.files).toStrictEqual([
-          { path: 'gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
-          { path: 'gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
-        ])
-        return
-      }
+    it('hands the json reporter each changed file with its status and line counts', async () => {
+      const text = await generateWith(jsonReporter)
+
+      expect((JSON.parse(text) as Array<{ files: unknown }>)[0]?.files).toStrictEqual([
+        { path: 'gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
+        { path: 'gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+      ])
+    })
+
+    it('hands the agent reporter each changed file with its status and line counts', async () => {
+      const text = await generateWith(agentReporter)
+
       expect(text).toContain('✓ kubb generate · 2 files changed · +3 -1')
       expect(text).toContain('modified  gen/pet.ts  +2 -1')
       expect(text).toContain('added     gen/tag.ts  +1 -0')
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
+    })
   })
 
   it.each([
