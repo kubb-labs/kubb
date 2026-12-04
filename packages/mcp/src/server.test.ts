@@ -12,17 +12,8 @@ const definitions = tools as unknown as Array<ToolDefinition>
 const byName = (name: string) => definitions.find((definition) => definition.name === name)
 
 describe('tools', () => {
-  it('names each tool after its CLI command, with the kubb_ prefix', () => {
-    expect(definitions.map((definition) => definition.name)).toEqual([
-      'kubb_generate',
-      'kubb_diff',
-      'kubb_validate',
-      'kubb_init',
-      'kubb_add',
-      'kubb_update',
-      'kubb_remove',
-      'kubb_list',
-    ])
+  it('registers only kubb_generate and kubb_validate', () => {
+    expect(definitions.map((definition) => definition.name)).toEqual(['kubb_generate', 'kubb_validate'])
   })
 
   it.each(definitions)('describes $name in three sentences or more, with a title', ({ title, description }) => {
@@ -30,21 +21,11 @@ describe('tools', () => {
     expect(description.split(/\.(?:\s|$)/).filter(Boolean).length).toBeGreaterThanOrEqual(3)
   })
 
-  it.each(['kubb_validate', 'kubb_diff', 'kubb_list'])('marks %s as read-only', (name) => {
-    expect(byName(name)?.annotations).toMatchObject({ readOnlyHint: true })
+  it('marks kubb_validate as read-only', () => {
+    expect(byName('kubb_validate')?.annotations).toMatchObject({ readOnlyHint: true })
   })
 
-  it.each([
-    ['kubb_remove', true],
-    ['kubb_generate', true],
-    ['kubb_update', true],
-    ['kubb_init', false],
-    ['kubb_add', false],
-  ])('sets destructiveHint of %s to %s', (name, destructiveHint) => {
-    expect(byName(name)?.annotations).toMatchObject({ destructiveHint })
-  })
-
-  it.each(['kubb_add', 'kubb_update', 'kubb_remove', 'kubb_list'])('marks %s, which reads the registry, as open world', (name) => {
-    expect(byName(name)?.annotations).toMatchObject({ openWorldHint: true })
+  it('marks kubb_generate as destructive', () => {
+    expect(byName('kubb_generate')?.annotations).toMatchObject({ destructiveHint: true })
   })
 })

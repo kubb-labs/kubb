@@ -18,11 +18,18 @@ import { defineTool } from 'tmcp/tool'
 import { tool } from 'tmcp/utils'
 import * as v from 'valibot'
 import { checkConfigPath, checkInputPath, checkOutputPath, clientHarness, formatDiagnostics, truncateOutput } from '../utils.ts'
-import { configPathSchema } from './shared.ts'
 import { session } from '../session.ts'
 
 const generateSchema = v.object({
-  configPath: configPathSchema,
+  configPath: v.optional(
+    v.pipe(
+      v.string(),
+      v.minLength(1),
+      v.description(
+        `Path to the Kubb config file inside the working directory, such as ./kubb.config.ts (supports ${CONFIG_EXTENSIONS.join(', ')}). Found automatically when omitted`,
+      ),
+    ),
+  ),
   inputPath: v.optional(
     v.pipe(
       v.string(),
@@ -44,7 +51,7 @@ const generateSchema = v.object({
 
 /**
  * Checks the spec and the output folder against the working directory, and returns the reason when one is refused.
- * The AI client supplies them or wrote them to the config with `kubb_init`, and `output.clean` empties the output folder.
+ * The AI client supplies them or wrote them to the config, and `output.clean` empties the output folder.
  * Core resolves both against `config.root`, which the loader already made absolute, so the check does as well.
  * `file` is the config that holds `output` when the AI client did not pass it.
  */
@@ -75,7 +82,7 @@ async function resolveConfigFile({ configPath, base }: { configPath?: string; ba
   const file = findConfigFile(base)
   if (file) return { file }
   return {
-    error: `No config file found. Pass configPath, call kubb_init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
+    error: `No config file found. Pass configPath, run kubb init, or create one of: ${CONFIG_EXTENSIONS.map((extension) => `kubb.config${extension}`).join(', ')}`,
   }
 }
 
@@ -160,7 +167,7 @@ export const generateTool = defineTool(
     name: 'kubb_generate',
     title: 'Generate code with Kubb',
     description:
-      'Run the Kubb build from kubb.config.ts and write the generated files, such as TypeScript types, clients, hooks, schemas, and mocks, to the output directory. Use it after the OpenAPI spec, the config, or the installed extensions changed. It overwrites the generated files, and it empties the output directory first when the config sets `output.clean`, so call `kubb_diff` first to preview the changes without writing. A project needs a config before this works: create one with `kubb_init`. A config that exports an array runs only its first entry. Returns the summary `kubb generate` prints: the files it generated, then how many it added, modified, and deleted with the lines each gained and lost, and the warnings. On failure, an error with each diagnostic as text and JSON: its code, location, cause, fix, and docs link. A client that asks for progress gets a step for each plugin and one for the write.',
+      'Run the Kubb build from kubb.config.ts and write the generated files, such as TypeScript types, clients, hooks, schemas, and mocks, to the output directory. Use it after the OpenAPI spec, the config, or the installed extensions changed. It overwrites the generated files, and it empties the output directory first when the config sets `output.clean`, so run `kubb generate --diff` first to preview the changes without writing. A project needs a config before this works: create one with `kubb init`. A config that exports an array runs only its first entry. Returns the summary `kubb generate` prints: the files it generated, then how many it added, modified, and deleted with the lines each gained and lost, and the warnings. On failure, an error with each diagnostic as text and JSON: its code, location, cause, fix, and docs link. A client that asks for progress gets a step for each plugin and one for the write.',
     schema: generateSchema,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
@@ -213,7 +220,7 @@ export const generateTool = defineTool(
       const refusal = await checkPaths({
         root: userConfig.root ?? base,
         base,
-        // The config's own input too: `kubb_init` may have written a path that a symlink now leads outside.
+        // The config's own input too: the config may hold a path that a symlink now leads outside.
         input: input ?? specPath(userConfig.input),
         output: output ?? userConfig.output?.path,
         file: output ? undefined : file,

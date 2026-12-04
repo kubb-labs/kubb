@@ -77,7 +77,7 @@ export const MAX_OUTPUT_CHARS = 30_000
  * called only for a text that is cut. A text within the limit comes back as is.
  *
  * @example
- * `truncateOutput(output, () => 'Call kubb_diff with format "summary" for the full file list.')`
+ * `truncateOutput(output, () => 'Pass a smaller spec for the full output.')`
  */
 export function truncateOutput(text: string, hint?: () => string | undefined): string {
   if (text.length <= MAX_OUTPUT_CHARS) return text

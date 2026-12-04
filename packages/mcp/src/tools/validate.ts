@@ -21,7 +21,7 @@ export const validateTool = defineTool(
     name: 'kubb_validate',
     title: 'Validate an OpenAPI spec',
     description:
-      'Validate an OpenAPI or Swagger specification from a file path or URL. Use it before `kubb_init` or `kubb_generate` to confirm that Kubb can read the spec, or to find out why a generation failed on its input. It only reads the spec: it writes no files and does not read kubb.config.ts, so it does not check the config or the plugins. The spec must be a file inside the working directory or a URL on a public host, and a `$ref` may read local files only inside the working directory. Returns a success line, or an error with each diagnostic as text and JSON: its code, location, cause, fix, and docs link.',
+      'Validate an OpenAPI or Swagger specification from a file path or URL. Use it before `kubb_generate` to confirm that Kubb can read the spec, or to find out why a generation failed on its input. It only reads the spec: it writes no files and does not read kubb.config.ts, so it does not check the config or the plugins. The spec must be a file inside the working directory or a URL on a public host, and a `$ref` may read local files only inside the working directory. Returns a success line, or an error with each diagnostic as text and JSON: its code, location, cause, fix, and docs link.',
     schema: validateSchema,
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
   },

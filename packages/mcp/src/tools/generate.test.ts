@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
@@ -6,10 +6,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ast } from '@kubb/ast'
 import { defineExtension, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { callTool } from '../mocks/fakeKubb.ts'
+import { callTool } from '../mocks/callTool.ts'
 import { MAX_OUTPUT_CHARS } from '../utils.ts'
 import { type Server, session } from '../session.ts'
-import { initTool } from './init.ts'
 import { generateTool } from './generate.ts'
 
 // The generate tool only loads a config that lives inside the current working directory,
@@ -289,7 +288,7 @@ describe('generate tool', () => {
     }
   })
 
-  it('refuses a config input that kubb_init wrote and a symlink later leads outside the working directory', async () => {
+  it('refuses a config input that a symlink later leads outside the working directory', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
     await writeFile(join(outside, 'secret.yaml'), 'openapi: 3.1.0\ninfo: { title: Secret, version: 1.0.0 }\npaths: {}\n')
     const configPath = join(dir, 'kubb.linked.config.ts')
@@ -316,41 +315,5 @@ describe('generate tool', () => {
     expect(text).toContain(`Failed to load config ${configPath}`)
     expect(text).toContain('error KUBB_UNKNOWN: boom')
     expect(text).toContain('"stack"')
-  })
-})
-
-describe('kubb_init then kubb_generate', () => {
-  // `kubb_init` writes `import { defineConfig } from 'kubb/config'`, so the project gets a stand-in for that import.
-  async function initProject(): Promise<string> {
-    const project = await mkdtemp(join(tmpdir(), 'kubb-mcp-init-generate-'))
-    const kubb = join(project, 'node_modules', 'kubb')
-    await mkdir(kubb, { recursive: true })
-    await writeFile(join(kubb, 'package.json'), JSON.stringify({ name: 'kubb', type: 'module', exports: { './config': './config.js' } }))
-    await writeFile(join(kubb, 'config.js'), 'export const defineConfig = (config) => config\n')
-    return project
-  }
-
-  it.each([
-    ['refuses a missing spec that a symlink later leads outside the working directory', true],
-    ['accepts a missing spec that a symlink later leads to a file inside it', false],
-  ])('%s', async (_label, leaves) => {
-    const project = await initProject()
-    const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
-    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(project)
-    try {
-      const init = await callTool(initTool, {})
-      const target = join(leaves ? outside : project, 'spec.yaml')
-      await writeFile(target, 'openapi: 3.1.0\ninfo: { title: Pets, version: 1.0.0 }\npaths: {}\n')
-      await symlink(target, join(project, 'openapi.yaml'))
-
-      const { isError, text } = await run({})
-
-      expect(init.isError).toBe(false)
-      expect(isError).toBe(leaves)
-      expect(text.includes('Invalid inputPath')).toBe(leaves)
-    } finally {
-      await rm(project, { recursive: true, force: true })
-      await rm(outside, { recursive: true, force: true })
-    }
   })
 })

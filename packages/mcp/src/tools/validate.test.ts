@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { callTool } from '../mocks/fakeKubb.ts'
+import { callTool } from '../mocks/callTool.ts'
 import { validateTool } from './validate.ts'
 
 // The validate tool only reads a spec inside the current working directory, so the fixture dir is created under the package.
