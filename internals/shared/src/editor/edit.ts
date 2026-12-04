@@ -1,5 +1,14 @@
 import { getErrorMessage, memo, read, writeRaw } from '@internals/utils'
-import { type CallExpression, type Expression, type ObjectExpression, type Program, nodeTypes, parseSource } from './ast.ts'
+import {
+  type CallExpression,
+  type Expression,
+  type ObjectExpression,
+  type Program,
+  type RestElement,
+  type VariableDeclaration,
+  nodeTypes,
+  parseSource,
+} from './ast.ts'
 import { findEscapingOutputPath, isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isSafeKey, toExportName } from './rules.ts'
 import { appendItem, getPosition, IDENTIFIER_PATTERN, printKey, printValue, quotes, type Quote, removeItem, replaceText, wrapPath } from './text.ts'
 import { type ConfigEdit, ConfigEditOperation, type ConfigEditOutcome, extensionKinds, type InstalledExtensions, type OptionValue } from './types.ts'
@@ -277,10 +286,26 @@ function declaredNames(program: Program): Set<string> {
 
 function namesOf(declaration: Program['body'][number] | null | undefined): Array<string> {
   if (declaration?.type === nodeTypes.variableDeclaration) {
-    return declaration.declarations.flatMap((declarator) => (declarator.id.type === nodeTypes.identifier ? [declarator.id.name] : []))
+    return declaration.declarations.flatMap((declarator) => patternNames(declarator.id))
   }
   const named = declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration'
   return named && declaration.id ? [declaration.id.name] : []
+}
+
+type BindingPattern = VariableDeclaration['declarations'][number]['id']
+// An array or rest pattern can also assign to a member expression, such as `[a.b] = list`, which declares no name.
+type PatternNode = BindingPattern | RestElement | Extract<BindingPattern, { type: 'ArrayPattern' }>['elements'][number]
+
+/** The names a binding pattern declares: `a`, or each name in `{ a, b: c }`, `[d, ...e]` and `f = 1`. */
+function patternNames(pattern: PatternNode): Array<string> {
+  if (!pattern) return []
+  if (pattern.type === nodeTypes.identifier) return [pattern.name]
+  if (pattern.type === nodeTypes.objectPattern) {
+    return pattern.properties.flatMap((entry) => patternNames(entry.type === 'RestElement' ? entry : entry.value))
+  }
+  if (pattern.type === 'ArrayPattern') return pattern.elements.flatMap((element) => patternNames(element))
+  if (pattern.type === 'AssignmentPattern') return patternNames(pattern.left)
+  return pattern.type === 'RestElement' ? patternNames(pattern.argument) : []
 }
 
 // Editing the config's own fields

@@ -433,7 +433,16 @@ describe('editConfig', () => {
         const namespace = editConfig({ source: `import * as adapterOas from '@kubb/adapter-oas'\n${bare}`, edits: [setIntegerType] })
         expect(namespace.outcomes[0]!.reason).toBe('adapterOas is not imported as the adapterOas factory')
 
-        for (const declaration of ['const adapterOas = 1', 'function adapterOas() {}', 'export class adapterOas {}']) {
+        const declarations = [
+          'const adapterOas = 1',
+          'function adapterOas() {}',
+          'export class adapterOas {}',
+          'const { adapterOas } = { adapterOas: 1 }',
+          'const { a: [adapterOas] } = { a: [1] }',
+          'let [, ...adapterOas] = []',
+          'var { adapterOas = 1 } = {}',
+        ]
+        for (const declaration of declarations) {
           const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
           expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
         }
