@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as jsYaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { createHarness, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { resolveHarness } from '@kubb/core'
 import { assertDocument, bundleDocument, getBaseUri, parseFromConfig, validateDocument, validateDocumentInWorker } from './normalize.ts'
 import type { Document, SchemaObject } from '../types.ts'
 
@@ -710,6 +711,15 @@ describe('bundleDocument without a harness', () => {
       const warnings = await warningsOf(() => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml') }))
 
       expect(warnings).toMatchObject([{ severity: 'warning', message: expect.stringContaining('outside.yaml'), help: expect.stringContaining('security') }])
+    })
+  })
+
+  it('warns for a ref outside the folder of the input with the warn-only harness core passes without security', async () => {
+    await withSpecs(async (dir) => {
+      const harness = resolveHarness({ config: { root: dir } })
+      const warnings = await warningsOf(() => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml'), harness }))
+
+      expect(warnings).toMatchObject([{ severity: 'warning', message: expect.stringContaining('outside.yaml') }])
     })
   })
 

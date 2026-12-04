@@ -52,6 +52,19 @@ describe('object', () => {
   })
 })
 
+describe('array', () => {
+  it.each([
+    { items: true, count: 1 },
+    { items: { type: 'string' }, count: 1 },
+    { items: false, count: 0 },
+    { items: undefined, count: 0 },
+  ])('keeps $count item schema for items $items', ({ items, count }) => {
+    const node = parse({ type: 'array', ...(items !== undefined && { items }) } as SchemaObject)
+
+    expect(ast.schema.narrow(node, 'array')?.items).toHaveLength(count)
+  })
+})
+
 describe('tuple', () => {
   it.each([
     { items: false, rest: undefined },

@@ -147,10 +147,9 @@ export async function bundleDocument(
   // What the harness refused, by the key of the file or URL it refused.
   const harnessRefusals = new Map<string, RefusalDiagnostic>()
   const read = ({ sourcePath, isRef }: { sourcePath: string; isRef: boolean }) => {
-    if (!harness) {
-      if (isRef && isOutsideInput({ input: pathOrUrl, target: sourcePath })) reportUnconfinedRef(sourcePath)
-      return resolveSource(sourcePath, { remember: !isRef, signal })
-    }
+    // Without `security` set, core passes a warn-only harness, so that build warns too.
+    if ((!harness || harness.warnOnly) && isRef && isOutsideInput({ input: pathOrUrl, target: sourcePath })) reportUnconfinedRef(sourcePath)
+    if (!harness) return resolveSource(sourcePath, { remember: !isRef, signal })
     return resolveSource(sourcePath, {
       remember: !isRef,
       signal,
