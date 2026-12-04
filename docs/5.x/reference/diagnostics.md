@@ -465,7 +465,7 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
 | `versions`                        | The Kubb version, and the installed version of each package that ships a `kubb-extension.json`. Kubb Studio returns the same list for a run.
 | `timings`                         | Per-plugin durations, slowest first                                                                                                                                     |
 | `fileChanges`                     | File and line changes, when collected                                                                                                                                   |
-| `files`                           | Each added, modified, or deleted file as `{ path, status, linesAdded, linesRemoved }`, sorted by path, with `path` relative to `root`, when collected                   |
+| `files`                           | Each added, modified, or deleted file as `{ path, status, linesAdded, linesRemoved }`, sorted by path, with `path` relative to `root`, when collected. With `--check`, see `check.files` instead |
 | `check.changed`                   | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): `true` when the output on disk is out of date                                                       |
 | `check.files`                     | With `--check`: each out-of-date file as `{ path, status, linesAdded, linesRemoved }`. `path` is relative to `root`, and `status` is `added`, `modified`, or `deleted`. |
 | `diagnostics[].title`, `.cause`   | The code's catalog entry                                                                                                                                                |

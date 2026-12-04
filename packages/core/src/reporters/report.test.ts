@@ -61,6 +61,14 @@ describe('buildReport', () => {
     expect(report.diagnostics[0]?.position).toStrictEqual({ file: 'openapi.yaml', line: 4, column: 7 })
   })
 
+  it('leaves out files under --check, which lists them in check.files', () => {
+    const changed = { path: '/tmp/src/gen/pet.ts', status: 'modified' as const, linesAdded: 1, linesRemoved: 1 }
+    const report = buildReport({ ...result, changedFiles: [changed], check: { changed: true, files: [{ ...changed, path: 'src/gen/pet.ts' }] } })
+
+    expect('files' in report).toBe(false)
+    expect(report.check?.files).toHaveLength(1)
+  })
+
   it('carries the versions the host read, and leaves them out otherwise', () => {
     const versions = { kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } }
 

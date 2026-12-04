@@ -61,7 +61,7 @@ export type Report = {
   fileChanges?: GenerationResult['fileChanges']
   /**
    * The added, modified, and deleted files, sorted by path, with `path` relative to `config.root`.
-   * Left out when the host did not count the changes.
+   * Left out when the host did not count the changes, and with `--check`, which lists them in `check.files`.
    */
   files?: Array<ChangedFile>
   dryRun?: boolean
@@ -120,7 +120,7 @@ export function buildReport(result: GenerationResult): Report {
     filesUnchanged,
     filesFromLockfile,
     fileChanges: result.fileChanges,
-    ...(result.changedFiles ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
+    ...(result.changedFiles && !result.check ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
     dryRun: result.dryRun,
     check: result.check,
     ...(result.versions ? { versions: result.versions } : {}),
