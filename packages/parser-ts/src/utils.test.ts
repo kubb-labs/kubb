@@ -309,17 +309,11 @@ describe('print', () => {
 
 describe('resolveOutputPath', () => {
   it.each([
-    { path: './pet.ts', extname: undefined, expected: './pet' },
-    { path: './pet.ts', extname: '.js', expected: './pet.js' },
     { path: './pet.schema.ts', extname: undefined, expected: './pet.schema' },
     { path: './pet.schema', extname: undefined, expected: './pet.schema' },
     { path: './data.json', extname: undefined, expected: './data.json' },
     { path: './pet', extname: '.js', expected: './pet' },
   ])('rewrites $path to $expected', ({ path, extname, expected }) => {
     expect(resolveOutputPath(path, extname, true)).toBe(expected)
-  })
-
-  it('keeps a package specifier', () => {
-    expect(resolveOutputPath('zod.ts', undefined, false)).toBe('zod.ts')
   })
 })

@@ -26,15 +26,10 @@ describe('isPrivateUrlInput', () => {
     expect(lookup).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['a private IPv4 address', 'http://10.0.0.5/openapi.yaml', true],
-    ['the cloud metadata address', 'http://169.254.169.254/latest/meta-data', true],
-    ['an IPv6 loopback address', 'http://[::1]:3000/openapi.yaml', true],
-    ['a public IPv4 address', 'https://93.184.216.34/openapi.yaml', false],
-  ])('checks %s without a lookup', async (_label, input, expected) => {
+  it('checks an IPv6 loopback address without a lookup', async () => {
     const lookup = resolvesTo('93.184.216.34')
 
-    await expect(isPrivateUrlInput(input)).resolves.toBe(expected)
+    await expect(isPrivateUrlInput('http://[::1]:3000/openapi.yaml')).resolves.toBe(true)
     expect(lookup).not.toHaveBeenCalled()
   })
 

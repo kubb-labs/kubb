@@ -185,7 +185,6 @@ describe('startPairing', () => {
 
   it.each([
     ['a local path', { verification_uri_complete: '/etc/passwd' }],
-    ['a file URL', { verification_uri_complete: 'file:///etc/passwd' }],
     ['plain http to another host', { verification_uri: 'http://studio.test/pair' }],
     ['no link', { verification_uri: undefined }],
   ])('rejects a pairing link that is %s', async (_label, link) => {

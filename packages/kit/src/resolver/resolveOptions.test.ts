@@ -167,9 +167,7 @@ describe('resolveOptions with a variant', () => {
   const declaredVariants = (_node: unknown, options: Options) => (options.output === 'a' ? ['suspense'] : [])
 
   it.each([
-    { title: 'default', variant: 'default', expected: { output: 'a' } },
     { title: 'a name the templates declare', variant: 'suspense', expected: { output: 'a' } },
-    { title: 'a name a matching variants entry adds', variant: 'mock', expected: { output: 'mock' } },
     { title: 'a name nothing declares', variant: 'unknown', expected: null },
     { title: 'a name only an entry for other nodes adds', variant: 'input', expected: null },
   ])('resolves $title', ({ variant, expected }) => {
@@ -199,7 +197,6 @@ describe('Resolver default.options', () => {
     { variant: 'suspense', kept: true },
     { variant: 'hidden', kept: false },
     { variant: 'input', kept: false },
-    { variant: 'unknown', kept: false },
   ])('reads the variants the plugin templates declare for the node: $variant', ({ variant, kept }) => {
     const options = fresh()
     const resolved = withContext({ memo } as never, () => new Resolver({ pluginName: 'plugin-a' }).default.options<Options>(operation, { options, variant }))

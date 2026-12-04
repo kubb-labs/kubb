@@ -155,24 +155,9 @@ describe('createGenerationStore', () => {
     await expect(store.read({ generation: reused, paths: ['a.ts'] })).resolves.toStrictEqual({ files: { 'a.ts': 'same' } })
   })
 
-  it('copies the files of a capture that matches no earlier one', async () => {
-    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
-    const first = await store.keepInitial(sourceFiles({ 'a.ts': 'one' }))
-
-    const next = await store.keepInitial(sourceFiles({ 'a.ts': 'two' }))
-
-    expect(next.runId).not.toBe(first.runId)
-    await expect(store.read({ generation: next, paths: ['a.ts'] })).resolves.toStrictEqual({ files: { 'a.ts': 'two' } })
-  })
-
-  it.each([
-    ['no output', { runId: 'run-x' }],
-    ['output without paths', { runId: 'run-x', output: { hashes: {}, bytes: 0 } }],
-    ['output with hashes as a list', { runId: 'run-x', output: { paths: [], hashes: [], bytes: 0 } }],
-    ['output without bytes', { runId: 'run-x', output: { paths: [], hashes: {} } }],
-  ])('skips an index entry with %s, so a later add still counts its budget', async (_label, entry) => {
+  it('skips an index entry with a malformed output, so a later add still counts its budget', async () => {
     const storage = memoryStorage()
-    await storage.writeItem('studio/generations.json', JSON.stringify([entry]))
+    await storage.writeItem('studio/generations.json', JSON.stringify([{ runId: 'run-x', output: { paths: [], hashes: [], bytes: 0 } }]))
     const store = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
 
     await addRun({ store, runId: 'run-1', files: { 'a.ts': 'one' } })

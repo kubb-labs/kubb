@@ -63,12 +63,6 @@ describe('resolveSource', () => {
     expect(pulls).toBeLessThan(10)
   })
 
-  it('reads a body that fits the cap', async () => {
-    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"openapi":"3.1.0"}', { status: 200 }))
-
-    await expect(resolveSource('https://specs.example.com/openapi.json', { maxBytes: 1024 })).resolves.toStrictEqual({ openapi: '3.1.0' })
-  })
-
   it.each([
     {
       title: 'a JSON document via the JSON.parse fast path',

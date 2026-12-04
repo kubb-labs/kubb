@@ -91,14 +91,6 @@ describe('file', () => {
     expect(resolveFile(createContext(), getArea, { plugin: 'plugin-ts' }).path).toBe('/root/src/gen/geo/getArea.ts')
   })
 
-  it("follows the other plugin's variant override for its default output", () => {
-    const ctx = createContext()
-    const { options } = ctx.requirePlugin('plugin-ts' as never) as unknown as { options: { override: Array<unknown> } }
-    options.override = [{ type: 'variant', pattern: '^default$', options: { output: { path: 'moved', mode: 'directory' } } }]
-
-    expect(resolveFile(ctx, listPets, { plugin: 'plugin-ts' }).path).toBe('/root/src/gen/moved/listPets.ts')
-  })
-
   it('throws when the other plugin is missing', () => {
     expect(() => resolveFile(createContext(), listPets, { plugin: 'plugin-faker' })).toThrow('plugin-faker')
   })

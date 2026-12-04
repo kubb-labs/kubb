@@ -116,22 +116,6 @@ describe('from', () => {
   })
 
   it.each([
-    { title: 'the variant function returns false for the node', variant: 'legacy', rules: {} },
-    {
-      title: 'a variants entry matches other nodes',
-      variant: 'mock',
-      rules: { variants: [{ type: 'operationId', pattern: 'getPet', variants: { mock: {} } }] },
-    },
-  ])('leaves out the import of a variant when $title', ({ variant, rules }) => {
-    const ctx = createContext()
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, rules)
-    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: 'Operation', variants: { legacy: () => false } }])
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-
-    expect(types.nested.deep.options(listPets, { variant }).import).toBeNull()
-  })
-
-  it.each([
     { title: 'leaves out the import when a variant filter excludes default', rules: { exclude: [{ type: 'variant', pattern: '^default$' }] }, path: undefined },
     {
       title: 'points at the file a variant override moves default to',

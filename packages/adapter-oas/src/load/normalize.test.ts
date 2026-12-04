@@ -705,20 +705,15 @@ describe('bundleDocument without a harness', () => {
     return reported.filter((diagnostic) => diagnostic.code === Diagnostics.code.accessRefused)
   }
 
-  it('warns, and still reads, a ref outside the folder of the input', async () => {
+  it.each([
+    { title: 'without a harness', warnOnly: false },
+    { title: 'with the warn-only harness core passes without security', warnOnly: true },
+  ])('warns, and still reads, a ref outside the folder of the input $title', async ({ warnOnly }) => {
     await withSpecs(async (dir) => {
-      const warnings = await warningsOf(() => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml') }))
-
-      expect(warnings).toMatchObject([{ severity: 'warning', message: expect.stringContaining('outside.yaml'), help: expect.stringContaining('security') }])
-    })
-  })
-
-  it('warns for a ref outside the folder of the input with the warn-only harness core passes without security', async () => {
-    await withSpecs(async (dir) => {
-      const harness = resolveHarness({ config: { root: dir } })
+      const harness = warnOnly ? resolveHarness({ config: { root: dir } }) : undefined
       const warnings = await warningsOf(() => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml'), harness }))
 
-      expect(warnings).toMatchObject([{ severity: 'warning', message: expect.stringContaining('outside.yaml') }])
+      expect(warnings).toMatchObject([{ severity: 'warning', message: expect.stringContaining('outside.yaml'), help: expect.stringContaining('security') }])
     })
   })
 

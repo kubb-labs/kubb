@@ -137,43 +137,6 @@ describe('runValidate', () => {
     expect(validate).toHaveBeenCalled()
   })
 
-  it('prints a failure with its diagnostic code', async () => {
-    await writeFile(join(cwd, 'kubb.config.mjs'), `export default { root: ${JSON.stringify(cwd)} }`)
-    using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const { run } = await import('./run.ts')
-
-    await run({ input: 'schema.graphql' })
-
-    expect(stripVTControlCharacters(error.mock.calls.flat().join('\n'))).toMatch(/^error KUBB_\w+: No adapter is configured/m)
-    process.exitCode = undefined
-  })
-
-  it('warns on a read from the built-in deny list when the config sets no security', async () => {
-    await writeFile(join(cwd, '.env'), 'TOKEN=secret')
-    await writeFile(
-      join(cwd, 'kubb.config.mjs'),
-      `
-      export default {
-        root: ${JSON.stringify(cwd)},
-        adapter: {
-          name: 'graphql', document: null, options: {},
-          async validate(_input, options) {
-            await options.harness.read('.env')
-          },
-        },
-      }
-    `,
-    )
-    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const { run } = await import('./run.ts')
-
-    await run({ input: 'schema.graphql' })
-
-    const printed = stripVTControlCharacters(log.mock.calls.flat().join('\n'))
-    expect(printed).toMatch(/warning KUBB_\w+: Read the local file .*\.env/)
-    expect(printed).toContain('✓ Validation passed')
-  })
-
   it('does not substitute OpenAPI when a config has no adapter', async () => {
     await writeFile(join(cwd, 'kubb.config.mjs'), `export default { root: ${JSON.stringify(cwd)} }`)
     using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)

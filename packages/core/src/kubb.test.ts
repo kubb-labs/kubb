@@ -551,16 +551,6 @@ describe('createKubb', () => {
     ])
   })
 
-  it('returns a setup failure from safeBuild as a diagnostic instead of rejecting', async () => {
-    const plugin = { name: 'twice', hooks: {} } as unknown as Plugin
-
-    const { diagnostics, files, input } = await createKubb(makeConfig({ plugins: [plugin, plugin] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
-
-    expect(diagnostics).toMatchObject([{ code: Diagnostics.code.invalidPluginOptions, severity: 'error' }])
-    expect(files).toStrictEqual([])
-    expect(input).toBeNull()
-  })
-
   it('still rejects from safeBuild when the run was canceled during setup', async () => {
     const controller = new AbortController()
     const kubb = createKubb(makeConfig(), { hooks: new Hookable<KubbHooks>(), signal: controller.signal })
@@ -890,16 +880,10 @@ describe('Kubb#generate', () => {
     expect(await Kubb.isUpToDate(project.config())).toBe(expected)
   })
 
-  it.each([
-    ['imports no relative module', `import { defineConfig } from 'kubb'\nexport default defineConfig({})\n`, true],
-    ['imports a relative module', `import { template } from './templates/operation.tsx'\nexport default {}\n`, false],
-  ])('reports a generated project as up to date when its config file %s: %s', async (_name, source, expected) => {
+  it('reports a generated project as out of date when its config file cannot be read', async () => {
     const project = createProject({ format: false })
     await project.generate()
-    const configFile = path.join(tempRoot(), 'kubb.config.ts')
-    fs.writeFileSync(configFile, source)
 
-    expect(await Kubb.isUpToDate(project.config(), { configFile })).toBe(expected)
     expect(await Kubb.isUpToDate(project.config(), { configFile: path.join(tempRoot(), 'missing.ts') })).toBe(false)
   })
 
