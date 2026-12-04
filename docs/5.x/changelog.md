@@ -9,6 +9,30 @@ outline: 2
 
 # Changelog
 
+## v5.31.0 — Dec 4, 2026
+
+### @kubb/studio
+
+#### Features
+
+- `GenerateInput.dryRun` generates into memory and writes no file. The result lists each file the run would add, modify, or delete in `changes`, with `linesAdded` and `linesRemoved`. A dry run needs `--allow-read` and runs no formatter, linter, or `output.postGenerate`. ([#4886](https://github.com/kubb-labs/kubb/pull/4886))
+- `GenerateResult.versions` holds the Kubb release of the agent and the version of each installed Kubb extension, such as `@kubb/plugin-ts`. ([#4886](https://github.com/kubb-labs/kubb/pull/4886))
+- An operation in the code index holds its OpenAPI `tags`. ([#4886](https://github.com/kubb-labs/kubb/pull/4886))
+
+An agent from before this release ignores `dryRun` and writes the files, so Kubb Studio sends a dry run only to an agent on 5.31.0 or later.
+
+## v5.30.1 — Dec 3, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Breaking for the Studio connection: a command, event, or result names another resource as an object. Upgrade Kubb Studio and its agents together. ([#4882](https://github.com/kubb-labs/kubb/pull/4882))
+  - A run is `run.id` in `GenerateInput`, `ReadFilesInput`, `ReadInputInput`, `GenerationEvent`, and `DiskOutput`, where it was `runId`.
+  - `AgentConnectInfo` has `agent.slug` and `organization.slug`, where it had `agentSlug` and `organizationSlug`. The `studio:connected` hook gets the new names.
+  - `PairingResult` has `organization.slug` next to `agent`, where it had `agent.organizationSlug`.
+  - `AgentMessage.STUDIO_OUTDATED` is removed. A request without `run.id` is refused with `AgentMessage.RUN_REQUIRED`.
+
 ## v5.30.0 — Dec 3, 2026
 
 ### @kubb/adapter-oas
