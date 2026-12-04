@@ -1,6 +1,6 @@
 {
   "name": "@kubb/plugin-barrel",
-  "version": "5.30.1",
+  "version": "5.31.0",
   "description": "Barrel-file plugin for Kubb. Automatically generates index.ts re-export files per plugin output directory.",
   "keywords": [
     "barrel",
@@ -71,16 +71,11 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@kubb/core": "workspace:^",
     "@kubb/kit": "workspace:*"
   },
   "devDependencies": {
-    "@internals/utils": "workspace:*",
-    "@kubb/ast": "workspace:*",
-    "@kubb/core": "workspace:*"
-  },
-  "peerDependencies": {
-    "@kubb/ast": "workspace:^",
-    "@kubb/core": "workspace:^"
+    "@internals/utils": "workspace:*"
   },
   "engines": {
     "node": ">=22.22"

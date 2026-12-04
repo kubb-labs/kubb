@@ -192,6 +192,16 @@ export type GenerateInput = {
    * A short-lived `Authorization` header value that a managed agent sends with the git fetch of a `git+` input, to its origin only.
    */
   gitAuth?: { authorization: string }
+  /** Generates into memory and writes no generated file, even with `allowWrite`. Needs `allowRead`, since the result holds `changes`. An agent before 5.31.0 ignores it. */
+  dryRun?: boolean
+}
+
+/** A file a dry run would change on disk, relative to the project root, with line counts as `kubb generate --dry-run` prints them. */
+export type DryRunChange = {
+  path: string
+  status: 'added' | 'modified' | 'deleted'
+  linesAdded: number
+  linesRemoved: number
 }
 
 /**
@@ -210,6 +220,10 @@ export type GenerateResult = {
   hashes: Record<string, string>
   /** Where each schema and operation of the input was generated. Sent only with `allowReadAst`. */
   codeIndex?: CodeIndex
+  /** Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk. */
+  changes?: Array<DryRunChange>
+  /** The Kubb release of the agent, and the version of each installed Kubb extension, as in `config.extensions`. */
+  versions?: { kubb: string; packages: Record<string, string> }
 }
 
 /**
@@ -219,7 +233,8 @@ export type GenerateResult = {
  */
 export type CodeDeclaration = { name: string; pointer: string; path: string; line?: number; column?: number }
 
-export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string }
+/** An operation of the input. `tags` holds its OpenAPI tags, unset when it has none. */
+export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string; tags?: Array<string> }
 
 /**
  * Links the input to the generated code, without file contents. `refs` maps each operation pointer and each named

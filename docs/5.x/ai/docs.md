@@ -5,7 +5,7 @@ description: Give an AI assistant current Kubb documentation through Context7 or
 outline:
   - 2
   - 3
-order: 3
+order: 4
 navigation:
   title: Docs for assistants
   icon: i-iconoir-page-search
