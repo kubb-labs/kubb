@@ -72,8 +72,8 @@ export function resolvePluginOptions({
   const templates = (ctx.memo.get(slot.templates(plugin)) as Array<RegisteredTemplate> | undefined) ?? []
   const declared = templates
     .filter((template) => template.kind === node.kind)
-    .flatMap((template) => Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options } as never) ? [name] : [])))
-  return resolveVariants(node, ['default', ...declared], { ...options, options }).get(variant) ?? null
+    .flatMap((template) => Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : [])))
+  return resolveVariants({ node, names: ['default', ...declared], context: { ...options, options } }).get(variant) ?? null
 }
 
 function toLocation({

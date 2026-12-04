@@ -57,6 +57,8 @@ function hasVisitHooks(plugin: NormalizedPlugin): boolean {
  * The options bag a `NormalizedPlugin` starts with before a plugin refines it: a directory output
  * at the plugin root and empty filter lists.
  */
+type EntryOptions = { output?: Output; group?: Group | null }
+
 const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
 
 /**
@@ -70,7 +72,7 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   options.output = normalizeOutput({ output: options.output, group, pluginName })
   // An override or a variant replaces `output` as a whole, so its `output` needs the same `mode` default.
   const normalizeEntry = <TEntry extends { options?: object }>(entry: TEntry): TEntry => {
-    const entryOptions: { output?: Output; group?: Group | null } = entry.options ?? {}
+    const entryOptions: EntryOptions = entry.options ?? {}
     const { output } = entryOptions
     if (!output) return entry
     const entryGroup = 'group' in entryOptions ? entryOptions.group : group

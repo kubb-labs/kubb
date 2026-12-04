@@ -83,9 +83,7 @@ describe('resolveOptions', () => {
     expect(resolveOptions<Options>(schema, { options, exclude, include: [{ type: 'schemaName', pattern: 'Store' }] })).toBeNull()
     expect(resolveOptions<Options>(schema, { options, exclude })).toBe(options)
   })
-})
 
-describe('resolveVariants', () => {
   it('ignores variant entries when it filters an operation', () => {
     const options = fresh()
 
@@ -93,7 +91,9 @@ describe('resolveVariants', () => {
       options,
     )
   })
+})
 
+describe('resolveVariants', () => {
   it('applies only the variant entries to the named variants', () => {
     const options = fresh()
     const context = {
@@ -104,12 +104,12 @@ describe('resolveVariants', () => {
         { type: 'variant', pattern: 'infinite', options: { output: 'b' } } as const,
       ],
     }
-    const resolved = resolveVariants<Options>(operation, ['default', 'suspense', 'infinite'], context)
+    const resolved = resolveVariants<Options>({ node: operation, names: ['default', 'suspense', 'infinite'], context })
 
     expect([...resolved.keys()]).toEqual(['default', 'infinite'])
     expect(resolved.get('default')).toBe(options)
     expect(resolved.get('infinite')).toEqual({ output: 'b' })
-    expect(resolved.get('infinite')).toBe(resolveVariants<Options>(operation, ['infinite'], context).get('infinite'))
+    expect(resolved.get('infinite')).toBe(resolveVariants<Options>({ node: operation, names: ['infinite'], context }).get('infinite'))
   })
 
   it('adds the variants of the entries that match the node, first entry first', () => {
@@ -121,12 +121,12 @@ describe('resolveVariants', () => {
       { type: 'operationId', pattern: 'listPets', name: 'error', options: { output: 'c' } },
     ]
 
-    expect([...resolveVariants<Options>(operation, ['default'], { options, variants })]).toEqual([
+    expect([...resolveVariants<Options>({ node: operation, names: ['default'], context: { options, variants } })]).toEqual([
       ['default', options],
       ['error', { output: 'b' }],
       ['slow', options],
     ])
-    expect([...resolveVariants<Options>(schema, [], { options, variants })]).toEqual([['input', { output: 'schema' }]])
+    expect([...resolveVariants<Options>({ node: schema, names: [], context: { options, variants } })]).toEqual([['input', { output: 'schema' }]])
   })
 })
 

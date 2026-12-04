@@ -110,7 +110,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions
     return templates.some((template) => Object.hasOwn(template.variants ?? {}, variant)) || variants.some((entry) => entry.name === variant)
   }
-  const toRefName = (name: string, node: SchemaNode | OperationNode | null, requested?: string): RefName => {
+  const toRefName = ({ name, node, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
     const variant = requested !== undefined && isTemplateVariant(requested) ? requested : 'default'
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
@@ -123,16 +123,16 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     return (...args: Array<unknown>) => {
       const result = value.apply(self, args)
       if (typeof result !== 'string') return result
-      return toRefName(result, identifier.test(result) ? toNode(ctx, args[0]) : null, toVariant(args.at(-1)))
+      return toRefName({ name: result, node: identifier.test(result) ? toNode(ctx, args[0]) : null, requested: toVariant(args.at(-1)) })
     }
   }
 
   const wrapped: Record<string, unknown> = {
     ...Object.fromEntries(Object.entries(resolver).flatMap(([key, value]) => (skipped.has(key) ? [] : [[key, wrapValue(value, resolver)]]))),
-    name: (name: string) => toRefName(resolver.name(name), toNode(ctx, name)),
+    name: (name: string) => toRefName({ name: resolver.name(name), node: toNode(ctx, name) }),
   }
   return {
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
-    ref: (node, name) => toRefName(name, node),
+    ref: (node, name) => toRefName({ name, node }),
   }
 }

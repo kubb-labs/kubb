@@ -345,7 +345,9 @@ export type PluginOptions<TResolvedOptions> = OutputOptions & {
   include?: Array<Filter>
   /** Apply a different options object to operations matching a pattern. */
   override?: Array<Override<TResolvedOptions>>
-  /** Render every template once more per named variant, for the operations or schemas an entry matches. */
+  /**
+   * Render every template once more per named variant, for the operations or schemas an entry matches.
+   */
   variants?: Array<Variants<TResolvedOptions>>
 }
 

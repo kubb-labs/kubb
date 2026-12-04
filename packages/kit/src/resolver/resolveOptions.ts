@@ -13,7 +13,9 @@ export type ResolveOptionsContext<TOptions> = {
    * when the rules leave the variant out.
    */
   variant?: string
-  /** The plugin's `variants` option, for a `variant` it adds. */
+  /**
+   * The plugin's `variants` option, for a `variant` it adds.
+   */
   variants?: ReadonlyArray<Variants<TOptions>>
 }
 
@@ -107,13 +109,15 @@ function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOp
   return context.options
 }
 
-/** Returns `null` for filtered nodes, and with `variant` for a filtered variant of the node. */
+/**
+ * Returns `null` for filtered nodes, and with `variant` for a filtered variant of the node.
+ */
 export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
   const options = resolveNodeOptions(node, context)
   const { variant } = context
   if (options === null || variant === undefined) return options
 
-  return resolveVariants(node, [variant], { ...context, options }).get(variant) ?? null
+  return resolveVariants({ node, names: [variant], context: { ...context, options } }).get(variant) ?? null
 }
 
 function resolveNodeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
@@ -127,38 +131,48 @@ function resolveNodeOptions<TOptions>(node: Node, context: ResolveOptionsContext
   return memo(cache, node, () => computeOptions(node, context)) as TOptions | null
 }
 
-function matchesVariant(variant: string, filter: Filter): boolean {
+function matchesVariant({ variant, filter }: { variant: string; filter: Filter }): boolean {
   return filter.type === 'variant' && testPattern(variant, filter.pattern)
 }
 
-// A `variants` entry applies to the operations or schemas its filter matches.
-function matchesNode(node: Node, filter: Filter): boolean {
+function matchesNode({ node, filter }: { node: Node; filter: Filter }): boolean {
   if (node.kind === ast.node.kinds.operation) return matchesOperation(node, filter)
   return node.kind === ast.node.kinds.schema && matchesSchema(node, filter) === true
 }
 
-// The variants the plugin's `variants` option adds to a node, by name. The first entry that names a variant decides its options.
-function addedVariants<TOptions>(node: Node, options: TOptions, variants: ReadonlyArray<Variants<TOptions>>): Map<string, TOptions> {
+// The first entry that names a variant decides its options.
+function addedVariants<TOptions>({
+  node,
+  options,
+  variants,
+}: {
+  node: Node
+  options: TOptions
+  variants: ReadonlyArray<Variants<TOptions>>
+}): Map<string, TOptions> {
   const added = new Map<string, TOptions>()
-  for (const entry of variants.filter((filter) => matchesNode(node, filter))) {
+  for (const entry of variants.filter((filter) => matchesNode({ node, filter }))) {
     if (!added.has(entry.name)) added.set(entry.name, entry.options ? applyOverride(options, entry as Override<TOptions>) : options)
   }
   return added
 }
 
-// One variant's options after the `variant` entries of the rules, or `null` when they leave the variant out.
-function variantOptions<TOptions>(
-  variant: string,
-  options: TOptions,
-  { exclude = [], include = [], override = [] }: ResolveOptionsContext<TOptions>,
-): TOptions | null {
-  if (exclude.some((filter) => matchesVariant(variant, filter))) return null
+function variantOptions<TOptions>({
+  variant,
+  options,
+  context: { exclude = [], include = [], override = [] },
+}: {
+  variant: string
+  options: TOptions
+  context: ResolveOptionsContext<TOptions>
+}): TOptions | null {
+  if (exclude.some((filter) => matchesVariant({ variant, filter }))) return null
   const named = include.filter((filter) => filter.type === 'variant')
-  if (named.length > 0 && !named.some((filter) => matchesVariant(variant, filter))) return null
+  if (named.length > 0 && !named.some((filter) => matchesVariant({ variant, filter }))) return null
 
   return applyOverride(
     options,
-    override.find((filter) => matchesVariant(variant, filter)),
+    override.find((filter) => matchesVariant({ variant, filter })),
   )
 }
 
@@ -166,15 +180,23 @@ function variantOptions<TOptions>(
  * The options of each variant of a node the rules keep, by name. `names` are the variants to resolve, such as `default`
  * and the ones a template declares, and the plugin's `variants` option adds its own. `options` are the node's own.
  */
-export function resolveVariants<TOptions>(node: Node, names: Iterable<string>, context: ResolveOptionsContext<TOptions>): Map<string, TOptions> {
+export function resolveVariants<TOptions>({
+  node,
+  names,
+  context,
+}: {
+  node: Node
+  names: Iterable<string>
+  context: ResolveOptionsContext<TOptions>
+}): Map<string, TOptions> {
   const { options, variants = [] } = context
   const candidates = new Map<string, TOptions>()
   for (const name of names) candidates.set(name, options)
-  for (const [name, added] of addedVariants(node, options, variants)) candidates.set(name, added)
+  for (const [name, added] of addedVariants({ node, options, variants })) candidates.set(name, added)
 
   const resolved = new Map<string, TOptions>()
   for (const [name, candidate] of candidates) {
-    const kept = variantOptions(name, candidate, context)
+    const kept = variantOptions({ variant: name, options: candidate, context })
     if (kept !== null) resolved.set(name, kept)
   }
   return resolved

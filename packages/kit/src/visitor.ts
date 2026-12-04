@@ -218,7 +218,7 @@ function run<TArgs extends Array<unknown>, TResult>(ctx: object, fn: (...args: T
   return withContext(ctx, () => fn.apply(ctx, args))
 }
 
-function withPrinter(state: VisitState, ctx: PrinterContext, variant = DEFAULT_VARIANT): TemplateContext {
+function withPrinter({ state, ctx, variant = DEFAULT_VARIANT }: { state: VisitState; ctx: PrinterContext; variant?: string }): TemplateContext {
   const generatorContext: TemplateContext = {
     ...ctx,
     variant,
@@ -237,26 +237,37 @@ function hasVariantRules({ exclude, include, override }: NormalizedPlugin['optio
   return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
 }
 
-// The contexts one template renders a node with, one per variant the rules keep: `default`, the template's own, and the ones the plugin's `variants` option adds.
-function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
+type RenderArgs = { state: VisitState; template: RegisteredTemplate; node: TemplateNode[TemplateKind]; ctx: TemplateContext; pointer?: string }
+
+function variantContexts({ state, template, node, ctx }: RenderArgs): Array<TemplateContext> {
   const options = ctx.options as NormalizedPlugin['options']
   // Most templates and configs name no variant, so the node renders once with the context it has.
   if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
 
   const declared = Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : []))
-  return [...resolveVariants(node, [DEFAULT_VARIANT, ...declared], { ...options, options })].map(([variant, resolved]) =>
-    variant === DEFAULT_VARIANT && resolved === options ? ctx : withPrinter(state, { ...state.context, options: resolved }, variant),
+  return [...resolveVariants({ node, names: [DEFAULT_VARIANT, ...declared], context: { ...options, options } })].map(([variant, resolved]) =>
+    variant === DEFAULT_VARIANT && resolved === options ? ctx : withPrinter({ state, ctx: { ...state.context, options: resolved }, variant }),
   )
 }
 
-// The declarations a render wrote, as `path` plus name. A file with an unnamed source cannot be compared, so it has no key.
+// A file with an unnamed source cannot be compared, so it has no key.
 function declarationKeys(files: ReadonlyArray<FileNode>): Array<string> | null {
   const sources = files.flatMap((file) => file.sources.map((source) => (source.name ? `${file.path}\0${source.name}` : null)))
   return sources.length && sources.every((key) => key !== null) ? (sources as Array<string>) : null
 }
 
-// Warns once per variant that only repeats what `default` wrote: the file manager keeps the first declaration of a name, so the variant's output is dropped.
-function warnDroppedVariant(state: VisitState, ctx: TemplateContext, written: ReadonlySet<string>, files: ReadonlyArray<FileNode>): void {
+// The file manager keeps the first declaration of a name, so a variant that only repeats `default` is dropped.
+function warnDroppedVariant({
+  state,
+  ctx,
+  written,
+  files,
+}: {
+  state: VisitState
+  ctx: TemplateContext
+  written: ReadonlySet<string>
+  files: ReadonlyArray<FileNode>
+}): void {
   const keys = declarationKeys(files)
   if (!keys?.every((key) => written.has(key)) || state.droppedVariants.has(ctx.variant)) return
   state.droppedVariants.add(ctx.variant)
@@ -265,15 +276,15 @@ function warnDroppedVariant(state: VisitState, ctx: TemplateContext, written: Re
   })
 }
 
-// Runs one template for one variant and stores what it returns. An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
-async function renderVariant(
-  template: RegisteredTemplate,
-  node: TemplateNode[TemplateKind],
-  ctx: TemplateContext,
-  pointer?: string,
-): Promise<ReadonlyArray<FileNode>> {
+// An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
+function pickRenderer(template: RegisteredTemplate, result: unknown): RegisteredTemplate['renderer'] | null {
+  if (template.renderer !== undefined) return template.renderer
+  return isKubbElement(result) ? jsxRenderer : null
+}
+
+async function renderVariant({ template, node, ctx, pointer }: Omit<RenderArgs, 'state'>): Promise<ReadonlyArray<FileNode>> {
   const result = await run(ctx, template.render, node, ctx)
-  const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
+  const renderer = pickRenderer(template, result)
   if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
     ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
       help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
@@ -282,21 +293,23 @@ async function renderVariant(
   return ctx.dispatch({ result, renderer, pointer })
 }
 
-async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
+async function render({ state, node, ctx, pointer }: Omit<RenderArgs, 'template'>): Promise<void> {
   for (const template of state.templates[node.kind]) {
     const written = new Set<string>()
-    for (const variantContext of variantContexts(state, template, node, ctx)) {
-      const files = await renderVariant(template, node, variantContext, pointer)
-      if (variantContext.variant === DEFAULT_VARIANT) for (const key of declarationKeys(files) ?? []) written.add(key)
-      else warnDroppedVariant(state, variantContext, written, files)
+    for (const variantContext of variantContexts({ state, template, node, ctx })) {
+      const files = await renderVariant({ template, node, ctx: variantContext, pointer })
+      if (variantContext.variant !== DEFAULT_VARIANT) {
+        warnDroppedVariant({ state, ctx: variantContext, written, files })
+        continue
+      }
+      for (const key of declarationKeys(files) ?? []) written.add(key)
     }
   }
 }
 
-// Renders the templates of one kept schema or operation, and returns the context its `kubb:generate:*` hook gets.
 async function renderNode(state: VisitState, { transformedNode, options }: Resolved<SchemaNode | OperationNode>): Promise<TemplateContext> {
-  const generatorContext = withPrinter(state, { ...state.context, options })
-  await render(state, transformedNode, generatorContext, transformedNode.pointer)
+  const generatorContext = withPrinter({ state, ctx: { ...state.context, options } })
+  await render({ state, node: transformedNode, ctx: generatorContext, pointer: transformedNode.pointer })
   return generatorContext
 }
 
@@ -365,8 +378,8 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const state = getState(ctx)
       if (!state?.templates.Operations.length) return
 
-      const generatorContext = withPrinter(state, { ...state.context, options: pluginOptions(ctx) })
-      await render(state, ast.factory.createOperations({ operations: state.operations }), generatorContext)
+      const generatorContext = withPrinter({ state, ctx: { ...state.context, options: pluginOptions(ctx) } })
+      await render({ state, node: ast.factory.createOperations({ operations: state.operations }), ctx: generatorContext })
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operations', state.operations, generatorContext))
     },
   }
