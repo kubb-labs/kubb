@@ -18,8 +18,9 @@ export type ResolveOptionsContext<TOptions> = {
   /**
    * The variants the plugin's templates declare for the node, given its options. A `variant` other than `default` that
    * neither these nor `variants` name resolves to `null`. The resolver fills it in from the plugin's templates.
+   * Without it, or when it returns `undefined`, every name passes this check.
    */
-  declaredVariants?: (node: Node, options: TOptions) => Iterable<string>
+  declaredVariants?: (node: Node, options: TOptions) => Iterable<string> | undefined
 }
 
 /** The variant of a node's output that every template writes without naming one. */
@@ -126,8 +127,13 @@ export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsCont
   const { variant, declaredVariants } = context
   if (options === null || variant === undefined) return options
 
-  const declared = variant === DEFAULT_VARIANT || [...(declaredVariants?.(node, options) ?? [])].includes(variant)
+  const declared = variant === DEFAULT_VARIANT || isDeclared(variant, declaredVariants?.(node, options))
   return resolveVariants(node, declared ? [variant] : [], { ...context, options }).get(variant) ?? null
+}
+
+// `undefined` names mean the caller cannot tell, so the name passes.
+function isDeclared(variant: string, names: Iterable<string> | undefined): boolean {
+  return names === undefined || [...names].includes(variant)
 }
 
 function nodeCache<TOptions>(options: object, { exclude, include, override }: ResolveOptionsContext<TOptions>): NodeCache {

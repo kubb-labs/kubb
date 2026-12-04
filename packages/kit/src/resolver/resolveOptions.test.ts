@@ -206,4 +206,15 @@ describe('Resolver default.options', () => {
 
     expect(resolved).toBe(kept ? options : null)
   })
+
+  it('passes every name when the plugin has registered no templates, since it cannot tell', () => {
+    const options = fresh()
+    const empty = new Map<string, unknown>()
+    const resolved = withContext({ memo: empty } as never, () =>
+      new Resolver({ pluginName: 'plugin-a' }).default.options<Options>(operation, { options, variant: 'suspense' }),
+    )
+
+    expect(resolved).toBe(options)
+    expect(new Resolver({ pluginName: 'plugin-a' }).default.options<Options>(operation, { options, variant: 'suspense' })).toBe(options)
+  })
 })

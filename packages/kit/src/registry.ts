@@ -42,8 +42,12 @@ export function templateVariants(template: RegisteredTemplate, node: Node, optio
   return Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches(props) ? [name] : []))
 }
 
-/** The variants the templates of a plugin declare for `node`. */
-export function declaredVariants(memo: Pick<Memo, 'get'> | undefined, pluginName: string, node: Node, options: unknown): Array<string> {
-  if (!memo) return []
-  return templatesOf(memo, pluginName).flatMap((template) => templateVariants(template, node, options))
+/**
+ * The variants the templates of a plugin declare for `node`, or `undefined` outside a build or before the plugin
+ * registers its templates, when kit cannot tell.
+ */
+export function declaredVariants(memo: Pick<Memo, 'get'> | undefined, pluginName: string, node: Node, options: unknown): Array<string> | undefined {
+  const templates = memo ? templatesOf(memo, pluginName) : []
+  if (templates.length === 0) return undefined
+  return templates.flatMap((template) => templateVariants(template, node, options))
 }
