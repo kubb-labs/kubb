@@ -354,18 +354,19 @@ pluginTs({
 ::field-group
 
 :::field{type="Array<Variants>"}
-Adds named variants to matching operations or schemas. Each template of the plugin renders a matching node once more per name, with that variant's `options` on top of the node's options. Entries match as in [How filters match](#how-filters-match). Default: none.
+Adds a named variant to matching operations or schemas. Each template of the plugin renders a matching node once more as `name`, with the entry's `options` on top of the node's options. Entries match as in [How filters match](#how-filters-match). Default: none.
 :::
 
 ::
 
 ```typescript [Type definition]
 export type Variants = Exclude<Include, { type: 'variant' }> & {
-  variants: Record<string, { options?: Omit<Partial<ResolvedOptions>, 'override' | 'variants'> }>
+  name: string
+  options?: Omit<Partial<ResolvedOptions>, 'override' | 'variants'>
 }
 ```
 
-Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. When two entries match a node and name the same variant, the first one decides its options.
+Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. To add two variants to the same nodes, write two entries. When two entries match a node and have the same `name`, the first one decides its options.
 
 ```typescript [kubb.config.ts]
 import { pluginTs } from '@kubb/plugin-ts'
@@ -375,7 +376,8 @@ pluginTs({
     {
       type: 'tag',
       pattern: 'admin',
-      variants: { legacy: { options: { output: { path: 'legacy' } } } },
+      name: 'legacy',
+      options: { output: { path: 'legacy' } },
     },
   ],
 })

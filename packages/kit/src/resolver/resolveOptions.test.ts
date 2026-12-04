@@ -115,9 +115,10 @@ describe('resolveVariants', () => {
   it('adds the variants of the entries that match the node, first entry first', () => {
     const options = fresh()
     const variants: Array<Variants<Options>> = [
-      { type: 'schemaName', pattern: 'Pet', variants: { input: { options: { output: 'schema' } } } },
-      { type: 'tag', pattern: 'pets', variants: { error: { options: { output: 'b' } }, slow: {} } },
-      { type: 'operationId', pattern: 'listPets', variants: { error: { options: { output: 'c' } } } },
+      { type: 'schemaName', pattern: 'Pet', name: 'input', options: { output: 'schema' } },
+      { type: 'tag', pattern: 'pets', name: 'error', options: { output: 'b' } },
+      { type: 'tag', pattern: 'pets', name: 'slow' },
+      { type: 'operationId', pattern: 'listPets', name: 'error', options: { output: 'c' } },
     ]
 
     expect([...resolveVariants<Options>(operation, ['default'], { options, variants })]).toEqual([
@@ -136,7 +137,7 @@ describe('resolveOptions with a variant', () => {
       options,
       exclude: [{ type: 'variant', pattern: 'hidden' } as const],
       override: [{ type: 'tag', pattern: 'pets', options: { output: 'tag' } } as const],
-      variants: [{ type: 'tag', pattern: 'pets', variants: { mock: { options: { output: 'mock' } } } } as const],
+      variants: [{ type: 'tag', pattern: 'pets', name: 'mock', options: { output: 'mock' } } as const],
     }
 
     expect(resolveOptions<Options>(operation, { ...context, variant: 'default' })).toEqual({ output: 'tag' })

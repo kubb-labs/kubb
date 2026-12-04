@@ -316,9 +316,9 @@ export type Override<TOptions> = Filter & {
 }
 
 /**
- * Filter paired with extra variants: for each operation or schema the filter matches, every template of the plugin
- * also renders once per name in `variants`, with that entry's `options` merged over the node's options.
- * Every plugin takes it as the `variants` option, and its templates name their output by `ctx.variant`.
+ * Filter paired with one extra variant: for each operation or schema the filter matches, every template of the plugin
+ * also renders once as `name`, with `options` merged over the node's options. Every plugin takes it as the `variants`
+ * option, and its templates name their output by `ctx.variant`.
  *
  * @example
  * ```ts
@@ -326,13 +326,15 @@ export type Override<TOptions> = Filter & {
  *   {
  *     type: 'operationId',
  *     pattern: 'listUsers',
- *     variants: { error: { options: { status: 500 } } },
+ *     name: 'error',
+ *     options: { status: 500 },
  *   },
  * ]
  * ```
  */
 export type Variants<TOptions> = (ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension) & {
-  variants: Record<string, { options?: Omit<Partial<TOptions>, 'override' | 'variants'> }>
+  name: string
+  options?: Omit<Partial<TOptions>, 'override' | 'variants'>
 }
 
 /** Options every generator plugin accepts. `TResolvedOptions` is the options object an `override` entry can set. */

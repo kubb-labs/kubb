@@ -141,9 +141,7 @@ function matchesNode(node: Node, filter: Filter): boolean {
 function addedVariants<TOptions>(node: Node, options: TOptions, variants: ReadonlyArray<Variants<TOptions>>): Map<string, TOptions> {
   const added = new Map<string, TOptions>()
   for (const entry of variants.filter((filter) => matchesNode(node, filter))) {
-    for (const [name, variant] of Object.entries(entry.variants)) {
-      if (!added.has(name)) added.set(name, variant.options ? applyOverride(options, variant as Override<TOptions>) : options)
-    }
+    if (!added.has(entry.name)) added.set(entry.name, entry.options ? applyOverride(options, entry as Override<TOptions>) : options)
   }
   return added
 }

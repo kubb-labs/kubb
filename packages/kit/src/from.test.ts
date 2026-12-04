@@ -102,7 +102,7 @@ describe('from', () => {
     Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
       exclude: [{ type: 'variant', pattern: 'hidden' }],
       override: [{ type: 'variant', pattern: 'legacy', options: { output: { path: 'legacy', mode: 'directory' } } }],
-      variants: [{ type: 'operationId', pattern: 'listPets', variants: { mock: { options: { output: { path: 'mocks', mode: 'directory' } } } } }],
+      variants: [{ type: 'operationId', pattern: 'listPets', name: 'mock', options: { output: { path: 'mocks', mode: 'directory' } } }],
     })
     ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.operation, variants: { legacy: () => true, hidden: () => true, off: () => false } }])
     const { resolver: types } = fromIn(ctx, 'plugin-ts')

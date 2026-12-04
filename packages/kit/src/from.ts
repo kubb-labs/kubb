@@ -108,7 +108,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   const isTemplateVariant = (variant: string): boolean => {
     const templates = (ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined) ?? []
     const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions
-    return templates.some((template) => Object.hasOwn(template.variants ?? {}, variant)) || variants.some((entry) => Object.hasOwn(entry.variants, variant))
+    return templates.some((template) => Object.hasOwn(template.variants ?? {}, variant)) || variants.some((entry) => entry.name === variant)
   }
   const toRefName = (name: string, node: SchemaNode | OperationNode | null, requested?: string): RefName => {
     const variant = requested !== undefined && isTemplateVariant(requested) ? requested : 'default'
