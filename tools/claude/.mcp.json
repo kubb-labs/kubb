@@ -2,7 +2,7 @@
   "mcpServers": {
     "kubb": {
       "command": "npx",
-      "args": ["kubb", "mcp"]
+      "args": ["--no-install", "kubb", "mcp"]
     }
   }
 }

@@ -25,7 +25,7 @@ export async function readConfigFileView({
 const credentialParam = /token|key|secret|sig|auth|pass|credential|session|^code$|^x-amz-|^x-goog-/i
 
 /** The input path or URL Studio may show: no inline document, and no credentials from a URL. */
-function reportedInput(input: Config['input']): string | undefined {
+export function reportedInput(input: Config['input']): string | undefined {
   if (typeof input !== 'string') return undefined
   const kind = getInputKind(input)
   if (kind === 'inline') return undefined

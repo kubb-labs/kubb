@@ -117,35 +117,69 @@ describe('createGenerationStore', () => {
     expect((await store.get('run-2'))?.runId).toBe('run-2')
   })
 
-  it('keeps the index whole when an add lands while keepInitial reuses an entry', async () => {
+  it('keeps the index whole when an add lands while keepInitial hashes the files', async () => {
+    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 1, maxMb: 10 })
+    const files = sourceFiles({ 'a.ts': 'same' })
+    await store.keepInitial(files)
+    const other = await store.keep({ runId: 'run-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
+
+    const [kept] = await Promise.all([store.keepInitial(files), store.add({ runId: 'run-b', output: other, initial: true })])
+
+    // Whichever add came last, every indexed run still reads back its files.
+    const indexed = [await store.get(kept.runId), await store.get('run-b')].filter((generation) => generation !== undefined)
+    expect(indexed).not.toHaveLength(0)
+    for (const generation of indexed) {
+      const { files: read } = await store.read({ generation, paths: generation.output.paths })
+      expect(Object.keys(read)).toStrictEqual(generation.output.paths)
+    }
+  })
+
+  it('copies nothing on a reconnect whose files match an earlier capture', async () => {
     const base = memoryStorage()
-    let onEmpty: (() => void) | undefined
+    const written: Array<string> = []
     const storage = {
       ...base,
-      async empty(prefix?: string) {
-        const callback = onEmpty
-        onEmpty = undefined
-        callback?.()
-        await base.empty(prefix)
+      async writeItem(key: string, value: string) {
+        written.push(key)
+        await base.writeItem(key, value)
       },
     }
-    const store = createGenerationStore({ storage, maxCount: 1, maxMb: 10 })
-    const files = sourceFiles({ 'a.ts': 'same' })
+    const store = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
+    const files = sourceFiles({ 'a.ts': 'same', 'b.ts': 'also same' })
     const first = await store.keepInitial(files)
-    const other = await store.keep({ runId: 'run-b', files: sourceFiles({ 'b.ts': 'other' }), maxSetMb: 1 })
-    let added: Promise<void> | undefined
-    // The reuse drops its candidate copy. An initial add that evicts the match starts right then.
-    onEmpty = () => {
-      added = store.add({ runId: 'run-b', output: other, initial: true })
-    }
+    written.length = 0
 
     const reused = await store.keepInitial(files)
-    await added
 
     expect(reused.runId).toBe(first.runId)
-    // The later add wins, and the index still points at files that exist.
-    expect((await store.get('run-b'))?.runId).toBe('run-b')
-    expect((await storage.readKeys()).some((key) => key.endsWith('b.ts'))).toBe(true)
+    expect(written.filter((key) => key.includes('/output/'))).toStrictEqual([])
+    await expect(store.read({ generation: reused, paths: ['a.ts'] })).resolves.toStrictEqual({ files: { 'a.ts': 'same' } })
+  })
+
+  it('copies the files of a capture that matches no earlier one', async () => {
+    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    const first = await store.keepInitial(sourceFiles({ 'a.ts': 'one' }))
+
+    const next = await store.keepInitial(sourceFiles({ 'a.ts': 'two' }))
+
+    expect(next.runId).not.toBe(first.runId)
+    await expect(store.read({ generation: next, paths: ['a.ts'] })).resolves.toStrictEqual({ files: { 'a.ts': 'two' } })
+  })
+
+  it.each([
+    ['no output', { runId: 'run-x' }],
+    ['output without paths', { runId: 'run-x', output: { hashes: {}, bytes: 0 } }],
+    ['output with hashes as a list', { runId: 'run-x', output: { paths: [], hashes: [], bytes: 0 } }],
+    ['output without bytes', { runId: 'run-x', output: { paths: [], hashes: {} } }],
+  ])('skips an index entry with %s, so a later add still counts its budget', async (_label, entry) => {
+    const storage = memoryStorage()
+    await storage.writeItem('studio/generations.json', JSON.stringify([entry]))
+    const store = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
+
+    await addRun({ store, runId: 'run-1', files: { 'a.ts': 'one' } })
+
+    expect(await store.get('run-x')).toBeUndefined()
+    expect((await store.get('run-1'))?.runId).toBe('run-1')
   })
 
   it('keeps an entry an add committed while a slower index read was still waiting', async () => {

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import type { LookupAddress } from 'node:dns'
+import dnsPromises from 'node:dns/promises'
 import { writeFile as writeFileCallback, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingHttpHeaders } from 'node:http'
@@ -84,6 +86,8 @@ vi.mock('@kubb/core', async (importOriginal) => {
 })
 
 const studioUrl = 'https://studio.test'
+// The one overload a saved input's check calls, so a stub can answer with a list of addresses.
+const resolver: { lookup: (hostname: string, options: { all: true }) => Promise<Array<LookupAddress>> } = dnsPromises
 const info: AgentConnectInfo = { agent: { slug: 'brave-otter' }, organization: { slug: 'acme' }, studioVersion: '1.0.0' }
 const cleanups: Array<() => Promise<void>> = []
 
@@ -484,7 +488,7 @@ describe('heartbeat', () => {
 
 describe('a managed run', () => {
   it('refuses a file path from Studio on a managed agent, which has no business reading its disk', async () => {
-    const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ agentType: 'managed' })
 
     await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input: '/etc/passwd' } }).result()).rejects.toThrow(AgentMessage.MANAGED_INPUT_KIND)
   })
@@ -493,7 +497,7 @@ describe('a managed run', () => {
     ['a git repository over plain http', 'git+http://93.184.216.34/api.git#main:openapi.yaml'],
     ['a git repository on a private address', 'git+https://10.0.0.5/api.git#main:openapi.yaml'],
   ])('refuses %s before it fetches anything', async (_label, input) => {
-    const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ agentType: 'managed' })
 
     await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input } }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
@@ -508,7 +512,7 @@ describe('a managed run', () => {
       return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     }
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ loadConfigs, agentType: 'managed' })
 
     await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow('not a public address')
     // The token refresh runs in the same process and posts through the global fetch, so it must not be swapped.
@@ -529,34 +533,39 @@ describe('a managed run', () => {
     expect(options?.harness?.allows('http://10.0.0.5/pet.yaml')).toBe(false)
   })
 
-  it('keeps the mode a generation started with when Studio connects again during it', async () => {
-    let publicOnly: boolean | undefined
-    const parse: Adapter['parse'] = async (_source, options) => {
-      publicOnly = options?.harness?.allows('http://10.0.0.5/pet.yaml') === false
-      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
-    }
-    const gate = Promise.withResolvers<void>()
-    let calls = 0
-    // The second call is the generation's own; the gate holds it while Studio connects again.
-    const loadConfigs = async () => {
-      if (++calls === 2) await gate.promise
-      return [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    }
-    const { agent } = await connectStudio({ loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
+  it('ignores the managed flag from Studio on an agent the host did not start as managed, and warns', async () => {
+    const { hooks, heard } = withHooks()
+    const studioWarn = heard('studio:warn')
+    const kubbWarn = heard('kubb:warn')
+    let parsed: unknown
+    const parse = vi.fn(async (source: unknown) => {
+      parsed = source
+      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+    })
+    const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
+    const { agent } = await connectStudio({ hooks, loadConfigs, permissions: { allowWrite: true }, connectInfo: { ...info, managed: true } })
 
-    const run = agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
-    await vi.waitFor(() => expect(calls).toBe(2))
-    const reply = await agent.connect({ ...info, managed: false })
-    gate.resolve()
-    await run
+    await agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } }).result()
 
-    expect(publicOnly).toBe(true)
-    // The reply and later commands use the new mode.
-    expect(reply.permissions.allowWrite).toBe(true)
+    expect(studioWarn).toHaveBeenCalledWith({
+      message: 'Ignored the managed flag from Kubb Studio: this agent did not start as a managed agent',
+      permission: undefined,
+    })
+    expect(kubbWarn).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('Ignored the spec from Studio') }))
+    expect(parsed).toEqual({ type: 'path', path: 'https://example.com/openapi.json' })
+  })
+
+  it('stays managed when Studio connects without the flag, since only the host decides', async () => {
+    const { hooks, heard } = withHooks()
+    const studioWarn = heard('studio:warn')
+    const { agent } = await connectStudio({ hooks, agentType: 'managed', connectInfo: { ...info, managed: false } })
+
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input: '/etc/passwd' } }).result()).rejects.toThrow(AgentMessage.MANAGED_INPUT_KIND)
+    expect(studioWarn).not.toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('managed flag') }))
   })
 
   it('refuses a managed input that names a file through a non-http URL', async () => {
-    const { agent } = await connectStudio({ connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ agentType: 'managed' })
 
     await expect(agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'C:\\specs\\openapi.yaml' } }).result()).rejects.toThrow(
       AgentMessage.MANAGED_INPUT_KIND,
@@ -577,7 +586,7 @@ describe('a managed run', () => {
   it('generates a managed agent from the spec Studio sends instead of warning that it is ignored', async () => {
     const { hooks, heard } = withHooks()
     const warn = heard('kubb:warn')
-    const { agent } = await connectStudio({ hooks, connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ hooks, agentType: 'managed' })
 
     await agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'openapi: 3.1.0' } }).result()
     expect(warn).not.toHaveBeenCalled()
@@ -591,7 +600,7 @@ describe('a managed run', () => {
       return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
     })
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
-    const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ loadConfigs, agentType: 'managed' })
 
     await agent.startGeneration({ run: { id: 'run-1' }, config: { input: 'git+https://example.com/api.git#main:specs/openapi.yaml' } }).result()
 
@@ -602,14 +611,14 @@ describe('a managed run', () => {
 
   it('checks a managed agent out of its config git input on public addresses only', async () => {
     const loadConfigs = async () => [{ ...projectConfig(), input: 'git+http://10.0.0.5:8080/api.git#main:openapi.yaml' }]
-    const { agent } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ loadConfigs, agentType: 'managed' })
 
     await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()).rejects.toThrow(/https repository URL|not a public address/)
   })
 
   it.each([
-    ['a managed agent with local file refs off', {}, { managed: true }, {}, { inside: false, outside: false }],
     ['a host-declared managed agent with local file refs off', { agentType: 'managed' as const }, {}, {}, { inside: false, outside: false }],
+    ['a project agent that Studio flags as managed', {}, { managed: true }, {}, { inside: true, outside: false }],
     ['a project agent with local file refs inside its root', {}, {}, {}, { inside: true, outside: false }],
   ])('parses the spec of %s', async (_label, options, kind, config, expected) => {
     let harness: AdapterParseOptions['harness']
@@ -1097,7 +1106,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
 
@@ -1123,6 +1132,54 @@ describe('saveConfig', () => {
     expect((await read(join(project, 'kubb.config.ts'))).includes(input)).toBe(applied)
   })
 
+  describe('a URL or git input Studio saved', () => {
+    const input = 'http://localhost:1/openapi.yaml'
+
+    // What the adapter does for a URL input: fetch it through the harness of the run.
+    async function generateFrom({ save }: { save: boolean }) {
+      const project = await projectWithConfig()
+      let fetchError: unknown
+      const parse = vi.fn(async (_source: unknown, options?: AdapterParseOptions) => {
+        fetchError = await options!.harness!.fetch(input).then(
+          () => undefined,
+          (error: unknown) => error,
+        )
+        return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+      })
+      const loadConfigs = async () => [{ ...projectConfig({ projectRoot: project }), input, adapter: createMockedAdapter({ parse }) }]
+      const { agent } = await connectStudio({ root: project, loadConfigs, permissions: { allowConfigEdit: true, allowSaveInput: true } })
+      if (save) {
+        // The name resolves to a public address while Studio saves it, and to this machine later.
+        using _lookup = vi.spyOn(resolver, 'lookup').mockResolvedValueOnce([{ address: '93.184.216.34', family: 4 }])
+        const result = await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input }] })
+        expect(result.outcomes[0]).toMatchObject({ applied: true })
+      }
+      await agent.startGeneration({ run: { id: 'run-1' }, config: {} }).result()
+      return fetchError
+    }
+
+    it('checks the addresses of a saved URL input again when the generation fetches it', async () => {
+      expect(Diagnostics.from(await generateFrom({ save: true })).message).toContain('the host is not a public address')
+    })
+
+    it('still trusts the host of a URL input the user wrote', async () => {
+      expect(Diagnostics.from(await generateFrom({ save: false })).message).not.toContain('not a public address')
+    })
+
+    it('checks out a saved git input on public addresses only, without the git token of Studio', async () => {
+      const gitInput = 'git+https://93.184.216.34/api.git#main:openapi.yaml'
+      vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/openapi.yaml', dir: '/checkout', dispose: async () => {} })
+      const project = await projectWithConfig()
+      const loadConfigs = async () => [{ ...projectConfig({ projectRoot: project }), input: gitInput }]
+      const { agent } = await connectStudio({ root: project, loadConfigs, permissions: { allowConfigEdit: true, allowSaveInput: true } })
+
+      await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: gitInput }] })
+      await agent.startGeneration({ run: { id: 'run-1' }, config: {}, gitAuth: { authorization: 'Bearer studio' } }).result()
+
+      expect(checkoutGitInput).toHaveBeenCalledWith(gitInput, expect.anything(), { publicOnly: true, authorization: undefined })
+    })
+  })
+
   it('refuses a file input behind a symlink in the project that points outside it', async () => {
     const project = await projectWithConfig()
     const outside = await mkdtemp(join(tmpdir(), 'kubb-studio-outside-'))
@@ -1143,7 +1200,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
 
     await agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: '{"openapi":"3.1.0"}' }] })
@@ -1160,7 +1217,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
 
     await expect(agent.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }] })).resolves.toMatchObject({
@@ -1189,7 +1246,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
     failWriteTo('openapi.yaml', new Error('ENOSPC'), { partial: true })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
@@ -1205,7 +1262,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
     failWriteTo('kubb.config.ts', new Error('EACCES'))
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
@@ -1220,7 +1277,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
     failWriteTo('kubb.config.ts', new Error('EACCES'))
     const actualRm = vi.mocked(rm).getMockImplementation()!
@@ -1245,7 +1302,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
     const edits: Array<ConfigEdit> = [
       { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' },
@@ -1279,7 +1336,7 @@ describe('saveConfig', () => {
     const { agent } = await connectStudio({
       root: project,
       permissions: { allowConfigEdit: true, allowSaveInput: true },
-      connectInfo: { ...info, managed: true },
+      agentType: 'managed',
     })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: '  ' }
 
@@ -1292,7 +1349,7 @@ describe('saveConfig', () => {
 
   it('refuses to keep a spec without allowSaveInput', async () => {
     const project = await projectWithConfig()
-    const { agent } = await connectStudio({ root: project, permissions: { allowConfigEdit: true }, connectInfo: { ...info, managed: true } })
+    const { agent } = await connectStudio({ root: project, permissions: { allowConfigEdit: true }, agentType: 'managed' })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'https://example.com/openapi.yaml' }
 
     await expect(agent.saveConfig({ edits: [edit] })).resolves.toStrictEqual({

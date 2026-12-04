@@ -330,7 +330,7 @@ export class FileChangeTracker {
     const run = this.#run
     if (!run?.previous) return
     for (const file of files) {
-      if (run.previous.has(file.path) || isPathInside(run.outputPath, file.path)) continue
+      if (run.previous.has(file.path) || isPathInside(file.path, run.outputPath)) continue
       const source = await readFile(file.path, 'utf8').catch(() => null)
       if (source !== null) run.previous.set(file.path, source)
     }

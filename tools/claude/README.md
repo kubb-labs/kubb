@@ -30,8 +30,11 @@ npm install -D kubb   # in the project
 npm install -g kubb   # or globally
 ```
 
-A `SessionStart` hook checks for `kubb` when a session starts and warns you when it is missing, so
-you can install it before running a command. It never installs anything for you.
+The MCP server starts with `npx --no-install kubb mcp`, so it needs that local or global `kubb` too.
+
+A `SessionStart` hook checks for `kubb` when a session starts in a project that has a Kubb config
+or a `kubb` dependency, and warns you when it is missing, so you can install it before running a
+command. Other projects get no warning. It never installs anything for you.
 
 Add `@kubb/adapter-oas` if you want `kubb validate`, and `kubb init` installs the
 `@kubb/plugin-*` packages you select.

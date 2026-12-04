@@ -421,11 +421,9 @@ export function agentHarness({
   security?: Config['security']
   checkoutDir?: string
 }): Harness {
-  if (agentType === 'managed') {
-    const harness = createHarness({ root, security: { ...security, read: false }, locked: true })
-    return checkoutDir ? harness.withFolder(checkoutDir) : harness
-  }
-  return createHarness({ root, input, security })
+  const harness =
+    agentType === 'managed' ? createHarness({ root, security: { ...security, read: false }, locked: true }) : createHarness({ root, input, security })
+  return checkoutDir ? harness.withFolder(checkoutDir) : harness
 }
 
 /**

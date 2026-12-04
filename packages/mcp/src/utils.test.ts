@@ -70,6 +70,14 @@ describe('checkConfigPath', async () => {
     expect(await checkConfigPath('secrets.json')).toEqual({ error: expect.stringContaining('Invalid config file extension ".json"') })
   })
 
+  it.each(['.kubbrc.ts', 'configs/kubb.config.mjs', '.config/.kubbrc.js', 'apps/web/kubb.config.ts'])('accepts the config file name %s', async (name) => {
+    expect(await checkConfigPath(name)).toEqual({ file: join(base, name) })
+  })
+
+  it.each(['scripts/build.ts', 'kubb.config.backup.ts', 'other/configs.ts'])('refuses %s, a script that is not named like a Kubb config', async (name) => {
+    expect(await checkConfigPath(name)).toEqual({ error: expect.stringContaining('Invalid config file name') })
+  })
+
   it('refuses a path that climbs out of the working directory', async () => {
     expect(await checkConfigPath('../kubb.config.ts')).toEqual({ error: expect.stringContaining('must be within the current working directory') })
   })

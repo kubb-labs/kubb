@@ -62,6 +62,7 @@ const CONNECT_TIMEOUT_MS = 30_000
 const MAX_RETRY_DELAY_MS = 30_000
 const DISK_SNAPSHOT_MAX_FILES = 10_000
 const MAX_REQUESTED_BY_LENGTH = 64
+const MANAGED_FLAG_IGNORED = 'Ignored the managed flag from Kubb Studio: this agent did not start as a managed agent'
 
 /**
  * Studio closed with {@link AgentCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
@@ -169,8 +170,9 @@ export type ConnectAgentOptions = {
    */
   permissions?: Partial<AgentPermissions>
   /**
-   * The kind of agent the host runs. Studio's `managed` flag also lets Studio send the spec to generate from, as
-   * content, a URL or a git file, which this agent then fetches or checks out.
+   * The kind of agent the host runs. Only a `managed` agent lets Studio send the spec to generate from, as
+   * content, a URL or a git file, which this agent then fetches or checks out. Studio's `managed` flag on any
+   * other agent is ignored with a warning.
    * @default 'user'
    */
   agentType?: AgentType
@@ -204,6 +206,10 @@ type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' |
   privateKey?: string
   permissions: AgentPermissions
   configFile: string
+  /**
+   * The URL and git inputs this process saved into the config for Studio. Kept across reconnects.
+   */
+  savedInputs: Set<string>
 }
 
 type HostOptions = Omit<ResolvedConnectAgentOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'>
@@ -249,13 +255,9 @@ class Agent extends RpcTarget implements AgentApi {
     this.#session = session
   }
 
+  // Only the host decides, so a Studio that sends `managed: true` cannot unlock specs it sends on a project agent.
   get #managed(): boolean {
-    return this.#options.agentType === 'managed' || this.#session.info?.managed === true
-  }
-
-  // The host's kind, unless Studio's flag narrows it to a managed agent.
-  get #agentType(): AgentType {
-    return this.#managed ? 'managed' : this.#options.agentType
+    return this.#options.agentType === 'managed'
   }
 
   get #permissions(): AgentPermissions {
@@ -314,8 +316,13 @@ class Agent extends RpcTarget implements AgentApi {
     })
   }
 
+  async #warnIgnoredManagedFlag(info: AgentConnectInfo): Promise<void> {
+    if (info?.managed === true && !this.#managed) await this.#warn({ message: MANAGED_FLAG_IGNORED })
+  }
+
   async #connect(info: AgentConnectInfo): Promise<ConnectMessagePayload> {
     this.#session.info = info
+    await this.#warnIgnoredManagedFlag(info)
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
     const [configs, file, extensions] = await Promise.all([
@@ -397,7 +404,7 @@ class Agent extends RpcTarget implements AgentApi {
     // Read once, so a `connect()` during the run cannot change its mode.
     const mode: GenerationMode = {
       managed: this.#managed,
-      agentType: this.#agentType,
+      agentType: this.#options.agentType,
       permissions: this.#permissions,
       generations: this.#generations,
     }
@@ -430,6 +437,7 @@ class Agent extends RpcTarget implements AgentApi {
         permissions: () => this.#permissions,
         managed: () => this.#managed,
         busy: () => this.#busy(),
+        savedInputs: this.#options.savedInputs,
         warn: (warning) => this.#warn(warning),
         logCommand: (...args) => this.#logCommand(...args),
       },
@@ -620,6 +628,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     agentType: options.agentType ?? 'user',
     configFile: path.resolve(root, options.configPath),
     permissions: { ...NO_PERMISSIONS, ...options.permissions },
+    savedInputs: new Set(),
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
@@ -685,6 +694,7 @@ export async function serveAgent({ transport, signal, ...options }: ServeAgentOp
       agentType: options.agentType ?? 'user',
       configFile: path.resolve(root, options.configPath),
       permissions: { ...NO_PERMISSIONS, ...options.permissions },
+      savedInputs: new Set(),
       debug: options.debug ?? false,
     },
   })

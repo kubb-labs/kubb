@@ -16,7 +16,7 @@ export const configPathSchema = v.optional(
     v.string(),
     v.minLength(1),
     v.description(
-      `Path to the Kubb config file inside the working directory, such as ./kubb.config.ts (supports ${CONFIG_EXTENSIONS.join(', ')}). Found automatically when omitted`,
+      `Path to the Kubb config file inside the working directory, named kubb.config or .kubbrc, such as ./kubb.config.ts (supports ${CONFIG_EXTENSIONS.join(', ')}). Found automatically when omitted`,
     ),
   ),
 )

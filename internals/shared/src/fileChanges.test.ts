@@ -1,9 +1,15 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createFileChangeTracker, diffFile, diffOutput, fingerprintFile, readOutputFiles, readOutputFingerprints } from './fileChanges.ts'
 import { type Config, Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
+
+// Recorded but real, so a test can see which files the tracker reads.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...actual, readFile: vi.fn(actual.readFile) }
+})
 
 describe('diffOutput', () => {
   it('compares each generated file with disk, and lists the files `clean` would delete', async () => {
@@ -94,6 +100,27 @@ describe('FileChangeTracker', () => {
     expect(generation?.paths).toStrictEqual(new Set([pet]))
     expect(await generation?.count({ config, storage })).toMatchObject({ added: 1, deleted: 1, linesAdded: 3, linesRemoved: 1 })
     expect(tracker.take()).toBeUndefined()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('reads the old text of a file outside the output folder, and not of a new file inside it', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'kubb-tracker-'))
+    await mkdir(join(root, 'gen'))
+    const outside = join(root, 'index.ts')
+    await writeFile(outside, 'export * from "./gen"\n')
+    const inside = join(root, 'gen', 'pet.ts')
+    const config = { root, output: { path: 'gen', clean: false }, storage: memoryStorage() } as Config
+    const hooks = new Hookable<KubbHooks>()
+    createFileChangeTracker({ hooks, enabled: true, dryRun: true })
+
+    await hooks.callHook('kubb:generation:start', { config } as never)
+    await hooks.callHook('kubb:plugins:end', { config } as never)
+    vi.mocked(readFile).mockClear()
+    await hooks.callHook('kubb:files:processing:start', { files: [{ path: outside }, { path: inside }] } as never)
+
+    const read = vi.mocked(readFile).mock.calls.map(([file]) => file)
+    expect(read).toContain(outside)
+    expect(read).not.toContain(inside)
     await rm(root, { recursive: true, force: true })
   })
 })

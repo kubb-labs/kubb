@@ -30,8 +30,12 @@ describe('tools', () => {
     expect(description.split(/\.(?:\s|$)/).filter(Boolean).length).toBeGreaterThanOrEqual(3)
   })
 
-  it.each(['kubb_validate', 'kubb_diff', 'kubb_list'])('marks %s as read-only', (name) => {
+  it.each(['kubb_validate', 'kubb_list'])('marks %s as read-only', (name) => {
     expect(byName(name)?.annotations).toMatchObject({ readOnlyHint: true })
+  })
+
+  it('does not mark kubb_diff as read-only, since it runs the config file', () => {
+    expect(byName('kubb_diff')?.annotations).toMatchObject({ readOnlyHint: false })
   })
 
   it.each([
@@ -40,6 +44,7 @@ describe('tools', () => {
     ['kubb_update', true],
     ['kubb_init', false],
     ['kubb_add', false],
+    ['kubb_diff', false],
   ])('sets destructiveHint of %s to %s', (name, destructiveHint) => {
     expect(byName(name)?.annotations).toMatchObject({ destructiveHint })
   })

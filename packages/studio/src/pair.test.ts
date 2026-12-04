@@ -1,6 +1,7 @@
 import { hash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTimeout as delay } from 'node:timers/promises'
+import { Diagnostics } from '@kubb/core'
 import { generateAgentKey, getAgentPublicKey, getTokenRefreshPayload, verifyAgentSignature } from './agentKey.ts'
 import { InvalidAgentTokenError } from './connect.ts'
 import { AgentSignatureContext } from './protocol.ts'
@@ -181,6 +182,28 @@ describe('startPairing', () => {
       startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' }),
     ).rejects.toThrow('Kubb Studio returned no pairing code')
   })
+
+  it.each([
+    ['a local path', { verification_uri_complete: '/etc/passwd' }],
+    ['a file URL', { verification_uri_complete: 'file:///etc/passwd' }],
+    ['plain http to another host', { verification_uri: 'http://studio.test/pair' }],
+    ['no link', { verification_uri: undefined }],
+  ])('rejects a pairing link that is %s', async (_label, link) => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ ...session, ...link }))
+
+    await expect(
+      startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' }),
+    ).rejects.toThrow('Kubb Studio returned a pairing link that is not an https URL')
+  })
+
+  it('accepts a plain http pairing link on this machine', async () => {
+    const local = { ...session, verification_uri: 'http://localhost:3000/pair', verification_uri_complete: 'http://127.0.0.1:3000/pair?user_code=ABCD-EFGH' }
+    fetchMock.mockResolvedValueOnce(createMockResponse(local))
+
+    await expect(
+      startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' }),
+    ).resolves.toEqual(local)
+  })
 })
 
 describe('pairAgent', () => {
@@ -281,7 +304,10 @@ describe('renewAgentToken', () => {
       (_url, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
     )
 
-    await expect(renewAgentToken({ ...options, timeout: 20 })).rejects.toThrow('did not answer the token refresh within 20 ms')
+    const error = await renewAgentToken({ ...options, timeout: 20 }).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ message: expect.stringContaining('did not answer the token refresh within 20 ms') })
+    expect(Diagnostics.from(error).help).toContain('pair again')
   })
 })
 

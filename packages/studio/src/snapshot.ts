@@ -320,45 +320,59 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+type PollOptions = { url: URL; apiKey: string; deadline: number; signal?: AbortSignal }
+
 /**
- * Polls `GET /v1/snapshots/{id}` for a snapshot Studio accepted with a 202 until Studio has stored it. Throws when Studio
- * answers anything but 200 or 202, such as 409 for a failed run, and when the snapshot is not stored within five minutes.
+ * One status request. Resolves `true` once Studio stored the snapshot, or the wait the answer asks for while it is
+ * still storing it. Throws a `Diagnostics.Error` when Studio answers anything else.
+ */
+async function pollSnapshot({ url, apiKey, deadline, signal }: PollOptions): Promise<true | number> {
+  // No request runs past the deadline.
+  const timeout = AbortSignal.timeout(Math.min(POLL_TIMEOUT_MS, deadline - Date.now()))
+  // A redirect would forward the CI key to wherever it points.
+  const response = await fetch(url, { headers: { 'x-api-key': apiKey }, redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+  if (response.status === 200 || response.status === 202) {
+    // Only the status matters, not the body.
+    await response.body?.cancel()
+    return response.status === 200 || pollDelay(response.headers)
+  }
+  const data: unknown = await response.json().catch(() => undefined)
+  const message = isPlainObject(data) && typeof data.message === 'string' ? `: ${data.message}` : ''
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.inputRequestFailed,
+    severity: 'error',
+    message: `Kubb Studio did not store the snapshot (status ${response.status})${message}`,
+    help: 'Try again later.',
+  })
+}
+
+/**
+ * Polls `GET /v1/snapshots/{id}` for a snapshot Studio accepted with a 202 until Studio has stored it. A poll that
+ * fails to reach Studio or times out is retried, since the snapshot is already accepted. Throws when Studio answers
+ * anything but 200 or 202, such as 409 for a failed run, and when the snapshot is not stored within five minutes.
  */
 async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
   const deadline = Date.now() + STORE_TIMEOUT_MS
+  let lastError: unknown
 
   // The last poll starts a second before the deadline, so a snapshot stored just before it still counts.
   for (let next = delay, left = STORE_TIMEOUT_MS; left > MIN_POLL_INTERVAL_MS; left = deadline - Date.now()) {
     signal?.throwIfAborted()
     await wait(Math.min(next, left - MIN_POLL_INTERVAL_MS), signal)
 
-    // No request runs past the deadline.
-    const timeout = AbortSignal.timeout(Math.min(POLL_TIMEOUT_MS, deadline - Date.now()))
-    // A redirect would forward the CI key to wherever it points.
-    const response = await fetch(url, { headers: { 'x-api-key': apiKey }, redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
-    if (response.status === 200) {
-      // Only the status matters, not the body.
-      await response.body?.cancel()
-      return
-    }
-    if (response.status !== 202) {
-      const data: unknown = await response.json().catch(() => undefined)
-      const message = isPlainObject(data) && typeof data.message === 'string' ? `: ${data.message}` : ''
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: `Kubb Studio did not store the snapshot (status ${response.status})${message}`,
-        help: 'Try again later.',
-      })
-    }
-    await response.body?.cancel()
-    next = pollDelay(response.headers)
+    const result = await pollSnapshot({ url, apiKey, deadline, signal }).catch((error: unknown) => {
+      if (signal?.aborted || error instanceof Diagnostics.Error) throw error
+      lastError = error
+      return delay
+    })
+    if (result === true) return
+    next = result
   }
 
   throw new Diagnostics.Error({
     code: Diagnostics.code.inputRequestFailed,
     severity: 'error',
-    message: `Kubb Studio did not store the snapshot within ${STORE_TIMEOUT_MS / 60_000} minutes`,
+    message: `Kubb Studio did not store the snapshot within ${STORE_TIMEOUT_MS / 60_000} minutes${lastError ? `: ${getErrorMessage(lastError)}` : ''}`,
     help: 'Try again later.',
   })
 }

@@ -42,7 +42,16 @@ export function isFileInput(input: string, kind = getInputKind(input)): boolean 
 export type GenerationMode = { managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
 
 export type GenerationContext = {
-  options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
+  options: {
+    root: string
+    configFile: string
+    loadConfigs: () => Promise<Array<Config>>
+    hooks: Hookable<KubbHooks>
+    /**
+     * The URL and git inputs Studio saved into the config. Their hosts are not trusted like one the user wrote.
+     */
+    savedInputs: ReadonlySet<string>
+  }
   session: Session
   maxSetMb: number
   // Studio shows the thrown message, and the host logs the same text.
@@ -77,7 +86,7 @@ export class GenerationRunTarget extends RpcTarget implements GenerationRun {
 }
 
 // Paths stay relative to the project root, so inputs still resolve there.
-function stagingStorage({ root, directory }: { root: string; directory: string }): Storage {
+export function stagingStorage({ root, directory }: { root: string; directory: string }): Storage {
   const storage = fsStorage()
   const target = (key: string) => {
     if (!isPathInside(path.resolve(root, key), root)) throw new Error('Output path escapes the project root')
@@ -178,12 +187,26 @@ function mergeStudioExtensions({
   })
 }
 
-// A managed agent checks out any git input itself, the config's too, so the fetch stays on public addresses.
-async function checkoutManagedInput({ run, studioInput, config }: { run: RunOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
+// A URL or git input Studio saved into the config of a project agent. Its name can resolve to a private address
+// after the save, so the generation checks the addresses again when it connects.
+function isSavedByStudio({ run, config }: { run: RunOptions; config: Config }): boolean {
+  return !run.mode.managed && typeof config.input === 'string' && run.context.options.savedInputs.has(config.input)
+}
+
+// The input this run fetches on public addresses only: any input of a managed agent, or one Studio saved.
+function publicOnlyInput({ run, studioInput, config }: { run: RunOptions; studioInput?: string; config: Config }): Config['input'] | undefined {
+  if (run.mode.managed) return studioInput ?? config.input
+  return isSavedByStudio({ run, config }) ? config.input : undefined
+}
+
+// Such a git input is checked out here rather than by core, so the fetch stays on public addresses.
+async function checkoutPublicInput({ run, studioInput, config }: { run: RunOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
   const { input, mode, signal, context } = run
-  const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
-  if (typeof managedInput !== 'string' || getInputKind(managedInput) !== 'git') return undefined
-  return checkoutGitInput(managedInput, signal, { publicOnly: true, authorization: input.gitAuth?.authorization }).catch((error: unknown) =>
+  const publicInput = publicOnlyInput({ run, studioInput, config })
+  if (typeof publicInput !== 'string' || getInputKind(publicInput) !== 'git') return undefined
+  // Studio's git token is for the repository of a managed agent only.
+  const authorization = mode.managed ? input.gitAuth?.authorization : undefined
+  return checkoutGitInput(publicInput, signal, { publicOnly: true, authorization }).catch((error: unknown) =>
     context.refuse({ message: getErrorMessage(error), code: Diagnostics.code.gitInputFailed }),
   )
 }
@@ -263,11 +286,11 @@ function build({
     signal,
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
     codeIndex: mode.permissions.allowReadAst,
-    // Built from the config on disk, so a spec Studio sent gains no trust from it.
+    // Built from the config on disk, so a spec Studio sent gains no trust from it, and neither does one Studio saved.
     harness: agentHarness({
       agentType: mode.agentType,
       root: context.options.root,
-      input: config.input,
+      input: isSavedByStudio({ run, config }) ? undefined : config.input,
       security: config.security,
       checkoutDir: checkout?.dir,
     }),
@@ -294,7 +317,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
   await warnIgnoredSpec(run)
 
-  const checkout = await checkoutManagedInput({ run, studioInput, config })
+  const checkout = await checkoutPublicInput({ run, studioInput, config })
   const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
   const files = await build({ run, configs, config, buildConfig, checkout })
   const output = await keepRun({ run, files })

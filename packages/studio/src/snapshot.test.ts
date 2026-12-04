@@ -390,6 +390,24 @@ describe('createSnapshot', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3)
     })
 
+    it('polls again after a poll that cannot reach Studio, since the snapshot is already accepted', async () => {
+      const unreachable = () => {
+        throw new TypeError('fetch failed')
+      }
+      const { result, fetchMock } = await publish([accepted, unreachable, pending])
+
+      await expect(result).resolves.toStrictEqual(published)
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    })
+
+    it('names the last poll error when Studio stays unreachable for five minutes', async () => {
+      const { result } = await publish([accepted], () => {
+        throw new TypeError('fetch failed')
+      })
+
+      await expect(result).rejects.toThrow('Kubb Studio did not store the snapshot within 5 minutes: fetch failed')
+    })
+
     it('stops polling after five minutes', async () => {
       const { result, waits } = await publish([accepted], pending)
 

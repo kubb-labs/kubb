@@ -1,7 +1,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { stripVTControlCharacters } from 'node:util'
-import { CONFIG_EXTENSIONS } from '@internals/shared'
+import { CONFIG_EXTENSIONS, configFileCandidates } from '@internals/shared'
 import { isRealPathInside } from '@internals/utils'
 import { adapterOas } from '@kubb/adapter-oas'
 import { createHarness, type Diagnostic, Diagnostics, getInputKind, type Harness, type Security } from '@kubb/core'
@@ -17,8 +17,9 @@ export function formatDiagnostics(diagnostics: ReadonlyArray<Diagnostic>): strin
 }
 
 /**
- * Checks a config path the AI client supplies: it must carry a config extension and stay inside the
- * working directory. Returns the absolute path, or the reason it was refused.
+ * Checks a config path the AI client supplies: it must carry a config extension, be named like a file the
+ * CLI looks for (`kubb.config.*` or `.kubbrc.*`, also in `.config/` or `configs/`), and stay inside the working
+ * directory. The file runs as code, so any other script is refused. Returns the absolute path, or the reason.
  */
 export async function checkConfigPath(configPath: string): Promise<{ file: string } | { error: string }> {
   const ext = path.extname(configPath)
@@ -27,6 +28,9 @@ export async function checkConfigPath(configPath: string): Promise<{ file: strin
   }
   const base = path.resolve(process.cwd())
   const file = path.resolve(base, configPath)
+  if (!configFileCandidates(path.dirname(file)).includes(file)) {
+    return { error: `Invalid config file name "${path.basename(file)}". Name it kubb.config${ext} or .kubbrc${ext}` }
+  }
   if (!(await isRealPathInside({ target: file, base }))) {
     return { error: 'Invalid config file path: must be within the current working directory' }
   }

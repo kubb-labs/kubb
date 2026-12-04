@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { toError } from '@internals/utils'
+import { isSecureUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
 import { getAgentPublicKey, getTokenRefreshPayload, signAgentPayload } from './agentKey.ts'
@@ -122,6 +122,10 @@ export type StartPairingOptions = {
   signal?: AbortSignal
 }
 
+function isVerificationUrl(value: unknown): boolean {
+  return typeof value === 'string' && URL.canParse(value) && isSecureUrl(new URL(value))
+}
+
 /**
  * Asks Studio for a pairing code, sending the hashed machine id with it.
  */
@@ -155,6 +159,14 @@ export async function startPairing({
         severity: 'error',
         message: 'Kubb Studio returned no pairing code',
         help: 'Try again later. If it keeps failing, check the Kubb Studio status.',
+      })
+    // A host opens this address in the browser, which also opens a local path.
+    if (![pairing.verification_uri, pairing.verification_uri_complete].every(isVerificationUrl))
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.studioProtocol,
+        severity: 'error',
+        message: 'Kubb Studio returned a pairing link that is not an https URL',
+        help: 'Check that the Studio URL is right, then try again.',
       })
 
     return pairing
@@ -381,7 +393,7 @@ export async function renewAgentToken({
           code: Diagnostics.code.inputRequestFailed,
           severity: 'error',
           message: `Kubb Studio did not answer the token refresh within ${timeout} ms`,
-          help: 'The token is unchanged. Try again later.',
+          help: 'Studio may have rotated the token before the answer was lost. Try again later, and pair again if the token is refused.',
         })
       throw error
     })

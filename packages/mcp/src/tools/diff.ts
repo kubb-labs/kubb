@@ -60,7 +60,8 @@ export const diffTool = defineTool(
     description:
       'Show how the generated files on disk differ from what `kubb_generate` would write now: the generated-file diff. It writes nothing, so use it to preview a generation, or to check that the generated code is in sync with the spec and the config. It does not compare two versions of an OpenAPI spec, and it is not a git diff. `full` runs `kubb generate --diff` and `summary` runs `kubb generate --check`, both with the JSON reporter. It returns the run log, the diffs, and the exit code: 0 means the files are up to date, 1 means they are out of date. `full` returns a unified diff for each out-of-date file and cuts long output with a notice and the list of files, and `summary` returns only that list with the added and removed line counts.',
     schema: diffSchema,
-    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
+    // Not read-only: it runs the config file, which is code. It writes no files, so it is not destructive.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   ({ configPath, format = 'full', lockfile = true }) =>
     // The JSON report owns stdout, so the run log, the warnings, and the diffs of `--diff` arrive on stderr.

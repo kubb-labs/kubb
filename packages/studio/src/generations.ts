@@ -181,6 +181,36 @@ function serializeInput(input: InputNode): string | null {
   }
 }
 
+type ReadFile = { path: string; content: string; total: number }
+
+/**
+ * Reads every file of `files` once and hashes it. `onRead` gets each file with the bytes read so far.
+ */
+async function readEach({ files, onRead }: { files: SourceFiles; onRead?: (file: ReadFile) => Promise<void> }) {
+  const hashes: Record<string, string> = {}
+  let bytes = 0
+  await inParallel({
+    items: [...files.paths],
+    limit: READ_CONCURRENCY,
+    run: async (path) => {
+      // Output outside the root would land outside the store too.
+      if (path.split('/').includes('..')) return
+      const content = await files.storage.readItem(resolve(files.root, path))
+      if (content === null) return
+      hashes[path] = hashOf(content)
+      bytes += Buffer.byteLength(content)
+      await onRead?.({ path, content, total: bytes })
+    },
+  })
+  return { hashes, bytes }
+}
+
+// The same files with the same content, and the same number of readable paths.
+function isSameSet({ set, hashes, pathCount }: { set: KeptSet; hashes: Record<string, string>; pathCount: number }): boolean {
+  const entries = Object.entries(hashes)
+  return set.paths.length === pathCount && Object.keys(set.hashes).length === entries.length && entries.every(([path, hash]) => set.hashes[path] === hash)
+}
+
 export type GenerationStoreOptions = {
   storage: Storage
   maxCount: number
@@ -196,12 +226,25 @@ type StoredEntry = (Partial<KeptGeneration> & { jobId?: unknown }) | null
  * Reads the stored index. `stale` holds the ids of the entries an agent from before `runId` wrote: nothing can look
  * them up, so their files are only removed.
  */
+function isKeptSet(value: unknown): value is KeptSet {
+  if (typeof value !== 'object' || value === null) return false
+  const { paths, hashes, bytes } = value as Partial<Record<keyof KeptSet, unknown>>
+  const validPaths = Array.isArray(paths) && paths.every((path) => typeof path === 'string')
+  return validPaths && typeof hashes === 'object' && hashes !== null && !Array.isArray(hashes) && typeof bytes === 'number' && Number.isFinite(bytes)
+}
+
+// An entry without a whole `output` would fail the budget count of a later, finished generation.
+function isKeptGeneration(entry: StoredEntry): entry is KeptGeneration {
+  return typeof entry?.runId === 'string' && isKeptSet(entry.output)
+}
+
 function parseIndex(stored: string | null): { kept: Array<KeptGeneration>; stale: Array<string> } {
   try {
-    const entries = stored ? (JSON.parse(stored) as Array<StoredEntry>) : []
+    const parsed: unknown = stored ? JSON.parse(stored) : []
+    const entries: Array<StoredEntry> = Array.isArray(parsed) ? parsed : []
 
     return {
-      kept: entries.filter((entry): entry is KeptGeneration => typeof entry?.runId === 'string'),
+      kept: entries.filter(isKeptGeneration),
       stale: entries.flatMap((entry) => (typeof entry?.runId !== 'string' && typeof entry?.jobId === 'string' ? [entry.jobId] : [])),
     }
   } catch {
@@ -249,19 +292,10 @@ export class GenerationStore {
   async keep({ runId, files, maxSetMb }: { runId: string; files: SourceFiles; maxSetMb: number }): Promise<KeptSet> {
     const storage = this.#storage
     const maxSetBytes = maxSetMb * MB
-    const hashes: Record<string, string> = {}
-    let bytes = 0
-    await inParallel({
-      items: [...files.paths],
-      limit: READ_CONCURRENCY,
-      run: async (path) => {
-        // Output outside the root would land outside the store too.
-        if (path.split('/').includes('..')) return
-        const content = await files.storage.readItem(resolve(files.root, path))
-        if (content === null) return
-        hashes[path] = hashOf(content)
-        bytes += Buffer.byteLength(content)
-        if (bytes <= maxSetBytes) await storage.writeItem(`${dirOf(runId)}output/${path}`, content)
+    const { hashes, bytes } = await readEach({
+      files,
+      onRead: async ({ path, total, content }) => {
+        if (total <= maxSetBytes) await storage.writeItem(`${dirOf(runId)}output/${path}`, content)
       },
     })
     if (bytes > maxSetBytes) {
@@ -307,30 +341,23 @@ export class GenerationStore {
 
   /**
    * Captures initial disk output, reusing a retained ID when its hashes and readable paths match.
-   * A temporary candidate is discarded on reuse, so reconnects do not consume retention slots.
+   * The files are hashed first and copied only when no earlier capture matches, so a reconnect writes nothing.
    */
   async keepInitial(files: SourceFiles): Promise<KeptGeneration> {
-    const runId = randomUUID()
-    const output = await this.keep({ runId, files, maxSetMb: this.#maxMb })
-    const hashes = Object.entries(output.hashes)
+    const { hashes, bytes } = await readEach({ files })
+    const pathCount = bytes > this.#maxMb * MB ? 0 : Object.keys(hashes).length
     // The lookup and the add run as one locked step, so a queued add cannot evict the match in between.
-    return this.#withIndexLock(async () => {
-      const previous = (await this.#load()).findLast(
-        (entry) =>
-          entry.initial &&
-          entry.output.paths.length === output.paths.length &&
-          Object.keys(entry.output.hashes).length === hashes.length &&
-          hashes.every(([path, hash]) => entry.output.hashes[path] === hash),
-      )
-      if (previous) {
-        await this.drop(runId)
-        await this.#add(previous)
-        return previous
-      }
-      const generation = { runId, output, initial: true }
-      await this.#add(generation)
-      return generation
+    const previous = await this.#withIndexLock(async () => {
+      const match = (await this.#load()).findLast((entry) => entry.initial && isSameSet({ set: entry.output, hashes, pathCount }))
+      if (match) await this.#add(match)
+      return match
     })
+    if (previous) return previous
+
+    const runId = randomUUID()
+    const generation = { runId, output: await this.keep({ runId, files, maxSetMb: this.#maxMb }), initial: true }
+    await this.add(generation)
+    return generation
   }
 
   /**

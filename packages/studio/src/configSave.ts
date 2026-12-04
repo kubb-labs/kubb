@@ -35,6 +35,10 @@ export type ConfigSaveContext = {
    * Why a command that touches the project cannot start right now.
    */
   busy: () => AgentMessage | undefined
+  /**
+   * The URL and git inputs this agent saved for Studio. A generation fetches them on public addresses only.
+   */
+  savedInputs: Set<string>
   warn: (warning: { message: string; permission?: AgentPermission }) => Promise<void>
   logCommand: (command: 'saveConfig', info: string, requestedBy?: string) => Promise<void>
 }
@@ -57,9 +61,10 @@ function isSetInputEdit(edit: ConfigEdit): edit is SetInputEdit {
 
 /**
  * Whether `input` is an http(s) URL or git repository on a host that is not public. A generation trusts the host
- * of its input, so Studio must not set one that reaches the agent's own network.
+ * of its input, so Studio must not set one that reaches the agent's own network. The name can resolve elsewhere
+ * later, so a generation checks the addresses of a saved input again when it fetches it.
  */
-async function isPrivateUrlInput(input: string): Promise<boolean> {
+export async function isPrivateUrlInput(input: string): Promise<boolean> {
   const target = input.replace(/^git\+/i, '')
   // The adapter reads `http:/host` as a URL too.
   if (!/^https?:/i.test(target) || !URL.canParse(target)) return false
@@ -102,6 +107,21 @@ async function keepInput({ edit, context }: { edit: ConfigEdit; context: ConfigS
   const reason = await refusedInput({ input: edit.input, kind, context })
   if (reason) return { reason }
   return kind === 'inline' ? toDocumentEdit(edit) : edit
+}
+
+// Only a URL or git input reaches the network. A file input stays inside the project.
+function isRemoteInput(input: string): boolean {
+  const kind = getInputKind(input)
+  return (kind === 'url' || kind === 'git') && !isFileInput(input, kind)
+}
+
+/**
+ * Records the URL and git inputs that reached the config file, so a generation does not trust their hosts.
+ */
+function rememberSavedInputs({ kept, outcomes, savedInputs }: { kept: Array<KeptEdit>; outcomes: SaveResult['outcomes']; savedInputs: Set<string> }) {
+  for (const [index, edit] of kept.entries()) {
+    if (!('reason' in edit) && isSetInputEdit(edit) && outcomes[index]!.applied && isRemoteInput(edit.input)) savedInputs.add(edit.input)
+  }
 }
 
 function missingAsUndefined(error: NodeJS.ErrnoException): undefined {
@@ -206,6 +226,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
     if (failed.size) written = applyEdits(failed)
     if (written.changed) await writeRaw(configFile, written.source).catch((error: unknown) => restoreDocuments({ originals, root: context.root, error }))
     const { outcomes } = written
+    rememberSavedInputs({ kept, outcomes, savedInputs: context.savedInputs })
     const changed = written.changed || wroteDocument
     const applied = outcomes.filter((outcome) => outcome.applied).length
     await context.logCommand('saveConfig', `applied ${applied}/${outcomes.length} edits to ${configPath}`, input.requestedBy)

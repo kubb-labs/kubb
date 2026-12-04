@@ -15,6 +15,9 @@ import { generateTool } from './generate.ts'
 // The generate tool only loads a config that lives inside the current working directory,
 // so the fixture dir is created under the package (cwd during the test run).
 const dir = await mkdtemp(join(process.cwd(), 'kubb-mcp-generate-'))
+// The tool only runs a file named like a Kubb config. One in `.config/` keeps `dir` as its root, and every load reads it fresh.
+const configFile = join(dir, '.config', 'kubb.config.ts')
+await mkdir(join(dir, '.config'))
 
 type GenerateInput = { configPath?: string; inputPath?: string; outputPath?: string; logLevel?: string }
 const run = (args: GenerateInput) => callTool(generateTool, { logLevel: 'silent', ...args })
@@ -34,7 +37,7 @@ afterAll(async () => {
  * into a fresh output folder.
  */
 async function writeSummaryConfig() {
-  const pet = { source: 'export type Pet = { id: number }', configPath: join(dir, 'kubb.summary.config.ts') }
+  const pet = { source: 'export type Pet = { id: number }', configPath: configFile }
   const out = await mkdtemp(join(dir, 'summary-gen-'))
   const file = () =>
     ast.factory.createFile({
@@ -78,7 +81,7 @@ describe('generate tool', () => {
   })
 
   it('cuts a failure past the output cap and keeps the diagnostics first', async () => {
-    const configPath = join(dir, 'kubb.long.config.ts')
+    const configPath = configFile
     const failing = { ...missingInput, adapter: createMockedAdapter({ parse: async () => Promise.reject(new Error(`broken ${'x'.repeat(40_000)}`)) }) }
     Object.assign(globalThis, { __kubbMcpLongConfig: failing })
     await writeFile(configPath, `export default globalThis.__kubbMcpLongConfig\n`)
@@ -92,7 +95,7 @@ describe('generate tool', () => {
   })
 
   it('generates the first entry of an array config', async () => {
-    const configPath = join(dir, 'kubb.array.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default [globalThis.__kubbMcpTestConfig]\n`)
 
     const { isError, text } = await run({ configPath })
@@ -108,7 +111,7 @@ describe('generate tool', () => {
     ['an absolute input outside the working directory', { inputPath: '/etc/hosts' }, 'Invalid inputPath'],
     ['a git input', { inputPath: 'git+https://example.com/api.git#main:openapi.yaml' }, 'Invalid inputPath'],
   ])('refuses %s before generating', async (_label, args, message) => {
-    const configPath = join(dir, 'kubb.paths.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
 
     const { isError, text } = await run({ configPath, ...args })
@@ -118,7 +121,7 @@ describe('generate tool', () => {
   })
 
   it('refuses a config whose own output.path is outside the working directory', async () => {
-    const configPath = join(dir, 'kubb.outside.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, output: { path: '../../outside-gen', clean: true } }\n`)
 
     const { isError, text } = await run({ configPath })
@@ -128,7 +131,7 @@ describe('generate tool', () => {
   })
 
   it('resolves the output against the config root, as core does', async () => {
-    const configPath = join(dir, 'kubb.root.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, root: '../..' }\n`)
 
     const { isError, text } = await run({ configPath, outputPath: 'gen' })
@@ -140,7 +143,7 @@ describe('generate tool', () => {
   it('refuses an output that a symlink inside the working directory points outside it', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
     await symlink(outside, join(dir, 'linked'), 'dir')
-    const configPath = join(dir, 'kubb.symlink.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
 
     try {
@@ -155,7 +158,7 @@ describe('generate tool', () => {
 
   it('refuses an output through a dangling symlink inside the working directory', async () => {
     await symlink(join(tmpdir(), 'kubb-mcp-missing-target'), join(dir, 'dangling'), 'dir')
-    const configPath = join(dir, 'kubb.dangling.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
 
     const { isError, text } = await run({ configPath, outputPath: 'dangling/gen' })
@@ -167,7 +170,7 @@ describe('generate tool', () => {
   it.each(['http://169.254.169.254/latest/meta-data', 'http:/169.254.169.254/latest/meta-data'])(
     'accepts the URL input %s, and fetches it from public hosts only',
     async (inputPath) => {
-      const configPath = join(dir, 'kubb.url.config.ts')
+      const configPath = configFile
       await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
 
       const { isError, text } = await run({ configPath, inputPath, outputPath: join(dir, 'gen') })
@@ -185,7 +188,7 @@ describe('generate tool', () => {
   ])('refuses %s in a local spec the AI client supplies', async (_label, ref) => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
     await writeFile(join(outside, 'secret.json'), JSON.stringify({ type: 'string' }))
-    const configPath = join(dir, 'kubb.ref.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default globalThis.__kubbMcpTestConfig\n`)
     const specPath = join(dir, 'with-ref.json')
     const spec = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Leak: { $ref: ref(outside) } } } }
@@ -202,7 +205,7 @@ describe('generate tool', () => {
   })
 
   it('refuses a private URL that the config names as its input', async () => {
-    const configPath = join(dir, 'kubb.private.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: 'http://169.254.169.254/latest/spec.yaml' }\n`)
 
     const { isError, text } = await run({ configPath, outputPath: join(dir, 'gen') })
@@ -220,7 +223,7 @@ describe('generate tool', () => {
     await writeFile(join(dir, 'pet.json'), JSON.stringify({ type: 'string' }))
     const spec = { openapi: '3.0.3', info: { title: 'Pets', version: '1.0.0' }, paths: {}, components: { schemas: { Pet: { $ref: ref(outside) } } } }
     await writeFile(join(dir, 'config-spec.json'), JSON.stringify(spec))
-    const configPath = join(dir, 'kubb.spec.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: ${JSON.stringify(join(dir, 'config-spec.json'))} }\n`)
 
     try {
@@ -276,7 +279,7 @@ describe('generate tool', () => {
       components: { schemas: { Pet: { $ref: relative(dir, join(outside, 'pet.json')) } } },
     }
     await writeFile(join(dir, 'shared-spec.json'), JSON.stringify(spec))
-    const configPath = join(dir, 'kubb.shared.config.ts')
+    const configPath = configFile
     const config = `{ ...globalThis.__kubbMcpTestConfig, input: ${JSON.stringify(join(dir, 'shared-spec.json'))}, security: { read: { allow: [${JSON.stringify(outside)}] } } }`
     await writeFile(configPath, `export default ${config}\n`)
 
@@ -292,7 +295,7 @@ describe('generate tool', () => {
   it('refuses a config input that kubb_init wrote and a symlink later leads outside the working directory', async () => {
     const outside = await mkdtemp(join(tmpdir(), 'kubb-mcp-outside-'))
     await writeFile(join(outside, 'secret.yaml'), 'openapi: 3.1.0\ninfo: { title: Secret, version: 1.0.0 }\npaths: {}\n')
-    const configPath = join(dir, 'kubb.linked.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `export default { ...globalThis.__kubbMcpTestConfig, input: './linked-openapi.yaml' }\n`)
     await symlink(join(outside, 'secret.yaml'), join(dir, 'linked-openapi.yaml'))
 
@@ -307,7 +310,7 @@ describe('generate tool', () => {
   })
 
   it('keeps the code and the config path when the config fails to load', async () => {
-    const configPath = join(dir, 'kubb.broken.config.ts')
+    const configPath = configFile
     await writeFile(configPath, `throw new Error('boom')\n`)
 
     const { isError, text } = await run({ configPath })
