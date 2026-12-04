@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import { configProblem, getElapsedMs, INVALID_CONFIG_HELP, isPathInside, toPosixPath, writesToDisk } from '@internals/utils'
 import type { FileNode, InputNode } from '@kubb/ast'
@@ -5,7 +6,7 @@ import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './createStorage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
-import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
+import { serializeConfig, hashInputs, importsRelativeModule, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import { fsStorage } from './storages/fsStorage.ts'
@@ -68,6 +69,12 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
   if (!recorded || !configText) return false
 
   return (await hashInputs({ root: config.root, configText, sources: recorded.sources }))?.hash === recorded.hash
+}
+
+// `false` for a config file that imports a relative module, or that cannot be read.
+async function isSelfContained(configFile: string): Promise<boolean> {
+  const text = await readFile(configFile, 'utf8').catch(() => null)
+  return text !== null && !importsRelativeModule(text)
 }
 
 // Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
@@ -240,16 +247,18 @@ export class Kubb {
   /**
    * Whether a build of `userConfig` would leave the output as it is: its inputs match what
    * `kubb-lock.json` recorded, and every generated file still holds its recorded output. `false`
-   * whenever that cannot be told, such as for a URL input.
+   * whenever that cannot be told, such as for a URL input, or a `configFile` that imports a module by a
+   * relative path, whose changes the lockfile does not see.
    *
    * @example
    * ```ts
-   * if (!(await Kubb.isUpToDate(config))) await createKubb(config).generate()
+   * if (!(await Kubb.isUpToDate(config, { configFile: './kubb.config.ts' }))) await createKubb(config).generate()
    * ```
    */
-  static async isUpToDate(userConfig: UserConfig): Promise<boolean> {
+  static async isUpToDate(userConfig: UserConfig, { configFile }: { configFile?: string } = {}): Promise<boolean> {
     const config = resolveConfig(userConfig)
     if (configProblem(config.output)) return false
+    if (configFile && !(await isSelfContained(configFile))) return false
     // `postGenerate` commands can do anything, so a run that skips them is not the same run.
     if (!writesToDisk(config.storage) || config.output.postGenerate?.length) return false
 
@@ -343,17 +352,29 @@ export class Kubb {
   /**
    * Runs the full pipeline and captures errors in `BuildOutput` instead of throwing.
    * Automatically calls `setup()` if needed. This is the canonical call: it never throws on
-   * plugin errors, so callers stay in control of how failures surface.
+   * setup or plugin errors, only when the run is canceled, so callers stay in control of how failures surface.
    */
   async safeBuild(): Promise<BuildOutput> {
     this.#signal?.throwIfAborted()
-    if (!this.#driver) await this.setup()
+    const failure = this.#driver ? undefined : await this.#trySetup()
+    if (failure) return { diagnostics: [failure], files: [], driver: new Driver(this.config, { hooks: this.hooks }), storage: this.storage, input: null }
     using self = this
     const driver = self.driver
     const storage = self.storage
     const { diagnostics } = await driver.run()
 
     return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.input?.node ?? null, sources: driver.input?.sources }
+  }
+
+  // A setup failure as a diagnostic, such as a duplicate plugin or a dependency cycle. A canceled run still throws.
+  async #trySetup(): Promise<Diagnostic | undefined> {
+    try {
+      await this.setup()
+      return undefined
+    } catch (error) {
+      if (this.#signal?.aborted) throw error
+      return Diagnostics.from(error)
+    }
   }
 
   // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
@@ -402,6 +423,33 @@ export class Kubb {
     }
 
     await hooks.callHook('kubb:generation:start', { config })
+    let ended = false
+    const end = async (ctx: Required<KubbGenerationEndContext>) => {
+      ended = true
+      await this.#end(ctx)
+    }
+    try {
+      return await this.#generate({ options, hrStart, end })
+    } catch (error) {
+      // Reporters still get the end of this config. The original error wins over one from a listener.
+      if (!ended)
+        await end({ config, storage: this.storage, diagnostics: [Diagnostics.from(error)], filesCreated: 0, status: 'failed', hrStart }).catch(() => undefined)
+      throw error
+    }
+  }
+
+  // The part of `generate` between `kubb:generation:start` and its end, which `end` reports.
+  async #generate({
+    options,
+    hrStart,
+    end,
+  }: {
+    options: GenerateOptions
+    hrStart: [number, number]
+    end: (ctx: Required<KubbGenerationEndContext>) => Promise<void>
+  }): Promise<GenerateResult> {
+    const signal = this.#signal
+    const { config } = this
     const startedAt = Date.now()
     // Serialized before the build, so the text equals what `isUpToDate` serializes on the next run.
     const configText = serializeConfig(config)
@@ -413,7 +461,7 @@ export class Kubb {
     await this.#emitProblems(diagnostics)
 
     if (Diagnostics.hasError(diagnostics)) {
-      await this.#end({ config, storage, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
+      await end({ config, storage, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
       return { success: false, files, diagnostics, input }
     }
 
@@ -428,7 +476,7 @@ export class Kubb {
     // leaves files Kubb has to stay free to regenerate.
     if (!failed) await this.#lockfile?.write({ name: lockfileKey(config), inputs, cleaned: this.#cleanPaths })
 
-    await this.#end({
+    await end({
       config,
       storage,
       diagnostics: finalDiagnostics,

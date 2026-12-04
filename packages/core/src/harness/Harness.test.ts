@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from '../diagnostics.ts'
+import type { Diagnostic } from '../diagnostics.ts'
 import { createHarness, resolveHarness } from './Harness.ts'
 import type { Transport } from './types.ts'
 
@@ -524,5 +525,39 @@ describe('resolveHarness', () => {
     const config = { root: os.tmpdir(), input: './openapi.yaml', security: { net: false } }
 
     expect(resolveHarness({ config })).toBe(resolveHarness({ config: { ...config } }))
+  })
+
+  it('returns one warn-only harness per root for a config without security', () => {
+    const harness = resolveHarness({ config: { root: os.tmpdir() } })
+
+    expect(harness.warnOnly).toBe(true)
+    expect(resolveHarness({ config: { root: os.tmpdir(), input: './other.yaml' } })).toBe(harness)
+    expect(createHarness({ root: os.tmpdir() }).warnOnly).toBe(false)
+  })
+
+  it('reads a secret file without security, and reports a warning instead of refusing', async () => {
+    const root = await project({ '.env': 'TOKEN=1', 'pet.yaml': 'type: string' })
+    const harness = resolveHarness({ config: { root } })
+    const reported: Array<Diagnostic> = []
+
+    const contents = await Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      async () => [await harness.read('.env'), await harness.read('pet.yaml')],
+    )
+
+    expect(contents).toStrictEqual(['TOKEN=1', 'type: string'])
+    expect(reported).toMatchObject([
+      { code: Diagnostics.code.accessRefused, severity: 'warning', message: expect.stringContaining('matches the deny pattern `.env`') },
+    ])
+  })
+
+  it('allows every host without security, and fetches with the global fetch', async () => {
+    const harness = resolveHarness({ config: { root: os.tmpdir() } })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
+
+    expect(harness.allows('http://127.0.0.1:8080/spec.yaml')).toBe(true)
+    await expect((await harness.fetch('http://127.0.0.1:8080/spec.yaml')).text()).resolves.toBe('ok')
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    fetchSpy.mockRestore()
   })
 })

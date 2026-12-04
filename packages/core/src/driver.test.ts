@@ -236,8 +236,8 @@ describe('Driver harness', () => {
     await expect(harness?.read('/project/pet.yaml')).rejects.toBeInstanceOf(Diagnostics.Error)
   })
 
-  it('passes no harness when neither the host nor the config sets one', async () => {
-    await expect(parseWith()).resolves.toBeUndefined()
+  it('passes a warn-only harness when neither the host nor the config sets one', async () => {
+    await expect(parseWith()).resolves.toMatchObject({ warnOnly: true })
   })
 })
 

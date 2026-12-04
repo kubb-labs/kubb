@@ -35,6 +35,11 @@ export type HarnessOptions = {
    * `true` when the config of the run cannot open a host, which the refusal message then says.
    */
   locked?: boolean
+  /**
+   * `true` for a run whose config sets no `security`: a read the `read.deny` list would refuse warns and goes ahead,
+   * and every host is fetched as before. A later minor refuses those reads.
+   */
+  warnOnly?: boolean
 }
 
 // Without the query string and credentials, which may hold a token.
@@ -50,6 +55,17 @@ function refuse({ target, reason, help, cause }: { target: string; reason: strin
     help,
     location: { kind: 'config' },
     cause: cause instanceof Error ? cause : undefined,
+  })
+}
+
+// Reports a read that a config with `security` would refuse, and lets it through.
+function warnRead({ file, reason }: { file: string; reason: string }): void {
+  Diagnostics.report({
+    code: Diagnostics.code.accessRefused,
+    severity: 'warning',
+    message: `Read the local file ${file}, but ${reason}. A later minor version of Kubb refuses this read.`,
+    help: 'Move the file inside the project or inline the schema. To keep reading it, add `security` to the config and allow the file there.',
+    location: { kind: 'config' },
   })
 }
 
@@ -111,6 +127,10 @@ export class Harness {
   /**
    * A copy of this harness that may also read `folder`, such as a git checkout Kubb made for the input.
    */
+  get warnOnly(): boolean {
+    return this.#options.warnOnly ?? false
+  }
+
   withFolder(folder: string): Harness {
     return new Harness({ ...this.#options, folders: [...(this.#options.folders ?? []), folder] })
   }
@@ -145,7 +165,8 @@ export class Harness {
     const resolved = path.resolve(this.#options.root, file)
     const real = await realpath(resolved).catch(() => resolved)
     const reason = await this.#readRefusal({ resolved, real })
-    if (reason) {
+    if (reason && this.warnOnly) warnRead({ file: resolved, reason })
+    else if (reason) {
       refuse({
         target: `the local file ${resolved}`,
         reason,
@@ -191,6 +212,7 @@ export class Harness {
    * in the URL, not what a hostname resolves to. For code that connects on its own, such as `git`.
    */
   allows(url: string | URL): boolean {
+    if (this.warnOnly) return true
     return URL.canParse(url) && !('refusal' in this.#decide(new URL(url)))
   }
 
@@ -219,6 +241,7 @@ export class Harness {
    * It stops after 60 seconds. Throws `KUBB_ACCESS_REFUSED` for a host the rules do not allow.
    */
   async fetch(url: string | URL, { headers, signal }: { headers?: HeadersInit; signal?: AbortSignal } = {}): Promise<Response> {
+    if (this.warnOnly) return globalThis.fetch(url, { headers, signal })
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
 
     return this.#request({ url: new URL(url), hop: 0, headers: new Headers(headers), signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
@@ -267,17 +290,33 @@ export function createHarness({ root, input, security = {}, locked = false }: { 
   })
 }
 
+/**
+ * The harness of a config without `security`: it reads every file and host, and warns for a file on
+ * the built-in `read.deny` list.
+ */
+function createWarnOnlyHarness({ root }: { root: string }): Harness {
+  return new Harness({
+    root,
+    read: { mode: 'all', allow: [], deny: [...defaultSecurity.read.deny], extensions: [] },
+    net: { mode: 'all', public: true, allow: [], deny: [], proxy: false, transport: nodeTransport },
+    warnOnly: true,
+  })
+}
+
 // Freed with the `security` object of the config, so a long-running host does not keep old harnesses.
 const harnesses = memo.create<Security, Map<string, Harness>>({ weak: true })
+// One per root, so an adapter that caches a parse by its harness reuses it across builds.
+const warnOnlyHarnesses = memo.create<string, Harness>()
 
 /**
  * The harness of a run: the one its host passed, or one built from the config's own `security`.
- * `undefined` when neither is set, and the run then reads every file and host.
+ * Without either, a warn-only harness that reads every file and host.
  */
-export function resolveHarness({ config, harness }: { config: { root?: string; input?: Input; security?: Security }; harness?: Harness }): Harness | undefined {
+export function resolveHarness({ config, harness }: { config: { root?: string; input?: Input; security?: Security }; harness?: Harness }): Harness {
   const { security, input } = config
-  if (harness || !security) return harness
+  if (harness) return harness
   const root = path.resolve(config.root || host.cwd())
+  if (!security) return memo(warnOnlyHarnesses, root, () => createWarnOnlyHarness({ root }))
   // One harness per config, so an adapter that caches a parse by its harness reuses it.
   const key = [root, typeof input === 'string' ? input : ''].join('\0')
   const built = memo(harnesses, security, () => memo.create<string, Harness>())

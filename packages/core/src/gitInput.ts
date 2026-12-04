@@ -115,14 +115,34 @@ export function gitAuthEnv(env: NodeJS.ProcessEnv, { repo, authorization }: { re
 }
 
 /**
+ * Throws `KUBB_ACCESS_REFUSED` when an enforcing harness does not allow `repo`. Git connects on its
+ * own, so the harness can only check an http or https repository, and refuses ssh, git, and file ones.
+ */
+function assertHarnessAllows(repo: string, harness: Harness | undefined): void {
+  if (!harness || harness.warnOnly) return
+  const isHttp = /^https?:/i.test(repo)
+  if (isHttp && harness.allows(repo)) return
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.accessRefused,
+    severity: 'error',
+    message: isHttp
+      ? `Refused the git repository ${redact(repo)}: the \`net\` rules of this run do not allow its host.`
+      : `Refused the git repository ${redact(repo)}: with \`security\` set, a git \`input\` must be an http or https URL.`,
+    help: isHttp ? 'To allow the host, add it to `net.allow` in `security`.' : 'Use the https URL of the repository.',
+    location: { kind: 'config' },
+  })
+}
+
+/**
  * Fetches one commit of a git repository into a temporary directory with a shallow `git fetch`,
  * so any host and the user's own git credentials work, and relative `$ref` files resolve.
  * Resolves to the spec path on disk, the checkout `dir`, and a `dispose` that deletes the checkout.
  *
  * With `publicOnly`, the repository must be an https URL on public addresses, the fetch connects to
  * the addresses checked, and it does not follow a redirect. `authorization` adds that header to this
- * fetch only, through {@link gitAuthEnv}. With `harness`, an http or https repository on a host its `net`
- * rules refuse throws `KUBB_ACCESS_REFUSED` before anything is fetched.
+ * fetch only, through {@link gitAuthEnv}. With an enforcing `harness`, a repository that is not http or https,
+ * or on a host its `net` rules refuse, throws `KUBB_ACCESS_REFUSED` before anything is fetched. The `ext::`
+ * transport, which runs a command, is always off.
  */
 export async function checkoutGitInput(
   input: string,
@@ -130,15 +150,7 @@ export async function checkoutGitInput(
   { publicOnly = false, authorization, harness }: { publicOnly?: boolean; authorization?: string; harness?: Harness } = {},
 ): Promise<{ path: string; dir: string; dispose: () => Promise<void> }> {
   const { repo, ref, path } = parseGitInput(input)
-  if (harness && /^https?:/i.test(repo) && !harness.allows(repo)) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.accessRefused,
-      severity: 'error',
-      message: `Refused the git repository ${redact(repo)}: the \`net\` rules of this run do not allow its host.`,
-      help: 'To allow the host, add it to `net.allow` in `security`.',
-      location: { kind: 'config' },
-    })
-  }
+  assertHarnessAllows(repo, harness)
   const authEnv = authorization ? gitAuthEnv(host.env(), { repo, authorization }) : {}
   const fetchConfig = publicOnly ? await resolvePublicFetchConfig(repo, signal) : []
   const dir = await mkdtemp(join(tmpdir(), 'kubb-git-'))
@@ -159,7 +171,7 @@ export async function checkoutGitInput(
     ['init', '--quiet'],
     // Symlinks become plain files, so a link in the repo cannot point the adapter at a file outside it.
     ['config', 'core.symlinks', 'false'],
-    [...fetchConfig, 'fetch', '--quiet', '--depth', '1', '--end-of-options', repo, ref ?? 'HEAD'],
+    ['-c', 'protocol.ext.allow=never', ...fetchConfig, 'fetch', '--quiet', '--depth', '1', '--end-of-options', repo, ref ?? 'HEAD'],
     ['checkout', '--quiet', 'FETCH_HEAD'],
   ]
 

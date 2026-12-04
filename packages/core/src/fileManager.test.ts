@@ -371,13 +371,19 @@ describe('FileManager#dispatch', () => {
     expect(renderer).not.toHaveBeenCalled()
   })
 
-  it.each([['an element without a renderer', { kind: 'element' }]])('does not upsert when the result is %s', (_name, result) => {
+  it('stores nothing and resolves to no files for an element without a renderer', async () => {
     const fileManager = new FileManager()
-    const upsert = vi.spyOn(fileManager, 'upsert')
 
-    fileManager.dispatch({ result })
+    await expect(fileManager.dispatch({ result: { kind: 'element' } })).resolves.toStrictEqual([])
+    expect(fileManager.files).toStrictEqual([])
+  })
 
-    expect(upsert).not.toHaveBeenCalled()
+  it('resolves to the files of an array result and stores them', async () => {
+    const fileManager = new FileManager()
+    const files = [makeFile('/out/a.ts', 'const a = 1'), makeFile('/out/b.ts', 'const b = 1')]
+
+    await expect(fileManager.dispatch({ result: files })).resolves.toStrictEqual(files)
+    expect(fileManager.files.map((file) => file.path)).toStrictEqual(['/out/a.ts', '/out/b.ts'])
   })
 
   it('links each source without a pointer to the node it was generated from', () => {
@@ -405,8 +411,9 @@ describe('FileManager#dispatch', () => {
     const renderer = vi.fn()
     const file = ast.factory.createFile({ baseName: 'pet.ts', path: '/out/pet.ts', sources: [ast.factory.createSource({ name: 'Pet', nodes: [] })] })
 
-    await fileManager.dispatch({ result: file, renderer: renderer as never, pointer: '#/components/schemas/Pet' })
+    const dispatched = await fileManager.dispatch({ result: file, renderer: renderer as never, pointer: '#/components/schemas/Pet' })
 
+    expect(dispatched.map((f) => f.path)).toStrictEqual(['/out/pet.ts'])
     expect(renderer).not.toHaveBeenCalled()
     expect(fileManager.files.map((f) => f.path)).toStrictEqual(['/out/pet.ts'])
     expect(fileManager.files[0]?.sources[0]?.pointer).toBe('#/components/schemas/Pet')
@@ -421,8 +428,9 @@ describe('FileManager#dispatch', () => {
     }
     const factory = vi.fn(() => renderer)
 
-    await fileManager.dispatch({ result: { kind: 'element' }, renderer: factory as never })
+    const dispatched = await fileManager.dispatch({ result: { kind: 'element' }, renderer: factory as never })
 
+    expect(dispatched.map((f) => f.name)).toStrictEqual(['async-1'])
     expect(renderer.render).toHaveBeenCalledOnce()
     expect(fileManager.files.map((f) => f.name)).toStrictEqual(['async-1'])
   })

@@ -1,5 +1,5 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { kubbStorage, resolveKubbDir } from './kubbStorage.ts'
@@ -24,15 +24,32 @@ describe('resolveKubbDir', () => {
     expect(statSync(resolveKubbDir()).mode & 0o777).toBe(0o700)
   })
 
-  it('falls back to the OS temp directory when the base cannot be created', () => {
+  it('falls back to a per-user folder in the OS temp directory when the base cannot be created', () => {
     const file = join(home, 'file')
     writeFileSync(file, '')
 
     const dir = resolveKubbDir(join(file, 'cache'))
 
-    expect(dir.startsWith(join(tmpdir(), 'kubb'))).toBe(true)
+    expect(dir.startsWith(join(tmpdir(), `kubb-${process.getuid?.() ?? userInfo().username}`, ''))).toBe(true)
     expect(statSync(dir).isDirectory()).toBe(true)
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('names the fallback folder by the user name where there is no uid', () => {
+    const file = join(home, 'file')
+    writeFileSync(file, '')
+    const getuid = Object.getOwnPropertyDescriptor(process, 'getuid')
+    Object.defineProperty(process, 'getuid', { value: undefined, configurable: true })
+
+    try {
+      const dir = resolveKubbDir(join(file, 'cache'))
+
+      expect(dir.startsWith(join(tmpdir(), `kubb-${userInfo().username}`, ''))).toBe(true)
+      rmSync(dir, { recursive: true, force: true })
+    } finally {
+      if (getuid) Object.defineProperty(process, 'getuid', getuid)
+      else Reflect.deleteProperty(process, 'getuid')
+    }
   })
 })
 

@@ -25,6 +25,18 @@ describe('Diagnostics.explain', () => {
     expect(doc.fix).toBeTruthy()
   })
 
+  it('falls back to the KUBB_UNKNOWN entry for a code this copy of core does not know', () => {
+    expect(Diagnostics.explain('KUBB_FROM_A_NEWER_CORE' as Diagnostic['code'])).toBe(Diagnostics.explain('KUBB_UNKNOWN'))
+  })
+
+  it('renders and serializes a diagnostic with an unknown code without throwing', () => {
+    const foreign = problem({ code: 'KUBB_FROM_A_NEWER_CORE' as ProblemDiagnostic['code'] })
+
+    expect(Diagnostics.format(foreign)[0]).toBe('error KUBB_FROM_A_NEWER_CORE: boom')
+    expect(Diagnostics.format(foreign, { audience: 'human' }).join('\n')).toContain('boom')
+    expect(Diagnostics.serialize(foreign)).not.toHaveProperty('title')
+  })
+
   it('has a section for every code on the diagnostics docs page', async () => {
     const page = await readFile(new URL('../../../docs/5.x/reference/diagnostics.md', import.meta.url), 'utf8')
     const missing = Object.values(Diagnostics.code).filter((code) => !page.includes(`### ${code} {#`))

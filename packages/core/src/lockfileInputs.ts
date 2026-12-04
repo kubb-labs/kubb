@@ -48,6 +48,17 @@ export function serializeConfig(config: Config): string | null {
   }
 }
 
+// `from './x'`, `import('../x')`, `import './x'` and `require('./x')`.
+const relativeImportRegExp = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"`]\.{1,2}\//
+
+/**
+ * Whether a config file imports a module by a relative path. The lockfile hash covers the config, not
+ * what it imports, so such a config is never treated as up to date.
+ */
+export function importsRelativeModule(configText: string): boolean {
+  return relativeImportRegExp.test(configText)
+}
+
 // A directory with one of these is the root of the workspace or repository, so the walk up stops there.
 const workspaceMarkers = ['pnpm-workspace.yaml', '.git']
 

@@ -325,7 +325,7 @@ A `schemaName` entry also applies to the schemas the matched schemas reference. 
 
 ```typescript [Type definition]
 export type Override = Include & {
-  options: Omit<Partial<ResolvedOptions>, 'override'>
+  options: Omit<Partial<ResolvedOptions>, 'override' | 'variants'>
 }
 ```
 
@@ -365,7 +365,7 @@ export type Variants = Exclude<Include, { type: 'variant' }> & {
 }
 ```
 
-Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. When two entries match a node and name the same variant, the first one decides its options.
+Give each variant options that change where its output is written, such as `output`. Without them, the variant writes the same file and names as `default`, so Kubb drops its output and warns. When two entries match a node and name the same variant, the first one decides its options. A variant cannot be named `default`, which is the name of the output every node gets.
 
 ```typescript [kubb.config.ts]
 import { pluginTs } from '@kubb/plugin-ts'

@@ -4,8 +4,8 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './definePlugin.ts'
 import type { InlineResult, Parser } from './defineParser.ts'
-import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './definePlugin.ts'
-import { normalizeOutput } from './definePlugin.ts'
+import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, NormalizedPlugin, PluginType } from './definePlugin.ts'
+import { assertPluginEntry, defaultPluginOptions, normalizePluginOptions } from './pluginOptions.ts'
 import { checkCompatibility, checkDependencies, resolveMeta } from './defineExtension.ts'
 import { kubbContext, withContext } from './composables.ts'
 import { FileManager } from './fileManager.ts'
@@ -51,111 +51,6 @@ const VISIT_HOOKS = ['kubb:plugin:visit:start', 'kubb:plugin:visit:schema', 'kub
 
 function hasVisitHooks(plugin: NormalizedPlugin): boolean {
   return VISIT_HOOKS.some((name) => plugin.hooks?.[name])
-}
-
-/**
- * The options bag a `NormalizedPlugin` starts with before a plugin refines it: a directory output
- * at the plugin root and empty filter lists.
- */
-const defaultPluginOptions = (): NormalizedPlugin['options'] => ({ output: { path: '.', mode: 'directory' }, exclude: [], override: [] })
-
-/**
- * Fills in the `output`, `exclude`, and `override` a `NormalizedPlugin` needs from a plugin's raw
- * options, running `output` through `normalizeOutput`. Idempotent, so the driver can apply it after
- * `setOptions` has already run without disturbing an already-normalized bag.
- */
-function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: string): NormalizedPlugin['options'] {
-  const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...(rawOptions ?? {}) }
-  const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
-  options.output = normalizeOutput({ output: options.output, group, pluginName })
-  // An override or a variant replaces `output` as a whole, so its `output` needs the same `mode` default.
-  const normalizeEntry = <TEntry extends { options?: object }>(entry: TEntry): TEntry => {
-    const entryOptions: { output?: Output; group?: Group | null } = entry.options ?? {}
-    const { output } = entryOptions
-    if (!output) return entry
-    const entryGroup = 'group' in entryOptions ? entryOptions.group : group
-    return { ...entry, options: { ...entryOptions, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
-  }
-  options.override = options.override?.map(normalizeEntry)
-  assertFilterPatterns({ options, pluginName })
-  options.variants = options.variants?.map((entry) => ({
-    ...entry,
-    variants: Object.fromEntries(Object.entries(entry.variants).map(([name, variant]) => [name, normalizeEntry(variant)])),
-  }))
-  return options
-}
-
-// Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
-function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
-  const { variants } = options
-  const lists = { include: options.include, exclude: options.exclude, override: options.override, variants }
-  for (const [option, filters] of Object.entries(lists)) {
-    for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
-  }
-  for (const entry of variants ?? []) {
-    const names: unknown = entry.variants
-    // Each variant is an object too, so `{ legacy: null }` fails here and not later with a `TypeError`.
-    const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null
-    if (isObject(names) && Object.values(names as object).every(isObject)) continue
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidPluginOptions,
-      severity: 'error',
-      plugin: pluginName,
-      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} whose \`variants\` is not an object of variant objects.`,
-      help: "Give the entry the variants it adds, such as `{ type: 'tag', pattern: 'pet', variants: { error: {} } }`.",
-      location: { kind: 'config' },
-    })
-  }
-}
-
-function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
-  const invalid = ({ message, help, cause }: { message: string; help: string; cause?: Error }) =>
-    new Diagnostics.Error({
-      code: Diagnostics.code.invalidPluginOptions,
-      severity: 'error',
-      plugin: pluginName,
-      message: `Plugin "${pluginName}" ${message}`,
-      help,
-      location: { kind: 'config' },
-      cause,
-    })
-  if (typeof filter !== 'object' || filter === null) {
-    throw invalid({
-      message: `has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`,
-      help: "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.",
-    })
-  }
-  if (!('pattern' in filter) || typeof filter.pattern !== 'string') return
-  try {
-    RegExp(filter.pattern)
-  } catch (error) {
-    const cause = toError(error)
-    const type = 'type' in filter ? String(filter.type) : 'unknown'
-    throw invalid({
-      message: `has an invalid \`${option}\` pattern ${JSON.stringify(filter.pattern)} for type "${type}": ${cause.message}`,
-      help: 'Fix the regular expression, or escape special characters such as `(` and `[` to match them literally.',
-      cause,
-    })
-  }
-}
-
-/**
- * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when a `plugins` entry is not a plugin object, such as a
- * factory passed without calling it.
- */
-function assertPluginEntry(entry: unknown, index: number): asserts entry is Plugin {
-  if (typeof entry === 'object' && entry !== null) return
-
-  const name = typeof entry === 'function' ? entry.name || 'pluginName' : undefined
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidPluginOptions,
-    severity: 'error',
-    message: name
-      ? `plugins[${index}] is a function ("${name}"), not a plugin.`
-      : `plugins[${index}] is ${entry === null ? 'null' : typeof entry}, not a plugin.`,
-    help: name ? `Call it: ${name}()` : 'Pass the result of a plugin factory, for example `pluginTs()`, or remove the entry.',
-    location: { kind: 'config' },
-  })
 }
 
 type CrashSite = { label: string; location?: DiagnosticLocation }

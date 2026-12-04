@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as installedPackages from './installedPackages.ts'
-import { serializeConfig, hashInputs } from './lockfileInputs.ts'
+import { serializeConfig, hashInputs, importsRelativeModule } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
 
 // `exists` as under Bun, where it is `false` for a directory.
@@ -63,6 +63,21 @@ describe('serializeConfig', () => {
     const crlf = makeConfig({ plugins: [{ name: 'plugin', transform: 'function () {\r\n  return 1\r\n}' }] as never })
 
     expect(serializeConfig(crlf)).toBe(serializeConfig(lf))
+  })
+})
+
+describe('importsRelativeModule', () => {
+  it.each([
+    [`import { a } from './templates.ts'`, true],
+    [`import a from "../shared/a"`, true],
+    [`import './setup'`, true],
+    [`const a = await import('./a.ts')`, true],
+    [`const a = require('../a')`, true],
+    [`import { defineConfig } from 'kubb'`, false],
+    [`import { pluginTs } from '@kubb/plugin-ts'`, false],
+    [`export default { output: { path: './gen' } }`, false],
+  ])('reads %s as %s', (text, expected) => {
+    expect(importsRelativeModule(text)).toBe(expected)
   })
 })
 

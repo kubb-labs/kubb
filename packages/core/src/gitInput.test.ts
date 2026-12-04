@@ -4,9 +4,9 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
-import { createHarness } from './harness/Harness.ts'
+import { createHarness, resolveHarness } from './harness/Harness.ts'
 import { checkoutGitInput, gitAuthEnv, parseGitInput, publicFetchConfig } from './gitInput.ts'
 
 describe('parseGitInput', () => {
@@ -58,6 +58,10 @@ describe('checkoutGitInput', () => {
     await rm(root, { recursive: true, force: true })
   })
 
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('checks out the spec at a ref and deletes it on dispose', async () => {
     const checkout = await checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`)
 
@@ -96,6 +100,27 @@ describe('checkoutGitInput', () => {
     const checkout = checkoutGitInput('git+https://git.example.com/api.git#main:openapi.yaml', undefined, { harness })
 
     await expect(checkout).rejects.toMatchObject({ diagnostic: { code: 'KUBB_ACCESS_REFUSED' } })
+  })
+
+  it('refuses a file repository when the harness enforces `security`, and fetches it with a warn-only one', async () => {
+    const enforcing = createHarness({ root: tmpdir(), security: { net: true } })
+    const warnOnly = resolveHarness({ config: { root: tmpdir() } })
+
+    await expect(checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`, undefined, { harness: enforcing })).rejects.toMatchObject({
+      diagnostic: { code: 'KUBB_ACCESS_REFUSED', message: expect.stringContaining('must be an http or https URL') },
+    })
+    const checkout = await checkoutGitInput(`git+${repo}#v1:specs/openapi.yaml`, undefined, { harness: warnOnly })
+    await checkout.dispose()
+  })
+
+  it('never runs the command of an `ext::` repository, even when the git config allows the transport', async () => {
+    const marker = join(root, 'ext-ran')
+    vi.stubEnv('GIT_CONFIG_COUNT', '1')
+    vi.stubEnv('GIT_CONFIG_KEY_0', 'protocol.ext.allow')
+    vi.stubEnv('GIT_CONFIG_VALUE_0', 'always')
+
+    await expect(checkoutGitInput(`git+ext::sh -c touch% ${marker}#main:openapi.yaml`)).rejects.toMatchObject({ diagnostic: { code: 'KUBB_GIT_INPUT_FAILED' } })
+    expect(existsSync(marker)).toBe(false)
   })
 
   it('refuses an authorization with a line break before it fetches', async () => {

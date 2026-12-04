@@ -312,7 +312,7 @@ export type Include = Filter
  * ```
  */
 export type Override<TOptions> = Filter & {
-  options: Omit<Partial<TOptions>, 'override'>
+  options: Omit<Partial<TOptions>, 'override' | 'variants'>
 }
 
 /**

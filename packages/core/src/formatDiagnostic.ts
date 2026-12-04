@@ -1,6 +1,6 @@
 import { stripVTControlCharacters, styleText } from 'node:util'
 import { getErrorChain } from '@internals/utils'
-import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
+import { type DiagnosticCode, diagnosticCode, docsUrl, findDoc } from './diagnosticCatalog.ts'
 import type { Diagnostic, DiagnosticLocation, DiagnosticSeverity, ProblemDiagnostic } from './diagnostics.ts'
 
 // Same test as `Diagnostics.isProblem`, kept here so this file imports only types from `Diagnostics.ts`.
@@ -9,8 +9,11 @@ const isProblem = (diagnostic: Diagnostic): diagnostic is ProblemDiagnostic => (
 /** A problem's `help`, or the catalog fix. `info` gets none: its catalog fix says no action is needed. */
 function getHelp(problem: ProblemDiagnostic): string | undefined {
   if (problem.help || problem.severity === 'info') return problem.help
-  return explain(problem.code).fix
+  return findDoc(problem.code)?.fix
 }
+
+/** The catalog cause, or `undefined` for a code this copy of core does not know. */
+const getCause = (problem: ProblemDiagnostic): string | undefined => findDoc(problem.code)?.cause
 
 /** The `cause` chain's messages, outermost first, minus those `message` already contains. */
 function getCauses(problem: ProblemDiagnostic): Array<string> {
@@ -118,7 +121,7 @@ export type SerializedDiagnostic = {
  */
 export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
   const problem = isProblem(diagnostic) ? diagnostic : undefined
-  const doc = problem ? explain(problem.code) : undefined
+  const doc = problem ? findDoc(problem.code) : undefined
   const help = problem ? getHelp(problem) : undefined
   const causes = problem ? getCauses(problem) : []
   const stack = problem && crashCodes.has(problem.code) ? getErrorChain(problem.cause).at(-1)?.stack : undefined
@@ -169,7 +172,7 @@ export function format(diagnostic: Diagnostic, { audience = 'agent', verbose = f
       if (value) details.push(`  ${label}: ${value}`)
     }
     row('at', at && pointer ? `${at} (${pointer})` : pointer)
-    if (problem && severity !== 'info') row('why', explain(problem.code).cause)
+    if (problem && severity !== 'info') row('why', getCause(problem))
     row('fix', help)
     for (const cause of causes) row('caused by', cause)
     if (frames?.length) details.push('  stack:', ...frames)

@@ -46,8 +46,6 @@ export type PostGenerateCommand = string | { name?: string; command: string }
  * Resolved build configuration for a Kubb run: what to generate from (adapter, input), where to
  * write it (output), how (plugins), and the runtime pieces (parsers, storage). See
  * `UserConfig` for the relaxed form with defaults applied.
- *
- * @private
  */
 export type Config<TInput = Input> = {
   /**
@@ -122,15 +120,15 @@ export type Config<TInput = Input> = {
      */
     path: string
     /**
-     * Remove every file in the output directory before the build, so stale output isn't mixed
-     * with new files. Leave `false` to preserve manual edits in the output directory.
+     * Remove every file in the output directory right before the new files are written, so stale
+     * output isn't mixed with new files. A build that fails earlier leaves the previous output in place. Leave `false` to preserve manual edits in the output directory.
      *
      * clean only removes generated code. When `path` resolves to the project root or an ancestor
      * of it, the build throws instead of wiping `kubb.config` and your source files.
      *
      * @example
      * ```ts
-     * clean: true  // wipes ./src/gen/* before generating
+     * clean: true  // wipes ./src/gen/* before writing the new files
      * ```
      */
     clean?: boolean
@@ -243,7 +241,7 @@ export type Config<TInput = Input> = {
    *
    * - `cli` writes the end-of-run summary to the terminal.
    * - `json` writes a machine-readable report to stdout, for CI.
-   * - `file` writes a debug log to `.kubb/<name>-<timestamp>.log`.
+   * - `file` writes a debug log to `.kubb/kubb-<name>-<timestamp>.log`.
    * - `html` writes a static HTML report; opt-in via `--reporter html`.
    *
    * @example
@@ -289,7 +287,7 @@ export type Config<TInput = Input> = {
  *
  * `UserConfig` is what you pass to `defineConfig()`. It has optional `root`, `plugins`, `parsers`, and `adapter`
  * fields (which fall back to sensible defaults). All other Config options are available, including `output`, `input`,
- * `storage`, and `hooks`.
+ * `storage`, and `reporters`.
  *
  * @example
  * ```ts
@@ -594,7 +592,7 @@ export type KubbGenerationEndContext = {
   /**
    * Diagnostics collected during the build: error/warning/info problems plus a
    * `performance` diagnostic per plugin. The end-of-run summary derives its failure counts
-   * and per-plugin timings from these. Set by the CLI runner, omitted by other callers.
+   * and per-plugin timings from these. Set by every `generate` run.
    */
   diagnostics?: Array<Diagnostic>
   /**

@@ -551,6 +551,27 @@ describe('createKubb', () => {
     ])
   })
 
+  it('returns a setup failure from safeBuild as a diagnostic instead of rejecting', async () => {
+    const plugin = { name: 'twice', hooks: {} } as unknown as Plugin
+
+    const { diagnostics, files, input } = await createKubb(makeConfig({ plugins: [plugin, plugin] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics).toMatchObject([{ code: Diagnostics.code.invalidPluginOptions, severity: 'error' }])
+    expect(files).toStrictEqual([])
+    expect(input).toBeNull()
+  })
+
+  it('still rejects from safeBuild when the run was canceled during setup', async () => {
+    const controller = new AbortController()
+    const kubb = createKubb(makeConfig(), { hooks: new Hookable<KubbHooks>(), signal: controller.signal })
+    vi.spyOn(kubb, 'setup').mockImplementation(async () => {
+      controller.abort()
+      throw new Error('canceled in setup')
+    })
+
+    await expect(kubb.safeBuild()).rejects.toThrow('canceled in setup')
+  })
+
   describe('per-node options and transform reuse', () => {
     it('rejects a single-file override output under a group, like the plugin output', async () => {
       const plugin = defineExtension({
@@ -655,6 +676,26 @@ describe('Kubb#generate', () => {
     expect(result.diagnostics).toContain(diagnostic)
     expect(endStatus).toBe('failed')
     expect(summary).toStrictEqual({ duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed' })
+  })
+
+  it('ends failed, with a summary, before it rethrows when processOutput throws', async () => {
+    hooks = new Hookable<KubbHooks>()
+    const events: Array<string> = []
+    hooks.hook('kubb:generation:end', ({ status, diagnostics }) => {
+      events.push(`end:${status}:${diagnostics?.[0]?.message}`)
+    })
+    hooks.hook('kubb:generation:summary', ({ status }) => {
+      events.push(`summary:${status}`)
+    })
+
+    const generation = createKubb(makeConfig({ root: tempRoot(), storage: fsStorage() }), { hooks }).generate({
+      processOutput: async () => {
+        throw new Error('pass crashed')
+      },
+    })
+
+    await expect(generation).rejects.toThrow('pass crashed')
+    expect(events).toStrictEqual(['end:failed:pass crashed', 'summary:failed'])
   })
 
   it.each([['skips processOutput when the storage keeps the output in memory', memoryStorage, 0]])('%s', async (_name, storage, calls) => {
@@ -849,6 +890,19 @@ describe('Kubb#generate', () => {
     expect(await Kubb.isUpToDate(project.config())).toBe(expected)
   })
 
+  it.each([
+    ['imports no relative module', `import { defineConfig } from 'kubb'\nexport default defineConfig({})\n`, true],
+    ['imports a relative module', `import { template } from './templates/operation.tsx'\nexport default {}\n`, false],
+  ])('reports a generated project as up to date when its config file %s: %s', async (_name, source, expected) => {
+    const project = createProject({ format: false })
+    await project.generate()
+    const configFile = path.join(tempRoot(), 'kubb.config.ts')
+    fs.writeFileSync(configFile, source)
+
+    expect(await Kubb.isUpToDate(project.config(), { configFile })).toBe(expected)
+    expect(await Kubb.isUpToDate(project.config(), { configFile: path.join(tempRoot(), 'missing.ts') })).toBe(false)
+  })
+
   it('records the inputs under the output path of a config without a name', async () => {
     const project = createProject({ format: false })
     await project.generate()
@@ -963,12 +1017,12 @@ describe('Kubb.generate', () => {
     expect(harness?.allows('https://kubb.dev/openapi.yaml')).toBe(true)
   })
 
-  it('hands the adapter no harness when neither the config nor the host sets one', async () => {
+  it('hands the adapter a warn-only harness when neither the config nor the host sets one', async () => {
     const parse = vi.fn(async () => ast.factory.createInput())
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })]))
 
-    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness: undefined }))
+    expect(parse).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ harness: expect.objectContaining({ warnOnly: true }) }))
   })
 
   it('prefers the harness of the host over the security of the config', async () => {

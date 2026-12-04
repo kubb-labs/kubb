@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto'
 import { chmodSync, mkdirSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir, tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { exists, isPathInside, read, rm, writeRaw } from '@internals/utils'
 import { host } from '../host.ts'
@@ -18,9 +18,14 @@ function ensurePrivateDir(dir: string): string {
   return dir
 }
 
+// One temp folder per user, `kubb-<uid>`, or `kubb-<user name>` on Windows, which has no uid.
+function tempKubbDir(): string {
+  return join(tmpdir(), `kubb-${process.getuid?.() ?? userInfo().username}`)
+}
+
 /**
  * Folder Kubb keeps its own files in, created with mode 0700. `base` resolves inside `KUBB_HOME`
- * (default `~/.kubb`). When that folder is not writable, it falls back to a folder in the OS temp directory.
+ * (default `~/.kubb`). When that folder is not writable, it falls back to a per-user folder in the OS temp directory.
  *
  * @example
  * `resolveKubbDir('cache') // '/home/me/.kubb/cache'`
@@ -30,7 +35,7 @@ export function resolveKubbDir(base = ''): string {
   try {
     return ensurePrivateDir(dir)
   } catch {
-    return ensurePrivateDir(join(tmpdir(), 'kubb', hash('sha256', dir).slice(0, 16)))
+    return ensurePrivateDir(join(tempKubbDir(), hash('sha256', dir).slice(0, 16)))
   }
 }
 

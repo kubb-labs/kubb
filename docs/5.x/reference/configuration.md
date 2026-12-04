@@ -478,7 +478,7 @@ What a `$ref` may read depends on where Kubb runs:
 
 | Run                                             | Local `$ref` files                             | `$ref` URLs          |
 | ----------------------------------------------- | ---------------------------------------------- | -------------------- |
-| `kubb generate` without [`security`](#security) | Any file                                       | Any host             |
+| `kubb generate` without [`security`](#security) | Any file, with a warning for a secret file     | Any host             |
 | `kubb generate` with `security`                 | What the rules allow                           | What the rules allow |
 | A URL input                                     | None, so a fetched spec cannot read your files | As above             |
 | The MCP server, a Kubb Studio agent you host    | Files inside the project or the input's folder | Public hosts only    |
@@ -502,5 +502,6 @@ For a spec in a git repository, write `input` as `git+<repo>#<ref>:<path>`.
 - `<ref>` is a branch, a tag, or a full commit SHA on hosts that fetch by SHA, such as GitHub and GitLab.
 - Leave out `<ref>:` to use the default branch.
 - Kubb runs a shallow `git fetch` into a temporary folder. It needs `git` on the `PATH`. For a private repository, it uses your git credentials.
+- With [`security`](#security) set, the repository must be an `http` or `https` URL on a host the `net` rules allow.
 
 See [Read the spec from a git repository](/docs/5.x/how-to/recipes#read-the-spec-from-a-git-repository) for a config.
