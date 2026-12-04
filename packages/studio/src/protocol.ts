@@ -192,7 +192,7 @@ export type GenerateInput = {
    * A short-lived `Authorization` header value that a managed agent sends with the git fetch of a `git+` input, to its origin only.
    */
   gitAuth?: { authorization: string }
-  /** Generates into memory and writes no generated file, even with `allowWrite`. The result holds `changes`. An agent before 5.31.0 ignores it. */
+  /** Generates into memory and writes no generated file, even with `allowWrite`. Needs `allowRead`, since the result holds `changes`. An agent before 5.31.0 ignores it. */
   dryRun?: boolean
 }
 

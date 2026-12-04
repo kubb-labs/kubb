@@ -1045,7 +1045,7 @@ describe('a dry run', () => {
     await seedDisk({ 'src/gen/pet.ts': 'export const pet = 0\n' })
     const { hooks, heard } = withHooks()
     const command = heard('studio:command')
-    const { agent } = await connectStudio({ hooks, permissions: { allowWrite: true } })
+    const { agent } = await connectStudio({ hooks, permissions: { allowWrite: true, allowRead: true } })
 
     const result = await agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true, requestedBy: 'Stijn' }).result()
 
@@ -1057,7 +1057,7 @@ describe('a dry run', () => {
 
   it('runs no formatter, linter or post-generate command, and stays out of the run history', async () => {
     const { agent } = await connectStudio({
-      permissions: { allowWrite: true, allowExec: true, allowReadAst: true },
+      permissions: { allowWrite: true, allowRead: true, allowExec: true, allowReadAst: true },
       loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } } as Config],
     })
 
@@ -1074,7 +1074,7 @@ describe('a dry run', () => {
     hooks.hook('kubb:file:processed', ({ source: printed }) => {
       source = printed
     })
-    const { agent } = await connectStudio({ hooks, permissions: { allowWrite: true } })
+    const { agent } = await connectStudio({ hooks, permissions: { allowWrite: true, allowRead: true } })
     await agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
     const formatted = 'export const pet = 1;\n'
     await seedDisk({
@@ -1089,15 +1089,16 @@ describe('a dry run', () => {
   })
 
   it('reports a new file as added and, with output.clean, a file it no longer generates as deleted', async () => {
-    await seedDisk({ 'src/gen/old.ts': 'export const old = 1\nexport const older = 2\n' })
+    await seedDisk({ 'src/gen/old.ts': 'export const old = 1\nexport const older = 2\n', 'src/gen/node_modules/pkg/index.js': 'module.exports = 1\n' })
     const { agent } = await connectStudio({
-      permissions: { allowWrite: true },
+      permissions: { allowWrite: true, allowRead: true },
       loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', clean: true } } as Config],
     })
 
     const result = await agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
 
     expect(result.changes).toStrictEqual([
+      { path: 'src/gen/node_modules/pkg/index.js', status: 'deleted', linesAdded: 0, linesRemoved: 1 },
       { path: 'src/gen/old.ts', status: 'deleted', linesAdded: 0, linesRemoved: 2 },
       { path: 'src/gen/pet.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
     ])
@@ -1106,11 +1107,17 @@ describe('a dry run', () => {
 
   it('reports no change when the file on disk already holds what Kubb generates', async () => {
     await seedDisk({ 'src/gen/pet.ts': 'export const pet = 1\n' })
-    const { agent } = await connectStudio({ permissions: { allowWrite: true } })
+    const { agent } = await connectStudio({ permissions: { allowWrite: true, allowRead: true } })
 
     const result = await agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
 
     expect(result.changes).toStrictEqual([])
+  })
+
+  it('refuses without allowRead, since its changes describe the files on disk', async () => {
+    const { agent } = await connectStudio({ permissions: { allowWrite: true } })
+
+    await expect(agent.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()).rejects.toThrow(AgentMessage.READ_NOT_ALLOWED)
   })
 })
 

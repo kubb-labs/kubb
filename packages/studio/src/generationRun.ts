@@ -256,7 +256,8 @@ async function diffWithDisk({
     for (const key of await disk.readKeys(outputDir)) {
       signal.throwIfAborted()
       const relative = path.relative(root, path.resolve(outputDir, key)).replaceAll('\\', '/')
-      if (files.paths.has(relative) || relative.split('/').includes('node_modules')) continue
+      // `output.clean` empties the whole folder, `node_modules` included, so each file left there counts as deleted.
+      if (files.paths.has(relative)) continue
       const lines = (await disk.readItem(path.resolve(outputDir, key)))?.trimEnd()
       changes.push({ path: relative, status: 'deleted', linesAdded: 0, linesRemoved: lines ? lines.split('\n').length : 0 })
     }
@@ -347,6 +348,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const studioInput = mode.managed ? patch?.input : undefined
   const refused = refusedStudioInput({ mode, studioInput })
   if (refused) return context.refuse({ message: refused })
+  // `changes` describes the generated files on disk, which only `allowRead` shares.
+  if (input.dryRun && !mode.permissions.allowRead) return context.refuse({ message: AgentMessage.READ_NOT_ALLOWED })
 
   const [configs, extensions] = await Promise.all([options.loadConfigs(), readInstalledExtensions({ root: options.root, source: read(options.configFile) })])
   const config = pickConfig(configs, patch?.config)
