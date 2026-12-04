@@ -22,6 +22,8 @@ navigation:
 | Browser sandbox                                              | Your browser        | A quick trial without an account. The spec stays on your device.                  |
 | `kubb studio snapshot`                                       | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
 
+To run Kubb on a paired agent from Claude or another MCP client, see [Connect Claude to Kubb Studio](/docs/5.x/ai/studio).
+
 ## Connect your project
 
 Run this in your project folder:
