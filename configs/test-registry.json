@@ -59,6 +59,7 @@
   "packages/ast/src/utils/schemaProperties.test.ts": "Union and circular-ref edges of resolveSchemaProperties and literal value collection, plus a commented discriminator regression.",
   "packages/ast/src/visitor.test.ts": "Core traversal: structural sharing, shared node visited once, depth and parent context.",
   "packages/cli/src/telemetry.test.ts": "Pins the DO_NOT_TRACK opt-out contract and the branchy OTLP payload builder (dedupe, caps, option stripping).",
+  "packages/cli/src/index.test.ts": "Pins that an argument error prints once with no stack trace, and that an AI coding agent gets no telemetry notice on stderr.",
   "packages/cli/src/commands/shared.test.ts": "Golden path: runs real argv through index.ts to pin kebab-case flag spellings.",
   "packages/cli/src/commands/reporterFlags.test.ts": "The --reporter parsers of generate and validate reject unknown names with the list of valid ones; no runner test reaches the parse step.",
   "packages/cli/src/commands/studio/index.test.ts": "Only test of kubb studio flag routing to connect; no other test runs that argv shape.",
