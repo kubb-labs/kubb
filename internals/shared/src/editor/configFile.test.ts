@@ -344,6 +344,54 @@ describe('editConfig', () => {
       expect(editConfig({ source: aliased, edits }).source).toBe(aliased.replace('ts()', `ts({ extension: '.js' })`))
     })
 
+    describe('a config that sets no adapter', () => {
+      const bare = [
+        `import { defineConfig } from 'kubb/config'`,
+        ``,
+        `export default defineConfig({`,
+        `  input: './petstore.yaml',`,
+        `  plugins: [],`,
+        `})`,
+        ``,
+      ].join('\n')
+      const setIntegerType: ConfigEdit = {
+        operation: ConfigEditOperation.SET_OPTION,
+        kind: extensionKinds.adapter,
+        plugin: '@kubb/adapter-oas',
+        path: ['integerType'],
+        value: 'number',
+      }
+
+      it('writes the default adapter with the option, and its import', () => {
+        const result = editConfig({ source: bare, edits: [setIntegerType] })
+
+        expect(result.outcomes[0]!.applied).toBe(true)
+        expect(result.source).toContain(`import { adapterOas } from '@kubb/adapter-oas'`)
+        const view = readConfig(result.source)
+        expect(view.managed && view.configs[0]!.adapter).toStrictEqual({
+          importName: 'adapterOas',
+          packageName: '@kubb/adapter-oas',
+          options: { integerType: { literal: true, value: 'number' } },
+        })
+      })
+
+      it('leaves the file as it is when removing an option the default already leaves out', () => {
+        const result = editConfig({
+          source: bare,
+          edits: [{ operation: ConfigEditOperation.REMOVE_OPTION, kind: extensionKinds.adapter, plugin: '@kubb/adapter-oas', path: ['integerType'] }],
+        })
+
+        expect(result.source).toBe(bare)
+        expect(result.outcomes[0]!.applied).toBe(true)
+      })
+
+      it('refuses another adapter, which would replace the default', () => {
+        const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
+
+        expect(outcomes[0]!.reason).toBe(`@kubb/adapter-other is not the config's adapter`)
+      })
+    })
+
     it('refuses a factory the config does not register under that kind', () => {
       const { outcomes } = editConfig({
         source,

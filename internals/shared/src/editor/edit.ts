@@ -182,13 +182,51 @@ function editOption({
   const call = (calls.find((entry) => entry.exportName === exportName) ?? calls[0])?.call
 
   if (!call) {
-    if (kind === extensionKinds.adapter) return { reason: `${edit.plugin} is not the config's adapter` }
+    if (kind === extensionKinds.adapter) return writeDefaultAdapter({ source, parsed, config, edit, quote, extensions })
     const disabled = kind === extensionKinds.plugin && findDisabled(source, parsed, config).some((block) => block.packageName === edit.plugin)
     return { reason: disabled ? `${edit.plugin} is disabled, enable it first` : `${edit.plugin} is not in the ${kind}s array` }
   }
 
   if (edit.operation === ConfigEditOperation.SET_OPTION) return setOption(source, call, edit.path, edit.value, quote)
   return removeOption(source, call, edit.path)
+}
+
+// The adapter `defineConfig` applies when a config sets no `adapter`.
+const DEFAULT_ADAPTER = { importName: 'adapterOas', packageName: '@kubb/adapter-oas' } as const
+
+/**
+ * An option of the default adapter in a config that sets no `adapter`: the config runs `adapterOas()`
+ * all the same, so setting an option writes that call with the option, and its import. Removing one is
+ * a no-op, since the default already applies. Any other adapter would replace the one the config runs.
+ */
+function writeDefaultAdapter({
+  source,
+  parsed,
+  config,
+  edit,
+  quote,
+  extensions,
+}: {
+  source: string
+  parsed: ParsedConfig
+  config: ObjectExpression
+  edit: OptionEdit
+  quote: Quote
+  extensions: InstalledExtensions
+}): EditResult {
+  if (getValue(config, 'adapter') || edit.plugin !== DEFAULT_ADAPTER.packageName) return { reason: `${edit.plugin} is not the config's adapter` }
+  if (edit.operation === ConfigEditOperation.REMOVE_OPTION) return { source }
+  if (!isOptionValue(edit.value)) return { reason: 'the value is not a literal that can be written to a config file' }
+
+  const importName = extensions.get(edit.plugin)?.manifest.export ?? DEFAULT_ADAPTER.importName
+  if (!IDENTIFIER_PATTERN.test(importName)) return { reason: `"${importName}" is not a valid import name` }
+  const from = getImports(parsed.program).get(importName)?.from
+  if (from && from !== edit.plugin) return { reason: `${importName} is already imported from ${from}` }
+
+  // The config object sits below the imports, so writing it first leaves the import lines where they are.
+  const next = appendItem(source, config, `adapter: ${importName}(${printValue(wrapPath(edit.path, edit.value), quote)})`)
+
+  return { source: from ? next : addImport({ source: next, parsed, importNames: [importName], moduleSpecifier: edit.plugin, quote }) }
 }
 
 // Editing the config's own fields
