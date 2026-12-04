@@ -363,6 +363,29 @@ async function generateOrSkip({
 }
 
 /**
+ * Reports an error that ended the run. Once the reporters drained, stdout already holds their report, so only the
+ * diagnostic is emitted.
+ */
+async function reportCrash({
+  error,
+  hooks,
+  json,
+  agent,
+  drained,
+}: {
+  error: unknown
+  hooks: Hookable<KubbHooks>
+  json: boolean
+  agent: boolean
+  drained: boolean
+}): Promise<void> {
+  // The first line is the verdict an agent reads, so it comes before the problem rows.
+  if (agent && !drained) console.log('✗ kubb generate failed')
+  await Diagnostics.emit(hooks, error)
+  if (json && !drained) printFailedJsonReport(error)
+}
+
+/**
  * Prints the `json` report of a run that failed before any config generated, such as a config that does not load, so
  * stdout still holds one JSON array: one report with `status: "failed"`, empty counts, and the diagnostic.
  */
@@ -466,7 +489,8 @@ function outputMode({ requestedNames, logLevel }: { requestedNames: ReadonlyArra
  */
 function pickReporters({ configs, requestedNames }: { configs: Array<Config>; requestedNames: Array<ReporterName> }): Array<Reporter> {
   const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
-  const available = [...configured.filter((reporter) => reporter.name !== 'agent'), agentReporter]
+  // A config that registers its own `agent` reporter keeps it.
+  const available = configured.some((reporter) => reporter.name === 'agent') ? configured : [...configured, agentReporter]
   return selectReporters(available, requestedNames)
 }
 
@@ -549,9 +573,7 @@ export async function run({
     }
   } catch (error) {
     updateCheck.abort()
-    await Diagnostics.emit(hooks, error)
-    // Once the reporters drained, stdout already holds the report.
-    if (json && !drained) printFailedJsonReport(error)
+    await reportCrash({ error, hooks, json, agent, drained })
     agentFallback?.flush()
     process.exitCode = failureExitCode
   }

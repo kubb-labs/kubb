@@ -2,9 +2,18 @@ import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
-import { toError } from '@internals/utils'
-import { formatMs, getElapsedMs } from '@internals/utils'
-import { type Config, checkoutGitInput, createHarness, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type Harness } from '@kubb/core'
+import { formatMs, getElapsedMs, toError } from '@internals/utils'
+import {
+  type Config,
+  checkoutGitInput,
+  createHarness,
+  type Diagnostic,
+  type DiagnosticPosition,
+  Diagnostics,
+  getInputKind,
+  type Harness,
+  type SerializedDiagnostic,
+} from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
@@ -30,10 +39,10 @@ type ValidateReport = {
   input: string
   adapters: Array<string>
   durationMs: number
-  diagnostics: Array<ReturnType<typeof Diagnostics.serialize>>
+  diagnostics: Array<SerializedDiagnostic>
 }
 
-type Target = { adapter: Config['adapter']; input: string; harness?: Harness }
+type Target = { adapter: Config['adapter']; input: string; root: string; harness?: Harness }
 
 // As in `kubb generate`, the security rules apply once the config sets `security`.
 function targetOf({ config, input }: { config: Config; input: string }): Target {
@@ -42,7 +51,7 @@ function targetOf({ config, input }: { config: Config; input: string }): Target 
   const { security } = config
   const harness = security ? createHarness({ root, input: resolved, security }) : undefined
 
-  return { adapter: config.adapter, input: resolved, harness }
+  return { adapter: config.adapter, input: resolved, root, harness }
 }
 
 async function validateTarget({ adapter, input, harness }: Target & { adapter: NonNullable<Target['adapter']> }): Promise<void> {
@@ -55,11 +64,19 @@ async function validateTarget({ adapter, input, harness }: Target & { adapter: N
   }
 }
 
+const FALLBACK_ADAPTER = '@kubb/adapter-oas'
+const INSTALL_HINT = `Install it with \`npm install ${FALLBACK_ADAPTER}\`.`
+
+// The fallback adapter is an optional peer dependency, so its import fails when it is not installed.
+function isMissingAdapter(error: unknown): boolean {
+  return /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(toError(error).message)
+}
+
 /**
  * The adapter and input pairs to validate: one per unique pair in the config, or `@kubb/adapter-oas` when no config
- * exists. `state.adapterName` names the adapter being loaded or run, so a failure can say which one.
+ * exists.
  */
-async function loadTargets({ input, configPath, state }: { input: string; configPath?: string; state: { adapterName?: string } }): Promise<Array<Target>> {
+async function loadTargets({ input, configPath }: { input: string; configPath?: string }): Promise<Array<Target>> {
   const configFile = configPath ?? findConfigFile()
   // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
   const loaded = configFile
@@ -68,9 +85,8 @@ async function loadTargets({ input, configPath, state }: { input: string; config
       })
     : undefined
   if (!loaded) {
-    state.adapterName = '@kubb/adapter-oas'
     const { adapterOas } = await import('@kubb/adapter-oas')
-    return [{ adapter: adapterOas(), input }]
+    return [{ adapter: adapterOas(), input, root: process.cwd() }]
   }
   // An array config often repeats one adapter, so each adapter and input pair is validated once.
   const unique = new Map(
@@ -109,6 +125,7 @@ function printFailed({
   position,
   input,
   adapterName,
+  missingAdapter,
   hrStart,
 }: {
   error: unknown
@@ -116,10 +133,10 @@ function printFailed({
   position: DiagnosticPosition | undefined
   input: string
   adapterName: string | undefined
+  missingAdapter: boolean
   hrStart: [number, number]
 }): void {
   const message = toError(error).message
-  const missingAdapter = adapterName === '@kubb/adapter-oas' && /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(message)
   logCommandSummary({
     title: missingAdapter ? 'Could not validate' : 'Validation failed',
     status: 'failed',
@@ -134,8 +151,8 @@ function printFailed({
             `  ${styleText('red', message)}`,
             '',
             'Install it with:',
-            styleText('cyan', '  npm install @kubb/adapter-oas'),
-            styleText('cyan', '  pnpm add @kubb/adapter-oas'),
+            styleText('cyan', `  npm install ${FALLBACK_ADAPTER}`),
+            styleText('cyan', `  pnpm add ${FALLBACK_ADAPTER}`),
           ]
         : Diagnostics.format(diagnostic, { audience: 'human', position }).map((line) => `  ${line}`)),
     ],
@@ -149,14 +166,12 @@ function printFailed({
 export async function run({ input, configPath, reporter = 'cli' }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
   const report = trackRun({ command: 'validate', hrStart })
-  const state: { adapterName?: string } = {}
   let current: Target | undefined
 
   try {
-    const targets = await loadTargets({ input, configPath, state })
+    const targets = await loadTargets({ input, configPath })
     for (const target of targets) {
       current = target
-      state.adapterName = target.adapter?.name
       if (!target.adapter)
         throw new Diagnostics.Error({
           code: Diagnostics.code.adapterRequired,
@@ -167,22 +182,42 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
     }
     await report({ status: 'success' })
 
-    if (reporter === 'cli') return printPassed({ input, targets, hrStart })
+    if (reporter === 'cli') {
+      printPassed({ input, targets, hrStart })
+      return
+    }
     const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
     printResult({ reporter, status: 'success', input, adapters, hrStart, diagnostics: [] })
   } catch (error) {
     await report({ status: 'failed' })
     // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
     process.exitCode = 1
-    const diagnostic = Diagnostics.from(error)
-    const positions = await locateDiagnostics({ adapter: current?.adapter, input: current?.input, diagnostics: [diagnostic] })
+    const { diagnostic, adapterName, missingAdapter } = describeFailure({ error, current })
+    const positions = await locateDiagnostics({
+      adapter: current?.adapter,
+      input: current?.input,
+      root: current?.root ?? process.cwd(),
+      diagnostics: [diagnostic],
+    })
     if (reporter === 'cli') {
-      return printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName: state.adapterName, hrStart })
+      printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
+      return
     }
-    // The adapter's own name, as on success, rather than the package the fallback imports.
-    const name = current?.adapter?.name ?? state.adapterName
-    printResult({ reporter, status: 'failed', input, adapters: name ? [name] : [], hrStart, diagnostics: [diagnostic], positions })
+    printResult({ reporter, status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
   }
+}
+
+// A missing fallback adapter gets the install command as its fix, so `json` and `agent` show it too.
+function describeFailure({ error, current }: { error: unknown; current: Target | undefined }): {
+  diagnostic: Diagnostic
+  adapterName: string | undefined
+  missingAdapter: boolean
+} {
+  const missingAdapter = !current && isMissingAdapter(error)
+  const diagnostic = Diagnostics.from(error)
+  if (missingAdapter) return { diagnostic: { ...diagnostic, help: INSTALL_HINT }, adapterName: FALLBACK_ADAPTER, missingAdapter }
+  // The adapter's own name, as on success, rather than the package the fallback imports.
+  return { diagnostic, adapterName: current?.adapter?.name, missingAdapter }
 }
 
 /** Prints the result for `--reporter json` or `--reporter agent`, on stdout. */
@@ -201,7 +236,7 @@ function printResult({
   adapters: Array<string>
   hrStart: [number, number]
   diagnostics: Array<Diagnostic>
-  positions?: ReadonlyMap<Diagnostic, { file: string; line: number; column: number }>
+  positions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
 }): void {
   const durationMs = getElapsedMs(hrStart)
   if (reporter === 'json') {

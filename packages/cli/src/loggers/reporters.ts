@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { memo } from '@internals/utils'
-import type { Config, Diagnostic, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
+import type { Config, Diagnostic, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext, Versions } from '@kubb/core'
 import { createCliReporter, logLevel as logLevelMap } from '@kubb/core'
 import { type ChangeTally, createChangeTally, createFileChangeTracker, getInputPath, type TrackedGeneration } from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
@@ -86,6 +86,8 @@ class Reporters {
   readonly #pluginFiles: Map<string, Array<string>> | undefined
   readonly #seen = new Set<string>()
   readonly #outputCheck: ReportersOptions['outputCheck']
+  // An array config often shares one root, so its `node_modules` is read once.
+  readonly #versions = memo.create<string, Promise<Versions | undefined>>()
 
   constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
@@ -137,7 +139,7 @@ class Reporters {
         diagnostics,
         diagnosticPositions: locates ? await this.#locate({ config, diagnostics }) : undefined,
         // A failed read leaves the versions out rather than failing the report.
-        versions: locates ? await readVersions(resolve(config.root ?? '.')).catch(() => undefined) : undefined,
+        versions: locates ? await this.#readVersions(resolve(config.root ?? '.')) : undefined,
         filesCreated,
         filesUnchanged: current?.filesUnchanged ?? 0,
         dryRun: writesNothing,
@@ -166,10 +168,14 @@ class Reporters {
     }
   }
 
+  #readVersions(root: string): Promise<Versions | undefined> {
+    return memo(this.#versions, root, () => readVersions(root).catch(() => undefined))
+  }
+
   /** Where each problem sits in the config's input, when that input is a local file. */
   async #locate({ config, diagnostics }: { config: Config; diagnostics: ReadonlyArray<Diagnostic> }) {
     const input = getInputPath(config)
-    return locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), diagnostics })
+    return locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics })
   }
 
   /** The run's totals: the check's comparison, or what the tracker counted. */

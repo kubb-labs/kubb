@@ -88,7 +88,6 @@ export type Report = {
   diagnostics: Array<SerializedDiagnostic>
 }
 
-/** The changed files with paths relative to `root`, sorted by path. */
 function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile>; root: string }): Array<ChangedFile> {
   return files.map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path })).sort((a, b) => a.path.localeCompare(b.path))
 }

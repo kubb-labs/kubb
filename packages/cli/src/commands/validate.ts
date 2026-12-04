@@ -11,7 +11,12 @@ function isValidateReporter(value: string): value is ValidateReporter {
   return (VALIDATE_REPORTERS as ReadonlyArray<string>).includes(value)
 }
 
-/** Checks the `--reporter` value of `kubb validate`: `cli`, `json`, or `agent`. */
+/**
+ * Parses the `--reporter` value of `kubb validate`. Accepts `cli`, `json`, or `agent`, and throws for any other name.
+ *
+ * @example
+ * `parseReporter(' json ') // 'json'`
+ */
 export function parseReporter(value: string): ValidateReporter {
   const name = value.trim()
   if (!isValidateReporter(name)) {

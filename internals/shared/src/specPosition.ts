@@ -31,7 +31,13 @@ export function positionInSpec({
   }
 }
 
-/** Display path for a config's input: the string form, or its `path` field when the input is an object. */
+/**
+ * The path of a config's input: the string form, or its `path` field when the input is an object.
+ * Returns `undefined` for an inline `data` input.
+ *
+ * @example
+ * `getInputPath({ input: './openapi.yaml' }) // './openapi.yaml'`
+ */
 export function getInputPath(config: Pick<Config, 'input'>): string | undefined {
   const { input } = config
   if (typeof input === 'string') return input

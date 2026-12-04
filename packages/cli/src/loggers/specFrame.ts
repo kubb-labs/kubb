@@ -1,5 +1,4 @@
 import { relative } from 'node:path'
-import process from 'node:process'
 import { styleText } from 'node:util'
 import { read } from '@internals/utils'
 import { positionInSpec } from '@internals/shared'
@@ -39,19 +38,22 @@ export function locateInSpec({ adapter, source, location }: { adapter: Adapter; 
 }
 
 /**
- * Where each problem with a `location` sits in `input`, for machine-readable reports. Reads `input` once, and only
- * when a problem needs it. Empty when `input` is not a local file or the adapter cannot place a location.
+ * Where each problem with a `location` sits in `input`, for machine-readable reports, with `file` relative to `root`
+ * as in Kubb Studio. Reads `input` once, and only when a problem needs it. Empty when `input` is not a local file or
+ * the adapter cannot place a location.
  *
  * @example
- * `const positions = await locateDiagnostics({ adapter: config.adapter, input: '/app/openapi.yaml', diagnostics })`
+ * `const positions = await locateDiagnostics({ adapter: config.adapter, input: '/app/openapi.yaml', root: '/app', diagnostics })`
  */
 export async function locateDiagnostics({
   adapter,
   input,
+  root,
   diagnostics,
 }: {
   adapter: Adapter | undefined
   input: string | undefined
+  root: string
   diagnostics: ReadonlyArray<Diagnostic>
 }): Promise<Map<Diagnostic, DiagnosticPosition>> {
   const positions = new Map<Diagnostic, DiagnosticPosition>()
@@ -61,7 +63,7 @@ export async function locateDiagnostics({
   if (!adapter?.locate || !input || getInputKind(input) !== 'file' || !located.length) return positions
   const source = await read(input).catch(() => undefined)
   if (!source) return positions
-  const file = relative(process.cwd(), input)
+  const file = relative(root, input)
   for (const diagnostic of located) {
     const position = locateInSpec({ adapter, source, location: diagnostic.location })
     if (position) positions.set(diagnostic, { file, line: position.line, column: position.column })

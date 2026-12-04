@@ -20,8 +20,11 @@ export function installAgentFallback({ hooks, write = (line) => console.log(line
     pending = []
   }
   const print = (lines: string) => {
-    if (generating) pending.push(lines)
-    else write(lines)
+    if (generating) {
+      pending.push(lines)
+      return
+    }
+    write(lines)
   }
 
   hooks.hook('kubb:generation:start', () => {

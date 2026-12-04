@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { formatMs } from '@internals/utils'
-import type { ChangedFile, GenerationResult, Reporter } from '../createReporter.ts'
+import { type ChangedFile, type GenerationResult, logLevel as logLevelMap, type Reporter } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import { LOCKFILE_NAME } from '../lockfile.ts'
 import { buildReport, type Report } from './report.ts'
@@ -17,14 +17,12 @@ export const AGENT_MAX_FILES = 50
  */
 export const AGENT_MAX_DIAGNOSTICS = 20
 
-/** `1 error · 2 warnings`, or nothing when the run reported no problem. */
 function issueParts({ counts }: Report): Array<string> {
   return [counts.errors ? plural(counts.errors, 'error') : undefined, counts.warnings ? plural(counts.warnings, 'warning') : undefined].filter(
     (part): part is string => part !== undefined,
   )
 }
 
-/** `3 files changed · +11 -7`, `no changes`, or the file count when the host did not count the changes. */
 function changeParts({ dryRun, fileChanges, files, filesCreated }: Report): Array<string> {
   const changed = files?.length ?? (fileChanges ? fileChanges.added + fileChanges.modified + fileChanges.deleted : undefined)
   if (changed === undefined) return [plural(filesCreated, 'file')]
@@ -33,7 +31,7 @@ function changeParts({ dryRun, fileChanges, files, filesCreated }: Report): Arra
   return fileChanges ? [counted, `+${fileChanges.linesAdded} -${fileChanges.linesRemoved}`] : [counted]
 }
 
-/** The first line: what happened, with the counts that matter, so an agent can stop reading after it. */
+// The first line holds the verdict and counts, so an agent can stop reading after it.
 function headline(report: Report): string {
   const { status, check, dryRun } = report
   const time = formatMs(report.durationMs)
@@ -46,17 +44,13 @@ function headline(report: Report): string {
   return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
 }
 
-/** The hunks of a `--diff` patch, without the `=====`, `---`, and `+++` header lines that repeat the file line. */
+// Drops the `=====`, `---`, and `+++` header lines, since the file line above already names the file.
 function patchLines(patch: string): Array<string> {
   const lines = patch.split('\n')
   const start = lines.findIndex((line) => line.startsWith('@@'))
   return start === -1 ? [] : lines.slice(start).map((line) => `  ${line}`)
 }
 
-/**
- * `modified  src/gen/pet.ts  +8 -5`, one line per changed file, cut at {@link AGENT_MAX_FILES}. With `--diff`, each
- * file's hunks follow its line.
- */
 function fileLines(report: Report): Array<string> {
   const files: ReadonlyArray<ChangedFile & { patch?: string }> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
@@ -69,21 +63,19 @@ function fileLines(report: Report): Array<string> {
   return ['', ...lines]
 }
 
-/** `versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0`, so an agent can tell when a fix needs an upgrade. */
+// The versions let an agent tell when a fix needs an upgrade.
 function versionsLine(report: Report): string | undefined {
   if (!report.versions) return undefined
   const packages = Object.entries(report.versions.packages).map(([name, version]) => `${name} ${version}`)
   return `versions: ${[`kubb ${report.versions.kubb}`, ...packages].join(', ')}`
 }
 
-/** The problems to print: errors before warnings, each group in the order Kubb found them, cut at {@link AGENT_MAX_DIAGNOSTICS}. */
 function shownProblems(diagnostics: GenerationResult['diagnostics']) {
   const problems = diagnostics.filter(Diagnostics.isProblem)
   const sorted = [...problems.filter((problem) => problem.severity === 'error'), ...problems.filter((problem) => problem.severity !== 'error')]
   return { shown: sorted.slice(0, AGENT_MAX_DIAGNOSTICS), hidden: Math.max(0, sorted.length - AGENT_MAX_DIAGNOSTICS) }
 }
 
-/** The next command to run, when the run left something to do. */
 function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
   if (report.check?.changed) return 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'
@@ -95,7 +87,7 @@ function nextLine(report: Report): string | undefined {
 /**
  * Renders one config's result for an AI coding agent: a headline, the config, output, and versions, the changed
  * files, then up to {@link AGENT_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the next command to run. No color, spinner,
- * or box drawing, so every line is worth its tokens.
+ * or box drawing, so an agent reads only the result.
  */
 export function formatAgentReport(result: GenerationResult): Array<string> {
   const report = buildReport(result)
@@ -122,7 +114,8 @@ function createAgentReporter(): Reporter {
   let printed = 0
   return {
     name: 'agent',
-    report(result) {
+    report(result, { logLevel }) {
+      if (logLevel <= logLevelMap.silent) return
       // A blank line between configs, so each report reads as its own block.
       const separator = printed++ ? '\n' : ''
       process.stdout.write(`${separator}${formatAgentReport(result).join('\n')}\n`)

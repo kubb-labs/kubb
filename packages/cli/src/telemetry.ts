@@ -127,7 +127,6 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
     { key: 'kubb.tty', value: { boolValue: process.stdin.isTTY === true } },
     ...(agent.isAgent && agent.name ? [{ key: 'kubb.agent', value: { stringValue: agent.name } }] : []),
-    // The client picks this name, so cap its length before it leaves the machine.
     { key: 'kubb.files_created', value: { intValue: filesCreated } },
     { key: 'kubb.status', value: { stringValue: status } },
     {
