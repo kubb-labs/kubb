@@ -46,6 +46,15 @@ describe('fsStorage', () => {
     expect(await storage.readKeys('gen')).toStrictEqual(['pet.ts'])
   })
 
+  it('lists hidden files, as memoryStorage does, since output.clean deletes them too', async () => {
+    using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
+    const storage = fsStorage()
+    await storage.writeItem('gen/pet.ts', 'export {}')
+    await storage.writeItem('gen/.kubb/fetch.ts', 'export {}')
+
+    expect((await storage.readKeys('gen')).toSorted()).toStrictEqual(['.kubb/fetch.ts', 'pet.ts'])
+  })
+
   it('resolves relative keys against host.cwd(), like readKeys', async () => {
     using _cwd = vi.spyOn(host, 'cwd').mockReturnValue(dir)
     const storage = fsStorage()
