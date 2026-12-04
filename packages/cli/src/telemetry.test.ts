@@ -3,11 +3,14 @@ import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
+import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
+// Detection reads the environment once, at import, so the tests set the agent through the mock.
+vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 
 afterEach(() => {
   vi.mocked(spawn).mockReset()
@@ -55,6 +58,16 @@ describe('isDisabled', () => {
 })
 
 describe('buildOtlpPayload', () => {
+  it.each([
+    { profile: { isAgent: true, name: 'claude' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude' } }] },
+    { profile: { isAgent: true, name: 'codex' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'codex' } }] },
+    { profile: { isAgent: false }, expected: [] },
+  ])('reports the AI coding agent that ran the command as kubb.agent: $profile.name', ({ profile, expected }) => {
+    vi.mocked(getAgentProfile).mockReturnValueOnce(profile)
+
+    expect(getSpan().attributes.filter((attribute) => attribute.key === 'kubb.agent')).toStrictEqual(expected)
+  })
+
   it.each([
     [true, true],
     [undefined, false],
