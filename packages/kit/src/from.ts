@@ -73,16 +73,13 @@ function toVariant(arg: unknown): string | undefined {
 
 const renderedNodes = memo.create<ReadonlyArray<Macro>, WeakMap<SchemaNode | OperationNode, SchemaNode | OperationNode>>({ weak: true })
 
-// A template gets its node after its own plugin's macros, so look the operation up again by pointer.
-function inputOperation(ctx: FileContext, pointer: string): OperationNode | undefined {
-  return ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operation.pointer, operation] as const))).get(pointer)
-}
-
 // The node as `plugin` renders it: the input node after that plugin's macros, which its filters and paths read.
 function renderedNode({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): SchemaNode | OperationNode {
   const macros = (ctx.memo.get(slot.macros(plugin)) as ReadonlyArray<Macro> | undefined) ?? []
   if (macros.length === 0) return node
-  const input = node.kind === ast.node.kinds.operation && node.pointer ? (inputOperation(ctx, node.pointer) ?? node) : node
+  // A template gets its node after its own plugin's macros, so look the operation up again by pointer.
+  const operations = ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operation.pointer, operation] as const)))
+  const input = node.kind === ast.node.kinds.operation && node.pointer ? (operations.get(node.pointer) ?? node) : node
   const cache = memo(renderedNodes, macros, () => new WeakMap())
   return memo(cache, input, () => ast.macro.apply(input, macros))
 }

@@ -303,14 +303,14 @@ describe('createKubb', () => {
   })
 
   it.each([
-    { title: 'leaves the plugin group of a `variants` file output to each node', variant: {}, problems: [] },
+    { title: 'leaves the plugin group of a `variants` file output to each node', ownOptions: {}, problems: [] },
     {
       title: 'fails for a `variants` file output with its own group',
-      variant: { group: { type: 'tag' } },
+      ownOptions: { group: { type: 'tag' } },
       problems: [{ code: Diagnostics.code.invalidPluginOptions, message: expect.stringContaining("resolves `output.mode` to 'file'") }],
     },
-  ])('$title', async ({ variant, problems }) => {
-    const options = { output: { path: 'single.ts' }, ...variant }
+  ])('$title', async ({ ownOptions, problems }) => {
+    const options = { output: { path: 'single.ts' }, ...ownOptions }
     const grouped = defineExtension({
       kind: 'plugin',
       meta: { name: 'plugin-grouped' },
