@@ -42,7 +42,7 @@ A detached process sends the request, so the CLI exits without waiting. The requ
 | `kubb validate` | When validation finishes or fails                                                                           |
 | `kubb studio`   | When the Studio command finishes or fails                                                                   |
 
-Each command prints a telemetry notice to stderr when it starts. `--help`, `-h`, `--version`, `-v`, and `--json` skip it.
+Each command prints a telemetry notice to stderr when it starts. `--help`, `-h`, `--version`, `-v`, and `--json` skip it, and so does a run by an AI coding agent such as Claude Code, Cursor, or Codex. Telemetry itself stays on: set `KUBB_DISABLE_TELEMETRY=1` to turn it off.
 
 ## What is collected
 
