@@ -2,6 +2,7 @@ import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
+import type { DiagnosticLocation } from '@kubb/core'
 import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle } from 'api-ref-bundler'
@@ -9,7 +10,7 @@ import { namedEntryKeys } from '../constants.ts'
 import { markLegacyDocument } from '../oas.ts'
 import { createRefs } from '../refs.ts'
 import type { Document } from '../types.ts'
-import type { ValidationErrors, WorkerResult } from './validateSpec.ts'
+import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
 import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp } from './source.ts'
 
@@ -338,13 +339,20 @@ export function assertDocument(document: Document): void {
   })
 }
 
+/** Where a validation problem sits in the spec, so a reporter can print its line. */
+function locationOf({ pointer, ref }: SpecError): DiagnosticLocation | undefined {
+  if (!pointer) return undefined
+  return ref ? { kind: 'schema', pointer, ref } : { kind: 'document', pointer }
+}
+
 /** Reports a validation problem as a `KUBB_INVALID_SPEC` warning, a no-op outside a build. */
-function reportInvalidSpec(message: string): void {
+function reportInvalidSpec(message: string, location?: DiagnosticLocation): void {
   Diagnostics.report({
     code: Diagnostics.code.invalidSpec,
     severity: 'warning',
     message,
     help: 'Fix the spec, or run `kubb validate` to list every error. Set `validate: false` on the adapter to skip this check.',
+    location,
   })
 }
 
@@ -368,12 +376,14 @@ export async function validateDocument(document: Document, { throwOnError = fals
 
 function throwResult(result: WorkerResult): void {
   if ('valid' in result && result.valid) return
+  // The message lists every problem; the location is the first one a reporter can place in the spec.
+  const located = 'errors' in result ? result.errors.find((error) => error.pointer) : undefined
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
     severity: 'error',
-    // The code frames number a JSON copy of the spec, not the user's file, but they still show which key fails.
     message: 'thrown' in result ? result.thrown : result.message,
     help: 'Fix each problem listed in the spec, then validate again.',
+    location: located ? locationOf(located) : undefined,
   })
 }
 
@@ -383,9 +393,8 @@ function reportResult(result: WorkerResult): void {
 }
 
 function reportValidationErrors({ errors, additionalErrors }: ValidationErrors): void {
-  for (const { message } of errors) {
-    // The code frame after the first line numbers a JSON copy of the spec, not the user's file.
-    reportInvalidSpec(message.replace(/\n.*/s, ''))
+  for (const error of errors) {
+    reportInvalidSpec(error.message.replace(/\n.*/s, ''), locationOf(error))
   }
   if (additionalErrors > 0) {
     reportInvalidSpec(`${additionalErrors} more validation errors are not listed.`)

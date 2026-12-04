@@ -1,6 +1,7 @@
 import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli } from 'gunshi'
+import { getAgentProfile } from 'gunshi/agent'
 import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
@@ -27,8 +28,8 @@ const HELP_FLAGS = new Set<string>(['--help', '-h'])
 const QUIET_FLAGS = new Set<string>(['--help', '-h', '--version', '-v', '--json'])
 
 /**
- * Entry point for the `kubb` CLI. Prints the telemetry notice unless telemetry is disabled or a
- * quiet flag is passed, then runs the given command, or `generate` when none is given.
+ * Entry point for the `kubb` CLI. Prints the telemetry notice unless telemetry is disabled, a quiet
+ * flag is passed, or an AI coding agent runs it, then runs the given command, or `generate` when none is given.
  */
 export async function run(argv: Array<string> = process.argv.slice(2)): Promise<void> {
   const resolvedArgs = resolveDeprecatedFlags(argv)
@@ -46,13 +47,15 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   const isJsonOutput =
     args.includes('--json') || args.some((arg, index) => /^--reporter=.*\bjson\b/.test(arg) || (arg === '--reporter' && /\bjson\b/.test(args[index + 1] ?? '')))
 
-  // stderr, so the notice never lands in a stream a script parses.
-  if (!isTelemetryDisabled() && !isQuietFlag) {
+  // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
+  if (!isTelemetryDisabled() && !isQuietFlag && !getAgentProfile().isAgent) {
     console.error(
       `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )
   }
 
+  // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
+  let printedError: unknown
   // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/studio) loads only then.
   await cli(args, generateCommand, {
     name: 'kubb',
@@ -79,6 +82,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     plugins: [dryrun({ name: 'dry-run' })],
     onErrorCommand: async (_ctx, error) => {
       process.exitCode = 1
+      printedError = error
       // Gunshi already printed each argument error, so the stack trace adds nothing.
       if (error instanceof AggregateError) {
         console.error('Run the command with --help to see its arguments.')
@@ -86,5 +90,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
       }
       console.error(error)
     },
+  }).catch((error: unknown) => {
+    if (error !== printedError) throw error
   })
 }
