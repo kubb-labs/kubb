@@ -65,6 +65,7 @@ export type {
   TemplateKind,
   TemplateVariant,
 } from './types.ts'
+export { DEFAULT_VARIANT } from './resolver/resolveOptions.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
   ResolveBannerContext,

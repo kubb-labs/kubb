@@ -96,6 +96,31 @@ function createCodeNode<K extends CodeTag>(type: K, props: JSX.IntrinsicElements
   return codeFactories[type]({ ...rest, nodes: collectCodeNodes(children) })
 }
 
+function createJsxNode(children: unknown): Array<ast.CodeNode> {
+  let value = ''
+  walkElement(
+    children,
+    (text) => {
+      value += text
+    },
+    () => {},
+  )
+  return value ? [ast.factory.createJsx(value)] : []
+}
+
+// The nodes one host inside a code body adds. `<Origin>` only marks a location, so its children count.
+function hostCodeNodes(host: HostElement): Array<ast.CodeNode> {
+  if (host.type === 'br') return [ast.factory.createBreak()]
+  if (host.type === 'kubb-jsx') return createJsxNode(host.props.children)
+  if (host.type === 'kubb-origin') return collectCodeNodes(host.props.children)
+  if (isCodeHost(host)) return [createCodeNode(host.type, host.props)]
+
+  throw renderError({
+    message: `[jsx] <${host.type}> cannot be part of a code body, such as the children of a <Code>, <Raw>, <Function> or <Const>.`,
+    help: 'Move it out of the declaration to the `<File>`, or pass its content as text.',
+  })
+}
+
 function collectCodeNodes(element: unknown): Array<ast.CodeNode> {
   const nodes: Array<ast.CodeNode> = []
 
@@ -105,27 +130,7 @@ function collectCodeNodes(element: unknown): Array<ast.CodeNode> {
       if (text.trim()) nodes.push(ast.factory.createText(text))
     },
     (host) => {
-      if (host.type === 'br') {
-        nodes.push(ast.factory.createBreak())
-        return
-      }
-
-      if (host.type === 'kubb-jsx') {
-        let value = ''
-        walkElement(
-          host.props.children,
-          (t) => {
-            value += t
-          },
-          () => {},
-        )
-        if (value) nodes.push(ast.factory.createJsx(value))
-        return
-      }
-
-      if (isCodeHost(host)) {
-        nodes.push(createCodeNode(host.type, host.props))
-      }
+      nodes.push(...hostCodeNodes(host))
     },
   )
 

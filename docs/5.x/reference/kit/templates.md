@@ -80,7 +80,7 @@ export const getOperation = defineTemplate({
 
 ### Variants {#variants}
 
-A variant is a named alternative of the output for one node, such as a suspense hook next to the plain hook. Declare the variants a template can write in `variants`. Kit runs `render` once as `'default'`, then once per key whose function returns `true`, and sets `ctx.variant` to the name.
+A variant is a named alternative of the output for one node, such as a suspense hook next to the plain hook. Declare the variants a template can write in `variants`. Kit runs `render` once as `'default'`, then once per key whose function returns `true`, and sets `ctx.variant` to the name. A [`variant` filter](/docs/5.x/reference/plugin-options#variant-filters) can leave out any of these runs, `'default'` included.
 
 ```typescript [queryOperation.ts]
 import { defineTemplate } from 'kubb/kit'
@@ -102,7 +102,7 @@ export const queryOperation = defineTemplate<PluginQuery>({
 - A variant function gets the node and its options after `exclude`, `include`, and `override`.
 - Give each variant its own file or export name. Two variants that write the same name collide.
 - A user drops or changes one variant with a [`variant` filter](/docs/5.x/reference/plugin-options#variant-filters), and `ctx.options` then holds that variant's options.
-- An `'Operations'` template has no variants. Its `ctx.variant` is `'default'`. To learn whether a variant of a node is written, pass `variant` to `ctx.resolver.default.options`. It returns that variant's options, or `null` when a filter leaves the variant out.
+- An `'Operations'` template has no variants. Its `ctx.variant` is `'default'`. To learn whether a variant of a node is written, pass `variant` to `ctx.resolver.default.options`. It returns that variant's options, or `null` when a filter leaves the variant out or no template or `variants` entry writes it for the node.
 
 ```typescript [hookOptions.ts]
 const { exclude, include, override, variants } = ctx.options
@@ -235,7 +235,7 @@ The first argument of a resolver method picks the file to import from:
 
 A name also gets no import when the result is not an identifier, such as a description, or when the plugin's `include` or `exclude` rules leave the node out.
 
-A member called with `{ variant }` as its last argument, such as `query.name(node, { variant: 'suspense' })`, gets the import of the file that [variant](#variants) is written to. A variant the plugin's rules leave out gets no import. A name the plugin has no variant for, such as a content type in `response.body(node, { variant: 'formData' })`, is looked up in the `default` output.
+A member called with `{ variant }` as its last argument, such as `query.name(node, { variant: 'suspense' })`, gets the import of the file that [variant](#variants) is written to. A variant the plugin does not write for that node gets no import. A member called without `{ variant }` gets the import of the `default` output. A name the plugin has no variant for, such as a content type in `response.body(node, { variant: 'formData' })`, is looked up in the `default` output.
 
 You pass only the node. The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file.
 

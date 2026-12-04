@@ -1,8 +1,11 @@
+import { memo } from '@internals/utils'
 import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName } from '@kubb/core'
 import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { providedResolver } from './composables.ts'
+import { slot, templatesOf } from './registry.ts'
+import { DEFAULT_VARIANT } from './resolver/resolveOptions.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -85,14 +88,26 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
  * A node the plugin's `include` or `exclude` rules leave out gets no import.
- * A member called with `{ variant }` as its last argument gets the file of that variant, and no import when the plugin's rules leave the variant out.
- * A name the plugin has no variant for, such as a content type, is looked up in the `default` output.
+ * A member called with `{ variant }` as its last argument gets the file of that variant, and no import when the plugin does not write that variant of the node.
+ * Without `{ variant }`, or with a name the plugin has no variant for, such as a content type, the name is looked up in the `default` output.
  *
  * @example
  * `from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
  */
 export function from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource>> {
   return resolveFrom(useFileContext('from'), source)
+}
+
+// One wrapped resolver per context and target resolver, since templates call `ctx.from(source)` per node.
+const wrappedResolvers = new WeakMap<FileContext, WeakMap<Resolver, Map<string, From>>>()
+
+// The variant names a plugin's templates and `variants` entries use, for any node.
+function variantNames(ctx: FileContext, pluginName: PluginName): ReadonlySet<string> {
+  return ctx.memo(slot.variantNames(pluginName), () => {
+    const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions
+    const fromTemplates = templatesOf(ctx.memo, pluginName).flatMap((template) => Object.keys(template.variants ?? {}))
+    return new Set([...fromTemplates, ...variants.flatMap((entry) => Object.keys(entry.variants))])
+  })
 }
 
 /**
@@ -102,16 +117,17 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   const provided = source === undefined ? undefined : providedResolver(source, ctx.memo)
   // A source nothing provides must be a plugin in the config, so a missing one fails here with `KUBB_PLUGIN_NOT_FOUND`.
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
-  const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
+  const resolver = provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  // A `{ variant }` that no template or `variants` entry of the plugin names, such as a content type, is a name inside the `default` output.
-  const isTemplateVariant = (variant: string): boolean => {
-    const templates = (ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined) ?? []
-    const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions
-    return templates.some((template) => Object.hasOwn(template.variants ?? {}, variant)) || variants.some((entry) => Object.hasOwn(entry.variants, variant))
-  }
+  const byResolver = memo(wrappedResolvers, ctx, () => new WeakMap<Resolver, Map<string, From>>())
+  const byPlugin = memo(byResolver, resolver, () => new Map<string, From>())
+  return memo(byPlugin, pluginName, () => createFrom(ctx, resolver as Resolver & Record<string, unknown>, pluginName)) as From<SourceResolver<TSource>>
+}
+
+function createFrom(ctx: FileContext, resolver: Resolver & Record<string, unknown>, pluginName: PluginName): From {
   const toRefName = (name: string, node: SchemaNode | OperationNode | null, requested?: string): RefName => {
-    const variant = requested === undefined || isTemplateVariant(requested) ? requested : 'default'
+    // A `{ variant }` that the plugin never names, such as a content type, is a name inside the `default` output.
+    const variant = requested !== undefined && variantNames(ctx, pluginName).has(requested) ? requested : DEFAULT_VARIANT
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
@@ -132,7 +148,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     name: (name: string) => toRefName(resolver.name(name), toNode(ctx, name)),
   }
   return {
-    resolver: wrapped as FromResolver<SourceResolver<TSource>>,
+    resolver: wrapped as FromResolver,
     ref: (node, name) => toRefName(name, node),
   }
 }

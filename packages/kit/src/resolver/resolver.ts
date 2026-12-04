@@ -2,7 +2,7 @@ import path from 'node:path'
 import { createRenamer, memo } from '@internals/utils'
 import { camelCase } from '@kubb/core'
 import { ast, type FileNode, type ImportNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
-import { type BannerMeta, type Config, Diagnostics, getInputKind, type Group, type MemoKey, type MemoValue, type Output } from '@kubb/core'
+import { type BannerMeta, type Config, Diagnostics, getInputKind, type Group, type MemoKey, type MemoValue, type Output, tryUseKubb } from '@kubb/core'
 import {
   type ResolveBannerContext,
   type ResolveBannerFile,
@@ -17,6 +17,7 @@ import {
   type ResolverPatch,
   resolverOptions,
 } from './types.ts'
+import { declaredVariants } from '../registry.ts'
 import { resolveOptions } from './resolveOptions.ts'
 
 /** Types a reusable resolver part, such as one namespace or a `file` rule, with `this` as the full resolver. */
@@ -96,7 +97,9 @@ export class Resolver {
     this.fileName = (node, exportName) => fileName?.call(this, node, exportName)
     this.default = {
       name: camelCase,
-      options: resolveOptions,
+      // The plugin's templates are read from the current build, so a `variant` they declare resolves.
+      options: (node, context) =>
+        resolveOptions(node, { declaredVariants: (target, options) => declaredVariants(tryUseKubb()?.memo, this.pluginName, target, options), ...context }),
       path: this.#resolvePath.bind(this),
       file: this.#resolveFile.bind(this),
       banner: this.#resolveBanner.bind(this),

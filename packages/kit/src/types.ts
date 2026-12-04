@@ -55,7 +55,7 @@ export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: Pri
 /** The context `render` gets as its second argument, as `this` and as `useKubb()`: the printer context plus the built printer. */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {
   /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
-  printer: Exclude<TOptions['printer'], undefined>
+  printer: TOptions['printer']
   /**
    * The variant of the output this `render` call writes: `'default'`, a key of the template's `variants`, or a name from the
    * plugin's `variants` option. `ctx.options` already holds that variant's options.
@@ -100,8 +100,9 @@ export type TemplateVariant<TKind extends TemplateKind = TemplateKind, TOptions 
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
   /**
-   * Named alternatives of the output for one node. `render` always runs as `'default'`, then once per key whose function
-   * returns `true`, with the key in `ctx.variant`. An `'Operations'` template has no variants.
+   * Named alternatives of the output for one node. `render` runs as `'default'`, then once per key whose function
+   * returns `true`, with the key in `ctx.variant`. A `variant` filter can leave out any of them, `'default'` included.
+   * An `'Operations'` template has no variants.
    *
    * @example
    * `variants: { suspense: ({ options }) => !!options.suspense }`

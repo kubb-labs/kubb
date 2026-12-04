@@ -196,27 +196,54 @@ describe('generatorVisitor variants', () => {
     expect(printed).toEqual(['listPets:default:printer1(none)', 'listPets:error:printer2(500)', 'getPet:default:printer1(none)', 'getPet:error:printer2(500)'])
   })
 
+  it('reads the variant rules from the plugin options, not from an override', async () => {
+    const seen = await run({ override: [{ type: 'operationId', pattern: 'listPets', options: { exclude: [{ type: 'variant', pattern: 'suspense' }] } }] })
+
+    expect(seen.map(({ id, variant }) => `${id}:${variant}`)).toEqual(['listPets:default', 'listPets:suspense', 'getPet:default'])
+  })
+
+  type SourceSpec = { name?: string; export?: boolean; space?: 'type' | 'value' }
+  const dropped = (variant: string, names: string, first = 'default') =>
+    `Variant "${variant}" of "variants-plugin" writes ${names} to the same file as variant "${first}", so its copy is dropped.`
+  const excludeDefault = [{ type: 'variant', pattern: '^default$' }]
+
   it.each([
-    { title: 'warns for a variant that writes the same file and names as default', options: { status: 500 }, warned: true },
-    { title: 'does not warn for a variant that moves its output', options: { output: { path: 'errors' } }, warned: false },
-  ])('$title', async ({ options, warned }) => {
+    { title: 'warns for a variant that repeats every declaration of default', error: { status: 500 }, warnings: [dropped('error', '"getPet"')] },
+    { title: 'does not warn for a variant that moves its output', error: { output: { path: 'errors' } }, warnings: [] },
+    {
+      title: 'warns for a partial overlap and names only the repeated declaration',
+      error: { sources: [{ name: 'getPet' }, { name: 'getPetError' }] },
+      warnings: [dropped('error', '"getPet"')],
+    },
+    { title: 'warns next to an unnamed source', error: { sources: [{ name: 'getPet' }, {}] }, warnings: [dropped('error', '"getPet"')] },
+    { title: 'does not warn for the same name with another export', error: { sources: [{ name: 'getPet', export: true }] }, warnings: [] },
+    { title: 'does not warn for the same name in another space', error: { sources: [{ name: 'getPet', space: 'type' }] }, warnings: [] },
+    { title: 'does not warn when default is excluded', exclude: excludeDefault, error: {}, warnings: [] },
+    {
+      title: 'warns for two variants that collide while default is excluded',
+      exclude: excludeDefault,
+      error: {},
+      empty: {},
+      warnings: [dropped('empty', '"getPet"', 'error')],
+    },
+  ])('$title', async ({ exclude = [], error, empty, warnings }) => {
     const template = defineTemplate({
       kind: 'Operation',
       render(node, ctx) {
-        const { path } = (ctx.options as { output: { path: string } }).output
+        const { output, sources = [{ name: node.operationId }] } = ctx.options as { output: { path: string }; sources?: Array<SourceSpec> }
         return ast.factory.createFile({
           baseName: `${node.operationId}.ts`,
-          path: `${path}/${node.operationId}.ts`,
-          sources: [ast.factory.createSource({ name: node.operationId, nodes: [ast.factory.createText('export {}')] })],
+          path: `${output.path}/${node.operationId}.ts`,
+          sources: sources.map((source) => ast.factory.createSource({ ...source, nodes: [ast.factory.createText('export {}')] })),
         })
       },
     })
+    const variants = { error: { options: error }, ...(empty ? { empty: { options: empty } } : {}) }
     const { diagnostics } = await build(
-      { operations },
-      variantsPlugin({ variants: [{ type: 'operationId', pattern: 'Pet', variants: { error: { options } } }] }, [template]),
+      { operations: [operation('getPet')] },
+      variantsPlugin({ exclude, variants: [{ type: 'operationId', pattern: 'getPet', variants }] }, [template]),
     )
-    const warnings = diagnostics.map((diagnostic) => diagnostic.message).filter((message) => message.startsWith('Variant'))
 
-    expect(warnings).toEqual(warned ? ['Variant "error" of "variants-plugin" writes the same files and names as "default", so its output is dropped.'] : [])
+    expect(diagnostics.map((diagnostic) => diagnostic.message).filter((message) => message.startsWith('Variant'))).toEqual(warnings)
   })
 })

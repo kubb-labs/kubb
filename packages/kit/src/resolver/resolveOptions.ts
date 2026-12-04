@@ -15,13 +15,23 @@ export type ResolveOptionsContext<TOptions> = {
   variant?: string
   /** The plugin's `variants` option, for a `variant` it adds. */
   variants?: ReadonlyArray<Variants<TOptions>>
+  /**
+   * The variants the plugin's templates declare for the node, given its options. A `variant` other than `default` that
+   * neither these nor `variants` name resolves to `null`. The resolver fills it in from the plugin's templates.
+   */
+  declaredVariants?: (node: Node, options: TOptions) => Iterable<string>
 }
+
+/** The variant of a node's output that every template writes without naming one. */
+export const DEFAULT_VARIANT = 'default'
 
 const patterns = memo.create<string, RegExp>()
 const methodPatterns = memo.create<string, RegExp>()
-const nodeCaches = memo.create<object, WeakMap<Node, unknown>>({ weak: true })
-// A call without `include` never reads an include-filtered result.
-const unfilteredNodeCaches = memo.create<object, WeakMap<Node, unknown>>({ weak: true })
+type NodeCache = WeakMap<Node, unknown>
+// Node results per options object and per `exclude`, `include` and `override` list, so other rules never read them.
+const nodeCaches = memo.create<object, WeakMap<object, WeakMap<object, WeakMap<object, NodeCache>>>>({ weak: true })
+// Stands in for a rule list the call leaves out.
+const NO_RULES: object = {}
 const mergedCaches = memo.create<object, WeakMap<object, unknown>>({ weak: true })
 
 function testPattern(value: string, pattern: string | RegExp): boolean {
@@ -80,9 +90,9 @@ function applyOverride<TOptions>(options: TOptions, match: Override<TOptions> | 
 
 function operationOptions<TOptions>(node: OperationNode, { options, exclude = [], include, override = [] }: ResolveOptionsContext<TOptions>): TOptions | null {
   if (exclude.some((filter) => matchesOperation(node, filter))) return null
-  // An `include` of only variant entries restricts the variants, not the operations.
-  const restricts = include && (include.length === 0 || include.some((filter) => filter.type !== 'variant'))
-  if (restricts && !include.some((filter) => matchesOperation(node, filter))) return null
+  // An empty `include`, or one of only variant entries, keeps every operation, as it keeps every schema.
+  const restricts = include?.some((filter) => filter.type !== 'variant')
+  if (restricts && !include?.some((filter) => matchesOperation(node, filter))) return null
 
   return applyOverride(
     options,
@@ -107,13 +117,24 @@ function computeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOp
   return context.options
 }
 
-/** Returns `null` for filtered nodes, and with `variant` for a filtered variant of the node. */
+/**
+ * Returns `null` for filtered nodes. With `variant`, returns `null` when the rules leave the variant out, or when it is
+ * not `default` and neither a template nor the `variants` option declares it for the node.
+ */
 export function resolveOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
   const options = resolveNodeOptions(node, context)
-  const { variant } = context
+  const { variant, declaredVariants } = context
   if (options === null || variant === undefined) return options
 
-  return resolveVariants(node, [variant], { ...context, options }).get(variant) ?? null
+  const declared = variant === DEFAULT_VARIANT || [...(declaredVariants?.(node, options) ?? [])].includes(variant)
+  return resolveVariants(node, declared ? [variant] : [], { ...context, options }).get(variant) ?? null
+}
+
+function nodeCache<TOptions>(options: object, { exclude, include, override }: ResolveOptionsContext<TOptions>): NodeCache {
+  const byExclude = memo(nodeCaches, options, () => new WeakMap())
+  const byInclude = memo(byExclude, exclude ?? NO_RULES, () => new WeakMap())
+  const byOverride = memo(byInclude, include ?? NO_RULES, () => new WeakMap())
+  return memo(byOverride, override ?? NO_RULES, () => new WeakMap())
 }
 
 function resolveNodeOptions<TOptions>(node: Node, context: ResolveOptionsContext<TOptions>): TOptions | null {
@@ -123,8 +144,7 @@ function resolveNodeOptions<TOptions>(node: Node, context: ResolveOptionsContext
     return computeOptions(node, context)
   }
 
-  const cache = memo(context.include ? nodeCaches : unfilteredNodeCaches, options, () => new WeakMap<Node, unknown>())
-  return memo(cache, node, () => computeOptions(node, context)) as TOptions | null
+  return memo(nodeCache(options, context), node, () => computeOptions(node, context)) as TOptions | null
 }
 
 function matchesVariant(variant: string, filter: Filter): boolean {

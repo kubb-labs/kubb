@@ -1,37 +1,10 @@
 import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
+import { type RegisteredTemplate, slot } from './registry.ts'
 import { Resolver } from './resolver/resolver.ts'
 import type { ResolverInput } from './resolver/types.ts'
-import type {
-  Generator,
-  TemplateContext,
-  PluginType,
-  PrinterFactory,
-  ProvideName,
-  ResolverFor,
-  Template,
-  TemplateKind,
-  TemplateNode,
-  TemplateResult,
-  TemplateVariant,
-} from './types.ts'
-
-/**
- * Every memo slot kit keeps. Per plugin under `<plugin>:<slot>`, `provided` for a shared name under `kit:provide:<name>`,
- * and the build-wide `fromSchemas` and `schemaPaths` (per file extension).
- */
-export const slot = {
-  kit: (name: string) => `${name}:kit`,
-  templates: (name: string) => `${name}:templates`,
-  resolver: (name: string) => `${name}:resolver`,
-  macros: (name: string) => `${name}:macros`,
-  printer: (name: string) => `${name}:printer`,
-  visit: (name: string) => `${name}:visit`,
-  provided: (name: string) => `kit:provide:${name}`,
-  fromSchemas: 'kit:from:schemas',
-  schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
-} as const
+import type { Generator, TemplateContext, PluginType, PrinterFactory, ProvideName, ResolverFor, Template, TemplateResult } from './types.ts'
 
 type Provided = { priority: number; factory: () => Resolver; resolver?: Resolver }
 
@@ -97,15 +70,6 @@ function kitContext(caller: string): KubbPluginSetupContext {
     message: `\`${caller}()\` was called for plugin "${ctx.plugin.name}", which is not defined with \`defineExtension\` from \`@kubb/kit\`.`,
     help: 'Import `defineExtension` from `@kubb/kit` instead of `@kubb/core`.',
   })
-}
-
-/** A template as kit stores it, with the name diagnostics show. */
-export type RegisteredTemplate = {
-  name: string
-  kind: TemplateKind
-  render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
-  variants?: Record<string, TemplateVariant>
-  renderer?: RendererFactory | null
 }
 
 function addTemplates(name: string, memo: Memo, templates: Array<RegisteredTemplate>): void {
@@ -227,7 +191,8 @@ export function provide<TName extends ProvideName>(
 
 /**
  * Sets the printer factory of the plugin being set up. Kit calls it with the printer context, once
- * per build and once per matching `override`, and hands the result to generators as `ctx.printer`.
+ * per build, once per matching `override` and once per variant with its own options, and hands the result to
+ * generators as `ctx.printer`.
  *
  * @example
  * `setPrinter((ctx) => printerTs({ optionalType: ctx.options.optionalType, resolver: ctx.resolver }))`

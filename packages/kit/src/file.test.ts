@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { file, type FileContext, resolveFile, resolveLocation } from './file.ts'
-import { slot } from './composables.ts'
+import { slot } from './registry.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {
@@ -89,6 +89,14 @@ describe('file', () => {
     const getArea = ast.factory.createOperation({ operationId: 'getArea', method: 'GET', path: '/area', tags: ['geo'] })
 
     expect(resolveFile(createContext(), getArea, { plugin: 'plugin-ts' }).path).toBe('/root/src/gen/geo/getArea.ts')
+  })
+
+  it("follows the other plugin's variant override for its default output", () => {
+    const ctx = createContext()
+    const { options } = ctx.requirePlugin('plugin-ts' as never) as unknown as { options: { override: Array<unknown> } }
+    options.override = [{ type: 'variant', pattern: '^default$', options: { output: { path: 'moved', mode: 'directory' } } }]
+
+    expect(resolveFile(ctx, listPets, { plugin: 'plugin-ts' }).path).toBe('/root/src/gen/moved/listPets.ts')
   })
 
   it('throws when the other plugin is missing', () => {

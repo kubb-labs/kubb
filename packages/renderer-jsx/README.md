@@ -69,6 +69,7 @@ const files = renderer.files
 | `<Code>`        | A printed declaration inside a `<File>`, with `name`, `export` and `type`   |
 | `<Raw>`         | Text inside a `<File>` that declares nothing, such as a statement or JSON   |
 | `<Origin>`      | Sets the input location of the sources inside it, such as a JSON pointer    |
+| `<Schema>`      | Prints a schema node with a printer, adds its imports, and renders the code |
 | `<Function>`    | Generates a TypeScript function declaration                                 |
 | `<Type>`        | Generates a TypeScript type alias                                           |
 | `<Const>`       | Generates a `const` variable declaration                                    |
@@ -83,15 +84,13 @@ const files = renderer.files
 
 ### `jsxRenderer()`
 
-Creates a renderer instance with `render`, `files`, and `stream`:
+Creates a renderer instance with `render` and `files`:
 
 ```typescript
 const renderer = jsxRenderer()
 await renderer.render(<MyComponent />)
 const files = renderer.files  // FileNode[]
 ```
-
-Use `stream(element)` instead of `render` to consume files one at a time as they are produced.
 
 ## JSX Runtime
 

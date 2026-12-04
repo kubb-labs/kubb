@@ -1,20 +1,21 @@
 import { memo, toError } from '@internals/utils'
-import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode, type SourceNode } from '@kubb/ast'
 import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
-import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { getResolver } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
-import { operationFilterTypes, resolveVariants } from './resolver/resolveOptions.ts'
+import { type RegisteredTemplate, slot, templatesOf, templateVariants } from './registry.ts'
+import { DEFAULT_VARIANT, operationFilterTypes, resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
-// The variant of the output a template writes without naming one.
-const DEFAULT_VARIANT = 'default'
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
+
+type VariantRules = Pick<NormalizedPlugin['options'], 'exclude' | 'include' | 'override' | 'variants'>
 
 type VisitState = {
   // The resolver is fixed for the whole walk, so reservations and templates agree on names.
@@ -33,7 +34,10 @@ type VisitState = {
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
   printers: WeakMap<object, unknown>
-  // Variants already reported as writing only what `default` wrote.
+  // The plugin's own rules decide the variants of a node, also when an override sets other rules.
+  rules: VariantRules
+  hasVariantRules: boolean
+  // Variants already reported as repeating declarations an earlier variant wrote.
   droppedVariants: Set<string>
 }
 
@@ -104,8 +108,7 @@ function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operatio
   const excluded: Array<SchemaNode> = []
   const kept: Array<SchemaNode> = []
   for (const node of ctx.schemas) {
-    // The filter list is also the cache key, so these results stay apart from the plugin's own.
-    const isExcluded = resolver.default.options(node, { options: exclude, exclude }) === null
+    const isExcluded = resolver.default.options(node, { options: pluginOptions(ctx), exclude }) === null
     const list = isExcluded ? excluded : kept
     list.push(node)
   }
@@ -233,34 +236,63 @@ function withPrinter(state: VisitState, ctx: PrinterContext, variant = DEFAULT_V
   return generatorContext
 }
 
-function hasVariantRules({ exclude, include, override }: NormalizedPlugin['options']): boolean {
+function hasVariantRules({ exclude, include, override }: VariantRules): boolean {
   return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
 }
 
 // The contexts one template renders a node with, one per variant the rules keep: `default`, the template's own, and the ones the plugin's `variants` option adds.
 function variantContexts(state: VisitState, template: RegisteredTemplate, node: TemplateNode[TemplateKind], ctx: TemplateContext): Array<TemplateContext> {
-  const options = ctx.options as NormalizedPlugin['options']
+  const { rules } = state
   // Most templates and configs name no variant, so the node renders once with the context it has.
-  if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
+  if (node.kind === ast.node.kinds.operations || (!template.variants && !rules.variants?.length && !state.hasVariantRules)) return [ctx]
 
-  const declared = Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options }) ? [name] : []))
-  return [...resolveVariants(node, [DEFAULT_VARIANT, ...declared], { ...options, options })].map(([variant, resolved]) =>
+  const options = ctx.options as NormalizedPlugin['options']
+  const declared = templateVariants(template, node, options)
+  return [...resolveVariants(node, [DEFAULT_VARIANT, ...declared], { ...rules, options })].map(([variant, resolved]) =>
     variant === DEFAULT_VARIANT && resolved === options ? ctx : withPrinter(state, { ...state.context, options: resolved }, variant),
   )
 }
 
-// The declarations a render wrote, as `path` plus name. A file with an unnamed source cannot be compared, so it has no key.
-function declarationKeys(files: ReadonlyArray<FileNode>): Array<string> | null {
-  const sources = files.flatMap((file) => file.sources.map((source) => (source.name ? `${file.path}\0${source.name}` : null)))
-  return sources.length && sources.every((key) => key !== null) ? (sources as Array<string>) : null
+function isExported(source: SourceNode): boolean {
+  return !!(source.export ?? source.isIndexable ?? source.isExportable)
 }
 
-// Warns once per variant that only repeats what `default` wrote: the file manager keeps the first declaration of a name, so the variant's output is dropped.
-function warnDroppedVariant(state: VisitState, ctx: TemplateContext, written: ReadonlySet<string>, files: ReadonlyArray<FileNode>): void {
-  const keys = declarationKeys(files)
-  if (!keys?.every((key) => written.has(key)) || state.droppedVariants.has(ctx.variant)) return
+function spaceOf(source: SourceNode): string {
+  if (source.space) return source.space
+  if (source.isTypeOnly != null) return source.isTypeOnly ? 'type' : 'value'
+  return source.nodes?.[0]?.kind === 'Type' ? 'type' : 'value'
+}
+
+// The named declarations a render wrote, keyed the way the file manager keeps one per path, name, export and space. It never drops an unnamed source.
+function declarationKeys(files: ReadonlyArray<FileNode>): Array<{ key: string; name: string }> {
+  return files.flatMap((file) =>
+    file.sources.flatMap((source) =>
+      source.name ? [{ key: `${file.path}\0${source.name}\0${isExported(source)}\0${spaceOf(source)}`, name: source.name }] : [],
+    ),
+  )
+}
+
+// Records what `variant` wrote, and returns the names an earlier variant already wrote with the variant that wrote them first.
+function repeatedDeclarations(variant: string, written: Map<string, string>, files: ReadonlyArray<FileNode>): { names: Array<string>; first?: string } {
+  const names = new Set<string>()
+  let first: string | undefined
+  for (const { key, name } of declarationKeys(files)) {
+    const owner = written.get(key) ?? variant
+    written.set(key, owner)
+    if (owner === variant) continue
+    names.add(name)
+    first ??= owner
+  }
+  return { names: [...names], first }
+}
+
+// Warns once per variant that repeats a declaration of an earlier variant: the file manager keeps the first, so the variant's copy is dropped.
+function warnDroppedVariant(state: VisitState, ctx: TemplateContext, written: Map<string, string>, files: ReadonlyArray<FileNode>): void {
+  const { names, first } = repeatedDeclarations(ctx.variant, written, files)
+  if (!first || state.droppedVariants.has(ctx.variant)) return
   state.droppedVariants.add(ctx.variant)
-  ctx.warn(`Variant "${ctx.variant}" of "${ctx.plugin.name}" writes the same files and names as "default", so its output is dropped.`, {
+  const list = names.map((name) => `"${name}"`).join(', ')
+  ctx.warn(`Variant "${ctx.variant}" of "${ctx.plugin.name}" writes ${list} to the same file as variant "${first}", so its copy is dropped.`, {
     help: 'Give the variant options that move its output, such as `output.path`.',
   })
 }
@@ -282,14 +314,28 @@ async function renderVariant(
   return ctx.dispatch({ result, renderer, pointer })
 }
 
+// Renders each variant of one template, and warns for a variant that repeats what an earlier one wrote.
+async function renderVariants(
+  state: VisitState,
+  template: RegisteredTemplate,
+  node: TemplateNode[TemplateKind],
+  contexts: Array<TemplateContext>,
+  pointer?: string,
+): Promise<void> {
+  const written = new Map<string, string>()
+  for (const variantContext of contexts) {
+    const files = await renderVariant(template, node, variantContext, pointer)
+    warnDroppedVariant(state, variantContext, written, files)
+  }
+}
+
 async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
   for (const template of state.templates[node.kind]) {
-    const written = new Set<string>()
-    for (const variantContext of variantContexts(state, template, node, ctx)) {
-      const files = await renderVariant(template, node, variantContext, pointer)
-      if (variantContext.variant === DEFAULT_VARIANT) for (const key of declarationKeys(files) ?? []) written.add(key)
-      else warnDroppedVariant(state, variantContext, written, files)
-    }
+    const contexts = variantContexts(state, template, node, ctx)
+    const [only] = contexts
+    // One context, as in every build without variants, has nothing to compare.
+    if (contexts.length === 1 && only) await renderVariant(template, node, only, pointer)
+    else await renderVariants(state, template, node, contexts, pointer)
   }
 }
 
@@ -310,8 +356,10 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const { name } = ctx.plugin
       const resolver = getResolver(name, ctx.memo)
       resolver.setTags(ctx.meta.tags)
-      const templates = (ctx.memo.get(slot.templates(name)) as Array<RegisteredTemplate> | undefined) ?? []
+      const templates = templatesOf(ctx.memo, name)
       if (!templates.length) return
+      const { exclude, include, override, variants } = pluginOptions(ctx)
+      const rules: VariantRules = { exclude, include, override, variants }
       const ofKind = (kind: TemplateKind) => templates.filter((template) => template.kind === kind)
 
       const state: VisitState = {
@@ -325,6 +373,8 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         resolvedOperations: new Map(),
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
+        rules,
+        hasVariantRules: hasVariantRules(rules),
         droppedVariants: new Set(),
       }
       ctx.memo.set(slot.visit(name), state)

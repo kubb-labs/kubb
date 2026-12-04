@@ -1,7 +1,8 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb, type Variants } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
-import { type RegisteredTemplate, slot } from './composables.ts'
+import { declaredVariants, slot, templatesOf } from './registry.ts'
+import { DEFAULT_VARIANT } from './resolver/resolveOptions.ts'
 import type { PrinterContext } from './types.ts'
 
 export type FileContext = Pick<
@@ -48,23 +49,34 @@ export type LocationOptions = {
 }
 
 /**
- * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
- * With `variant`, the options that variant of `node` renders with, or `null` when the rules leave the variant out.
+ * The options `variant` of `node` renders with in a plugin, after its `include`, `exclude` and `override` rules, or `null`
+ * when the rules leave out the node or the variant, or no template or `variants` entry declares the variant for the node.
  */
 export function resolvePluginOptions({
   ctx,
   node,
   plugin,
-  variant,
+  variant = DEFAULT_VARIANT,
 }: {
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
+  /**
+   * @default 'default'
+   */
   variant?: string
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
   const { exclude, include, override, variants } = base
-  return ctx.getResolver(plugin).default.options(node, { options: base, exclude, include, override, variant, variants })
+  return ctx.getResolver(plugin).default.options(node, {
+    options: base,
+    exclude,
+    include,
+    override,
+    variant,
+    variants,
+    declaredVariants: (target, options) => declaredVariants(ctx.memo, plugin, target, options),
+  })
 }
 
 function toLocation({
@@ -141,8 +153,8 @@ function operationFile(
 
 // A plugin without schema templates writes no schema file for an operation file to clash with.
 function writesSchemaFiles(ctx: FileContext, pluginName: string): boolean {
-  const templates = ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined
-  return !templates?.length || templates.some((template) => template.kind === 'Schema')
+  const templates = templatesOf(ctx.memo, pluginName)
+  return !templates.length || templates.some((template) => template.kind === 'Schema')
 }
 
 /**

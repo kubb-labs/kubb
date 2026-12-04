@@ -162,6 +162,35 @@ describe('jsxRenderer', () => {
     ).rejects.toThrow("[jsx] 'stray text' should be part of a <Code> or <Raw> component when using the <File/> component")
   })
 
+  it('keeps the code inside an Origin in a declaration body', async () => {
+    const renderer = jsxRenderer()
+    await renderer.render(
+      <File baseName="pet.ts" path="src/pet.ts">
+        <Const name="pet">
+          <Origin pointer="#/components/schemas/Pet">{'{}'}</Origin>
+        </Const>
+      </File>,
+    )
+
+    expect(ast.node.getText(renderer.files[0]!.sources[0]!.nodes)).toBe('{}')
+  })
+
+  it.each([
+    { title: 'a Code', child: <Code name="inner">{'1'}</Code>, tag: 'kubb-code' },
+    { title: 'a Raw', child: <Raw>{'1'}</Raw>, tag: 'kubb-raw' },
+    { title: 'a File.Import', child: <File.Import name="z" path="zod" />, tag: 'kubb-import' },
+  ])('throws KUBB_RENDER_FAILED for $title inside a Function body instead of dropping it', async ({ child, tag }) => {
+    const renderer = jsxRenderer()
+
+    await expect(
+      renderer.render(
+        <File baseName="pet.ts" path="src/pet.ts">
+          <Function name="pet">{child}</Function>
+        </File>,
+      ),
+    ).rejects.toThrow(`<${tag}> cannot be part of a code body`)
+  })
+
   it('throws KUBB_RENDER_FAILED for an async component instead of dropping its files', async () => {
     const renderer = jsxRenderer()
     // Typed as a component on purpose: the type check refuses an async one, but plain JavaScript does not.

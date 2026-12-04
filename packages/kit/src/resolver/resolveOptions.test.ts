@@ -1,7 +1,9 @@
 import { ast } from '@kubb/ast'
-import type { Variants } from '@kubb/core'
+import { type Variants, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
+import { slot } from '../registry.ts'
 import { resolveOptions, resolveVariants } from './resolveOptions.ts'
+import { Resolver } from './resolver.ts'
 
 type Options = { output: string }
 
@@ -76,6 +78,23 @@ describe('resolveOptions', () => {
     expect(resolveOptions<Options | undefined>(operation, { options: undefined, override: [...override] })).toStrictEqual({ output: 'b' })
   })
 
+  it.each([
+    { title: 'an operation', node: operation },
+    { title: 'a schema', node: schema },
+  ])('keeps $title for an empty include, as the visitor does', ({ node }) => {
+    const options = fresh()
+
+    expect(resolveOptions<Options>(node, { options, include: [] })).toBe(options)
+  })
+
+  it('does not reuse a result for other rule lists with the same options', () => {
+    const options = fresh()
+
+    expect(resolveOptions<Options>(operation, { options, exclude: [{ type: 'tag', pattern: 'pets' }] })).toBeNull()
+    expect(resolveOptions<Options>(operation, { options, exclude: [{ type: 'tag', pattern: 'store' }] })).toBe(options)
+    expect(resolveOptions<Options>(operation, { options, override: [{ type: 'tag', pattern: 'pets', options: { output: 'b' } }] })).toEqual({ output: 'b' })
+  })
+
   it('does not reuse an include-filtered result for a call without include', () => {
     const options = fresh()
     const exclude = [{ type: 'schemaName' as const, pattern: '^Other$' }]
@@ -143,5 +162,48 @@ describe('resolveOptions with a variant', () => {
     expect(resolveOptions<Options>(operation, { ...context, variant: 'mock' })).toEqual({ output: 'mock' })
     expect(resolveOptions<Options>(operation, { ...context, variant: 'hidden' })).toBeNull()
     expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [{ type: 'tag', pattern: 'pets' }], variant: 'default' })).toBeNull()
+  })
+
+  const declaredVariants = (_node: unknown, options: Options) => (options.output === 'a' ? ['suspense'] : [])
+
+  it.each([
+    { title: 'default', variant: 'default', expected: { output: 'a' } },
+    { title: 'a name the templates declare', variant: 'suspense', expected: { output: 'a' } },
+    { title: 'a name a matching variants entry adds', variant: 'mock', expected: { output: 'mock' } },
+    { title: 'a name nothing declares', variant: 'unknown', expected: null },
+    { title: 'a name only an entry for other nodes adds', variant: 'input', expected: null },
+  ])('resolves $title', ({ variant, expected }) => {
+    const variants: Array<Variants<Options>> = [
+      { type: 'tag', pattern: 'pets', variants: { mock: { options: { output: 'mock' } } } },
+      { type: 'tag', pattern: 'store', variants: { input: {} } },
+    ]
+
+    expect(resolveOptions<Options>(operation, { options: fresh(), variants, declaredVariants, variant })).toEqual(expected)
+  })
+
+  it('leaves out a declared name whose function returns false for the node options', () => {
+    const override = [{ type: 'tag', pattern: 'pets', options: { output: 'b' } } as const]
+
+    expect(resolveOptions<Options>(operation, { options: fresh(), override, declaredVariants, variant: 'suspense' })).toBeNull()
+  })
+})
+
+describe('Resolver default.options', () => {
+  const templates = [
+    { kind: 'Operation', variants: { suspense: () => true, hidden: () => false } },
+    { kind: 'Schema', variants: { input: () => true } },
+  ]
+  const memo = new Map<string, unknown>([[slot.templates('plugin-a'), templates]])
+
+  it.each([
+    { variant: 'suspense', kept: true },
+    { variant: 'hidden', kept: false },
+    { variant: 'input', kept: false },
+    { variant: 'unknown', kept: false },
+  ])('reads the variants the plugin templates declare for the node: $variant', ({ variant, kept }) => {
+    const options = fresh()
+    const resolved = withContext({ memo } as never, () => new Resolver({ pluginName: 'plugin-a' }).default.options<Options>(operation, { options, variant }))
+
+    expect(resolved).toBe(kept ? options : null)
   })
 })

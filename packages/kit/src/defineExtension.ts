@@ -7,7 +7,8 @@ import {
   type PluginType,
   type PluginVisitHooks,
 } from '@kubb/core'
-import { addGenerator, addMacro, addTemplate, provide, setMacros, setPrinter, setResolver, slot } from './composables.ts'
+import { addGenerator, addMacro, addTemplate, provide, setMacros, setPrinter, setResolver } from './composables.ts'
+import { slot } from './registry.ts'
 import { generatorVisitor } from './visitor.ts'
 
 type AnyHook = (...args: Array<never>) => unknown
