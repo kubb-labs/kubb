@@ -98,14 +98,6 @@
     "@kubb/kit": "workspace:*",
     "tsdown": "catalog:"
   },
-  "peerDependencies": {
-    "tsdown": "^0.23.1"
-  },
-  "peerDependenciesMeta": {
-    "tsdown": {
-      "optional": true
-    }
-  },
   "engines": {
     "node": ">=22.22"
   }

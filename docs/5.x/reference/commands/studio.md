@@ -145,7 +145,7 @@ Each `--allow-*` flag grants one permission, and each is off by default. [Permis
 `snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
 
 > [!IMPORTANT]
-> `snapshot` builds the package's `dist` files with tsdown: the project's own, or the one on `PATH`. Install it with `npm i -D tsdown`, or globally in CI with `npm i -g tsdown`. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it for you.
+> `snapshot` builds the package's `dist` files with tsdown: the project's own, or the one on `PATH`. Install it with `npm i -D tsdown --legacy-peer-deps` (npm 10 fails on tsdown's optional peers without the flag), or globally in CI with `npm i -g tsdown`. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it for you.
 
 ## Snapshot output
 

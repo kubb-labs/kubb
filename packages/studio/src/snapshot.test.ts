@@ -164,7 +164,7 @@ describe('createSnapshotPackage', () => {
 
   it('asks to install tsdown when neither the project nor PATH has it', async () => {
     await expect(loadTsdown({ load: () => Promise.reject(missingTsdown), detect: async () => null })).rejects.toMatchObject({
-      diagnostic: { help: 'Run `npm i -D tsdown` in the project, or `npm i -g tsdown` in CI. kubb-labs/action installs it for you.' },
+      diagnostic: { help: 'Run `npm i -D tsdown --legacy-peer-deps` in the project, or `npm i -g tsdown` in CI. kubb-labs/action installs it for you.' },
     })
   })
 

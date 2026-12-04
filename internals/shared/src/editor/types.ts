@@ -86,6 +86,11 @@ export type ExtensionEntry = {
   manifest: ExtensionManifest
   /** Ships with `kubb` at its version, so updating `kubb` updates it and `kubb update` cannot. */
   bundled?: true
+  /**
+   * `false` when only `kubb` can reach it, so kubb.config.ts cannot import it, as in a strict pnpm or Yarn PnP layout.
+   * Left out when the project resolves it.
+   */
+  importable?: false
 }
 
 /** Installed extensions by package name, the only ones Studio may import besides `@kubb/plugin-*`. */
