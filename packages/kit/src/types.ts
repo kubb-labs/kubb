@@ -104,11 +104,6 @@ export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType =
   /**
    * Named alternatives of the output for one node. `render` always runs as `'default'`, then once per key whose function
    * returns `true`, with the key in `ctx.variant`. An `'Operations'` template has no variants.
-   *
-   * @example Suspense variant
-   * ```ts
-   * variants: { suspense: ({ options }) => !!options.suspense }
-   * ```
    */
   variants?: TKind extends 'Operations' ? never : Record<string, TemplateVariant<TKind, TOptions>>
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>

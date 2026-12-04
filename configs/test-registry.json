@@ -137,7 +137,6 @@
   "packages/kit/src/utils/mergeAdjacentSchemas.test.ts": "Merge boundary at a named object; adapter-oas composition.test.ts does not cover merging.",
   "packages/kit/src/utils/names.test.ts": "childName and enumPropName build every nested schema and enum name; the empty-part and no-parent branches have no other test.",
   "packages/kit/src/visitor.options.test.ts": "Include, exclude, override and macro handling in kit's visitor: extension and method filters, override output mode, one transformed node per operation.",
-  "packages/kit/src/visitor.variants.test.ts": "Only end-to-end check of template variants in kit's visitor: the main render, variant functions, variant entries in include, exclude and override, the plugin `variants` option, and one printer per variant options.",
   "packages/kit/src/visitor.test.ts": "Only check of kit's defineExtension and memo-backed composables end to end: macros, a resolver patch, match, the operations batch, operation-include pruning, tags, and the error for a plugin defined with core.",
   "packages/kit/src/visitor.walk.test.ts": "Kit's visitor walk: node-outer plugin order, crash sites, shared memo, name reservations, shared schema placement and generator match filtering.",
   "packages/kubb/src/defineConfig.test.ts": "Golden path: config defaults for parsers, reporters, barrel plugin and every config shape, plus types.",

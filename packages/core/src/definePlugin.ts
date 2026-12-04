@@ -322,14 +322,7 @@ export type Override<TOptions> = Filter & {
  *
  * @example
  * ```ts
- * variants: [
- *   {
- *     type: 'operationId',
- *     pattern: 'listUsers',
- *     name: 'error',
- *     options: { status: 500 },
- *   },
- * ]
+ * variants: [{ type: 'operationId', pattern: 'listUsers', name: 'error', options: { status: 500 } }]
  * ```
  */
 export type Variants<TOptions> = (ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension) & {

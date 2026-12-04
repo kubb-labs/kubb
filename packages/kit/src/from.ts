@@ -104,7 +104,6 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  // A `{ variant }` that no template or `variants` entry of the plugin names, such as a content type, is a name inside the `default` output.
   const isTemplateVariant = (variant: string): boolean => {
     const templates = (ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined) ?? []
     const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions

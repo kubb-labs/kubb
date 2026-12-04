@@ -13,9 +13,6 @@ export type ResolveOptionsContext<TOptions> = {
    * when the rules leave the variant out.
    */
   variant?: string
-  /**
-   * The plugin's `variants` option, for a `variant` it adds.
-   */
   variants?: ReadonlyArray<Variants<TOptions>>
 }
 
@@ -176,10 +173,7 @@ function variantOptions<TOptions>({
   )
 }
 
-/**
- * The options of each variant of a node the rules keep, by name. `names` are the variants to resolve, such as `default`
- * and the ones a template declares, and the plugin's `variants` option adds its own. `options` are the node's own.
- */
+// `names` are the variants a template declares. The plugin's `variants` option adds its own.
 export function resolveVariants<TOptions>({
   node,
   names,
