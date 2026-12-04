@@ -137,6 +137,7 @@
     "@farmfe/core": "^1.7.0 || ^2.0.0",
     "@nuxt/kit": "^3.14.0 || ^4",
     "@nuxt/schema": "^3.14.0 || ^4",
+    "@rspack/core": "^1 || ^2",
     "esbuild": "*",
     "rolldown": ">=1",
     "rollup": "^3 || ^4",
@@ -151,6 +152,9 @@
       "optional": true
     },
     "@nuxt/schema": {
+      "optional": true
+    },
+    "@rspack/core": {
       "optional": true
     },
     "esbuild": {

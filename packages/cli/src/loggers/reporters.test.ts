@@ -21,7 +21,7 @@ import { createMockedPlugin } from '@kubb/core/mocks'
 import { getAgentProfile } from 'gunshi/agent'
 import { describe, expect, it, vi } from 'vitest'
 import * as env from '../utils/env.ts'
-import installReporters from './reporters.ts'
+import installReporters, { collectReporters } from './reporters.ts'
 import { createPlainWriter } from './plainWriter.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
@@ -436,5 +436,24 @@ describe('studio session events', () => {
     }, logLevel.silent)
 
     expect(lines).toStrictEqual(['✗ token revoked'])
+  })
+})
+
+describe('collectReporters', () => {
+  const reporter = (name: string) => createReporter({ name, report: () => {} })
+
+  it('merges the reporters of every config by name, the first config winning', () => {
+    const first = reporter('cli')
+    const html = reporter('html')
+
+    const reporters = collectReporters([{ reporters: [first] }, { reporters: [reporter('cli'), html] }], [])
+
+    expect(reporters).toStrictEqual([first, html])
+  })
+
+  it('falls back when no config registers a reporter', () => {
+    const fallback = [reporter('cli')]
+
+    expect(collectReporters([{}, { reporters: [] }], fallback)).toStrictEqual(fallback)
   })
 })

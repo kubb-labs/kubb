@@ -80,6 +80,18 @@ describe('detectCi', () => {
     expect(detectCi({})).toBeNull()
   })
 
+  it.each([
+    { ci: 'GitHub Actions', missing: 'the repository', env: { GITHUB_ACTIONS: 'true', GITHUB_RUN_ID: '987' } },
+    { ci: 'GitHub Actions', missing: 'the scope', env: { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY_ID: '123456' } },
+    { ci: 'GitLab CI', missing: 'the project', env: { GITLAB_CI: 'true', CI_COMMIT_REF_SLUG: 'main' } },
+    { ci: 'GitLab CI', missing: 'the scope', env: { GITLAB_CI: 'true', CI_PROJECT_ID: '77' } },
+    { ci: 'Bitbucket Pipelines', missing: 'the repository', env: { BITBUCKET_BUILD_NUMBER: '5', BITBUCKET_PR_ID: '3' } },
+    { ci: 'CircleCI', missing: 'the owner', env: { CIRCLECI: 'true', CIRCLE_PROJECT_REPONAME: 'api', CIRCLE_BRANCH: 'main' } },
+    { ci: 'CircleCI', missing: 'the scope', env: { CIRCLECI: 'true', CIRCLE_PROJECT_USERNAME: 'acme', CIRCLE_PROJECT_REPONAME: 'api' } },
+  ])('returns null when $ci leaves out $missing, so no two projects share an id', ({ env }) => {
+    expect(detectCi(env)).toBeNull()
+  })
+
   it('derives an id from CircleCI', () => {
     expect(
       detectCi({

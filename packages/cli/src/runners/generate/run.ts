@@ -23,13 +23,13 @@ import {
 import { version } from '../../../package.json'
 import { type RunResult, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
-import installReporters, { selectReporters } from '../../loggers/reporters.ts'
+import installReporters, { collectReporters, selectReporters } from '../../loggers/reporters.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
 import { logBanner } from '../../ui/mascot.ts'
 import { createSpinner } from '../../ui/spinner.ts'
-import { loadConfigs } from '../../config.ts'
+import { type LoadConfigsResult, loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
@@ -325,9 +325,10 @@ function reportOutcome({
   if (outputCheck?.changed) process.exitCode = 1
 }
 
-async function isUpToDate(configs: ReadonlyArray<Config>): Promise<boolean> {
+// `configFile` lets core rebuild when the config imports a relative module, whose changes the lockfile does not see.
+async function isUpToDate(configs: ReadonlyArray<Config>, configFile: string): Promise<boolean> {
   for (const config of configs) {
-    if (!(await Kubb.isUpToDate(config))) return false
+    if (!(await Kubb.isUpToDate(config, { configFile }))) return false
   }
 
   return true
@@ -341,8 +342,9 @@ async function generateOrSkip({
   lockfile,
   watchMode,
   canSkip,
-}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean }): Promise<boolean> {
-  if (canSkip && (await isUpToDate(configs))) {
+  configFile,
+}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; configFile: string }): Promise<boolean> {
+  if (canSkip && (await isUpToDate(configs, configFile))) {
     if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
     return true
   }
@@ -374,7 +376,7 @@ async function loadConfigsWithBanner({
   logLevel: number
   quiet: boolean
   json: boolean
-}): Promise<Array<Config> | undefined> {
+}): Promise<LoadConfigsResult | undefined> {
   // Once the config settles the banner jumps to its last frame, so no frame lands between log lines.
   const bannerCut = new AbortController()
   const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
@@ -393,7 +395,7 @@ async function loadConfigsWithBanner({
     if (!quiet) configSpinner.start('Loading config')
     const loaded = await loading
     if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
-    return loaded.configs
+    return loaded
   } catch (error) {
     if (!quiet) configSpinner.error('Config failed loading')
     if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
@@ -447,16 +449,17 @@ export async function run({
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
   if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
 
-  const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
-  if (!configs) {
+  const loaded = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
+  if (!loaded) {
     updateCheck.abort()
     process.exitCode = failureExitCode
     return
   }
+  const { configs } = loaded
 
   // Without a reporter nothing is printed, not even an error, so a config written without
   // `defineConfig` gets the same built-ins it would have registered.
-  const available = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
+  const available = collectReporters(configs, [cliReporter, jsonReporter, fileReporter, htmlReporter])
   const reporters = selectReporters(available, requestedNames)
   installReporters({ hooks, logLevel, reporters, dryRun, outputCheck, lockfile })
 
@@ -468,7 +471,7 @@ export async function run({
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
     // Only the `cli` reporter can do without the results of a build. The others report on each config.
     const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean) && requestedNames.every((name) => name === 'cli')
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip })
+    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip, configFile: loaded.configPath })
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()

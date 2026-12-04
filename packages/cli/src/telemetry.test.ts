@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import process from 'node:process'
+import { stripVTControlCharacters } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape } from './telemetry.ts'
+import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, telemetryNotice, toOptionShape } from './telemetry.ts'
 import type { OtlpPayloadOptions, OtlpSpan } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
@@ -23,6 +24,16 @@ function payload(overrides: Partial<OtlpPayloadOptions> = {}) {
 function getSpan(overrides: Partial<OtlpPayloadOptions> = {}) {
   return payload(overrides).resourceSpans[0]!.scopeSpans[0]!.spans[0]!
 }
+
+describe('telemetryNotice', () => {
+  it('links the telemetry page and says how to turn it off, without claiming no personal data', () => {
+    const notice = stripVTControlCharacters(telemetryNotice())
+
+    expect(notice).toContain('https://kubb.dev/docs/5.x/reference/telemetry')
+    expect(notice).toContain('KUBB_DISABLE_TELEMETRY=1')
+    expect(notice).not.toContain('personal data')
+  })
+})
 
 describe('isDisabled', () => {
   it('returns true when the telemetry host cannot be reached at all', () => {

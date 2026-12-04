@@ -10,7 +10,7 @@ import { createKubb, Diagnostics, type RegistryEntry } from '@kubb/core'
 import { loadConfigs } from '../../config.ts'
 import { isHttpUrl, pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
-import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
+import { logBlock, logStep, logWarn, reportError } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { fetchRegistryIndex, incompatibility, installSpec, registryUrl } from '../../utils/registry.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
@@ -29,14 +29,49 @@ import {
 } from './utils.ts'
 import { version } from '../../../package.json'
 
-function cancelAndExit(message = 'Operation canceled.'): never {
-  clack.cancel(message)
-  process.exit(0)
+/** Thrown when the user cancels a prompt. `run` catches it and ends without changing anything more. */
+class InitCanceledError extends Error {
+  constructor(message = 'Operation canceled.') {
+    super(message)
+    this.name = 'InitCanceledError'
+  }
+}
+
+function cancel(message?: string): never {
+  throw new InitCanceledError(message)
 }
 
 function unwrap<T>(value: T): Exclude<T, symbol> {
-  if (clack.isCancel(value)) cancelAndExit()
+  if (clack.isCancel(value)) cancel()
   return value as Exclude<T, symbol>
+}
+
+/**
+ * Stops before anything changes when `kubb.config.ts` exists and the run may not overwrite it.
+ * `--force` overwrites it. `--yes` without `--force` fails, and a run whose flags answer every
+ * question asks first. An interactive run asks at its review step, so `reviewed` skips this check.
+ */
+async function guardExistingConfig({
+  configPath,
+  yes,
+  force,
+  reviewed,
+}: {
+  configPath: string
+  yes: boolean
+  force: boolean
+  reviewed: boolean
+}): Promise<void> {
+  if (force || reviewed || !(await exists(configPath))) return
+  if (yes)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: `${KUBB_CONFIG_FILENAME} already exists, and --yes does not overwrite it.`,
+      help: `Pass --force to overwrite ${KUBB_CONFIG_FILENAME}, or run kubb init without --yes to review the change.`,
+    })
+  const overwrite = unwrap(await clack.confirm({ message: `${KUBB_CONFIG_FILENAME} exists. Overwrite it?`, initialValue: false }))
+  if (!overwrite) cancel('Keeping existing configuration.')
 }
 
 export type InitOptions = {
@@ -44,6 +79,12 @@ export type InitOptions = {
    * When `true`, skips all interactive prompts and uses the detected or default values.
    */
   yes: boolean
+  /**
+   * When `true`, overwrites an existing `kubb.config.ts` without asking. Without it, `--yes` stops
+   * when the config exists.
+   * @default false
+   */
+  force?: boolean
   /**
    * Input path flag value from `--input`. When provided, skips the input prompt.
    */
@@ -120,8 +161,11 @@ function generateCommand({ packageManager, script, watch }: { packageManager: Pa
  * `generate` script, and runs the first generation.
  * Pass `yes: true` to skip all prompts and print one line per step.
  */
-export async function run({ yes, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
+export async function run({ yes, force = false, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
   const cwd = process.cwd()
+  const configPath = path.join(cwd, KUBB_CONFIG_FILENAME)
+  // Flags for all three choices leave nothing to ask or review, as before the review step existed
+  const answered = yes || Boolean(inputFlag && outputFlag && pluginsFlag)
 
   if (!yes) logIntro({ title: isInteractiveRun({ yes, dryRun: dryRun.enabled }) ? undefined : 'Set up Kubb' })
 
@@ -132,10 +176,12 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     )
     registry.catch(() => {})
 
+    await guardExistingConfig({ configPath, yes, force, reviewed: !answered })
+
     if (!(await exists(path.join(cwd, 'package.json')))) {
       if (!yes) {
         const shouldInit = unwrap(await clack.confirm({ message: 'No package.json found. Would you like to create one?', initialValue: true }))
-        if (!shouldInit) cancelAndExit()
+        if (!shouldInit) cancel()
       }
 
       const packageManager = await detectPackageManager(cwd)
@@ -231,8 +277,6 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
       return plugins.filter((entry) => values.includes(entry.id))
     }
 
-    // Flags for all three choices leave nothing to ask or review, as before the review step existed
-    const answered = yes || Boolean(inputFlag && outputFlag && pluginsFlag)
     if (!answered) {
       let firstPass = true
       while (true) {
@@ -255,7 +299,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
         const packages = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
         logStep(`Review ${KUBB_CONFIG_FILENAME}`)
         logBlock([...config.trimEnd().split('\n'), '', `${styleText('dim', 'Installs')}  ${packages.join(' ')} with ${packageManager.name}`])
-        const configExists = await exists(path.join(cwd, KUBB_CONFIG_FILENAME))
+        const configExists = await exists(configPath)
         const confirmed = unwrap(
           await clack.select({
             message: configExists ? `${KUBB_CONFIG_FILENAME} exists. Overwrite it?` : 'Create it?',
@@ -277,12 +321,6 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
         severity: 'error',
         message: `${missing.join('\n')}\nAdd the missing plugins and run kubb init again.`,
       })
-    }
-
-    const configPath = path.join(cwd, KUBB_CONFIG_FILENAME)
-    if (answered && !yes && (await exists(configPath))) {
-      const overwrite = unwrap(await clack.confirm({ message: `${KUBB_CONFIG_FILENAME} exists. Overwrite it?`, initialValue: false }))
-      if (!overwrite) cancelAndExit('Keeping existing configuration.')
     }
 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
@@ -336,7 +374,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
         { message: 'run the first generation', resolve: () => 0 },
       )
     } catch (error) {
-      logError(error instanceof Error ? error.message : String(error))
+      reportError(error)
       const message = `Kubb is set up, but the first run failed. Fix the error, then run ${generateCommand({ packageManager, script, watch: false })}.`
       if (yes) console.log(message)
       else logOutro(styleText('yellow', message))
@@ -350,8 +388,9 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
     logOutro(`${styleText('green', '✓ Kubb is set up')}\n   ${styleText('dim', 'Next')}  ${generateCommand({ packageManager, script, watch: true })}`)
   } catch (error) {
-    logError(styleText('red', 'An error occurred during initialization'))
-    logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
+    // A canceled prompt is not a failure to report, but a script must not read it as success.
+    if (error instanceof InitCanceledError) clack.cancel(error.message)
+    else reportError(error)
     process.exitCode = 1
   }
 }

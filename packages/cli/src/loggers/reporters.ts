@@ -164,6 +164,8 @@ class Reporters {
   }
 }
 
+export type { Reporters }
+
 /** Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, and is skipped when `json` owns stdout. */
 function installReporters(options: ReportersOptions): Reporters {
   return new Reporters(options)
@@ -174,4 +176,16 @@ export default installReporters
 /** Picks the reporters whose `name` is in `names`, in the given order (the CLI maps `--reporter` to this); duplicates and unknown names are skipped. */
 export function selectReporters(reporters: ReadonlyArray<Reporter>, names: ReadonlyArray<string>): Array<Reporter> {
   return [...new Set(names)].flatMap((name) => reporters.find((reporter) => reporter.name === name) ?? [])
+}
+
+/**
+ * The reporters the configs register, merged by name, so a reporter set on any config of a multi-config file runs.
+ * When two configs register the same name, the first one wins. Returns `fallback` when no config registers any.
+ */
+export function collectReporters(configs: ReadonlyArray<{ reporters?: ReadonlyArray<Reporter> }>, fallback: ReadonlyArray<Reporter>): Array<Reporter> {
+  const byName = new Map<string, Reporter>()
+  for (const reporter of configs.flatMap((config) => config.reporters ?? [])) {
+    if (!byName.has(reporter.name)) byName.set(reporter.name, reporter)
+  }
+  return byName.size ? [...byName.values()] : [...fallback]
 }

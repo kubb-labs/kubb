@@ -70,6 +70,40 @@ describe('kubb init', () => {
     expect(clack.confirm).toHaveBeenCalledWith(expect.objectContaining({ initialValue: false }))
   })
 
+  it('stops with --yes when a config exists, and names --force', async () => {
+    await writeFile(path.join(cwd, 'kubb.config.ts'), '// Old config\nexport default {}\n')
+
+    await run({ yes: true, input: './openapi.yaml', output: './gen', plugins: 'ts', dryRun: off })
+
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe('// Old config\nexport default {}\n')
+    expect(installPackages).not.toHaveBeenCalled()
+    expect(output.join('\n')).toContain('kubb.config.ts already exists, and --yes does not overwrite it.')
+    expect(output.join('\n')).toContain('fix: Pass --force to overwrite kubb.config.ts')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('overwrites an existing config with --yes --force', async () => {
+    await writeFile(path.join(cwd, 'kubb.config.ts'), '// Old config\nexport default {}\n')
+
+    await run({ yes: true, force: true, input: './openapi.yaml', output: './gen', plugins: 'ts', dryRun: off })
+
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs()]')
+    expect(clack.confirm).not.toHaveBeenCalled()
+  })
+
+  it('ends a canceled run with exit code 1 instead of exiting the process', async () => {
+    await writeFile(path.join(cwd, 'kubb.config.ts'), '// Old config\nexport default {}\n')
+    vi.mocked(clack.confirm).mockResolvedValueOnce(false)
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+
+    await run({ yes: false, input: './openapi.yaml', output: './gen', plugins: 'ts', dryRun: off })
+
+    expect(exit).not.toHaveBeenCalled()
+    expect(installPackages).not.toHaveBeenCalled()
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe('// Old config\nexport default {}\n')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('asks nothing with --yes and flags, and keeps the setup when the first run fails', async () => {
     await run({ yes: true, input: './openapi.yaml', plugins: 'ts,zod', output: 'src/api', dryRun: off })
 

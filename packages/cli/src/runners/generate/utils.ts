@@ -91,6 +91,8 @@ class BuildTracker {
   }
 }
 
+export type { BuildTracker }
+
 export function createBuildTracker(hooks: Hookable<KubbHooks>): BuildTracker {
   return new BuildTracker(hooks)
 }

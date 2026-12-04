@@ -56,7 +56,7 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
     const file = findConfigFile()
     if (!file) {
       throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequired,
+        code: Diagnostics.code.configNotFound,
         severity: 'error',
         message: `[${name}] Config is not set`,
         help: 'Pass your Kubb config as the `config` option of the plugin, or add a `kubb.config.ts`.',
@@ -64,6 +64,14 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       })
     }
     return loadConfigFile<UserConfig>({ file, cli: {} })
+  }
+
+  // A missing config fails the import that needs it, so only a config that exists and fails to load is worth a warning at the start.
+  function warnConfigFailed(error: unknown): void {
+    if (Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.configNotFound) return
+    console.warn(
+      [`[${name}] Could not load the Kubb config. Imports of spec files fail until you fix it.`, ...Diagnostics.format(Diagnostics.from(error))].join('\n'),
+    )
   }
 
   // Loaded once per instance, like the generation below: restart the build after editing the config file.
@@ -108,7 +116,10 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
       enforce: 'pre',
       // `loadInclude` cannot wait, so the configs are read here first. A missing config fails the import that needs it, not the start.
       async buildStart() {
-        const configs = await loadConfigsOnce().catch(() => [])
+        const configs = await loadConfigsOnce().catch((error: unknown) => {
+          warnConfigFailed(error)
+          return []
+        })
         inputs = new Set(configs.map((config) => resolveInput(config, process.cwd())).filter((input) => input !== undefined))
       },
       // Vite 7 and older run their JSON plugin on every `.json` id and ignore `moduleType`, so a JSON input gets a virtual id.

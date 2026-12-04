@@ -55,13 +55,14 @@ Kubb installs `kubb` at the CLI version and each plugin at its registry pin. It 
 
 | Flag              | Alias | Default | What it does                                                                                                                                                                      |
 | ----------------- | ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--yes`           | `-y`  | `false` | Skip every prompt and the review, and use the defaults. Overwrites an existing `kubb.config.ts`.                                                                                  |
+| `--yes`           | `-y`  | `false` | Skip every prompt and the review, and use the defaults. Stops when `kubb.config.ts` exists, unless you also pass `--force`.                                                       |
+| `--force`         |       | `false` | Overwrite an existing `kubb.config.ts` without asking.                                                                                                                            |
 | `--input <path>`  | `-i`  |         | Spec path or URL. Skips the spec question.                                                                                                                                        |
 | `--output <path>` | `-o`  |         | Output folder. Skips the output question.                                                                                                                                         |
 | `--plugins <ids>` |       |         | Comma-separated [registry ids](/docs/5.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An id the registry does not list stops `kubb init`. |
 | `--dry-run`       |       | `false` | Run the wizard without installing packages, writing files, or generating.                                                                                                         |
 
-Each value flag skips only its own question. Pass all three to also skip the review. Without `--yes`, Kubb still asks before it overwrites `kubb.config.ts`.
+Each value flag skips only its own question. Pass all three to also skip the review. Without `--yes`, Kubb still asks before it overwrites `kubb.config.ts`. With `--yes`, it stops instead, so pass `--force` to overwrite the config.
 
 ## Examples
 
@@ -88,7 +89,8 @@ Kubb is set up. Run npm run generate after changing the spec.
 
 | Code | When                                                                                                                                                              |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Kubb is set up, or you canceled a prompt.                                                                                                                         |
+| `0`  | Kubb is set up.                                                                                                                                                   |
+| `1`  | You canceled a prompt, or `kubb.config.ts` exists and you passed `--yes` without `--force`.                                                                       |
 | `1`  | The first generation fails. The setup stays.                                                                                                                      |
 | `1`  | A plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is not in the registry, the registry cannot be read, or the install fails. |
 

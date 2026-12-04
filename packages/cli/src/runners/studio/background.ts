@@ -234,7 +234,13 @@ export function controlPort(): number {
 
 export type WorkerServerOptions = { shutdown: AbortController }
 
-class WorkerServer {
+/** The control handle of the worker that owns the project lock. */
+export type WorkerControl = {
+  state(state: WorkerState): Promise<void>
+  close(): Promise<void>
+}
+
+class WorkerServer implements WorkerControl {
   readonly #record: WorkerRecord = { id: randomBytes(16).toString('hex'), pid: process.pid, port: 0, state: 'starting', startedAt: Date.now() }
   readonly #shutdown: AbortController
   readonly #server: Server
@@ -324,7 +330,7 @@ class WorkerServer {
   }
 }
 
-export type WorkerServerResult = WorkerServer | { existing: WorkerRecord }
+export type WorkerServerResult = WorkerControl | { existing: WorkerRecord }
 
 /** The listening port is the project lock, so stale state never needs a PID-based takeover. */
 export async function startWorkerServer(options: WorkerServerOptions): Promise<WorkerServerResult> {

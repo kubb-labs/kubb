@@ -49,7 +49,8 @@ function resolveCiIdentity(options: SnapshotOptions): CiContext {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
-      message: 'Could not detect a supported CI provider (GitHub Actions, GitLab CI, Bitbucket Pipelines, CircleCI). Pass --id.',
+      message: 'Could not detect a CI identity. Kubb reads it from GitHub Actions, GitLab CI, Bitbucket Pipelines, or CircleCI.',
+      help: 'Pass --id with a value unique to this repository and branch or pull request.',
     })
   }
 

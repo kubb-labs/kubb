@@ -7,7 +7,7 @@ try {
   const { run } = await import('../dist/index.js')
   await run(process.argv.slice(2))
 } catch (err) {
-  // The `onErrorCommand` hook already printed an argument error, which arrives as an AggregateError.
-  if (!(err instanceof AggregateError)) console.error(err)
+  // `run` prints a command's error itself and sets the exit code, so only a CLI that fails to load lands here.
+  console.error(err)
   process.exit(1)
 }

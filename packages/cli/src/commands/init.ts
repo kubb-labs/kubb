@@ -11,6 +11,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb init --yes --input ./openapi.yaml --plugins ts,zod --output src/api',
     'kubb init --plugins plugin-ts,plugin-axios,plugin-react-query',
     'kubb init --yes --dry-run',
+    'kubb init --yes --force',
   ].join('\n'),
   toKebab: true,
   args: {
@@ -18,6 +19,11 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
       type: 'boolean',
       description: 'Skip prompts and use the detected spec, the default plugin, and the default output folder',
       short: 'y',
+      default: false,
+    },
+    force: {
+      type: 'boolean',
+      description: 'Overwrite an existing kubb.config.ts without asking. With --yes, init stops when the config exists unless you pass --force',
       default: false,
     },
     input: {
@@ -42,6 +48,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   async run({ values, extensions }) {
     // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('../runners/init/run.ts')
-    await run({ yes: values.yes, input: values.input, output: values.output, plugins: values.plugins, dryRun: extensions[dryRunId] })
+    await run({ yes: values.yes, force: values.force, input: values.input, output: values.output, plugins: values.plugins, dryRun: extensions[dryRunId] })
   },
 })

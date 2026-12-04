@@ -33,7 +33,7 @@ describe('runValidate', () => {
 
     await runValidate({ input: 'spec.yaml' })
 
-    expect(validate).toHaveBeenCalledWith('spec.yaml', { throwOnError: true })
+    expect(validate).toHaveBeenCalledWith('spec.yaml', expect.objectContaining({ throwOnError: true }))
     const summary = stripVTControlCharacters(logSpy.mock.calls.flat().join('\n'))
     expect(summary).toContain('✓ Validation passed')
     expect(summary).toContain('1 specification validated')
@@ -118,6 +118,60 @@ describe('runValidate', () => {
     const { run } = await import('./run.ts')
     await run({ input: 'schema.graphql' })
     expect(await readFile(marker, 'utf8')).toBe('false')
+  })
+
+  it('warns before falling back to OpenAPI when a found config does not load', async () => {
+    await writeFile(join(cwd, 'kubb.config.mjs'), `throw new Error('Broken config')`)
+    const validate = vi.fn(async () => undefined)
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate }) }))
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'spec.yaml' })
+
+    const printed = stripVTControlCharacters(log.mock.calls.flat().join('\n'))
+    expect(printed).toContain('Could not load kubb.config.mjs.')
+    expect(printed).toContain('Broken config')
+    expect(printed).toContain('without the adapter and security rules of the config')
+    expect(printed).toContain('✓ Validation passed')
+    expect(validate).toHaveBeenCalled()
+  })
+
+  it('prints a failure with its diagnostic code', async () => {
+    await writeFile(join(cwd, 'kubb.config.mjs'), `export default { root: ${JSON.stringify(cwd)} }`)
+    using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'schema.graphql' })
+
+    expect(stripVTControlCharacters(error.mock.calls.flat().join('\n'))).toMatch(/^error KUBB_\w+: No adapter is configured/m)
+    process.exitCode = undefined
+  })
+
+  it('warns on a read from the built-in deny list when the config sets no security', async () => {
+    await writeFile(join(cwd, '.env'), 'TOKEN=secret')
+    await writeFile(
+      join(cwd, 'kubb.config.mjs'),
+      `
+      export default {
+        root: ${JSON.stringify(cwd)},
+        adapter: {
+          name: 'graphql', document: null, options: {},
+          async validate(_input, options) {
+            await options.harness.read('.env')
+          },
+        },
+      }
+    `,
+    )
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'schema.graphql' })
+
+    const printed = stripVTControlCharacters(log.mock.calls.flat().join('\n'))
+    expect(printed).toMatch(/warning KUBB_\w+: Read the local file .*\.env/)
+    expect(printed).toContain('✓ Validation passed')
   })
 
   it('does not substitute OpenAPI when a config has no adapter', async () => {

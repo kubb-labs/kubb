@@ -1,4 +1,5 @@
 import * as prompts from '@clack/prompts'
+import { Diagnostics } from '@kubb/core'
 import { isRichOutput } from '../utils/env.ts'
 import { clackWriter } from '../loggers/clackWriter.ts'
 import { plainWriter, SYMBOLS } from '../loggers/plainWriter.ts'
@@ -50,4 +51,29 @@ export function logError(message: string): void {
  */
 export function logStep(message: string): void {
   write('step', message)
+}
+
+/**
+ * Prints a failure as a diagnostic: the message, the code, and the help and cause when it has them.
+ * Pass `stderr: true` when stdout belongs to something else, such as JSON output or an MCP client.
+ *
+ * @example
+ * ```ts
+ * try {
+ *   await install()
+ * } catch (error) {
+ *   reportError(error)
+ *   process.exitCode = 1
+ * }
+ * ```
+ */
+export function reportError(error: unknown, { stderr = false }: { stderr?: boolean } = {}): void {
+  const message = Diagnostics.format(Diagnostics.from(error)).join('\n')
+  if (stderr) {
+    console.error(message)
+
+    return
+  }
+
+  logError(message)
 }

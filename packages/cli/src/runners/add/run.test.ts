@@ -127,6 +127,25 @@ describe('kubb add', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('installs nothing when the config passed with --config cannot be read', async () => {
+    stubFetch({ body: registryIndex([pluginX]) })
+
+    await run({ id: 'acme/plugin-x', configPath: './missing.ts', yes: true, install: true })
+
+    expect(output.join('\n')).toContain('Could not read missing.ts. Check the path passed with --config.')
+    expect(installPackages).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('prints a failure with its diagnostic code and help', async () => {
+    await run({ yes: true, install: true })
+
+    const printed = output.join('\n')
+    expect(printed).toMatch(/error KUBB_\w+: Pass a registry id, such as plugin-zod, when using --yes\./)
+    expect(printed).toContain('fix: Run `kubb add plugin-zod --yes`, or drop `--yes` to pick from a list.')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('searches the registry in memory, marking installed extensions as not selectable', async () => {
     const adapterX = registryEntry({
       name: 'adapter-x',

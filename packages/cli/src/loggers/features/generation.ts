@@ -99,6 +99,8 @@ class Generation {
   }
 }
 
+export type { Generation }
+
 export function createGeneration(options: GenerationOptions): Generation {
   return new Generation(options)
 }

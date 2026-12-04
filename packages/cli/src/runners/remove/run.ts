@@ -3,10 +3,10 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readConfig, readImports } from '@internals/shared'
-import { getErrorMessage, pascalCase, read } from '@internals/utils'
+import { pascalCase, read } from '@internals/utils'
 import { Diagnostics, readInstalledPackages } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
-import { logBlock, logError, logStep } from '../../ui/log.ts'
+import { logBlock, logStep, reportError } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { closestIds, fetchRegistryIndex, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
@@ -162,7 +162,7 @@ export async function run({ id: input, configPath, yes, uninstall, dryRun = fals
       'Next     kubb generate',
     ])
   } catch (error) {
-    logError(getErrorMessage(error))
+    reportError(error)
     fail('Remove failed', ['  See the error above'])
   }
 }

@@ -47,13 +47,28 @@ type BootstrapOptions = {
   force?: boolean
   lockfile?: boolean
   dryRun?: boolean
+  /**
+   * The config file the mocked loader reports.
+   * @default `<cwd>/kubb.config.ts`
+   */
+  configPath?: string
 }
 
 /**
  * Runs the command with no configs to generate, so only the bootstrap Configuration group renders.
  * Non-rich, so the group is plain text an assertion can read.
  */
-async function bootstrap({ fail = false, reporters, configs = [], check, diff, force, lockfile = true, dryRun }: BootstrapOptions = {}) {
+async function bootstrap({
+  fail = false,
+  reporters,
+  configs = [],
+  check,
+  diff,
+  force,
+  lockfile = true,
+  dryRun,
+  configPath = `${process.cwd()}/kubb.config.ts`,
+}: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone, since `json` keeps it for the report.
   const stdout: Array<string> = []
@@ -72,9 +87,7 @@ async function bootstrap({ fail = false, reporters, configs = [], check, diff, f
   using _configs = vi
     .spyOn(config, 'loadConfigs')
     .mockImplementation(() =>
-      fail
-        ? Promise.reject(fail instanceof Error ? fail : new Error('Config not defined'))
-        : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
+      fail ? Promise.reject(fail instanceof Error ? fail : new Error('Config not defined')) : Promise.resolve({ configs, configPath }),
     )
 
   await run({ logLevel: 'info', watch: false, reporters, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
@@ -589,21 +602,32 @@ describe('check', () => {
       const spec = join(target.root, 'openapi.json')
       writeFileSync(spec, JSON.stringify(target.config.input))
       writeFileSync(join(target.root, 'package.json'), '{}')
+      const configPath = join(target.root, 'kubb.config.ts')
+      writeFileSync(configPath, "import { defineConfig } from 'kubb'\n\nexport default defineConfig({ input: './openapi.json' })\n")
       const config = (output: Partial<Config['output']> = {}) =>
         ({ ...target.config, input: spec, adapter: adapterOas(), plugins: [writesFiles()], output: { ...target.config.output, ...output } }) as Config
-      await bootstrap({ configs: [config()] })
+      await bootstrap({ configs: [config()], configPath })
 
-      return { ...target, config, spec }
+      return { ...target, config, spec, configPath }
     }
 
     it('skips the build when the config, the spec and the output match kubb-lock.json', async () => {
-      const { config, snapshot } = await fromSpecFile()
+      const { config, snapshot, configPath } = await fromSpecFile()
       const before = snapshot()
 
-      const lines = await bootstrap({ configs: [config()] })
+      const lines = await bootstrap({ configs: [config()], configPath })
 
       expect(upToDate(lines)).toBe(true)
       expect(snapshot()).toStrictEqual(before)
+    })
+
+    it('generates again when the config imports a relative module, whose changes kubb-lock.json does not see', async () => {
+      const { config, configPath } = await fromSpecFile()
+      writeFileSync(configPath, "import { plugins } from './plugins.ts'\n\nexport default { input: './openapi.json', plugins }\n")
+
+      const lines = await bootstrap({ configs: [config()], configPath })
+
+      expect(upToDate(lines)).toBe(false)
     })
 
     it.each([
@@ -620,7 +644,7 @@ describe('check', () => {
       // The `json` reporter prints its report to stdout.
       using _stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
 
-      const lines = await bootstrap({ configs: [target.config()], ...options })
+      const lines = await bootstrap({ configs: [target.config()], configPath: target.configPath, ...options })
 
       expect(upToDate(lines)).toBe(false)
       expect(readFileSync(target.file('pet.ts'), 'utf8')).toContain('name: "cat"')

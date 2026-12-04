@@ -75,6 +75,24 @@ describe('unpluginFactory', () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
+  test('warns at the start when a kubb.config.ts exists but does not load, and stays quiet when there is none', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'unplugin-kubb-'))
+    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
+    using warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const importPlugin = () => unpluginFactory(undefined, viteMeta)[1]!
+
+    await importPlugin().buildStart?.call(createBuildContext())
+    expect(warn).not.toHaveBeenCalled()
+
+    await fs.writeFile(path.join(root, 'kubb.config.ts'), "throw new Error('Broken config')\n")
+    await importPlugin().buildStart?.call(createBuildContext())
+
+    const printed = warn.mock.calls.flat().join('\n')
+    expect(printed).toContain('[unplugin-kubb] Could not load the Kubb config.')
+    expect(printed).toContain('Broken config')
+    await fs.rm(root, { recursive: true, force: true })
+  })
+
   test('loads kubb.config.ts when the config option is not set', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'unplugin-kubb-'))
     using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)

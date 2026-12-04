@@ -1,7 +1,6 @@
-import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli } from 'gunshi'
-import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
+import { isDisabled as isTelemetryDisabled, telemetryNotice } from './telemetry.ts'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
 import { command as generateCommand } from './commands/generate.ts'
@@ -23,6 +22,18 @@ type CommandName = keyof typeof commandLoaders
 
 /** Flags that print the root help, which lists every subcommand. */
 const HELP_FLAGS = new Set<string>(['--help', '-h'])
+
+/** Prints an error that ended a command, once, as a diagnostic with its code and help. */
+async function printCommandError(error: unknown): Promise<void> {
+  // Gunshi already printed each argument error, so the stack trace adds nothing.
+  if (error instanceof AggregateError) {
+    console.error('Run the command with --help to see its arguments.')
+    return
+  }
+  // Imported here, so a run without an error does not load the prompt library.
+  const { reportError } = await import('./ui/log.ts')
+  reportError(error, { stderr: true })
+}
 
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
 const QUIET_FLAGS = new Set<string>(['--help', '-h', '--version', '-v', '--json'])
@@ -49,43 +60,45 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
 
   // stderr, so the notice never lands in a stream a client parses, such as `kubb mcp` stdio.
   if (!isTelemetryDisabled() && !isQuietFlag) {
-    console.error(
-      `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
-    )
+    console.error(telemetryNotice())
   }
 
-  // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/mcp, @kubb/studio) loads only then.
-  await cli(args, generateCommand, {
-    name: 'kubb',
-    version,
-    // Not `generateCommand.description`: gunshi prints this on every subcommand's help too, so
-    // `kubb studio --help` would open with a paragraph about generating types.
-    description: 'Generate code from an OpenAPI specification, manage Kubb extensions, or connect the project to Kubb Studio.',
-    subCommands: {
-      generate: generateCommand,
-      ...Object.fromEntries(Object.entries(modules).map(([key, module]) => [key, module.command])),
-    },
-    fallbackToEntry: true,
-    // The mascot opens only the long-running commands; `generate` turns this off and plays its animated banner instead.
-    renderHeader: isJsonOutput
-      ? null
-      : async (ctx) => {
-          if (!wantsMascot({ commandPath: ctx.commandPath, values: ctx.values })) return ''
+  // Set once `onErrorCommand` printed the error, so the catch below does not print it again.
+  let printed = false
+  try {
+    // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/mcp, @kubb/studio) loads only then.
+    await cli(args, generateCommand, {
+      name: 'kubb',
+      version,
+      // Not `generateCommand.description`: gunshi prints this on every subcommand's help too, so
+      // `kubb studio --help` would open with a paragraph about generating types.
+      description: 'Generate code from an OpenAPI specification, manage Kubb extensions, or connect the project to Kubb Studio.',
+      subCommands: {
+        generate: generateCommand,
+        ...Object.fromEntries(Object.entries(modules).map(([key, module]) => [key, module.command])),
+      },
+      fallbackToEntry: true,
+      // The mascot opens only the long-running commands; `generate` turns this off and plays its animated banner instead.
+      renderHeader: isJsonOutput
+        ? null
+        : async (ctx) => {
+            if (!wantsMascot({ commandPath: ctx.commandPath, values: ctx.values })) return ''
 
-          // Gunshi adds a blank line after returned headers; the first prompt already supplies its guide.
-          ctx.log(getBanner(version, ctx.commandPath.join(' ') || 'generate'))
-          return ''
-        },
-    strict: true,
-    plugins: [dryrun({ name: 'dry-run' })],
-    onErrorCommand: async (_ctx, error) => {
-      process.exitCode = 1
-      // Gunshi already printed each argument error, so the stack trace adds nothing.
-      if (error instanceof AggregateError) {
-        console.error('Run the command with --help to see its arguments.')
-        return
-      }
-      console.error(error)
-    },
-  })
+            // Gunshi adds a blank line after returned headers; the first prompt already supplies its guide.
+            ctx.log(getBanner(version, ctx.commandPath.join(' ') || 'generate'))
+            return ''
+          },
+      strict: true,
+      plugins: [dryrun({ name: 'dry-run' })],
+      onErrorCommand: async (_ctx, error) => {
+        process.exitCode = 1
+        printed = true
+        await printCommandError(error)
+      },
+    })
+  } catch (error) {
+    // An error from a command reaches here after `onErrorCommand`; one gunshi throws before the command runs does not.
+    process.exitCode = 1
+    if (!printed) await printCommandError(error)
+  }
 }

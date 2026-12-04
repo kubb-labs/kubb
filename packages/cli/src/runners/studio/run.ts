@@ -20,7 +20,7 @@ import { trackRun } from '../../telemetry.ts'
 import { plainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
-import { logBlock, logStep } from '../../ui/log.ts'
+import { logBlock, logStep, reportError } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
 import { canUseTTY, isRichOutput, nameProcess } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
@@ -526,7 +526,7 @@ export async function runStudio(
     await report({ status: 'success' })
   } catch (error) {
     await report({ status: 'failed' })
-    console.error(Diagnostics.format(Diagnostics.from(error)).join('\n'))
+    reportError(error, { stderr: true })
     process.exitCode = 1
   }
 }

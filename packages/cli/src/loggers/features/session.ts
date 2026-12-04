@@ -100,6 +100,8 @@ class Session {
   }
 }
 
+export type { Session }
+
 export function createSession(options: SessionOptions): Session {
   return new Session(options)
 }

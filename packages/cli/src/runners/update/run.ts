@@ -3,12 +3,12 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { findConfigFile } from '@internals/shared'
-import { getErrorMessage, pascalCase } from '@internals/utils'
+import { pascalCase } from '@internals/utils'
 import { Hookable, logLevel as logLevelMap, readInstalledPackages } from '@kubb/core'
 import type { FileChanges, KubbHooks, RegistryEntry, Reporter } from '@kubb/core'
 import { pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
-import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
+import { logBlock, logStep, logWarn, reportError } from '../../ui/log.ts'
 import { createSpinner, withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { formatTable } from '../../ui/table.ts'
@@ -58,7 +58,8 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
     spinner.stop(changed ? `Generated: ${pluralize(changed, 'file')} changed` : 'Generated: no files changed')
     return { changes, output: configs.map((config) => path.relative(cwd, path.resolve(config.root ?? cwd, config.output.path)) || '.').join(', ') }
   } catch (error) {
-    spinner.error(`Generation failed: ${getErrorMessage(error)}`)
+    spinner.error('Generation failed')
+    reportError(error)
     return undefined
   }
 }
@@ -193,7 +194,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       ...(generationFailed ? ['', 'Fix the generation error, then run kubb generate.'] : []),
     ])
   } catch (error) {
-    logError(getErrorMessage(error))
+    reportError(error)
     summary('Update failed', 'failed', installedPackages.length ? [`  Packages  ${installedPackages.join(', ')} installed`] : ['  No changes made'])
     process.exitCode = 1
   }

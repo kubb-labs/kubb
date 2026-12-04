@@ -1,8 +1,8 @@
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { toError } from '@internals/utils'
 import type * as McpModule from '@kubb/mcp'
 import { trackRun } from '../../telemetry.ts'
+import { reportError } from '../../ui/log.ts'
 import { nameProcess } from '../../utils/env.ts'
 
 /**
@@ -23,7 +23,8 @@ export async function run(): Promise<void> {
     server.on('initialize', ({ clientInfo }) => void report({ status: 'success', mcpClient: clientInfo.name }), { once: true })
   } catch (error) {
     await report({ status: 'failed' })
-    console.error(toError(error).message)
+    // stderr: the MCP stdio transport owns stdout.
+    reportError(error, { stderr: true })
     process.exitCode = 1
   }
 }

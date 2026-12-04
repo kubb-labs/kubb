@@ -3,7 +3,7 @@ import { styleText } from 'node:util'
 import { getErrorMessage } from '@internals/utils'
 import { readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { logOutro } from '../../ui/intro.ts'
-import { logBlock, logError, logWarn } from '../../ui/log.ts'
+import { logBlock, logWarn, reportError } from '../../ui/log.ts'
 import { formatTable } from '../../ui/table.ts'
 import { fetchRegistryIndex, isOutdated, registryUrl } from '../../utils/registry.ts'
 
@@ -51,7 +51,7 @@ export async function run(): Promise<void> {
     const [head, ...body] = formatTable([header, ...cells])
     logBlock([styleText('dim', head!), ...body])
   } catch (error) {
-    logError(getErrorMessage(error))
+    reportError(error)
     process.exitCode = 1
   }
 }

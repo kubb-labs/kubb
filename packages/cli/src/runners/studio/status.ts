@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters, styleText } from 'node:util'
 import { isPathInside } from '@internals/utils'
-import type { Credentials } from './credentials.ts'
+import { type Credentials, getProjectRoot } from './credentials.ts'
 import { formatPermissionRows } from './permissions.ts'
 import type { WorkerState } from './run.ts'
 
@@ -10,7 +10,11 @@ export type FormatStatusOptions = {
   studioUrl: string
   credentials: Credentials | null
   worker: { running: boolean; state: WorkerState; pid?: number; startedAt?: number }
-  project: string
+  /**
+   * The project folder the saved permissions are keyed by.
+   * @default getProjectRoot()
+   */
+  project?: string
   logPath: string
   now?: number
 }
@@ -29,7 +33,7 @@ const tilde = (file: string) => (isPathInside(file, homedir()) ? `~${file.slice(
 /**
  * The `kubb studio status` table: one row per topic, each ending with the command that changes it.
  */
-export function formatStatus({ studioUrl, credentials, worker, project, logPath, now = Date.now() }: FormatStatusOptions): Array<string> {
+export function formatStatus({ studioUrl, credentials, worker, project = getProjectRoot(), logPath, now = Date.now() }: FormatStatusOptions): Array<string> {
   const pairing = (() => {
     if (!credentials) return { value: `${styleText('red', '✖')} not paired`, command: 'kubb studio login' }
     const name = `agent ${credentials.agentId}${credentials.organizationSlug ? ` · org ${credentials.organizationSlug}` : ''}`
