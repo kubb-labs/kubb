@@ -9,8 +9,7 @@ export type ResolveOptionsContext<TOptions> = {
   include?: Array<Filter>
   override?: Array<Override<TOptions>>
   /**
-   * The variant of the node's output to resolve the options for. The result is then that variant's options, or `null`
-   * when the rules leave the variant out.
+   * The variant to resolve the options for. The result is that variant's options, or `null` when the rules leave it out.
    */
   variant?: string
   variants?: ReadonlyArray<Variants<TOptions>>

@@ -57,8 +57,7 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterC
   /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
   printer: Exclude<TOptions['printer'], undefined>
   /**
-   * The variant of the output this `render` call writes: `'default'`, a key of the template's `variants`, or a name from the
-   * plugin's `variants` option. `ctx.options` already holds that variant's options.
+   * The variant this `render` call writes: `'default'`, a key of the template's `variants`, or a name from the plugin's `variants` option.
    */
   variant: string
   /**
@@ -102,8 +101,7 @@ export type TemplateVariant<TKind extends TemplateKind = TemplateKind, TOptions 
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
   /**
-   * Named alternatives of the output for one node. `render` always runs as `'default'`, then once per key whose function
-   * returns `true`, with the key in `ctx.variant`. An `'Operations'` template has no variants.
+   * `render` runs as `'default'`, then once per key whose function returns `true`, with the key in `ctx.variant`.
    */
   variants?: TKind extends 'Operations' ? never : Record<string, TemplateVariant<TKind, TOptions>>
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
@@ -171,13 +169,11 @@ declare global {
      */
     interface KubbHooksRegistry {
       /**
-       * Fires for each schema node the plugin keeps, after its `schema` generators ran. `ctx` describes the `default`
-       * output, even when a `variant` filter leaves that output out.
+       * Fires for each schema node the plugin keeps, after its `schema` generators ran. `ctx` describes the `default` output.
        */
       'kubb:generate:schema': [node: SchemaNode, ctx: TemplateContext]
       /**
-       * Fires for each operation node the plugin keeps, after its `operation` generators ran. `ctx` describes the
-       * `default` output, even when a `variant` filter leaves that output out.
+       * Fires for each operation node the plugin keeps, after its `operation` generators ran. `ctx` describes the `default` output.
        */
       'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
       /** Fires once after the walk, after the `operations` generators ran with every kept operation. */
