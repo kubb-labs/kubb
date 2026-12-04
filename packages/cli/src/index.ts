@@ -53,6 +53,8 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     )
   }
 
+  // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
+  let printedError: unknown
   // Every subcommand imports its runner when it runs, so an optional peer (@kubb/adapter-oas, @kubb/studio) loads only then.
   await cli(args, generateCommand, {
     name: 'kubb',
@@ -79,6 +81,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     plugins: [dryrun({ name: 'dry-run' })],
     onErrorCommand: async (_ctx, error) => {
       process.exitCode = 1
+      printedError = error
       // Gunshi already printed each argument error, so the stack trace adds nothing.
       if (error instanceof AggregateError) {
         console.error('Run the command with --help to see its arguments.')
@@ -86,5 +89,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
       }
       console.error(error)
     },
+  }).catch((error: unknown) => {
+    if (error !== printedError) throw error
   })
 }
