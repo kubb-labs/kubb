@@ -218,15 +218,32 @@ function writeDefaultAdapter({
   if (edit.operation === ConfigEditOperation.REMOVE_OPTION) return { source }
   if (!isOptionValue(edit.value)) return { reason: 'the value is not a literal that can be written to a config file' }
 
+  const binding = adapterBinding({ parsed, edit, extensions })
+  if ('reason' in binding) return binding
+
+  // The config object sits below the imports, so writing it first leaves the import lines where they are.
+  const next = appendItem(source, config, `adapter: ${binding.importName}(${printValue(wrapPath(edit.path, edit.value), quote)})`)
+  if (binding.imported) return { source: next }
+
+  return { source: addImport({ source: next, parsed, importNames: [binding.importName], moduleSpecifier: edit.plugin, quote }) }
+}
+
+/** The name the adapter factory is imported as, and whether the config imports it already. */
+function adapterBinding({
+  parsed,
+  edit,
+  extensions,
+}: {
+  parsed: ParsedConfig
+  edit: OptionEdit
+  extensions: InstalledExtensions
+}): { importName: string; imported: boolean } | { reason: string } {
   const importName = extensions.get(edit.plugin)?.manifest.export ?? DEFAULT_ADAPTER.importName
   if (!IDENTIFIER_PATTERN.test(importName)) return { reason: `"${importName}" is not a valid import name` }
   const from = getImports(parsed.program).get(importName)?.from
   if (from && from !== edit.plugin) return { reason: `${importName} is already imported from ${from}` }
 
-  // The config object sits below the imports, so writing it first leaves the import lines where they are.
-  const next = appendItem(source, config, `adapter: ${importName}(${printValue(wrapPath(edit.path, edit.value), quote)})`)
-
-  return { source: from ? next : addImport({ source: next, parsed, importNames: [importName], moduleSpecifier: edit.plugin, quote }) }
+  return { importName, imported: !!from }
 }
 
 // Editing the config's own fields

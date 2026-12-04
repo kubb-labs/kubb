@@ -385,6 +385,22 @@ describe('editConfig', () => {
         expect(result.outcomes[0]!.applied).toBe(true)
       })
 
+      it('reuses an import the config has already, and refuses a name another package took', () => {
+        const imported = `import { adapterOas } from '@kubb/adapter-oas'\n${bare}`
+        const reused = editConfig({ source: imported, edits: [setIntegerType] })
+        expect(reused.source.match(/import \{ adapterOas \}/g)).toHaveLength(1)
+        expect(reused.outcomes[0]!.applied).toBe(true)
+
+        const taken = editConfig({ source: `import { adapterOas } from './adapter'\n${bare}`, edits: [setIntegerType] })
+        expect(taken.outcomes[0]!.reason).toBe(`adapterOas is already imported from ./adapter`)
+      })
+
+      it('refuses a value that is not a literal', () => {
+        const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, value: undefined as never }] })
+
+        expect(outcomes[0]!.applied).toBe(false)
+      })
+
       it('refuses another adapter, which would replace the default', () => {
         const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
 
