@@ -272,17 +272,15 @@ function isWholeModuleImport(program: Program, local: string): boolean {
 
 /** The names the file declares at its top level with `const`, `let`, `var`, `function` or `class`, exported or not. */
 function declaredNames(program: Program): Set<string> {
-  const names = new Set<string>()
-  for (const statement of program.body) {
-    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
-    if (!declaration) continue
-    if (declaration.type === nodeTypes.variableDeclaration) {
-      for (const declarator of declaration.declarations) if (declarator.id.type === nodeTypes.identifier) names.add(declarator.id.name)
-    } else if ((declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') && declaration.id) {
-      names.add(declaration.id.name)
-    }
+  return new Set(program.body.flatMap((statement) => namesOf(statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement)))
+}
+
+function namesOf(declaration: Program['body'][number] | null | undefined): Array<string> {
+  if (declaration?.type === nodeTypes.variableDeclaration) {
+    return declaration.declarations.flatMap((declarator) => (declarator.id.type === nodeTypes.identifier ? [declarator.id.name] : []))
   }
-  return names
+  const named = declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration'
+  return named && declaration.id ? [declaration.id.name] : []
 }
 
 // Editing the config's own fields
