@@ -401,6 +401,44 @@ describe('editConfig', () => {
         expect(outcomes[0]!.applied).toBe(false)
       })
 
+      it('refuses a config where a spread or computed key could set the adapter', () => {
+        const spread = bare.replace(`  input: './petstore.yaml',`, `  ...shared,\n  input: './petstore.yaml',`)
+        const computed = bare.replace(`  input: './petstore.yaml',`, `  [key]: value,\n  input: './petstore.yaml',`)
+
+        for (const source of [spread, computed]) {
+          const { outcomes } = editConfig({ source, edits: [setIntegerType] })
+          expect(outcomes[0]!.reason).toBe('a spread or computed key in the config could set the adapter')
+        }
+      })
+
+      it('adds the import after the last one, outside the config, when imports follow the config', () => {
+        const late = [
+          `export default defineConfig({`,
+          `  input: './petstore.yaml',`,
+          `  plugins: [],`,
+          `})`,
+          ``,
+          `import { defineConfig } from 'kubb/config'`,
+          ``,
+        ].join('\n')
+        const result = editConfig({ source: late, edits: [setIntegerType] })
+
+        expect(result.outcomes[0]!.applied).toBe(true)
+        const view = readConfig(result.source)
+        expect(view.managed && view.configs[0]!.adapter).toMatchObject({ importName: 'adapterOas', options: { integerType: { value: 'number' } } })
+        expect(result.source.indexOf(`import { adapterOas }`)).toBeGreaterThan(result.source.indexOf('})'))
+      })
+
+      it('refuses a name bound to a namespace import or declared in the file', () => {
+        const namespace = editConfig({ source: `import * as adapterOas from '@kubb/adapter-oas'\n${bare}`, edits: [setIntegerType] })
+        expect(namespace.outcomes[0]!.reason).toBe('adapterOas is not imported as the adapterOas factory')
+
+        for (const declaration of ['const adapterOas = 1', 'function adapterOas() {}', 'export class adapterOas {}']) {
+          const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
+          expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
+        }
+      })
+
       it('refuses another adapter, which would replace the default', () => {
         const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
 

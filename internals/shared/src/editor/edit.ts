@@ -215,35 +215,74 @@ function writeDefaultAdapter({
   extensions: InstalledExtensions
 }): EditResult {
   if (getValue(config, 'adapter') || edit.plugin !== DEFAULT_ADAPTER.packageName) return { reason: `${edit.plugin} is not the config's adapter` }
+  // A spread or a computed key can set `adapter` where the file does not show it.
+  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed)) {
+    return { reason: 'a spread or computed key in the config could set the adapter' }
+  }
   if (edit.operation === ConfigEditOperation.REMOVE_OPTION) return { source }
   if (!isOptionValue(edit.value)) return { reason: 'the value is not a literal that can be written to a config file' }
 
-  const binding = adapterBinding({ parsed, edit, extensions })
+  const binding = adapterBinding({ program: parsed.program, edit, extensions })
   if ('reason' in binding) return binding
 
-  // The config object sits below the imports, so writing it first leaves the import lines where they are.
   const next = appendItem(source, config, `adapter: ${binding.importName}(${printValue(wrapPath(edit.path, edit.value), quote)})`)
   if (binding.imported) return { source: next }
+  // An import can sit after the config, so the insertion point comes from the changed source.
+  const reparsed = findConfigs(next)
+  if ('reason' in reparsed) return reparsed
 
-  return { source: addImport({ source: next, parsed, importNames: [binding.importName], moduleSpecifier: edit.plugin, quote }) }
+  return { source: addImport({ source: next, parsed: reparsed, importNames: [binding.importName], moduleSpecifier: edit.plugin, quote }) }
 }
 
-/** The name the adapter factory is imported as, and whether the config imports it already. */
+/**
+ * The name the adapter factory is called by, and whether the file imports it already. Refused when the name is bound
+ * to something else: another package, a default or namespace import, or a declaration in the file.
+ */
 function adapterBinding({
-  parsed,
+  program,
   edit,
   extensions,
 }: {
-  parsed: ParsedConfig
+  program: Program
   edit: OptionEdit
   extensions: InstalledExtensions
 }): { importName: string; imported: boolean } | { reason: string } {
   const importName = extensions.get(edit.plugin)?.manifest.export ?? DEFAULT_ADAPTER.importName
   if (!IDENTIFIER_PATTERN.test(importName)) return { reason: `"${importName}" is not a valid import name` }
-  const from = getImports(parsed.program).get(importName)?.from
-  if (from && from !== edit.plugin) return { reason: `${importName} is already imported from ${from}` }
 
-  return { importName, imported: !!from }
+  const existing = getImports(program).get(importName)
+  if (existing && existing.from !== edit.plugin) return { reason: `${importName} is already imported from ${existing.from}` }
+  if (existing) {
+    const named = existing.exported === importName && !isWholeModuleImport(program, importName)
+    return named ? { importName, imported: true } : { reason: `${importName} is not imported as the ${importName} factory` }
+  }
+  if (declaredNames(program).has(importName)) return { reason: `${importName} is already declared in the config file` }
+
+  return { importName, imported: false }
+}
+
+/** Whether `local` is a default or namespace import, which `getImports` reports like a named one. */
+function isWholeModuleImport(program: Program, local: string): boolean {
+  return program.body.some(
+    (statement) =>
+      statement.type === nodeTypes.importDeclaration &&
+      statement.specifiers.some((specifier) => specifier.local.name === local && specifier.type !== nodeTypes.importSpecifier),
+  )
+}
+
+/** The names the file declares at its top level with `const`, `let`, `var`, `function` or `class`, exported or not. */
+function declaredNames(program: Program): Set<string> {
+  const names = new Set<string>()
+  for (const statement of program.body) {
+    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
+    if (!declaration) continue
+    if (declaration.type === nodeTypes.variableDeclaration) {
+      for (const declarator of declaration.declarations) if (declarator.id.type === nodeTypes.identifier) names.add(declarator.id.name)
+    } else if ((declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') && declaration.id) {
+      names.add(declaration.id.name)
+    }
+  }
+  return names
 }
 
 // Editing the config's own fields
