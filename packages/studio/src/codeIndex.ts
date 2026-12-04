@@ -79,7 +79,13 @@ function createKindOf(operations: ReadonlyArray<InputOperation>): (pointer: stri
 function indexInput(input: InputNode | null): { operations: Array<InputOperation>; refs: Record<string, Array<string>> } {
   if (!input) return { operations: [], refs: {} }
   const located = input.operations.filter((operation): operation is OperationNode & { pointer: string } => Boolean(operation.pointer))
-  const operations = located.map(({ pointer, operationId, method, path }) => ({ pointer, operationId: operationId || undefined, method, path }))
+  const operations = located.map(({ pointer, operationId, method, path, tags }) => ({
+    pointer,
+    operationId: operationId || undefined,
+    method,
+    path,
+    ...(tags.length > 0 && { tags }),
+  }))
   const named = input.schemas.filter((schema) => schema.name && schema.pointer)
   const pointerByName = new Map(named.map((schema) => [schema.name!, schema.pointer!]))
   const toPointers = (names: Iterable<string>) => [...names].flatMap((name) => pointerByName.get(name) ?? [])

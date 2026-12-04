@@ -192,6 +192,23 @@ export type GenerateInput = {
    * A short-lived `Authorization` header value that a managed agent sends with the git fetch of a `git+` input, to its origin only.
    */
   gitAuth?: { authorization: string }
+  /**
+   * Generates into a temporary folder and writes nothing to the project, even with `allowWrite`. The result then
+   * holds `changes`: what the run would change in the files on disk. An agent from before this field ignores it and
+   * writes, so Studio sends it only to an agent that reports a Kubb version with it.
+   */
+  dryRun?: boolean
+}
+
+/**
+ * One generated file whose content a dry run would change on disk. `path` is relative to the project root. The line
+ * counts are a multiset count of added and removed lines, as `kubb generate --dry-run` prints them.
+ */
+export type FileChange = {
+  path: string
+  status: 'added' | 'modified' | 'deleted'
+  linesAdded: number
+  linesRemoved: number
 }
 
 /**
@@ -210,6 +227,13 @@ export type GenerateResult = {
   hashes: Record<string, string>
   /** Where each schema and operation of the input was generated. Sent only with `allowReadAst`. */
   codeIndex?: CodeIndex
+  /** Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk. */
+  changes?: Array<FileChange>
+  /**
+   * The versions that generated the files: `kubb` is the release of the runtime, and `packages` holds each Kubb
+   * package the config imports, such as `@kubb/plugin-ts`, with its installed version.
+   */
+  versions?: { kubb: string; packages: Record<string, string> }
 }
 
 /**
@@ -219,7 +243,8 @@ export type GenerateResult = {
  */
 export type CodeDeclaration = { name: string; pointer: string; path: string; line?: number; column?: number }
 
-export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string }
+/** An operation of the input. `tags` holds its OpenAPI tags, unset when it has none. */
+export type InputOperation = { pointer: string; operationId?: string; method?: string; path?: string; tags?: Array<string> }
 
 /**
  * Links the input to the generated code, without file contents. `refs` maps each operation pointer and each named

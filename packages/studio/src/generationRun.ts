@@ -1,10 +1,12 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { changeStatusNames, forEachChangedFile } from '@internals/shared'
 import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
 import {
   Diagnostics,
   checkoutGitInput,
   type Config,
+  createLockfile,
   fsStorage,
   getInputKind,
   type Hookable,
@@ -14,6 +16,7 @@ import {
   type Storage,
 } from '@kubb/core'
 import { RpcTarget } from 'capnweb'
+import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore } from './generations.ts'
 import {
@@ -21,6 +24,7 @@ import {
   type AgentPermissions,
   type AgentType,
   type ConfigRef,
+  type FileChange,
   type GenerateInput,
   type GenerateResult,
   type GenerationEvent,
@@ -119,7 +123,7 @@ export async function runGeneration({
   let outputRoot: string | undefined
 
   try {
-    if (!mode.permissions.allowWrite) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
+    if (!mode.permissions.allowWrite || input.dryRun) outputRoot = await mkdtemp(path.join(tmpdir(), 'kubb-output-'))
     return await generateRun({ input, mode, root: options.root, outputRoot, signal: controller.signal, context })
   } finally {
     try {
@@ -201,9 +205,48 @@ async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnT
   return output
 }
 
-function describeRun({ mode, pluginCount, fromStudio }: { mode: GenerationMode; pluginCount: number; fromStudio: boolean }): string {
+function describeRun({ run, pluginCount, fromStudio }: { run: RunOptions; pluginCount: number; fromStudio: boolean }): string {
   const plugins = `${pluginCount} plugin${pluginCount === 1 ? '' : 's'}`
-  return `${plugins}, ${mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'}${fromStudio ? ', from a Studio spec' : ''}`
+  const where = run.input.dryRun ? 'dry run, nothing written' : run.mode.permissions.allowWrite ? 'written to disk' : 'staged on disk'
+  return `${plugins}, ${where}${fromStudio ? ', from a Studio spec' : ''}`
+}
+
+/**
+ * What a dry run would change on disk: each staged file against its copy in the project, and with `output.clean` each
+ * file of the output directory the run no longer generates. `kubb-lock.json` on disk recognizes a file the formatter
+ * already rewrote, as `kubb generate --dry-run` does.
+ */
+async function diffWithDisk({
+  root,
+  config,
+  files,
+}: {
+  root: string
+  config: Config
+  files: Awaited<ReturnType<typeof generate>>
+}): Promise<Array<FileChange>> {
+  const disk = fsStorage()
+  const lockfile = await createLockfile({ storage: disk, root })
+  const changes: Array<FileChange> = []
+  await forEachChangedFile({
+    paths: files.paths,
+    readAfter: (relative) => files.storage.readItem(path.resolve(root, relative)),
+    readBefore: (relative) => disk.readItem(path.resolve(root, relative)),
+    lockfile,
+    onChange: ({ change }) => {
+      changes.push({ path: change.path, status: changeStatusNames[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 })
+    },
+  })
+  if (config.output.clean) {
+    const outputDir = path.resolve(root, config.output.path)
+    for (const key of await disk.readKeys(outputDir)) {
+      const relative = path.relative(root, path.resolve(outputDir, key)).replaceAll('\\', '/')
+      if (files.paths.has(relative) || relative.split('/').includes('node_modules')) continue
+      const lines = (await disk.readItem(path.resolve(outputDir, key)))?.trimEnd()
+      changes.push({ path: relative, status: 'deleted', linesAdded: 0, linesRemoved: lines ? lines.split('\n').length : 0 })
+    }
+  }
+  return changes.sort((a, b) => a.path.localeCompare(b.path))
 }
 
 // A `kubb:warn` rather than `studio:warn`, so the generation's event stream carries it to Studio too.
@@ -261,7 +304,8 @@ function build({
     only: buildConfigs.indexOf(buildConfig),
     hooks: context.options.hooks,
     signal,
-    allowExec: mode.permissions.allowWrite && mode.permissions.allowExec,
+    // A dry run runs no formatter, linter or post-generate command: `kubb-lock.json` recognizes what they rewrite.
+    allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
     codeIndex: mode.permissions.allowReadAst,
     // Built from the config on disk, so a spec Studio sent gains no trust from it.
     harness: agentHarness({
@@ -298,7 +342,8 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
   const files = await build({ run, configs, config, buildConfig, checkout })
   const output = await keepRun({ run, files })
-  await context.logCommand('generate', describeRun({ mode, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
+  const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files }) : undefined
+  await context.logCommand('generate', describeRun({ run, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
 
   return {
     status: 'success',
@@ -306,5 +351,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
     fileCount: files.paths.size,
     hashes: output.hashes,
     ...(files.codeIndex ? { codeIndex: files.codeIndex } : {}),
+    ...(changes && { changes }),
+    versions: { kubb: kubbVersion, packages: Object.fromEntries([...extensions.values()].map((extension) => [extension.package, extension.version])) },
   }
 }

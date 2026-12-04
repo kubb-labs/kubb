@@ -23,6 +23,7 @@ const input = createInput({
         operationId: 'getPetById',
         method: 'GET',
         path: '/pet/{petId}',
+        tags: ['pet'],
         responses: [
           createResponse({
             statusCode: '200',
@@ -94,7 +95,7 @@ describe('CodeIndexer', async () => {
 
     expect(codeIndex.declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts', line: 6, column: 13 }])
     expect(codeIndex.operations).toEqual([
-      { pointer: '#/paths/~1pet~1{petId}/get', operationId: 'getPetById', method: 'GET', path: '/pet/{petId}' },
+      { pointer: '#/paths/~1pet~1{petId}/get', operationId: 'getPetById', method: 'GET', path: '/pet/{petId}', tags: ['pet'] },
       { pointer: '#/paths/~1user~1logout/get', operationId: 'logout', method: 'GET', path: '/user/logout' },
     ])
     // Only direct references: the operation names `Pet`, and `Pet` names `Tag`.
