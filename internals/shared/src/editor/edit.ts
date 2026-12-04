@@ -191,7 +191,7 @@ function editOption({
   const call = (calls.find((entry) => entry.exportName === exportName) ?? calls[0])?.call
 
   if (!call) {
-    if (kind === extensionKinds.adapter) return writeDefaultAdapter({ source, parsed, config, edit, quote, extensions })
+    if (kind === extensionKinds.adapter) return writeDefaultAdapter({ source, parsed, config, edit, quote, extensions, exportName })
     const disabled = kind === extensionKinds.plugin && findDisabled(source, parsed, config).some((block) => block.packageName === edit.plugin)
     return { reason: disabled ? `${edit.plugin} is disabled, enable it first` : `${edit.plugin} is not in the ${kind}s array` }
   }
@@ -200,13 +200,10 @@ function editOption({
   return removeOption(source, call, edit.path)
 }
 
-// The adapter `defineConfig` applies when a config sets no `adapter`.
-const DEFAULT_ADAPTER = { importName: 'adapterOas', packageName: '@kubb/adapter-oas' } as const
-
 /**
- * An option of the default adapter in a config that sets no `adapter`: the config runs `adapterOas()`
- * all the same, so setting an option writes that call with the option, and its import. Removing one is
- * a no-op, since the default already applies. Any other adapter would replace the one the config runs.
+ * An option of the default adapter in a config that sets no `adapter`, or sets it to `undefined` or `null`: the config
+ * runs `adapterOas()` all the same, so setting an option writes that call with the option, and its import. Removing
+ * one is a no-op, since the default already applies. Any other adapter would replace the one the config runs.
  */
 function writeDefaultAdapter({
   source,
@@ -215,6 +212,7 @@ function writeDefaultAdapter({
   edit,
   quote,
   extensions,
+  exportName,
 }: {
   source: string
   parsed: ParsedConfig
@@ -222,90 +220,131 @@ function writeDefaultAdapter({
   edit: OptionEdit
   quote: Quote
   extensions: InstalledExtensions
+  exportName: string
 }): EditResult {
-  if (getValue(config, 'adapter') || edit.plugin !== DEFAULT_ADAPTER.packageName) return { reason: `${edit.plugin} is not the config's adapter` }
-  // A spread or a computed key can set `adapter` where the file does not show it.
-  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed)) {
-    return { reason: 'a spread or computed key in the config could set the adapter' }
-  }
+  const empty = emptyAdapter(config)
+  const refusal = defaultAdapterRefusal({ config, edit, extensions, empty: !!empty })
+  if (refusal) return { reason: refusal }
   if (edit.operation === ConfigEditOperation.REMOVE_OPTION) return { source }
   if (!isOptionValue(edit.value)) return { reason: 'the value is not a literal that can be written to a config file' }
 
-  const binding = adapterBinding({ program: parsed.program, edit, extensions })
+  const binding = adapterBinding({ program: parsed.program, plugin: edit.plugin, importName: exportName })
   if ('reason' in binding) return binding
 
-  const next = appendItem(source, config, `adapter: ${binding.importName}(${printValue(wrapPath(edit.path, edit.value), quote)})`)
+  const call = `${exportName}(${printValue(wrapPath(edit.path, edit.value), quote)})`
+  const next = empty ? replaceText(source, empty.start, empty.end, call) : appendItem(source, config, `adapter: ${call}`)
   if (binding.imported) return { source: next }
   // An import can sit after the config, so the insertion point comes from the changed source.
   const reparsed = findConfigs(next)
   if ('reason' in reparsed) return reparsed
 
-  return { source: addImport({ source: next, parsed: reparsed, importNames: [binding.importName], moduleSpecifier: edit.plugin, quote }) }
+  return { source: addImport({ source: next, parsed: reparsed, importNames: [exportName], moduleSpecifier: edit.plugin, quote }) }
+}
+
+/** Why the default adapter cannot be written into this config, or undefined when it can. */
+function defaultAdapterRefusal({
+  config,
+  edit,
+  extensions,
+  empty,
+}: {
+  config: ObjectExpression
+  edit: OptionEdit
+  extensions: InstalledExtensions
+  empty: boolean
+}): string | undefined {
+  if (edit.plugin !== DEFAULT_ADAPTER || (getValue(config, 'adapter') && !empty)) return `${edit.plugin} is not the config's adapter`
+  // A spread or a computed key can set `adapter` where the file does not show it.
+  if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed))
+    return 'a spread or computed key in the config could set the adapter'
+  if (edit.operation === ConfigEditOperation.REMOVE_OPTION) return undefined
+  if (extensions.get(edit.plugin)?.importable === false)
+    return `kubb.config.ts cannot import ${edit.plugin}: install it in the project at the version of kubb first`
+
+  return undefined
+}
+
+/** The value of `adapter: undefined` or `adapter: null`, which run the default adapter like no `adapter` at all. */
+function emptyAdapter(config: ObjectExpression): { start: number; end: number } | undefined {
+  const member = findProperty(config, 'adapter')?.member
+  if (member?.type !== nodeTypes.property || !isPlainProperty(member)) return undefined
+  const { value } = member
+  const empty = (value.type === nodeTypes.literal && value.raw === 'null') || (value.type === nodeTypes.identifier && value.name === 'undefined')
+
+  return empty ? { start: value.start, end: value.end } : undefined
 }
 
 /**
- * The name the adapter factory is called by, and whether the file imports it already. Refused when the name is bound
- * to something else: another package, a default or namespace import, or a declaration in the file.
+ * Whether the file imports `importName` from `plugin` already. Refused when the name is bound to something else:
+ * another package, a default, namespace or type-only import, or a declaration in the file.
  */
-function adapterBinding({
-  program,
-  edit,
-  extensions,
-}: {
-  program: Program
-  edit: OptionEdit
-  extensions: InstalledExtensions
-}): { importName: string; imported: boolean } | { reason: string } {
-  const importName = extensions.get(edit.plugin)?.manifest.export ?? DEFAULT_ADAPTER.importName
+function adapterBinding({ program, plugin, importName }: { program: Program; plugin: string; importName: string }): { imported: boolean } | { reason: string } {
   if (!IDENTIFIER_PATTERN.test(importName)) return { reason: `"${importName}" is not a valid import name` }
 
   const existing = getImports(program).get(importName)
-  if (existing && existing.from !== edit.plugin) return { reason: `${importName} is already imported from ${existing.from}` }
+  if (existing && existing.from !== plugin) return { reason: `${importName} is already imported from ${existing.from}` }
   if (existing) {
-    const named = existing.exported === importName && !isWholeModuleImport(program, importName)
-    return named ? { importName, imported: true } : { reason: `${importName} is not imported as the ${importName} factory` }
+    const usable = existing.exported === importName && isValueImport({ program, local: importName })
+    return usable ? { imported: true } : { reason: `${importName} is not imported as the ${importName} factory` }
   }
   if (declaredNames(program).has(importName)) return { reason: `${importName} is already declared in the config file` }
 
-  return { importName, imported: false }
+  return { imported: false }
 }
 
-/** Whether `local` is a default or namespace import, which `getImports` reports like a named one. */
-function isWholeModuleImport(program: Program, local: string): boolean {
-  return program.body.some(
-    (statement) =>
-      statement.type === nodeTypes.importDeclaration &&
-      statement.specifiers.some((specifier) => specifier.local.name === local && specifier.type !== nodeTypes.importSpecifier),
-  )
+/**
+ * Whether `local` is a named value import, or a `require` binding. `getImports` reports default, namespace and
+ * type-only imports like named ones.
+ */
+function isValueImport({ program, local }: { program: Program; local: string }): boolean {
+  for (const statement of program.body) {
+    if (statement.type !== nodeTypes.importDeclaration) continue
+    const specifier = statement.specifiers.find((entry) => entry.local.name === local)
+    if (!specifier) continue
+
+    return specifier.type === nodeTypes.importSpecifier && statement.importKind !== 'type' && specifier.importKind !== 'type'
+  }
+
+  return true
 }
 
-/** The names the file declares at its top level with `const`, `let`, `var`, `function` or `class`, exported or not. */
+/** The names the file declares at its top level, exported or not: variables, functions, classes, enums, namespaces. */
 function declaredNames(program: Program): Set<string> {
-  return new Set(program.body.flatMap((statement) => namesOf(statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement)))
+  return new Set(program.body.flatMap((statement) => namesOf(statement.type === nodeTypes.exportNamedDeclaration ? statement.declaration : statement)))
 }
+
+// Declarations that bind the one name in their `id`.
+const NAMED_DECLARATIONS = new Set<string>([
+  nodeTypes.functionDeclaration,
+  nodeTypes.classDeclaration,
+  nodeTypes.tSEnumDeclaration,
+  nodeTypes.tSModuleDeclaration,
+  nodeTypes.tSImportEqualsDeclaration,
+])
 
 function namesOf(declaration: Program['body'][number] | null | undefined): Array<string> {
-  if (declaration?.type === nodeTypes.variableDeclaration) {
-    return declaration.declarations.flatMap((declarator) => patternNames(declarator.id))
-  }
-  const named = declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration'
-  return named && declaration.id ? [declaration.id.name] : []
+  if (declaration?.type === nodeTypes.variableDeclaration) return declaration.declarations.flatMap((declarator) => patternNames(declarator.id))
+  if (!declaration || !NAMED_DECLARATIONS.has(declaration.type) || !('id' in declaration)) return []
+  const { id } = declaration
+
+  return id?.type === nodeTypes.identifier ? [id.name] : []
 }
 
 type BindingPattern = VariableDeclaration['declarations'][number]['id']
 // An array or rest pattern can also assign to a member expression, such as `[a.b] = list`, which declares no name.
-type PatternNode = BindingPattern | RestElement | Extract<BindingPattern, { type: 'ArrayPattern' }>['elements'][number]
+type PatternNode = BindingPattern | RestElement | Extract<BindingPattern, { type: typeof nodeTypes.arrayPattern }>['elements'][number]
 
 /** The names a binding pattern declares: `a`, or each name in `{ a, b: c }`, `[d, ...e]` and `f = 1`. */
 function patternNames(pattern: PatternNode): Array<string> {
   if (!pattern) return []
   if (pattern.type === nodeTypes.identifier) return [pattern.name]
   if (pattern.type === nodeTypes.objectPattern) {
-    return pattern.properties.flatMap((entry) => patternNames(entry.type === 'RestElement' ? entry : entry.value))
+    return pattern.properties.flatMap((entry) => patternNames(entry.type === nodeTypes.restElement ? entry : entry.value))
   }
-  if (pattern.type === 'ArrayPattern') return pattern.elements.flatMap((element) => patternNames(element))
-  if (pattern.type === 'AssignmentPattern') return patternNames(pattern.left)
-  return pattern.type === 'RestElement' ? patternNames(pattern.argument) : []
+  if (pattern.type === nodeTypes.arrayPattern) return pattern.elements.flatMap((element) => patternNames(element))
+  if (pattern.type === nodeTypes.assignmentPattern) return patternNames(pattern.left)
+
+  return pattern.type === nodeTypes.restElement ? patternNames(pattern.argument) : []
 }
 
 // Editing the config's own fields
@@ -360,6 +399,9 @@ function addImport({
 
   return lines.join('\n')
 }
+
+/** The adapter `defineConfig` applies when a config sets no `adapter`, as `applyDefaults` in `../defaults.ts` does. */
+export const DEFAULT_ADAPTER = '@kubb/adapter-oas'
 
 /**
  * The parsers `defineConfig` applies when a config sets no `parsers`, by import name. Adding a parser
