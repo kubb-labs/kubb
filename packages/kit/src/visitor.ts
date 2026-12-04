@@ -265,19 +265,28 @@ function warnDroppedVariant(state: VisitState, ctx: TemplateContext, written: Re
   })
 }
 
-// An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
+// Runs one template for one variant and stores what it returns. An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
+async function renderVariant(
+  template: RegisteredTemplate,
+  node: TemplateNode[TemplateKind],
+  ctx: TemplateContext,
+  pointer?: string,
+): Promise<ReadonlyArray<FileNode>> {
+  const result = await run(ctx, template.render, node, ctx)
+  const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
+  if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
+    ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
+      help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
+    })
+  }
+  return ctx.dispatch({ result, renderer, pointer })
+}
+
 async function render(state: VisitState, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
   for (const template of state.templates[node.kind]) {
     const written = new Set<string>()
     for (const variantContext of variantContexts(state, template, node, ctx)) {
-      const result = await run(variantContext, template.render, node, variantContext)
-      const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
-      if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
-        variantContext.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
-          help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
-        })
-      }
-      const files = await variantContext.dispatch({ result, renderer, pointer })
+      const files = await renderVariant(template, node, variantContext, pointer)
       if (variantContext.variant === DEFAULT_VARIANT) for (const key of declarationKeys(files) ?? []) written.add(key)
       else warnDroppedVariant(state, variantContext, written, files)
     }
