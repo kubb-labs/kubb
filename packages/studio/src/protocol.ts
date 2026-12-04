@@ -134,6 +134,11 @@ export type GenerationEventPayloads = {
       help?: string
       plugin?: string
       stack?: string
+      /**
+       * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
+       * data, or a file outside the root.
+       */
+      position?: { file: string; line: number; column: number }
     },
   ]
   'kubb:generation:start': [ctx: { name?: string; plugins: number }]

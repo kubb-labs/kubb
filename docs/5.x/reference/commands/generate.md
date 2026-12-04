@@ -78,11 +78,12 @@ kubb generate --reporter agent      # the output an AI agent gets
 
 ### Agent output {#agent-output}
 
-The `agent` reporter prints no banner, spinner, color, or step lines, so every line is worth its tokens. It lists at most 50 changed files and counts the rest:
+The `agent` reporter prints no banner, spinner, color, or step lines, so every line is worth its tokens. It lists at most 50 changed files and 20 problems, errors first, and counts the rest. Kubb Studio returns the same limits for a run:
 
 ```text [Agent output]
 ✗ kubb generate failed · 1 error · 19ms
 output: ./src/gen
+versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0, @kubb/plugin-zod 5.31.0
 
 error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
   at: openapi.yaml:14:15 (#/components/schemas/Pet)

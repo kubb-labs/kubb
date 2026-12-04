@@ -12,6 +12,11 @@ import { displayPath, plural } from './summary.ts'
  */
 export const AGENT_MAX_FILES = 50
 
+/**
+ * The most problems the `agent` reporter prints per config, errors first. Kubb Studio sends the same number.
+ */
+export const AGENT_MAX_DIAGNOSTICS = 20
+
 /** The first line: what happened, with the counts that matter, so an agent can stop reading after it. */
 function headline(report: Report): string {
   const { status, counts, check, dryRun, fileChanges, files, filesCreated, durationMs } = report
@@ -54,6 +59,20 @@ function fileLines(report: Report): Array<string> {
   return ['', ...lines]
 }
 
+/** `versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0`, so an agent can tell when a fix needs an upgrade. */
+function versionsLine(report: Report): string | undefined {
+  if (!report.versions) return undefined
+  const packages = Object.entries(report.versions.packages).map(([name, version]) => `${name} ${version}`)
+  return `versions: ${[`kubb ${report.versions.kubb}`, ...packages].join(', ')}`
+}
+
+/** The problems to print: errors before warnings, each group in the order Kubb found them, cut at {@link AGENT_MAX_DIAGNOSTICS}. */
+function shownProblems(diagnostics: GenerationResult['diagnostics']) {
+  const problems = diagnostics.filter(Diagnostics.isProblem)
+  const sorted = [...problems.filter((problem) => problem.severity === 'error'), ...problems.filter((problem) => problem.severity !== 'error')]
+  return { shown: sorted.slice(0, AGENT_MAX_DIAGNOSTICS), hidden: Math.max(0, sorted.length - AGENT_MAX_DIAGNOSTICS) }
+}
+
 /** The next command to run, when the run left something to do. */
 function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
@@ -64,8 +83,8 @@ function nextLine(report: Report): string | undefined {
 }
 
 /**
- * Renders one config's result for an AI coding agent: a headline, the config and output, the changed files, then
- * each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the next command to run. No color, spinner,
+ * Renders one config's result for an AI coding agent: a headline, the config, output, and versions, the changed
+ * files, then up to {@link AGENT_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the next command to run. No color, spinner,
  * or box drawing, so every line is worth its tokens.
  */
 export function formatAgentReport(result: GenerationResult): Array<string> {
@@ -73,13 +92,16 @@ export function formatAgentReport(result: GenerationResult): Array<string> {
   const lines = [headline(report)]
   if (report.name) lines.push(`config: ${report.name}`)
   lines.push(`output: ${displayPath(report.output)}`)
+  const versions = versionsLine(report)
+  if (versions) lines.push(versions)
   if (report.plugins.failed.length) lines.push(`failed plugins: ${report.plugins.failed.join(', ')}`)
   lines.push(...fileLines(report))
 
-  const problems = result.diagnostics.filter(Diagnostics.isProblem)
-  for (const problem of problems) {
+  const { shown, hidden } = shownProblems(result.diagnostics)
+  for (const problem of shown) {
     lines.push('', ...Diagnostics.format(problem, { audience: 'agent', position: result.diagnosticPositions?.get(problem) }))
   }
+  if (hidden) lines.push('', `and ${plural(hidden, 'more problem')}`)
 
   const next = nextLine(report)
   if (next) lines.push('', next)

@@ -67,6 +67,7 @@
   "packages/cli/src/loggers/reporters.test.ts": "Golden path: what kubb generate and kubb studio print, json reporter output, plain vs rich logger.",
   "packages/cli/src/loggers/agentFallback.test.ts": "The agent fallback decides which problems print outside a report: one held back wrongly hides an error, one printed wrongly prints it twice.",
   "packages/cli/src/loggers/specFrame.test.ts": "Branchy line, column and frame locator: CRLF, first and last line, cache reset, no match.",
+  "packages/cli/src/loggers/versions.test.ts": "Pins that json and agent reports list the Kubb version and only the installed packages that ship a kubb-extension.json, the same list Kubb Studio sends.",
   "packages/cli/src/runners/add/run.test.ts": "Golden path for kubb add: install, config edit, parsers, adapters, refusals and typo hints.",
   "packages/cli/src/runners/generate/outputCheck.test.ts": "--check deletion scan: a generated path matches the file on disk whether a plugin recorded it with / or \\, as on Windows.",
   "packages/cli/src/runners/generate/run.test.ts": "Golden path for kubb generate bootstrap, json stdout ownership and post-generate hooks.",

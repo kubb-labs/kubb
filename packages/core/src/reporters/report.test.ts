@@ -60,6 +60,13 @@ describe('buildReport', () => {
     expect(report.files?.map((file) => file.path)).toStrictEqual(['src/gen/pet.ts', 'src/gen/tag.ts'])
     expect(report.diagnostics[0]?.position).toStrictEqual({ file: 'openapi.yaml', line: 4, column: 7 })
   })
+
+  it('carries the versions the host read, and leaves them out otherwise', () => {
+    const versions = { kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } }
+
+    expect(buildReport({ ...result, versions }).versions).toStrictEqual(versions)
+    expect('versions' in buildReport(result)).toBe(false)
+  })
 })
 
 describe('buildFailedReport', () => {

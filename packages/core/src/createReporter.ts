@@ -56,6 +56,17 @@ export type ChangedFile = {
 }
 
 /**
+ * The Kubb version and the installed version of each extension package, keyed by package name.
+ *
+ * @example
+ * `{ kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } }`
+ */
+export type Versions = {
+  kubb: string
+  packages: Record<string, string>
+}
+
+/**
  * One config's outcome within a run, as handed to a {@link Reporter}.
  */
 export type GenerationResult = {
@@ -102,6 +113,10 @@ export type GenerationResult = {
    * Where each located diagnostic sits in the input file, when the host resolved it.
    */
   diagnosticPositions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
+  /**
+   * The Kubb version and the installed version of each extension package, when the host read them.
+   */
+  versions?: Versions
   /**
    * `process.hrtime()` snapshot taken when this config started generating.
    */

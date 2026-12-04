@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { GenerationResult } from '../createReporter.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
-import { AGENT_MAX_FILES, agentReporter, formatAgentReport } from './agentReporter.ts'
+import { AGENT_MAX_DIAGNOSTICS, AGENT_MAX_FILES, agentReporter, formatAgentReport } from './agentReporter.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
@@ -68,6 +68,26 @@ describe('formatAgentReport', () => {
 
     expect(lines.filter((line) => line.startsWith('added'))).toHaveLength(AGENT_MAX_FILES)
     expect(lines).toContain('and 5 more')
+  })
+
+  it(`prints errors before warnings, at most ${AGENT_MAX_DIAGNOSTICS}, and counts the rest`, () => {
+    const problem = (severity: 'error' | 'warning', index: number): Diagnostic => ({ code: 'KUBB_PLUGIN_FAILED', severity, message: `${severity} ${index}` })
+    const diagnostics = [
+      ...Array.from({ length: AGENT_MAX_DIAGNOSTICS }, (_, index) => problem('warning', index)),
+      ...Array.from({ length: 3 }, (_, index) => problem('error', index)),
+    ]
+    const lines = formatAgentReport(result({ status: 'failed', diagnostics }))
+    const printed = lines.filter((line) => /^(error|warning) /.test(line))
+
+    expect(printed).toHaveLength(AGENT_MAX_DIAGNOSTICS)
+    expect(printed.slice(0, 3).every((line) => line.startsWith('error '))).toBe(true)
+    expect(lines).toContain('and 3 more problems')
+  })
+
+  it('prints the Kubb and extension versions after the output', () => {
+    const lines = formatAgentReport(result({ versions: { kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } } }))
+
+    expect(lines[2]).toBe('versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0')
   })
 
   it('prints the hunks of a --diff patch under their file, without the header lines', () => {

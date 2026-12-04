@@ -29,3 +29,4 @@ export {
   forEachChangedFile,
   type TrackedGeneration,
 } from './fileChanges.ts'
+export { getInputPath, positionInSpec } from './specPosition.ts'

@@ -3,11 +3,11 @@ import process from 'node:process'
 import { memo } from '@internals/utils'
 import type { Config, Diagnostic, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
 import { createCliReporter, logLevel as logLevelMap } from '@kubb/core'
-import { type ChangeTally, createChangeTally, createFileChangeTracker, type TrackedGeneration } from '@internals/shared'
+import { type ChangeTally, createChangeTally, createFileChangeTracker, getInputPath, type TrackedGeneration } from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { installLogger } from './features/index.ts'
-import { getInputPath } from './features/context.ts'
 import { locateDiagnostics } from './specFrame.ts'
+import { readVersions } from './versions.ts'
 import type { LoggerWriter } from './types.ts'
 import type { OutputCheck } from '../runners/generate/outputCheck.ts'
 
@@ -121,7 +121,8 @@ class Reporters {
       this.#seen.clear()
     })
 
-    // `json` and `agent` print where a problem sits in the spec. `cli` draws its own code frame through the logger.
+    // `json` and `agent` print where a problem sits in the spec and the installed versions. `cli` draws its own code
+    // frame through the logger.
     const locates = this.#selected.some((reporter) => reporter.name === 'json' || reporter.name === 'agent')
     // A check reports on the config the user wrote, not on the copy prepared to write nothing.
     const reportedConfig = (config: Config): Config => outputCheck?.original(config) ?? config
@@ -135,6 +136,8 @@ class Reporters {
         config: reportedConfig(config),
         diagnostics,
         diagnosticPositions: locates ? await this.#locate({ config, diagnostics }) : undefined,
+        // A failed read leaves the versions out rather than failing the report.
+        versions: locates ? await readVersions(resolve(config.root ?? '.')).catch(() => undefined) : undefined,
         filesCreated,
         filesUnchanged: current?.filesUnchanged ?? 0,
         dryRun: writesNothing,

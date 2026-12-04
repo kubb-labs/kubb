@@ -67,6 +67,10 @@ export type Report = {
   dryRun?: boolean
   check?: GenerationResult['check']
   /**
+   * The Kubb version and the installed version of each extension package. Left out when the host did not read them.
+   */
+  versions?: GenerationResult['versions']
+  /**
    * Wall-clock time spent generating this config, in milliseconds.
    */
   durationMs: number
@@ -119,6 +123,7 @@ export function buildReport(result: GenerationResult): Report {
     ...(result.changedFiles ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
     dryRun: result.dryRun,
     check: result.check,
+    ...(result.versions ? { versions: result.versions } : {}),
     durationMs: getElapsedMs(hrStart),
     output: getOutputDir(config),
     timings,

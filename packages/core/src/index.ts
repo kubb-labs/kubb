@@ -57,7 +57,7 @@ export type {
   UpdateDiagnostic,
 } from './diagnostics.ts'
 export type { CreateKubbOptions, KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult } from './kubb.ts'
-export type { ChangedFile, FileChanges, GenerationResult, Reporter, ReporterContext, ReporterName, UserReporter } from './createReporter.ts'
+export type { ChangedFile, FileChanges, GenerationResult, Reporter, ReporterContext, ReporterName, UserReporter, Versions } from './createReporter.ts'
 export type { SummaryRenderer } from './reporters/summary.ts'
 export { buildFailedReport, type Report } from './reporters/report.ts'
 export type { Renderer, RendererFactory } from './createRenderer.ts'

@@ -23,3 +23,4 @@ Pass `--reporter cli` to get the terminal summary instead.
 - `kubb generate --reporter json` prints a failed report on stdout when the config does not load, instead of leaving stdout empty.
 - The `json` report now also has `fileChanges`, `filesUnchanged`, and `filesFromLockfile` outside `--check`, and `filesCreated` counts added, modified, and unchanged files, as the `cli` summary does.
 - An agent that runs `kubb generate` on an up-to-date project gets the `kubb-lock.json` skip, with one line of output.
+- The `agent` reporter lists at most 20 problems, errors first, as Kubb Studio does, and prints a `versions:` line. The `json` report has the same `versions` object: the Kubb version and each installed extension package.

@@ -439,6 +439,7 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
     "dryRun": false,
     "durationMs": 312,
     "output": "/project/src/gen",
+    "versions": { "kubb": "5.31.0", "packages": { "@kubb/plugin-ts": "5.31.0", "@kubb/plugin-zod": "5.31.0" } },
     "timings": [{ "plugin": "plugin-ts", "durationMs": 84 }],
     "diagnostics": [
       {
@@ -461,6 +462,7 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                            | The config `name`, or `""`                                                                                                                                              |
 | `counts`                          | Diagnostics by severity, without timings                                                                                                                                |
+| `versions`                        | The Kubb version, and the installed version of each package that ships a `kubb-extension.json`. Kubb Studio returns the same list for a run.
 | `timings`                         | Per-plugin durations, slowest first                                                                                                                                     |
 | `fileChanges`                     | File and line changes, when collected                                                                                                                                   |
 | `files`                           | Each added, modified, or deleted file as `{ path, status, linesAdded, linesRemoved }`, sorted by path, with `path` relative to `root`, when collected                   |
