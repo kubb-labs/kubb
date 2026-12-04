@@ -424,7 +424,7 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
 
 ## Machine-readable output
 
-`kubb generate --reporter json` prints a JSON array to stdout, one report per config, even for a single config.
+`kubb generate --reporter json` prints a JSON array to stdout, one report per config, even for a single config. When the config does not load, the array holds one entry with `name`, `status: "failed"`, `counts`, and `diagnostics`.
 
 ```json [Report]
 [
@@ -463,9 +463,11 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
 | `counts`                          | Diagnostics by severity, without timings                                                                                                                                |
 | `timings`                         | Per-plugin durations, slowest first                                                                                                                                     |
 | `fileChanges`                     | File and line changes, when collected                                                                                                                                   |
+| `files`                           | Each added, modified, or deleted file as `{ path, status, linesAdded, linesRemoved }`, sorted by path, with `path` relative to `root`, when collected                   |
 | `check.changed`                   | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): `true` when the output on disk is out of date                                                       |
 | `check.files`                     | With `--check`: each out-of-date file as `{ path, status, linesAdded, linesRemoved }`. `path` is relative to `root`, and `status` is `added`, `modified`, or `deleted`. |
 | `diagnostics[].title`, `.cause`   | The code's catalog entry                                                                                                                                                |
+| `diagnostics[].position`          | `{ file, line, column }` of the problem in a local spec file, when the adapter can place it                                                                             |
 | `diagnostics[].help`              | Its own fix, or the catalog fix                                                                                                                                         |
 | `diagnostics[].plugin`, `.issues` | The reporting plugin, and a crashed extension's issue tracker                                                                                                           |
 | `diagnostics[].causes`, `.stack`  | Wrapped error messages, and a [crash](#crashes) stack                                                                                                                   |

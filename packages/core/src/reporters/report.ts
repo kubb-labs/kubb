@@ -1,7 +1,7 @@
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { getElapsedMs } from '@internals/utils'
 import { host } from '../host.ts'
-import type { GenerationResult } from '../createReporter.ts'
+import type { ChangedFile, GenerationResult } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
 import { resolveKubbDir } from '../storages/kubbStorage.ts'
@@ -59,6 +59,11 @@ export type Report = {
   /** Unchanged files that match only through `kubb-lock.json`. */
   filesFromLockfile: number
   fileChanges?: GenerationResult['fileChanges']
+  /**
+   * The added, modified, and deleted files, sorted by path, with `path` relative to `config.root`.
+   * Left out when the host did not count the changes.
+   */
+  files?: Array<ChangedFile>
   dryRun?: boolean
   check?: GenerationResult['check']
   /**
@@ -77,6 +82,11 @@ export type Report = {
    * The build problems, serialized to their JSON-safe fields plus a `docsUrl`.
    */
   diagnostics: Array<SerializedDiagnostic>
+}
+
+/** The changed files with paths relative to `root`, sorted by path. */
+function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile>; root: string }): Array<ChangedFile> {
+  return files.map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path })).sort((a, b) => a.path.localeCompare(b.path))
 }
 
 /**
@@ -106,11 +116,12 @@ export function buildReport(result: GenerationResult): Report {
     filesUnchanged,
     filesFromLockfile,
     fileChanges: result.fileChanges,
+    ...(result.changedFiles ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
     dryRun: result.dryRun,
     check: result.check,
     durationMs: getElapsedMs(hrStart),
     output: getOutputDir(config),
     timings,
-    diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic)),
+    diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: result.diagnosticPositions?.get(diagnostic) })),
   }
 }

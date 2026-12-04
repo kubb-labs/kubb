@@ -31,6 +31,13 @@ export function isRichOutput(): boolean {
 }
 
 /**
+ * The reporter a command uses when no `--reporter` is passed: `agent` when an AI coding agent runs it, else `cli`.
+ */
+export function defaultReporterName(): 'agent' | 'cli' {
+  return getAgentProfile().isAgent ? 'agent' : 'cli'
+}
+
+/**
  * Names the process `Kubb` in `ps` and Activity Monitor. Only the long-running commands call it: on macOS the
  * setter costs about 10 ms, which a one-shot run would pay for a name nobody sees.
  */

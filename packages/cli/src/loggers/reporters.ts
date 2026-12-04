@@ -1,10 +1,13 @@
+import { resolve } from 'node:path'
 import process from 'node:process'
 import { memo } from '@internals/utils'
-import type { Config, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
+import type { Config, Diagnostic, GenerationResult, Hookable, KubbGenerationEndContext, KubbHooks, Reporter, ReporterContext } from '@kubb/core'
 import { createCliReporter, logLevel as logLevelMap } from '@kubb/core'
 import { type ChangeTally, createChangeTally, createFileChangeTracker, type TrackedGeneration } from '@internals/shared'
 import { writer as defaultWriter } from '../ui/log.ts'
 import { installLogger } from './features/index.ts'
+import { getInputPath } from './features/context.ts'
+import { locateDiagnostics } from './specFrame.ts'
 import type { LoggerWriter } from './types.ts'
 import type { OutputCheck } from '../runners/generate/outputCheck.ts'
 
@@ -25,9 +28,13 @@ function tallyCheck({
     tally[file.status]++
     tally.linesAdded += file.linesAdded
     tally.linesRemoved += file.linesRemoved
+    tally.files.push({ path: file.path, status: file.status, linesAdded: file.linesAdded, linesRemoved: file.linesRemoved })
   }
   return tally
 }
+
+/** The built-in reporters that show what a run changed: the counts and the changed files. */
+const CHANGE_REPORTERS = new Set<string>(['cli', 'json', 'agent'])
 
 export type ReportersOptions = {
   hooks: Hookable<KubbHooks>
@@ -61,13 +68,14 @@ function withChanges({
   counted: (ChangeTally & { check?: GenerationResult['check'] }) | undefined
 }): GenerationResult {
   if (!counted) return { ...result }
-  const { unchanged, fromLockfile, check, ...changes } = counted
+  const { unchanged, fromLockfile, check, files, ...changes } = counted
   return {
     ...result,
     filesCreated: changes.added + changes.modified + unchanged,
     filesUnchanged: unchanged,
     filesFromLockfile: fromLockfile,
     fileChanges: changes,
+    changedFiles: files,
     check,
   }
 }
@@ -100,7 +108,9 @@ class Reporters {
       })
     }
 
-    const trackChanges = (fileChanges || this.#selected.some((reporter) => reporter.name === 'cli')) && logLevel > logLevelMap.silent
+    // `cli`, `json`, and `agent` show what the run changed, so the tracker counts it for them.
+    const countsChanges = this.#selected.some((reporter) => CHANGE_REPORTERS.has(reporter.name))
+    const trackChanges = (fileChanges || countsChanges) && logLevel > logLevelMap.silent
     // A check compares the output itself, so the tracker only collects the paths it generated.
     const tracker = createFileChangeTracker({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
     hooks.hook('kubb:generation:start', () => {
@@ -108,6 +118,8 @@ class Reporters {
       this.#seen.clear()
     })
 
+    // `json` and `agent` print where a problem sits in the spec. `cli` draws its own code frame through the logger.
+    const locates = this.#selected.some((reporter) => reporter.name === 'json' || reporter.name === 'agent')
     // A check reports on the config the user wrote, not on the copy prepared to write nothing.
     const reportedConfig = (config: Config): Config => outputCheck?.original(config) ?? config
     // A check writes nothing to the output either, and every reporter gets its file changes.
@@ -119,6 +131,7 @@ class Reporters {
       const result: GenerationResult = {
         config: reportedConfig(config),
         diagnostics,
+        diagnosticPositions: locates ? await this.#locate({ config, diagnostics }) : undefined,
         filesCreated,
         filesUnchanged: current?.filesUnchanged ?? 0,
         dryRun: writesNothing,
@@ -143,8 +156,14 @@ class Reporters {
     const pluginFiles = this.#pluginFiles
     for (const reporter of this.#selected) {
       const grouped = reporter.needsPluginFiles && pluginFiles?.size ? [...pluginFiles].map(([plugin, files]) => ({ plugin, files: [...files] })) : undefined
-      await reporter.report({ ...(reporter.name === 'cli' || changesForAll ? cliResult : result), pluginFiles: grouped }, this.#ctx)
+      await reporter.report({ ...(CHANGE_REPORTERS.has(reporter.name) || changesForAll ? cliResult : result), pluginFiles: grouped }, this.#ctx)
     }
+  }
+
+  /** Where each problem sits in the config's input, when that input is a local file. */
+  async #locate({ config, diagnostics }: { config: Config; diagnostics: ReadonlyArray<Diagnostic> }) {
+    const input = getInputPath(config)
+    return locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), diagnostics })
   }
 
   /** The run's totals: the check's comparison, or what the tracker counted. */

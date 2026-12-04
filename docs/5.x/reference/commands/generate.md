@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb generate - Generate code from your API spec
-description: The generate command runs the Kubb code-generation pipeline from your kubb.config.ts, with watch mode, dry runs, a CI check, and cli, json, file, and html reporters.
+description: The generate command runs the Kubb code-generation pipeline from your kubb.config.ts, with watch mode, dry runs, a CI check, and cli, json, file, html, and agent reporters.
 outline:
   - 2
   - 3
@@ -34,7 +34,7 @@ kubb generate ./petStore.yaml  # this spec instead
 | `--log-level <level>` | `-l`  | `info`  | `silent`, `info`, or `verbose`. `verbose` shows plugin timings.                                                                        |
 | `--silent`            | `-s`  | `false` | Same as `--log-level silent`.                                                                                                          |
 | `--verbose`           |       | `false` | Same as `--log-level verbose`.                                                                                                         |
-| `--reporter <names>`  |       | `cli`   | Comma-separated [reporters](#reporters) to run: `cli`, `json`, `file`, `html`.                                                         |
+| `--reporter <names>`  |       | `cli`   | Comma-separated [reporters](#reporters) to run: `cli`, `json`, `file`, `html`, `agent`. `agent` when an AI agent runs the command.     |
 | `--watch`             | `-w`  | `false` | Generate again when the local `input` file changes.                                                                                    |
 | `--dry-run`           |       | `false` | Preview the run. Writes no files and skips formatting, linting, and `output.postGenerate`.                                             |
 | `--check`             |       | `false` | Compare the output with the files on disk and write nothing. Exits with `1` when a file is out of date. See [Check mode](#check-mode). |
@@ -59,20 +59,41 @@ kubb generate --check --diff   # also print what would change
 
 ## Reporters
 
-A reporter decides how you see a run. The config's [`reporters`](/docs/5.x/reference/configuration#reporters) registers all four by default, and `--reporter` picks which ones run.
+A reporter decides how you see a run. The config's [`reporters`](/docs/5.x/reference/configuration#reporters) registers all five by default, and `--reporter` picks which ones run. Without `--reporter`, an AI coding agent such as Claude Code, Cursor, or Codex gets `agent`, and everyone else gets `cli`.
 
-| Reporter | Output                                                                                                                                                                        |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cli`    | The end-of-run summary in the terminal. Plain text in non-interactive terminals and AI agent sessions.                                                                        |
-| `json`   | A machine-readable report on stdout for CI. The run log goes to stderr. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output) for the shape. |
-| `file`   | The summary, plugin timings, and problems in `.kubb/kubb[-<name>]-<timestamp>.log`. `<name>` is the config's `name`, if set.                                                  |
-| `html`   | A browsable report of the generated files and diagnostics in `.kubb/kubb[-<name>]-<timestamp>/index.html`.                                                                    |
+| Reporter | Output                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cli`    | The end-of-run summary in the terminal. Plain text in non-interactive terminals and AI agent sessions.                                                                               |
+| `json`   | A machine-readable report on stdout for CI. The run log goes to stderr. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output) for the shape.        |
+| `file`   | The summary, plugin timings, and problems in `.kubb/kubb[-<name>]-<timestamp>.log`. `<name>` is the config's `name`, if set.                                                         |
+| `html`   | A browsable report of the generated files and diagnostics in `.kubb/kubb[-<name>]-<timestamp>/index.html`.                                                                           |
+| `agent`  | Plain text on stdout for an AI agent: a headline, the changed files, each problem with its line, cause, fix, and docs link, and the next command. See [Agent output](#agent-output). |
 
 ```shell [Terminal]
 kubb generate --reporter file       # write a log file
 kubb generate --reporter json       # print a JSON report for CI
 kubb generate --reporter cli,html   # run two reporters
+kubb generate --reporter agent      # the output an AI agent gets
 ```
+
+### Agent output {#agent-output}
+
+The `agent` reporter prints no banner, spinner, color, or step lines, so every line is worth its tokens. It lists at most 50 changed files and counts the rest:
+
+```text [Agent output]
+✗ kubb generate failed · 1 error · 19ms
+output: ./src/gen
+
+error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/responses/Nope.
+  at: openapi.yaml:6:31 (#/components/responses/Nope)
+  why: A `$ref` could not be resolved in the source document.
+  fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
+  docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
+
+next: fix the errors above, then run `kubb generate` again
+```
+
+A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Pass `--reporter cli` to get the terminal summary instead.
 
 The `cli` summary ends like `oxlint` or `pnpm`: the details first, then a verdict line with the file counts, the kinds of change, and a `Finished in` line with the duration, the output path, and the plugins:
 

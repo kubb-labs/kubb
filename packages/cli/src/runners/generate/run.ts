@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import {
+  agentReporter,
   Hookable,
   type CLIOptions,
   cliReporter,
@@ -25,6 +26,7 @@ import { type RunResult, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
 import installReporters, { selectReporters } from '../../loggers/reporters.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
+import { installAgentFallback } from '../../loggers/agentFallback.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
 import { logBanner } from '../../ui/mascot.ts'
@@ -112,6 +114,11 @@ export type GenerateCommandOptions = {
   logLevel: string
   watch: boolean
   reporters?: Array<ReporterName>
+  /**
+   * The reporter used when `reporters` is empty.
+   * @default 'cli'
+   */
+  defaultReporter?: ReporterName
   dryRun?: boolean
   /**
    * Generates in memory and compares the result with `output.path` through `kubb-lock.json`. Nothing is written.
@@ -351,6 +358,16 @@ async function generateOrSkip({
 }
 
 /**
+ * Prints the `json` report of a run that failed before any config generated, such as a config that does not load, so
+ * stdout still holds one JSON array: one entry with `status: "failed"`, the error counts, and the diagnostic.
+ */
+function printFailedJsonReport(error: unknown): void {
+  const diagnostic = Diagnostics.from(error)
+  const report = { name: '', status: 'failed', counts: Diagnostics.count([diagnostic]), diagnostics: [Diagnostics.serialize(diagnostic)] }
+  process.stdout.write(`${JSON.stringify([report], null, 2)}\n`)
+}
+
+/**
  * Loads the configs while the banner plays. A failure has no reporter installed yet, so it is reported
  * through the default `cli` reporter, and the result is `undefined`.
  */
@@ -364,6 +381,7 @@ async function loadConfigsWithBanner({
   logLevel,
   quiet,
   json,
+  agent,
 }: {
   configPath?: string
   input?: string
@@ -374,6 +392,7 @@ async function loadConfigsWithBanner({
   logLevel: number
   quiet: boolean
   json: boolean
+  agent: boolean
 }): Promise<Array<Config> | undefined> {
   // Once the config settles the banner jumps to its last frame, so no frame lands between log lines.
   const bannerCut = new AbortController()
@@ -396,9 +415,12 @@ async function loadConfigsWithBanner({
     return loaded.configs
   } catch (error) {
     if (!quiet) configSpinner.error('Config failed loading')
-    if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
+    // In `json` and `agent` mode, the log and the fallback installed before loading print it.
+    if (!json && !agent) installReporters({ hooks, logLevel, reporters: [cliReporter] })
+    if (agent) console.log('✗ kubb generate failed · the config did not load')
     // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
     await Diagnostics.emit(hooks, error)
+    if (json) printFailedJsonReport(error)
     if (!quiet) logOutro(styleText('red', '✗ Configuration failed'))
     return undefined
   }
@@ -415,6 +437,7 @@ export async function run({
   logLevel: logLevelKey,
   watch: watchMode,
   reporters: cliReporters,
+  defaultReporter = 'cli',
   dryRun,
   check,
   diff,
@@ -436,18 +459,21 @@ export async function run({
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
   const hooks = new Hookable<KubbHooks>()
 
-  // CLI `--reporter` selects which reporters to trigger by name, defaulting to `cli`. `defineConfig`
-  // registers the built-in reporters on the config; a config exported without it falls back to them below.
-  const requestedNames: Array<ReporterName> = cliReporters?.length ? cliReporters : ['cli']
+  // CLI `--reporter` selects which reporters to trigger by name, defaulting to `defaultReporter`: `agent` for an AI coding agent,
+  // else `cli`. `defineConfig` registers the built-in reporters on the config; a config exported without it falls back to them below.
+  const requestedNames: Array<ReporterName> = cliReporters?.length ? cliReporters : [defaultReporter]
 
   // The `json` reporter owns stdout, so the command writes nothing of its own around it.
   const json = requestedNames.includes('json')
-  const quiet = logLevel <= logLevelMap.silent || json
+  // The `agent` reporter prints the whole result, so the banner, spinners, and step lines would only cost tokens.
+  const agent = !json && requestedNames.includes('agent')
+  const quiet = logLevel <= logLevelMap.silent || json || agent
 
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
   if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
+  if (agent) installAgentFallback({ hooks })
 
-  const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json })
+  const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json, agent })
   if (!configs) {
     updateCheck.abort()
     process.exitCode = failureExitCode
@@ -456,7 +482,9 @@ export async function run({
 
   // Without a reporter nothing is printed, not even an error, so a config written without
   // `defineConfig` gets the same built-ins it would have registered.
-  const available = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
+  const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter, agentReporter]
+  // A config that lists its own reporters still gets `agent`, since the CLI picks it for an agent without being asked.
+  const available = configured.some((reporter) => reporter.name === 'agent') ? configured : [...configured, agentReporter]
   const reporters = selectReporters(available, requestedNames)
   installReporters({ hooks, logLevel, reporters, dryRun, outputCheck, lockfile })
 
@@ -464,6 +492,7 @@ export async function run({
 
   if (!quiet) logOutro(`${pluralize(configs.length, 'config')} ready`)
 
+  let drained = false
   try {
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
     // Only the `cli` reporter can do without the results of a build. The others report on each config.
@@ -475,6 +504,7 @@ export async function run({
     await checkForUpdate({ hooks, latestVersion: await withTimeout({ promise: latestVersion, ms: UPDATE_WAIT_MS }) })
 
     await hooks.callHook('kubb:lifecycle:end')
+    drained = true
     reportOutcome({ succeeded, failureExitCode, outputCheck, json, silent: logLevel <= logLevelMap.silent, lockfile })
 
     // Watch mode prints a tip after each successful build. Regular generate commands need to
@@ -485,6 +515,8 @@ export async function run({
   } catch (error) {
     updateCheck.abort()
     await Diagnostics.emit(hooks, error)
+    // Once the reporters drained, stdout already holds the report.
+    if (json && !drained) printFailedJsonReport(error)
     process.exitCode = failureExitCode
   }
 }

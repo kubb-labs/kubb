@@ -94,7 +94,7 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 | `parsers`              | `[parserTs(), parserTsx(), parserMd()]`                                          |
 | `storage`              | `fsStorage()`                                                                    |
 | `root`                 | The config file's folder, or the folder above `.config/` or `configs/`           |
-| `reporters`            | `[cli, json, file, html]`                                                        |
+| `reporters`            | `[cli, json, file, html, agent]`                                                 |
 
 When you call `createKubb` yourself, `root` defaults to `process.cwd()`. `createKubb` from `@kubb/core` applies fewer defaults. The build tool integrations run fewer reporters. See [Config loading](#config-loading).
 
@@ -360,7 +360,7 @@ The project root that `input` and `output.path` resolve against. Default: the co
 ### `reporters`
 
 :::field{type="Array<Reporter>"}
-The reporters a run can use. Default: the built-in `cli`, `json`, `file`, and `html` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`.
+The reporters a run can use. Default: the built-in `cli`, `json`, `file`, `html`, and `agent` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`, or to `agent` when an AI agent runs Kubb.
 :::
 
 ### `diagnostics`
@@ -476,13 +476,13 @@ A spec can point at another file or URL with a `$ref`.
 
 What a `$ref` may read depends on where Kubb runs:
 
-| Run                                           | Local `$ref` files                              | `$ref` URLs       |
-| --------------------------------------------- | ----------------------------------------------- | ----------------- |
-| `kubb generate` without [`security`](#security) | Any file                                        | Any host          |
-| `kubb generate` with `security`               | What the rules allow                            | What the rules allow |
-| A URL input                                   | None, so a fetched spec cannot read your files  | As above          |
-| The MCP server, a Kubb Studio agent you host  | Files inside the project or the input's folder  | Public hosts only |
-| A hosted (managed) Kubb Studio agent          | Files in the repository of a git input          | Public hosts only |
+| Run                                             | Local `$ref` files                             | `$ref` URLs          |
+| ----------------------------------------------- | ---------------------------------------------- | -------------------- |
+| `kubb generate` without [`security`](#security) | Any file                                       | Any host             |
+| `kubb generate` with `security`                 | What the rules allow                           | What the rules allow |
+| A URL input                                     | None, so a fetched spec cannot read your files | As above             |
+| The MCP server, a Kubb Studio agent you host    | Files inside the project or the input's folder | Public hosts only    |
+| A hosted (managed) Kubb Studio agent            | Files in the repository of a git input         | Public hosts only    |
 
 A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.
 

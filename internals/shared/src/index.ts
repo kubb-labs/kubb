@@ -19,6 +19,7 @@ export {
   type PluginView,
 } from './editor/types.ts'
 export {
+  type ChangedFile,
   type ChangeTally,
   changeStatusNames,
   createChangeTally,

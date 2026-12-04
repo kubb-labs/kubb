@@ -329,7 +329,7 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
   /**
    * Reporters available to the run. `defineConfig` registers the built-in `cli`, `json`, `file`,
    * and `html` reporters when omitted.
-   * @default [cliReporter, jsonReporter, fileReporter, htmlReporter]  // applied by `defineConfig` from the `kubb` package
+   * @default [cliReporter, jsonReporter, fileReporter, htmlReporter, agentReporter]  // applied by `defineConfig` from the `kubb` package
    */
   reporters?: Array<Reporter>
 }

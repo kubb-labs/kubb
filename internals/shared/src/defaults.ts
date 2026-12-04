@@ -1,5 +1,5 @@
 import { adapterOas } from '@kubb/adapter-oas'
-import { cliReporter, fileReporter, htmlReporter, jsonReporter, type UserConfig } from '@kubb/core'
+import { agentReporter, cliReporter, fileReporter, htmlReporter, jsonReporter, type UserConfig } from '@kubb/core'
 import { parserMd } from '@kubb/parser-md'
 import { parserTs, parserTsx } from '@kubb/parser-ts'
 import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
@@ -15,7 +15,7 @@ export function applyDefaults<TInput>(config: UserConfig<TInput>): UserConfig<TI
     ...config,
     adapter: config.adapter ?? adapterOas(),
     parsers: config.parsers?.length ? config.parsers : [parserTs(), parserTsx(), parserMd()],
-    reporters: config.reporters?.length ? config.reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter],
+    reporters: config.reporters?.length ? config.reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter, agentReporter],
     plugins: plugins.some((plugin) => plugin.name === pluginBarrelName) ? plugins : [...plugins, pluginBarrel()],
     output: { barrel: false, format: false, lint: false, ...config.output },
   }

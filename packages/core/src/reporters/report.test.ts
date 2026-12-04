@@ -45,4 +45,19 @@ describe('buildReport', () => {
     expect(report.diagnostics[0]).toMatchObject({ code: 'KUBB_REF_NOT_FOUND', plugin: '@kubb/plugin-zod', location: { pointer: '#/components/schemas/Pet' } })
     expect(report.diagnostics[0]?.docsUrl).toMatch(/\/diagnostics#kubb-ref-not-found$/)
   })
+
+  it('lists the changed files relative to the root, sorted by path, and the position of a located problem', () => {
+    const [problem] = result.diagnostics
+    const report = buildReport({
+      ...result,
+      changedFiles: [
+        { path: '/tmp/src/gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+        { path: '/tmp/src/gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
+      ],
+      diagnosticPositions: new Map([[problem!, { file: 'openapi.yaml', line: 4, column: 7 }]]),
+    })
+
+    expect(report.files?.map((file) => file.path)).toStrictEqual(['src/gen/pet.ts', 'src/gen/tag.ts'])
+    expect(report.diagnostics[0]?.position).toStrictEqual({ file: 'openapi.yaml', line: 4, column: 7 })
+  })
 })

@@ -59,8 +59,14 @@ export type DiagnosticFormatOptions = {
    * Where the diagnostic's pointer sits in the input file, when the host resolved it. Replaces the
    * pointer on the `at` row, and an error's `human` layout draws `frame` under it.
    */
-  position?: { file: string; line: number; column: number; frame?: Array<string> }
+  position?: DiagnosticPosition & { frame?: Array<string> }
 }
+
+/**
+ * Where a diagnostic's pointer sits in the input file: the file relative to the working directory,
+ * and the 1-based line and column.
+ */
+export type DiagnosticPosition = { file: string; line: number; column: number }
 
 /**
  * Codes for a crash, which carry the root cause's stack.
@@ -92,6 +98,10 @@ export type SerializedDiagnostic = {
   cause?: string
   location?: DiagnosticLocation
   /**
+   * Where `location` sits in the input file, when the host resolved it.
+   */
+  position?: DiagnosticPosition
+  /**
    * The diagnostic's `help`, or the catalog fix.
    */
   help?: string
@@ -116,7 +126,7 @@ export type SerializedDiagnostic = {
  * consumers, with the catalog `title`, `cause`, and fix, and the `cause` error as `causes` and
  * `stack`. Absent optional fields are omitted.
  */
-export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
+export function serialize(diagnostic: Diagnostic, { position }: { position?: DiagnosticPosition } = {}): SerializedDiagnostic {
   const problem = isProblem(diagnostic) ? diagnostic : undefined
   const doc = problem ? explain(problem.code) : undefined
   const help = problem ? getHelp(problem) : undefined
@@ -128,6 +138,7 @@ export function serialize(diagnostic: Diagnostic): SerializedDiagnostic {
     message: diagnostic.message,
     ...(doc ? { title: doc.title, cause: doc.cause } : {}),
     ...(problem?.location ? { location: problem.location } : {}),
+    ...(position ? { position: { file: position.file, line: position.line, column: position.column } } : {}),
     ...(help ? { help } : {}),
     ...(problem?.plugin ? { plugin: problem.plugin } : {}),
     ...(problem?.issues ? { issues: problem.issues } : {}),

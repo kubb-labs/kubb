@@ -129,4 +129,48 @@ describe('runValidate', () => {
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
   })
+
+  it.each(['json', 'agent'] as const)('prints a failed validation with its code, fix, and docs link for --reporter %s', async (reporter) => {
+    vi.doMock('@kubb/adapter-oas', () => ({
+      adapterOas: () => ({
+        name: 'oas',
+        validate: async () => {
+          throw new Error('API definition schema validation failed.')
+        },
+      }),
+    }))
+    const writes: Array<string> = []
+    using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      writes.push(String(chunk))
+      return true
+    })
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'spec.yaml', reporter })
+
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
+    if (reporter === 'json') {
+      const result = JSON.parse(writes.join('')) as { diagnostics: Array<unknown> }
+      expect(result).toMatchObject({ status: 'failed', input: 'spec.yaml', adapters: ['oas'] })
+      expect(result.diagnostics[0]).toMatchObject({ severity: 'error', message: 'API definition schema validation failed.' })
+      return
+    }
+    const text = log.mock.calls.flat().join('\n')
+    expect(text).toMatch(/^✗ kubb validate failed · spec\.yaml · oas · /)
+    expect(text).toContain('error KUBB_UNKNOWN: API definition schema validation failed.')
+    expect(text).toContain('next: fix the spec, then run `kubb validate` again')
+  })
+
+  it('prints one success line for --reporter agent', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'spec.yaml', reporter: 'agent' })
+
+    expect(log.mock.calls).toHaveLength(1)
+    expect(String(log.mock.calls[0]?.[0])).toMatch(/^✓ kubb validate · spec\.yaml · oas · /)
+  })
 })

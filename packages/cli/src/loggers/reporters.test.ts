@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import {
+  agentReporter,
   Hookable,
   cliReporter,
   type Config,
@@ -256,6 +257,55 @@ describe('installReporters', () => {
     expect(text).toContain('Generating 2 files')
     expect(text).toContain('Generated 2 files in memory')
     expect(text.includes('Generating gen/a.ts')).toBe(named)
+  })
+
+  it.each([
+    ['json', jsonReporter],
+    ['agent', agentReporter],
+  ])('hands the %s reporter each changed file with its status and line counts', async (_name, reporter) => {
+    const root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
+    const writes: Array<string> = []
+    using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      writes.push(String(chunk))
+      return true
+    })
+    try {
+      const output = join(root, 'gen')
+      const pet = join(output, 'pet.ts'),
+        tag = join(output, 'tag.ts')
+      await mkdir(output, { recursive: true })
+      await writeFile(pet, 'a\nb')
+      const storage = fsStorage()
+      const config = createKubb({ root, input: './openapi.yaml', output: { path: output }, storage }).config
+      const hooks = new Hookable<KubbHooks>()
+      installReporters({ hooks, logLevel: logLevel.info, reporters: [reporter] })
+      await hooks.callHook('kubb:generation:start', { config })
+      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+      const files = await writeFiles({
+        hooks,
+        storage,
+        entries: [
+          [pet, 'a\nB\nc'],
+          [tag, 'tag'],
+        ],
+      })
+      await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
+      await hooks.callHook('kubb:lifecycle:end')
+
+      const text = writes.join('')
+      if (reporter === jsonReporter) {
+        expect((JSON.parse(text) as Array<{ files: unknown }>)[0]?.files).toStrictEqual([
+          { path: 'gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
+          { path: 'gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+        ])
+        return
+      }
+      expect(text).toContain('✓ kubb generate · 2 files changed · +3 -1')
+      expect(text).toContain('modified  gen/pet.ts  +2 -1')
+      expect(text).toContain('added     gen/tag.ts  +1 -0')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 
   it('lets json own stdout without installing the live logger when json is selected', async () => {

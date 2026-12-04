@@ -122,7 +122,12 @@ export function diffFile({
 }
 
 /** The totals the summary prints, and how many unchanged files only `kubb-lock.json` recognized. */
+/** One generated file the run added, modified, or deleted, with the lines it gained and lost. */
+export type ChangedFile = { path: string; status: 'added' | 'modified' | 'deleted'; linesAdded: number; linesRemoved: number }
+
 export type ChangeTally = {
+  /** The changed files, in the order they were counted. */
+  files: Array<ChangedFile>
   added: number
   modified: number
   deleted: number
@@ -140,13 +145,17 @@ function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange
     if (change === 'lockfile') tally.fromLockfile++
     return
   }
-  tally[changeStatusNames[change.status]]++
-  tally.linesAdded += change.added ?? 0
-  tally.linesRemoved += change.removed ?? 0
+  const status = changeStatusNames[change.status]
+  const linesAdded = change.added ?? 0
+  const linesRemoved = change.removed ?? 0
+  tally[status]++
+  tally.linesAdded += linesAdded
+  tally.linesRemoved += linesRemoved
+  tally.files.push({ path: change.path, status, linesAdded, linesRemoved })
 }
 
 export function createChangeTally(): ChangeTally {
-  return { added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0, unchanged: 0, fromLockfile: 0 }
+  return { files: [], added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0, unchanged: 0, fromLockfile: 0 }
 }
 
 /**

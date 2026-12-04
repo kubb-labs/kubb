@@ -1,6 +1,9 @@
+import { relative } from 'node:path'
+import process from 'node:process'
 import { styleText } from 'node:util'
-import { lineStarts, memo, toPosition } from '@internals/utils'
-import type { Adapter, DiagnosticLocation } from '@kubb/core'
+import { lineStarts, memo, read, toPosition } from '@internals/utils'
+import type { Adapter, Diagnostic, DiagnosticLocation, DiagnosticPosition, ProblemDiagnostic } from '@kubb/core'
+import { Diagnostics, getInputKind } from '@kubb/core'
 
 /**
  * A location in source text, with a terminal code frame that underlines it.
@@ -41,4 +44,34 @@ export function locateInSpec({ adapter, source, location }: { adapter: Adapter; 
   } catch {
     return undefined
   }
+}
+
+/**
+ * Where each problem with a `location` sits in `input`, for machine-readable reports. Reads `input` once, and only
+ * when a problem needs it. Empty when `input` is not a local file or the adapter cannot place a location.
+ *
+ * @example
+ * `const positions = await locateDiagnostics({ adapter: config.adapter, input: '/app/openapi.yaml', diagnostics })`
+ */
+export async function locateDiagnostics({
+  adapter,
+  input,
+  diagnostics,
+}: {
+  adapter: Adapter | undefined
+  input: string | undefined
+  diagnostics: ReadonlyArray<Diagnostic>
+}): Promise<Map<Diagnostic, DiagnosticPosition>> {
+  const positions = new Map<Diagnostic, DiagnosticPosition>()
+  const located = diagnostics.filter((diagnostic) => Diagnostics.isProblem(diagnostic) && diagnostic.location)
+  if (!adapter?.locate || !input || getInputKind(input) !== 'file' || !located.length) return positions
+  const source = await read(input).catch(() => undefined)
+  if (!source) return positions
+  const file = relative(process.cwd(), input)
+  for (const diagnostic of located) {
+    const location = (diagnostic as ProblemDiagnostic).location!
+    const position = locateInSpec({ adapter, source, location })
+    if (position) positions.set(diagnostic, { file, line: position.line, column: position.column })
+  }
+  return positions
 }

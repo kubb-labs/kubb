@@ -3,7 +3,9 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
 import { toError } from '@internals/utils'
-import { type Config, checkoutGitInput, createHarness, Diagnostics, getInputKind, type Harness } from '@kubb/core'
+import { formatMs, getElapsedMs } from '@internals/utils'
+import { type Config, checkoutGitInput, createHarness, type Diagnostic, Diagnostics, getInputKind, type Harness } from '@kubb/core'
+import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
@@ -15,6 +17,20 @@ export type ValidateOptions = {
    */
   input: string
   configPath?: string
+  /**
+   * How to print the result: the `cli` summary, one `json` object on stdout, or plain `agent` text.
+   * @default 'cli'
+   */
+  reporter?: 'cli' | 'json' | 'agent'
+}
+
+/** The `--reporter json` output of `kubb validate`. */
+export type ValidateReport = {
+  status: 'success' | 'failed'
+  input: string
+  adapters: Array<string>
+  durationMs: number
+  diagnostics: Array<ReturnType<typeof Diagnostics.serialize>>
 }
 
 type Target = { adapter: Config['adapter']; input: string; harness?: Harness }
@@ -43,10 +59,11 @@ async function validateTarget({ adapter, input, harness }: Target & { adapter: N
  * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists.
  * Exits the process with code 1 on validation failure or missing dependency.
  */
-export async function run({ input, configPath }: ValidateOptions): Promise<void> {
+export async function run({ input, configPath, reporter = 'cli' }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
   const report = trackRun({ command: 'validate', hrStart })
   let adapterName: string | undefined
+  let current: Target | undefined
 
   try {
     const configFile = configPath ?? findConfigFile()
@@ -76,6 +93,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
         message: 'The Kubb config contains no configurations to validate.',
       })
     for (const target of targets) {
+      current = target
       adapterName = target.adapter?.name
       if (!target.adapter)
         throw new Diagnostics.Error({
@@ -89,6 +107,11 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     const adapterNames = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
     await report({ status: 'success' })
 
+    if (reporter !== 'cli') {
+      printResult({ reporter, status: 'success', input, adapters: adapterNames, hrStart, diagnostics: [] })
+      return
+    }
+
     logCommandSummary({
       title: 'Validation passed',
       status: 'success',
@@ -101,6 +124,14 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     })
   } catch (error) {
     await report({ status: 'failed' })
+    // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
+    process.exitCode = 1
+    const diagnostic = Diagnostics.from(error)
+    const positions = await locateDiagnostics({ adapter: current?.adapter, input: current?.input, diagnostics: [diagnostic] })
+    if (reporter !== 'cli') {
+      printResult({ reporter, status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
+      return
+    }
     const message = toError(error).message
     const missingAdapter = adapterName === '@kubb/adapter-oas' && /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(message)
     logCommandSummary({
@@ -112,14 +143,52 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
         `  ${styleText('dim', 'Adapter')}  ${adapterName ?? 'not configured'}${missingAdapter ? ' · not installed' : ''}`,
         '',
         styleText('bold', missingAdapter ? 'Required package' : 'Validation error'),
-        `  ${styleText('red', message)}`,
+        ...(missingAdapter
+          ? [`  ${styleText('red', message)}`]
+          : Diagnostics.format(diagnostic, { audience: 'human', position: positions.get(diagnostic) }).map((line) => `  ${line}`)),
         ...(missingAdapter
           ? ['', 'Install it with:', styleText('cyan', '  npm install @kubb/adapter-oas'), styleText('cyan', '  pnpm add @kubb/adapter-oas')]
           : []),
       ],
     })
-
-    // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
-    process.exitCode = 1
   }
+}
+
+/** Prints the result for `--reporter json` or `--reporter agent`, on stdout. */
+function printResult({
+  reporter,
+  status,
+  input,
+  adapters,
+  hrStart,
+  diagnostics,
+  positions,
+}: {
+  reporter: 'json' | 'agent'
+  status: 'success' | 'failed'
+  input: string
+  adapters: Array<string>
+  hrStart: [number, number]
+  diagnostics: Array<Diagnostic>
+  positions?: ReadonlyMap<Diagnostic, { file: string; line: number; column: number }>
+}): void {
+  const durationMs = getElapsedMs(hrStart)
+  if (reporter === 'json') {
+    const result: ValidateReport = {
+      status,
+      input,
+      adapters,
+      durationMs,
+      diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: positions?.get(diagnostic) })),
+    }
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    return
+  }
+  const head = status === 'success' ? '✓ kubb validate' : '✗ kubb validate failed'
+  const lines = [[head, input, adapters.join(', ') || undefined, formatMs(durationMs)].filter(Boolean).join(' · ')]
+  for (const diagnostic of diagnostics) {
+    lines.push('', ...Diagnostics.format(diagnostic, { audience: 'agent', position: positions?.get(diagnostic) }))
+  }
+  if (status === 'failed') lines.push('', 'next: fix the spec, then run `kubb validate` again')
+  console.log(lines.join('\n'))
 }

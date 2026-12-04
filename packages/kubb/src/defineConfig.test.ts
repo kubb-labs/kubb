@@ -24,7 +24,7 @@ async function settle(config: ConfigShape): Promise<Array<UserConfig>> {
 
 describe('defineConfig', () => {
   test('registers the built-in reporters when not set', () => {
-    expect(resolve().reporters?.map((reporter) => reporter.name)).toStrictEqual(['cli', 'json', 'file', 'html'])
+    expect(resolve().reporters?.map((reporter) => reporter.name)).toStrictEqual(['cli', 'json', 'file', 'html', 'agent'])
   })
 
   test('does not append pluginBarrel when already in plugins list', () => {
