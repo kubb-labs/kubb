@@ -481,7 +481,7 @@ What a `$ref` may read depends on where Kubb runs:
 | `kubb generate` without [`security`](#security) | Any file                                       | Any host             |
 | `kubb generate` with `security`                 | What the rules allow                           | What the rules allow |
 | A URL input                                     | None, so a fetched spec cannot read your files | As above             |
-| The MCP server, a Kubb Studio agent you host    | Files inside the project or the input's folder | Public hosts only    |
+| A Kubb Studio agent you host                    | Files inside the project or the input's folder | Public hosts only    |
 | A hosted (managed) Kubb Studio agent            | Files in the repository of a git input         | Public hosts only    |
 
 A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.

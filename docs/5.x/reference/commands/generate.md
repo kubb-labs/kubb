@@ -34,7 +34,7 @@ kubb generate ./petStore.yaml  # this spec instead
 | `--log-level <level>` | `-l`  | `info`  | `silent`, `info`, or `verbose`. `verbose` shows plugin timings.                                                                        |
 | `--silent`            | `-s`  | `false` | Same as `--log-level silent`.                                                                                                          |
 | `--verbose`           |       | `false` | Same as `--log-level verbose`.                                                                                                         |
-| `--reporter <names>`  |       | `cli`   | Comma-separated [reporters](#reporters) to run: `cli`, `json`, `file`, `html`, `agent`. `agent` when an AI agent runs the command.     |
+| `--reporter <names>`  |       | `cli`   | Comma-separated [reporters](#reporters) to run: `cli`, `json`, `file`, `html`, `agent`. Defaults to `agent` when an AI agent runs it.  |
 | `--watch`             | `-w`  | `false` | Generate again when the local `input` file changes.                                                                                    |
 | `--dry-run`           |       | `false` | Preview the run. Writes no files and skips formatting, linting, and `output.postGenerate`.                                             |
 | `--check`             |       | `false` | Compare the output with the files on disk and write nothing. Exits with `1` when a file is out of date. See [Check mode](#check-mode). |
@@ -78,7 +78,7 @@ kubb generate --reporter agent      # the output an AI agent gets
 
 ### Agent output {#agent-output}
 
-The `agent` reporter prints no banner, spinner, color, or step lines, so every line is worth its tokens. It lists at most 50 changed files and 20 problems, errors first, and counts the rest. Kubb Studio returns the same limits for a run:
+The `agent` reporter prints no banner, spinner, color, or step lines, so an agent reads only the result. It lists at most 50 changed files and 20 problems, errors first, and counts the rest. Kubb Studio uses the same limits. For a failed run, the output looks like this:
 
 ```text [Agent output]
 ✗ kubb generate failed · 1 error · 19ms

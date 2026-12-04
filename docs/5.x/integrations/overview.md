@@ -47,7 +47,7 @@ Import a `*.openapi.yaml` spec in TypeScript and type-check the plugin output, w
 :::
 
 :::card{title="AI assistants" icon="i-iconoir-sparks" to="/docs/5.x/ai"}
-Run Kubb from Claude Code, Cursor, or another assistant through the CLI or the MCP server.
+Run Kubb from Claude Code, Cursor, or another assistant through the CLI or Kubb Studio.
 :::
 
 ::

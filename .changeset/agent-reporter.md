@@ -9,11 +9,15 @@ Add an `agent` reporter for AI coding agents. When Claude Code, Cursor, Codex, o
 ```text
 ✗ kubb generate failed · 1 error · 19ms
 output: ./src/gen
+versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0, @kubb/plugin-zod 5.31.0
 
 error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
   at: openapi.yaml:14:15 (#/components/schemas/Pet)
-  fix: Add the schema under `components.schemas`, or fix the `$ref`.
+  why: A `$ref` could not be resolved in the source document.
+  fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
   docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
+
+next: fix the errors above, then run `kubb generate` again
 ```
 
 Pass `--reporter cli` to get the terminal summary instead.
