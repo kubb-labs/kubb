@@ -134,6 +134,26 @@ describe('from', () => {
     expect(types.nested.deep.options(seen).import).toBeNull()
   })
 
+  it("names and finds the node as the target's macros leave it", () => {
+    const ctx = createContext()
+    const raw = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'] })
+    // The consumer's own macros changed the tag, and the operation has no pointer.
+    const seen = { ...raw, tags: ['changed'] }
+    const rename = defineMacro({ name: 'rename', operation: (node) => ({ ...node, operationId: 'listAllPets' }) })
+    const paged = ({ node }: { node: ast.OperationNode }) => node.tags?.includes('pets') === true && node.operationId === 'listAllPets'
+    Object.assign(ctx, { operations: [raw] })
+    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
+      override: [{ type: 'variant', pattern: 'paged', options: { output: { path: 'paged', mode: 'directory' } } }],
+    })
+    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.operation, variants: { paged } }])
+    ctx.memo.set(slot.macros('plugin-ts'), [rename])
+    const { resolver: types } = fromIn(ctx, 'plugin-ts')
+    const ref = types.nested.deep.options(seen, { variant: 'paged' })
+
+    expect(ref.name).toBe('listAllPetsDeep')
+    expect(ref.import?.path).toBe('/root/src/gen/paged/listAllPets.ts')
+  })
+
   it('applies the variant rules for the default output to a member called without a variant', () => {
     const ctx = createContext()
     Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {

@@ -73,13 +73,19 @@ function toVariant(arg: unknown): string | undefined {
 
 const renderedNodes = memo.create<ReadonlyArray<Macro>, WeakMap<SchemaNode | OperationNode, SchemaNode | OperationNode>>({ weak: true })
 
-// The node as `plugin` renders it: the input node after that plugin's macros, which its filters and paths read.
-function renderedNode({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): SchemaNode | OperationNode {
+// Pointers and paths survive macros. An adapter without pointers still has the method and path.
+function operationKey(operation: OperationNode): string {
+  return operation.pointer ?? `${operation.method} ${operation.path}`
+}
+
+// The node as `plugin` renders it: the input node after that plugin's macros.
+function renderedNode(ctx: FileContext, plugin: PluginName, node: SchemaNode | OperationNode | null): SchemaNode | OperationNode | null {
+  if (!node) return null
   const macros = (ctx.memo.get(slot.macros(plugin)) as ReadonlyArray<Macro> | undefined) ?? []
   if (macros.length === 0) return node
-  // A template gets its node after its own plugin's macros, so look the operation up again by pointer.
-  const operations = ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operation.pointer, operation] as const)))
-  const input = node.kind === ast.node.kinds.operation && node.pointer ? (operations.get(node.pointer) ?? node) : node
+  // A template passes its node after its own plugin's macros, so start again from the input operation.
+  const operations = ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operationKey(operation), operation] as const)))
+  const input = node.kind === ast.node.kinds.operation ? (operations.get(operationKey(node)) ?? node) : node
   const cache = memo(renderedNodes, macros, () => new WeakMap())
   return memo(cache, input, () => ast.macro.apply(input, macros))
 }
@@ -125,8 +131,8 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     const declared = templates.some((template) => template.kind === node.kind && Object.hasOwn(template.variants ?? {}, variant))
     return declared || variants.some((entry) => entry.name === variant && matchesNode({ node, filter: entry }))
   }
-  const toRefName = ({ name, node: input, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
-    const node = input && renderedNode({ ctx, node: input, plugin: pluginName })
+  // `node` is the node as the target renders it, after its macros.
+  const toRefName = ({ name, node, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
     const variant = node && requested !== undefined && isVariantOf({ variant: requested, node }) ? requested : 'default'
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
@@ -137,15 +143,18 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, wrapValue(member, value)]))
     if (typeof value !== 'function') return value
     return (...args: Array<unknown>) => {
-      const result = value.apply(self, args)
+      const input = toNode(ctx, args[0])
+      const node = renderedNode(ctx, pluginName, input)
+      // A member gets the node a target macro changed, so it names what the target writes.
+      const result = value.apply(self, node === input ? args : [node, ...args.slice(1)])
       if (typeof result !== 'string') return result
-      return toRefName({ name: result, node: identifier.test(result) ? toNode(ctx, args[0]) : null, requested: toVariant(args.at(-1)) })
+      return toRefName({ name: result, node: identifier.test(result) ? node : null, requested: toVariant(args.at(-1)) })
     }
   }
 
   const wrapped: Record<string, unknown> = {
     ...Object.fromEntries(Object.entries(resolver).flatMap(([key, value]) => (skipped.has(key) ? [] : [[key, wrapValue(value, resolver)]]))),
-    name: (name: string) => toRefName({ name: resolver.name(name), node: toNode(ctx, name) }),
+    name: (name: string) => toRefName({ name: resolver.name(name), node: renderedNode(ctx, pluginName, toNode(ctx, name)) }),
   }
   return {
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
