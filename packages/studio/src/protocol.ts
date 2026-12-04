@@ -192,18 +192,11 @@ export type GenerateInput = {
    * A short-lived `Authorization` header value that a managed agent sends with the git fetch of a `git+` input, to its origin only.
    */
   gitAuth?: { authorization: string }
-  /**
-   * Generates into a temporary folder and writes nothing to the project, even with `allowWrite`. The result then
-   * holds `changes`: what the run would change in the files on disk. An agent from before this field ignores it and
-   * writes, so Studio sends it only to an agent that reports a Kubb version with it.
-   */
+  /** Generates into memory and writes nothing, even with `allowWrite`; the result holds `changes`. Older agents ignore it and write. */
   dryRun?: boolean
 }
 
-/**
- * One generated file whose content a dry run would change on disk. `path` is relative to the project root. The line
- * counts are a multiset count of added and removed lines, as `kubb generate --dry-run` prints them.
- */
+/** A file a dry run would change on disk, relative to the project root, with line counts as `kubb generate --dry-run` prints them. */
 export type FileChange = {
   path: string
   status: 'added' | 'modified' | 'deleted'
@@ -229,10 +222,7 @@ export type GenerateResult = {
   codeIndex?: CodeIndex
   /** Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk. */
   changes?: Array<FileChange>
-  /**
-   * The versions that generated the files: `kubb` is the release of the runtime, and `packages` holds each Kubb
-   * package the config imports, such as `@kubb/plugin-ts`, with its installed version.
-   */
+  /** The Kubb release of the agent, and the installed version of each Kubb package the config imports. */
   versions?: { kubb: string; packages: Record<string, string> }
 }
 
