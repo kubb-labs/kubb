@@ -162,6 +162,7 @@
   "packages/studio/src/agentKey.test.ts": "Security boundary: the agent key signatures Studio verifies, context separation, and malformed input; no other coverage.",
   "packages/studio/src/connect.test.ts": "Golden path for Studio sync: handshake, permissions, install/update/remove, readFiles, saveConfig, reconnects.",
   "packages/studio/src/diskOutput.test.ts": "Only test of the real-disk snapshot kept across restarts under its own retention budget.",
+  "packages/studio/src/extensions.test.ts": "Pins which bundled extensions kubb.config.ts can import under strict pnpm and Yarn PnP layouts, so Studio never writes an import that breaks the next run.",
   "packages/studio/src/generationStream.test.ts": "Branchy stream: drops progress but keeps errors under backpressure, strips ANSI, maps hook events.",
   "packages/studio/src/generations.test.ts": "Branchy store: eviction by count, size, TTL; paging over mixed line endings; ref schema stripping.",
   "packages/studio/src/pair.test.ts": "Golden path for kubb studio device-code pairing and token refresh; CLI tests mock both, so nothing else covers them.",
