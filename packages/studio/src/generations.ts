@@ -154,7 +154,7 @@ async function readInputSource({ input, root }: { input: Config['input']; root: 
 }
 
 /**
- * What the output directory holds when the editor connects. `undefined` when `outputPath` is not a real
+ * What the output directory holds when the editor connects, hidden folders such as `.kubb` included. `undefined` when `outputPath` is not a real
  * subdirectory of `root` (listing the root would take in every source file) or holds more than `maxFiles`.
  */
 export async function listDisk({ root, outputPath, maxFiles }: { root: string; outputPath: string; maxFiles: number }): Promise<SourceFiles | undefined> {

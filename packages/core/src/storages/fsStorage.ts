@@ -45,8 +45,9 @@ export const fsStorage = createStorage(() => ({
     await rm(toPath(key), { force: true })
   },
   async readKeys(base?: string) {
-    // An empty list when the base directory does not exist yet.
-    return Array.fromAsync(listFiles(toPath(base ?? '.'))).catch(() => [])
+    // Hidden files count, as in `memoryStorage`: `output.clean` deletes them too, and a run writes its runtime files to
+    // `.kubb`. An empty list when the base directory does not exist yet.
+    return Array.fromAsync(listFiles(toPath(base ?? '.'), { dot: true })).catch(() => [])
   },
   async empty(base?: string) {
     if (!base) {
