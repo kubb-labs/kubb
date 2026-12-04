@@ -27,8 +27,11 @@ describe('resolveOptions', () => {
     expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [filter] })).toBeNull()
   })
 
-  it('matches a global RegExp on every call', () => {
-    const exclude = [{ type: 'tag', pattern: /pets/g }] as const
+  it.each([
+    { flag: 'global', pattern: /pets/g },
+    { flag: 'sticky', pattern: /pets/y },
+  ])('matches a $flag RegExp on every call', ({ pattern }) => {
+    const exclude = [{ type: 'tag', pattern }] as const
     const other = ast.factory.createOperation({ operationId: 'b', method: 'GET', path: '/b', tags: ['pets'] })
 
     expect(resolveOptions<Options>(operation, { options: fresh(), exclude: [...exclude] })).toBeNull()
