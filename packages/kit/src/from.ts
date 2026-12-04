@@ -1,4 +1,5 @@
-import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { memo } from '@internals/utils'
+import { ast, type ImportNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName } from '@kubb/core'
 import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { matchesNode } from './resolver/resolveOptions.ts'
@@ -70,6 +71,22 @@ function toVariant(arg: unknown): string | undefined {
   return isPlainObject(arg) && typeof arg.variant === 'string' ? arg.variant : undefined
 }
 
+const renderedNodes = memo.create<ReadonlyArray<Macro>, WeakMap<SchemaNode | OperationNode, SchemaNode | OperationNode>>({ weak: true })
+
+// A template gets its node after its own plugin's macros, so look the operation up again by pointer.
+function inputOperation(ctx: FileContext, pointer: string): OperationNode | undefined {
+  return ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operation.pointer, operation] as const))).get(pointer)
+}
+
+// The node as `plugin` renders it: the input node after that plugin's macros, which its filters and paths read.
+function renderedNode({ ctx, node, plugin }: { ctx: FileContext; node: SchemaNode | OperationNode; plugin: PluginName }): SchemaNode | OperationNode {
+  const macros = (ctx.memo.get(slot.macros(plugin)) as ReadonlyArray<Macro> | undefined) ?? []
+  if (macros.length === 0) return node
+  const input = node.kind === ast.node.kinds.operation && node.pointer ? (inputOperation(ctx, node.pointer) ?? node) : node
+  const cache = memo(renderedNodes, macros, () => new WeakMap())
+  return memo(cache, input, () => ast.macro.apply(input, macros))
+}
+
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
   const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
   if (typeof arg === 'string') return schemas.get(arg) ?? null
@@ -85,7 +102,7 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
  * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
- * A node the plugin's `include` or `exclude` rules leave out gets no import.
+ * The plugin's rules read the node after its macros, as its own walk does. A node its `include` or `exclude` rules leave out gets no import.
  * A member called with `{ variant }` as its last argument gets the file of that variant, and no import when the plugin's rules leave the variant out.
  * A name the plugin has no variant for, such as a content type, is looked up in the `default` output.
  *
@@ -111,7 +128,8 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     const declared = templates.some((template) => template.kind === node.kind && Object.hasOwn(template.variants ?? {}, variant))
     return declared || variants.some((entry) => entry.name === variant && matchesNode({ node, filter: entry }))
   }
-  const toRefName = ({ name, node, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
+  const toRefName = ({ name, node: input, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
+    const node = input && renderedNode({ ctx, node: input, plugin: pluginName })
     const variant = node && requested !== undefined && isVariantOf({ variant: requested, node }) ? requested : 'default'
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }

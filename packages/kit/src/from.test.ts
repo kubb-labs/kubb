@@ -3,6 +3,7 @@ import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, from } from './from.ts'
+import { defineMacro } from './authoring.ts'
 import { getResolver, provide, slot } from './composables.ts'
 import { Resolver } from './resolver/resolver.ts'
 
@@ -113,6 +114,24 @@ describe('from', () => {
     expect(variantPath('mock')).toBe('/root/src/gen/mocks/listPets.ts')
     expect(variantPath('hidden')).toBeUndefined()
     expect(variantPath('off')).toBeUndefined()
+  })
+
+  it("matches the target's rules against the node after the target's macros", () => {
+    const ctx = createContext()
+    const raw = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'], pointer: '#/paths/~1pets/get' })
+    const seen = { ...raw, summary: 'after the consumer macros' }
+    const retag = defineMacro({ name: 'retag', operation: (node) => (node.operationId === 'listPets' ? { ...node, tags: ['legacy'] } : undefined) })
+    Object.assign(ctx, { operations: [raw] })
+    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
+      variants: [{ type: 'tag', pattern: '^legacy$', name: 'old', options: { output: { path: 'old', mode: 'directory' } } }],
+    })
+    const { resolver: types } = fromIn(ctx, 'plugin-ts')
+
+    expect(types.nested.deep.options(seen, { variant: 'old' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
+    ctx.memo.set(slot.macros('plugin-ts'), [retag])
+    expect(types.nested.deep.options(seen, { variant: 'old' }).import?.path).toBe('/root/src/gen/old/listPets.ts')
+    ctx.memo.set(slot.macros('plugin-ts'), [defineMacro({ name: 'admin', operation: (node) => ({ ...node, tags: ['admin'] }) })])
+    expect(types.nested.deep.options(seen).import).toBeNull()
   })
 
   it('applies the variant rules for the default output to a member called without a variant', () => {

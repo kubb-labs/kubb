@@ -7,7 +7,7 @@ import type { PrinterContext } from './types.ts'
 
 export type FileContext = Pick<
   PrinterContext,
-  'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
+  'config' | 'meta' | 'memo' | 'schemas' | 'operations' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
 >
 
 export type FileOptions = {

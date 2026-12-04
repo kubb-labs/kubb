@@ -19,7 +19,7 @@ import type {
 
 /**
  * Every memo slot kit keeps. Per plugin under `<plugin>:<slot>`, `provided` for a shared name under `kit:provide:<name>`,
- * and the build-wide `fromSchemas` and `schemaPaths` (per file extension).
+ * and the build-wide `fromSchemas`, `fromOperations` and `schemaPaths` (per file extension).
  */
 export const slot = {
   kit: (name: string) => `${name}:kit`,
@@ -30,6 +30,7 @@ export const slot = {
   visit: (name: string) => `${name}:visit`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
+  fromOperations: 'kit:from:operations',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
 
