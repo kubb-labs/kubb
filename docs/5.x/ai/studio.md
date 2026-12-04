@@ -68,18 +68,23 @@ In Studio, **Settings**, **Organization**, **Integrations**, **Kubb Studio MCP**
 
 Each tool is named after the Kubb CLI command it runs, with a `kubb_studio_` prefix.
 
-| Tool                         | What it does                                                                                                            | Changes data |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `kubb_studio_generate`       | Starts a run on one of your agents. With `dryRun`, it previews the changes and writes nothing.                          | Yes          |
-| `kubb_studio_get_run`        | Waits for a run and returns its status, the changed files, and Kubb's diagnostics.                                      | No           |
-| `kubb_studio_lookup`         | Finds where Kubb generated a schema or an operation, and which operations use a schema. Also lists a route or a tag.    | No           |
-| `kubb_studio_connect`        | Returns a one-time code, valid 5 minutes, so the client pairs a new agent in its own sandbox or on your machine.        | Yes          |
-| `kubb_studio_list_agents`    | Lists the agents the client may run, and whether each is online.                                                        | No           |
-| `kubb_studio_list_projects`  | Lists the projects of the organization, with their agents and newest run.                                               | No           |
-| `kubb_studio_list_runs`      | Lists past runs, with who started each and through which client.                                                        | No           |
-| `kubb_studio_list_snapshots` | Lists the organization's [snapshot packages](/docs/5.x/integrations/ci) that have not expired, with their install line. | No           |
+| Tool                         | What it does                                                                                                                                                                                       | Changes data |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `kubb_studio_generate`       | Starts a run on one of your agents. With `dryRun`, it previews the changes and writes nothing.                                                                                                     | Yes          |
+| `kubb_studio_get_run`        | Waits for a run and returns its status, the changed files, and Kubb's diagnostics.                                                                                                                 | No           |
+| `kubb_studio_lookup`         | Finds where Kubb generated a schema or an operation, and which operations use a schema. Also lists a route or a tag.                                                                               | No           |
+| `kubb_studio_connect`        | Returns a one-time code, valid 5 minutes, so the client pairs a new agent in its own sandbox or on your machine.                                                                                   | Yes          |
+| `kubb_studio_list_agents`    | Lists the agents the client may run, and whether each is online.                                                                                                                                   | No           |
+| `kubb_studio_list_projects`  | Lists the projects of the organization, with their agents and newest run.                                                                                                                          | No           |
+| `kubb_studio_list_runs`      | Lists past runs, with who started each and through which client.                                                                                                                                   | No           |
+| `kubb_studio_list_snapshots` | Lists the organization's [snapshot packages](/docs/5.x/integrations/ci) that have not expired, with their install line.                                                                            | No           |
+| `kubb_studio_config`         | Finds a plugin, adapter, or parser option, with its default, choices, and current value. With `set`, changes it in `kubb.config.ts`.                                                               | Yes          |
+| `kubb_studio_add`            | Installs up to three official extensions, such as `plugin-zod`, adds them to `kubb.config.ts`, and regenerates. Adds `plugin-fetch` when a plugin such as `plugin-react-query` has no HTTP client. | Yes          |
+| `kubb_studio_remove`         | Removes up to three extensions from `kubb.config.ts`, uninstalls them, and regenerates. Extensions that ship with `kubb` stay.                                                                     | Yes          |
 
-`kubb_studio_generate` overwrites the generated files in the agent's checkout. When a call names no agent, Claude asks you to pick the agent and approve the run first.
+`kubb_studio_generate` overwrites the generated files in the agent's checkout. When a call names no agent, Claude asks you to pick the agent and approve the run first. It waits up to 50 seconds for the run to end, so the answer usually holds the changed files.
+
+`kubb_studio_config`, `kubb_studio_add`, and `kubb_studio_remove` work only on an agent the client paired itself with `kubb_studio_connect`. To change the config of an agent you paired with `kubb studio`, use the Studio editor or edit `kubb.config.ts`.
 
 ### Try it
 
@@ -88,6 +93,8 @@ Which of my Kubb agents are online?
 Regenerate my API client with Kubb.
 What would change in the generated code if I ran Kubb now?
 Where did Kubb generate the Pet schema, and which operations use it?
+Add Zod schemas and React Query hooks to my generated client.
+Make int64 fields a number instead of a bigint.
 ```
 
 Claude and the Claude desktop app show the result in a card: the run with its log and diff, the lookup with links to the Studio editor, or the list of agents, runs, or snapshots.
@@ -96,14 +103,14 @@ Claude and the Claude desktop app show the result in a card: the run with its lo
 
 The approval page lists what the client asks for. One permission is required, and you can turn off each of the others before you approve.
 
-| Permission       | Lets the client                                                              | Default      |
-| ---------------- | ---------------------------------------------------------------------------- | ------------ |
-| `agent:generate` | Run generations on your agents.                                              | On, required |
-| `agent:create`   | Pair its own Kubb agents. They run only for that client.                     | On           |
-| `agent:read`     | List your agents and projects, and see which agents are connected.           | On           |
-| `run:read`       | Read your runs: their results, history, and the index of the generated code. | On           |
-| `snapshot:read`  | List the organization's snapshot packages.                                   | On           |
-| `offline_access` | Stay connected until you disconnect it.                                      | On           |
+| Permission       | Lets the client                                                                                                                | Default      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| `agent:generate` | Run generations on your agents.                                                                                                | On, required |
+| `agent:create`   | Pair its own Kubb agents, then change their `kubb.config.ts` and add or remove plugins on them. They run only for that client. | On           |
+| `agent:read`     | List your agents and projects, and see which agents are connected.                                                             | On           |
+| `run:read`       | Read your runs: their results, history, and the index of the generated code.                                                   | On           |
+| `snapshot:read`  | List the organization's snapshot packages.                                                                                     | On           |
+| `offline_access` | Stay connected until you disconnect it.                                                                                        | On           |
 
 A tool whose permission is off answers with an error that names the permission. To grant it later, connect the client again.
 
@@ -117,6 +124,8 @@ An agent's own [permissions](/docs/5.x/integrations/studio#permissions) decide w
 - With `--allow-read-ast`, Studio reads the spec as Kubb parsed it, even without `--allow-read`. Without it, the agent sends no code index, and `kubb_studio_lookup` answers how to turn it on.
 - Without `--allow-write`, a run leaves your output folder unchanged.
 - With `--allow-exec` and `--allow-write`, a run without errors also runs the formatter, the linter, and the commands in [`output.postGenerate`](/docs/5.x/reference/configuration#output-postgenerate).
+
+An agent the client pairs with `kubb_studio_connect` starts with `--allow-write`, `--allow-read`, `--allow-read-ast`, `--allow-config-edit`, `--allow-install`, and `--allow-remove`. An install runs your package manager, install scripts included. It does not get `--allow-exec`.
 
 The [Kubb Studio privacy policy](https://kubb.studio/privacy) lists what a connected client can read and how long Studio keeps it.
 
