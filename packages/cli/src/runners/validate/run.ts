@@ -25,7 +25,7 @@ export type ValidateOptions = {
 }
 
 /** The `--reporter json` output of `kubb validate`. */
-export type ValidateReport = {
+type ValidateReport = {
   status: 'success' | 'failed'
   input: string
   adapters: Array<string>
@@ -129,7 +129,9 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
     const diagnostic = Diagnostics.from(error)
     const positions = await locateDiagnostics({ adapter: current?.adapter, input: current?.input, diagnostics: [diagnostic] })
     if (reporter !== 'cli') {
-      printResult({ reporter, status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
+      // The adapter's own name, as on success, rather than the package the fallback imports.
+      const name = current?.adapter?.name ?? adapterName
+      printResult({ reporter, status: 'failed', input, adapters: name ? [name] : [], hrStart, diagnostics: [diagnostic], positions })
       return
     }
     const message = toError(error).message

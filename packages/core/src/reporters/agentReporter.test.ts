@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { GenerationResult } from '../createReporter.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
-import { AGENT_MAX_FILES, formatAgentReport } from './agentReporter.ts'
+import { AGENT_MAX_FILES, agentReporter, formatAgentReport } from './agentReporter.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
@@ -68,5 +68,33 @@ describe('formatAgentReport', () => {
 
     expect(lines.filter((line) => line.startsWith('added'))).toHaveLength(AGENT_MAX_FILES)
     expect(lines).toContain('and 5 more')
+  })
+
+  it('prints the hunks of a --diff patch under their file, without the header lines', () => {
+    const patch = ['Index: src/gen/pet.ts', '===', '--- src/gen/pet.ts', '+++ src/gen/pet.ts', '@@ -1 +1 @@', '-a', '+b'].join('\n')
+    const lines = formatAgentReport(
+      result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1, patch }] } }),
+    )
+
+    const row = lines.indexOf('modified  src/gen/pet.ts  +1 -1')
+    expect(lines.slice(row + 1, row + 4)).toStrictEqual(['  @@ -1 +1 @@', '  -a', '  +b'])
+    expect(lines.some((line) => line.includes('+++'))).toBe(false)
+  })
+})
+
+describe('agentReporter', () => {
+  it('separates the reports of several configs with a blank line, and starts over after reset', async () => {
+    const writes: Array<string> = []
+    using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      writes.push(String(chunk))
+      return true
+    })
+
+    await agentReporter.report(result({}), { logLevel: 3 })
+    await agentReporter.report(result({}), { logLevel: 3 })
+    agentReporter.reset?.()
+    await agentReporter.report(result({}), { logLevel: 3 })
+
+    expect(writes.map((chunk) => chunk.startsWith('\n'))).toStrictEqual([false, true, false])
   })
 })

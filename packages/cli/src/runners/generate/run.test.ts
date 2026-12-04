@@ -651,6 +651,16 @@ describe('check', () => {
       expect(snapshot()).toStrictEqual(before)
     })
 
+    it('skips the build for the agent reporter too, with one line on stdout', async () => {
+      const { config, snapshot } = await fromSpecFile()
+      const before = snapshot()
+
+      const lines = await bootstrapWritten({ configs: [config()], reporters: ['agent'] })
+
+      expect(lines.stdout).toStrictEqual(['✓ kubb generate · up to date (kubb-lock.json) · nothing generated. Pass --force to generate anyway.'])
+      expect(snapshot()).toStrictEqual(before)
+    })
+
     it.each([
       ['--force is passed', () => ({ force: true })],
       ['--no-lockfile is passed', () => ({ lockfile: false })],
@@ -687,6 +697,17 @@ describe('check', () => {
     // No formatter runs in a check, so the new side is the code as Kubb generates it.
     expect(summary).toContain('    +export const pet = {name:"cat",   tags:[1,2]}')
     expect(summary).toContain('Run `kubb generate` to update them.')
+    expect(lines.at(-1)).toBe('exit 1')
+  })
+
+  it('prints the hunks under each file for the agent reporter with --diff', async () => {
+    const { config, file } = await generated()
+    writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
+
+    const lines = await bootstrapWritten({ configs: [config], check: true, diff: true, reporters: ['agent'] })
+
+    expect(lines.written).toContain('modified  src/gen/pet.ts  +1 -1\n  @@ -1,1 +1,1 @@')
+    expect(lines.written).toContain('  +export const pet = {name:"cat",   tags:[1,2]}')
     expect(lines.at(-1)).toBe('exit 1')
   })
 

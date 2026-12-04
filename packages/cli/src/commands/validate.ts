@@ -5,9 +5,16 @@ import { configArg } from './shared.ts'
 
 const VALIDATE_REPORTERS = ['cli', 'json', 'agent'] as const
 
-function parseReporter(value: string): (typeof VALIDATE_REPORTERS)[number] {
+type ValidateReporter = (typeof VALIDATE_REPORTERS)[number]
+
+function isValidateReporter(value: string): value is ValidateReporter {
+  return (VALIDATE_REPORTERS as ReadonlyArray<string>).includes(value)
+}
+
+/** Checks the `--reporter` value of `kubb validate`: `cli`, `json`, or `agent`. */
+export function parseReporter(value: string): ValidateReporter {
   const name = value.trim()
-  if (!VALIDATE_REPORTERS.includes(name as (typeof VALIDATE_REPORTERS)[number])) {
+  if (!isValidateReporter(name)) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
@@ -15,7 +22,7 @@ function parseReporter(value: string): (typeof VALIDATE_REPORTERS)[number] {
       help: 'Use one of cli, json, agent.',
     })
   }
-  return name as (typeof VALIDATE_REPORTERS)[number]
+  return name
 }
 
 /** The runner is imported when the command runs, so listing `kubb --help` never loads `@kubb/adapter-oas`. */

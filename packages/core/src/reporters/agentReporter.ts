@@ -1,26 +1,16 @@
-import { isAbsolute, relative } from 'node:path'
 import process from 'node:process'
 import { formatMs } from '@internals/utils'
-import { createReporter, type GenerationResult } from '../createReporter.ts'
+import type { ChangedFile, GenerationResult, Reporter } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
-import { host } from '../host.ts'
 import { LOCKFILE_NAME } from '../lockfile.ts'
 import { buildReport, type Report } from './report.ts'
+import { displayPath, plural } from './summary.ts'
 
 /**
  * The most changed files the `agent` reporter lists per config. A first run can write thousands, which costs an agent
  * tokens without telling it more than the count does.
  */
 export const AGENT_MAX_FILES = 50
-
-function plural(count: number, word: string): string {
-  return `${count} ${count === 1 ? word : `${word}s`}`
-}
-
-function displayPath(path: string): string {
-  const fromCwd = relative(host.cwd(), path)
-  return fromCwd.startsWith('..') || isAbsolute(fromCwd) ? path : `./${fromCwd}`
-}
 
 /** The first line: what happened, with the counts that matter, so an agent can stop reading after it. */
 function headline(report: Report): string {
@@ -41,12 +31,25 @@ function headline(report: Report): string {
   return [verb, what, changed ? lines : undefined, ...issues, time].filter(Boolean).join(' · ')
 }
 
-/** `modified  src/gen/pet.ts  +8 -5`, one line per changed file, cut at {@link AGENT_MAX_FILES}. */
+/** The hunks of a `--diff` patch, without the `=====`, `---`, and `+++` header lines that repeat the file line. */
+function patchLines(patch: string): Array<string> {
+  const lines = patch.split('\n')
+  const start = lines.findIndex((line) => line.startsWith('@@'))
+  return start === -1 ? [] : lines.slice(start).map((line) => `  ${line}`)
+}
+
+/**
+ * `modified  src/gen/pet.ts  +8 -5`, one line per changed file, cut at {@link AGENT_MAX_FILES}. With `--diff`, each
+ * file's hunks follow its line.
+ */
 function fileLines(report: Report): Array<string> {
-  const files = report.check?.files ?? report.files ?? []
+  const files: ReadonlyArray<ChangedFile & { patch?: string }> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
   const shown = files.slice(0, AGENT_MAX_FILES)
-  const lines = shown.map((file) => `${file.status.padEnd(8)}  ${file.path}  +${file.linesAdded} -${file.linesRemoved}`)
+  const lines = shown.flatMap((file) => [
+    `${file.status.padEnd(8)}  ${file.path}  +${file.linesAdded} -${file.linesRemoved}`,
+    ...(file.patch ? patchLines(file.patch) : []),
+  ])
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)
   return ['', ...lines]
 }
@@ -83,14 +86,24 @@ export function formatAgentReport(result: GenerationResult): Array<string> {
   return lines
 }
 
+function createAgentReporter(): Reporter {
+  let printed = 0
+  return {
+    name: 'agent',
+    report(result) {
+      // A blank line between configs, so each report reads as its own block.
+      const separator = printed++ ? '\n' : ''
+      process.stdout.write(`${separator}${formatAgentReport(result).join('\n')}\n`)
+    },
+    reset() {
+      printed = 0
+    },
+  }
+}
+
 /**
  * The `agent` reporter. Writes each config's result to stdout as plain text for an AI coding agent, with the
- * changed files and every problem's location, cause, fix, and docs link. `kubb generate` uses it when it detects
- * an agent and no `--reporter` is passed.
+ * changed files, the `--diff` hunks, and every problem's location, cause, fix, and docs link. `kubb generate` uses
+ * it when it detects an agent and no `--reporter` is passed.
  */
-export const agentReporter = createReporter({
-  name: 'agent',
-  report(result) {
-    process.stdout.write(`${formatAgentReport(result).join('\n')}\n`)
-  },
-})
+export const agentReporter = createAgentReporter()

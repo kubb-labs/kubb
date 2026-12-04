@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import { getElapsedMs } from '@internals/utils'
 import { host } from '../host.ts'
 import type { ChangedFile, GenerationResult } from '../createReporter.ts'
-import { Diagnostics } from '../diagnostics.ts'
+import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
 import { resolveKubbDir } from '../storages/kubbStorage.ts'
 import type { Config } from '../types.ts'
@@ -123,5 +123,25 @@ export function buildReport(result: GenerationResult): Report {
     output: getOutputDir(config),
     timings,
     diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: result.diagnosticPositions?.get(diagnostic) })),
+  }
+}
+
+/**
+ * The {@link Report} of a run that failed before any config generated, such as a config that does not load, so a
+ * `json` consumer reads the same shape as for a generated config: empty counts and plugins, and `diagnostic`.
+ */
+export function buildFailedReport(diagnostic: Diagnostic): Report {
+  return {
+    name: '',
+    status: 'failed',
+    plugins: { passed: 0, failed: [], total: 0 },
+    counts: Diagnostics.count([diagnostic]),
+    filesCreated: 0,
+    filesUnchanged: 0,
+    filesFromLockfile: 0,
+    durationMs: 0,
+    output: '',
+    timings: [],
+    diagnostics: Diagnostics.isProblem(diagnostic) ? [Diagnostics.serialize(diagnostic)] : [],
   }
 }

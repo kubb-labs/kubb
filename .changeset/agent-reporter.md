@@ -10,8 +10,8 @@ Add an `agent` reporter for AI coding agents. When Claude Code, Cursor, Codex, o
 ✗ kubb generate failed · 1 error · 19ms
 output: ./src/gen
 
-error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/responses/Nope.
-  at: openapi.yaml:6:31 (#/components/responses/Nope)
+error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
+  at: openapi.yaml:14:15 (#/components/schemas/Pet)
   fix: Add the schema under `components.schemas`, or fix the `$ref`.
   docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
 ```
@@ -21,3 +21,5 @@ Pass `--reporter cli` to get the terminal summary instead.
 - `kubb validate` takes `--reporter cli|json|agent`, and its errors now show the code, fix, and docs link.
 - The `json` report lists each changed file in `files`, and each diagnostic in a local spec has a `position` with its file, line, and column.
 - `kubb generate --reporter json` prints a failed report on stdout when the config does not load, instead of leaving stdout empty.
+- The `json` report now also has `fileChanges`, `filesUnchanged`, and `filesFromLockfile` outside `--check`, and `filesCreated` counts added, modified, and unchanged files, as the `cli` summary does.
+- An agent that runs `kubb generate` on an up-to-date project gets the `kubb-lock.json` skip, with one line of output.

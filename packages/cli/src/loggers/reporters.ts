@@ -89,9 +89,13 @@ class Reporters {
 
   constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
+    const hasAgent = reporters.some((reporter) => reporter.name === 'agent')
     this.#selected = reporters.flatMap((reporter) => {
+      // `json` owns stdout, so the plain-text `agent` report would break its document.
+      if (reporter.name === 'agent') return hasJson ? [] : [reporter]
       if (reporter.name !== 'cli') return [reporter]
-      if (hasJson) return []
+      // `json` owns stdout, and `agent` prints the same result in its own layout.
+      if (hasJson || hasAgent) return []
       return [createCliReporter({ render: installLogger({ hooks, writer, logLevel }).renderSummary })]
     })
     this.#ctx = { logLevel }
@@ -108,7 +112,6 @@ class Reporters {
       })
     }
 
-    // `cli`, `json`, and `agent` show what the run changed, so the tracker counts it for them.
     const countsChanges = this.#selected.some((reporter) => CHANGE_REPORTERS.has(reporter.name))
     const trackChanges = (fileChanges || countsChanges) && logLevel > logLevelMap.silent
     // A check compares the output itself, so the tracker only collects the paths it generated.

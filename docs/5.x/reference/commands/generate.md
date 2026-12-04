@@ -84,8 +84,8 @@ The `agent` reporter prints no banner, spinner, color, or step lines, so every l
 ✗ kubb generate failed · 1 error · 19ms
 output: ./src/gen
 
-error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/responses/Nope.
-  at: openapi.yaml:6:31 (#/components/responses/Nope)
+error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
+  at: openapi.yaml:14:15 (#/components/schemas/Pet)
   why: A `$ref` could not be resolved in the source document.
   fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
   docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found

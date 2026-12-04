@@ -1,7 +1,10 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import type { Adapter } from '@kubb/core'
+import type { Adapter, Diagnostic } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { locateInSpec } from './specFrame.ts'
+import { locateDiagnostics, locateInSpec } from './specFrame.ts'
 
 // Places the pointer at the first occurrence of its last token in the source.
 const adapter = {
@@ -42,5 +45,34 @@ describe('locateInSpec', () => {
 
   it('returns undefined when the adapter cannot place the location', () => {
     expect(locate('a: 1', '#/missing')).toBeUndefined()
+  })
+})
+
+describe('locateDiagnostics', () => {
+  const problem: Diagnostic = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing', location: { kind: 'schema', pointer: '#/b/name' } }
+  const unlocated: Diagnostic = { code: 'KUBB_UNKNOWN', severity: 'error', message: 'boom' }
+
+  it('places each located problem in a local spec, relative to the working directory', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'kubb-locate-'))
+    try {
+      const input = join(dir, 'openapi.yaml')
+      await writeFile(input, 'a: 1\nb:\n  name: x\n')
+
+      const positions = await locateDiagnostics({ adapter, input, diagnostics: [problem, unlocated] })
+
+      expect(positions.get(problem)).toStrictEqual({ file: relative(process.cwd(), input), line: 3, column: 3 })
+      expect(positions.has(unlocated)).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    ['a URL input', { adapter, input: 'https://example.com/openapi.yaml' }],
+    ['a missing file', { adapter, input: join(tmpdir(), 'kubb-missing-spec.yaml') }],
+    ['an adapter without locate', { adapter: {} as Adapter, input: join(tmpdir(), 'kubb-missing-spec.yaml') }],
+    ['no input', { adapter, input: undefined }],
+  ])('returns no positions for %s', async (_label, options) => {
+    expect((await locateDiagnostics({ ...options, diagnostics: [problem] })).size).toBe(0)
   })
 })

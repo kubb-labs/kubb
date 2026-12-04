@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GenerationResult } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
-import { buildReport } from './report.ts'
+import { buildFailedReport, buildReport } from './report.ts'
 
 describe('buildReport', () => {
   const result: GenerationResult = {
@@ -59,5 +59,14 @@ describe('buildReport', () => {
 
     expect(report.files?.map((file) => file.path)).toStrictEqual(['src/gen/pet.ts', 'src/gen/tag.ts'])
     expect(report.diagnostics[0]?.position).toStrictEqual({ file: 'openapi.yaml', line: 4, column: 7 })
+  })
+})
+
+describe('buildFailedReport', () => {
+  it('fills every Report field, so a json consumer reads the same shape as for a generated config', () => {
+    const report = buildFailedReport({ code: 'KUBB_CONFIG_FAILED', severity: 'error', message: 'Config failed loading' })
+
+    expect(report).toMatchObject({ status: 'failed', plugins: { passed: 0, failed: [], total: 0 }, counts: { errors: 1 }, timings: [] })
+    expect(report.diagnostics).toMatchObject([{ code: 'KUBB_CONFIG_FAILED', message: 'Config failed loading' }])
   })
 })

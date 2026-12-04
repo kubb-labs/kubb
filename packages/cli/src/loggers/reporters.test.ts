@@ -308,6 +308,26 @@ describe('installReporters', () => {
     }
   })
 
+  it.each([
+    ['drops agent next to json, which owns stdout', [jsonReporter, agentReporter], ['json']],
+    ['drops cli next to agent, which prints the same result', [cliReporter, agentReporter], ['agent']],
+  ])('%s', async (_label, reporters, names) => {
+    const hooks = new Hookable<KubbHooks>()
+    const called: Array<string> = []
+    const spied = reporters.map((reporter) => ({ ...reporter, report: async () => void called.push(reporter.name) }))
+
+    installReporters({ hooks, logLevel: logLevel.info, reporters: spied, writer: createPlainWriter(() => {}) })
+    await hooks.callHook('kubb:generation:end', {
+      config: { root: '/tmp', output: { path: 'gen' }, plugins: [] } as unknown as Config,
+      storage: memoryStorage(),
+      filesCreated: 0,
+      status: 'success',
+      hrStart: process.hrtime(),
+    })
+
+    expect(called).toStrictEqual(names)
+  })
+
   it('lets json own stdout without installing the live logger when json is selected', async () => {
     const hooks = new Hookable<KubbHooks>()
 

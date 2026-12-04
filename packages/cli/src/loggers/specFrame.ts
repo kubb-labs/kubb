@@ -63,14 +63,15 @@ export async function locateDiagnostics({
   diagnostics: ReadonlyArray<Diagnostic>
 }): Promise<Map<Diagnostic, DiagnosticPosition>> {
   const positions = new Map<Diagnostic, DiagnosticPosition>()
-  const located = diagnostics.filter((diagnostic) => Diagnostics.isProblem(diagnostic) && diagnostic.location)
+  const located = diagnostics.filter(
+    (diagnostic): diagnostic is ProblemDiagnostic & { location: DiagnosticLocation } => Diagnostics.isProblem(diagnostic) && Boolean(diagnostic.location),
+  )
   if (!adapter?.locate || !input || getInputKind(input) !== 'file' || !located.length) return positions
   const source = await read(input).catch(() => undefined)
   if (!source) return positions
   const file = relative(process.cwd(), input)
   for (const diagnostic of located) {
-    const location = (diagnostic as ProblemDiagnostic).location!
-    const position = locateInSpec({ adapter, source, location })
+    const position = locateInSpec({ adapter, source, location: diagnostic.location })
     if (position) positions.set(diagnostic, { file, line: position.line, column: position.column })
   }
   return positions

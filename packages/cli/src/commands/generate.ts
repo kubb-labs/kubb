@@ -8,7 +8,7 @@ const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file', 'html', 'age
 /**
  * Splits and validates the comma-separated `--reporter` value against the known reporter names.
  */
-function parseReporters(value: string): Array<ReporterName> {
+export function parseReporters(value: string): Array<ReporterName> {
   const names = value
     .split(',')
     .map((name) => name.trim())

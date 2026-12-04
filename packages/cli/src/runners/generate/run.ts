@@ -5,6 +5,7 @@ import { styleText } from 'node:util'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import {
   agentReporter,
+  buildFailedReport,
   Hookable,
   type CLIOptions,
   cliReporter,
@@ -193,12 +194,13 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
     const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
     tracked = true
     const snapshot = tracker.take()
-    if (previous) logRebuild({ diff: diffBuilds(previous, snapshot), durationMs: getElapsedMs(hrStart) })
+    if (previous && !quiet) logRebuild({ diff: diffBuilds(previous, snapshot), durationMs: getElapsedMs(hrStart) })
     previous = snapshot
 
-    logStep(armKeys ? `${label}  ${styleText('dim', 'r rebuild · q quit')}` : label)
+    // `json` and `agent` own stdout, so the step line and the tip stay out of it.
+    if (!quiet) logStep(armKeys ? `${label}  ${styleText('dim', 'r rebuild · q quit')}` : label)
     armKeys?.()
-    if (succeeded) {
+    if (succeeded && !quiet) {
       logSpacer()
       logTip()
     }
@@ -348,9 +350,11 @@ async function generateOrSkip({
   lockfile,
   watchMode,
   canSkip,
-}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean }): Promise<boolean> {
+  agent,
+}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; agent: boolean }): Promise<boolean> {
   if (canSkip && (await isUpToDate(configs))) {
-    if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
+    if (agent) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
+    else if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
     return true
   }
 
@@ -359,12 +363,10 @@ async function generateOrSkip({
 
 /**
  * Prints the `json` report of a run that failed before any config generated, such as a config that does not load, so
- * stdout still holds one JSON array: one entry with `status: "failed"`, the error counts, and the diagnostic.
+ * stdout still holds one JSON array: one report with `status: "failed"`, empty counts, and the diagnostic.
  */
 function printFailedJsonReport(error: unknown): void {
-  const diagnostic = Diagnostics.from(error)
-  const report = { name: '', status: 'failed', counts: Diagnostics.count([diagnostic]), diagnostics: [Diagnostics.serialize(diagnostic)] }
-  process.stdout.write(`${JSON.stringify([report], null, 2)}\n`)
+  process.stdout.write(`${JSON.stringify([buildFailedReport(Diagnostics.from(error))], null, 2)}\n`)
 }
 
 /**
@@ -415,7 +417,7 @@ async function loadConfigsWithBanner({
     return loaded.configs
   } catch (error) {
     if (!quiet) configSpinner.error('Config failed loading')
-    // In `json` and `agent` mode, the log and the fallback installed before loading print it.
+    // Installed before loading: in `json` mode the stderr log prints the error, and in `agent` mode the agent fallback does.
     if (!json && !agent) installReporters({ hooks, logLevel, reporters: [cliReporter] })
     if (agent) console.log('✗ kubb generate failed · the config did not load')
     // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
@@ -471,7 +473,7 @@ export async function run({
 
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
   if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
-  if (agent) installAgentFallback({ hooks })
+  const agentFallback = agent ? installAgentFallback({ hooks }) : undefined
 
   const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json, agent })
   if (!configs) {
@@ -482,9 +484,9 @@ export async function run({
 
   // Without a reporter nothing is printed, not even an error, so a config written without
   // `defineConfig` gets the same built-ins it would have registered.
-  const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter, agentReporter]
+  const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
   // A config that lists its own reporters still gets `agent`, since the CLI picks it for an agent without being asked.
-  const available = configured.some((reporter) => reporter.name === 'agent') ? configured : [...configured, agentReporter]
+  const available = [...configured.filter((reporter) => reporter.name !== 'agent'), agentReporter]
   const reporters = selectReporters(available, requestedNames)
   installReporters({ hooks, logLevel, reporters, dryRun, outputCheck, lockfile })
 
@@ -495,9 +497,9 @@ export async function run({
   let drained = false
   try {
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
-    // Only the `cli` reporter can do without the results of a build. The others report on each config.
-    const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean) && requestedNames.every((name) => name === 'cli')
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip })
+    // Only `cli` and `agent` can do without the results of a build. The others report on each config.
+    const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean) && requestedNames.every((name) => name === 'cli' || name === 'agent')
+    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip, agent })
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
@@ -517,6 +519,7 @@ export async function run({
     await Diagnostics.emit(hooks, error)
     // Once the reporters drained, stdout already holds the report.
     if (json && !drained) printFailedJsonReport(error)
+    agentFallback?.flush()
     process.exitCode = failureExitCode
   }
 }

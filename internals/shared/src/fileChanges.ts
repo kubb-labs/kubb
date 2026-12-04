@@ -3,7 +3,17 @@ import { readFile, readdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, read, writesToDisk } from '@internals/utils'
-import { type Config, createLockfile, fsStorage, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile, type Storage } from '@kubb/core'
+import {
+  type ChangedFile,
+  type Config,
+  createLockfile,
+  fsStorage,
+  hasOutputPasses,
+  type Hookable,
+  type KubbHooks,
+  type Lockfile,
+  type Storage,
+} from '@kubb/core'
 
 /** A changed file with how many lines it gains and loses, counted as a multiset, which is cheap and close enough for a plan. */
 export type FileChange = { status: 'A' | 'M' | 'D'; path: string; added?: number; removed?: number }
@@ -122,9 +132,6 @@ export function diffFile({
 }
 
 /** The totals the summary prints, and how many unchanged files only `kubb-lock.json` recognized. */
-/** One generated file the run added, modified, or deleted, with the lines it gained and lost. */
-export type ChangedFile = { path: string; status: 'added' | 'modified' | 'deleted'; linesAdded: number; linesRemoved: number }
-
 export type ChangeTally = {
   /** The changed files, in the order they were counted. */
   files: Array<ChangedFile>
