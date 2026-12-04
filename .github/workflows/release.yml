@@ -6,7 +6,6 @@ on:
     paths:
       - '.changeset/**'
       - 'packages/**'
-      - 'tools/claude/**'
       - '.github/workflows/release.yml'
 
 permissions: {}
@@ -51,10 +50,6 @@ jobs:
         uses: kubb-labs/config/.github/actions/release@529a68e58c8348c787f88461593f3d16fe60bb22 # main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          # Keeps tools/claude/.claude-plugin/plugin.json's version in step with the
-          # @kubb/claude-plugin package.json that Changesets bumps.
-          # changesets/action runs this without a shell, so `&&` can't chain
-          # commands here — pnpm run does its own shell chaining instead.
           version-script: pnpm run release:version
 
       # Canary skips staging on purpose, so it stays automatic on every push.

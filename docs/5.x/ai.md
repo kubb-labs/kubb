@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: AI assistants - Claude Code, MCP, and llms.txt
-description: Every way to use Kubb from an AI assistant, from the Claude Code plugin and the MCP server to Context7 and llms.txt documentation feeds.
+description: Every way to use Kubb from an AI assistant, from the CLI's agent output and Kubb Studio to Context7 and llms.txt documentation feeds.
 outline: [2, 3]
 order: 7
 navigation:
@@ -15,7 +15,7 @@ Your AI assistant can run Kubb through the CLI or Kubb Studio, and read the Kubb
 
 | Tool                                | What it does                                                              | Guide                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Claude Code                         | Slash commands, an agent, and skills that run the `kubb` CLI              | [Set up the Claude Code plugin](/docs/5.x/ai/claude)                               |
+| Claude Code, Cursor, Codex | Run `kubb generate` and `kubb validate`, and read the agent output | [Agent output](/docs/5.x/reference/commands/generate#agent-output) |
 | Claude, Claude Code, any MCP client | Run Kubb on the agents paired with Kubb Studio and look up generated code | [Connect Claude to Kubb Studio](/docs/5.x/ai/studio)                               |
 | Context7                            | Current Kubb docs inside any assistant with Context7                      | [Give an assistant the Kubb docs](/docs/5.x/ai/docs#context7)                      |
 | Any assistant that reads URLs       | `llms.txt` and `llms-full.txt` feeds                                      | [Give an assistant the Kubb docs](/docs/5.x/ai/docs#llms-txt)                      |

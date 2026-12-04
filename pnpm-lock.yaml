@@ -649,8 +649,6 @@ importers:
         specifier: ^5.113.0
         version: 5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)
 
-  tools/claude: {}
-
 packages:
 
   '@antfu/ni@30.6.0':
