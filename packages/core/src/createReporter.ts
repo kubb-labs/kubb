@@ -1,6 +1,7 @@
 import type { LiteralUnion, ValueOf } from '@internals/utils'
 import type { Config } from './types.ts'
 import type { Diagnostic } from './diagnostics.ts'
+import type { DiagnosticPosition } from './formatDiagnostic.ts'
 
 /**
  * Numeric log-level thresholds used internally to compare verbosity.
@@ -22,8 +23,9 @@ export const logLevel = {
  * - `json` writes a machine-readable report to stdout, for CI.
  * - `file` writes a config's diagnostics to `.kubb/kubb-<name>-<timestamp>.log`.
  * - `html` writes a browsable report directory to `.kubb/kubb-<name>-<timestamp>/`.
+ * - `agent` writes plain text for an AI coding agent to stdout, the default when the CLI detects one.
  */
-export type ReporterName = 'cli' | 'json' | 'file' | 'html'
+export type ReporterName = 'cli' | 'json' | 'file' | 'html' | 'agent'
 
 /**
  * Files attributed to the plugin that first added them.
@@ -41,6 +43,27 @@ export type FileChanges = {
   deleted: number
   linesAdded: number
   linesRemoved: number
+}
+
+/**
+ * One generated file a run added, modified, or deleted, with the lines it gained and lost.
+ */
+export type ChangedFile = {
+  path: string
+  status: 'added' | 'modified' | 'deleted'
+  linesAdded: number
+  linesRemoved: number
+}
+
+/**
+ * The Kubb version and the installed version of each extension package, keyed by package name.
+ *
+ * @example
+ * `{ kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } }`
+ */
+export type Versions = {
+  kubb: string
+  packages: Record<string, string>
 }
 
 /**
@@ -68,6 +91,10 @@ export type GenerationResult = {
    */
   fileChanges?: FileChanges
   /**
+   * The files counted in `fileChanges`, when the host collected them. Unchanged files are left out.
+   */
+  changedFiles?: Array<ChangedFile>
+  /**
    * The result previews generation without writing output.
    */
   dryRun?: boolean
@@ -78,10 +105,18 @@ export type GenerationResult = {
    */
   check?: {
     changed: boolean
-    files: Array<{ path: string; status: 'added' | 'modified' | 'deleted'; linesAdded: number; linesRemoved: number; patch?: string }>
+    files: Array<ChangedFile & { patch?: string }>
     lockfile?: 'missing' | 'disabled'
   }
   status: 'success' | 'failed'
+  /**
+   * Where each located diagnostic sits in the input file, when the host resolved it.
+   */
+  diagnosticPositions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
+  /**
+   * The Kubb version and the installed version of each extension package, when the host read them.
+   */
+  versions?: Versions
   /**
    * `process.hrtime()` snapshot taken when this config started generating.
    */

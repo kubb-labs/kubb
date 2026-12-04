@@ -18,7 +18,7 @@ The Kubb Studio connector is a remote [Model Context Protocol](https://modelcont
 Kubb still runs on your machine. The connector sends the request to your agent, and the agent generates from the `kubb.config.ts` in its own checkout.
 
 > [!NOTE]
-> This connector works with your Kubb Studio account. To run Kubb inside your editor without Studio, use the local [Kubb MCP server](/docs/5.x/ai/mcp) instead.
+> This connector works with your Kubb Studio account. To run Kubb inside your editor without Studio, let your agent run the `kubb` CLI, which prints [agent output](/docs/5.x/reference/commands/generate#agent-output).
 
 ## Before you connect
 
@@ -171,9 +171,9 @@ The config and extension tools change more. `kubb_studio_config` edits `kubb.con
 
 :::
 
-:::accordion-item{label="How is this different from the Kubb MCP server?"}
+:::accordion-item{label="How is this different from running the kubb CLI?"}
 
-The [Kubb MCP server](/docs/5.x/ai/mcp) is a local process your editor starts with `npx kubb mcp`. It needs no account. The Kubb Studio connector is a remote server that reaches the agents paired with your Studio organization, so it also works from Claude on the web.
+An agent with a shell, such as Claude Code, Cursor, or Codex, can run `kubb generate` in your project. It needs no account, and the CLI prints [agent output](/docs/5.x/reference/commands/generate#agent-output). The Kubb Studio connector is a remote server that reaches the agents paired with your Studio organization, so it also works from clients without a shell, such as Claude on the web or Claude Desktop.
 
 :::
 
@@ -191,8 +191,8 @@ Pair an agent and choose what it shares.
 How an agent pairs with a one-time code.
 :::
 
-:::card{title="Set up the MCP server" to="/docs/5.x/ai/mcp"}
-Run Kubb from your editor without Studio.
+:::card{title="Agent output" to="/docs/5.x/reference/commands/generate#agent-output"}
+What `kubb generate` prints for an AI agent.
 :::
 
 ::

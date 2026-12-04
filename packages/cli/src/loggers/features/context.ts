@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import { type Config, type Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { type Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { LoggerWriter } from '../types.ts'
 
 /**
@@ -48,11 +48,4 @@ export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOp
 /** `HH:MM:SS` in 24-hour time. */
 export function clock(date = new Date()): string {
   return date.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
-}
-
-/** Display path for a config's input: the string form, or its `path` field when the input is an object. */
-export function getInputPath(config: Config): string | undefined {
-  const { input } = config
-  if (typeof input === 'string') return input
-  return typeof input?.path === 'string' ? input.path : undefined
 }

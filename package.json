@@ -18,7 +18,7 @@
     "format": "oxfmt -c oxfmt.config.ts packages internals configs scripts",
     "lint": "oxlint -c oxlint.config.ts ./packages ./internals ./configs ./scripts",
     "lint:fix": "oxlint -c oxlint.config.ts --fix ./packages ./internals ./configs ./scripts",
-    "release:version": "changeset version && node scripts/sync-plugin-version.mjs",
+    "release:version": "changeset version",
     "start": "turbo run start --filter=./packages/* --concurrency=20",
     "test": "vitest run --config ./configs/vitest.config.ts",
     "test:registry": "node scripts/check-test-registry.mjs",

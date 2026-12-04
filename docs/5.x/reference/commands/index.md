@@ -30,7 +30,6 @@ kubb <command> [options]
 | [`kubb list`](/docs/5.x/reference/commands/list)                 | List installed extensions and available updates.                |
 | [`kubb remove <id>`](/docs/5.x/reference/commands/remove)        | Remove a plugin or parser from the config and uninstall it.     |
 | [`kubb studio [action]`](/docs/5.x/reference/commands/studio)    | Connect the project to Kubb Studio.                             |
-| [`kubb mcp`](/docs/5.x/reference/commands/mcp)                   | Start a Model Context Protocol server for AI clients.           |
 
 ## Extension commands {#extension-commands}
 

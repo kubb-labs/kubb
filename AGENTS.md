@@ -10,7 +10,6 @@ Kubb is built from:
 - Adapters (`@kubb/adapter-oas`) transform OpenAPI specs into an AST
 - Renderers and utilities turn the AST into code
 - The CLI is the entry point for code generation
-- MCP server adds Model Context Protocol integration for AI assistants
 
 ## Project structure and commands
 

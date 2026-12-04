@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Security - Which files and hosts Kubb may read
-description: Reference for the security option in kubb.config.ts. The read and net rules, the files Kubb always refuses, the trusted input, the proxy, and what a Kubb Studio agent and the MCP server allow.
+description: Reference for the security option in kubb.config.ts. The read and net rules, the files Kubb always refuses, the trusted input, the proxy, and what a Kubb Studio agent allows.
 outline:
   - 2
   - 3
@@ -26,9 +26,9 @@ export default defineConfig({
 })
 ```
 
-The same rules apply wherever Kubb runs: on your machine, on a CI runner, in the MCP server, and on a Kubb Studio agent.
+The same rules apply wherever Kubb runs: on your machine, on a CI runner, and on a Kubb Studio agent.
 
-Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. The MCP server and a Kubb Studio agent always apply the [built-in rules](#built-in).
+Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. A Kubb Studio agent always applies the [built-in rules](#built-in).
 
 [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case. What Kubb Studio may do on your machine, such as writing files, is a separate topic: see [Permissions](/docs/5.x/reference/permissions).
 
@@ -110,12 +110,11 @@ With `net.proxy: true`, requests go through HTTP_PROXY or HTTPS_PROXY. Kubb then
 
 A host on NO_PROXY gets a direct connection, with the address check. An entry is `host`, `.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
 
-## Kubb Studio and the MCP server {#studio-and-mcp}
+## Kubb Studio {#studio-and-mcp}
 
 | Run | Files it reads | What your `security` can do |
 | --- | --- | --- |
 | A Kubb Studio agent you host | The built-in rules | Open and close |
-| The MCP server | The built-in rules | Open and close |
 | A hosted Kubb Studio agent | Only the repository of a git input | Only close |
 
 - "Only close" means a deny list, `false`, and `net.public: false` apply. An `allow` list and `true` do not.

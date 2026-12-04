@@ -33,7 +33,7 @@ pnpm build
 
 Kubb spans a few repositories. Knowing where code lives saves time:
 
-- [kubb-labs/kubb](https://github.com/kubb-labs/kubb) (this repo) is the core. It holds the engine that runs the plugin system, the OpenAPI adapter, the AST and JSX renderer, the CLI, and the MCP server. Work here on generation internals, plugin APIs, the command line, or the MCP integration.
+- [kubb-labs/kubb](https://github.com/kubb-labs/kubb) (this repo) is the core. It holds the engine that runs the plugin system, the OpenAPI adapter, the AST and JSX renderer, and the CLI. Work here on generation internals, plugin APIs, or the command line.
 - [kubb-labs/plugins](https://github.com/kubb-labs/plugins) holds the official plugins (TypeScript, client, React Query, Vue Query, SWR, Zod, Faker, MSW, Cypress, ReDoc, MCP) and a runnable example per plugin. Work here on a specific generator or to add a new plugin.
 - [kubb-labs/platform](https://github.com/kubb-labs/platform) holds the kubb.dev site, its blog, and Kubb Studio. kubb.dev renders the docs from this repo's `docs/` folder.
 
@@ -52,7 +52,6 @@ kubb/
 │   ├── plugin-barrel/       # Barrel export generation (enforce: 'post' plugin)
 │   ├── unplugin-kubb/       # Bundler integration (Vite, Nuxt, Astro, webpack)
 │   ├── cli/                 # Command-line interface (kubb init, kubb generate)
-│   ├── mcp/                 # Model Context Protocol server for AI assistants
 │   └── kubb/                # Main package, re-exports the public APIs
 ├── internals/               # Non-published helpers (changelog, shared logic, utils)
 ├── configs/                 # Shared build and test configuration
@@ -136,12 +135,6 @@ pnpm changeset
 ```
 
 Pick the packages you changed, choose the bump (patch for fixes, minor for features, major for breaking changes), and write a short summary aimed at users. Commit the generated file under `.changeset/`. Docs-only or internal changes that touch no published package do not need one.
-
-The Claude Code plugin under `tools/claude/` (commands, agents, skills, hooks) is versioned the
-same way as `"@kubb/claude-plugin"`, a private workspace package that sits in the same `fixed`
-group as every other `@kubb/*` package. Add a changeset when you change its content; release
-syncs the bumped version into `tools/claude/.claude-plugin/plugin.json` automatically, so never
-edit that file's `version` field by hand.
 
 ## Releasing
 

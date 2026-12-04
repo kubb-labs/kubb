@@ -3,7 +3,17 @@ import { readFile, readdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, read, writesToDisk } from '@internals/utils'
-import { type Config, createLockfile, fsStorage, hasOutputPasses, type Hookable, type KubbHooks, type Lockfile, type Storage } from '@kubb/core'
+import {
+  type ChangedFile,
+  type Config,
+  createLockfile,
+  fsStorage,
+  hasOutputPasses,
+  type Hookable,
+  type KubbHooks,
+  type Lockfile,
+  type Storage,
+} from '@kubb/core'
 
 /** A changed file with how many lines it gains and loses, counted as a multiset, which is cheap and close enough for a plan. */
 export type FileChange = { status: 'A' | 'M' | 'D'; path: string; added?: number; removed?: number }
@@ -123,6 +133,8 @@ export function diffFile({
 
 /** The totals the summary prints, and how many unchanged files only `kubb-lock.json` recognized. */
 export type ChangeTally = {
+  /** The changed files, in the order they were counted. */
+  files: Array<ChangedFile>
   added: number
   modified: number
   deleted: number
@@ -140,13 +152,17 @@ function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange
     if (change === 'lockfile') tally.fromLockfile++
     return
   }
-  tally[changeStatusNames[change.status]]++
-  tally.linesAdded += change.added ?? 0
-  tally.linesRemoved += change.removed ?? 0
+  const status = changeStatusNames[change.status]
+  const linesAdded = change.added ?? 0
+  const linesRemoved = change.removed ?? 0
+  tally[status]++
+  tally.linesAdded += linesAdded
+  tally.linesRemoved += linesRemoved
+  tally.files.push({ path: change.path, status, linesAdded, linesRemoved })
 }
 
 export function createChangeTally(): ChangeTally {
-  return { added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0, unchanged: 0, fromLockfile: 0 }
+  return { files: [], added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0, unchanged: 0, fromLockfile: 0 }
 }
 
 /**

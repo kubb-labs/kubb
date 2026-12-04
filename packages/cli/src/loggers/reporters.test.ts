@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import {
+  agentReporter,
   Hookable,
   cliReporter,
   type Config,
@@ -19,7 +20,7 @@ import {
 } from '@kubb/core'
 import { createMockedPlugin } from '@kubb/core/mocks'
 import { getAgentProfile } from 'gunshi/agent'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as env from '../utils/env.ts'
 import installReporters from './reporters.ts'
 import { createPlainWriter } from './plainWriter.ts'
@@ -256,6 +257,83 @@ describe('installReporters', () => {
     expect(text).toContain('Generating 2 files')
     expect(text).toContain('Generated 2 files in memory')
     expect(text.includes('Generating gen/a.ts')).toBe(named)
+  })
+
+  describe('changed files', () => {
+    let root: string | undefined
+    afterEach(async () => {
+      if (root) await rm(root, { recursive: true, force: true })
+      root = undefined
+    })
+
+    // Generates an edited `pet.ts` and a new `tag.ts` with `reporter` installed, and returns what it wrote to stdout.
+    async function generateWith(reporter: typeof jsonReporter): Promise<string> {
+      root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
+      const writes: Array<string> = []
+      using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+        writes.push(String(chunk))
+        return true
+      })
+      const output = join(root, 'gen')
+      const pet = join(output, 'pet.ts')
+      const tag = join(output, 'tag.ts')
+      await mkdir(output, { recursive: true })
+      await writeFile(pet, 'a\nb')
+      const storage = fsStorage()
+      const config = createKubb({ root, input: './openapi.yaml', output: { path: output }, storage }).config
+      const hooks = new Hookable<KubbHooks>()
+      installReporters({ hooks, logLevel: logLevel.info, reporters: [reporter] })
+      await hooks.callHook('kubb:generation:start', { config })
+      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+      const files = await writeFiles({
+        hooks,
+        storage,
+        entries: [
+          [pet, 'a\nB\nc'],
+          [tag, 'tag'],
+        ],
+      })
+      await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
+      await hooks.callHook('kubb:lifecycle:end')
+      return writes.join('')
+    }
+
+    it('hands the json reporter each changed file with its status and line counts', async () => {
+      const text = await generateWith(jsonReporter)
+
+      expect((JSON.parse(text) as Array<{ files: unknown }>)[0]?.files).toStrictEqual([
+        { path: 'gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
+        { path: 'gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+      ])
+    })
+
+    it('hands the agent reporter each changed file with its status and line counts', async () => {
+      const text = await generateWith(agentReporter)
+
+      expect(text).toContain('✓ kubb generate · 2 files changed · +3 -1')
+      expect(text).toContain('modified  gen/pet.ts  +2 -1')
+      expect(text).toContain('added     gen/tag.ts  +1 -0')
+    })
+  })
+
+  it.each([
+    ['drops agent next to json, which owns stdout', [jsonReporter, agentReporter], ['json']],
+    ['drops cli next to agent, which prints the same result', [cliReporter, agentReporter], ['agent']],
+  ])('%s', async (_label, reporters, names) => {
+    const hooks = new Hookable<KubbHooks>()
+    const called: Array<string> = []
+    const spied = reporters.map((reporter) => ({ ...reporter, report: async () => void called.push(reporter.name) }))
+
+    installReporters({ hooks, logLevel: logLevel.info, reporters: spied, writer: createPlainWriter(() => {}) })
+    await hooks.callHook('kubb:generation:end', {
+      config: { root: '/tmp', output: { path: 'gen' }, plugins: [] } as unknown as Config,
+      storage: memoryStorage(),
+      filesCreated: 0,
+      status: 'success',
+      hrStart: process.hrtime(),
+    })
+
+    expect(called).toStrictEqual(names)
   })
 
   it('lets json own stdout without installing the live logger when json is selected', async () => {

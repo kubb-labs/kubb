@@ -31,7 +31,7 @@ output:
 
 ::
 
-On failure, it prints the validation error. When `@kubb/adapter-oas` is needed but missing, it prints the install command.
+On failure, it prints the validation error with its code, fix, and docs link. When `@kubb/adapter-oas` is needed but missing, it prints the install command.
 
 ## Arguments
 
@@ -41,13 +41,40 @@ On failure, it prints the validation error. When `@kubb/adapter-oas` is needed b
 
 ## Options
 
-| Flag              | Alias | Default | What it does                                                                                                                   |
-| ----------------- | ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `--config <path>` | `-c`  |         | Path to the Kubb config. Without it, Kubb looks for one the way [`kubb generate`](/docs/5.x/reference/commands/generate) does. |
+| Flag                | Alias | Default | What it does                                                                                                                   |
+| ------------------- | ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--config <path>`   | `-c`  |         | Path to the Kubb config. Without it, Kubb looks for one the way [`kubb generate`](/docs/5.x/reference/commands/generate) does. |
+| `--reporter <name>` |       | `cli`   | `cli`, `json`, or `agent`. Defaults to `agent` when an AI agent runs it. See [Output](#output).                                |
 
 ```shell [Terminal]
 kubb validate ./schema.graphql --config ./kubb.config.ts
+kubb validate ./openapi.yaml --reporter json
 ```
+
+## Output {#output}
+
+`--reporter json` prints one JSON object on stdout:
+
+```json [Result]
+{
+  "status": "failed",
+  "input": "./openapi.yaml",
+  "adapters": ["oas"],
+  "durationMs": 88,
+  "diagnostics": [
+    {
+      "code": "KUBB_INVALID_SPEC",
+      "severity": "error",
+      "message": "API definition schema validation failed.",
+      "title": "Invalid spec",
+      "help": "Fix each problem listed in the spec, then validate again.",
+      "docsUrl": "https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec"
+    }
+  ]
+}
+```
+
+Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output). `--reporter agent` prints the same as plain text: a `✓ kubb validate` or `✗ kubb validate failed` line, then each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows.
 
 ## Which adapter runs
 

@@ -1,0 +1,45 @@
+import { lineStarts, memo, toPosition } from '@internals/utils'
+import type { Adapter, Config, DiagnosticLocation } from '@kubb/core'
+
+// Diagnostics of one run share a source, so its line starts are indexed once. Splitting a large
+// spec per diagnostic made code frames the slowest part of a run.
+const startsBySource = memo.create<string, Array<number>>({ max: 1 })
+
+/**
+ * Where `location` sits in `source` according to its adapter: the 1-based `line` and `column`, the `length` it
+ * spans, and the `lineStarts` index of `source`. `undefined` when the adapter cannot place it.
+ *
+ * @example
+ * `const position = positionInSpec({ adapter: config.adapter, source, location: diagnostic.location })`
+ */
+export function positionInSpec({
+  adapter,
+  source,
+  location,
+}: {
+  adapter: Adapter
+  source: string
+  location: DiagnosticLocation
+}): { line: number; column: number; length: number; starts: Array<number> } | undefined {
+  try {
+    const range = adapter.locate?.(source, location)
+    if (!range) return undefined
+    const starts = memo(startsBySource, source, () => lineStarts(source))
+    return { ...toPosition(starts, range.start), length: range.end - range.start, starts }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The path of a config's input: the string form, or its `path` field when the input is an object.
+ * Returns `undefined` for an inline `data` input.
+ *
+ * @example
+ * `getInputPath({ input: './openapi.yaml' }) // './openapi.yaml'`
+ */
+export function getInputPath(config: Pick<Config, 'input'>): string | undefined {
+  const { input } = config
+  if (typeof input === 'string') return input
+  return typeof input?.path === 'string' ? input.path : undefined
+}

@@ -40,7 +40,6 @@ A detached process sends the request, so the CLI exits without waiting. The requ
 | --------------- | ----------------------------------------------------------------------------------------------------------- |
 | `kubb generate` | Per run, once every config finishes, with the plugins of each. `--watch` sends one for its first build only |
 | `kubb validate` | When validation finishes or fails                                                                           |
-| `kubb mcp`      | When an MCP client connects, or when the server fails to start                                              |
 | `kubb studio`   | When the Studio command finishes or fails                                                                   |
 
 Each command prints a telemetry notice to stderr when it starts. `--help`, `-h`, `--version`, `-v`, and `--json` skip it.
@@ -60,7 +59,6 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.ci`              | Whether the run is in CI                                                    | `true`                                                                                                             |
 | `kubb.tty`             | Whether stdin is a terminal, which usually means a person typed the command | `true`                                                                                                             |
 | `kubb.agent`           | The AI coding agent that ran the command, when Kubb detects one             | `"claude"`                                                                                                         |
-| `kubb.mcp_client`      | The name the MCP client reports, up to 64 characters. `kubb mcp` only.      | `"claude-code"`                                                                                                    |
 | `kubb.files_created`   | Files generated. `0` outside `kubb generate`.                               | `47`                                                                                                               |
 | `kubb.status`          | The outcome                                                                 | `"success"`, `"failed"`                                                                                            |
 | `kubb.plugins`         | The plugin names, sorted                                                    | `["plugin-ts", "plugin-zod"]`                                                                                      |
