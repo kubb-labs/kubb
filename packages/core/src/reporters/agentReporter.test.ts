@@ -29,6 +29,24 @@ describe('formatAgentReport', () => {
     expect(lines).toContain('added     src/gen/tag.ts  +1 -0')
   })
 
+  it.each([
+    {
+      name: 'a dry run',
+      overrides: { dryRun: true, changedFiles: [{ path: 'a.ts', status: 'added' as const, linesAdded: 1, linesRemoved: 0 }] },
+      headline: /^◇ kubb generate --dry-run · 1 file would change · /,
+    },
+    { name: 'a run without changes', overrides: { changedFiles: [] }, headline: /^✓ kubb generate · no changes · / },
+    { name: 'a run without counted changes', overrides: { filesCreated: 4 }, headline: /^✓ kubb generate · 4 files · / },
+    { name: 'an up-to-date check', overrides: { check: { changed: false, files: [] } }, headline: /^✓ kubb generate --check: up to date · / },
+    {
+      name: 'a run with warnings',
+      overrides: { diagnostics: [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning' as const, message: 'unknown format' }], changedFiles: [] },
+      headline: /^✓ kubb generate · no changes · 1 warning · /,
+    },
+  ])('starts the report of $name with its headline', ({ overrides, headline }) => {
+    expect(formatAgentReport(result(overrides as Partial<GenerationResult>))[0]).toMatch(headline)
+  })
+
   it('prints each problem with its position, cause, fix, and docs link, then the next step', () => {
     const problem: Diagnostic = {
       code: 'KUBB_REF_NOT_FOUND',

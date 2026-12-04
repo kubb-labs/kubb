@@ -5,7 +5,7 @@ import { configArg } from './shared.ts'
 
 const VALIDATE_REPORTERS = ['cli', 'json', 'agent'] as const
 
-type ValidateReporter = (typeof VALIDATE_REPORTERS)[number]
+export type ValidateReporter = (typeof VALIDATE_REPORTERS)[number]
 
 function isValidateReporter(value: string): value is ValidateReporter {
   return (VALIDATE_REPORTERS as ReadonlyArray<string>).includes(value)

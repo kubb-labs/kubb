@@ -17,23 +17,33 @@ export const AGENT_MAX_FILES = 50
  */
 export const AGENT_MAX_DIAGNOSTICS = 20
 
+/** `1 error · 2 warnings`, or nothing when the run reported no problem. */
+function issueParts({ counts }: Report): Array<string> {
+  return [counts.errors ? plural(counts.errors, 'error') : undefined, counts.warnings ? plural(counts.warnings, 'warning') : undefined].filter(
+    (part): part is string => part !== undefined,
+  )
+}
+
+/** `3 files changed · +11 -7`, `no changes`, or the file count when the host did not count the changes. */
+function changeParts({ dryRun, fileChanges, files, filesCreated }: Report): Array<string> {
+  const changed = files?.length ?? (fileChanges ? fileChanges.added + fileChanges.modified + fileChanges.deleted : undefined)
+  if (changed === undefined) return [plural(filesCreated, 'file')]
+  if (!changed) return ['no changes']
+  const counted = `${plural(changed, 'file')} ${dryRun ? 'would change' : 'changed'}`
+  return fileChanges ? [counted, `+${fileChanges.linesAdded} -${fileChanges.linesRemoved}`] : [counted]
+}
+
 /** The first line: what happened, with the counts that matter, so an agent can stop reading after it. */
 function headline(report: Report): string {
-  const { status, counts, check, dryRun, fileChanges, files, filesCreated, durationMs } = report
-  const issues = [counts.errors ? plural(counts.errors, 'error') : undefined, counts.warnings ? plural(counts.warnings, 'warning') : undefined]
-  const changed = files?.length ?? (fileChanges ? fileChanges.added + fileChanges.modified + fileChanges.deleted : undefined)
-  const lines = fileChanges ? `+${fileChanges.linesAdded} -${fileChanges.linesRemoved}` : undefined
-  const time = formatMs(durationMs)
-
-  if (status === 'failed') return ['✗ kubb generate failed', ...issues, time].filter(Boolean).join(' · ')
+  const { status, check, dryRun } = report
+  const time = formatMs(report.durationMs)
+  if (status === 'failed') return ['✗ kubb generate failed', ...issueParts(report), time].join(' · ')
   if (check) {
     const verdict = check.changed ? `✗ kubb generate --check: ${plural(check.files.length, 'file')} out of date` : '✓ kubb generate --check: up to date'
-    return [verdict, ...issues, time].filter(Boolean).join(' · ')
+    return [verdict, ...issueParts(report), time].join(' · ')
   }
   const verb = dryRun ? '◇ kubb generate --dry-run' : '✓ kubb generate'
-  const what =
-    changed === undefined ? plural(filesCreated, 'file') : changed ? `${plural(changed, 'file')} ${dryRun ? 'would change' : 'changed'}` : 'no changes'
-  return [verb, what, changed ? lines : undefined, ...issues, time].filter(Boolean).join(' · ')
+  return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
 }
 
 /** The hunks of a `--diff` patch, without the `=====`, `---`, and `+++` header lines that repeat the file line. */

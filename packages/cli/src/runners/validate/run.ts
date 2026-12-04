@@ -4,7 +4,7 @@ import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
 import { toError } from '@internals/utils'
 import { formatMs, getElapsedMs } from '@internals/utils'
-import { type Config, checkoutGitInput, createHarness, type Diagnostic, Diagnostics, getInputKind, type Harness } from '@kubb/core'
+import { type Config, checkoutGitInput, createHarness, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type Harness } from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
@@ -56,45 +56,107 @@ async function validateTarget({ adapter, input, harness }: Target & { adapter: N
 }
 
 /**
+ * The adapter and input pairs to validate: one per unique pair in the config, or `@kubb/adapter-oas` when no config
+ * exists. `state.adapterName` names the adapter being loaded or run, so a failure can say which one.
+ */
+async function loadTargets({ input, configPath, state }: { input: string; configPath?: string; state: { adapterName?: string } }): Promise<Array<Target>> {
+  const configFile = configPath ?? findConfigFile()
+  // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
+  const loaded = configFile
+    ? await loadConfigs({ configPath: configFile, input }).catch((error) => {
+        if (configPath) throw error
+      })
+    : undefined
+  if (!loaded) {
+    state.adapterName = '@kubb/adapter-oas'
+    const { adapterOas } = await import('@kubb/adapter-oas')
+    return [{ adapter: adapterOas(), input }]
+  }
+  // An array config often repeats one adapter, so each adapter and input pair is validated once.
+  const unique = new Map(
+    loaded.configs.map((config) => {
+      const target = targetOf({ config, input })
+      return [`${target.adapter?.name}\0${target.input}`, target] as const
+    }),
+  )
+  if (!unique.size)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.configFailed,
+      severity: 'error',
+      message: 'The Kubb config contains no configurations to validate.',
+    })
+  return [...unique.values()]
+}
+
+function printPassed({ input, targets, hrStart }: { input: string; targets: Array<Target>; hrStart: [number, number] }): void {
+  const specifications = new Set(targets.map((target) => target.input)).size
+  const adapterNames = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
+  logCommandSummary({
+    title: 'Validation passed',
+    status: 'success',
+    hrStart,
+    lines: [
+      `  ${styleText('bold', `${pluralize(specifications, 'specification')} validated`)}`,
+      `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
+      `  ${styleText('dim', adapterNames.length === 1 ? 'Adapter' : 'Adapters')}  ${adapterNames.join(', ')}`,
+    ],
+  })
+}
+
+function printFailed({
+  error,
+  diagnostic,
+  position,
+  input,
+  adapterName,
+  hrStart,
+}: {
+  error: unknown
+  diagnostic: Diagnostic
+  position: DiagnosticPosition | undefined
+  input: string
+  adapterName: string | undefined
+  hrStart: [number, number]
+}): void {
+  const message = toError(error).message
+  const missingAdapter = adapterName === '@kubb/adapter-oas' && /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(message)
+  logCommandSummary({
+    title: missingAdapter ? 'Could not validate' : 'Validation failed',
+    status: 'failed',
+    hrStart,
+    lines: [
+      `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
+      `  ${styleText('dim', 'Adapter')}  ${adapterName ?? 'not configured'}${missingAdapter ? ' · not installed' : ''}`,
+      '',
+      styleText('bold', missingAdapter ? 'Required package' : 'Validation error'),
+      ...(missingAdapter
+        ? [
+            `  ${styleText('red', message)}`,
+            '',
+            'Install it with:',
+            styleText('cyan', '  npm install @kubb/adapter-oas'),
+            styleText('cyan', '  pnpm add @kubb/adapter-oas'),
+          ]
+        : Diagnostics.format(diagnostic, { audience: 'human', position }).map((line) => `  ${line}`)),
+    ],
+  })
+}
+
+/**
  * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists.
  * Exits the process with code 1 on validation failure or missing dependency.
  */
 export async function run({ input, configPath, reporter = 'cli' }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
   const report = trackRun({ command: 'validate', hrStart })
-  let adapterName: string | undefined
+  const state: { adapterName?: string } = {}
   let current: Target | undefined
 
   try {
-    const configFile = configPath ?? findConfigFile()
-    // A config found by search that does not load must not block validating a file; an explicit `--config` still fails.
-    const loaded = configFile
-      ? await loadConfigs({ configPath: configFile, input }).catch((error) => {
-          if (configPath) throw error
-        })
-      : undefined
-    const fallback = async () => {
-      adapterName = '@kubb/adapter-oas'
-      const { adapterOas } = await import('@kubb/adapter-oas')
-      return [{ adapter: adapterOas(), input }]
-    }
-    // An array config often repeats one adapter, so each adapter and input pair is validated once.
-    const unique = new Map(
-      (loaded?.configs ?? []).map((config) => {
-        const target = targetOf({ config, input })
-        return [`${target.adapter?.name}\0${target.input}`, target] as const
-      }),
-    )
-    const targets: Array<Target> = loaded ? [...unique.values()] : await fallback()
-    if (!targets.length)
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.configFailed,
-        severity: 'error',
-        message: 'The Kubb config contains no configurations to validate.',
-      })
+    const targets = await loadTargets({ input, configPath, state })
     for (const target of targets) {
       current = target
-      adapterName = target.adapter?.name
+      state.adapterName = target.adapter?.name
       if (!target.adapter)
         throw new Diagnostics.Error({
           code: Diagnostics.code.adapterRequired,
@@ -103,56 +165,23 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
         })
       await validateTarget({ ...target, adapter: target.adapter })
     }
-    const specifications = new Set(targets.map((target) => target.input)).size
-    const adapterNames = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
     await report({ status: 'success' })
 
-    if (reporter !== 'cli') {
-      printResult({ reporter, status: 'success', input, adapters: adapterNames, hrStart, diagnostics: [] })
-      return
-    }
-
-    logCommandSummary({
-      title: 'Validation passed',
-      status: 'success',
-      hrStart,
-      lines: [
-        `  ${styleText('bold', `${pluralize(specifications, 'specification')} validated`)}`,
-        `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
-        `  ${styleText('dim', adapterNames.length === 1 ? 'Adapter' : 'Adapters')}  ${adapterNames.join(', ')}`,
-      ],
-    })
+    if (reporter === 'cli') return printPassed({ input, targets, hrStart })
+    const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
+    printResult({ reporter, status: 'success', input, adapters, hrStart, diagnostics: [] })
   } catch (error) {
     await report({ status: 'failed' })
     // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
     process.exitCode = 1
     const diagnostic = Diagnostics.from(error)
     const positions = await locateDiagnostics({ adapter: current?.adapter, input: current?.input, diagnostics: [diagnostic] })
-    if (reporter !== 'cli') {
-      // The adapter's own name, as on success, rather than the package the fallback imports.
-      const name = current?.adapter?.name ?? adapterName
-      printResult({ reporter, status: 'failed', input, adapters: name ? [name] : [], hrStart, diagnostics: [diagnostic], positions })
-      return
+    if (reporter === 'cli') {
+      return printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName: state.adapterName, hrStart })
     }
-    const message = toError(error).message
-    const missingAdapter = adapterName === '@kubb/adapter-oas' && /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(message)
-    logCommandSummary({
-      title: missingAdapter ? 'Could not validate' : 'Validation failed',
-      status: 'failed',
-      hrStart,
-      lines: [
-        `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
-        `  ${styleText('dim', 'Adapter')}  ${adapterName ?? 'not configured'}${missingAdapter ? ' · not installed' : ''}`,
-        '',
-        styleText('bold', missingAdapter ? 'Required package' : 'Validation error'),
-        ...(missingAdapter
-          ? [`  ${styleText('red', message)}`]
-          : Diagnostics.format(diagnostic, { audience: 'human', position: positions.get(diagnostic) }).map((line) => `  ${line}`)),
-        ...(missingAdapter
-          ? ['', 'Install it with:', styleText('cyan', '  npm install @kubb/adapter-oas'), styleText('cyan', '  pnpm add @kubb/adapter-oas')]
-          : []),
-      ],
-    })
+    // The adapter's own name, as on success, rather than the package the fallback imports.
+    const name = current?.adapter?.name ?? state.adapterName
+    printResult({ reporter, status: 'failed', input, adapters: name ? [name] : [], hrStart, diagnostics: [diagnostic], positions })
   }
 }
 
