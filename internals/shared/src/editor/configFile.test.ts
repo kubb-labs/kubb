@@ -542,6 +542,13 @@ describe('editConfig', () => {
         expect(result.source).toContain(`adapterOas({ integerType: "number" })`)
       })
 
+      it('refuses an adapter set with code, and says so', () => {
+        const source = bare.replace(`  plugins: [],`, `  adapter: myOas,\n  plugins: [],`)
+        const { outcomes } = editConfig({ source, edits: [setIntegerType] })
+
+        expect(outcomes[0]!.reason).toBe('kubb.config.ts sets adapter with code, so Kubb Studio does not change it')
+      })
+
       it('refuses another adapter, which would replace the default', () => {
         const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, plugin: '@kubb/adapter-other' }] })
 

@@ -253,13 +253,23 @@ function defaultAdapterRefusal({
   extensions: InstalledExtensions
   empty: boolean
 }): string | undefined {
-  if (edit.plugin !== DEFAULT_ADAPTER || (getValue(config, 'adapter') && !empty)) return `${edit.plugin} is not the config's adapter`
+  const refusal = currentAdapterRefusal({ config, plugin: edit.plugin, empty })
+  if (refusal || edit.operation === ConfigEditOperation.REMOVE_OPTION) return refusal
+  if (extensions.get(edit.plugin)?.importable === false)
+    return `kubb.config.ts cannot import ${edit.plugin}: install it in the project at the version of kubb first`
+
+  return undefined
+}
+
+/** Why the config's own `adapter`, or what could set it, leaves no room for the default one. */
+function currentAdapterRefusal({ config, plugin, empty }: { config: ObjectExpression; plugin: string; empty: boolean }): string | undefined {
+  const current = empty ? undefined : getValue(config, 'adapter')
+  // `adapter: myOas` or a ternary may well run this adapter, but only a factory call can be edited.
+  if (current && current.type !== nodeTypes.callExpression) return 'kubb.config.ts sets adapter with code, so Kubb Studio does not change it'
+  if (current || plugin !== DEFAULT_ADAPTER) return `${plugin} is not the config's adapter`
   // A spread or a computed key can set `adapter` where the file does not show it.
   if (config.properties.some((entry) => entry.type === nodeTypes.spreadElement || entry.computed))
     return 'a spread or computed key in the config could set the adapter'
-  if (edit.operation === ConfigEditOperation.REMOVE_OPTION) return undefined
-  if (extensions.get(edit.plugin)?.importable === false)
-    return `kubb.config.ts cannot import ${edit.plugin}: install it in the project at the version of kubb first`
 
   return undefined
 }
