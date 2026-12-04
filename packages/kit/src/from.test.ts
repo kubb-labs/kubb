@@ -139,8 +139,8 @@ describe('from', () => {
   it("names and finds the node as the target's macros leave it", () => {
     const ctx = createContext()
     const raw = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'] })
-    // The consumer's own macros changed the tag, and the operation has no pointer.
-    const seen = { ...raw, tags: ['changed'] }
+    // The consumer's own macros changed the tag, and the operation has no pointer or protocol.
+    const seen = { ...raw, tags: ['changed'], protocol: undefined }
     const rename = defineMacro({ name: 'rename', operation: (node) => ({ ...node, operationId: 'listAllPets' }) })
     const paged = ({ node }: { node: ast.OperationNode }) => node.tags?.includes('pets') === true && node.operationId === 'listAllPets'
     Object.assign(ctx, { operations: [raw] })

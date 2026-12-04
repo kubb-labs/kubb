@@ -76,7 +76,7 @@ const renderedNodes = memo.create<ReadonlyArray<Macro>, WeakMap<SchemaNode | Ope
 // Pointers and paths survive macros. A generic operation without a pointer has no key.
 function operationKey(operation: OperationNode): string | undefined {
   if (operation.pointer) return operation.pointer
-  return operation.protocol === 'http' ? `${operation.method} ${operation.path}` : undefined
+  return operation.method && operation.path ? `${operation.method} ${operation.path}` : undefined
 }
 
 // The node as `plugin` renders it: the input node after that plugin's macros.
