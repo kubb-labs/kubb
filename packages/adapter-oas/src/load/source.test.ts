@@ -40,6 +40,35 @@ describe('resolveSource', () => {
     }
   })
 
+  it('stops reading a body that declares more than the cap in content-length', async () => {
+    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200, headers: { 'content-length': '2048' } }))
+
+    await expect(resolveSource('https://specs.example.com/openapi.json', { maxBytes: 1024 })).rejects.toSatisfy(
+      (error) => codeOf(error) === Diagnostics.code.inputRequestFailed,
+    )
+  })
+
+  it('stops reading a body that grows past the cap without content-length', async () => {
+    const chunk = new TextEncoder().encode('x'.repeat(512))
+    let pulls = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls++
+        controller.enqueue(chunk)
+      },
+    })
+    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }))
+
+    await expect(resolveSource('https://specs.example.com/openapi.json', { maxBytes: 1024 })).rejects.toThrow(/more than/)
+    expect(pulls).toBeLessThan(10)
+  })
+
+  it('reads a body that fits the cap', async () => {
+    using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"openapi":"3.1.0"}', { status: 200 }))
+
+    await expect(resolveSource('https://specs.example.com/openapi.json', { maxBytes: 1024 })).resolves.toStrictEqual({ openapi: '3.1.0' })
+  })
+
   it.each([
     {
       title: 'a JSON document via the JSON.parse fast path',

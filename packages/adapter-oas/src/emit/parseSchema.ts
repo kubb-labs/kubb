@@ -21,9 +21,10 @@ import type { ParserOptions } from '../parserOptions.ts'
 
 /**
  * Recurses into a nested schema. Converters call this instead of capturing the parser closure,
- * so each converter stays a standalone function.
+ * so each converter stays a standalone function. `schema` is the raw value from the spec: `parse`
+ * narrows it, and reads a value that is neither a schema object nor a boolean as the empty schema.
  */
-export type ParseFn = (entry: { schema: SchemaObject | boolean; name?: string | null }) => ast.SchemaNode
+export type ParseFn = (entry: { schema: unknown; name?: string | null }) => ast.SchemaNode
 
 /**
  * Everything a converter receives: the per-schema derivations plus the parser instance's

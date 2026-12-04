@@ -4,8 +4,9 @@ import { acceptAnyValue, isAnnotationMember } from './emit/converters/compositio
 import { createNode } from './emit/createNode.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
 import { flattenSchema } from './emit/schemaShape.ts'
-import { isNullable } from './oas.ts'
+import { isNullable, isSchemaObject } from './oas.ts'
 import type { Refs } from './refs.ts'
+import { notASchema } from './schemaDiagnostics.ts'
 import type { Document, SchemaObject } from './types.ts'
 import type { ParserOptions } from './parserOptions.ts'
 
@@ -67,6 +68,9 @@ export class SchemaParser {
     // A JSON Schema boolean: `true` accepts any value and `false` accepts none.
     if (typeof schema === 'boolean') {
       return ast.factory.createSchema({ type: schema ? (options.emptySchemaType as ast.ScalarSchemaType) : 'never', name: name ?? undefined })
+    }
+    if (!isSchemaObject(schema)) {
+      return ast.factory.createSchema({ type: options.emptySchemaType as ast.ScalarSchemaType, name: name ?? undefined, extensions: notASchema })
     }
 
     const flattenedSchema = flattenSchema(schema)
@@ -141,13 +145,13 @@ export class SchemaParser {
   #toBranch(value: unknown): ast.SchemaNode | undefined {
     // A boolean schema is a branch too: `then: false` fails every value that reaches it.
     if (typeof value === 'boolean') return acceptAnyValue(this.parse({ schema: value }))
-    if (!value || typeof value !== 'object') return undefined
-    const { required, type, ...rest } = value as SchemaObject
+    if (!isSchemaObject(value)) return undefined
+    const { required, type, ...rest } = value
     // A subschema with only `required`, such as `{ required: ['postalCode'] }`, would otherwise parse as `unknown`.
     if (Array.isArray(required) && required.length && (type === undefined || type === 'object') && !Object.keys(rest).length) return this.#requireKeys(required)
     // As a type, array keywords without `type` infer nothing. A branch checks the value, so they count there.
     const isArrayCheck = type === undefined && arrayKeywords.some((key) => rest[key] !== undefined)
-    return acceptAnyValue(this.parse({ schema: (isArrayCheck ? { ...value, type: 'array' } : value) as SchemaObject }))
+    return acceptAnyValue(this.parse({ schema: isArrayCheck ? { ...value, type: 'array' } : value }))
   }
 
   #toConditionals(schema: SchemaObject): NonNullable<ast.SchemaNode['conditionals']> {

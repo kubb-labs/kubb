@@ -1,5 +1,5 @@
 import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } from '@kubb/kit'
-import { isDiscriminator, isNullable } from '../../oas.ts'
+import { isDiscriminator, isNullable, isSchemaObject } from '../../oas.ts'
 import { getMappingKeys, propertyTypeOf, typedKeys } from '../discriminator/preserve.ts'
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
@@ -11,7 +11,7 @@ function getContains(schema: SchemaObject, parse: ConvertContext['parse']): Pick
   if (!contains || typeof contains !== 'object') return {}
   return {
     contains: {
-      schema: acceptAnyValue(parse({ schema: contains as SchemaObject })),
+      schema: acceptAnyValue(parse({ schema: contains })),
       ...(typeof minContains === 'number' && { min: minContains }),
       ...(typeof maxContains === 'number' && { max: maxContains }),
     },
@@ -27,7 +27,7 @@ function resolveMapSchema(mapSchema: unknown, { options, parse }: Pick<ConvertCo
   if (mapSchema === true || (typeof mapSchema === 'object' && Object.keys(mapSchema as object).length === 0)) {
     return ast.factory.createSchema({ type: options.unknownType })
   }
-  return parse({ schema: mapSchema as SchemaObject })
+  return parse({ schema: mapSchema })
 }
 
 /**
@@ -55,11 +55,10 @@ export function convertObject({ schema, name, nullable, defaultValue, options, p
   const properties: Array<ast.PropertyNode> = schema.properties
     ? Object.entries(schema.properties).map(([propName, propSchema]) => {
         const required = requiredNames ? requiredNames.has(propName) : !!schema.required
-        const resolvedPropSchema = propSchema as SchemaObject
-        const propNullable = isNullable(resolvedPropSchema, document)
+        const propNullable = isSchemaObject(propSchema) && isNullable(propSchema, document)
 
         const resolvedChildName = childName(name, propName)
-        const propNode = parse({ schema: resolvedPropSchema, name: resolvedChildName })
+        const propNode = parse({ schema: propSchema, name: resolvedChildName })
         const schemaNode = nameEnums(propNode, { parentName: name, propName, enumSuffix: options.enumSuffix })
 
         return ast.factory.createProperty({
@@ -124,11 +123,10 @@ export function convertTuple({ schema, name, nullable, defaultValue, options, pa
   const prefixItems = schema.prefixItems ?? []
   // A `maxItems` no larger than the `prefixItems` count closes the tuple, like `items: false`.
   const isClosed = schema.maxItems !== undefined && schema.maxItems <= prefixItems.length
-  const tupleItems = (isClosed ? prefixItems.slice(0, schema.maxItems) : prefixItems).map((item) => parse({ schema: item as SchemaObject }))
+  const tupleItems = (isClosed ? prefixItems.slice(0, schema.maxItems) : prefixItems).map((item) => parse({ schema: item }))
   const tail = isClosed ? false : (schema.items ?? schema.unevaluatedItems)
   // items: false closes the tuple; absent/true widens the tail to unknownType.
-  const rest =
-    tail === false ? undefined : !tail || tail === true ? ast.factory.createSchema({ type: options.unknownType }) : parse({ schema: tail as SchemaObject })
+  const rest = tail === false ? undefined : !tail || tail === true ? ast.factory.createSchema({ type: options.unknownType }) : parse({ schema: tail })
 
   return createNode(
     { schema, name, nullable, defaultValue },
@@ -148,9 +146,10 @@ export function convertTuple({ schema, name, nullable, defaultValue, options, pa
  * Converts a `type: 'array'` schema into an `ArraySchemaNode`.
  */
 export function convertArray({ schema, name, nullable, defaultValue, options, parse }: ConvertContext): ast.SchemaNode {
-  const rawItems = schema.items as SchemaObject | undefined
-  const itemName = rawItems?.enum?.length && name ? enumPropName(null, name, options.enumSuffix) : name
-  const items = rawItems ? [parse({ schema: rawItems, name: itemName })] : []
+  const rawItems = schema.items
+  const itemName = isSchemaObject(rawItems) && rawItems.enum?.length && name ? enumPropName(null, name, options.enumSuffix) : name
+  // `null`, such as an empty YAML value, is parsed too, so it is reported.
+  const items = isSchemaObject(rawItems) || rawItems === null ? [parse({ schema: rawItems, name: itemName })] : []
 
   return createNode(
     { schema, name, nullable, defaultValue },

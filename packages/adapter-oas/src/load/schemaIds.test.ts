@@ -78,3 +78,22 @@ describe('resolveSchemaIds', () => {
     expect(scanDocument({ properties: { [name]: { example: { $anchor: 'x' } } } }).schemaIds).toBe(false)
   })
 })
+
+describe('a self-referencing object input', () => {
+  function cyclicDocument() {
+    const pet: Record<string, unknown> = { $id: 'https://example.com/pet', type: 'object', properties: { parent: { $ref: 'https://example.com/pet' } } }
+    ;(pet['properties'] as Record<string, unknown>)['self'] = pet
+    return { openapi: '3.1.0', components: { schemas: { Pet: pet } } }
+  }
+
+  it('scans it without overflowing the stack', () => {
+    expect(scanDocument(cyclicDocument())).toStrictEqual({ externalRef: true, schemaIds: true, pathRefs: false })
+  })
+
+  it('resolves its $id refs without overflowing the stack', () => {
+    const document = cyclicDocument()
+    resolveSchemaIds(document)
+
+    expect(document.components.schemas.Pet).toMatchObject({ properties: { parent: { $ref: '#/components/schemas/Pet' } } })
+  })
+})

@@ -44,4 +44,18 @@ describe('parserMd', () => {
 
     expect(parserMd().parse(file)).toBe('<!-- generated -->\n\nBody.\n\n<!-- end -->')
   })
+
+  it('puts frontmatter above the banner, so it stays frontmatter', () => {
+    const file = ast.factory.createFile<{ frontmatter?: Record<string, unknown> }>({
+      baseName: 'post.md',
+      path: '/post.md',
+      banner: '<!-- generated -->',
+      meta: { frontmatter: { title: 'Hi' } },
+      sources: [ast.factory.createSource({ nodes: [ast.factory.createText('Body.')] })],
+      imports: [],
+      exports: [],
+    })
+
+    expect(parserMd().parse(file)).toBe('---\ntitle: Hi\n---\n\n<!-- generated -->\n\nBody.')
+  })
 })

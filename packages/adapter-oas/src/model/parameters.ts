@@ -4,7 +4,7 @@ import { ast, macroEnumName } from '@kubb/kit'
 import { pickExtensions } from '../oas.ts'
 import type { OperationParseContext } from '../operation.ts'
 import { scanSchema } from '../schemaDiagnostics.ts'
-import type { MediaTypeObject, ParameterObject, SchemaObject } from '../types.ts'
+import type { MediaTypeObject, ParameterObject } from '../types.ts'
 import { getEncodingFields, getExamples, getMediaType, pickStyleFields } from './content.ts'
 
 export type ParameterContext = Pick<OperationParseContext, 'options' | 'parseSchema' | 'refs'> & {
@@ -29,7 +29,7 @@ function parseParameterSchema(ctx: ParameterContext & ResolvedMedia): ast.Schema
   const { param, pointer, parentName, options, parseSchema, contentType, mediaType } = ctx
   const rawSchema = param.schema ?? mediaType?.schema
   const schemaName = parentName && param.name ? pascalCase(`${parentName} ${param.name}`) : undefined
-  const parsed = rawSchema ? parseSchema({ schema: rawSchema as SchemaObject, name: schemaName }) : ast.factory.createSchema({ type: options.unknownType })
+  const parsed = rawSchema ? parseSchema({ schema: rawSchema, name: schemaName }) : ast.factory.createSchema({ type: options.unknownType })
   const schema = withEnumName({ schema: parsed, param, parentName, options })
   if (rawSchema) scanSchema(schema, contentType ? `${pointer}/content/${escapePointerToken(contentType)}/schema` : `${pointer}/schema`)
   return schema

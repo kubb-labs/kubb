@@ -14,6 +14,14 @@ describe('createFile', () => {
     expect(file.id.length).toBeGreaterThan(0)
   })
 
+  it('gives every file with the same path the same id, and another path another id', () => {
+    const first = createFile({ baseName: 'pet.ts', path: 'src/pet.ts' })
+    const merged = createFile({ ...first, sources: [createSource({ nodes: [createText('export type Pet = {}')] })] })
+
+    expect(merged.id).toBe(first.id)
+    expect(createFile({ baseName: 'pet.ts', path: 'src/other/pet.ts' }).id).not.toBe(first.id)
+  })
+
   it('throws when baseName has no extension', () => {
     expect(() =>
       createFile({

@@ -1,8 +1,9 @@
-import { dirname, join, normalize, resolve } from 'node:path'
+import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
+import type { Worker as WorkerThread } from 'node:worker_threads'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
@@ -114,7 +115,8 @@ export function getBaseUri(pathOrUrl: string, root: unknown): string {
  * `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning when it sits inside an `x-` extension.
  * So does any local file from a URL input. With `harness`, every `$ref` file and every URL is read
  * through it, and a target its rules refuse reports `KUBB_ACCESS_REFUSED`. Without one, a `$ref` reads
- * any file and host. `signal` cancels every request.
+ * any file and host, and one outside the folder or origin of the input reports a `KUBB_ACCESS_REFUSED`
+ * warning. `signal` cancels every request.
  *
  * @example Local file
  * `const document = await bundleDocument('./openapi.yaml')`
@@ -145,7 +147,10 @@ export async function bundleDocument(
   // What the harness refused, by the key of the file or URL it refused.
   const harnessRefusals = new Map<string, RefusalDiagnostic>()
   const read = ({ sourcePath, isRef }: { sourcePath: string; isRef: boolean }) => {
-    if (!harness) return resolveSource(sourcePath, { remember: !isRef, signal })
+    if (!harness) {
+      if (isRef && isOutsideInput({ input: pathOrUrl, target: sourcePath })) reportUnconfinedRef(sourcePath)
+      return resolveSource(sourcePath, { remember: !isRef, signal })
+    }
     return resolveSource(sourcePath, {
       remember: !isRef,
       signal,
@@ -227,6 +232,26 @@ export async function bundleDocument(
       },
     },
   })) as Document
+}
+
+/**
+ * True when `target` sits outside what `input` owns: the folder of a local input, or the origin of a URL input.
+ */
+function isOutsideInput({ input, target }: { input: string; target: string }): boolean {
+  if (urlRegExp.test(input)) return !urlRegExp.test(target) || new URL(target).origin !== new URL(input).origin
+  if (urlRegExp.test(target)) return true
+  const path = relative(dirname(resolve(input)), resolve(target))
+  return path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
+}
+
+// shortcut: without a harness a `$ref` outside the input still reads, with this warning. Refuse it in the next major.
+function reportUnconfinedRef(target: string): void {
+  Diagnostics.report({
+    code: Diagnostics.code.accessRefused,
+    severity: 'warning',
+    message: `A \`$ref\` reads ${target}, outside the folder or origin of the input. Kubb reads it because no \`security\` is set, and a later version will refuse it.`,
+    help: "Set `security` in kubb.config.ts to allow it, such as `security: { read: { allow: ['../shared'] } }` for a folder or `security: { net: { allow: ['specs.example.com'] } }` for a host.",
+  })
 }
 
 function readInlineData(data: unknown): Document {
@@ -400,24 +425,37 @@ const VALIDATION_WORKER_LIMITS = { maxYoungGenerationSizeMb: 4 }
  * Validates like {@link validateDocument} without `throwOnError`, but in a worker thread, so the
  * build keeps generating while `@readme/openapi-parser` dereferences and checks the spec. Await the
  * returned promise inside the build's diagnostics scope to report its warnings there. Falls back to
- * validating in place where worker threads are missing, as in edge runtimes.
+ * validating in place where worker threads are missing, as in edge runtimes. A worker that fails to
+ * start or crashes is reported as a warning, and the spec is not validated.
  */
 export async function validateDocumentInWorker(document: Document): Promise<void> {
-  let message: WorkerResult
+  let Worker: typeof WorkerThread
   try {
-    const { Worker } = await import('node:worker_threads')
-    // Tests run the `.ts` source; the build emits `validateWorker.js` next to the bundle.
-    const workerFile = import.meta.url.endsWith('.ts') ? './validateWorker.ts' : './validateWorker.js'
-    // `workerData` is a structured clone, so the worker can dereference it without touching the cached document.
-    const worker = new Worker(new URL(workerFile, import.meta.url), { workerData: document, resourceLimits: VALIDATION_WORKER_LIMITS })
-    message = await new Promise<WorkerResult>((resolve, reject) => {
-      worker.once('message', resolve)
-      worker.once('error', reject)
-      worker.once('exit', (code) => reject(new Error(`Validation worker exited with code ${code}`)))
-    }).finally(() => worker.terminate())
+    ;({ Worker } = await import('node:worker_threads'))
   } catch {
     return validateDocument(document)
   }
 
-  reportResult(message)
+  try {
+    reportResult(await runValidationWorker(Worker, document))
+  } catch (error) {
+    Diagnostics.report({
+      code: Diagnostics.code.invalidSpec,
+      severity: 'warning',
+      message: `Kubb did not validate the spec, because the validation worker failed: ${getErrorMessage(error)}`,
+      help: 'Run `kubb validate` to check the spec, or set `validate: false` on the adapter to skip the check.',
+    })
+  }
+}
+
+async function runValidationWorker(Worker: typeof WorkerThread, document: Document): Promise<WorkerResult> {
+  // Tests run the `.ts` source; the build emits `validateWorker.js` next to the bundle.
+  const workerFile = import.meta.url.endsWith('.ts') ? './validateWorker.ts' : './validateWorker.js'
+  // `workerData` is a structured clone, so the worker can dereference it without touching the cached document.
+  const worker = new Worker(new URL(workerFile, import.meta.url), { workerData: document, resourceLimits: VALIDATION_WORKER_LIMITS })
+  return new Promise<WorkerResult>((resolve, reject) => {
+    worker.once('message', resolve)
+    worker.once('error', reject)
+    worker.once('exit', (code) => reject(new Error(`Validation worker exited with code ${code}`)))
+  }).finally(() => worker.terminate())
 }

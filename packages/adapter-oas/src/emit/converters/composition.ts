@@ -1,6 +1,6 @@
 import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { getExternalDocs, isDiscriminator, isLegacyDocument, isNullable, isReference, pickExtensions } from '../../oas.ts'
+import { getExternalDocs, isDiscriminator, isLegacyDocument, isNullable, isReference, isSchemaObject, pickExtensions } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
@@ -70,11 +70,11 @@ export function collectSiblingProperties(
  */
 function resolveUnionMembers(members: Array<unknown>, siblingProperties: Record<string, unknown>): Array<unknown> {
   return members.map((member) => {
-    if (!member || typeof member !== 'object' || isReference(member)) {
+    if (!isSchemaObject(member) || isReference(member)) {
       return member
     }
 
-    const obj = member as SchemaObject
+    const obj = member
     if (!Array.isArray(obj.required) || obj.required.length === 0) {
       return member
     }
@@ -257,7 +257,7 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
 
   if (isSingleMemberAllOf(schema)) {
     const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
-    const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
+    const memberNode = parse({ schema: memberSchema, name })
     const { kind: _kind, ...memberNodeProps } = memberNode
     const mergedNullable = nullable || memberNode.nullable || undefined
     const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
@@ -287,7 +287,7 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
   })
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
   const resolvedAllOf = discriminatedAllOf.map((s) => (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)))
-  const allOfMembers: Array<ast.SchemaNode> = resolvedAllOf.map((s) => parse({ schema: s as SchemaObject, name }))
+  const allOfMembers: Array<ast.SchemaNode> = resolvedAllOf.map((s) => parse({ schema: s, name }))
 
   const syntheticStart = allOfMembers.length
 
@@ -312,9 +312,7 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
         for (const resolved of resolvedMembers) {
           const prop = resolved.properties?.[key]
           if (prop) {
-            const raw = { properties: { [key]: prop }, required: [key] }
-            const memberSchema = raw as SchemaObject
-            allOfMembers.push(parse({ schema: memberSchema, name }))
+            allOfMembers.push(parse({ schema: { properties: { [key]: prop }, required: [key] }, name }))
             break
           }
         }
@@ -356,10 +354,9 @@ function inheritScalarType(members: Array<unknown>, { schema, type }: Pick<Conve
   if (Array.isArray(schema.type) && schema.type.filter((t) => t !== 'null').length > 1) return members
 
   return members.map((member) => {
-    if (!member || typeof member !== 'object' || isReference(member) || (member as SchemaObject).type !== undefined) return member
-    const obj = member as SchemaObject
+    if (!isSchemaObject(member) || isReference(member) || member.type !== undefined) return member
 
-    return { type, ...(schema.format !== undefined && obj.format === undefined && { format: schema.format }), ...obj }
+    return { type, ...(schema.format !== undefined && member.format === undefined && { format: schema.format }), ...member }
   })
 }
 
@@ -396,7 +393,7 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
   const strategy: 'one' | 'any' = schema.oneOf ? 'one' : 'any'
   const explicitDiscriminatorPropertyName = discriminator?.propertyName
   const { oneOf: _o, anyOf: _a, discriminator: _d, ...memberBaseSchema } = schema
-  const sharedPropertiesNode = schema.properties ? parse({ schema: memberBaseSchema as SchemaObject, name }) : undefined
+  const sharedPropertiesNode = schema.properties ? parse({ schema: memberBaseSchema, name }) : undefined
   const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !Object.hasOwn(schema.properties ?? {}, key))
 
   if (sharedPropertiesNode || discriminator || missingRequired.length) {
@@ -431,7 +428,7 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
     return createNode(ctx, { type: ast.schema.types.intersection, members: [unionNode, ...siblings] })
   }
 
-  const members = unionMembers.map((s) => parse({ schema: s as SchemaObject, name }))
+  const members = unionMembers.map((s) => parse({ schema: s, name }))
   const unionNode = createNode(ctx, {
     type: ast.schema.types.union,
     strategy,
@@ -458,9 +455,7 @@ export function convertMultiType({ schema, name, nullable, defaultValue, parse }
       type: ast.schema.types.union,
       members: nonNullTypes.map((t) => {
         // The union node keeps the `x-*` keys, so members do not repeat them.
-        const raw = { ...Object.fromEntries(Object.entries(schema).filter(([key]) => !key.startsWith('x-'))), type: t }
-        const memberSchema = raw as SchemaObject
-        return parse({ schema: memberSchema, name })
+        return parse({ schema: { ...Object.fromEntries(Object.entries(schema).filter(([key]) => !key.startsWith('x-'))), type: t }, name })
       }),
     },
   )

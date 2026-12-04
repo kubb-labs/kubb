@@ -5,14 +5,8 @@ import { ast, type CodeNode, type NodeKind } from '@kubb/ast'
  */
 export type InlineTextKind = 'code' | 'body' | 'type' | 'value' | 'parameters' | 'typeParameters'
 
-// The string fields of each node kind and what they hold. `inherit` is the kind of the text around the node.
-const TEXT_FIELDS: Partial<Record<NodeKind, Readonly<Record<string, InlineTextKind | 'inherit'>>>> = {
-  Text: { value: 'inherit' },
-  Jsx: { value: 'inherit' },
-  Function: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
-  ArrowFunction: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
-  Const: { type: 'type' },
-}
+// The string fields of each node kind and what they hold, shared with `ast.node.getText`.
+const TEXT_FIELDS = ast.node.textFields
 
 // What the nested `nodes` of a node hold: a type's body, a constant's value, a function's statements, or code. An arrow
 // function stays `code`, because a single-line one holds an expression instead of statements.

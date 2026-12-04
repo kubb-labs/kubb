@@ -1,6 +1,6 @@
 import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isDiscriminator, isReference } from '../../oas.ts'
+import { isDiscriminator, isReference, isSchemaObject } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
@@ -182,7 +182,7 @@ export function removeInheritedDiscriminator({
  * or primitive member keeps its own type instead of an intersection no value can satisfy.
  */
 function isObjectLike(member: unknown, refs: Refs): boolean {
-  const schema = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : (member as SchemaObject | undefined)
+  const schema = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : isSchemaObject(member) ? member : undefined
   const type = schema?.type
   if (type === undefined) return true
 
@@ -274,7 +274,7 @@ export function narrowUnionMembers({
     const implicitValue = mappedValues.length || isDefault ? null : implicitDiscriminantValue(s)
     const propertyType = propertyTypeOf({ schema: s as SchemaObject, propertyName: discriminator?.propertyName ?? '', refs }) ?? parentType
     const discriminatorValues = typedKeys({ keys: mappedValues.length ? mappedValues : implicitValue ? [implicitValue] : [], propertyType })
-    const memberNode = parse({ schema: s as SchemaObject, name })
+    const memberNode = parse({ schema: s, name })
 
     if (!discriminatorValues.length || !discriminator || !isObjectLike(s, refs)) {
       return memberNode

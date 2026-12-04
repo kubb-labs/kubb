@@ -2,13 +2,26 @@ import { nodeKinds } from '../constants.ts'
 import type { NodeKind } from '../nodes/base.ts'
 import type { CodeNode } from '../nodes/code.ts'
 
-export const CODE_NODE_TEXT_FIELDS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
-  Text: ['value'],
-  Jsx: ['value'],
-  Function: ['params', 'generics', 'returnType'],
-  ArrowFunction: ['params', 'generics', 'returnType'],
-  Const: ['type'],
+/**
+ * What a string field of a code node holds. `inherit` takes the kind of the text around the node.
+ */
+export type CodeTextKind = 'inherit' | 'parameters' | 'typeParameters' | 'type'
+
+/**
+ * The string fields of each code node kind and what they hold. Text extraction and inlining both read
+ * this table, so a new field added here is seen by both.
+ */
+export const codeTextFields: Partial<Record<NodeKind, Readonly<Record<string, CodeTextKind>>>> = {
+  Text: { value: 'inherit' },
+  Jsx: { value: 'inherit' },
+  Function: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
+  ArrowFunction: { params: 'parameters', generics: 'typeParameters', returnType: 'type' },
+  Const: { type: 'type' },
 }
+
+export const CODE_NODE_TEXT_FIELDS: Partial<Record<NodeKind, ReadonlyArray<string>>> = Object.fromEntries(
+  Object.entries(codeTextFields).map(([kind, fields]) => [kind, Object.keys(fields)]),
+)
 
 /**
  * Extracts all string content from a `CodeNode` tree recursively.

@@ -88,13 +88,17 @@ function loadCompiler(): Compiler {
   return compiler
 }
 
+// The extensions of a module Kubb writes. Any other one, such as `.json` or the `.schema` in `./pet.schema`, belongs to the specifier.
+const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'])
+
 /**
- * Swaps the extension of a relative import/export path for `extname`. Package specifiers and extension-less paths stay as-is.
+ * Swaps the source extension of a relative import/export path for `extname`. Package specifiers, extension-less
+ * paths and paths to other files, such as `./data.json`, stay as-is.
  */
 export function resolveOutputPath(path: string, extname: string | undefined, rootAware: boolean): string {
   if (!rootAware) return path
   const current = getExtname(path)
-  return current ? `${path.slice(0, -current.length)}${extname ?? ''}` : path
+  return sourceExtensions.has(current) ? `${path.slice(0, -current.length)}${extname ?? ''}` : path
 }
 
 /**

@@ -16,7 +16,7 @@ export type MdMeta = {
 /**
  * Kubb parser for `.md` and `.markdown` files. Joins source blocks as plain
  * markdown (separated by blank lines) and, when `file.meta.frontmatter` is set,
- * prepends a YAML frontmatter envelope.
+ * prepends a YAML frontmatter envelope above the banner.
  *
  * Runs by default next to `parserTs` and `parserTsx`. Add it to a custom
  * `parsers` array yourself, since a custom list replaces the default set.
@@ -55,7 +55,8 @@ export const parserMd = defineExtension({
 
         const envelope = toFrontmatter({ data: (file.meta as MdMeta | undefined)?.frontmatter, stringify })
 
-        return [file.banner, envelope, body, file.footer]
+        // Frontmatter only counts at the very top of a file, so it goes above the banner.
+        return [envelope, file.banner, body, file.footer]
           .filter((segment): segment is string => Boolean(segment))
           .map((segment) => segment.trimEnd())
           .join('\n\n')

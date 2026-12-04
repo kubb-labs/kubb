@@ -1,6 +1,6 @@
-import { ast } from '@kubb/kit'
+import { ast, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { collectInlineEnums } from './promoteEnums.ts'
+import { collectInlineEnums, refPromotedEnums } from './promoteEnums.ts'
 
 const { createProperty, createSchema } = ast.factory
 
@@ -24,5 +24,24 @@ describe('collectInlineEnums', () => {
     const order = objectWith('Order', 'status', stringEnum(['active', 'inactive'], 'PetStatusEnum'))
 
     expect(collectInlineEnums([pet, order], new Set(['Pet', 'Order'])).size).toBe(1)
+  })
+
+  it('keeps an enum with the same name and other values inline, and warns', () => {
+    const pet = objectWith('Pet', 'status', stringEnum(['active', 'inactive'], 'PetStatusEnum'))
+    const order = objectWith('Order', 'status', {
+      ...stringEnum(['placed', 'shipped'], 'PetStatusEnum'),
+      pointer: '#/components/schemas/Order/properties/status',
+    })
+    const reported: Array<Diagnostic> = []
+
+    const promoted = Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () => collectInlineEnums([pet, order], new Set(['Pet', 'Order'])),
+    )
+
+    expect(promoted.get('PetStatusEnum')).toMatchObject({ enumValues: ['active', 'inactive'] })
+    expect(reported).toMatchObject([{ severity: 'warning', location: { kind: 'schema', pointer: '#/components/schemas/Order/properties/status' } }])
+    expect(refPromotedEnums(pet, promoted)).toMatchObject({ properties: [{ schema: { type: 'ref', name: 'PetStatusEnum' } }] })
+    expect(refPromotedEnums(order, promoted)).toMatchObject({ properties: [{ schema: { type: 'enum', enumValues: ['placed', 'shipped'] } }] })
   })
 })

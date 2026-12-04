@@ -291,6 +291,23 @@ describe('adapterOas.parse', () => {
     ])
   })
 
+  it.each([
+    { entry: 'a property', schemas: { Pet: { type: 'object', properties: { name: null } } }, pointer: '#/components/schemas/Pet/properties/name' },
+    { entry: 'a component', schemas: { Pet: null }, pointer: '#/components/schemas/Pet' },
+    { entry: 'array items', schemas: { Pets: { type: 'array', items: null } }, pointer: '#/components/schemas/Pets/items' },
+  ])('reads a null schema at $entry as the empty schema and warns at its pointer', async ({ schemas, pointer }) => {
+    const spec = { openapi: '3.1.0', info: { title: 'Test API', version: '1.0.0' }, paths: {}, components: { schemas } }
+    const reported: Array<Diagnostic> = []
+
+    const { node } = await Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () => adapterOas({ validate: false }).parse({ type: 'data', data: spec }),
+    )
+
+    expect(node.schemas).toHaveLength(1)
+    expect(reported).toMatchObject([{ code: Diagnostics.code.invalidSpec, severity: 'warning', location: { kind: 'schema', pointer } }])
+  })
+
   it('parses each source when one adapter instance is reused across configs', async () => {
     const other = {
       openapi: '3.0.0',

@@ -68,6 +68,13 @@ export function pickExtensions(source: object | null | undefined): Record<string
 }
 
 /**
+ * Returns `true` when `value` is a schema object: an object that is not an array. A JSON Schema boolean is not one.
+ */
+export function isSchemaObject(value: unknown): value is SchemaObject {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
  * Returns `true` when `obj` is an OpenAPI `$ref` pointer object.
  */
 export function isReference(obj?: unknown): obj is ReferenceObject {

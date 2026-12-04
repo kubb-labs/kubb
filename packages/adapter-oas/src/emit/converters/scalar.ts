@@ -269,7 +269,7 @@ function getStringContent({ schema, parse }: ConvertContext): Pick<ast.StringSch
     content: {
       ...(mediaType !== undefined && { mediaType }),
       ...(encoding !== undefined && { encoding }),
-      ...(contentSchema && { schema: parse({ schema: contentSchema as SchemaObject }) }),
+      ...(contentSchema && { schema: parse({ schema: contentSchema }) }),
     },
   }
 }

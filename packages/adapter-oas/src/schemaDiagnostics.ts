@@ -13,6 +13,12 @@ export function scanSchema(node: ast.SchemaNode, pointer = node.pointer): void {
   if (pointer) visit(node, pointer)
 }
 
+/**
+ * The `extensions` of a node parsed from a value that is not a schema, such as an empty YAML value.
+ * A copied node keeps the reference, so {@link scanSchema} still finds it and reports it at its pointer.
+ */
+export const notASchema: Readonly<Record<string, unknown>> = Object.freeze({})
+
 class FormatTally {
   // Pointers per unsupported format, collected while `groupUnsupportedFormats` runs.
   #pointers: Map<string, Set<string>> | undefined
@@ -59,8 +65,19 @@ function reportUnsupportedFormat(format: string, pointers: Array<string>): void 
   })
 }
 
-function visit(node: ast.SchemaNode, pointer: string): void {
-  node.pointer ??= pointer
+function reportNotASchema(pointer: string): void {
+  Diagnostics.report({
+    code: Diagnostics.code.invalidSpec,
+    severity: 'warning',
+    message: 'This schema is not an object or a boolean, so Kubb reads it as an empty schema.',
+    help: 'Give it a schema, such as `type: string`, or remove the key. An empty YAML value is `null`.',
+    location: { kind: 'schema', pointer },
+  })
+}
+
+// The diagnostics about the node itself, not its children.
+function reportNode(node: ast.SchemaNode, pointer: string): void {
+  if (node.extensions === notASchema) reportNotASchema(pointer)
   if (node.deprecated) {
     Diagnostics.report({
       code: Diagnostics.code.deprecated,
@@ -73,6 +90,11 @@ function visit(node: ast.SchemaNode, pointer: string): void {
   if (typeof node.format === 'string' && !isHandledFormat(node.format)) {
     formatTally.add(node.format, pointer)
   }
+}
+
+function visit(node: ast.SchemaNode, pointer: string): void {
+  node.pointer ??= pointer
+  reportNode(node, pointer)
 
   if (node.type === 'object') {
     for (const property of node.properties) {

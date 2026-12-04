@@ -10,12 +10,15 @@ import type { Document, SchemaObject } from '../types.ts'
 
 // Records each result a validation worker posts, so a test can tell the worker from the in-place fallback.
 const workerSpy = vi.hoisted(() => vi.fn())
+// Set to make the next worker fail to start, as a missing worker file does.
+const workerStart = vi.hoisted(() => ({ error: undefined as Error | undefined }))
 
 vi.mock('node:worker_threads', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:worker_threads')>()
   return {
     ...actual,
     Worker: function (...args: ConstructorParameters<typeof actual.Worker>) {
+      if (workerStart.error) throw workerStart.error
       const worker = new actual.Worker(...args)
       worker.once('message', workerSpy)
       return worker
@@ -312,6 +315,23 @@ describe('validateDocumentInWorker', () => {
     )
 
     expect(diagnostics).toStrictEqual([])
+  })
+
+  it('warns when the worker fails, instead of validating on the main thread', async () => {
+    const diagnostics: Array<Diagnostic> = []
+    workerStart.error = new Error('Cannot find module validateWorker.js')
+    try {
+      await Diagnostics.scope(
+        (diagnostic) => diagnostics.push(diagnostic),
+        () => validateDocumentInWorker(invalidSchema),
+      )
+    } finally {
+      workerStart.error = undefined
+    }
+
+    expect(diagnostics).toMatchObject([
+      { code: Diagnostics.code.invalidSpec, severity: 'warning', message: expect.stringContaining('Cannot find module validateWorker.js') },
+    ])
   })
 })
 
@@ -677,6 +697,36 @@ describe('bundleDocument without a harness', () => {
       const document = documentWith('./pet.yaml', { $self: pathToFileURL(path.join(dir, 'spec/openapi.yaml')).href })
       await expect(bundleDocument('https://example.com/openapi.yaml', { document })).rejects.toThrow(/Refused an external/)
     })
+  })
+
+  async function warningsOf(run: () => Promise<unknown>): Promise<Array<Diagnostic>> {
+    const reported: Array<Diagnostic> = []
+    await Diagnostics.scope((diagnostic) => reported.push(diagnostic), run)
+    return reported.filter((diagnostic) => diagnostic.code === Diagnostics.code.accessRefused)
+  }
+
+  it('warns, and still reads, a ref outside the folder of the input', async () => {
+    await withSpecs(async (dir) => {
+      const warnings = await warningsOf(() => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('../outside.yaml') }))
+
+      expect(warnings).toMatchObject([{ severity: 'warning', message: expect.stringContaining('outside.yaml'), help: expect.stringContaining('security') }])
+    })
+  })
+
+  it('reads a ref inside the folder of the input without a warning', async () => {
+    await withSpecs(async (dir) => {
+      expect(await warningsOf(() => bundleDocument(path.join(dir, 'spec/openapi.yaml'), { document: documentWith('./pet.yaml') }))).toStrictEqual([])
+    })
+  })
+
+  it('warns for a ref on another origin than a URL input, and not for one on the same origin', async () => {
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"type":"object"}', { status: 200 }))
+
+    const same = await warningsOf(() => bundleDocument('https://example.com/openapi.yaml', { document: documentWith('./pet.json') }))
+    const other = await warningsOf(() => bundleDocument('https://example.com/openapi.yaml', { document: documentWith('https://other.example.com/pet.json') }))
+
+    expect(same).toStrictEqual([])
+    expect(other).toMatchObject([{ severity: 'warning', message: expect.stringContaining('https://other.example.com/pet.json') }])
   })
 
   it('fetches a private ref, as the CLI does', async () => {

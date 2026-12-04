@@ -8,12 +8,16 @@ export const urlRegExp = /^https?:\/+/i
 /** How long one request for a document or a `$ref` may take before Kubb gives up on it. */
 const FETCH_TIMEOUT_MS = 30_000
 
+/** The largest body Kubb reads for one document or `$ref`, so a remote target cannot fill the memory. */
+const MAX_BODY_BYTES = 256 * 1024 * 1024
+
 /**
  * Options for reading a source. `signal` cancels the request. `fetch` makes the request, the global
- * `fetch` when unset, and `read` reads a local file, from disk when unset.
+ * `fetch` when unset, and `read` reads a local file, from disk when unset. `maxBytes` caps a response body.
  */
 export type ReadSourceOptions = {
   signal?: AbortSignal
+  maxBytes?: number
   fetch?: (url: URL, init: { signal: AbortSignal }) => Promise<Response>
   read?: (path: string) => Promise<string>
 }
@@ -60,16 +64,52 @@ function helpForStatus(status: number): string {
   return 'Open the URL in a browser or with `curl` to see what the server returns, then point `input` at a URL that serves the OpenAPI document.'
 }
 
-async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
+function tooLarge(url: URL, maxBytes: number): InstanceType<typeof Diagnostics.Error> {
+  return new Diagnostics.Error({
+    code: Diagnostics.code.inputRequestFailed,
+    severity: 'error',
+    message: `The server at ${url.href} sent more than ${maxBytes / 1024 / 1024} MB, so Kubb stopped reading it.`,
+    help: 'Check that the URL serves the OpenAPI document. For a document this large, download it and set `input` to the local file.',
+    location: { kind: 'config' },
+  })
+}
+
+function isTooLarge(error: unknown): boolean {
+  return Diagnostics.isError(error) && error.diagnostic.code === Diagnostics.code.inputRequestFailed
+}
+
+// Checks `content-length` first, then counts while reading, since a server can leave the header out or lie in it.
+async function readBody(response: Response, { url, maxBytes }: { url: URL; maxBytes: number }): Promise<string> {
+  if (Number(response.headers.get('content-length')) > maxBytes) throw tooLarge(url, maxBytes)
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  let size = 0
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    size += chunk.value.byteLength
+    if (size > maxBytes) {
+      await reader.cancel()
+      throw tooLarge(url, maxBytes)
+    }
+    text += decoder.decode(chunk.value, { stream: true })
+  }
+  return text + decoder.decode()
+}
+
+async function fetchSource(
+  url: URL,
+  { signal, fetch = globalThis.fetch, maxBytes = MAX_BODY_BYTES }: ReadSourceOptions,
+): Promise<{ response: Response; body: string }> {
   const deadline = withTimeout(signal)
   try {
     const response = await fetch(url, { signal: deadline })
     // The body is read here too, so a server that stalls after its headers also hits the timeout.
-    return { response, body: response.ok ? await response.text() : '' }
+    return { response, body: response.ok ? await readBody(response, { url, maxBytes }) : '' }
   } catch (error) {
     // A canceled build stops here; only a timeout or a network failure is the server's problem.
     if (signal?.aborted) throw signal.reason
-    if (isAccessRefused(error)) throw error
+    if (isAccessRefused(error) || isTooLarge(error)) throw error
     const reason = deadline.aborted ? `no answer within ${FETCH_TIMEOUT_MS / 1000} seconds` : describeFetchFailure(error)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
