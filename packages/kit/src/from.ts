@@ -111,7 +111,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     return templates.some((template) => Object.hasOwn(template.variants ?? {}, variant)) || variants.some((entry) => Object.hasOwn(entry.variants, variant))
   }
   const toRefName = (name: string, node: SchemaNode | OperationNode | null, requested?: string): RefName => {
-    const variant = requested === undefined || isTemplateVariant(requested) ? requested : 'default'
+    const variant = requested !== undefined && isTemplateVariant(requested) ? requested : 'default'
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file

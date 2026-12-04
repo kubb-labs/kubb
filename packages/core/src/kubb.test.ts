@@ -295,6 +295,7 @@ describe('createKubb', () => {
       entry: { type: 'tag', pattern: 'pet', variants: { legacy: null } },
       message: 'whose `variants` is not an object of variant objects.',
     },
+    { title: 'with a variant filter', entry: { type: 'variant', pattern: 'x', variants: { a: {} } }, message: 'that is a `variant` filter' },
   ])('fails with KUBB_INVALID_PLUGIN_OPTIONS for a `variants` entry $title', async ({ entry, message }) => {
     const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ variants: [entry] }) })()
 
@@ -321,6 +322,16 @@ describe('createKubb', () => {
         plugin: 'plugin-filter',
         message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
       },
+    ])
+  })
+
+  it('fails with KUBB_INVALID_PLUGIN_OPTIONS for an `override` entry that is null', async () => {
+    const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ override: [null] as never }) })()
+
+    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
+      { code: Diagnostics.code.invalidPluginOptions, message: 'Plugin "plugin-filter" has an `override` entry null that is not a filter object.' },
     ])
   })
 

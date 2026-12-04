@@ -1,5 +1,6 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb, type Variants } from '@kubb/core'
+import { resolveVariants } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
@@ -48,14 +49,15 @@ export type LocationOptions = {
 }
 
 /**
- * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
- * With `variant`, the options that variant of `node` renders with, or `null` when the rules leave the variant out.
+ * A plugin's options for the `default` output of `node`, or for `variant`, as the visitor renders them: after its
+ * `include`, `exclude` and `override` rules and its variant rules. `null` when the rules leave the output out, or when
+ * no template writes that variant for `node`.
  */
 export function resolvePluginOptions({
   ctx,
   node,
   plugin,
-  variant,
+  variant = 'default',
 }: {
   ctx: FileContext
   node: SchemaNode | OperationNode
@@ -63,8 +65,15 @@ export function resolvePluginOptions({
   variant?: string
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
-  const { exclude, include, override, variants } = base
-  return ctx.getResolver(plugin).default.options(node, { options: base, exclude, include, override, variant, variants })
+  const { exclude, include, override } = base
+  const options = ctx.getResolver(plugin).default.options(node, { options: base, exclude, include, override })
+  if (!options) return null
+
+  const templates = (ctx.memo.get(slot.templates(plugin)) as Array<RegisteredTemplate> | undefined) ?? []
+  const declared = templates
+    .filter((template) => template.kind === node.kind)
+    .flatMap((template) => Object.entries(template.variants ?? {}).flatMap(([name, matches]) => (matches({ node, options } as never) ? [name] : [])))
+  return resolveVariants(node, ['default', ...declared], { ...options, options }).get(variant) ?? null
 }
 
 function toLocation({

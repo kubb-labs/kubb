@@ -76,8 +76,8 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
     const entryGroup = 'group' in entryOptions ? entryOptions.group : group
     return { ...entry, options: { ...entryOptions, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
   }
-  options.override = options.override?.map(normalizeEntry)
   assertFilterPatterns({ options, pluginName })
+  options.override = options.override?.map(normalizeEntry)
   options.variants = options.variants?.map((entry) => ({
     ...entry,
     variants: Object.fromEntries(Object.entries(entry.variants).map(([name, variant]) => [name, normalizeEntry(variant)])),
@@ -96,12 +96,13 @@ function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlug
     const names: unknown = entry.variants
     // Each variant is an object too, so `{ legacy: null }` fails here and not later with a `TypeError`.
     const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null
-    if (isObject(names) && Object.values(names as object).every(isObject)) continue
+    // A `variant` filter matches no node, so a `variants` entry cannot use one.
+    if ((entry as { type?: unknown }).type !== 'variant' && isObject(names) && Object.values(names as object).every(isObject)) continue
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidPluginOptions,
       severity: 'error',
       plugin: pluginName,
-      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} whose \`variants\` is not an object of variant objects.`,
+      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} that is a \`variant\` filter or whose \`variants\` is not an object of variant objects.`,
       help: "Give the entry the variants it adds, such as `{ type: 'tag', pattern: 'pet', variants: { error: {} } }`.",
       location: { kind: 'config' },
     })

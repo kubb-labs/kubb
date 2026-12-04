@@ -104,7 +104,7 @@ describe('from', () => {
       override: [{ type: 'variant', pattern: 'legacy', options: { output: { path: 'legacy', mode: 'directory' } } }],
       variants: [{ type: 'operationId', pattern: 'listPets', variants: { mock: { options: { output: { path: 'mocks', mode: 'directory' } } } } }],
     })
-    ctx.memo.set(slot.templates('plugin-ts'), [{ variants: { legacy: () => true, hidden: () => true } }])
+    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.operation, variants: { legacy: () => true, hidden: () => true, off: () => false } }])
     const { resolver: types } = fromIn(ctx, 'plugin-ts')
     const variantPath = (variant: string) => types.nested.deep.options(listPets, { variant }).import?.path
 
@@ -112,6 +112,17 @@ describe('from', () => {
     expect(variantPath('legacy')).toBe('/root/src/gen/legacy/listPets.ts')
     expect(variantPath('mock')).toBe('/root/src/gen/mocks/listPets.ts')
     expect(variantPath('hidden')).toBeUndefined()
+    expect(variantPath('off')).toBeUndefined()
+  })
+
+  it('applies the variant rules for the default output to a member called without a variant', () => {
+    const ctx = createContext()
+    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
+      override: [{ type: 'variant', pattern: '^default$', options: { output: { path: 'moved', mode: 'directory' } } }],
+    })
+    const { resolver: types } = fromIn(ctx, 'plugin-ts')
+
+    expect(types.nested.deep.options(listPets).import?.path).toBe('/root/src/gen/moved/listPets.ts')
   })
 
   it('looks up a variant name the plugin has no variant for in the default output', () => {
