@@ -320,7 +320,43 @@ function isValueImport({ program, local }: { program: Program; local: string }):
 
 /** The names the file declares at its top level, exported or not: variables, functions, classes, enums, namespaces. */
 function declaredNames(program: Program): Set<string> {
-  return new Set(program.body.flatMap((statement) => namesOf(statement.type === nodeTypes.exportNamedDeclaration ? statement.declaration : statement)))
+  return new Set(
+    program.body.flatMap((statement) => [
+      ...namesOf(statement.type === nodeTypes.exportNamedDeclaration ? statement.declaration : statement),
+      ...nestedVarNames(statement),
+    ]),
+  )
+}
+
+type Statement = Program['body'][number]
+
+/**
+ * The names a `var` declares inside a block, branch or loop of a top-level statement. `var` binds them for the whole
+ * module, unlike `let` and `const`. A function body has its own scope, so it is not entered.
+ */
+function nestedVarNames(statement: Statement | null | undefined): Array<string> {
+  return childStatements(statement).flatMap((child) => [
+    ...(child.type === nodeTypes.variableDeclaration && child.kind === 'var' ? child.declarations.flatMap((declarator) => patternNames(declarator.id)) : []),
+    ...nestedVarNames(child),
+  ])
+}
+
+// The statements directly inside a block, branch, loop, `try`, `switch` or label, including a loop's `var` head.
+function childStatements(statement: Statement | null | undefined): Array<Statement> {
+  if (!statement || statement.type === nodeTypes.functionDeclaration) return []
+  const node = statement as Statement & Partial<Record<'body' | 'consequent' | 'alternate' | 'block' | 'finalizer' | 'init' | 'left', unknown>>
+  const children = [node.body, node.consequent, node.alternate, node.block, node.finalizer, node.init, node.left]
+  if (statement.type === 'TryStatement') children.push(statement.handler?.body)
+  if (statement.type === 'SwitchStatement') children.push(...statement.cases.flatMap((entry) => entry.consequent))
+
+  return children.flatMap((child) => (Array.isArray(child) ? child : [child])).filter(isNestedStatement)
+}
+
+// Statements and blocks to look through, leaving out functions and classes, which scope their own `var`.
+function isNestedStatement(node: unknown): node is Statement {
+  if (!node || typeof node !== 'object' || !('type' in node) || typeof node.type !== 'string') return false
+
+  return node.type.endsWith('Statement') || node.type === nodeTypes.variableDeclaration
 }
 
 // Declarations that bind the one name in their `id`.

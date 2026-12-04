@@ -441,11 +441,25 @@ describe('editConfig', () => {
         'enum adapterOas { A }',
         'namespace adapterOas {}',
         'declare const adapterOas: () => void',
+        'if (true) { var adapterOas = 1 }',
+        'for (var adapterOas of []) {}',
+        'try {} catch { var adapterOas = 1 }',
+        'switch (1) { case 1: { var adapterOas = 1 } }',
+        'label: while (false) { var { adapterOas } = {} }',
       ])('refuses a name the file declares: %s', (declaration) => {
         const { outcomes } = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
 
         expect(outcomes[0]!.reason).toBe('adapterOas is already declared in the config file')
       })
+
+      it.each(['function scope() { var adapterOas = 1 }', 'if (true) { let adapterOas = 1 }', 'const f = () => { var adapterOas = 1 }'])(
+        'writes the adapter when the name is only declared in a narrower scope: %s',
+        (declaration) => {
+          const result = editConfig({ source: `${declaration}\n${bare}`, edits: [setIntegerType] })
+
+          expect(result.outcomes[0]!.applied).toBe(true)
+        },
+      )
 
       it('refuses a value that is not a literal', () => {
         const { outcomes } = editConfig({ source: bare, edits: [{ ...setIntegerType, value: undefined as never }] })
