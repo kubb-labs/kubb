@@ -79,7 +79,7 @@ function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
   if (report.check?.changed) return 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'
   if (report.check?.lockfile) return `note: no readable ${LOCKFILE_NAME}, so files the formatter changed show as out of date`
-  if (report.dryRun) return 'next: run `kubb generate` to write the files'
+  if (report.dryRun && !report.check) return 'next: run `kubb generate` to write the files'
   return undefined
 }
 

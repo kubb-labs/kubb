@@ -119,6 +119,12 @@ describe('formatAgentSummary', () => {
     expect(lines.slice(row + 1, row + 4)).toStrictEqual(['  @@ -1 +1 @@', '  -a', '  +b'])
     expect(lines.some((line) => line.includes('+++'))).toBe(false)
   })
+
+  it('ends an up-to-date check without a next step, though a check writes nothing', () => {
+    const lines = formatAgentSummary(result({ check: { changed: false, files: [] }, dryRun: true }))
+
+    expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
+  })
 })
 
 describe('createCliReporter', () => {
