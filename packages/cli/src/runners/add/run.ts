@@ -301,12 +301,7 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       await installWithSpinner({ packages: specs, names: names.join(', '), packageManager, cwd })
       installedPackages.push(...names)
     }
-    const runtimeFailed =
-      install &&
-      !(await installRuntimeDependencies({
-        runtime,
-        install: (packages) => installWithSpinner({ packages, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' }),
-      }))
+    const runtimeFailed = install && !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
     if (install && !runtimeFailed) installedPackages.push(...runtime.keys())
 
     const unconfigured: Array<RegistryEntry> = configFile ? [] : [entry]

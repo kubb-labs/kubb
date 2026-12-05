@@ -730,6 +730,14 @@ describe('installExtension', () => {
     expect(x).toHaveBeenCalledWith(process.execPath, ['/bin/kubb.js', 'update', '--yes'], expect.anything())
   })
 
+  it('reports the extensions as updated, with the output, when only their runtime libraries failed', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const output = 'Could not install zod@^4.0.0: network error\n⚠ Extensions updated; runtime libraries missing'
+    exec(1, output)
+
+    await expect(agent.updateExtensions({})).resolves.toStrictEqual({ updated: true, reason: output })
+  })
+
   it('refuses an update without allowUpdate or with an id that is not a registry id, and needs no other permission', async () => {
     const { agent } = await connectStudio({ permissions: { ...granted, allowUpdate: false }, kubbBin: '/bin/kubb.js' })
     await expect(agent.updateExtensions({})).resolves.toMatchObject({

@@ -153,9 +153,9 @@ function firstRefusal({
 
 const isRegistryId = (id: unknown): id is string => typeof id === 'string' && REGISTRY_ID.test(id)
 
-// The end of the summary title `kubb add` prints when the extension is installed and configured, but the libraries
-// its generated code imports are not.
-const RUNTIME_LIBRARIES_MISSING = 'configured; runtime libraries missing'
+// The end of the summary title `kubb add` and `kubb update` print when the extensions are installed, but the
+// libraries their generated code imports are not.
+const RUNTIME_LIBRARIES_MISSING = '; runtime libraries missing'
 
 /**
  * Installs a registry extension into the project with `kubb add <id> --yes`, which also adds a
@@ -198,8 +198,12 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
   if ('refusal' in checked) return { updated: false, ...checked.refusal }
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['update', ...ids, '--yes'] })
-  await context.logCommand('updateExtensions', `${failed ? 'failed to update' : 'updated'} ${ids.join(', ') || 'all extensions'}`, input?.requestedBy, failed)
-  return failed ? { updated: false, reason: output } : { updated: true }
+  // `kubb update` exits with 1 when only the runtime libraries fail, after it installed the new versions.
+  const librariesMissing = failed && output.includes(RUNTIME_LIBRARIES_MISSING)
+  const updated = !failed || librariesMissing
+  const info = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
+  await context.logCommand('updateExtensions', info, input?.requestedBy, failed)
+  return { updated, ...(failed && { reason: output }) }
 }
 
 /**

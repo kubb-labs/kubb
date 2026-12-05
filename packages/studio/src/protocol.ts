@@ -287,7 +287,8 @@ export type InstallExtensionResult = { installed: boolean; reason?: string; perm
 export type UpdateExtensionsInput = { ids?: Array<string>; requestedBy?: string }
 
 /**
- * `updated` is false when the agent refused or `kubb update` failed. `reason` and `permission` as for {@link InstallExtensionResult}.
+ * `updated` is false when the agent refused or `kubb update` failed. It stays true when only the runtime libraries
+ * failed to install, with the output as `reason`. `reason` and `permission` as for {@link InstallExtensionResult}.
  */
 export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: AgentPermission }
 

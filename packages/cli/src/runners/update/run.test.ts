@@ -147,6 +147,37 @@ describe('kubb update', () => {
     expect(await readFile(path.join(gen, 'kept.ts'), 'utf8')).toBe('same')
   })
 
+  it('installs the runtime libraries a new version lists and the project lacks', async () => {
+    const runtimeDependencies = { zod: '^4.0.0', 'left-pad': '^1.0.0' }
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies } })]) })
+
+    await run({ ids: [], dryRun: false, yes: true })
+
+    expect(installPackages).toHaveBeenCalledTimes(2)
+    expect(installPackages).toHaveBeenLastCalledWith({
+      packages: ['zod@^4.0.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'prod',
+    })
+    expect(output.join('\n')).toContain('Packages  2 installed with npm')
+  })
+
+  it('keeps the update and names the runtime libraries when their install fails', async () => {
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies: { zod: '^4.0.0' } } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ ids: [], dryRun: false, yes: true })
+
+    const printed = output.join('\n')
+    expect(printed).toContain('Could not install zod@^4.0.0: ERESOLVE could not resolve')
+    expect(printed).toContain('Extensions updated; runtime libraries missing')
+    expect(printed).toContain('Packages  1 installed with npm')
+    expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
+    expect(process.exitCode).toBe(1)
+  })
+
   it('installs a newer GitHub release from its commit', async () => {
     const commit = '0123456789abcdef0123456789abcdef01234567'
     const artifact = { kind: 'github', owner: 'acme', repo: 'kubb-plugin-x', tag: 'v1.1.0', commit }

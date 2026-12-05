@@ -349,6 +349,8 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)
     const runtimeFailed = !(await installRuntimeDependencies({
       runtime: runtimeLibraries,
+      packageManager,
+      cwd,
       install: (packages) => install({ ...step, packages, names: [...runtimeLibraries.keys()].join(' '), mode: 'prod' }),
     }))
 

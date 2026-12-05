@@ -21,17 +21,17 @@ A permission lets [Kubb Studio](https://kubb.studio) do one thing on the machine
 
 Each permission is off by default. The CLI asks once per project for each one not passed as a flag. Outside an interactive terminal it asks nothing, so pass the flags the run needs.
 
-| Flag                  | Lets Studio                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `--allow-read`        | Read generated file contents                                                                           |
-| `--allow-read-ast`    | Read the parsed spec (the Kubb AST)                                                                    |
-| `--allow-write`       | Write generated files to disk                                                                          |
-| `--allow-config-edit` | Change plugin options in `kubb.config.ts`                                                              |
-| `--allow-install`     | Install extensions, and the runtime libraries they list, with `kubb add`. Needs `--allow-config-edit`. |
-| `--allow-update`      | Update extensions with `kubb update`, leaving the config as is                                         |
-| `--allow-remove`      | Remove extensions with `kubb remove`. Needs `--allow-config-edit`.                                     |
-| `--allow-save-input`  | Save the spec it sends and point `input` at it. Needs `--allow-config-edit`.                           |
-| `--allow-exec`        | Run the formatter, the linter, and `output.postGenerate`                                               |
+| Flag                  | Lets Studio                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--allow-read`        | Read generated file contents                                                                                 |
+| `--allow-read-ast`    | Read the parsed spec (the Kubb AST)                                                                          |
+| `--allow-write`       | Write generated files to disk                                                                                |
+| `--allow-config-edit` | Change plugin options in `kubb.config.ts`                                                                    |
+| `--allow-install`     | Install extensions, and the runtime libraries they list, with `kubb add`. Needs `--allow-config-edit`.       |
+| `--allow-update`      | Update extensions, and install the runtime libraries they list, with `kubb update`, leaving the config as is |
+| `--allow-remove`      | Remove extensions with `kubb remove`. Needs `--allow-config-edit`.                                           |
+| `--allow-save-input`  | Save the spec it sends and point `input` at it. Needs `--allow-config-edit`.                                 |
+| `--allow-exec`        | Run the formatter, the linter, and `output.postGenerate`                                                     |
 
 ```shell
 npx kubb studio connect --allow-read --allow-write

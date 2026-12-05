@@ -3,6 +3,8 @@ import { getErrorMessage } from '@internals/utils'
 import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
 import { logWarn } from '../ui/log.ts'
+import type { PackageManagerInfo } from './init/utils.ts'
+import { installWithSpinner } from './installWithSpinner.ts'
 
 /** Warns when the version of `name` the project has installed is outside the `range` that `plugin` needs. */
 function warnOutsideRange({ plugin, name, range, installed }: { plugin: string; name: string; range: string; installed: string | undefined }): void {
@@ -64,16 +66,21 @@ export function toRuntimeSpecs(runtime: Map<string, string>): Array<string> {
 }
 
 /**
- * Installs `runtime` with `install`, which saves the packages to `dependencies` so the libraries ship with the app.
- * An empty `runtime` installs nothing. A failed install warns, sets exit code 1, and returns false instead of
- * throwing, so the command still writes the config: the plugins are installed by then.
+ * Installs `runtime` into `dependencies`, so the libraries ship with the app. An empty `runtime` installs nothing.
+ * A failed install warns, sets exit code 1, and returns false instead of throwing, so the command still writes
+ * the config: the plugins are installed by then.
  */
 export async function installRuntimeDependencies({
   runtime,
-  install,
+  packageManager,
+  cwd,
+  install = (packages) => installWithSpinner({ packages, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' }),
 }: {
   runtime: Map<string, string>
-  install: (packages: Array<string>) => Promise<unknown>
+  packageManager: PackageManagerInfo
+  cwd: string
+  /** Runs the install of `packages`, which must save them to `dependencies`. Defaults to the install log. */
+  install?: (packages: Array<string>) => Promise<unknown>
 }): Promise<boolean> {
   if (!runtime.size) return true
   const specs = toRuntimeSpecs(runtime)
