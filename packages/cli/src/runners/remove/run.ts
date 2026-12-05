@@ -3,13 +3,15 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readConfig, readImports } from '@internals/shared'
+import type { ConfigEdit, ConfigEditOutcome } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, readInstalledPackages } from '@kubb/core'
 import type { InstalledPackage, RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
-import { createSummary } from '../../ui/summary.ts'
+import { createSummary, openBlock } from '../../ui/summary.ts'
+import type { Summary } from '../../ui/summary.ts'
 import {
   byShortId,
   closestIds,
@@ -60,7 +62,23 @@ type RemoveExtensionOptions = Project & {
   yes: boolean
   uninstall: boolean
   dryRun: boolean
-  summary: ReturnType<typeof createSummary>
+  summary: Summary
+}
+
+type RemoveEntryOptions = Omit<RemoveExtensionOptions, 'id' | 'input'> & {
+  entry: RegistryEntry
+}
+
+/** What removing `entry` edits and uninstalls, worked out before the preview. */
+type RemovePlan = {
+  entry: RegistryEntry
+  kind: string
+  edits: Array<ConfigEdit>
+  preview: { source: string; changed: boolean }
+  bundled: boolean
+  stillImported: boolean
+  uninstalls: boolean
+  version: string
 }
 
 /** The lines of `before` that `after` no longer has, trimmed. */
@@ -94,7 +112,7 @@ async function pickExtensions({
 }: {
   entries: Array<RegistryEntry>
   installed: Array<InstalledPackage>
-  summary: ReturnType<typeof createSummary>
+  summary: Summary
 }): Promise<Array<string>> {
   const packages = new Set(installed.map((item) => item.package))
   const removable = entries
@@ -122,14 +140,180 @@ async function pickExtensions({
   return ids
 }
 
-/**
- * Removes one extension: its checks, preview, confirmation, config edit, uninstall, and its own
- * summary. A failure sets the exit code and ends only this id. Ctrl+C or Esc at the confirmation
- * returns `canceled`, and a plain no skips only this id.
- */
-async function removeExtension({
-  id,
-  input,
+/** Ends this id with a failed summary and exit code 1. */
+function fail({ summary, title, lines }: { summary: Summary; title: string; lines: ReadonlyArray<string> }): undefined {
+  summary(title, 'failed', lines)
+  process.exitCode = 1
+}
+
+/** The registry extensions that need `entry` and run in the config `source`. */
+function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entries: Array<RegistryEntry>; source: string }): Array<RegistryEntry> {
+  // Only calls that run count: a plugin Studio switched off is a comment, as in Studio's own check.
+  const view = readConfig(source)
+  const running = new Set(
+    view.managed
+      ? view.configs.flatMap((config) => [...config.plugins, ...(config.parsers ?? [])].filter((call) => !call.disabled).map((call) => call.packageName))
+      : [],
+  )
+
+  return entries.filter((other) => other.id !== entry.id && other.manifest.dependencies?.includes(entry.manifest.name) && running.has(other.artifact.package))
+}
+
+/** Why `entry` cannot be removed: it is the adapter, or a plugin in the config needs it. */
+function refusalOf({
+  entry,
+  entries,
+  source,
+  configName,
+}: {
+  entry: RegistryEntry
+  entries: Array<RegistryEntry>
+  source: string
+  configName: string
+}): { title: string; lines: Array<string> } | undefined {
+  const { manifest } = entry
+  if (manifest.kind === extensionKinds.adapter)
+    return { title: 'The adapter cannot be removed', lines: [`  A config needs one adapter. Change it in ${configName} by hand.`] }
+  const dependents = dependentsOf({ entry, entries, source })
+  if (!dependents.length) return undefined
+  const names = dependents.map((other) => other.manifest.name).join(', ')
+
+  return { title: `${names} ${dependents.length === 1 ? 'needs' : 'need'} ${manifest.name}`, lines: [`  Remove ${names} first.`] }
+}
+
+/** Why the first edit did not apply, or `undefined` when it did. */
+function failedEdit(outcomes: Array<ConfigEditOutcome>): string | undefined {
+  const outcome = outcomes[0]
+  if (outcome?.applied) return undefined
+
+  return outcome?.reason ?? 'the config file was not changed'
+}
+
+/** The plan for removing `entry` from the config `source`, or why the edit does not apply. */
+function planRemove({
+  entry,
+  installed,
+  source,
+  uninstall,
+}: {
+  entry: RegistryEntry
+  installed: Array<InstalledPackage>
+  source: string
+  uninstall: boolean
+}): RemovePlan | { reason: string } {
+  const { artifact, manifest } = entry
+  const edits = [
+    {
+      operation: ConfigEditOperation.REMOVE_EXTENSION,
+      ...(manifest.kind === extensionKinds.parser ? { kind: extensionKinds.parser } : {}),
+      plugin: artifact.package,
+    },
+  ]
+  const preview = editConfig({ source, edits })
+  const reason = failedEdit(preview.outcomes)
+  if (reason !== undefined) return { reason }
+
+  const versions = new Map(installed.map((item) => [item.package, item.version]))
+  // Bundled extensions leave the config but stay installed.
+  const bundled = BUNDLED_PACKAGES.includes(artifact.package)
+  // Another `defineConfig` entry can still import it, and uninstalling it then breaks the config.
+  // An edited config that cannot be read back counts as still importing it, so nothing is uninstalled on a guess.
+  const imports = readImports(preview.source)
+  const stillImported = !('imports' in imports) || imports.imports.includes(artifact.package)
+
+  return {
+    entry,
+    kind: pascalCase(manifest.kind),
+    edits,
+    preview,
+    bundled,
+    stillImported,
+    uninstalls: uninstall && !bundled && !stillImported && versions.has(artifact.package),
+    version: versions.get(artifact.package) ?? artifact.version,
+  }
+}
+
+function packageLine({ entry, bundled, stillImported, uninstalls }: RemovePlan): string {
+  const { artifact } = entry
+  if (uninstalls) return `Uninstalls ${artifact.package}`
+  if (bundled) return `Keeps     ${artifact.package}, which ships with kubb`
+  if (stillImported) return `Keeps     ${artifact.package}, which another config entry still imports`
+
+  return 'Uninstalls nothing'
+}
+
+function logPlan({ plan, source, configName }: { plan: RemovePlan; source: string; configName: string }): void {
+  logStep(`${plan.kind} ${styleText('cyan', plan.entry.manifest.name)} v${plan.version}`)
+  logBlock([
+    `Config    ${configName}`,
+    ...removedLines({ before: source, after: plan.preview.source }).map((line) => styleText('red', `  - ${line}`)),
+    packageLine(plan),
+  ])
+}
+
+/** Writes the config edit and uninstalls the package, then prints the closing summary. */
+async function writeRemoval({
+  plan,
+  configFile,
+  configName,
+  cwd,
+  summary,
+}: {
+  plan: RemovePlan
+  configFile: string
+  configName: string
+  cwd: string
+  summary: Summary
+}): Promise<void> {
+  const { entry, kind, edits, preview, uninstalls } = plan
+  const { artifact, manifest } = entry
+  if (preview.changed) {
+    const reason = failedEdit((await editConfigFile({ filePath: configFile, edits })).outcomes)
+    if (reason !== undefined) return fail({ summary, title: `Could not edit ${configName}`, lines: [`  ${reason}`] })
+    logStep(`${manifest.export}() removed from ${configName}`)
+  }
+  const packageManager = await detectPackageManager(cwd)
+  if (uninstalls)
+    await withSpinner({
+      message: `Uninstalling ${artifact.package} with ${packageManager.name}`,
+      promise: uninstallPackages({ packages: [artifact.package], packageManager, cwd }),
+    })
+
+  summary(`${kind} removed`, 'success', [
+    `  Packages  ${uninstalls ? `${artifact.package} uninstalled with ${packageManager.name}` : 'none uninstalled'}`,
+    '',
+    'Next     kubb generate',
+  ])
+}
+
+/** Asks `Remove it?`, then removes the extension. */
+async function applyRemove({
+  plan,
+  configFile,
+  configName,
+  cwd,
+  yes,
+  summary,
+}: {
+  plan: RemovePlan
+  configFile: string
+  configName: string
+  cwd: string
+  yes: boolean
+  summary: Summary
+}): Promise<RemoveResult> {
+  const confirmed = yes || (await clack.confirm({ message: 'Remove it?', initialValue: true }))
+  if (clack.isCancel(confirmed) || !confirmed) {
+    summary('Remove canceled', 'canceled', [`  ${plan.kind}  ${plan.entry.manifest.name}`, '  No changes made'])
+
+    return clack.isCancel(confirmed) ? 'canceled' : undefined
+  }
+
+  await writeRemoval({ plan, configFile, configName, cwd, summary })
+}
+
+async function removeEntry({
+  entry,
   entries,
   installed,
   source,
@@ -140,109 +324,42 @@ async function removeExtension({
   uninstall,
   dryRun,
   summary,
-}: RemoveExtensionOptions): Promise<RemoveResult> {
-  const fail = (title: string, lines: ReadonlyArray<string>): undefined => {
-    summary(title, 'failed', lines)
-    process.exitCode = 1
+}: RemoveEntryOptions): Promise<RemoveResult> {
+  const refusal = refusalOf({ entry, entries, source, configName })
+  if (refusal) return fail({ summary, ...refusal })
+  const plan = planRemove({ entry, installed, source, uninstall })
+  if ('reason' in plan) return fail({ summary, title: `Could not edit ${configName}`, lines: [`  ${plan.reason}`] })
+  if (!plan.preview.changed && !plan.uninstalls) {
+    summary(`${entry.manifest.name} is not in the project`, 'success', ['  No changes made'])
+
+    return
   }
 
-  try {
-    const versions = new Map(installed.map((item) => [item.package, item.version]))
+  logPlan({ plan, source, configName })
+  if (dryRun) {
+    summary(`${plan.kind} not removed`, 'planned', ['Dry run: nothing was uninstalled or written. Run the same command without --dry-run to remove it.'])
 
+    return { plannedSource: plan.preview.source }
+  }
+
+  return applyRemove({ plan, configFile, configName, cwd, yes, summary })
+}
+
+/**
+ * Removes one extension: its checks, preview, confirmation, config edit, uninstall, and its own
+ * summary. A failure sets the exit code and ends only this id. Ctrl+C or Esc at the confirmation
+ * returns `canceled`, and a plain no skips only this id.
+ */
+async function removeExtension({ id, input, entries, summary, ...options }: RemoveExtensionOptions): Promise<RemoveResult> {
+  try {
     const entry = entries.find((candidate) => candidate.id === id)
     if (!entry) {
       const suggestions = closestIds({ input: id, ids: entries.map((candidate) => candidate.id) }).map(toShortId)
-      return fail(
-        `No extension named ${input}`,
-        suggestions.map((suggestion) => `  kubb remove ${suggestion}`),
-      )
-    }
-    const { artifact, manifest } = entry
-    const kind = pascalCase(manifest.kind)
-    if (manifest.kind === extensionKinds.adapter)
-      return fail('The adapter cannot be removed', [`  A config needs one adapter. Change it in ${configName} by hand.`])
 
-    // Only calls that run count: a plugin Studio switched off is a comment, as in Studio's own check.
-    const view = readConfig(source)
-    const running = new Set(
-      view.managed
-        ? view.configs.flatMap((config) => [...config.plugins, ...(config.parsers ?? [])].filter((call) => !call.disabled).map((call) => call.packageName))
-        : [],
-    )
-    const dependents = entries.filter(
-      (other) => other.id !== entry.id && other.manifest.dependencies?.includes(manifest.name) && running.has(other.artifact.package),
-    )
-    if (dependents.length) {
-      const names = dependents.map((other) => other.manifest.name).join(', ')
-      return fail(`${names} ${dependents.length === 1 ? 'needs' : 'need'} ${manifest.name}`, [`  Remove ${names} first.`])
+      return fail({ summary, title: `No extension named ${input}`, lines: suggestions.map((suggestion) => `  kubb remove ${suggestion}`) })
     }
 
-    const edits = [
-      {
-        operation: ConfigEditOperation.REMOVE_EXTENSION,
-        ...(manifest.kind === extensionKinds.parser ? { kind: extensionKinds.parser } : {}),
-        plugin: artifact.package,
-      },
-    ]
-    const preview = editConfig({ source, edits })
-    const outcome = preview.outcomes[0]
-    if (!outcome?.applied) return fail(`Could not edit ${configName}`, [`  ${outcome?.reason ?? 'the config file was not changed'}`])
-
-    // Bundled extensions leave the config but stay installed.
-    const bundled = BUNDLED_PACKAGES.includes(artifact.package)
-    // Another `defineConfig` entry can still import it, and uninstalling it then breaks the config.
-    // An edited config that cannot be read back counts as still importing it, so nothing is uninstalled on a guess.
-    const imports = readImports(preview.source)
-    const stillImported = !('imports' in imports) || imports.imports.includes(artifact.package)
-    const uninstalls = uninstall && !bundled && !stillImported && versions.has(artifact.package)
-    if (!preview.changed && !uninstalls) {
-      summary(`${manifest.name} is not in the project`, 'success', ['  No changes made'])
-      return
-    }
-
-    const packageLine = (() => {
-      if (uninstalls) return `Uninstalls ${artifact.package}`
-      if (bundled) return `Keeps     ${artifact.package}, which ships with kubb`
-      if (stillImported) return `Keeps     ${artifact.package}, which another config entry still imports`
-      return 'Uninstalls nothing'
-    })()
-    logStep(`${kind} ${styleText('cyan', manifest.name)} v${versions.get(artifact.package) ?? artifact.version}`)
-    logBlock([
-      `Config    ${configName}`,
-      ...removedLines({ before: source, after: preview.source }).map((line) => styleText('red', `  - ${line}`)),
-      packageLine,
-    ])
-
-    if (dryRun) {
-      summary(`${kind} not removed`, 'planned', ['Dry run: nothing was uninstalled or written. Run the same command without --dry-run to remove it.'])
-
-      return { plannedSource: preview.source }
-    }
-
-    const confirmed = yes || (await clack.confirm({ message: 'Remove it?', initialValue: true }))
-    if (clack.isCancel(confirmed) || !confirmed) {
-      summary('Remove canceled', 'canceled', [`  ${kind}  ${manifest.name}`, '  No changes made'])
-
-      return clack.isCancel(confirmed) ? 'canceled' : undefined
-    }
-
-    if (preview.changed) {
-      const written = await editConfigFile({ filePath: configFile, edits })
-      if (!written.outcomes[0]?.applied) return fail(`Could not edit ${configName}`, [`  ${written.outcomes[0]?.reason ?? 'the config file was not changed'}`])
-      logStep(`${manifest.export}() removed from ${configName}`)
-    }
-    const packageManager = await detectPackageManager(cwd)
-    if (uninstalls)
-      await withSpinner({
-        message: `Uninstalling ${artifact.package} with ${packageManager.name}`,
-        promise: uninstallPackages({ packages: [artifact.package], packageManager, cwd }),
-      })
-
-    summary(`${kind} removed`, 'success', [
-      `  Packages  ${uninstalls ? `${artifact.package} uninstalled with ${packageManager.name}` : 'none uninstalled'}`,
-      '',
-      'Next     kubb generate',
-    ])
+    return await removeEntry({ ...options, entry, entries, summary })
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Remove failed', 'failed', ['  See the error above'])
@@ -289,9 +406,7 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
     let current: Project | undefined = project
     // Reversed, so a plugin leaves the config before the plugins it needs.
     for (const [index, id] of inDependencyOrder({ ids: picked, entries }).toReversed().entries()) {
-      // The summary of the id before closed its block, so each later id opens one of its own.
-      if (index > 0) logIntro({ title: toShortId(id) })
-      const idSummary = index === 0 ? summary : createSummary(process.hrtime())
+      const idSummary = openBlock({ index, title: toShortId(id), summary })
       current ??= await readProject({ cwd, configFile })
       const result = await removeExtension({
         id,
