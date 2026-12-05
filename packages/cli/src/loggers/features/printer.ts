@@ -195,9 +195,20 @@ export class Printer {
     return this.#writeProblems(this.state.problems.splice(0), headline)
   }
 
-  /** Drops the problems held back so far, because the plain summary lists them, and prints the next ones as they come. */
-  discard(): void {
+  /**
+   * Prints the held problems the plain summary leaves out, such as an error a plugin emitted on `ctx.hooks`, and prints
+   * the next ones as they come. A problem is listed when it, or the error it was thrown as, is in the config's diagnostics.
+   */
+  release(): void {
+    const { diagnostics, problems } = this.state
+    const listed = new Set<unknown>(diagnostics)
+    for (const diagnostic of diagnostics) if (Diagnostics.isProblem(diagnostic) && diagnostic.cause) listed.add(diagnostic.cause)
     Object.assign(this.state, { holding: false, problems: [] })
+    for (const problem of problems) {
+      const { cause } = problem
+      if (listed.has(problem) || listed.has(cause) || (Diagnostics.isError(cause) && listed.has(cause.diagnostic))) continue
+      this.#ctx.writer.diagnostic(Diagnostics.format(problem, this.#formatOptions))
+    }
   }
 
   /** Prints the warnings held back for plain output as one block. */

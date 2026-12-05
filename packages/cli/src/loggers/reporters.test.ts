@@ -16,6 +16,7 @@ import {
   type KubbHooks,
   logLevel,
   memoryStorage,
+  type ProblemDiagnostic,
   type Storage,
 } from '@kubb/core'
 import { createMockedPlugin } from '@kubb/core/mocks'
@@ -461,7 +462,7 @@ describe('plain output', () => {
     return { hooks, blocks }
   }
 
-  async function end({ hooks, config, diagnostics = [] }: { hooks: Hookable<KubbHooks>; config: Config; diagnostics?: Array<typeof problem> }) {
+  async function end({ hooks, config, diagnostics = [] }: { hooks: Hookable<KubbHooks>; config: Config; diagnostics?: Array<ProblemDiagnostic> }) {
     await hooks.callHook('kubb:generation:end', {
       config,
       storage: memoryStorage(),
@@ -497,6 +498,34 @@ describe('plain output', () => {
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✗ kubb generate failed · 1 error · /)
     expect(blocks[0]?.match(/error KUBB_REF_NOT_FOUND/g)).toHaveLength(1)
+  })
+
+  it('prints an error the summary does not list after it, such as one a plugin emitted on its hooks', async () => {
+    const { hooks, blocks } = installPlain()
+    const config = plainConfig('petstore')
+
+    await hooks.callHook('kubb:generation:start', { config })
+    await hooks.callHook('kubb:error', { error: new Error('plugin failure') })
+    await end({ hooks, config })
+
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]).toMatch(/^✓ kubb generate · /)
+    expect(blocks[1]).toMatch(/^\nerror KUBB_UNKNOWN: plugin failure/)
+  })
+
+  it.each([
+    ['as its cause', Diagnostics.from(new Error('setup failed'))],
+    ['wrapped', { ...Diagnostics.from(new Error('setup failed')), help: 'Check the setup.' }],
+  ])('prints an error the summary lists once when the hooks got it %s', async (_label, diagnostic) => {
+    const { hooks, blocks } = installPlain()
+    const config = plainConfig('petstore')
+
+    await hooks.callHook('kubb:generation:start', { config })
+    await Diagnostics.emit(hooks, diagnostic)
+    await end({ hooks, config, diagnostics: [diagnostic] })
+
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.match(/^error KUBB_UNKNOWN/gm)).toHaveLength(1)
   })
 
   it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {

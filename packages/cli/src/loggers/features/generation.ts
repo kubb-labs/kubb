@@ -131,7 +131,7 @@ class Generation {
     this.#closeGroup(status)
     ctx.writer.diagnostic([...lines])
     if (!ctx.human) {
-      printer.discard()
+      printer.release()
       this.#writeNotes()
     }
   }
