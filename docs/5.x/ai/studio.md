@@ -91,13 +91,13 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 A tool asks you to choose when the call leaves a choice open:
 
 - `kubb_studio_add` or `kubb_studio_remove` without extensions: you pick as many as you like. `kubb_studio_add` offers the registry extensions the agent does not have, official and community. `kubb_studio_remove` offers the installed ones, without the extensions that ship with `kubb`.
-- `kubb_studio_update` without extensions: you pick from the extensions that have a newer version, all ticked. A client without the picker updates every extension without asking which.
+- `kubb_studio_update` without extensions: you pick from the extensions that have a newer version. A major version starts unticked, as in `kubb update`, since it can break the generated code. A client without the picker applies every update but the majors, without asking which.
 - `kubb_studio_add` with a plugin that needs an HTTP client, such as `plugin-react-query`: you pick the client, `plugin-fetch` by default.
 - `kubb_studio_config` with an option but no value: you pick one of the option's choices.
 - A `kubb.config.ts` with several entries, when the call names none: `kubb_studio_config` and the extension tools ask which entry to use.
 - Several agents the client paired online: `kubb_studio_config`, `kubb_studio_list`, and the extension tools ask which agent to use.
 
-A client that supports MCP form elicitation shows a picker. Other clients get the choices as text, and Claude asks you in the chat, such as with `AskUserQuestion` in Claude Code, one question per group of extensions.
+A client that supports MCP form elicitation shows a picker. It lists each extension as `kubb add`, `kubb remove`, and `kubb update` do, sorted by id, such as `plugin-zod · Zod schemas from your spec` or `plugin-zod · 1.0.0 → 2.0.0 · major`. Other clients get the choices as text, and Claude asks you in the chat, such as with `AskUserQuestion` in Claude Code, one question per group of extensions.
 
 An extension tool changes up to three extensions per call, so Claude calls it again for the rest.
 
