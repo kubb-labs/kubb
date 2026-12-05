@@ -1,5 +1,37 @@
 # Changelog
 
+## v5.33.1 — Dec 5, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb add` and `kubb remove` take several ids, and without ids they let you pick several extensions from a searchable list.
+  
+  - Each id runs in turn with its own preview, confirmation, and summary. `kubb add` adds a plugin before the plugins that need it, and `kubb remove` removes it after them.
+  - Answering no skips one id, and Ctrl+C or Esc stops the run. `kubb add` does not ask again about a plugin you declined, and `kubb remove` skips the plugins a kept plugin needs without an error. When an id fails, the exit code stays non-zero and the next ids still run.
+  - `kubb add` lists only the extensions the project has not installed, and none that ship with `kubb`. `kubb remove` lists the installed ones, except adapters and the extensions that ship with `kubb`.
+  - Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code 2.
+  - The pickers of `kubb add`, `kubb remove`, and `kubb update` sort the extensions by id and show rows such as `plugin-zod · Zod schemas from your spec` or `plugin-ts · 1.2.0 → 2.0.0 · major`. ([#4909](https://github.com/kubb-labs/kubb/pull/4909), [`d5b0f64`](https://github.com/kubb-labs/kubb/commit/d5b0f647ba9e2bbccb62eff830f430ab0275706c))
+
+### kubb
+
+#### Bug Fixes
+
+- `kubb add` and `kubb remove` take several ids, and without ids they let you pick several extensions from a searchable list.
+  
+  - Each id runs in turn with its own preview, confirmation, and summary. `kubb add` adds a plugin before the plugins that need it, and `kubb remove` removes it after them.
+  - Answering no skips one id, and Ctrl+C or Esc stops the run. `kubb add` does not ask again about a plugin you declined, and `kubb remove` skips the plugins a kept plugin needs without an error. When an id fails, the exit code stays non-zero and the next ids still run.
+  - `kubb add` lists only the extensions the project has not installed, and none that ship with `kubb`. `kubb remove` lists the installed ones, except adapters and the extensions that ship with `kubb`.
+  - Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code 2.
+  - The pickers of `kubb add`, `kubb remove`, and `kubb update` sort the extensions by id and show rows such as `plugin-zod · Zod schemas from your spec` or `plugin-ts · 1.2.0 → 2.0.0 · major`. ([#4909](https://github.com/kubb-labs/kubb/pull/4909), [`d5b0f64`](https://github.com/kubb-labs/kubb/commit/d5b0f647ba9e2bbccb62eff830f430ab0275706c))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.33.0 — Dec 5, 2026
 
 ### @kubb/adapter-oas
