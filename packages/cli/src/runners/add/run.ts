@@ -13,15 +13,19 @@ import {
   RUNTIME_LIBRARIES_MISSING,
 } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
-import { Diagnostics, type ExtensionManifest, type InstalledPackage, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
+import { Diagnostics, readInstalledPackages } from '@kubb/core'
+import type { ExtensionManifest, InstalledPackage, RegistryDetail, RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import {
+  byShortId,
   closestIds,
-  extensionLabel,
+  extensionFilter,
+  extensionOption,
   fetchRegistryIndex,
+  inDependencyOrder,
   incompatibility,
   installSpec,
   registryUrl,
@@ -51,6 +55,12 @@ type Project = {
   installed: Array<InstalledPackage>
   configSource: string | undefined
 }
+
+/**
+ * How one id ended, when the ids after it need to know: `canceled` stops the run, and a dry run hands on the config
+ * source it planned, since it wrote nothing.
+ */
+type AddResult = 'canceled' | { plannedSource: string } | undefined
 
 type AddExtensionOptions = Project & {
   id: string
@@ -104,22 +114,26 @@ function previewConfig({ details, source }: { details: Array<ConfigTarget>; sour
   return { lines: lines.map((line) => line.trim()), source: result.source }
 }
 
-/** The installed packages and the config source. */
 async function readProject({ cwd, configFile }: { cwd: string; configFile: string | undefined }): Promise<Project> {
   const [installed, configSource] = await Promise.all([readInstalledPackages({ root: cwd }), configFile ? read(configFile).catch(() => undefined) : undefined])
 
   return { installed, configSource }
 }
 
-/** The ids picked from the registry. Empty when nothing is picked or the prompt is canceled. */
-async function selectExtensions({
+/**
+ * The ids picked from the registry extensions the project has not installed. Empty when there is nothing to add,
+ * nothing is picked, or the prompt is canceled, after a summary that says which.
+ */
+async function pickExtensions({
   entries,
   installed,
   registry,
+  summary,
 }: {
   entries: Array<RegistryEntry>
   installed: Array<InstalledPackage>
   registry: string
+  summary: ReturnType<typeof createSummary>
 }): Promise<Array<string>> {
   if (!entries.length)
     throw new Diagnostics.Error({
@@ -129,27 +143,26 @@ async function selectExtensions({
       help: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
     })
 
-  // Filters in memory, so typing never waits on the network.
-  const searchText = new Map(entries.map((entry) => [entry.id, `${entry.id} ${entry.manifest.displayName} ${entry.manifest.description}`.toLowerCase()]))
   const packages = new Set(installed.map((item) => item.package))
-  const options = entries
-    .toSorted((a, b) => toShortId(a.id).localeCompare(toShortId(b.id)))
-    .map((entry) => {
-      const isInstalled = packages.has(entry.artifact.package)
-      const label = extensionLabel({ id: entry.id, text: summarize(entry.manifest.description) })
+  const addable = entries.filter((entry) => !packages.has(entry.artifact.package)).toSorted(byShortId)
+  if (!addable.length) {
+    summary('No extensions to add', 'success', ['  Every extension the registry lists is installed.'])
 
-      return { value: entry.id, label, disabled: isInstalled, ...(isInstalled && { hint: 'installed' }) }
-    })
+    return []
+  }
 
   const ids = await clack.autocompleteMultiselect({
     message: `Pick the extensions to add · ${entries.length} in the registry`,
-    placeholder: 'Search',
-    options,
-    filter: (search, option) => searchText.get(option.value)?.includes(search.toLowerCase()) ?? false,
-    required: false,
+    options: addable.map((entry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })),
+    filter: extensionFilter(addable),
   })
+  if (clack.isCancel(ids) || !ids.length) {
+    summary('Add canceled', 'canceled', ['  No changes made'])
 
-  return clack.isCancel(ids) ? [] : ids
+    return []
+  }
+
+  return ids
 }
 
 /** Asks whether to also add the required plugins the config lacks. `--yes` adds them. */
@@ -206,6 +219,7 @@ function summaryTitle({
 /**
  * Adds one extension: its preview, the question about the plugins it needs, the confirmation, the
  * install, the config edit, and its own summary. A failure sets the exit code and ends only this id.
+ * Ctrl+C or Esc at a question returns `canceled`, and a plain no skips only this id.
  */
 async function addExtension({
   id,
@@ -219,7 +233,7 @@ async function addExtension({
   install,
   dryRun,
   summary,
-}: AddExtensionOptions): Promise<void> {
+}: AddExtensionOptions): Promise<AddResult> {
   const installedPackages: Array<string> = []
   const configured: Array<RegistryEntry> = []
 
@@ -265,7 +279,8 @@ async function addExtension({
     const withDependencies = await confirmDependencies({ entry, missing, yes: yes || dryRun })
     if (withDependencies === undefined) {
       summary('Add canceled', 'canceled', [`  ${kind}  ${manifest.name}`, '  No changes made'])
-      return
+
+      return 'canceled'
     }
     const targets = [...(withDependencies ? missing : []), entry]
 
@@ -312,13 +327,15 @@ async function addExtension({
       }
       if (!configName) logBlock(['Add the import to your Kubb config and merge the property into its defineConfig call:', '', ...targets.map(toSnippet)])
       summary(`${kind} not added`, 'planned', ['Dry run: nothing was installed or written. Run the same command without --dry-run to add it.'])
-      return
+
+      return preview && 'lines' in preview ? { plannedSource: preview.source } : undefined
     }
 
     const confirmed = yes || (await clack.confirm({ message: 'Add it?', initialValue: true }))
     if (clack.isCancel(confirmed) || !confirmed) {
       summary('Add canceled', 'canceled', [`  ${kind}  ${manifest.name}`, '  No changes made'])
-      return
+
+      return clack.isCancel(confirmed) ? 'canceled' : undefined
     }
 
     const packageManager = await detectPackageManager(cwd)
@@ -378,11 +395,12 @@ async function addExtension({
 /**
  * Installs extensions from the Kubb registry at their reviewed version and, for a plugin or a parser,
  * adds each to `kubb.config.ts`, offering to add the plugins it needs as well. An adapter is never
- * written: the command prints the snippet to swap it in by hand. Without ids, asks which ones.
- * Runs the ids one after the other, each with its own preview, confirmation, and summary, and keeps
- * a failed id's exit code. Refuses an extension when the running Kubb or Node.js version is outside
- * its compatibility. After the extensions, installs the `runtimeDependencies` the project lacks as
- * regular dependencies. When that install fails, it warns, still edits the config, and sets exit
+ * written: the command prints the snippet to swap it in by hand. Without ids, asks which ones from the
+ * extensions the project has not installed. Runs the ids one after the other, each after the plugins it
+ * needs, with its own preview, confirmation, and summary, and keeps a failed id's exit code. Ctrl+C or
+ * Esc at a question stops the run. Refuses an extension when the running Kubb or Node.js version is
+ * outside its compatibility. After the extensions, installs the `runtimeDependencies` the project lacks
+ * as regular dependencies. When that install fails, it warns, still edits the config, and sets exit
  * code 1. With `dryRun`, stops after each preview: installs nothing and leaves the config as it is.
  */
 export async function run({ ids, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
@@ -392,12 +410,13 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
 
   try {
     const registry = registryUrl()
-    if (!ids.length && yes)
+    // The list to pick from needs a person at a terminal.
+    if (!ids.length && !isInteractiveRun({ yes }))
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,
         severity: 'error',
-        message: 'Pass registry ids, such as plugin-zod, when using --yes.',
-        help: 'Run `kubb add plugin-zod --yes`, or drop `--yes` to pick from a list.',
+        message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
+        help: 'Run `kubb add plugin-zod --yes`, or run `kubb add` in a terminal to pick from a list.',
       })
     // Every id is checked before the first one is added, and an id named twice runs once.
     const named = new Map(ids.map((input) => [toRegistryId(input), input]))
@@ -407,16 +426,17 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
       promise: Promise.all([fetchRegistryIndex({ registry }), readProject({ cwd, configFile: foundConfig })]),
     })
 
-    const picked = named.size ? [...named.keys()] : await selectExtensions({ entries, installed: project.installed, registry })
-    if (!picked.length) {
-      summary('Add canceled', 'canceled', ['  No changes made'])
-
-      return
-    }
-    for (const [index, id] of picked.entries()) {
-      // Adding an extension changes the config and the installed packages the next one reads.
-      const current = index === 0 ? project : await readProject({ cwd, configFile: foundConfig })
-      await addExtension({ id, input: named.get(id) ?? id, entries, ...current, foundConfig, cwd, yes, install, dryRun, summary })
+    const picked = named.size ? [...named.keys()] : await pickExtensions({ entries, installed: project.installed, registry, summary })
+    let current: Project | undefined = project
+    for (const [index, id] of inDependencyOrder({ ids: picked, entries }).entries()) {
+      // The summary of the id before closed its block, so each later id opens one of its own.
+      if (index > 0) logIntro({ title: toShortId(id) })
+      const idSummary = index === 0 ? summary : createSummary(process.hrtime())
+      current ??= await readProject({ cwd, configFile: foundConfig })
+      const result = await addExtension({ id, input: named.get(id) ?? id, entries, ...current, foundConfig, cwd, yes, install, dryRun, summary: idSummary })
+      if (result === 'canceled') return
+      // A real run changed the files, so the next id reads them again. A dry run wrote nothing, so the next id previews from the config this one planned.
+      current = dryRun ? { ...current, configSource: result?.plannedSource ?? current.configSource } : undefined
     }
   } catch (error) {
     logError(getErrorMessage(error))

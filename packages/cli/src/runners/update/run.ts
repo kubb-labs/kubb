@@ -14,7 +14,8 @@ import { createSummary } from '../../ui/summary.ts'
 import { formatTable } from '../../ui/table.ts'
 import {
   bumpOf,
-  extensionLabel,
+  byShortId,
+  extensionOption,
   fetchRegistryIndex,
   incompatibility,
   installSpec,
@@ -171,14 +172,10 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       : await clack.multiselect({
           message: 'Pick the extensions to update',
           options: proposals
-            .toSorted((a, b) => toShortId(a.id).localeCompare(toShortId(b.id)))
-            .map((entry) => ({
-              value: entry.id,
-              label: extensionLabel({
-                id: entry.id,
-                text: `${current(entry) ?? 'not installed'} → ${entry.artifact.version}${isMajor(entry) ? ' · major' : ''}`,
-              }),
-            })),
+            .toSorted(byShortId)
+            .map((entry) =>
+              extensionOption({ id: entry.id, text: `${current(entry) ?? 'not installed'} → ${entry.artifact.version}${isMajor(entry) ? ' · major' : ''}` }),
+            ),
           initialValues: defaults.map((entry) => entry.id),
           required: false,
         })

@@ -7,6 +7,8 @@ import { cliHarness } from './harness.ts'
 
 const DEFAULT_REGISTRY = 'https://kubb.dev/registry'
 
+const SUMMARY_MAX_LENGTH = 64
+
 // The message ends up in console and CI logs, so a password in the URL must not.
 function withoutCredentials(value: string): string {
   if (!URL.canParse(value)) return '<not a URL>'
@@ -52,7 +54,7 @@ export function toShortId(id: string): string {
 
 /**
  * The row an extension picker shows, as Kubb Studio's pickers do: the short id, `(community)` for an id that keeps
- * its owner, then `text`, such as a description or a version change.
+ * its owner, then `text`, such as a description or a version change, when it is not empty.
  *
  * @example Official extension
  * `extensionLabel({ id: 'kubb-labs/plugin-zod', text: '1.0.0 → 1.1.0' })` gives `plugin-zod · 1.0.0 → 1.1.0`
@@ -60,7 +62,7 @@ export function toShortId(id: string): string {
  * @example Community extension
  * `extensionLabel({ id: 'acme/plugin-graphql', text: 'GraphQL operations' })` gives `acme/plugin-graphql (community) · GraphQL operations`
  */
-export function extensionLabel({ id, text }: { id: string; text?: string }): string {
+export function extensionLabel({ id, text }: { id: string; text: string }): string {
   const shortId = toShortId(id)
   const community = shortId.includes('/') ? ' (community)' : ''
 
@@ -68,11 +70,62 @@ export function extensionLabel({ id, text }: { id: string; text?: string }): str
 }
 
 /**
- * The first sentence of a registry description, cut to one terminal line.
+ * The picker option for the extension `id`: the id as its value, and the row {@link extensionLabel} builds with `text`.
  */
-export function summarize(description: string, max = 64): string {
+export function extensionOption({ id, text }: { id: string; text: string }): { value: string; label: string } {
+  return { value: id, label: extensionLabel({ id, text }) }
+}
+
+/**
+ * Compares two extensions by short id, the order every extension picker lists them in.
+ */
+export function byShortId(a: { id: string }, b: { id: string }): number {
+  return toShortId(a.id).localeCompare(toShortId(b.id))
+}
+
+/**
+ * A picker filter that matches the search against the id, display name, and description of the extension an option
+ * names. It searches in memory, so typing never waits on the network.
+ */
+export function extensionFilter(entries: Array<RegistryEntry>): (search: string, option: { value: string }) => boolean {
+  const searchText = new Map(entries.map((entry) => [entry.id, `${entry.id} ${entry.manifest.displayName} ${entry.manifest.description}`.toLowerCase()]))
+
+  return (search, option) => searchText.get(option.value)?.includes(search.toLowerCase()) ?? false
+}
+
+/**
+ * The first sentence of a registry description, cut to 64 characters with `…`.
+ */
+export function summarize(description: string): string {
   const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
-  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence
+
+  return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
+}
+
+/**
+ * `ids` in an order where each id comes after the ids its manifest names in `dependencies`, so `kubb add` adds a
+ * plugin before the plugins that need it. Ids that do not depend on each other keep their order. Reversed, the order
+ * removes a plugin before the plugins it needs.
+ */
+export function inDependencyOrder({ ids, entries }: { ids: Array<string>; entries: Array<RegistryEntry> }): Array<string> {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]))
+  const idByName = new Map(entries.map((entry) => [entry.manifest.name, entry.id]))
+  const seen = new Set<string>()
+  const ordered: Array<string> = []
+
+  function visit(id: string): void {
+    if (seen.has(id)) return
+    seen.add(id)
+    for (const name of byId.get(id)?.manifest.dependencies ?? []) {
+      const dependency = idByName.get(name)
+      if (dependency && ids.includes(dependency)) visit(dependency)
+    }
+    ordered.push(id)
+  }
+
+  for (const id of ids) visit(id)
+
+  return ordered
 }
 
 /**

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import { Harness } from '@kubb/core'
 import { vi } from 'vitest'
 
@@ -53,4 +54,17 @@ export async function createProject(packages: Record<string, { version: string; 
     if (manifest) await writeFile(path.join(dir, 'kubb-extension.json'), JSON.stringify(manifest))
   }
   return cwd
+}
+
+/** Makes `process.stdin` a terminal, or not, until the returned handle is disposed. */
+export function stubStdinTTY(isTTY: boolean): Disposable {
+  const original = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY')
+  Object.defineProperty(process.stdin, 'isTTY', { value: isTTY, configurable: true, writable: true })
+
+  return {
+    [Symbol.dispose]() {
+      if (original) Object.defineProperty(process.stdin, 'isTTY', original)
+      if (!original) Reflect.deleteProperty(process.stdin, 'isTTY')
+    },
+  }
 }

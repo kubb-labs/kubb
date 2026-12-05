@@ -43,11 +43,11 @@ flowchart LR
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `[ids...]` | The [registry ids](/docs/5.x/reference/commands#ids). Without ids, the CLI asks you to [pick extensions](#add-search). |
 
-With several ids, `kubb add` adds them in turn. Each one gets its own preview, questions, install, and summary.
+With several ids, `kubb add` adds them in turn, each after the plugins it needs. Each one gets its own preview, questions, install, and summary. Answering no skips that id, and Ctrl+C or Esc stops the run.
 
 ## Pick extensions {#add-search}
 
-Without ids, `kubb add` lists the registry, sorted by id:
+Without ids, `kubb add` lists the registry extensions the project has not installed, sorted by id:
 
 ```text [Output]
 ◆  Pick the extensions to add · 42 in the registry
@@ -61,10 +61,11 @@ Without ids, `kubb add` lists the registry, sorted by id:
 ```
 
 - Each row shows the id, `(community)` for an extension outside `kubb-labs`, and the first sentence of its description.
+- Installed extensions are left out. When every extension is installed, the summary says `No extensions to add`, and the CLI asks nothing.
 - Typing filters on the id, display name, and description.
 - Tab picks an extension, and Enter adds the picked ones in turn.
-- An installed extension cannot be picked, and shows `installed` when you move to it.
 - When you pick nothing, the command ends with `Add canceled` and changes nothing.
+- The list needs a terminal. Without ids, a run with `--yes` or outside a terminal, such as in CI, exits with code 2.
 
 ## Preview and summary {#add-preview}
 
@@ -134,7 +135,7 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 | `1`  | An id is not in the registry.                                                                                                                   |
 | `1`  | The registry cannot be read, or the extension does not support the Kubb or Node.js version.                                                     |
 | `1`  | No config is found for a plugin or parser, an install fails, or the config edit fails. A failed runtime library install still edits the config. |
-| `2`  | An id is not `owner/slug` or `slug` (nothing is added), `--yes` has no id, or a flag is unknown.                                                |
+| `2`  | An id is not `owner/slug` or `slug` (nothing is added), no id is passed with `--yes` or outside a terminal, or a flag is unknown.               |
 
 With several ids, an id that fails sets the exit code, and the ids after it still run.
 

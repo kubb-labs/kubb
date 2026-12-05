@@ -1,6 +1,6 @@
 import { Diagnostics, Harness } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchRegistryIndex, isOutdated, registryUrl, toRegistryId } from './registry.ts'
+import { extensionLabel, fetchRegistryIndex, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
 
 afterEach(() => {
   delete process.env.KUBB_REGISTRY
@@ -18,6 +18,26 @@ describe('toRegistryId', () => {
         diagnostic: expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' }),
       }),
     )
+  })
+})
+
+describe('extensionLabel', () => {
+  it.each([
+    { label: 'an official id', id: 'kubb-labs/plugin-zod', text: 'Zod schemas from your spec', expected: 'plugin-zod · Zod schemas from your spec' },
+    { label: 'a community id', id: 'acme/plugin-graphql', text: 'GraphQL operations', expected: 'acme/plugin-graphql (community) · GraphQL operations' },
+    { label: 'empty text', id: 'acme/plugin-graphql', text: '', expected: 'acme/plugin-graphql (community)' },
+  ])('labels $label', ({ id, text, expected }) => {
+    expect(extensionLabel({ id, text })).toBe(expected)
+  })
+})
+
+describe('summarize', () => {
+  it('keeps the first sentence without its period', () => {
+    expect(summarize('Zod schemas from your spec. Also writes mocks.')).toBe('Zod schemas from your spec')
+  })
+
+  it('cuts a longer sentence to 64 characters, ending with …', () => {
+    expect(summarize(`${'a'.repeat(70)}.`)).toBe(`${'a'.repeat(63)}…`)
   })
 })
 

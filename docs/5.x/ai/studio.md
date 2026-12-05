@@ -90,8 +90,8 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 
 A tool asks you to choose when the call leaves a choice open:
 
-- `kubb_studio_add` or `kubb_studio_remove` without extensions: you pick as many as you like. `kubb_studio_add` offers the registry extensions the agent does not have, official and community. `kubb_studio_remove` offers the installed ones, without the extensions that ship with `kubb`.
-- `kubb_studio_update` without extensions: you pick from the extensions that have a newer version. A major version starts unticked, as in `kubb update`, since it can break the generated code. A client without the picker applies every update but the majors, without asking which.
+- `kubb_studio_add` or `kubb_studio_remove` without extensions: you pick as many as you like. `kubb_studio_add` offers the registry extensions, official and community, and `kubb_studio_remove` offers the installed ones. Installed extensions, adapters for remove, and the extensions that ship with `kubb` are left out.
+- `kubb_studio_update` without extensions: you pick from the extensions that have a newer version. A major version starts unselected, as in `kubb update`, since it can break the generated code. A client without the picker applies every update except majors, without asking which.
 - `kubb_studio_add` with a plugin that needs an HTTP client, such as `plugin-react-query`: you pick the client, `plugin-fetch` by default.
 - `kubb_studio_config` with an option but no value: you pick one of the option's choices.
 - A `kubb.config.ts` with several entries, when the call names none: `kubb_studio_config` and the extension tools ask which entry to use.

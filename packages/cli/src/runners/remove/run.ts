@@ -4,12 +4,24 @@ import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readConfig, readImports } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
-import { Diagnostics, type InstalledPackage, readInstalledPackages, type RegistryEntry } from '@kubb/core'
+import { Diagnostics, readInstalledPackages } from '@kubb/core'
+import type { InstalledPackage, RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
-import { closestIds, extensionLabel, fetchRegistryIndex, registryUrl, summarize, toRegistryId, toShortId } from '../../utils/registry.ts'
+import {
+  byShortId,
+  closestIds,
+  extensionFilter,
+  extensionOption,
+  fetchRegistryIndex,
+  inDependencyOrder,
+  registryUrl,
+  summarize,
+  toRegistryId,
+  toShortId,
+} from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager, uninstallPackages } from '../init/utils.ts'
 
@@ -28,6 +40,12 @@ type Project = {
   installed: Array<InstalledPackage>
   source: string
 }
+
+/**
+ * How one id ended, when the ids after it need to know: `canceled` stops the run, and a dry run hands on the config
+ * source it planned, since it wrote nothing.
+ */
+type RemoveResult = 'canceled' | { plannedSource: string } | undefined
 
 type RemoveExtensionOptions = Project & {
   id: string
@@ -58,7 +76,6 @@ function removedLines({ before, after }: { before: string; after: string }): Arr
     .map((line) => line.trim())
 }
 
-/** The installed packages and the config source. */
 async function readProject({ cwd, configFile }: { cwd: string; configFile: string }): Promise<Project> {
   const [installed, source] = await Promise.all([readInstalledPackages({ root: cwd }), read(configFile)])
 
@@ -66,31 +83,49 @@ async function readProject({ cwd, configFile }: { cwd: string; configFile: strin
 }
 
 /**
- * The installed extensions the registry lists, less the ones that ship with `kubb`, sorted by short id.
+ * The ids picked from the installed extensions the registry lists, except adapters and the extensions that ship with
+ * `kubb`. Empty when there is nothing to remove, nothing is picked, or the prompt is canceled, after a summary that
+ * says which.
  */
-function removableEntries({ entries, installed }: { entries: Array<RegistryEntry>; installed: Array<InstalledPackage> }): Array<RegistryEntry> {
+async function pickExtensions({
+  entries,
+  installed,
+  summary,
+}: {
+  entries: Array<RegistryEntry>
+  installed: Array<InstalledPackage>
+  summary: ReturnType<typeof createSummary>
+}): Promise<Array<string>> {
   const packages = new Set(installed.map((item) => item.package))
+  const removable = entries
+    .filter(
+      (entry) => packages.has(entry.artifact.package) && entry.manifest.kind !== extensionKinds.adapter && !BUNDLED_PACKAGES.includes(entry.artifact.package),
+    )
+    .toSorted(byShortId)
+  if (!removable.length) {
+    summary('No installed extensions to remove', 'success', ['  Adapters and extensions that ship with kubb are not listed.'])
 
-  return entries
-    .filter((entry) => packages.has(entry.artifact.package) && !BUNDLED_PACKAGES.includes(entry.artifact.package))
-    .toSorted((a, b) => toShortId(a.id).localeCompare(toShortId(b.id)))
-}
+    return []
+  }
 
-/** The ids picked from `entries`. Empty when nothing is picked or the prompt is canceled. */
-async function selectExtensions(entries: Array<RegistryEntry>): Promise<Array<string>> {
   const ids = await clack.autocompleteMultiselect({
     message: 'Pick the extensions to remove',
-    placeholder: 'Search',
-    options: entries.map((entry) => ({ value: entry.id, label: extensionLabel({ id: entry.id, text: summarize(entry.manifest.description) }) })),
-    required: false,
+    options: removable.map((entry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })),
+    filter: extensionFilter(removable),
   })
+  if (clack.isCancel(ids) || !ids.length) {
+    summary('Remove canceled', 'canceled', ['  No changes made'])
 
-  return clack.isCancel(ids) ? [] : ids
+    return []
+  }
+
+  return ids
 }
 
 /**
  * Removes one extension: its checks, preview, confirmation, config edit, uninstall, and its own
- * summary. A failure sets the exit code and ends only this id.
+ * summary. A failure sets the exit code and ends only this id. Ctrl+C or Esc at the confirmation
+ * returns `canceled`, and a plain no skips only this id.
  */
 async function removeExtension({
   id,
@@ -105,8 +140,8 @@ async function removeExtension({
   uninstall,
   dryRun,
   summary,
-}: RemoveExtensionOptions): Promise<void> {
-  const fail = (title: string, lines: ReadonlyArray<string>) => {
+}: RemoveExtensionOptions): Promise<RemoveResult> {
+  const fail = (title: string, lines: ReadonlyArray<string>): undefined => {
     summary(title, 'failed', lines)
     process.exitCode = 1
   }
@@ -180,13 +215,15 @@ async function removeExtension({
 
     if (dryRun) {
       summary(`${kind} not removed`, 'planned', ['Dry run: nothing was uninstalled or written. Run the same command without --dry-run to remove it.'])
-      return
+
+      return { plannedSource: preview.source }
     }
 
     const confirmed = yes || (await clack.confirm({ message: 'Remove it?', initialValue: true }))
     if (clack.isCancel(confirmed) || !confirmed) {
       summary('Remove canceled', 'canceled', [`  ${kind}  ${manifest.name}`, '  No changes made'])
-      return
+
+      return clack.isCancel(confirmed) ? 'canceled' : undefined
     }
 
     if (preview.changed) {
@@ -215,10 +252,11 @@ async function removeExtension({
 
 /**
  * Removes plugins or parsers from `kubb.config.ts` and uninstalls their packages. Without ids, asks
- * which of the installed ones to remove. Runs the ids one after the other, each with its own preview,
- * confirmation, and summary, and keeps a failed id's exit code. Refuses the adapter, which the config
- * needs, and an extension another one in the config depends on. With `dryRun`, stops after each
- * preview: uninstalls nothing and leaves the config as it is.
+ * which of the installed ones to remove. Runs the ids one after the other, each before the plugins it
+ * needs, with its own preview, confirmation, and summary, and keeps a failed id's exit code. Ctrl+C or
+ * Esc at a question stops the run. Refuses the adapter, which the config needs, and an extension
+ * another one in the config depends on. With `dryRun`, stops after each preview: uninstalls nothing
+ * and leaves the config as it is.
  */
 export async function run({ ids, configPath, yes, uninstall, dryRun = false }: RemoveOptions): Promise<void> {
   const cwd = process.cwd()
@@ -226,12 +264,13 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
   logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Remove ')) })
 
   try {
-    if (!ids.length && yes)
+    // The list to pick from needs a person at a terminal.
+    if (!ids.length && !isInteractiveRun({ yes }))
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,
         severity: 'error',
-        message: 'Pass registry ids, such as plugin-zod, when using --yes.',
-        help: 'Run `kubb remove plugin-zod --yes`, or drop `--yes` to pick from a list.',
+        message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
+        help: 'Run `kubb remove plugin-zod --yes`, or run `kubb remove` in a terminal to pick from a list.',
       })
     // Every id is checked before the first one is removed, and an id named twice runs once.
     const named = new Map(ids.map((input) => [toRegistryId(input), input]))
@@ -249,22 +288,30 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
       promise: Promise.all([fetchRegistryIndex({ registry: registryUrl() }), readProject({ cwd, configFile })]),
     })
 
-    const removable = removableEntries({ entries, installed: project.installed })
-    if (!named.size && !removable.length) {
-      summary('No installed extensions to remove', 'success', ['  The ones that ship with kubb stay.'])
-
-      return
-    }
-    const picked = named.size ? [...named.keys()] : await selectExtensions(removable)
-    if (!picked.length) {
-      summary('Remove canceled', 'canceled', ['  No changes made'])
-
-      return
-    }
-    for (const [index, id] of picked.entries()) {
-      // Removing an extension changes the config and the installed packages the next one reads.
-      const current = index === 0 ? project : await readProject({ cwd, configFile })
-      await removeExtension({ id, input: named.get(id) ?? id, entries, ...current, configFile, configName, cwd, yes, uninstall, dryRun, summary })
+    const picked = named.size ? [...named.keys()] : await pickExtensions({ entries, installed: project.installed, summary })
+    let current: Project | undefined = project
+    // Reversed, so a plugin leaves the config before the plugins it needs.
+    for (const [index, id] of inDependencyOrder({ ids: picked, entries }).toReversed().entries()) {
+      // The summary of the id before closed its block, so each later id opens one of its own.
+      if (index > 0) logIntro({ title: toShortId(id) })
+      const idSummary = index === 0 ? summary : createSummary(process.hrtime())
+      current ??= await readProject({ cwd, configFile })
+      const result = await removeExtension({
+        id,
+        input: named.get(id) ?? id,
+        entries,
+        ...current,
+        configFile,
+        configName,
+        cwd,
+        yes,
+        uninstall,
+        dryRun,
+        summary: idSummary,
+      })
+      if (result === 'canceled') return
+      // A real run changed the files, so the next id reads them again. A dry run wrote nothing, so the next id previews from the config this one planned.
+      current = dryRun ? { ...current, source: result?.plannedSource ?? current.source } : undefined
     }
   } catch (error) {
     logError(getErrorMessage(error))

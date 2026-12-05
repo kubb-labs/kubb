@@ -41,7 +41,7 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `[ids...]` | No       | The [registry ids](/docs/5.x/reference/commands#ids). Without ids, the CLI asks you to [pick extensions](#remove-pick). |
 
-With several ids, `kubb remove` removes them in turn. Each one gets its own preview, confirmation, and summary.
+With several ids, `kubb remove` removes them in turn, each before the plugins it needs. Each one gets its own preview, confirmation, and summary. Answering no skips that id, and Ctrl+C or Esc stops the run.
 
 ## Pick extensions {#remove-pick}
 
@@ -56,10 +56,11 @@ Without ids, `kubb remove` lists the installed extensions that the registry has,
 │  ↑/↓ to navigate • Tab: select • Enter: confirm • Type: to search
 ```
 
-- The extensions that ship with `kubb` are left out.
+- Adapters and the extensions that ship with `kubb` are left out.
 - Tab picks an extension, and Enter removes the picked ones in turn.
 - When you pick nothing, the command ends with `Remove canceled` and changes nothing.
 - When nothing is left to pick, the summary says `No installed extensions to remove`, and the CLI asks nothing.
+- The list needs a terminal. Without ids, a run with `--yes` or outside a terminal, such as in CI, exits with code 2.
 
 ## What it removes
 
@@ -87,11 +88,11 @@ Without ids, `kubb remove` lists the installed extensions that the registry has,
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                                      |
-| ---- | --------------------------------------------------------------------------------------------------------- |
-| `0`  | The extensions are removed, are not in the project, or a prompt was canceled.                             |
-| `1`  | An id is not in the registry, no config is found, an extension cannot be removed, or the uninstall fails. |
-| `2`  | An id is not `owner/slug` or `slug` (nothing is removed), `--yes` has no id, or a flag is unknown.        |
+| Code | When                                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The extensions are removed, are not in the project, or a prompt was canceled.                                                       |
+| `1`  | An id is not in the registry, no config is found, an extension cannot be removed, or the uninstall fails.                           |
+| `2`  | An id is not `owner/slug` or `slug` (nothing is removed), no id is passed with `--yes` or outside a terminal, or a flag is unknown. |
 
 With several ids, an id that fails sets the exit code, and the ids after it still run.
 
