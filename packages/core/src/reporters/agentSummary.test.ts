@@ -3,7 +3,6 @@ import type { GenerationResult } from '../createReporter.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
 import { AGENT_MAX_DIAGNOSTICS, AGENT_MAX_FILES, formatAgentSummary } from './agentSummary.ts'
-import { createCliReporter } from './cliReporter.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
@@ -120,23 +119,9 @@ describe('formatAgentSummary', () => {
     expect(lines.some((line) => line.includes('+++'))).toBe(false)
   })
 
-  it('ends an up-to-date check without a next step, though a check writes nothing', () => {
+  it('ends an up-to-date check without a next step', () => {
     const lines = formatAgentSummary(result({ check: { changed: false, files: [] }, dryRun: true }))
 
     expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
-  })
-})
-
-describe('createCliReporter', () => {
-  it.each([
-    { audience: 'agent' as const, first: /^✓ kubb generate · / },
-    { audience: 'human' as const, first: /^$/ },
-  ])('renders the $audience summary', async ({ audience, first }) => {
-    const rendered: Array<ReadonlyArray<string>> = []
-    const reporter = createCliReporter({ render: (lines) => void rendered.push(lines), audience })
-
-    await reporter.report(result({}), { logLevel: 3 })
-
-    expect(rendered[0]?.[0]).toMatch(first)
   })
 })

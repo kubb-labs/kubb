@@ -19,10 +19,15 @@ const consoleRenderer: SummaryRenderer = (lines, { title, status }) => {
   }
 }
 
+/** Renders the agent summary as it is: no blank line before it and no colored title, since its first line says it all. */
+const plainRenderer: SummaryRenderer = (lines) => {
+  console.log(lines.join('\n'))
+}
+
 export type CliReporterOptions = {
   /**
    * Sends the summary through output the host already owns, so it lands inside that host's grouping instead of
-   * alongside it. Omit it for plain `console.log` lines.
+   * alongside it. Omit it for plain `console.log` lines: a colored title for a person, the bare lines for an agent.
    */
   render?: SummaryRenderer
   /**
@@ -42,7 +47,7 @@ export type CliReporterOptions = {
  * const reporter = createCliReporter({ render: (lines) => lines.forEach((line) => clack.log.message(line)) })
  * ```
  */
-export function createCliReporter({ render = consoleRenderer, audience = 'human' }: CliReporterOptions = {}): Reporter {
+export function createCliReporter({ audience = 'human', render = audience === 'agent' ? plainRenderer : consoleRenderer }: CliReporterOptions = {}): Reporter {
   return createReporter({
     name: 'cli',
     report(result, { logLevel }) {
