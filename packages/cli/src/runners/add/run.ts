@@ -121,7 +121,8 @@ async function readProject({ cwd, configFile }: { cwd: string; configFile: strin
 }
 
 /**
- * The ids picked from the registry extensions the project has not installed. Empty when there is nothing to add,
+ * The ids picked from the registry extensions the project has not installed, less the ones that ship with `kubb`.
+ * Empty when there is nothing to add,
  * nothing is picked, or the prompt is canceled, after a summary that says which.
  */
 async function pickExtensions({
@@ -143,7 +144,8 @@ async function pickExtensions({
       help: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
     })
 
-  const packages = new Set(installed.map((item) => item.package))
+  // The extensions that ship with `kubb` count as installed, as `kubb list` and Kubb Studio count them.
+  const packages = new Set([...installed.map((item) => item.package), ...BUNDLED_PACKAGES])
   const addable = entries.filter((entry) => !packages.has(entry.artifact.package)).toSorted(byShortId)
   if (!addable.length) {
     summary('No extensions to add', 'success', ['  Every extension the registry lists is installed.'])

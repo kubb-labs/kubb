@@ -61,7 +61,7 @@ Without ids, `kubb add` lists the registry extensions the project has not instal
 ```
 
 - Each row shows the id, `(community)` for an extension outside `kubb-labs`, and the first sentence of its description.
-- Installed extensions are left out. When every extension is installed, the summary says `No extensions to add`, and the CLI asks nothing.
+- Installed extensions and the ones that ship with `kubb` are left out. When every extension is installed, the summary says `No extensions to add`, and the CLI asks nothing.
 - Typing filters on the id, display name, and description.
 - Tab picks an extension, and Enter adds the picked ones in turn.
 - When you pick nothing, the command ends with `Add canceled` and changes nothing.

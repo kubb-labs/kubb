@@ -7,6 +7,6 @@
 
 - Each id runs in turn with its own preview, confirmation, and summary. `kubb add` adds a plugin before the plugins that need it, and `kubb remove` removes it after them.
 - Answering no skips one id, and Ctrl+C or Esc stops the run. When an id fails, the exit code stays non-zero and the next ids still run.
-- `kubb add` lists only the extensions the project has not installed. `kubb remove` lists the installed ones, except adapters and the extensions that ship with `kubb`.
+- `kubb add` lists only the extensions the project has not installed, and none that ship with `kubb`. `kubb remove` lists the installed ones, except adapters and the extensions that ship with `kubb`.
 - Without ids, `--yes` or a run outside a terminal, such as in CI, exits with code 2.
 - The pickers of `kubb add`, `kubb remove`, and `kubb update` show each extension the way Kubb Studio does, sorted by id, such as `plugin-zod · Zod schemas from your spec` or `plugin-ts · 1.2.0 → 2.0.0 · major`.

@@ -150,13 +150,18 @@ describe('kubb add', () => {
     const adapterX = registryEntry({ name: 'adapter-x', version: '2.0.0', kind: extensionKinds.adapter })
     // Sorted by full id, kubb-labs/plugin-zod would come before lorem/plugin-w.
     const pluginW = { ...registryEntry({ name: 'plugin-w', version: '1.0.0' }), id: 'lorem/plugin-w' }
-    stubFetch({ body: registryIndex([pluginZod, pluginW, adapterX, pluginX]) })
+    // Ships with `kubb`, so it counts as installed.
+    const pluginBarrel = {
+      ...registryEntry({ name: 'plugin-barrel', version: '5.2.0', artifact: { package: '@kubb/plugin-barrel' } }),
+      id: 'kubb-labs/plugin-barrel',
+    }
+    stubFetch({ body: registryIndex([pluginZod, pluginW, adapterX, pluginX, pluginBarrel]) })
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { '@acme/kubb-adapter-x': '^2.0.0' } }))
 
     await run({ ids: [], yes: false, install: false })
 
     const prompt = vi.mocked(clack.autocompleteMultiselect).mock.calls[0]![0]
-    expect(prompt.message).toBe('Pick the extensions to add · 4 in the registry')
+    expect(prompt.message).toBe('Pick the extensions to add · 5 in the registry')
     expect(prompt.options).toStrictEqual([
       { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
       { value: 'lorem/plugin-w', label: 'lorem/plugin-w (community) · An extension' },
