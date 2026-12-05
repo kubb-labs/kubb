@@ -52,7 +52,7 @@ export class Walk {
     this.#progress = progress
     const { writer, silent, human, text, onRun } = ctx
     const { state } = this
-    if (silent) {
+    if (silent || !human) {
       return
     }
 
@@ -63,13 +63,9 @@ export class Walk {
       spinner.start('Generating')
     })
 
-    // Plugins all end after one shared node walk, so per-node hooks keep the step live; plain output would get a line per node.
-    if (human) {
-      onRun('kubb:generate:schema', (node, { plugin }) => this.#onNode({ key: `schema:${node.name}`, name: node.name ?? 'schema', plugin: plugin.name }))
-      onRun('kubb:generate:operation', (node, { plugin }) =>
-        this.#onNode({ key: `operation:${node.operationId}`, name: node.operationId, plugin: plugin.name }),
-      )
-    }
+    // Plugins all end after one shared node walk, so per-node hooks keep the step live.
+    onRun('kubb:generate:schema', (node, { plugin }) => this.#onNode({ key: `schema:${node.name}`, name: node.name ?? 'schema', plugin: plugin.name }))
+    onRun('kubb:generate:operation', (node, { plugin }) => this.#onNode({ key: `operation:${node.operationId}`, name: node.operationId, plugin: plugin.name }))
 
     // Buffered, not printed: a step redraws over anything written while it runs.
     onRun('kubb:plugin:end', ({ plugin, duration, success }) => {

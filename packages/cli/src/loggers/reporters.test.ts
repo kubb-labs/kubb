@@ -23,10 +23,15 @@ import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as env from '../utils/env.ts'
 import installReporters from './reporters.ts'
-import { createAgentWriter } from './agentWriter.ts'
 import { createPlainWriter } from './plainWriter.ts'
+import type { LoggerWriter } from './types.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
+
+/** Draws the human view as lines, so an assertion can read what a person at a terminal sees. */
+function createRichLines(write: (line: string) => void): LoggerWriter {
+  return { ...createPlainWriter(write), mode: 'rich' }
+}
 
 /**
  * Writes the way `FileManager.write` does: one read of the stored file, skipped under a folder that
@@ -72,7 +77,7 @@ async function summarize({
   const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean }, storage }).config
   const hooks = new Hookable<KubbHooks>()
   const lines: Array<string> = []
-  installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createPlainWriter((line) => lines.push(line)) })
+  installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createRichLines((line) => lines.push(line)) })
   await hooks.callHook('kubb:generation:start', { config })
   await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
   if (clean) await storage.empty(output)
@@ -167,7 +172,7 @@ describe('installReporters', () => {
         logLevel: logLevel.info,
         reporters: [cliReporter, createReporter({ name: 'custom', report: (result) => void reports.push(result) })],
         dryRun,
-        writer: createPlainWriter((line) => lines.push(line)),
+        writer: createRichLines((line) => lines.push(line)),
       })
       await hooks.callHook('kubb:generation:start', { config })
       await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
@@ -239,12 +244,12 @@ describe('installReporters', () => {
   })
 
   it.each([
-    [logLevel.info, false],
-    [logLevel.verbose, true],
-  ])('names each written file in plain output only at the verbose level (log level %s)', async (level, named) => {
+    ['rich', createRichLines, true],
+    ['plain', createPlainWriter, false],
+  ] as const)('shows the write progress, naming each file, only in %s output', async (_mode, createWriter, shown) => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
-    installReporters({ hooks, logLevel: level, reporters: [cliReporter], writer: createPlainWriter((line) => lines.push(line)) })
+    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createWriter((line) => lines.push(line)) })
     const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen' }, storage: memoryStorage() }).config
     const files = (['a.ts', 'b.ts'] as const).map((name) => ast.factory.createFile({ path: `/tmp/gen/${name}`, baseName: name }))
     await hooks.callHook('kubb:generation:start', { config })
@@ -255,9 +260,9 @@ describe('installReporters', () => {
     await hooks.callHook('kubb:files:processing:end', { files, unchanged: [] })
 
     const text = stripVTControlCharacters(lines.join('\n'))
-    expect(text).toContain('Generating 2 files')
-    expect(text).toContain('Generated 2 files in memory')
-    expect(text.includes('Generating gen/a.ts')).toBe(named)
+    expect(text.includes('Generating 2 files')).toBe(shown)
+    expect(text.includes('Generating gen/a.ts')).toBe(shown)
+    expect(text.includes('Generated 2 files in memory')).toBe(shown)
   })
 
   describe('changed files', () => {
@@ -267,9 +272,9 @@ describe('installReporters', () => {
       root = undefined
     })
 
-    // Generates an edited `pet.ts` and a new `tag.ts` with `reporter` installed, and returns what it wrote to stdout. `agent`
-    // draws through the agent writer.
-    async function generateWith({ reporter, agent = false }: { reporter: typeof jsonReporter; agent?: boolean }): Promise<string> {
+    // Generates an edited `pet.ts` and a new `tag.ts` with `reporter` installed, and returns what it wrote to stdout. `plain`
+    // draws through the plain writer.
+    async function generateWith({ reporter, plain = false }: { reporter: typeof jsonReporter; plain?: boolean }): Promise<string> {
       root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
       const writes: Array<string> = []
       using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -284,7 +289,7 @@ describe('installReporters', () => {
       const storage = fsStorage()
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output }, storage }).config
       const hooks = new Hookable<KubbHooks>()
-      const writer = agent ? createAgentWriter((line) => writes.push(`${line}\n`)) : undefined
+      const writer = plain ? createPlainWriter((line) => writes.push(`${line}\n`)) : undefined
       installReporters({ hooks, logLevel: logLevel.info, reporters: [reporter], writer })
       await hooks.callHook('kubb:generation:start', { config })
       await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
@@ -310,8 +315,8 @@ describe('installReporters', () => {
       ])
     })
 
-    it('hands the agent summary each changed file with its status and line counts', async () => {
-      const text = await generateWith({ reporter: cliReporter, agent: true })
+    it('hands the plain summary each changed file with its status and line counts', async () => {
+      const text = await generateWith({ reporter: cliReporter, plain: true })
 
       expect(text).toMatch(/^✓ kubb generate · 2 files changed · \+3 -1/)
       expect(text).toContain('modified  gen/pet.ts  +2 -1')
@@ -324,7 +329,7 @@ describe('installReporters', () => {
     const called: Array<string> = []
     const spied = [cliReporter, jsonReporter].map((reporter) => ({ ...reporter, report: async () => void called.push(reporter.name) }))
 
-    installReporters({ hooks, logLevel: logLevel.info, reporters: spied, writer: createAgentWriter(() => {}) })
+    installReporters({ hooks, logLevel: logLevel.info, reporters: spied, writer: createPlainWriter(() => {}) })
     await hooks.callHook('kubb:generation:end', {
       config: { root: '/tmp', output: { path: 'gen' }, plugins: [] } as unknown as Config,
       storage: memoryStorage(),
@@ -401,18 +406,18 @@ describe('installReporters', () => {
   }
 
   /**
-   * Both loggers open a group, but only the plain one writes it with `console.log`: clack draws
-   * straight to the stream. Colors are stripped, since the stubbed terminal makes `styleText` emit them.
+   * Runs one config and returns what reached `console.log`. Only the plain logger writes there: clack draws straight
+   * to the stream. Colors are stripped, since the stubbed terminal makes `styleText` emit them.
    */
-  async function renderGroup() {
+  async function renderRun() {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
+    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config
 
     installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter] })
-    await hooks.callHook('kubb:generation:start', {
-      config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config,
-    })
+    await hooks.callHook('kubb:generation:start', { config })
+    await hooks.callHook('kubb:generation:end', { config, storage: memoryStorage(), filesCreated: 0, status: 'success', hrStart: process.hrtime() })
 
     return lines
   }
@@ -424,13 +429,13 @@ describe('installReporters', () => {
     using _stdout = withInteractiveStdout()
     using _agent = vi.mocked(getAgentProfile).mockReturnValue({ isAgent: Boolean(agentName), name: agentName })
 
-    expect((await renderGroup()).includes('petstore')).toBe(plain)
+    expect((await renderRun()).some((line) => line.startsWith('✓ kubb generate'))).toBe(plain)
   })
 
   it('prints the problems of a config that never ended before its group closes', async () => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
-    const writer = { ...createPlainWriter((line) => lines.push(stripVTControlCharacters(line))), mode: 'rich' as const }
+    const writer = createRichLines((line) => lines.push(line))
     installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer })
     const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() }) as unknown as Config
 
@@ -444,18 +449,18 @@ describe('installReporters', () => {
   })
 })
 
-describe('agent output', () => {
+describe('plain output', () => {
   const problem = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } as const
 
-  function agentConfig(name: string): Config {
+  function plainConfig(name: string): Config {
     return { name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config
   }
 
-  /** Installs the `cli` reporter with the agent writer, and returns the blocks it printed. */
-  function installAgent() {
+  /** Installs the `cli` reporter with the plain writer, and returns the blocks it printed. */
+  function installPlain() {
     const hooks = new Hookable<KubbHooks>()
     const blocks: Array<string> = []
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createAgentWriter((block) => blocks.push(block)) })
+    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createPlainWriter((block) => blocks.push(block)) })
 
     return { hooks, blocks }
   }
@@ -472,8 +477,8 @@ describe('agent output', () => {
   }
 
   it('prints only the summary, without the group, steps, or progress', async () => {
-    const { hooks, blocks } = installAgent()
-    const config = agentConfig('petstore')
+    const { hooks, blocks } = installPlain()
+    const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
@@ -486,8 +491,8 @@ describe('agent output', () => {
   })
 
   it('prints a problem from inside a build once, in the summary after the headline', async () => {
-    const { hooks, blocks } = installAgent()
-    const config = agentConfig('petstore')
+    const { hooks, blocks } = installPlain()
+    const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
@@ -499,11 +504,11 @@ describe('agent output', () => {
   })
 
   it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
-    const { hooks, blocks } = installAgent()
+    const { hooks, blocks } = installPlain()
 
-    await hooks.callHook('kubb:generation:start', { config: agentConfig('first') })
+    await hooks.callHook('kubb:generation:start', { config: plainConfig('first') })
     await hooks.callHook('kubb:error', { error: new Error('parser crashed') })
-    await hooks.callHook('kubb:generation:start', { config: agentConfig('second') })
+    await hooks.callHook('kubb:generation:start', { config: plainConfig('second') })
 
     expect(blocks).toHaveLength(1)
     expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: parser crashed/)
@@ -518,8 +523,8 @@ describe('agent output', () => {
         throw new Error('disk full')
       },
     })
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [failing, cliReporter], writer: createAgentWriter((block) => blocks.push(block)) })
-    const config = agentConfig('petstore')
+    installReporters({ hooks, logLevel: logLevel.info, reporters: [failing, cliReporter], writer: createPlainWriter((block) => blocks.push(block)) })
+    const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
@@ -530,8 +535,8 @@ describe('agent output', () => {
   })
 
   it('prints the warnings of a build after its summary, without color', async () => {
-    const { hooks, blocks } = installAgent()
-    const config = agentConfig('petstore')
+    const { hooks, blocks } = installPlain()
+    const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:warn', { message: 'Prettier not found' })
@@ -543,8 +548,8 @@ describe('agent output', () => {
   })
 
   it('prints only the output of a failed command, after the summary', async () => {
-    const { hooks, blocks } = installAgent()
-    const config = agentConfig('petstore')
+    const { hooks, blocks } = installPlain()
+    const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:command:start', { id: '1', command: 'prettier', args: ['--write'] })
@@ -564,7 +569,7 @@ describe('agent output', () => {
   })
 
   it('prints a problem outside a build as it comes', async () => {
-    const { hooks, blocks } = installAgent()
+    const { hooks, blocks } = installPlain()
 
     await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
 
@@ -572,7 +577,7 @@ describe('agent output', () => {
   })
 
   it('leaves out the update notice', async () => {
-    const { hooks, blocks } = installAgent()
+    const { hooks, blocks } = installPlain()
 
     await hooks.callHook('kubb:diagnostic', { diagnostic: Diagnostics.update({ currentVersion: '5.0.0', latestVersion: '5.1.0' }) })
 
@@ -580,10 +585,10 @@ describe('agent output', () => {
   })
 
   it('separates the summaries of several configs with a blank line', async () => {
-    const { hooks, blocks } = installAgent()
+    const { hooks, blocks } = installPlain()
 
     for (const name of ['first', 'second']) {
-      const config = agentConfig(name)
+      const config = plainConfig(name)
       await hooks.callHook('kubb:generation:start', { config })
       await end({ hooks, config })
     }
@@ -595,7 +600,7 @@ describe('agent output', () => {
 describe('studio session events', () => {
   /**
    * A `kubb studio` connection emits `studio:*` on the same emitter as its generations, so the
-   * loggers `kubb generate` installs render the whole command. Non-TTY here, so `plainWriter`
+   * loggers `kubb generate` installs render the whole command. Non-TTY here, so the plain writer
    * answers and the output is plain text.
    */
   async function render(emit: (hooks: Hookable<KubbHooks>) => Promise<void> | void, level: number = logLevel.info) {
@@ -627,9 +632,7 @@ describe('studio session events', () => {
 
     expect(lines).toStrictEqual([
       '✓ Connected to http://localhost:3000 · v5.0.6 · Studio v5.1.0',
-      'Ready for runs',
       '14:05:02  saveConfig ✓ (applied 2/3 edits to kubb.config.ts)',
-      'Ready for runs',
       'Retrying connection to Kubb Studio in 30.00s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
       '⚠ Another process connected to Kubb Studio as this agent, so this one stopped',

@@ -15,11 +15,11 @@ import type { Spinner } from './spinner.ts'
 export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; phases: Phases }
 
 export type PrinterState = {
-  /** Whether diagnostics wait for the build to end. For an agent, errors and warnings wait too, so its verdict comes first. */
+  /** Whether diagnostics wait for the build to end. In plain output, errors and warnings wait too, so the verdict comes first. */
   holding: boolean
   /** Problems held back until the build ends. */
   problems: Array<ProblemDiagnostic>
-  /** Warnings held back for an agent, printed after its summary. */
+  /** Warnings held back in plain output, printed after the summary. */
   notes: Array<string>
   /** The finished config's diagnostics, for the closing verdict. */
   diagnostics: Array<Diagnostic>
@@ -27,7 +27,7 @@ export type PrinterState = {
   spec: { path: string; adapter: Adapter; source: Promise<string | undefined> } | undefined
 }
 
-/** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for an agent. */
+/** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for plain output. */
 export class Printer {
   readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
@@ -35,7 +35,7 @@ export class Printer {
 
   constructor({ ctx, spinner, progress, phases }: PrinterOptions) {
     this.#ctx = ctx
-    const { writer, silent, human, agent, logLevel, text, line, hooks } = ctx
+    const { writer, silent, human, logLevel, text, line, hooks } = ctx
     const audience = human ? 'human' : 'agent'
     const { state } = this
     const formatOptions: DiagnosticFormatOptions = {
@@ -52,7 +52,7 @@ export class Printer {
       }
 
       const formatted = line(styleText('yellow', '⚠'), message, logLevel >= logLevelMap.info ? info : undefined)
-      if (agent && state.holding) {
+      if (!human && state.holding) {
         state.notes.push(formatted)
         return
       }
@@ -71,16 +71,14 @@ export class Printer {
       const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
       const help = Diagnostics.isError(error) ? error.diagnostic.help : undefined
       const problem: ProblemDiagnostic = { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
-      // An agent's summary lists the build's errors with the result. A person sees an error as soon as it happens.
-      if (agent && state.holding) {
+      // The plain summary lists the build's errors with the result. A person sees an error as soon as it happens.
+      if (!human && state.holding) {
         state.problems.push(problem)
         return
       }
       const [headline = '', ...details] = Diagnostics.format(problem, formatOptions)
 
       if (!human) {
-        spinner.stop()
-        progress.stop()
         writer.diagnostic([headline, ...details])
         return
       }
@@ -107,7 +105,11 @@ export class Printer {
       spinner.stop()
       progress.stop()
 
+      // The update notice is for a person who can act on it, not for CI or an agent.
       if (Diagnostics.isUpdate(diagnostic)) {
+        if (!human) {
+          return
+        }
         writer.update(
           [
             `\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``,
@@ -193,12 +195,12 @@ export class Printer {
     return this.#writeProblems(this.state.problems.splice(0), headline)
   }
 
-  /** Drops the problems held back so far, because the agent summary lists them, and prints the next ones as they come. */
+  /** Drops the problems held back so far, because the plain summary lists them, and prints the next ones as they come. */
   discard(): void {
     Object.assign(this.state, { holding: false, problems: [] })
   }
 
-  /** Prints the warnings held back for an agent as one block. */
+  /** Prints the warnings held back for plain output as one block. */
   flushNotes(): void {
     const notes = this.state.notes.splice(0)
     if (notes.length) this.#ctx.writer.warn(notes.join('\n'))
@@ -208,7 +210,7 @@ export class Printer {
   failedTitle(): string {
     const { errors, warnings } = Diagnostics.count(this.state.diagnostics)
     const counts = [errors && pluralize(errors, 'error'), warnings && pluralize(warnings, 'warning')].filter(Boolean).join(' · ')
-    if (!this.#ctx.human || !counts) {
+    if (!counts) {
       return '✗ Generation failed'
     }
     const plugins = Diagnostics.failedPlugins(this.state.diagnostics)

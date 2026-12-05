@@ -41,7 +41,7 @@ export type ReportersOptions = {
   /** Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. */
   logLevel: number
   reporters: ReadonlyArray<Reporter>
-  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot` or the agent writer. */
+  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot` or the `json` run log on stderr. */
   writer?: LoggerWriter
   /**
    * Labels the memory-backed generation as a preview rather than a completed write.
@@ -91,7 +91,8 @@ class Reporters {
 
   constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
-    const audience = writer.mode === 'agent' ? 'agent' : 'human'
+    // Only a person at an interactive terminal gets the human summary. Everyone else reads the result first.
+    const audience = writer.mode === 'rich' ? 'human' : 'agent'
     this.#selected = reporters.flatMap((reporter) => {
       if (reporter.name !== 'cli') return [reporter]
       // `json` owns stdout.
@@ -121,7 +122,7 @@ class Reporters {
       this.#seen.clear()
     })
 
-    // `json` and the agent summary print where a problem sits in the spec and the installed versions. The human `cli`
+    // `json` and the plain summary print where a problem sits in the spec and the installed versions. The human `cli`
     // summary draws its own code frame through the logger.
     const locates = this.#selected.some((reporter) => reporter.name === 'json' || (reporter.name === 'cli' && audience === 'agent'))
     // A check reports on the config the user wrote, not on the copy prepared to write nothing.
@@ -194,8 +195,8 @@ class Reporters {
 }
 
 /**
- * Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, in the agent
- * layout when the writer is for an agent, and is skipped when `json` owns stdout.
+ * Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, in the plain
+ * layout for any writer but the rich one, and is skipped when `json` owns stdout.
  */
 function installReporters(options: ReportersOptions): Reporters {
   return new Reporters(options)

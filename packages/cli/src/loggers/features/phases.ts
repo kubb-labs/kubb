@@ -77,7 +77,7 @@ function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
   if (result.stderr) console.error(result.stderr)
 }
 
-// A failed command's own output for an agent, under the command it came from.
+// A failed command's own output for plain output, under the command it came from.
 function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<string> {
   if (result.success) {
     return []
@@ -100,7 +100,7 @@ export class Phases {
   readonly #spinner: Spinner
   #phase: Phase | null = null
   #commands = new Map<string, { hrStart: [number, number]; lines: Array<string> }>()
-  // An agent's failed command output, which waits for its summary.
+  // A failed command's output in plain output, which waits for its summary.
   #failedOutput: Array<string> = []
 
   constructor({ ctx, spinner }: PhasesOptions) {
@@ -117,9 +117,9 @@ export class Phases {
 
     onRun('kubb:command:end', (result) => this.#endCommand(result))
 
-    // Not registered at silent or for an agent: the missing `kubb:command:line` listener is also what tells the runner
-    // not to stream, so only a failed command's output reaches them.
-    if (silent || ctx.agent) {
+    // Only the human view gets these: the missing `kubb:command:line` listener is also what tells the runner not to
+    // stream, so only a failed command's output reaches plain output.
+    if (silent || !ctx.human) {
       return
     }
 
@@ -184,7 +184,7 @@ export class Phases {
     const phase = this.#phase
     this.#phase = null
 
-    if (!phase || this.#ctx.silent) {
+    if (!phase || this.#ctx.silent || !this.#ctx.human) {
       return
     }
 
@@ -219,7 +219,7 @@ export class Phases {
       printFailedOutput(result)
       return
     }
-    if (this.#ctx.agent) {
+    if (!this.#ctx.human) {
       this.#failedOutput.push(...failedOutputLines(result))
       return
     }
@@ -253,7 +253,7 @@ export class Phases {
     this.#writeOutput(lines)
   }
 
-  /** Hands over the failed command output held for an agent. */
+  /** Hands over the failed command output held for plain output. */
   takeFailedOutput(): Array<string> {
     return this.#failedOutput.splice(0)
   }

@@ -1,6 +1,5 @@
 import { relative } from 'node:path'
 import { styleText } from 'node:util'
-import { logLevel as logLevelMap } from '@kubb/core'
 import { pluralize } from '../../ui/text.ts'
 import type { WriterProgress } from '../types.ts'
 import type { LoggerContext } from './context.ts'
@@ -23,14 +22,11 @@ export class Progress {
 
   constructor({ ctx, spinner }: ProgressOptions) {
     this.#ctx = ctx
-    const { writer, silent, human, logLevel, text, onRun } = ctx
+    const { writer, silent, human, text, onRun } = ctx
     const { state } = this
-    if (silent) {
+    if (silent || !human) {
       return
     }
-
-    // Plain output prints every advance as its own line, so it names each file only at the verbose level.
-    const nameFiles = human || logLevel >= logLevelMap.verbose
 
     onRun('kubb:files:processing:start', ({ files }) => {
       spinner.stop()
@@ -44,7 +40,7 @@ export class Progress {
     onRun('kubb:files:processing:update', ({ files }) => {
       for (const { file, config } of files) {
         state.processedFiles++
-        if (nameFiles) state.progress?.advance(`${state.inMemory ? 'Generating' : 'Writing'} ${relative(config.root, file.path)}`)
+        state.progress?.advance(`${state.inMemory ? 'Generating' : 'Writing'} ${relative(config.root, file.path)}`)
       }
     })
 

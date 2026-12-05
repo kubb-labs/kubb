@@ -30,9 +30,10 @@ export type WriterProgress = {
  */
 export type LoggerWriter = {
   /**
-   * Who reads this output: a person at a terminal (`rich`), a log such as CI (`plain`), or an AI coding agent (`agent`).
+   * Who reads this output: a person at an interactive terminal (`rich`), or anything else (`plain`), such as CI, a pipe,
+   * a log file, or an AI coding agent.
    */
-  mode: 'rich' | 'plain' | 'agent'
+  mode: 'rich' | 'plain'
   /**
    * Opens a group. Every `group` is closed by a {@link LoggerWriter.groupEnd}.
    */
