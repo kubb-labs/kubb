@@ -250,6 +250,22 @@ describe('kubb add', () => {
     expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.2.0'], mode: 'prod' })
   })
 
+  it.each([
+    { first: '>=4.1.5', second: '~4.1.0', installed: '>=4.1.5 ~4.1.0' },
+    { first: '4.0.0 - 4.5.0', second: '>=4.2.0', installed: '>=4.0.0 <=4.5.0 >=4.2.0' },
+  ])('installs the versions both $first and $second allow when they only partly overlap', async ({ first, second, installed }) => {
+    stubFetch({
+      body: registryIndex([
+        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
+        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: second } }),
+      ]),
+    })
+
+    await run({ id: 'plugin-zod', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: [`zod@${installed}`], mode: 'prod' })
+  })
+
   it("installs the requested plugin's range and warns when two ranges do not overlap", async () => {
     stubFetch({
       body: registryIndex([

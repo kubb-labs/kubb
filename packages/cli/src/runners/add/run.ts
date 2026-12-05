@@ -5,7 +5,7 @@ import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
-import { isRangeSubset, isValid, rangesIntersect, satisfies } from 'verkit'
+import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
@@ -128,12 +128,25 @@ function warnOutsideRange({ plugin, name, range, installed }: { plugin: string; 
 }
 
 /**
+ * The versions both `a` and `b` allow, as one range: each `||` part of `a` joined with each part of `b` it
+ * overlaps, such as `>=4.1.5 ~4.1.0`. A hyphen range is written out first, since it cannot share a part.
+ */
+function intersect({ a, b }: { a: string; b: string }): string {
+  const parts = (range: string) => range.split('||').map((part) => (part.includes(' - ') && normalizeRange(part)) || part.trim())
+  return parts(a)
+    .flatMap((left) => parts(b).flatMap((right) => (rangesIntersect(left, right) ? [`${left} ${right}`] : [])))
+    .join(' || ')
+}
+
+/**
  * The range to install for `name` when `plugin` asks for `range` and an earlier target asked for `current`: the
- * narrower of the two, or `range`, with a warning, when they do not overlap.
+ * narrower of the two, the versions both allow when they only partly overlap, or `range`, with a warning, when
+ * they do not overlap.
  */
 function pickRange({ plugin, name, range, current }: { plugin: string; name: string; range: string; current: string | undefined }): string {
   if (current === undefined || isRangeSubset(range, current)) return range
-  if (rangesIntersect(range, current)) return current
+  if (isRangeSubset(current, range)) return current
+  if (rangesIntersect(range, current)) return intersect({ a: current, b: range })
   logWarn(`${name}@${current} and ${name}@${range} do not overlap. Installing ${name}@${range} for ${plugin}.`)
   return range
 }
@@ -141,8 +154,9 @@ function pickRange({ plugin, name, range, current }: { plugin: string; name: str
 /**
  * The packages the generated code of `targets` imports that the project's `package.json` does not
  * list, mapped to their semver range. When two targets list one package, the narrower range wins, so a
- * plugin that needs `zod@^4.2.0` is not held back by one that accepts `^4.0.0`. When the two ranges do
- * not overlap, the later target's range wins, since `targets` ends with the extension the user asked for.
+ * plugin that needs `zod@^4.2.0` is not held back by one that accepts `^4.0.0`, and two ranges that only partly
+ * overlap become the versions both allow. When the two do not overlap, the later target's range wins, since
+ * `targets` ends with the extension the user asked for.
  * A listed package stays at its version.
  */
 function missingRuntimeDependencies({ targets, versions }: { targets: Array<ConfigTarget>; versions: Map<string, string | undefined> }): Map<string, string> {

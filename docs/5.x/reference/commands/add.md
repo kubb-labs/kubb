@@ -79,7 +79,7 @@ When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks
 
 Some plugins generate code that imports a library, such as `zod` for `@kubb/plugin-zod`, and list it in the [`runtimeDependencies`](/docs/5.x/reference/kit/manifest#runtimedependencies) field of their manifest. After `kubb add` installs the plugins, it installs each listed library that the project's `dependencies` and `devDependencies` lack, as a regular dependency, because the app ships it. It leaves a library the project already lists at its version, and warns when that version is outside the plugin's range.
 
-- When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`. When the ranges do not overlap, the range of the plugin you asked for wins, and `kubb add` warns.
+- When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`. When the ranges only partly overlap, it installs the versions both allow. When they do not overlap, the range of the plugin you asked for wins, and `kubb add` warns.
 - When the library install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as it does with `--no-install`.
 - A plugin without `runtimeDependencies`, such as most community plugins, skips this step.
 
