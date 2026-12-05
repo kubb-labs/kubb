@@ -68,11 +68,11 @@ function fileBlocks({ check }: Report): Array<string> {
   return lines
 }
 
-/** Why a check shows formatted files as out of date, and how to fix it. */
+/** Why a check shows a file the output passes changed as out of date, and how to fix it. */
 export function lockfileNote(lockfile: NonNullable<NonNullable<Report['check']>['lockfile']>): string {
   return lockfile === 'missing'
-    ? `No readable ${LOCKFILE_NAME}, so a file the formatter or linter changed shows as out of date. Run \`kubb generate\` and commit ${LOCKFILE_NAME}.`
-    : `--no-lockfile is set, so a file the formatter or linter changed shows as out of date. Remove it to compare through ${LOCKFILE_NAME}.`
+    ? `No readable ${LOCKFILE_NAME}, so a file that \`output.format\`, \`output.lint\`, or \`output.postGenerate\` changed shows as out of date. Run \`kubb generate\` and commit ${LOCKFILE_NAME}.`
+    : `--no-lockfile is set, so a file that \`output.format\`, \`output.lint\`, or \`output.postGenerate\` changed shows as out of date. Remove it to compare through ${LOCKFILE_NAME}.`
 }
 
 /** A warning the reader needs before the verdict, such as why formatted files show as out of date. */

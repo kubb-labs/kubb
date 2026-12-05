@@ -146,9 +146,12 @@ describe('formatPlainSummary', () => {
   it.each([
     [
       'missing',
-      'note: No readable kubb-lock.json, so a file the formatter or linter changed shows as out of date. Run `kubb generate` and commit kubb-lock.json.',
+      'note: No readable kubb-lock.json, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date. Run `kubb generate` and commit kubb-lock.json.',
     ],
-    ['disabled', 'note: --no-lockfile is set, so a file the formatter or linter changed shows as out of date. Remove it to compare through kubb-lock.json.'],
+    [
+      'disabled',
+      'note: --no-lockfile is set, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date. Remove it to compare through kubb-lock.json.',
+    ],
   ] as const)('says why formatted files are out of date when the lockfile is %s, above the next step', (lockfile, note) => {
     const lines = formatPlainSummary(
       result({ check: { changed: true, lockfile, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } }),

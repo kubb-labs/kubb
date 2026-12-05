@@ -690,8 +690,8 @@ describe('check', () => {
   })
 
   it.each([
-    [true, '⚠ No readable kubb-lock.json, so a file the formatter or linter changed shows as out of date.'],
-    [false, 'note: No readable kubb-lock.json, so a file the formatter or linter changed shows as out of date.'],
+    [true, '⚠ No readable kubb-lock.json, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.'],
+    [false, 'note: No readable kubb-lock.json, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.'],
   ])('exits 1 and names kubb-lock.json when formatted output has no lockfile (rich: %s)', async (rich, note) => {
     const { config, root } = await generated()
     rmSync(join(root, 'kubb-lock.json'))
@@ -727,7 +727,11 @@ describe('check', () => {
 
     const lines = await bootstrap({ configs: [config], check: true, lockfile: false, rich: true })
 
-    expect(lines.some((line) => line.includes('⚠ --no-lockfile is set, so a file the formatter or linter changed shows as out of date.'))).toBe(true)
+    expect(
+      lines.some((line) =>
+        line.includes('⚠ --no-lockfile is set, so a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.'),
+      ),
+    ).toBe(true)
     expect(lines.some((line) => line.includes('No readable kubb-lock.json'))).toBe(false)
     expect(lines.at(-1)).toBe('exit 1')
   })

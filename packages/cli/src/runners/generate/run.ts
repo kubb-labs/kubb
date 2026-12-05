@@ -301,8 +301,8 @@ function showsTip({
 // stdout belongs to the `json` report, so the warning goes to stderr.
 function warnMissingLockfile({ lockfile }: { lockfile: boolean }): void {
   const message = lockfile
-    ? `No readable ${LOCKFILE_NAME} found, so a file the formatter or linter changed shows as out of date. Run \`kubb generate\` and commit ${LOCKFILE_NAME}.`
-    : `--check cannot recognize formatted output with --no-lockfile. Remove --no-lockfile to compare through ${LOCKFILE_NAME}.`
+    ? `No readable ${LOCKFILE_NAME} found, so a file that \`output.format\`, \`output.lint\`, or \`output.postGenerate\` changed shows as out of date. Run \`kubb generate\` and commit ${LOCKFILE_NAME}.`
+    : `--check cannot recognize output that \`output.format\`, \`output.lint\`, or \`output.postGenerate\` changed with --no-lockfile. Remove --no-lockfile to compare through ${LOCKFILE_NAME}.`
   console.error(message)
 }
 

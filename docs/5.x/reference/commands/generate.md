@@ -94,7 +94,7 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 next: fix the errors above, then run `kubb generate` again
 ```
 
-A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings and the output of a failed formatter or linter follow the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems. A `--check` without a readable `kubb-lock.json`, or with `--no-lockfile`, adds a `note:` line that says why formatted files show as out of date.
+A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings and the output of a failed formatter or linter follow the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems. A `--check` without a readable `kubb-lock.json`, or with `--no-lockfile`, adds a `note:` line that says why a file that `output.format`, `output.lint`, or `output.postGenerate` changed shows as out of date.
 
 An AI agent gets plain output even in a terminal. Kubb detects one from environment variables such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. For the live view, run Kubb in an interactive terminal without them, such as `env -u CLAUDECODE kubb generate`. Pass `--reporter json` for the JSON report.
 
