@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Diagnostics - Kubb error codes and fixes
-description: Reference for every Kubb diagnostic code, with its severity, cause, and fix, plus the terminal, agent, and JSON formats Kubb reports them in.
+description: Reference for every Kubb diagnostic code, with its severity, cause, and fix, plus the terminal, plain, and JSON formats Kubb reports them in.
 outline:
   - 2
   - 3
@@ -39,7 +39,7 @@ next: fix the errors above, then run `kubb generate` again
 
 ::
 
-An interactive terminal gets the first format. CI, a pipe, or an AI agent gets the second, the [plain output](/docs/5.x/reference/commands/generate#plain-output), which names the reporting plugin in brackets after the code.
+An interactive terminal gets the Terminal format. CI, a pipe, or an AI agent gets the Plain format, the [plain output](/docs/5.x/reference/commands/generate#plain-output), which names the reporting plugin in brackets after the code.
 
 | Severity | Effect                                            |
 | -------- | ------------------------------------------------- |
