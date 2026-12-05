@@ -679,6 +679,14 @@ describe('installExtension', () => {
     await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true, reason: output })
   })
 
+  it('reads the verdict from all of stdout when stderr fills the output it reports', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const stdout = 'Could not install zod@^4.0.0: network error\n! Plugin configured; runtime libraries missing\n  Finished in 2.1s'
+    exec(1, stdout, Array.from({ length: 25 }, (_, index) => `npm warn deprecated package-${index}`).join('\n'))
+
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ installed: true, reason: expect.not.stringContaining('Finished in') })
+  })
+
   it('reports a failed install when only a description printed before the verdict mentions the runtime libraries', async () => {
     const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     const output = '  plugin-zod  Plugin configured; runtime libraries missing\nnpm ERR! network\n✗ Add failed\n  Finished in 2.1s'
