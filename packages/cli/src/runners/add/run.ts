@@ -18,25 +18,13 @@ import type { ExtensionManifest, InstalledPackage, RegistryDetail, RegistryEntry
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
-import { createSummary, openBlock } from '../../ui/summary.ts'
+import { createSummary } from '../../ui/summary.ts'
 import type { Summary } from '../../ui/summary.ts'
-import {
-  byShortId,
-  closestIds,
-  extensionFilter,
-  extensionOption,
-  fetchRegistryIndex,
-  inDependencyOrder,
-  incompatibility,
-  installSpec,
-  registryUrl,
-  summarize,
-  toRegistryId,
-  toShortId,
-} from '../../utils/registry.ts'
+import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, registryUrl, summarize } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
+import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
+import type { StepOptions, StepResult } from '../extensionCommand.ts'
 import { detectPackageManager } from '../init/utils.ts'
-import type { PackageManagerInfo } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
@@ -55,53 +43,17 @@ type ConfigTarget = Pick<RegistryDetail, 'artifact' | 'manifest'>
 
 type ConfigPreview = { lines: Array<string>; source: string } | { reason: string }
 
-type Project = {
-  installed: Array<InstalledPackage>
-  configSource: string | undefined
-}
-
-/**
- * How one id ended, when the ids after it need to know: `canceled` stops the run, and a dry run hands on the config
- * source it planned, since it wrote nothing.
- */
-type AddResult = 'canceled' | { plannedSource: string } | undefined
-
-type AddExtensionOptions = {
-  id: string
-  /**
-   * The id as it was typed, for the message when the registry does not list it.
-   */
-  input: string
+type AddContext = {
   entries: Array<RegistryEntry>
-  /**
-   * The project as the id before left it in a dry run, or `undefined` to read it again.
-   */
-  project: Project | undefined
   foundConfig: string | undefined
   cwd: string
   yes: boolean
   install: boolean
   dryRun: boolean
-  summary: Summary
   /**
-   * The ids the user declined in this run, by answering no or by adding a plugin without them.
+   * The ids the user declined in this run, so a later id does not ask about them again.
    */
   declined: Set<string>
-}
-
-type AddEntryOptions = Omit<AddExtensionOptions, 'id' | 'input' | 'project'> &
-  Project & {
-    entry: RegistryEntry
-    installedPackages: Array<string>
-  }
-
-type Dependencies = {
-  names: Array<string>
-  /**
-   * The ones the config already has.
-   */
-  present: Array<string>
-  missing: Array<RegistryEntry>
 }
 
 /** What adding `entry` installs and writes, worked out before the preview. */
@@ -115,6 +67,7 @@ type AddPlan = {
    * The plugins `entry` needs that the user chose not to add.
    */
   skipped: Array<RegistryEntry>
+  needs: Array<string>
   preview: ConfigPreview | undefined
   bundled: Array<string>
   specs: Array<string>
@@ -122,19 +75,19 @@ type AddPlan = {
   runtimeSpecs: Array<string>
 }
 
-/** The import and the `defineConfig` property to merge into `kubb.config.ts` by hand. */
-function toSnippet({ artifact, manifest }: ConfigTarget): string {
-  const call = `${manifest.export}()`
-  const property: Record<ExtensionManifest['kind'], string> = {
-    plugin: `plugins: [..., ${call}],`,
-    adapter: `adapter: ${call},`,
-    parser: `parsers: [..., ${call}],`,
-  }
-  return [`import { ${manifest.export} } from '${artifact.package}'`, '', property[manifest.kind]].join('\n')
-}
-
+/** Prints the import and the `defineConfig` property to merge into `kubb.config.ts` by hand. */
 function logSnippets(targets: Array<ConfigTarget>): void {
-  logBlock(['Add the import to your Kubb config and merge the property into its defineConfig call:', '', ...targets.map(toSnippet)])
+  const snippets = targets.map(({ artifact, manifest }) => {
+    const call = `${manifest.export}()`
+    const property: Record<ExtensionManifest['kind'], string> = {
+      plugin: `plugins: [..., ${call}],`,
+      adapter: `adapter: ${call},`,
+      parser: `parsers: [..., ${call}],`,
+    }
+
+    return [`import { ${manifest.export} } from '${artifact.package}'`, '', property[manifest.kind]].join('\n')
+  })
+  logBlock(['Add the import to your Kubb config and merge the property into its defineConfig call:', '', ...snippets])
 }
 
 /** The `add-plugin` edits for `details`, and the manifests the edits read their export names from. */
@@ -152,8 +105,8 @@ function toConfigEdits(details: Array<ConfigTarget>) {
 /** The lines adding `details` would put in the config `source`, trimmed, or why it could not add them. */
 function previewConfig({ details, source }: { details: Array<ConfigTarget>; source: string }): ConfigPreview {
   const result = editConfig({ source, ...toConfigEdits(details) })
-  const failed = result.outcomes.find((outcome) => !outcome.applied)
-  if (failed) return { reason: failed.reason ?? 'the config file was not changed' }
+  const reason = failedEdit(result.outcomes)
+  if (reason !== undefined) return { reason }
   const remaining = source.split('\n')
   const lines = result.source.split('\n').filter((line) => {
     const index = remaining.indexOf(line)
@@ -176,25 +129,15 @@ function importsOf(source: string): Array<string> {
   return 'imports' in result ? result.imports : []
 }
 
-async function readProject({ cwd, configFile }: { cwd: string; configFile: string | undefined }): Promise<Project> {
-  const [installed, configSource] = await Promise.all([readInstalledPackages({ root: cwd }), configFile ? read(configFile).catch(() => undefined) : undefined])
-
-  return { installed, configSource }
-}
-
-/**
- * The ids picked from the registry extensions the project has not installed, less the ones that ship with `kubb`.
- * Empty when there is nothing to add,
- * nothing is picked, or the prompt is canceled, after a summary that says which.
- */
-async function pickExtensions({
+/** The ids picked from the registry extensions the project has not installed, less the ones that ship with `kubb`. */
+async function pickToAdd({
   entries,
-  installed,
+  cwd,
   registry,
   summary,
 }: {
   entries: Array<RegistryEntry>
-  installed: Array<InstalledPackage>
+  cwd: string
   registry: string
   summary: Summary
 }): Promise<Array<string>> {
@@ -206,27 +149,17 @@ async function pickExtensions({
       help: 'Check that `KUBB_REGISTRY` points at a Kubb registry, or unset it to use https://kubb.dev/registry.',
     })
 
+  const installed = await readInstalledPackages({ root: cwd })
   // The extensions that ship with `kubb` count as installed, as `kubb list` and Kubb Studio count them.
   const packages = new Set([...installed.map((item) => item.package), ...BUNDLED_PACKAGES])
-  const addable = entries.filter((entry) => !packages.has(entry.artifact.package)).toSorted(byShortId)
+  const addable = entries.filter((entry) => !packages.has(entry.artifact.package))
   if (!addable.length) {
     summary('No extensions to add', 'success', ['  Every extension the registry lists is installed.'])
 
     return []
   }
 
-  const ids = await clack.autocompleteMultiselect({
-    message: `Pick the extensions to add · ${addable.length} not installed`,
-    options: addable.map((entry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })),
-    filter: extensionFilter(addable),
-  })
-  if (clack.isCancel(ids) || !ids.length) {
-    summary('Add canceled', 'canceled', ['  No changes made'])
-
-    return []
-  }
-
-  return ids
+  return pickExtensions({ command: 'add', message: `Pick the extensions to add · ${addable.length} not installed`, entries: addable, summary })
 }
 
 /**
@@ -254,6 +187,7 @@ function configFileFor({ manifest, foundConfig }: { manifest: ExtensionManifest;
   return foundConfig
 }
 
+/** The plugins `manifest` needs that the config has, and the registry entries of the ones it lacks. */
 function readDependencies({
   manifest,
   entries,
@@ -266,7 +200,7 @@ function readDependencies({
   installed: Array<InstalledPackage>
   configSource: string | undefined
   configFile: string | undefined
-}): Dependencies {
+}): { present: Array<string>; missing: Array<RegistryEntry> } {
   const byName = new Map(entries.map((candidate) => [candidate.manifest.name, candidate]))
   const inConfig = (name: string) => {
     const dependency = byName.get(name)
@@ -277,7 +211,7 @@ function readDependencies({
   const present = names.filter(inConfig)
   const missing = configFile ? names.filter((name) => !present.includes(name)).flatMap((name) => byName.get(name) ?? []) : []
 
-  return { names, present, missing }
+  return { present, missing }
 }
 
 /** Asks whether to also add the required plugins the config lacks. `--yes` adds them. */
@@ -325,11 +259,18 @@ function bundledImports({
   return BUNDLED_PACKAGES.filter((name) => added.includes(name) && !versions.has(name) && !targets.some((target) => target.artifact.package === name))
 }
 
+function dependencyStatus({ name, present, targets }: { name: string; present: Array<string>; targets: Array<RegistryEntry> }): string {
+  if (present.includes(name)) return `${name} ${styleText('green', '✓ installed')}`
+
+  return targets.some((target) => target.manifest.name === name) ? `${name} ${styleText('cyan', '+ adding')}` : `${name} ${styleText('yellow', 'missing')}`
+}
+
 function planAdd({
   entry,
   kind,
   adding,
   skipped,
+  present,
   configFile,
   configSource,
   installed,
@@ -339,6 +280,7 @@ function planAdd({
   kind: string
   adding: Array<RegistryEntry>
   skipped: Array<RegistryEntry>
+  present: Array<string>
   configFile: string | undefined
   configSource: string | undefined
   installed: Array<InstalledPackage>
@@ -362,6 +304,7 @@ function planAdd({
     configName: configFile ? path.relative(cwd, configFile) || configFile : undefined,
     targets,
     skipped,
+    needs: (entry.manifest.dependencies ?? []).map((name) => dependencyStatus({ name, present, targets })),
     preview,
     bundled,
     specs,
@@ -370,34 +313,27 @@ function planAdd({
   }
 }
 
-function dependencyStatus({ name, present, targets }: { name: string; present: Array<string>; targets: Array<RegistryEntry> }): string {
-  if (present.includes(name)) return `${name} ${styleText('green', '✓ installed')}`
-
-  return targets.some((target) => target.manifest.name === name) ? `${name} ${styleText('cyan', '+ adding')}` : `${name} ${styleText('yellow', 'missing')}`
-}
-
-function logPlan({ plan, dependencies, install }: { plan: AddPlan; dependencies: Dependencies; install: boolean }): void {
-  const { entry, kind, configName, targets, preview, specs, runtimeSpecs } = plan
+function logPlan({ plan, install }: { plan: AddPlan; install: boolean }): void {
+  const { entry, kind, configName, needs, preview, specs, runtimeSpecs } = plan
   const { artifact, manifest } = entry
-  const status = (name: string) => dependencyStatus({ name, present: dependencies.present, targets })
   logStep(`${kind} ${styleText('cyan', manifest.name)} v${artifact.version} · ${summarize(manifest.description)}`)
   logBlock([
-    ...(dependencies.names.length ? [`Needs     ${dependencies.names.map(status).join('  ')}`] : []),
+    ...(needs.length ? [`Needs     ${needs.join('  ')}`] : []),
     install ? `Installs  ${specs.join('  ')}` : 'Installs  nothing (--no-install)',
     ...(install && runtimeSpecs.length ? [`Runtime   ${runtimeSpecs.join('  ')}`] : []),
-    ...(configName ? [`Config    ${configName}`] : [`Config    prints the ${manifest.kind} snippet to add`]),
+    configName ? `Config    ${configName}` : `Config    prints the ${manifest.kind} snippet to add`,
     ...previewLines(preview),
   ])
 }
 
-function finishDryRun({ plan, configSource, summary }: { plan: AddPlan; configSource: string | undefined; summary: Summary }): AddResult {
+function finishDryRun({ plan, configSource, summary }: { plan: AddPlan; configSource: string | undefined; summary: Summary }): StepResult {
   const { kind, configFile, configName, targets, preview } = plan
   // The real run installs first and only then fails on the edit, so the dry run has to say it.
   if (configFile && configSource === undefined) {
     process.exitCode = 1
     summary(`${kind} not added`, 'failed', [`Could not read ${configName}. Check the path passed with --config.`])
 
-    return
+    return undefined
   }
   if (!configName) logSnippets(targets)
   summary(`${kind} not added`, 'planned', ['Dry run: nothing was installed or written. Run the same command without --dry-run to add it.'])
@@ -406,40 +342,18 @@ function finishDryRun({ plan, configSource, summary }: { plan: AddPlan; configSo
 }
 
 /**
- * Installs the extensions, then the runtime libraries they need, and adds each package it installed to
- * `installedPackages`. Returns whether the runtime libraries failed to install.
+ * Installs the extensions, then the runtime libraries they need. Returns the `Packages` line of the summary, and
+ * whether the runtime libraries failed to install.
  */
-async function installTargets({
-  plan,
-  install,
-  packageManager,
-  cwd,
-  installedPackages,
-}: {
-  plan: AddPlan
-  install: boolean
-  packageManager: PackageManagerInfo
-  cwd: string
-  installedPackages: Array<string>
-}): Promise<boolean> {
-  if (!install) return false
+async function installTargets({ plan, install, cwd }: { plan: AddPlan; install: boolean; cwd: string }): Promise<{ packages: string; runtimeFailed: boolean }> {
+  if (!install) return { packages: 'installation skipped (--no-install)', runtimeFailed: false }
   const { targets, specs, bundled, runtime } = plan
+  const packageManager = await detectPackageManager(cwd)
   const names = [...targets.filter((target) => specs.includes(installSpec(target.artifact))).map((target) => target.artifact.package), ...bundled]
   await installWithSpinner({ packages: specs, names: names.join(', '), packageManager, cwd })
-  installedPackages.push(...names)
   const runtimeFailed = !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
-  if (!runtimeFailed) installedPackages.push(...runtime.keys())
 
-  return runtimeFailed
-}
-
-/** Adds `target` to the config file, and returns whether the file changed. Throws when the edit does not apply. */
-async function editTarget({ target, configFile, configName }: { target: RegistryEntry; configFile: string; configName: string | undefined }): Promise<boolean> {
-  const { outcomes, changed } = await editConfigFile({ filePath: configFile, ...toConfigEdits([target]) })
-  if (!outcomes[0]?.applied) throw new Error(outcomes[0]?.reason ?? 'the config file was not changed')
-  logStep(`${target.manifest.export}() configured in ${configName}`)
-
-  return changed
+  return { packages: `${names.length + (runtimeFailed ? 0 : runtime.size)} installed with ${packageManager.name}`, runtimeFailed }
 }
 
 /** The targets the config edit changed, and the ones to add by hand. An adapter is always added by hand. */
@@ -454,7 +368,11 @@ async function writeConfig({
   const unconfigured: Array<RegistryEntry> = []
   for (const target of targets) {
     try {
-      if (await editTarget({ target, configFile, configName })) configured.push(target)
+      const { outcomes, changed } = await editConfigFile({ filePath: configFile, ...toConfigEdits([target]) })
+      const reason = failedEdit(outcomes)
+      if (reason !== undefined) throw new Error(reason)
+      if (changed) configured.push(target)
+      logStep(`${target.manifest.export}() configured in ${configName}`)
     } catch (error) {
       logWarn(`Could not edit ${configName}: ${getErrorMessage(error)}`)
       unconfigured.push(target)
@@ -504,24 +422,14 @@ function nextSteps({ plan, install, runtimeFailed, manual }: { plan: AddPlan; in
   ]
 }
 
-function reportAdded({
-  plan,
-  configured,
-  unconfigured,
-  runtimeFailed,
-  install,
-  packages,
-  summary,
-}: {
-  plan: AddPlan
-  configured: Array<RegistryEntry>
-  unconfigured: Array<RegistryEntry>
-  runtimeFailed: boolean
-  install: boolean
-  packages: string
-  summary: Summary
-}): void {
+/** Asks `Add it?`, then installs the packages, writes the config, and prints the closing summary. */
+async function applyAdd({ plan, summary, cwd, yes, install, declined }: AddContext & { plan: AddPlan; summary: Summary }): Promise<StepResult> {
+  const answer = await confirmEntry({ command: 'add', entry: plan.entry, yes, declined, summary })
+  if (answer !== true) return answer
+
   const { entry, kind, skipped } = plan
+  const { packages, runtimeFailed } = await installTargets({ plan, install, cwd })
+  const { configured, unconfigured } = await writeConfig(plan)
   const manual = unconfigured.length > 0
   const adapter = entry.manifest.kind === extensionKinds.adapter
   // A plugin or parser the command could not write into the config is a failure a caller can act on; an adapter never gets written.
@@ -538,60 +446,18 @@ function reportAdded({
   ])
 }
 
-/** Asks `Add it?`, then installs the packages, writes the config, and prints the closing summary. */
-async function applyAdd({
-  plan,
-  cwd,
-  yes,
-  install,
-  summary,
-  installedPackages,
-  declined,
-}: {
-  plan: AddPlan
-  cwd: string
-  yes: boolean
-  install: boolean
-  summary: Summary
-  installedPackages: Array<string>
-  declined: Set<string>
-}): Promise<AddResult> {
-  const { entry, kind } = plan
-  const confirmed = yes || (await clack.confirm({ message: 'Add it?', initialValue: true }))
-  if (clack.isCancel(confirmed) || !confirmed) {
-    summary('Add canceled', 'canceled', [`  ${kind}  ${entry.manifest.name}`, '  No changes made'])
-    declined.add(entry.id)
-
-    return clack.isCancel(confirmed) ? 'canceled' : undefined
-  }
-
-  const packageManager = await detectPackageManager(cwd)
-  const runtimeFailed = await installTargets({ plan, install, packageManager, cwd, installedPackages })
-  const { configured, unconfigured } = await writeConfig(plan)
-  const packages = install ? `${installedPackages.length} installed with ${packageManager.name}` : 'installation skipped (--no-install)'
-  reportAdded({ plan, configured, unconfigured, runtimeFailed, install, packages, summary })
-}
-
-async function addEntry({
-  entry,
-  entries,
-  installed,
-  configSource,
-  foundConfig,
-  cwd,
-  yes,
-  install,
-  dryRun,
-  summary,
-  installedPackages,
-  declined,
-}: AddEntryOptions): Promise<AddResult> {
+/** Adds one extension: the question about the plugins it needs, its preview, and then {@link applyAdd}. */
+async function addEntry({ entry, plannedSource, summary, ...context }: AddContext & StepOptions): Promise<StepResult> {
+  const { entries, foundConfig, cwd, yes, install, dryRun, declined } = context
   const kind = pascalCase(entry.manifest.kind)
   const configFile = configFileFor({ manifest: entry.manifest, foundConfig })
-  const dependencies = readDependencies({ manifest: entry.manifest, entries, installed, configSource, configFile })
-  // A plugin declined earlier in this run is not asked about again.
-  const asked = dependencies.missing.filter((dependency) => !declined.has(dependency.id))
-  // A dry run asks nothing and previews the recommended answer.
+  const [installed, configSource] = await Promise.all([
+    readInstalledPackages({ root: cwd }),
+    plannedSource ?? (foundConfig ? read(foundConfig).catch(() => undefined) : undefined),
+  ])
+  const { present, missing } = readDependencies({ manifest: entry.manifest, entries, installed, configSource, configFile })
+  // A plugin declined earlier in this run is not asked about again, and a dry run previews the recommended answer.
+  const asked = missing.filter((dependency) => !declined.has(dependency.id))
   const withDependencies = await confirmDependencies({ entry, missing: asked, yes: yes || dryRun })
   if (withDependencies === undefined) {
     summary('Add canceled', 'canceled', [`  ${kind}  ${entry.manifest.name}`, '  No changes made'])
@@ -600,50 +466,20 @@ async function addEntry({
   }
 
   const adding = withDependencies ? asked : []
-  const skipped = dependencies.missing.filter((dependency) => !adding.includes(dependency))
+  const skipped = missing.filter((dependency) => !adding.includes(dependency))
   for (const dependency of skipped) declined.add(dependency.id)
-  const plan = planAdd({ entry, kind, adding, skipped, configFile, configSource, installed, cwd })
-  logPlan({ plan, dependencies, install })
+  const plan = planAdd({ entry, kind, adding, skipped, present, configFile, configSource, installed, cwd })
+  logPlan({ plan, install })
   if (dryRun) return finishDryRun({ plan, configSource, summary })
 
-  return applyAdd({ plan, cwd, yes, install, summary, installedPackages, declined })
-}
-
-/**
- * Adds one extension: its preview, the question about the plugins it needs, the confirmation, the
- * install, the config edit, and its own summary. A failure sets the exit code and ends only this id.
- * Ctrl+C or Esc at a question returns `canceled`, and a plain no skips this id and adds it to `declined`.
- */
-async function addExtension({ id, input, entries, project, summary, ...options }: AddExtensionOptions): Promise<AddResult> {
-  // The packages installed so far, which a failure lists.
-  const installedPackages: Array<string> = []
-
-  try {
-    const entry = entries.find((candidate) => candidate.id === id)
-    if (!entry) {
-      const suggestions = closestIds({ input: id, ids: entries.map((entry) => entry.id) }).map(toShortId)
-      summary(`No extension named ${input}`, 'failed', [...suggestions.map((suggestion) => `  kubb add ${suggestion}`), '  Browse all  kubb.dev/extensions'])
-      process.exitCode = 1
-
-      return
-    }
-
-    const { installed, configSource } = project ?? (await readProject({ cwd: options.cwd, configFile: options.foundConfig }))
-
-    return await addEntry({ ...options, installed, configSource, entry, entries, summary, installedPackages })
-  } catch (error) {
-    logError(getErrorMessage(error))
-    summary('Add failed', 'failed', installedPackages.length ? [`  Packages  ${installedPackages.join(', ')} installed`] : ['  No changes made'])
-    process.exitCode = exitCodeOf(error)
-  }
+  return applyAdd({ ...context, plan, summary })
 }
 
 /**
  * Installs registry extensions at their reviewed version, or the ones picked when `ids` is empty, and adds each
  * plugin or parser to `kubb.config.ts`. An adapter is printed as a snippet instead. Runs the ids one at a time, each
- * after the plugins it needs, and keeps a failed id's exit code. Ctrl+C or Esc stops the run. Refuses an extension
- * outside the running Kubb or Node.js version. Then installs the `runtimeDependencies` the project lacks, and sets
- * exit code 1 when that fails. With `dryRun`, stops after each preview.
+ * after the plugins it needs. Refuses an extension outside the running Kubb or Node.js version. Then installs the
+ * `runtimeDependencies` the project lacks, and sets exit code 1 when that fails. With `dryRun`, stops after each preview.
  */
 export async function run({ ids, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
   const cwd = process.cwd()
@@ -652,43 +488,18 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
 
   try {
     const registry = registryUrl()
-    if (!ids.length && !isInteractiveRun({ yes }))
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.invalidArgument,
-        severity: 'error',
-        message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
-        help: 'Run `kubb add plugin-zod --yes`, or run `kubb add` in a terminal to pick from a list.',
-      })
-    // Every id is checked before the first one is added, and an id named twice runs once.
-    const named = new Map(ids.map((input) => [toRegistryId(input), input]))
+    const named = toRegistryIds({ command: 'add', ids, yes })
+    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex({ registry }) })
+    const picked = named.length ? named : await pickToAdd({ entries, cwd, registry, summary })
     const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
-    const [entries, project] = await withSpinner({
-      message: 'Reading the registry',
-      promise: Promise.all([fetchRegistryIndex({ registry }), readProject({ cwd, configFile: foundConfig })]),
+    const context: AddContext = { entries, foundConfig, cwd, yes, install, dryRun, declined: new Set() }
+    await forEachId({
+      command: 'add',
+      ids: inDependencyOrder({ ids: picked, entries }),
+      entries,
+      summary,
+      step: (options) => addEntry({ ...context, ...options }),
     })
-
-    const picked = named.size ? [...named.keys()] : await pickExtensions({ entries, installed: project.installed, registry, summary })
-    const declined = new Set<string>()
-    let current: Project | undefined = project
-    for (const [index, id] of inDependencyOrder({ ids: picked, entries }).entries()) {
-      const idSummary = openBlock({ index, title: toShortId(id), summary })
-      const result = await addExtension({
-        id,
-        input: named.get(id) ?? id,
-        entries,
-        project: current,
-        foundConfig,
-        cwd,
-        yes,
-        install,
-        dryRun,
-        summary: idSummary,
-        declined,
-      })
-      if (result === 'canceled') return
-      // A real run changed the files, so the next id reads them again. A dry run wrote nothing, so the next id previews from the config this one planned.
-      current = dryRun && current ? { ...current, configSource: result?.plannedSource ?? current.configSource } : undefined
-    }
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Add failed', 'failed', ['  No changes made'])

@@ -53,35 +53,18 @@ export function toShortId(id: string): string {
 }
 
 /**
- * The row an extension picker shows, as Kubb Studio's pickers do: the short id, `(community)` for an id that keeps
- * its owner, then `text`, such as a description or a version change, when it is not empty.
- *
- * @example
- * `extensionLabel({ id: 'acme/plugin-graphql', text: 'GraphQL operations' })` gives `acme/plugin-graphql (community) · GraphQL operations`
+ * The picker row for an extension: the short id, `(community)` for an id that keeps its owner, then `text`, such as a
+ * description or a version change, when it is not empty.
  */
-export function extensionLabel({ id, text }: { id: string; text: string }): string {
+export function extensionOption({ id, text }: { id: string; text: string }): { value: string; label: string } {
   const shortId = toShortId(id)
   const community = shortId.includes('/') ? ' (community)' : ''
 
-  return `${shortId}${community}${text ? ` · ${text}` : ''}`
-}
-
-export function extensionOption({ id, text }: { id: string; text: string }): { value: string; label: string } {
-  return { value: id, label: extensionLabel({ id, text }) }
+  return { value: id, label: `${shortId}${community}${text ? ` · ${text}` : ''}` }
 }
 
 export function byShortId(a: { id: string }, b: { id: string }): number {
   return toShortId(a.id).localeCompare(toShortId(b.id))
-}
-
-/**
- * A picker filter that matches the search against the id, display name, and description of the extension an option
- * names. It searches in memory, so typing never waits on the network.
- */
-export function extensionFilter(entries: Array<RegistryEntry>): (search: string, option: { value: string }) => boolean {
-  const searchText = new Map(entries.map((entry) => [entry.id, `${entry.id} ${entry.manifest.displayName} ${entry.manifest.description}`.toLowerCase()]))
-
-  return (search, option) => searchText.get(option.value)?.includes(search.toLowerCase()) ?? false
 }
 
 /**
@@ -93,48 +76,35 @@ export function summarize(description: string): string {
   return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
 }
 
-/** `ids` with each id after the ids `before` returns for it. Ids that do not depend on each other keep their order. */
-function inOrder({ ids, before }: { ids: Array<string>; before: (id: string) => Array<string> }): Array<string> {
+/**
+ * `ids` with each id after the ids its manifest names in `dependencies`, so `kubb add` adds a plugin before the plugins
+ * that need it. With `dependentsFirst`, each id comes after the ids that need it instead, for `kubb remove`. Ids that do
+ * not depend on each other keep their order.
+ */
+export function inDependencyOrder({
+  ids,
+  entries,
+  dependentsFirst = false,
+}: {
+  ids: Array<string>
+  entries: Array<RegistryEntry>
+  dependentsFirst?: boolean
+}): Array<string> {
+  const manifests = new Map(entries.map((entry) => [entry.id, entry.manifest]))
+  const needs = (id: string, other: string) => manifests.get(id)?.dependencies?.includes(manifests.get(other)?.name ?? '') ?? false
   const seen = new Set<string>()
   const ordered: Array<string> = []
 
   function visit(id: string): void {
     if (seen.has(id)) return
     seen.add(id)
-    for (const other of before(id)) visit(other)
+    for (const other of ids) if (dependentsFirst ? needs(other, id) : needs(id, other)) visit(other)
     ordered.push(id)
   }
 
   for (const id of ids) visit(id)
 
   return ordered
-}
-
-/** Whether the manifest of `id` names the extension `other` in `dependencies`. */
-function needs({ byId, id, other }: { byId: Map<string, RegistryEntry>; id: string; other: string }): boolean {
-  const name = byId.get(other)?.manifest.name
-
-  return name !== undefined && (byId.get(id)?.manifest.dependencies?.includes(name) ?? false)
-}
-
-/**
- * `ids` with each id after the ids its manifest names in `dependencies`, so `kubb add` adds a plugin before the plugins
- * that need it. Ids that do not depend on each other keep their order.
- */
-export function inDependencyOrder({ ids, entries }: { ids: Array<string>; entries: Array<RegistryEntry> }): Array<string> {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]))
-
-  return inOrder({ ids, before: (id) => ids.filter((other) => needs({ byId, id, other })) })
-}
-
-/**
- * `ids` with each id after the ids that name it in `dependencies`, so `kubb remove` removes a plugin before the plugins
- * it needs. Ids that do not depend on each other keep their order.
- */
-export function inRemovalOrder({ ids, entries }: { ids: Array<string>; entries: Array<RegistryEntry> }): Array<string> {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]))
-
-  return inOrder({ ids, before: (id) => ids.filter((other) => needs({ byId, id: other, other: id })) })
 }
 
 /**

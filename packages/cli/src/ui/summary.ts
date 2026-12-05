@@ -1,7 +1,6 @@
-import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs, getElapsedMs } from '@internals/utils'
-import { logIntro, logOutro } from './intro.ts'
+import { logOutro } from './intro.ts'
 
 export type SummaryStatus = 'success' | 'failed' | 'warning' | 'planned' | 'canceled'
 
@@ -9,18 +8,6 @@ export type Summary = (title: string, status: SummaryStatus, lines: ReadonlyArra
 
 export function createSummary(hrStart: [number, number]): Summary {
   return (title, status, lines) => logCommandSummary({ title, status, hrStart, block: true, lines })
-}
-
-/**
- * Returns the summary that closes the block of item `index` when a command handles several items. The first item uses
- * the command's own block. Each later item opens a new block titled `title`, since the summary before it closed the
- * previous one.
- */
-export function openBlock({ index, title, summary }: { index: number; title: string; summary: Summary }): Summary {
-  if (index === 0) return summary
-  logIntro({ title })
-
-  return createSummary(process.hrtime())
 }
 
 /**

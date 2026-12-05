@@ -50,7 +50,7 @@ With several ids, `kubb add` adds them in turn, each after the plugins it needs.
 Without ids, `kubb add` lists the registry extensions the project has not installed, sorted by id:
 
 ```text [Output]
-◆  Pick the extensions to add · 42 in the registry
+◆  Pick the extensions to add · 4 not installed
 │
 │  Search:
 │  ◻ acme/plugin-graphql (community) · GraphQL operations

@@ -124,35 +124,6 @@ describe('kubb remove', () => {
     expect(clack.autocompleteMultiselect).not.toHaveBeenCalled()
   })
 
-  it('ends with Remove canceled when nothing is picked', async () => {
-    using _stdin = stubStdinTTY(true)
-
-    await run({ ids: [], yes: false, uninstall: true })
-
-    expect(output.join('\n')).toContain('No changes made\n\n○ Remove canceled')
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('pluginX()'))
-  })
-
-  it.each([
-    { label: 'with --yes', yes: true },
-    { label: 'outside a terminal', yes: false },
-  ])('exits with code 2 without ids $label', async ({ yes }) => {
-    using _stdin = stubStdinTTY(false)
-
-    await run({ ids: [], yes, uninstall: true })
-
-    expect(output.join('\n')).toContain('Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.')
-    expect(process.exitCode).toBe(2)
-  })
-
-  it('keeps exit code 1 when one id fails, and still removes the ids after it', async () => {
-    await run({ ids: ['acme/plugin-nope', 'acme/plugin-x'], yes: true, uninstall: true })
-
-    expect(output.join('\n')).toContain('✗ No extension named acme/plugin-nope')
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
-    expect(process.exitCode).toBe(1)
-  })
-
   it('removes a plugin before the plugin it needs', async () => {
     await writeFile(path.join(cwd, 'kubb.config.ts'), configWithBoth)
 
@@ -160,21 +131,6 @@ describe('kubb remove', () => {
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
     expect(process.exitCode).toBeUndefined()
-  })
-
-  it('stops the run when the confirmation is canceled', async () => {
-    const pluginW = registryEntry({ name: 'plugin-w', version: '1.0.0', manifest: { export: 'pluginW' } })
-    stubFetch({ body: registryIndex([pluginX, pluginW]) })
-    const source = config('pluginX(), pluginW()', `import { pluginX } from '@acme/kubb-plugin-x'\nimport { pluginW } from '@acme/kubb-plugin-w'\n`)
-    await writeFile(path.join(cwd, 'kubb.config.ts'), source)
-    vi.mocked(clack.confirm).mockResolvedValueOnce(clack.CANCEL_SYMBOL)
-
-    await run({ ids: ['acme/plugin-w', 'acme/plugin-x'], yes: false, uninstall: true })
-
-    expect(clack.confirm).toHaveBeenCalledOnce()
-    expect(output.join('\n')).not.toContain('plugin-x v1.2.0')
-    expect(uninstallPackages).not.toHaveBeenCalled()
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(source)
   })
 
   it('skips a plugin that a plugin the user kept needs, without a failure', async () => {
@@ -211,10 +167,7 @@ describe('kubb remove', () => {
   })
 
   it('refuses a plugin another plugin in the config needs', async () => {
-    await writeFile(
-      path.join(cwd, 'kubb.config.ts'),
-      config('pluginX(), pluginY()', `import { pluginX } from '@acme/kubb-plugin-x'\nimport { pluginY } from '@acme/kubb-plugin-y'\n`),
-    )
+    await writeFile(path.join(cwd, 'kubb.config.ts'), configWithBoth)
 
     await run({ ids: ['acme/plugin-x'], yes: true, uninstall: true })
 
@@ -260,13 +213,6 @@ describe('kubb remove', () => {
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('{ plugins: [] },\n  { plugins: [pluginX()] },')
     expect(output.join('\n')).toContain('which another config entry still imports')
     expect(uninstallPackages).not.toHaveBeenCalled()
-  })
-
-  it('exits with code 2 when the id is not owner/slug', async () => {
-    await run({ ids: ['acme/plugin/x'], yes: true, uninstall: true })
-
-    expect(output.join('\n')).toContain('"acme/plugin/x" is not a registry id')
-    expect(process.exitCode).toBe(2)
   })
 
   it('refuses the adapter', async () => {

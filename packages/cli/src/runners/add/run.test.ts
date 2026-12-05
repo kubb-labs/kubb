@@ -145,11 +145,14 @@ describe('kubb add', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('offers the extensions the project has not installed, sorted by short id', async () => {
+  it('offers the extensions the project has not installed, sorted by short id and searchable, and adds the picked ones', async () => {
     using _stdin = stubStdinTTY(true)
     const adapterX = registryEntry({ name: 'adapter-x', version: '2.0.0', kind: extensionKinds.adapter })
     // Sorted by full id, kubb-labs/plugin-zod would come before lorem/plugin-w.
-    const pluginW = { ...registryEntry({ name: 'plugin-w', version: '1.0.0' }), id: 'lorem/plugin-w' }
+    const pluginW = {
+      ...registryEntry({ name: 'plugin-w', version: '1.0.0', manifest: { displayName: 'Plugin W', description: 'Reads W files.' } }),
+      id: 'lorem/plugin-w',
+    }
     // Ships with `kubb`, so it counts as installed.
     const pluginBarrel = {
       ...registryEntry({ name: 'plugin-barrel', version: '5.2.0', artifact: { package: '@kubb/plugin-barrel' } }),
@@ -164,35 +167,13 @@ describe('kubb add', () => {
     expect(prompt.message).toBe('Pick the extensions to add · 3 not installed')
     expect(prompt.options).toStrictEqual([
       { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
-      { value: 'lorem/plugin-w', label: 'lorem/plugin-w (community) · An extension' },
+      { value: 'lorem/plugin-w', label: 'lorem/plugin-w (community) · Reads W files' },
       { value: 'kubb-labs/plugin-zod', label: 'plugin-zod · Zod schemas from your spec' },
     ])
-  })
-
-  it('searches the picker on the id, display name, and description', async () => {
-    using _stdin = stubStdinTTY(true)
-    stubFetch({
-      body: registryIndex([registryEntry({ name: 'adapter-x', version: '2.0.0', manifest: { displayName: 'Adapter X', description: 'Reads X files.' } })]),
-    })
-
-    await run({ ids: [], yes: false, install: false })
-
-    const prompt = vi.mocked(clack.autocompleteMultiselect).mock.calls[0]![0]
-    const option = { value: 'acme/adapter-x', label: '' }
-    expect(['adapter-x', 'adapter x', 'x files', 'plugin-x'].map((search) => prompt.filter!(search, option))).toStrictEqual([true, true, true, false])
+    const option = { value: 'lorem/plugin-w', label: '' }
+    expect(['lorem/plugin-w', 'plugin w', 'w files', 'plugin-zod'].map((search) => prompt.filter!(search, option))).toStrictEqual([true, true, true, false])
     expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('adds each picked extension in turn', async () => {
-    using _stdin = stubStdinTTY(true)
-    const pluginY = registryEntry({ name: 'plugin-y', version: '1.0.0', manifest: { export: 'pluginY' } })
-    stubFetch({ body: registryIndex([pluginX, pluginY]) })
-    vi.mocked(clack.autocompleteMultiselect).mockResolvedValueOnce(['acme/plugin-x', 'acme/plugin-y'])
-
-    await run({ ids: [], yes: false, install: false })
-
-    expect(clack.confirm).toHaveBeenCalledTimes(2)
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginX(), pluginY()]')
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginX()]')
   })
 
   it('ends with Add canceled when nothing is picked', async () => {
@@ -218,18 +199,20 @@ describe('kubb add', () => {
     expect(clack.autocompleteMultiselect).not.toHaveBeenCalled()
   })
 
-  it('adds each named id in turn, after reading the config the id before changed', async () => {
+  it('adds named ids in turn, each after the plugins it needs and in its own block', async () => {
     stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
 
-    await run({ ids: ['plugin-ts', 'plugin-zod'], yes: true, install: true })
+    await run({ ids: ['plugin-zod', 'plugin-ts'], yes: true, install: true })
 
-    // plugin-zod sees the pluginTs() call plugin-ts just wrote, so it does not install plugin-ts again.
+    // plugin-zod runs second and sees the pluginTs() call plugin-ts just wrote, so it does not install plugin-ts again.
     expect(vi.mocked(installPackages).mock.calls.map(([options]) => options.packages)).toStrictEqual([
       ['@acme/kubb-plugin-ts@5.0.0'],
       ['@acme/kubb-plugin-zod@5.2.0'],
     ])
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs(), pluginZod()]')
     expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
+    expect(output.filter((line) => line.includes('Kubb Add'))).toHaveLength(1)
+    expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-zod')
   })
 
   it('keeps exit code 1 when one id fails, and still adds the ids after it', async () => {
@@ -241,27 +224,6 @@ describe('kubb add', () => {
     expect(printed).toContain('✗ No extension named plugin-nope')
     expect(printed).toContain('✓ Plugin ready')
     expect(process.exitCode).toBe(1)
-  })
-
-  it('shows the intro once and heads each later id with its short id', async () => {
-    stubFetch({ body: registryIndex([pluginTs, pluginX]) })
-
-    await run({ ids: ['acme/plugin-x', 'plugin-ts'], yes: true, install: true })
-
-    expect(output.filter((line) => line.includes('Kubb Add'))).toHaveLength(1)
-    expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-ts')
-  })
-
-  it('adds a plugin before the plugins that need it', async () => {
-    stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
-
-    await run({ ids: ['plugin-zod', 'plugin-ts'], yes: false, install: true })
-
-    expect(clack.select).not.toHaveBeenCalled()
-    expect(vi.mocked(installPackages).mock.calls.map(([options]) => options.packages)).toStrictEqual([
-      ['@acme/kubb-plugin-ts@5.0.0'],
-      ['@acme/kubb-plugin-zod@5.2.0'],
-    ])
   })
 
   it('does not ask again about a plugin declined earlier in the run', async () => {
@@ -365,25 +327,11 @@ describe('kubb add', () => {
   })
 
   it.each([
-    { first: '^4.0.0', second: '^4.2.0' },
-    { first: '^4.2.0', second: '^4.0.0' },
-  ])('installs the narrower range when plugins list $first and $second for one runtime dependency', async ({ first, second }) => {
-    stubFetch({
-      body: registryIndex([
-        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
-        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: second } }),
-      ]),
-    })
-
-    await run({ ids: ['plugin-zod'], yes: true, install: true })
-
-    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.2.0'], mode: 'prod' })
-  })
-
-  it.each([
+    { first: '^4.0.0', second: '^4.2.0', installed: '^4.2.0' },
+    { first: '^4.2.0', second: '^4.0.0', installed: '^4.2.0' },
     { first: '>=4.1.5', second: '~4.1.0', installed: '>=4.1.5 ~4.1.0' },
     { first: '4.0.0 - 4.5.0', second: '>=4.2.0', installed: '>=4.0.0 <=4.5.0 >=4.2.0' },
-  ])('installs the versions both $first and $second allow when they only partly overlap', async ({ first, second, installed }) => {
+  ])('installs zod@$installed when the plugins list $first and $second', async ({ first, second, installed }) => {
     stubFetch({
       body: registryIndex([
         withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
@@ -434,20 +382,6 @@ describe('kubb add', () => {
     expect(printed).toContain('Plugin configured; runtime libraries missing')
     expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
     expect(process.exitCode).toBe(1)
-  })
-
-  it.each([
-    { label: 'no id with --yes', ids: [], yes: true },
-    { label: 'no id outside a terminal', ids: [], yes: false },
-    { label: 'an id that is not owner/slug', ids: ['acme/plugin/x'], yes: true },
-  ])('exits with code 2 for $label', async ({ ids, yes }) => {
-    using _stdin = stubStdinTTY(false)
-    stubFetch({ body: registryIndex([pluginX]) })
-
-    await run({ ids, yes, install: true })
-
-    expect(installPackages).not.toHaveBeenCalled()
-    expect(process.exitCode).toBe(2)
   })
 
   it('suggests the closest id for a typo and links the registry', async () => {
@@ -587,15 +521,24 @@ describe('kubb add', () => {
   })
 
   it.each([
-    ['an id with another shape', ['../etc/passwd'], 'is not a registry id'],
-    ['a package name that is not one', ['acme/plugin-x'], 'No extension named acme/plugin-x'],
-    ['no id with --yes', [], 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.'],
-  ])('refuses %s before installing', async (_label, ids, message) => {
+    { label: 'no id with --yes', ids: [], yes: true, message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.', code: 2 },
+    {
+      label: 'no id outside a terminal',
+      ids: [],
+      yes: false,
+      message: 'Pass registry ids, such as plugin-zod, when using --yes or outside a terminal.',
+      code: 2,
+    },
+    { label: 'an id that is not owner/slug', ids: ['../etc/passwd'], yes: true, message: 'is not a registry id', code: 2 },
+    { label: 'a package name that is not one', ids: ['acme/plugin-x'], yes: true, message: 'No extension named acme/plugin-x', code: 1 },
+  ])('refuses $label before installing', async ({ ids, yes, message, code }) => {
+    using _stdin = stubStdinTTY(false)
     stubFetch({ body: registryIndex([{ ...pluginX, artifact: { kind: 'npm', package: '--registry=https://evil.test', version: '1.2.0' } }]) })
 
-    await run({ ids, yes: true, install: true })
+    await run({ ids, yes, install: true })
 
     expect(installPackages).not.toHaveBeenCalled()
     expect(output.join('\n')).toContain(message)
+    expect(process.exitCode).toBe(code)
   })
 })
