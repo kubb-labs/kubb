@@ -1,5 +1,6 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
+import { memo } from '@internals/utils'
 import { nodeKinds } from '../constants.ts'
 import { combineExports, combineImports, combineSources } from '../utils/combineFileMembers.ts'
 import { getNames } from '../utils/moduleNames.ts'
@@ -325,6 +326,9 @@ export const createSource = nodeFactory<SourceNode>(nodeKinds.source)
 export type UserFileNode<TMeta extends object = object> = Omit<FileNode<TMeta>, 'kind' | 'id' | 'name' | 'extname' | 'imports' | 'exports' | 'sources'> &
   Pick<Partial<FileNode<TMeta>>, 'imports' | 'exports' | 'sources'>
 
+// Generators ask for the same output paths on every node, so each path is hashed once. Clearing at the limit bounds a long-running host.
+const fileIds = memo.create<string, string>({ max: 100_000 })
+
 /**
  * Creates a fully resolved `FileNode` from a file input descriptor.
  *
@@ -400,7 +404,7 @@ export function createFile<TMeta extends object = object>(input: UserFileNode<TM
   return {
     ...input,
     kind: nodeKinds.file,
-    id: hash('sha256', input.path, 'hex'),
+    id: memo(fileIds, input.path, () => hash('sha256', input.path, 'hex')),
     name: path.basename(input.baseName, extname),
     extname,
     imports: resolvedImports,
