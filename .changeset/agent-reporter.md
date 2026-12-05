@@ -3,7 +3,7 @@
 '@kubb/cli': minor
 ---
 
-Print plain text for AI coding agents. When Claude Code, Cursor, Codex, or another agent runs `kubb generate`, the `cli` reporter prints no banner or spinners: a headline, the changed files, and each problem with its line, cause, fix, and docs link.
+Print plain text for AI coding agents. When Claude Code, Cursor, Codex, or another agent runs `kubb generate`, the `cli` reporter prints a headline, the changed files, and each problem with its line, cause, fix, and docs link, without a banner or spinners.
 
 ```text
 ✗ kubb generate failed · 1 error · 19ms
@@ -19,7 +19,7 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 next: fix the errors above, then run `kubb generate` again
 ```
 
-`--reporter json` still prints the JSON report.
+Pass `--reporter json` for the JSON report instead.
 
 - `kubb validate` takes `--reporter cli|json`, prints the same plain text for an agent, and its errors now show the code, fix, and docs link.
 - Warnings and a failed command's output print after the agent summary. A config that fails before its summary prints `✗ kubb generate failed` first.

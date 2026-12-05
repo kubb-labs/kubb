@@ -63,7 +63,7 @@ A reporter decides how you see a run. The config's [`reporters`](/docs/5.x/refer
 
 | Reporter | Output                                                                                                                                                                        |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cli`    | The end-of-run summary in the terminal. Plain text in non-interactive terminals, and the [agent output](#agent-output) when an AI agent runs Kubb.                             |
+| `cli`    | The end-of-run summary in the terminal. Plain text in non-interactive terminals, and the [agent output](#agent-output) when an AI agent runs Kubb.                            |
 | `json`   | A machine-readable report on stdout for CI. The run log goes to stderr. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output) for the shape. |
 | `file`   | The summary, plugin timings, and problems in `.kubb/kubb[-<name>]-<timestamp>.log`. `<name>` is the config's `name`, if set.                                                  |
 | `html`   | A browsable report of the generated files and diagnostics in `.kubb/kubb[-<name>]-<timestamp>/index.html`.                                                                    |
@@ -94,7 +94,7 @@ next: fix the errors above, then run `kubb generate` again
 
 A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings, and the output of a command that failed, such as the formatter or linter, print after the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems.
 
-Kubb detects the agent from the environment variables it sets. `--reporter json` still prints the JSON report.
+Kubb detects an agent from the environment variables the agent sets, such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. To get the output a person sees, unset the variable for that command, for example `env -u CLAUDECODE kubb generate`. Pass `--reporter json` for the JSON report instead.
 
 The `cli` summary ends like `oxlint` or `pnpm`: the details first, then a verdict line with the file counts, the kinds of change, and a `Finished in` line with the duration, the output path, and the plugins:
 
