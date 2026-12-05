@@ -13,7 +13,7 @@ navigation:
 
 # kubb studio
 
-`kubb studio` connects your project to [Kubb Studio](https://kubb.studio). The CLI generates on your machine and sends progress and file paths to Studio. To share more, grant [permissions](#permissions), such as `--allow-read` for file contents.
+`kubb studio` connects a project to [Kubb Studio](https://kubb.studio). The CLI generates on the local machine and sends progress and file paths to Studio. [Permissions](#permissions) share more, such as `--allow-read` for file contents.
 
 ```shell [Terminal]
 kubb studio
@@ -21,7 +21,7 @@ kubb studio
 
 ## Pair the machine
 
-On the first run, the CLI pairs your machine:
+On the first run, the CLI pairs the machine:
 
 ```mermaid
 sequenceDiagram
@@ -36,26 +36,26 @@ sequenceDiagram
   Studio->>CLI: Generation runs
 ```
 
-- Approve the code before it expires. The CLI copies it to the clipboard when it can.
-- The permission list starts unchecked. The CLI remembers your answers per project folder.
+- Approve the code before it expires. The CLI copies it with `pbcopy`, `clip.exe`, `xclip`, or `wl-copy` when one is available.
+- The permission list starts unchecked. The CLI saves the answers per project folder.
 - Each run logs one line: time, command, requester, and result. Steps and diagnostics stay in Studio.
 - Press `b` to move the session to the background worker, like `kubb studio start`.
 
 ## Pair with a code {#pair-with-a-code}
 
-An agent that an MCP client starts pairs itself, with no person approving it. The `kubb_studio_connect` MCP tool hands out a one-time code and the command to run:
+An agent that an MCP client starts pairs without a person approving it. The `kubb_studio_connect` MCP tool returns a one-time code and the command to run:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
 ```
 
-- When `KUBB_STUDIO_PAIRING_CODE` is set, `connect`, `start`, and `login` redeem the code instead of showing a pairing code. The CLI reads the code from the environment, so it never shows in the process list, and never logs it.
-- A code works once and lasts 5 minutes. The CLI sends it once and never again, even when Studio refuses it.
-- Only the flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough to generate. The other flags let the MCP client read the output, and change `kubb.config.ts` and its extensions. An install or update runs your package manager, install scripts included.
+- `connect`, `start`, and `login` redeem the code from `KUBB_STUDIO_PAIRING_CODE` instead of showing one. The environment keeps it out of the process list, and the CLI never logs it.
+- A code works once and lasts 5 minutes. The CLI never resends it, even after a refusal.
+- Only flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough to generate. The rest let the MCP client read the output and edit `kubb.config.ts` and its extensions. An install or update runs the package manager, install scripts included.
 - No browser opens, with or without `--no-open`.
-- The token lasts an hour. A connected CLI refreshes it at 70 to 85 percent of its lifetime, picked at random so many agents do not refresh at once.
-- The same person, MCP client, and project folder pairing again gets the same agent and a new token.
-- Once connected, the CLI prints the agent ID. The MCP client passes that ID to `kubb_studio_generate`.
+- The token lasts an hour. The CLI refreshes it at a random point between 70 and 85 percent of that time.
+- Pairing again from the same person, MCP client, and project folder gets the same agent and a new token.
+- Once connected, the CLI prints the agent ID. The MCP client passes it to `kubb_studio_generate`.
 
 When Studio refuses the code, the CLI prints why as [`KUBB_STUDIO_REFUSED`](/docs/5.x/reference/diagnostics#kubb-studio-refused) and exits with code `1`:
 
@@ -103,7 +103,7 @@ stateDiagram-v2
 - The worker survives a closed terminal and retries temporary failures. Start it again after a crash or reboot.
 - When its token is rejected, run `kubb studio login`, then `kubb studio start`.
 - To change the URL or config, stop the worker and start it with the new flags.
-- The worker listens on a loopback port derived from the project folder. When `start` reports the port is occupied by another program, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/5.x/reference/commands#environment-variables) to a free port.
+- The worker listens on a loopback port derived from the project folder. When `start` reports the port is taken, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/5.x/reference/commands#environment-variables) to a free port.
 
 > [!WARNING]
 > Flags only add permissions. To turn one off, run `kubb studio permissions`, then restart without that `--allow-*` flag. A running connection keeps the old permissions until it restarts.
@@ -127,37 +127,37 @@ Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/re
 
 ### Permissions {#permissions}
 
-Each `--allow-*` flag grants one permission, and each is off by default. [Permissions](/docs/5.x/reference/permissions) lists the flags and what each one lets Studio do.
+Each `--allow-*` flag grants one permission and is off by default. [Permissions](/docs/5.x/reference/permissions) lists them.
 
 ### Snapshot
 
 `snapshot` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It reads the organization CI API key from `KUBB_TOKEN`.
 
-| Flag                          | Default             | What it does                                                                                                                     |
-| ----------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `--token <key>`               | `KUBB_TOKEN`        | Deprecated. Organization CI API key. A flag shows the key in the process list and the shell history, so set `KUBB_TOKEN` instead |
-| `--id <id>`                   | Detected            | Stable CI agent identity                                                                                                         |
-| `--base-id <id>`              | Detected            | Another CI agent's `--id` to also compare with, such as the base branch's                                                        |
-| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version                                                    |
-| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                                                                            |
-| `--json`                      | `false`             | Prints the result as one JSON object                                                                                             |
+| Flag                          | Default             | What it does                                                                                                                    |
+| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--token <key>`               | `KUBB_TOKEN`        | Deprecated. Organization CI API key. Set `KUBB_TOKEN` instead, since a flag shows the key in the process list and shell history |
+| `--id <id>`                   | Detected            | Stable CI agent identity. See [CI agent identity](#ci-agent-identity)                                                           |
+| `--base-id <id>`              | Detected            | Another CI agent's `--id` to also compare with, such as the base branch's                                                       |
+| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version                                                   |
+| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                                                                           |
+| `--json`                      | `false`             | Prints the result as one JSON object                                                                                            |
 
 `snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
 
 > [!IMPORTANT]
-> `snapshot` builds the package's `dist` files with tsdown: the project's own, or the one on `PATH`. Install it with `npm i -D tsdown --legacy-peer-deps` (npm 10 fails on tsdown's optional peers without the flag), or globally in CI with `npm i -g tsdown`. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it for you.
+> `snapshot` builds the package's `dist` files with tsdown, the project's own or the one on `PATH`. Install it with `npm i -D tsdown --legacy-peer-deps`, or with `npm i -g tsdown` in CI. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it. See [Prerequisites](/docs/5.x/integrations/ci#prerequisites).
 
 ## Snapshot output
 
-`--json` prints one object with the snapshot's id, version, URLs, and comparisons. See [CI snapshots](#studio-ci-snapshots) for its fields. A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits non-zero.
+`--json` prints one object with the fields in [JSON output](#json-output). A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
 
 ## CI agent identity
 
-`snapshot` detects GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id`. See [CI snapshots](#studio-ci-snapshots).
+`snapshot` detects GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id`. See [CI agent identity details](#ci-agent-identity-details).
 
 ## Plugins in Studio {#plugins-in-studio}
 
-Studio builds its plugin list and option forms from [extension manifests](/docs/5.x/reference/kit/manifest). A third-party plugin works once it is installed and ships a manifest with `kind: "plugin"`, without a registry entry. Install it with your package manager or [`kubb add`](/docs/5.x/reference/commands/add), then reconnect.
+Studio builds its plugin list and option forms from [extension manifests](/docs/5.x/reference/kit/manifest). A third-party plugin works without a registry entry once it is installed and ships a manifest with `kind: "plugin"`. Install it with the package manager or [`kubb add`](/docs/5.x/reference/commands/add), then reconnect.
 
 > [!NOTE]
 > The agent imports only `@kubb/plugin-*` packages and installed packages whose manifest has `kind: "plugin"`. It refuses any other package name before importing anything.
@@ -175,19 +175,15 @@ See [Studio agent](#studio-agent) for where the agent finds extensions.
 
 ### CI snapshots {#studio-ci-snapshots}
 
-In CI, `kubb studio snapshot` identifies the CI agent and compares the new snapshot with earlier ones.
+In CI, `kubb studio snapshot` identifies the CI agent and compares the new snapshot with earlier ones. It uploads with `POST /v1/snapshots` to the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio`. A Studio on `localhost` takes it on its own origin. On GitHub Actions, the upload also names the repository and the pull request of the run.
 
-It uploads to the Studio's public API: `POST /v1/snapshots` on the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio` and `https://api.dev.kubb.studio` for `https://dev.kubb.studio`. A Studio on `localhost` takes it on its own origin.
-
-On GitHub Actions, the upload also names the repository and the pull request of the run.
-
-The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI then polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
+The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
 
 #### JSON output
 
 `--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `agentUrl`.
 
-- It adds `number` and `webUrl` when Studio sends them, and the summary shows the number and a `View` link.
+- It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
 - It adds `changes` and `branchChanges` when a comparison exists.
 - Installing a snapshot needs a separate `registry` API key.
 
@@ -198,13 +194,8 @@ The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the 
 
 #### CI agent identity details
 
-| Option           | Default  | Description                                                                                                                                 |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--id <id>`      | Detected | Stable CI agent identity. Detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI.                                         |
-| `--base-id <id>` | Detected | The `--id` of another CI agent to also compare with, such as the base branch's. Detected on GitHub pull requests and GitLab merge requests. |
-
-- Other providers need a stable `--id`. Use one on the base branch and pass it as `--base-id` on pull request runs.
-- `--id` turns off base detection, so also pass `--base-id` to get `branchChanges`.
+- `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. On other providers, set one on the base branch and pass it as `--base-id` on pull request runs.
+- `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
 
 #### GitLab CI
 
@@ -213,13 +204,11 @@ The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the 
 | Merge request | One agent per merge request                       | `branchChanges`: the target branch's latest snapshot. `changes`: the merge request's previous pipeline. |
 | Branch        | One agent per branch, the default branch included | `changes`: the branch's previous pipeline.                                                              |
 
-A merge request snapshot records the head commit of the source branch. Pass `--id` to group runs your own way.
+A merge request snapshot records the head commit of the source branch. Pass `--id` to group runs another way.
 
 ### Studio agent {#studio-agent}
 
-When Studio lists a plugin as not installed, check where the agent looks. Studio builds its plugin list and option forms from [extension manifests](/docs/5.x/reference/kit/manifest).
-
-On connect, the agent reports each extension with a valid `kubb-extension.json` from:
+When Studio lists a plugin as not installed, check where the agent looks. On connect, it reports each extension with a valid `kubb-extension.json` from:
 
 - The `dependencies` and `devDependencies` in `package.json`.
 - The packages `kubb.config.ts` imports.
@@ -236,21 +225,20 @@ On connect, the agent reports each extension with a valid `kubb-extension.json` 
 
 | Agent                            | Plugins it can run                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------- |
-| `kubb studio` on your machine    | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
+| `kubb studio` on a local machine | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
 | Docker agent and browser sandbox | Only the packages in their image, with no runtime installs                            |
 
-The agent calls the factory the manifest names in `export`. It refuses any other package name before importing anything, and config edits follow the same rule.
+The agent calls the factory the manifest names in `export`. Config edits follow the same package rule as imports.
 
 Studio also lists [extension registry](/extensions) plugins. A plugin the agent cannot run shows as not installed, with a `kubb add <id>` hint.
 
 ### Studio credentials {#studio-credentials}
 
-When you pair a machine, the CLI stores the credentials, worker state, and worker log in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `status` prints the log path. A worker log that reaches 1 MiB moves to `worker.log.1`.
+[`KUBB_HOME`](#credentials) holds the credentials. `status` prints the worker log path. A log that reaches 1 MiB moves to `worker.log.1`.
 
-- The CLI keeps one pairing per project. The project is the folder of the Kubb config it finds from the current folder, walking up like `kubb generate`, or the current folder when there is no config.
-- Approve the pairing code before it expires. The CLI copies it with `pbcopy`, `clip.exe`, `xclip`, or `wl-copy` when one is available.
-- A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) lasts an hour and renews before it expires.
-- Pairing also creates a key that never leaves your machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.
+- The CLI keeps one pairing per project: the folder of the Kubb config found by walking up from the current folder, like `kubb generate`, or else the current folder.
+- A connected CLI renews its token daily, so it does not pair again.
+- Pairing also creates a key that never leaves the machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.
 - A project paired with an earlier release has no key and keeps working. `kubb studio login` adds one.
 - `stop` waits for a running generation to clean up. An interrupted run does not start again.
 
