@@ -13,7 +13,7 @@ navigation:
 
 # Shared plugin options
 
-Every plugin that writes files takes these options. They set where it writes, what it generates, and how it names files. A plugin's options page lists only its defaults. `@kubb/plugin-barrel` takes none and reads [`output.barrel`](#output-barrel). `@kubb/plugin-redoc` takes only `output.path`.
+Every plugin that writes files takes these options. They set where it writes, what it generates, and how it names files. A plugin's options page lists only its defaults for these options. `@kubb/plugin-barrel` takes none and reads [`output.barrel`](#output-barrel). `@kubb/plugin-redoc` takes only `output.path`.
 
 ## output {#output}
 

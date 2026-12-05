@@ -165,7 +165,7 @@ Studio does not store your spec or the content of your generated files. Your age
 
 A run writes only to the output folders of the agent's `kubb.config.ts`, and only with `--allow-write`. The exception is `--allow-exec`: the agent then also runs your `output.postGenerate` commands, which can change other files. A dry run shows the generated changes first.
 
-`kubb_studio_config` edits `kubb.config.ts`. The extension tools also change `package.json` and the lockfile and run your package manager, whose install scripts can change any file. An agent paired with `kubb studio` allows these tools only when you grant those permissions.
+`kubb_studio_config` edits `kubb.config.ts`. The extension tools also change `package.json` and the lockfile and run your package manager, whose install scripts can change any file. These tools work only on an agent the client paired with `kubb_studio_connect`.
 
 :::
 

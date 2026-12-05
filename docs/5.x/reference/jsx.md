@@ -17,7 +17,7 @@ navigation:
 
 ## Renderers {#renderers}
 
-A renderer turns what a template returns into `FileNode`s. Kit renders JSX with `jsxRenderer` by default, so `addTemplate(template)` is enough for a JSX template or one that returns `ast.factory` nodes. Pass `addTemplate(template, { renderer })` for another renderer, or `renderer: null` to skip rendering.
+A renderer turns what a template returns into `FileNode`s. Kit renders JSX with `jsxRenderer` by default, so `addTemplate(template)` is enough for a JSX template or one that returns `FileNode`s from `ast.factory`. Pass `addTemplate(template, { renderer })` for another renderer, or `renderer: null` to skip rendering.
 
 ```mermaid
 flowchart LR

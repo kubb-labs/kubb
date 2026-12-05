@@ -19,7 +19,7 @@ Each build phase fires a `kubb:*` hook on one shared emitter, typed by `KubbHook
 | Listener                                                                                        | Receives                                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A plugin's [`hooks`](/docs/5.x/reference/kit/plugins) map                                       | The hooks from `kubb:setup:end` to `kubb:build:end`, including its own `kubb:plugin:setup`. Not the `lifecycle` and `generation` hooks, `kubb:setup:start`, or the output passes. See [Hook listener scope](#hook-listener-scope). |
-| `kubb.hooks.hook(name, handler)` from [`createKubb`](/docs/5.x/reference/kit/engine#createkubb) | Every hook except `kubb:plugin:setup`                                                                                                                                                                                              |
+| `kubb.hooks.hook(name, handler)` from [`createKubb`](/docs/5.x/reference/kit/engine#createkubb) | Every hook except `kubb:plugin:setup` and the [visit hooks](#visit-hooks)                                                                                                                                                          |
 
 ## Listening
 

@@ -160,7 +160,7 @@ A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with
 
 ## CI agent identity
 
-- `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. On other providers, set one on the base branch and pass it as `--base-id` on pull request runs.
+- `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id` per branch or pull request. On a pull request run, also pass the base branch's `--id` as `--base-id`.
 - `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
 
 ## Plugins in Studio {#plugins-in-studio}
@@ -227,7 +227,7 @@ Studio also lists [extension registry](/extensions) plugins. A plugin the agent 
 Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `status` prints the worker log path. A log that reaches 1 MiB moves to `worker.log.1`.
 
 - The CLI keeps one pairing per project: the folder of the Kubb config found by walking up from the current folder, like `kubb generate`, or else the current folder.
-- A connected CLI renews its token daily, so it does not pair again.
+- A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) renews before it expires.
 - Pairing also creates a key that never leaves the machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.
 - A project paired with an earlier release has no key and keeps working. `kubb studio login` adds one.
 - `stop` waits for a running generation to clean up. An interrupted run does not start again.

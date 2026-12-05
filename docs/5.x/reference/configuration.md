@@ -459,17 +459,17 @@ Without `kubb generate`, fewer [defaults](#defaults) apply:
 
 What a `$ref` may read depends on where Kubb runs:
 
-| Run                                             | Local `$ref` files                              | `$ref` URLs          |
-| ----------------------------------------------- | ----------------------------------------------- | -------------------- |
-| `kubb generate` without [`security`](#security) | Any file                                        | Any host             |
-| `kubb generate` with `security`                 | What the rules allow                            | What the rules allow |
-| A URL input                                     | None, so a fetched spec cannot read local files | As above             |
-| A self-hosted Kubb Studio agent                 | Files inside the project or the input's folder  | Public hosts only    |
-| A hosted (managed) Kubb Studio agent            | Files in the repository of a git input          | Public hosts only    |
+| Run                                                | Local `$ref` files                              | `$ref` URLs          |
+| -------------------------------------------------- | ----------------------------------------------- | -------------------- |
+| `kubb generate` without [`security`](#security)    | Any file                                        | Any host             |
+| `kubb generate` with `security`                    | What the rules allow                            | What the rules allow |
+| A URL input                                        | None, so a fetched spec cannot read local files | As above             |
+| A self-hosted Kubb Studio agent without `security` | Files inside the project or the input's folder  | Public hosts only    |
+| A hosted (managed) Kubb Studio agent               | Files in the repository of a git input          | Public hosts only    |
 
-[Security](/docs/5.x/reference/security#net) defines a public host. A redirect to a host that is not public is refused too.
+[Security](/docs/5.x/reference/security#net) defines a public host. Kubb checks each redirect against the same rules.
 
-To fix a refused `$ref`, move the file into the project, inline the schema, or allow its folder with `read` or its host with `net.allow` in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
+To fix a refused `$ref`, move the file into the project, inline the schema, or, except on a hosted agent, allow its folder with `read` or its host with `net.allow` in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
 
 ### Security rules {#security-rules}
 

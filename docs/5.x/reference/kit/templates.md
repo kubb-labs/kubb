@@ -108,7 +108,7 @@ It writes `operations/<operationId>.ts` in the output folder. For a plugin with 
 
 ### `TemplateContext` {#templatecontext}
 
-Kit runs `render` through [`withContext`](/docs/5.x/reference/kit/context#withcontext), so `this`, `ctx`, and `useKubb()` are the same template context. Composables such as `useConfig()` and `memo()` work there. Setup-only composables such as `addTemplate` report `KUBB_NO_CONTEXT`.
+Kit runs `render` through [`withContext`](/docs/5.x/reference/kit/context#withcontext), so `this`, `ctx`, and `useKubb()` are the same template context. In an arrow function `render`, use `ctx` instead of `this`. Composables such as `useConfig()` and `memo()` work there. Setup-only composables such as `addTemplate` report `KUBB_NO_CONTEXT`.
 
 | Field            | Type                           | Holds                                                                                                                       |
 | ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |

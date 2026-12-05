@@ -121,7 +121,7 @@ Kubb does not watch the files the input references with `$ref`, such as `schemas
 | Ctrl+C                | Quit with exit code 130.                                                                         |
 | `SIGINT` or `SIGTERM` | Stop watching, write the reports, and exit with code 130 or 143.                                 |
 
-Reporters write once, when watching ends, so `--watch --reporter json` prints one JSON document for every build.
+Reporters write once, when watching ends, so `--watch --reporter json` prints one JSON document that covers every build.
 
 To turn off `clean` during incremental runs, read `watch` in a [config function](/docs/5.x/reference/configuration#config-function).
 

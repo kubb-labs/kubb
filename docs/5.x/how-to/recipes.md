@@ -268,9 +268,7 @@ export default defineConfig({
   input: './petStore.yaml',
   output: { path: './src/gen' },
   plugins: [pluginTs()],
-  security: {
-    // a value from the table below
-  },
+  security: { read: { allow: ['../shared-schemas'] } }, // or another value from the table below
 })
 ```
 

@@ -65,7 +65,7 @@ Which hosts Kubb may request. `false` reaches none, and `true` reaches any host.
 | `net.proxy`     | `false`         | Sends requests through HTTP_PROXY or HTTPS_PROXY. See [Proxy](#proxy)                            |
 | `net.transport` | `nodeTransport` | The code that opens the connection                                                               |
 
-A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.
+A host is not public when it is `localhost`, a private network address, or a cloud metadata address. Kubb checks each redirect against these rules too.
 
 ## Secret files {#secret-files}
 

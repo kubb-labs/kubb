@@ -154,4 +154,4 @@ Use the record form to fail early when a required plugin is missing or out of ra
 
 Give a plugin or parser object written by hand, instead of returned by a factory, a `meta`. Kubb checks `meta.compatibility` only when `meta` is set.
 
-- A plugin object with neither `meta.name` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options). With only `name`, Kubb uses `{ name }` as its `meta`.
+- A plugin object with neither `meta` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options). With only `name`, Kubb uses `{ name }` as its `meta`.

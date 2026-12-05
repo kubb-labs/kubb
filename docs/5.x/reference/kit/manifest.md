@@ -64,7 +64,7 @@ What the package extends. `kubb add` adds a `plugin` or `parser` to the config, 
 ### `name`
 
 :::field{type="string" required}
-The extension's `meta.name`, such as `plugin-zod`, `oas`, or `typescript`. Kubb skips a manifest whose `name` is not shaped like an npm package name: lowercase letters, digits, `.`, `_`, `~`, and `-`, with an optional `@scope/`.
+The extension's `meta.name`, such as `plugin-zod`, `oas`, or `typescript`. Kubb skips a manifest whose `name` is not shaped like an npm package name: at most 214 characters, with an optional `@scope/`. The name and scope use lowercase letters, digits, `.`, `_`, `~`, and `-`, and start with a letter, digit, or `~`.
 :::
 
 ### `export`
