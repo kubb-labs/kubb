@@ -125,6 +125,7 @@ async function confirmDependencies({
 /** The title of the closing summary: the first problem the user has to act on, or how far `kubb add` got. */
 function summaryTitle({
   kind,
+  adapter,
   manual,
   dependenciesMissing,
   runtimeFailed,
@@ -132,12 +133,15 @@ function summaryTitle({
   install,
 }: {
   kind: string
+  adapter: boolean
   manual: boolean
   dependenciesMissing: boolean
   runtimeFailed: boolean
   configured: boolean
   install: boolean
 }): string {
+  // An adapter is always added by hand, so its title still has to name runtime libraries that failed to install.
+  if (manual && adapter && runtimeFailed) return `${kind} needs configuration; runtime libraries missing`
   if (manual) return `${kind} needs configuration`
   if (dependenciesMissing) return 'Plugin configured; dependencies missing'
   if (runtimeFailed) return `${kind} configured; runtime libraries missing`
@@ -329,7 +333,8 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
         ...unconfigured.map((target) => toSnippet(target)),
       ])
     const dependenciesMissing = !withDependencies && missing.length > 0
-    const title = summaryTitle({ kind, manual, dependenciesMissing, runtimeFailed, configured: configured.length > 0, install })
+    const adapter = manifest.kind === extensionKinds.adapter
+    const title = summaryTitle({ kind, adapter, manual, dependenciesMissing, runtimeFailed, configured: configured.length > 0, install })
     summary(title, manual || dependenciesMissing || runtimeFailed ? 'warning' : 'success', [
       `  Packages  ${packages()}`,
       ...configured.map((target) => styleText('green', `  + ${target.manifest.export}()`)),

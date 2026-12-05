@@ -363,6 +363,19 @@ describe('kubb add', () => {
     expect(printed).toContain('Add the snippet above, then run kubb generate.')
   })
 
+  it('names the runtime libraries that failed for an adapter next to its manual configuration', async () => {
+    const adapterX = registryEntry({ name: 'adapter-x', version: '1.2.0', kind: extensionKinds.adapter, manifest: { export: 'adapterX' } })
+    stubFetch({ body: registryIndex([withRuntime({ entry: adapterX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ id: 'acme/adapter-x', yes: true, install: true })
+
+    const printed = output.join('\n')
+    expect(printed).toContain(`import { adapterX } from '@acme/kubb-adapter-x'\n\nadapter: adapterX(),`)
+    expect(printed).toContain('! Adapter needs configuration; runtime libraries missing')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('refuses a parser before installing it when there is no config', async () => {
     await rm(path.join(cwd, 'kubb.config.ts'))
     stubFetch({
