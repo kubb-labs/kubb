@@ -64,7 +64,7 @@ Export style of the barrel files.
 ::field-group
 
 :::field{name="'named'"}
-Re-exports each symbol by name, with values and types in separate statements. It suits tree-shaking and explicit imports.
+Re-exports each symbol by name, with values and types in separate statements, which suits tree-shaking and explicit imports.
 :::
 
 :::field{name="'all'"}
@@ -96,7 +96,7 @@ export * from './user'
 
 ### nested
 
-Changes what each barrel references. Kubb writes a barrel in every folder either way. This field works on a plugin's `output.barrel` only.
+Changes what each barrel references. Kubb writes a barrel in every folder either way. Works on a plugin's `output.barrel` only.
 
 |          |           |
 | -------- | --------- |
@@ -187,6 +187,6 @@ await getPetById({ path: { petId: 123 } })
 
 ::
 
-For a `pet` tag, the operations land in `src/gen/client/petService/`. The example sets [`integerType: 'number'`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#integertype), so it can pass `123` as an `int64` id.
+For a `pet` tag, the operations land in `src/gen/client/petService/`. Both calling styles work next to the generated hooks and query options. The example sets [`integerType: 'number'`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#integertype) to pass `123` as an `int64` id.
 
 See [Namespaces for tag groups](https://kubb.dev/extensions/kubb-labs/plugin-barrel/guides/barrel-rules#namespaces-for-tag-groups).

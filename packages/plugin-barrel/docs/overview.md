@@ -6,7 +6,7 @@ It writes a barrel in every folder of each plugin output that has a barrel setti
 
 ## Setup
 
-No setup is needed. `defineConfig` adds `pluginBarrel()` to `plugins` when it is missing. Generator plugins such as `pluginTs()` turn on their own barrels in their default `output`, and a plugin without its own `output.barrel` inherits the root setting.
+No setup is needed. `defineConfig` adds `pluginBarrel()` to `plugins` when it is missing. Generator plugins such as `pluginTs()` turn on their barrels in their default `output`. A plugin without its own `output.barrel` inherits the root setting.
 
 ## Options worth knowing
 

@@ -10,13 +10,13 @@ The TypeScript parser prints the `.ts` and `.js` files that plugins generate, wi
 No setup is needed. `defineConfig` and the bundler integrations register `parserTs()`, `parserTsx()`, and `parserMd()` by default. Set `parsers` only to change an option or to add a parser.
 
 > [!WARNING]
-> A custom `parsers` array replaces the default set, so list every parser your plugins need. A file that no parser claims is written as its source text only, without imports, exports, banner, or footer.
+> A custom `parsers` array replaces the default set, so list every parser your plugins need. A file no parser claims is written as its source text only, without imports, exports, banner, or footer.
 
 ## Options worth knowing
 
-| Option                                                                           | Default         | What it does                                                                                                                                                   |
-| -------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`extension`](https://kubb.dev/extensions/kubb-labs/parser-ts/options#extension) | `{ '.ts': '' }` | Sets the extension that relative imports and exports get. Use `{ '.ts': '.js' }` for ESM output and `{ '.ts': '.ts' }` to run `.ts` files directly in Node.js. |
+| Option                                                                           | Default         | What it does                                                                                                                                             |
+| -------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`extension`](https://kubb.dev/extensions/kubb-labs/parser-ts/options#extension) | `{ '.ts': '' }` | Sets the extension of relative imports and exports. Use `{ '.ts': '.js' }` for ESM output and `{ '.ts': '.ts' }` to run `.ts` files directly in Node.js. |
 
 `parserTsx` reads its own `extension` map, so set the `.tsx` key on it too.
 
