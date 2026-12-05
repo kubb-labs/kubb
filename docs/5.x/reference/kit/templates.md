@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Templates - Write files with defineTemplate
-description: defineTemplate declares a template that writes a plugin's files for each schema or operation. Covers its kinds, the TemplateContext, file, from, code, and the memo cache.
+description: defineTemplate declares a template that writes a plugin's files for each schema or operation. Covers its kinds, the TemplateContext, file, from, code, and memo.
 outline:
   - 2
   - 3
@@ -13,7 +13,7 @@ navigation:
 
 # Templates
 
-A template writes your plugin's files for each node of one kind. Define it with `defineTemplate`, then register it in your plugin's `setup` with [`addTemplate`](/docs/5.x/reference/kit/plugins#setup-context).
+A template writes a plugin's files for each node of one kind. Define it with `defineTemplate` and register it in the plugin's `setup` with [`addTemplate`](/docs/5.x/reference/kit/plugins#setup-context).
 
 ```tsx [zodSchema.tsx]
 import { addTemplate, defineExtension, defineTemplate } from 'kubb/kit'
@@ -39,10 +39,7 @@ export const pluginZod = defineExtension({
 
 ## `defineTemplate` {#definetemplate}
 
-| Field    | Type                                      | Does                                                                                  |
-| -------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
-| `kind`   | `'Schema' \| 'Operation' \| 'Operations'` | Required. Picks the nodes `render` gets.                                              |
-| `render` | `(node, ctx) => Output`                   | Required. Returns the files for one node, or for every operation with `'Operations'`. |
+`defineTemplate` takes two required fields: `kind` picks the nodes, and `render(node, ctx) => Output` returns the files for one node, or for every operation with `'Operations'`.
 
 | `kind`         | `render` gets                                                 | Runs                                | Use it for                   |
 | -------------- | ------------------------------------------------------------- | ----------------------------------- | ---------------------------- |
@@ -50,19 +47,17 @@ export const pluginZod = defineExtension({
 | `'Operation'`  | An `OperationNode`                                            | Once per operation the plugin keeps | Clients, hooks, handlers     |
 | `'Operations'` | An `OperationsNode`, with the kept operations in `operations` | Once, after every operation         | Index or aggregate files     |
 
-`kind` types the node, so `render` needs no annotation. Type the context with the plugin: `defineTemplate<PluginZod>({ … })`.
+`kind` types the node, so `render` needs no annotation. Type the context with the plugin: `defineTemplate<PluginZod>({ … })`. `kind: ast.node.kinds.operations` works the same as `kind: 'Operations'`.
 
-Each kind is a node kind, so `kind: ast.node.kinds.operations` works the same as `kind: 'Operations'`.
-
-`Output` is JSX, a `FileNode`, `Array<FileNode>`, `null`, or `undefined`, or a promise of one of them. A `FileNode` is stored as it is. To write files yourself, call `ctx.upsertFile()` and return nothing.
+`Output` is JSX, a `FileNode`, `Array<FileNode>`, `null`, `undefined`, or a promise of one of them. Kit stores a `FileNode` as is. To write files directly, call `ctx.upsertFile()` and return nothing.
 
 - Kit renders JSX with [`jsxRenderer`](/docs/5.x/reference/jsx). Pass another renderer with `addTemplate(template, { renderer })`.
-- Templates of one kind run in the order you add them.
-- A template is a plain value. Import another plugin's template and pass it to `addTemplate`, or call its `render` from your own template.
+- Templates of one kind run in the order they are added.
+- A template is a plain value. Pass another plugin's template to `addTemplate`, or call its `render` from a template.
 
 ### Skipping nodes {#skipping-nodes}
 
-Return `null` from `render` to write nothing for a node. Check the node first:
+Return `null` from `render` to write nothing for a node:
 
 ```typescript [getOperation.ts]
 import { ast, defineTemplate } from 'kubb/kit'
@@ -109,11 +104,11 @@ export const operationFile = defineTemplate({
 })
 ```
 
-This template writes `operations/<operationId>.ts` in the output folder. When your plugin has an `output` option, pass `ctx.options.output` instead of a fixed value.
+It writes `operations/<operationId>.ts` in the output folder. For a plugin with an `output` option, pass `ctx.options.output` instead of a fixed value.
 
 ### `TemplateContext` {#templatecontext}
 
-`render` gets `ctx` with these fields. Kit runs it through [`withContext`](/docs/5.x/reference/kit/plugins), so `this`, `ctx` and `useKubb()` are the same template context, and composables such as `useConfig()` and `memo()` work there. Setup-only composables such as `addTemplate` report `KUBB_NO_CONTEXT`.
+Kit runs `render` through [`withContext`](/docs/5.x/reference/kit/context#withcontext), so `this`, `ctx`, and `useKubb()` are the same template context. Composables such as `useConfig()` and `memo()` work there. Setup-only composables such as `addTemplate` report `KUBB_NO_CONTEXT`.
 
 | Field            | Type                           | Holds                                                                                                                       |
 | ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -150,11 +145,11 @@ This template writes `operations/<operationId>.ts` in the output folder. When yo
 
 ### Naming files with `file` {#file}
 
-`file(node, options?)` returns the `<File>` props for the file a template writes: `baseName`, `path`, `meta`, and the `banner` and `footer` from the plugin's `output`. Spread it onto `<File>`. It is a composable, so it reads the current template context. `ctx.file(node)` and `this.file(node)` do the same.
+`file(node, options?)` returns the `<File>` props for a template's file: `baseName`, `path`, `meta`, and the `banner` and `footer` from the plugin's `output`. Spread it onto `<File>`. As a composable, it reads the current template context, so `ctx.file(node)` and `this.file(node)` do the same.
 
-- A schema's file is named after `node.name`, and an operation's file after `node.operationId`. Pass `name` to choose another name.
-- An operation file that would land on a component schema's file, ignoring case, gets an `Operation` suffix: operation `point` goes to `pointOperation.ts`, next to schema `point.ts`. The declarations keep their names. Kit adds it only when the plugin has a `Schema` template, so a plugin that writes only operation files keeps the plain name.
-- Pass `plugin` to get another plugin's file, such as the types to import. `file` then uses that plugin's resolver, `output` and `group`, after its `include`, `exclude` and `override` rules. A missing plugin reports `KUBB_PLUGIN_NOT_FOUND`.
+- A schema's file is named after `node.name`, and an operation's after `node.operationId`, unless the resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) returns a name. Pass `name` to choose another name, and `extname` for an extension other than `.ts`.
+- An operation file that would land on a component schema's file, ignoring case, gets an `Operation` suffix: operation `point` goes to `pointOperation.ts`, next to schema `point.ts`. Declarations keep their names. Only a plugin with a `Schema` template adds the suffix.
+- Pass `plugin` to get another plugin's file, such as the types to import. `file` then uses that plugin's resolver, `output`, and `group`, after its `include`, `exclude`, and `override` rules. A missing plugin reports `KUBB_PLUGIN_NOT_FOUND`.
 - Outside a template or a printer factory, `file()` reports `KUBB_NO_CONTEXT`.
 
 ```tsx [zodOperation.tsx]
@@ -177,9 +172,7 @@ export const zodOperation = defineTemplate({
 
 ### Importing names with `from` and `code` {#from}
 
-`from(source?)` wraps a plugin's resolver, so each name it returns comes with its import from that plugin's file. Call it as `from(source)`, `ctx.from(source)` or `this.from(source)`.
-
-`source` is one of:
+`from(source?)` wraps a plugin's resolver, so each name it returns comes with its import from that plugin's file. Call it as `from(source)`, `ctx.from(source)`, or `this.from(source)`. `source` is one of:
 
 - A plugin name, such as `'plugin-ts'`.
 - A name a plugin offers with [`provide`](/docs/5.x/reference/kit/plugins#provide), such as `'types'`.
@@ -195,23 +188,21 @@ Any other `source` fails with `KUBB_PLUGIN_NOT_FOUND`.
 The first argument of a resolver method picks the file to import from:
 
 - An operation node: the plugin's file for that operation, with the same `Operation` suffix as `file`.
-- A schema node, `{ name }` or a schema name: the plugin's file for that schema. The schema must be in the document.
+- A schema node, `{ name }`, or a schema name: the plugin's file for that schema. The schema must be in the document.
 - Anything else, such as a status code: no import.
 
-A name also gets no import when the result is not an identifier, such as a description, or when the plugin's `include` or `exclude` rules leave the node out.
+A name also gets no import when the result is not an identifier, such as a description, or when the plugin's `include` or `exclude` rules leave the node out. The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file, so callers pass only the node.
 
-You pass only the node. The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file.
-
-Imports are value imports. Set `space: 'type'` on the names you use only as types.
+Imports are value imports. Set `space: 'type'` on names used only as types.
 
 `code` is a template tag that returns `{ text, imports }`:
 
-- Its placeholders (`${…}`) take names from `from`, other `code` results, strings and numbers.
-- `null`, `undefined` and `false` print nothing, so `${cond && name}` works when `cond` is a boolean.
+- Its placeholders (`${…}`) take names from `from`, other `code` results, strings, and numbers.
+- `null`, `undefined`, and `false` print nothing, so `${cond && name}` works when `cond` is a boolean.
 - `code.join(parts, separator)` joins several parts and keeps their imports.
 - The imports come in the order of use. `<File>` merges the ones that share a path.
 
-Import paths are absolute. Pass the file you write as `root`, so each path becomes relative to it:
+Import paths are absolute. Pass the path of the file being written as `root` to make each import path relative to it:
 
 ```tsx [zodSchema.tsx]
 import { ast, code, defineTemplate, file, from } from 'kubb/kit'
@@ -242,11 +233,11 @@ export const zodSchema = defineTemplate({
 
 ### Caching with `memo` {#memo}
 
-`memo(key, compute)` runs `compute` once per `key` and build, then returns the stored value. It is a composable, so it reads the current context. `ctx.memo(key, compute)` and `this.memo(key, compute)` do the same. Every plugin shares the store, so:
+`memo(key, compute)` runs `compute` once per `key` and build, then returns the stored value. `ctx.memo(key, compute)` and `this.memo(key, compute)` do the same. Every plugin shares the store, so:
 
-- Prefix the key with your plugin name, such as `my-plugin:`, unless every plugin should share the value.
+- Prefix the key with the plugin name, such as `my-plugin:`, unless every plugin should share the value.
 - Put the node in the key for a value from one node: `node.operationId` or `node.name`.
-- Use `ctx.resolver.memo(key, compute)` for a value only your plugin reads.
+- Use `ctx.resolver.memo(key, compute)` for a value only the plugin itself reads.
 
 ```typescript [memoOperation.ts]
 import { ast, defineTemplate, memo } from 'kubb/kit'
@@ -254,7 +245,7 @@ import { ast, defineTemplate, memo } from 'kubb/kit'
 export const memoOperation = defineTemplate({
   kind: 'Operation',
   render(node) {
-    // One entry per operation. Other templates that ask for the same key reuse it.
+    // One entry per operation, reused by other templates that ask for the same key.
     const schemas = memo(`my-plugin:schemas:${node.operationId}`, () =>
       ast.node.collect<ast.SchemaNode>(node, { depth: 'shallow', schema: (schema) => schema }),
     )

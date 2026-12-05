@@ -1,8 +1,7 @@
 ---
 layout: doc
 title: AST and node builders
-description: The ast namespace from kubb/kit. Covers the node tree, schema
-  types, and every helper group, each with what it returns and a sample call.
+description: The ast namespace in kubb/kit builds and walks Kubb AST nodes. Covers the node tree, schema types, and each helper group with its return value and a sample call.
 outline:
   - 2
   - 3
@@ -16,7 +15,7 @@ navigation:
 
 ## `ast`
 
-`ast` from `kubb/kit` gives you the whole AST API in one namespace, like `ts.factory` for TypeScript. `ast.factory` builds nodes, and `ast.node` walks them. Each other group reads one subject, such as refs.
+`ast` from `kubb/kit` holds the whole AST API in one namespace, like `ts.factory` for TypeScript. `ast.factory` builds nodes, `ast.node` walks them, and each other group covers one subject, such as refs.
 
 ```typescript [ast-namespace.ts]
 import { ast } from 'kubb/kit'
@@ -29,7 +28,7 @@ const root = ast.factory.createInput({
 
 ## Node tree {#node-tree}
 
-An adapter returns one `InputNode`. Every node has a `kind`, such as `'Schema'`. A schema also has a `type`. A `ref` schema points at a schema in `schemas` instead of copying it.
+An adapter returns one `InputNode`. Every node has a `kind`, such as `'Schema'`, and a schema also has a `type`. A `ref` schema points at a schema in `schemas` instead of copying it.
 
 ```mermaid
 flowchart TD
@@ -59,7 +58,7 @@ flowchart LR
 
 ## Schema node types
 
-You narrow a `SchemaNode` by its `type`. `ast.schema.types` lists every value.
+A `SchemaNode` narrows by its `type`. `ast.schema.types` lists every value.
 
 | Family     | Types                                                                                         | Notes                         |
 | ---------- | --------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -67,7 +66,7 @@ You narrow a `SchemaNode` by its `type`. `ast.schema.types` lists every value.
 | Scalar     | `string`, `number`, `integer`, `bigint`, `boolean`, `null`, `any`, `unknown`, `void`, `never` | `integer` prints as `number`. |
 | Special    | `ref`, `date`, `datetime`, `time`, `uuid`, `email`, `url`, `ipv4`, `ipv6`, `blob`             | `blob` is binary data         |
 
-Schema, parameter, request body, response and content nodes keep the source object's vendor extensions (`x-*` keys) in `extensions`, as input and operation nodes do. A `blob` node keeps `contentMediaType` and `contentEncoding` in `content`.
+Input, operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`. A `blob` node keeps `contentMediaType` and `contentEncoding` in `content`.
 
 ## `ast.factory` {#factory-functions}
 
@@ -91,7 +90,7 @@ ast.factory.createText('export const a = 1')
 
 ## `ast.node` {#visitors}
 
-`ast.node` walks a tree with a visitor, which has a callback per kind: `input`, `operation`, `schema`, `property`, `parameter`, and `response`. In a plugin, use a [macro](#macros) instead of `transform`.
+`ast.node` walks a tree with a visitor that has a callback per kind: `input`, `operation`, `schema`, `property`, `parameter`, and `response`. In a plugin, use a [macro](#macros) instead of `transform`.
 
 | Helper               | Returns                                     |
 | -------------------- | ------------------------------------------- |
@@ -100,9 +99,10 @@ ast.factory.createText('export const a = 1')
 | `ast.node.kinds`     | Every node `kind`, such as `'Schema'`       |
 | `ast.node.getText`   | Code node text, joined by newlines          |
 
-Pass `depth: 'shallow'` to `transform` or `collect` to skip nested schemas.
+`transform` and `collect` take two options:
 
-Pass `parent` to give the root of a subtree the parent the visitor sees, such as the `InputNode` that holds a schema. Nested nodes always get their real parent.
+- `depth: 'shallow'` skips nested schemas.
+- `parent` sets the parent the visitor sees for the subtree root, such as the `InputNode` that holds a schema. Nested nodes always get their real parent.
 
 ```typescript [node.ts]
 import { ast } from 'kubb/kit'
@@ -167,7 +167,7 @@ ast.macro.compareOrder('pre', 'post') // -2
 ast.macro.compareOrder(undefined, 'post') // -1
 ```
 
-`kubb/kit` also exports built-in macros. Call `macroDiscriminatorEnum` and `macroEnumName` with options to get the macro.
+`kubb/kit` also exports built-in macros. `macroDiscriminatorEnum` and `macroEnumName` take options and return the macro.
 
 | Macro                    | Purpose                                                   |
 | ------------------------ | --------------------------------------------------------- |
@@ -177,7 +177,7 @@ ast.macro.compareOrder(undefined, 'post') // -1
 
 ### Macro options and callbacks
 
-A macro has the callbacks of an [`ast.node`](#visitors) visitor, a `name`, and optional `enforce` and `match`. Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument. It returns a replacement node, or `undefined` or `null` to keep the original.
+A macro has the callbacks of an [`ast.node`](#visitors) visitor, a `name`, and an optional `enforce` order and `match` gate. When `match` returns `false` for a node, the macro skips it. Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument. It returns a replacement node, or `undefined` or `null` to keep the original.
 
 ```typescript [Type definition]
 type Macro = {
@@ -192,11 +192,11 @@ type Macro = {
 
 ## `ast.json` {#ast-json}
 
-Use `ast.json` to cache a parsed spec or to send one to another thread or process. A plain `JSON.stringify(root)` writes the whole target schema again at every ref. `ast.json.stringify` writes each target once.
+`ast.json` serializes a parsed spec, to cache it or send it to another thread or process. Plain `JSON.stringify(root)` writes the target schema again at every ref, and `ast.json.stringify` writes each target once.
 
 | Helper               | Returns                                                                    |
 | -------------------- | -------------------------------------------------------------------------- |
-| `ast.json.stringify` | JSON text for an `InputNode`, with every ref target written once           |
+| `ast.json.stringify` | JSON text for an `InputNode`                                               |
 | `ast.json.parse`     | The `InputNode` from that text. Refs to one schema share one object again. |
 
 ```typescript [json.ts]
@@ -207,7 +207,7 @@ const text = ast.json.stringify(root)
 ast.json.parse(text) // InputNode, equal to root
 ```
 
-`ast.json.parse` throws `Cannot read this AST JSON` when the text has another format version, when `input` is not an `Input` node with `schemas` and `operations` arrays, when `targets` is not an array of objects, or when a ref points at a missing target.
+`ast.json.parse` throws `Cannot read this AST JSON` for another format version, an `input` that is not an `Input` node with `schemas` and `operations` arrays, `targets` that is not an array of objects, or a ref to a missing target.
 
 A `FileNode` holds no refs, so plain `JSON.stringify(file)` and `JSON.parse` are enough for files.
 
@@ -235,12 +235,12 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 
 Use `ast.graph` to drop unused schemas or to wrap circular ones in a lazy getter.
 
-| Helper                       | Returns                                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------- |
-| `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                |
-| `ast.graph.getImportedNames` | The ref names a printed schema imports. `{ checks: true }` adds refs in checks. |
-| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                   |
-| `ast.graph.getCircularNames` | The schemas in a circular chain                                                 |
+| Helper                       | Returns                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                       |
+| `ast.graph.getImportedNames` | The ref names a printed schema imports. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`. |
+| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                          |
+| `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                        |
 
 ```typescript [graph.ts]
 import { ast } from 'kubb/kit'
@@ -328,7 +328,7 @@ if (ast.http.isOperation(node)) {
 A printer's `overrides` map replaces the handlers of single schema types. The `printer.nodes` option of `@kubb/plugin-ts`, `@kubb/plugin-zod`, and `@kubb/plugin-faker` fills it, as [Printers](/docs/5.x/how-to/customize#printers) shows.
 
 > [!WARNING]
-> Pass overrides through `overrides`. If you spread them into `nodes`, `this.base` cannot find the original handler.
+> Pass overrides through `overrides`. Overrides spread into `nodes` hide the original handler from `this.base`.
 
 ### Printer handlers and context
 
@@ -340,7 +340,7 @@ type PrinterNodes = Partial<{
 }>
 ```
 
-A handler gets the context as `this` and as its second argument, so an arrow function can read it as `ctx`, such as `array: (node, ctx) => ctx!.transform(node.items[0])`. The second argument is typed as optional, and its `options` as `object`, so handler types written for `this` alone keep compiling. Read typed options from `this.options`. The root `print` override gets the root context the same way.
+A handler gets the context as `this` and as its second argument, so an arrow function reads it as `ctx`: `array: (node, ctx) => ctx!.transform(node.items[0])`. The second argument is optional and types `options` as `object`, so read typed options from `this.options`. The root `print` override gets the root context the same way.
 
 | `this` member                    | Does                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------ |
@@ -350,7 +350,7 @@ A handler gets the context as `this` and as its second argument, so an arrow fun
 | `this.parent`                    | The schema node whose handler called `this.transform`, `undefined` at the root |
 | `this.import(node)`              | Declares an import, as an `ast.factory.createImport()` node                    |
 
-The `options` you pass to `this.transform` or `this.base` are merged over `this.options` for that child and what it prints, and leave the caller's options unchanged:
+Options passed to `this.transform` or `this.base` merge over `this.options` for that child and what it prints. The caller's options stay unchanged:
 
 ```typescript
 string(node) {
@@ -359,7 +359,7 @@ string(node) {
 }
 ```
 
-A handler that runs during a build, from a template that calls the printer, can call [`from()`](/docs/5.x/reference/kit/templates#from) for another plugin's names and their imports. So a printer needs no `resolver` in its options:
+During a build, a handler called from a template can use [`from()`](/docs/5.x/reference/kit/templates#from) for another plugin's names and their imports, so a printer needs no `resolver` option:
 
 ```typescript
 ref(node) {
@@ -369,10 +369,10 @@ ref(node) {
 }
 ```
 
-`from()` reports `KUBB_NO_CONTEXT` when the printer runs outside a build, such as in a test that calls it directly. Run that call inside `withContext` with a mocked context.
+Outside a build, such as in a test that calls the printer directly, `from()` reports `KUBB_NO_CONTEXT`. Run that call inside `withContext` with a mocked context.
 
 > [!IMPORTANT]
-> The built-in templates collect those imports. In your own template, call `printer.drainImports()` after printing.
+> The built-in templates collect those imports. A custom template must call `printer.drainImports()` after printing.
 
 [Architecture](/docs/5.x/introduction/architecture#ast) explains why the AST exists.
 
@@ -380,7 +380,7 @@ ref(node) {
 
 ### Schema search cache {#schema-search-cache}
 
-When you call `ast.schema.find` across many schemas, reuse its answers with a `cache`. Keep one `cache` per predicate and `follow` value, so later calls skip what earlier ones searched.
+Pass a `cache` to `ast.schema.find` to reuse its answers across many schemas, so later calls skip what earlier ones searched. Keep one `cache` per predicate and `follow` value.
 
 ```typescript [find-cache.ts]
 import { ast } from 'kubb/kit'
@@ -394,9 +394,7 @@ const hasDate = (schema: ast.SchemaNode) =>
 
 Helper names are a verb plus what they return (`getName`) or a question (`isJson`).
 
-| Helper                                     | Detail                                                                                                                                                                             |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`createPrinter`](#printers)               | [Import a custom codec](/extensions/kubb-labs/plugin-zod/guides/customization#import-a-custom-codec) shows an `overrides` map in practice.                                         |
-| [`ast.schema.is`](#ast-schema)             | `follow` adds links on top of the node itself: `'ref'` jumps to a resolved ref's target, and `'array'` matches when some item matches. Following repeats and stops on a ref cycle. |
-| [`ast.graph.getImportedNames`](#ast-graph) | Pass `{ checks: true }` to include refs inside `conditionals`, `contains`, and `content`.                                                                                          |
-| [`ast.macro`](#macros)                     | A macro is a named transform that rewrites nodes before printing, with ordering through `enforce` and gating through `match`.                                                      |
+| Helper                         | Detail                                                                                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`createPrinter`](#printers)   | [Import a custom codec](/extensions/kubb-labs/plugin-zod/guides/customization#import-a-custom-codec) shows an `overrides` map in practice.                                         |
+| [`ast.schema.is`](#ast-schema) | `follow` adds links on top of the node itself: `'ref'` jumps to a resolved ref's target, and `'array'` matches when some item matches. Following repeats and stops on a ref cycle. |

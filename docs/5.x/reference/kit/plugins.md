@@ -42,7 +42,7 @@ export const pluginExample = defineExtension<PluginExample>({
 
 ## Setup context {#setup-context}
 
-`setup` and the `kubb:plugin:setup` hook register resolvers, templates, macros and printers with the composables from `kubb/kit`: `setResolver`, `addTemplate`, `addMacro`, `setPrinter` and `provide`. Composables take no context argument, so helpers that `setup` calls can use them too. `setMacros` still works but is deprecated. It replaces the macros registered so far, while `addMacro` adds to them, so pass the user's `macros` option to `addMacro(...macros)`.
+`setup` and the `kubb:plugin:setup` hook register resolvers, templates, macros, and printers with the `kubb/kit` composables `setResolver`, `addTemplate`, `addMacro`, `setPrinter`, and `provide`. Composables take no context argument, so helpers that `setup` calls can use them too. `setMacros` is deprecated: it replaces the macros registered so far, where `addMacro` adds to them. Pass the user's `macros` option to `addMacro(...macros)` instead.
 
 ```typescript
 import { addTemplate, createResolver, defineExtension, defineTemplate, requirePlugin, setResolver } from 'kubb/kit'
@@ -62,7 +62,7 @@ export const pluginExample = defineExtension({
 })
 ```
 
-The setup context has the same composables as methods, so you can also write `kubb.setResolver(...)`. Both styles register the same, and `kubb` is typed as `KitSetupContext`:
+The setup context, typed `KitSetupContext`, has the same composables as methods. `kubb.setResolver(...)` registers the same as `setResolver(...)`:
 
 ```typescript
 export const pluginExample = defineExtension({
@@ -79,7 +79,7 @@ export const pluginExample = defineExtension({
 > [!WARNING]
 > The composables and the methods work only in a plugin defined with `defineExtension` from `kubb/kit`.
 
-The setup context, the `kubb` argument of `setup` (`ctx` in the hook), holds these members:
+The setup context is the `kubb` argument of `setup` and the `ctx` argument of `kubb:plugin:setup`:
 
 | Member                                                                         | Signature                               | Purpose                                                                                                                                                 |
 | ------------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -92,22 +92,18 @@ The setup context, the `kubb` argument of `setup` (`ctx` in the hook), holds the
 | `options`                                                                      | `TOptions`                              | The options the user passed. Composable: `useOptions()`.                                                                                                |
 | `addTemplate`, `setResolver`, `addMacro`, `setMacros`, `setPrinter`, `provide` | Same as the composables                 | Kit's setup composables, as methods.                                                                                                                    |
 
-Methods have a composable of the same name, such as `requirePlugin()`. `useKubb()` returns the whole context, and `tryUseKubb()` returns `undefined` outside setup instead of throwing.
-
-The setup context is also `this` in `setup` and `kubb:plugin:setup`, so `this`, `ctx` and `useKubb()` are the same object. `setOptions()`, `useOptions()` and `injectFile()` run only in setup, and throw [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context) anywhere else.
-
-To run your own code with a context, see [`withContext`](/docs/5.x/reference/kit/context#withcontext).
+Each method has a composable of the same name, such as `requirePlugin()`. The setup context is also `this`, so in `setup` and `kubb:plugin:setup`, `this`, `ctx`, and `useKubb()` are the same object. `tryUseKubb()` returns `undefined` outside a plugin hook instead of throwing. [`withContext`](/docs/5.x/reference/kit/context#withcontext) runs other code with a context, and [Memo caches](#memo-cache) covers caching outside a build.
 
 > [!WARNING]
-> `useKubb()`, `useConfig()` and `memo()` work in `setup`, `kubb:plugin:setup`, the [hooks in your `hooks` map](/docs/5.x/reference/kit/hooks#hook-listener-scope) with [visit hooks](/docs/5.x/reference/kit/hooks#visit-hooks), and [templates](/docs/5.x/reference/kit/templates#templatecontext). `useKubb()` returns the context of the hook that runs. `setOptions()`, `useOptions()` and `injectFile()` work only in `setup` and `kubb:plugin:setup`. Anywhere else, composables throw [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context).
-
-To cache outside a build, see [Memo caches](#memo-cache).
+> `setOptions()`, `useOptions()`, and `injectFile()` work only in `setup` and `kubb:plugin:setup`, and throw [`KUBB_NO_CONTEXT`](/docs/5.x/reference/diagnostics#kubb-no-context) anywhere else. [Composables](/docs/5.x/reference/kit/context#composables) lists where the others work.
 
 ### Printer {#printer}
 
-`setPrinter(factory)` registers the printer your templates use. Kit calls the factory with the printer context, as its argument, `this` and `useKubb()`, once per build, and once more for each `override` that matches a node. Templates get the result as `ctx.printer`, and pass per-node options with `printer.with(...)`. Type a factory you export with `PrinterFactory<PluginType>`, so its `ctx` (a `PrinterContext`) is inferred.
+`setPrinter(factory)` registers the printer templates use. Kit calls the factory with the printer context as its argument, `this`, and `useKubb()`: once per build, and once more for each `override` that matches a node. Templates get the result as `ctx.printer` and pass per-node options with `printer.with(...)`. Type an exported factory with `PrinterFactory<PluginType>` so its `ctx`, a `PrinterContext`, is inferred.
 
-```typescript
+::code-collapse{name="Plugin that registers a printer"}
+
+```typescript [plugin-example.ts]
 import { addTemplate, createPrinter, defineExtension, defineTemplate, type PluginType, type Resolver, setPrinter } from 'kubb/kit'
 
 const printerExample = createPrinter((options: { name?: string }) => ({ name: 'example', options, nodes: { string: () => 'string' } }))
@@ -133,9 +129,11 @@ export const pluginExample = defineExtension<PluginExample>({
 })
 ```
 
+::
+
 ## Shared option types {#shared-option-types}
 
-`PluginOptions` and `ResolvedPluginOptions` type the [options every plugin shares](/docs/5.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them into your own types and add the plugin's keys. The type argument is the options object an `override` entry can set.
+`PluginOptions` and `ResolvedPluginOptions` type the [options every plugin shares](/docs/5.x/reference/plugin-options): `output`, `group`, `include`, `exclude`, and `override`. Intersect them with the plugin's own keys. The type argument is the options object an `override` entry can set.
 
 ```typescript [types.ts]
 import type { PluginOptions, PluginType, ResolvedPluginOptions } from 'kubb/kit'
@@ -176,7 +174,7 @@ Type the name constant with `satisfies`: `export const pluginZodName = 'plugin-z
 
 - The provider with the highest `priority` wins. On a tie, the first one stays. `priority` defaults to `0`.
 - Kit calls `factory` once, the first time a template asks for the name, so `factory` can call `getResolver`.
-- A name that a plugin in the config already uses is refused, since it would replace that plugin's resolver.
+- A name that a plugin in the config already uses fails with `KUBB_PLUGIN_FAILED`, since it would replace that plugin's resolver.
 - `getResolver(name)` returns the provider's resolver as it is, for code that needs plain names without imports.
 
 ```typescript
@@ -211,12 +209,12 @@ declare global {
 
 ### Memo caches {#memo-cache}
 
-When your plugin computes the same value many times, cache it with `memo`.
+`memo` caches a value a plugin computes many times.
 
-| Call                                    | Cache                                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| `this.memo(key, compute)` in a resolver | Computes each value once per build.                                                   |
-| `memo(store, key, compute)`             | Caches in a store you own, outside a build: a `Map`, a `WeakMap`, or `memo.create()`. |
+| Call                                    | Cache                                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `this.memo(key, compute)` in a resolver | Computes each value once per build.                                                           |
+| `memo(store, key, compute)`             | Caches in a store the caller owns, outside a build: a `Map`, a `WeakMap`, or `memo.create()`. |
 
 - `memo.create({ weak: true })` frees an entry with its key.
 - `memo.create({ max })` empties the store when it is full.
@@ -232,6 +230,6 @@ export const toRegExp = (pattern: string) => memo(patterns, pattern, () => new R
 
 ### Setup composables {#setup-composables}
 
-When your plugin's `setup` awaits something before it calls a composable, the composable still reads the context of the plugin whose setup is running.
+When `setup` awaits something before it calls a composable, the composable still reads the context of the plugin being set up.
 
 [Context](/docs/5.x/reference/kit/context#composables) lists which composables work in which hook.

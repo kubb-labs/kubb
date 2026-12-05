@@ -15,13 +15,20 @@ navigation:
 
 ## `createResolver`
 
-A resolver names every symbol and file your plugin generates, and decides where imports point. Build one with `createResolver`, which requires `pluginName`. Other plugins read it through `ctx.getResolver(name)` in a template, or `getResolver(name)` from `kubb/kit` in any plugin hook. `getResolver` reads the memo of the running hook; pass the memo as a second argument to read it outside a hook. Without a stored resolver, `getResolver` stores and returns the default one for that plugin. In a template or a hook after setup, a name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`. Read another plugin's resolver in a template or a later hook. A setup that reads it before that plugin's `setResolver` runs keeps the default resolver, and Kubb warns with `KUBB_PLUGIN_WARNING`.
+A resolver names every symbol and file a plugin generates, and decides where imports point. Build one with `createResolver`, which requires `pluginName`.
+
+Other plugins read it with `ctx.getResolver(name)` in a template, or `getResolver(name)` from `kubb/kit` in any plugin hook:
+
+- `getResolver` reads the memo of the running hook. Outside a hook, pass the memo as the second argument.
+- Without a stored resolver, it stores and returns the plugin's default one.
+- After setup, a name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
+- A setup that reads a resolver before that plugin's `setResolver` runs keeps the default one, and Kubb warns with `KUBB_PLUGIN_WARNING`. Read it in a template or a later hook instead.
 
 ```typescript [resolver.ts]
 import { createResolver } from 'kubb/kit'
 import type { PluginType, Resolver } from 'kubb/kit'
 
-// Extend the base Resolver with plugin-specific naming namespaces.
+// The base Resolver plus a plugin-specific namespace.
 type MyResolver = Resolver & {
   schema: {
     name(node: { name: string }): string
@@ -45,14 +52,14 @@ export const resolver = createResolver<MyPlugin>({
 
 ### Built-in members {#auto-injected-resolver-defaults}
 
-Every resolver has these members. `name` and `file` follow your overrides, and `default` always holds Kubb's built-ins.
+Every resolver has these members. `name` and `file` follow overrides, and `default` always holds Kubb's built-ins.
 
 | Member                            | Does                                                                                                                        |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `name(name)`                      | The identifier casing. Falls back to `default.name`.                                                                        |
 | `file(options)`                   | Builds a `FileNode` from `file.baseName` and `file.path`, or `default.path`.                                                |
-| `imports(options)`                | One import per `$ref`. See [`resolver.imports`](#imports).                                                                  |
-| `memo(key, compute)`              | Caches a value for the rest of the build.                                                                                   |
+| `imports(options)`                | One import per referenced schema. See [`resolver.imports`](#imports).                                                       |
+| `memo(key, compute)`              | Caches a value for the rest of the build. See [Memo caches](/docs/5.x/reference/kit/plugins#memo-cache).                    |
 | `resolveName()`, `reserveNames()` | Allocate names that do not collide. See [Name reservations](#name-reservations).                                            |
 | `groupDir(group, value)`          | The folder a [`group`](/docs/5.x/reference/plugin-options#group) puts a file in.                                            |
 | `default.name`                    | Kubb's `camelCase`.                                                                                                         |
@@ -64,11 +71,11 @@ Every resolver has these members. `name` and `file` follow your overrides, and `
 
 ### `resolver.imports` {#imports}
 
-`resolver.imports` returns one import per `$ref` in a schema tree. It names each import from the ref's `targetName`, or else the last segment of its pointer. Names and paths go through `name` and `file`, and `extname` defaults to `.ts`.
+`resolver.imports` returns one import per schema that a `$ref` in the tree points at, in order of first use. It names each import from the ref's `targetName`, or else the last segment of its pointer. Names and paths go through `name` and `file`, and `extname` defaults to `.ts`.
 
 ```typescript [imports.ts]
 const imports = resolver.imports({ node, root, output })
-// → [{ kind: 'Import', name: ['pet'], path: '/src/types/pet.ts' }]
+// → [{ kind: 'Import', names: [{ name: 'pet', space: 'value' }], path: '/src/types/pet.ts' }]
 ```
 
 | Option   | Effect                                                                                                                                     |
@@ -148,7 +155,7 @@ export const resolverTs = createResolver<PluginTs>({
 })
 ```
 
-Every name a part builds goes through the plugin's top-level `name`, so the part follows that plugin's casing. Build your own keys with `operationKey(node, ...scope)` so two declarations of one operation never share a name.
+Every name a part builds goes through the plugin's top-level `name`, so the part follows that plugin's casing. Build custom keys with `operationKey(node, ...scope)` so two declarations of one operation never share a name.
 
 ## Resolver overrides {#resolver-overrides}
 
@@ -171,17 +178,14 @@ type ResolverPatch = {
 - `file.name` names a node's file before casing. Return `undefined` to keep the default: the `operationId` or the schema `name`.
 - `exportName` is the name another plugin imports with [`from`](/docs/5.x/reference/kit/templates#from). A plugin that writes several files per node uses it to say which file holds that name.
 - `file()` and `from()` both read `file.name`, so the files a plugin writes match the imports other plugins point at.
-- Kit adds `Operation` to an operation file that would land on a schema file, but only for a plugin with a `Schema` template.
+- Kit can add an `Operation` suffix to an operation file, as [`file`](/docs/5.x/reference/kit/templates#file) explains.
 - Kubb resolves the path `file.path` returns against the root `output.path`, and the result must stay inside it. The `output` argument is the plugin's own `output`.
 - `file.baseName` and `file.path` must return the same result for the same arguments, because `resolver.imports` keeps each import path for the rest of the build.
 - `this.default.name(name)` always applies `camelCase`. For other casing, call [`casing`](/docs/5.x/reference/kit#casing) from `kubb/kit`.
 - From a namespaced method, `this.name(name)` calls the active top-level `name`, including a user override. Inside the top-level `name` it recurses, so wrap an exported preset, such as `resolverTs.name`, instead.
-- `this.memo(key, compute)` computes each value once per build. See [Memo caches](/docs/5.x/reference/kit/plugins#memo-cache).
 
 ## Less common cases {#less-common-cases}
 
 ### Ref imports in checks {#ref-imports-in-checks}
 
-When your plugin prints checks such as `conditionals`, `contains`, or a string's `content`, pass `checks: true` to [`resolver.imports`](#imports). It then also imports the refs inside them.
-
-Checks that cannot fail stay out: a `contains` with `min: 0` and no `max`, and `content` that is not JSON or is encoded.
+A plugin that prints checks, such as `conditionals`, `contains`, or a string's `content`, passes `checks: true` to [`resolver.imports`](#imports) to import the refs inside them. Checks that cannot fail stay out: a `contains` with `min: 0` and no `max`, and `content` that is not JSON or is encoded.
