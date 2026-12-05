@@ -1,6 +1,6 @@
 ---
-'@kubb/cli': minor
-'kubb': minor
+'@kubb/cli': patch
+'kubb': patch
 ---
 
 `kubb add` and `kubb remove` take several ids, and without ids they let you pick several extensions from a searchable list.
