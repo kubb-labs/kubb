@@ -35,6 +35,9 @@ function resolveMapSchema(mapSchema: unknown, { options, parse }: Pick<ConvertCo
  * the parent and property name. Wraps `macroEnumName` at the property construction site.
  */
 function nameEnums(node: ast.SchemaNode, options: { parentName: string | null | undefined; propName: string; enumSuffix: string }): ast.SchemaNode {
+  // `macroEnumName` renames only an enum node, and depth 'shallow' reaches no child schema, so only an enum or a tuple's items can change.
+  if (node.type !== ast.schema.types.enum && node.type !== ast.schema.types.tuple) return node
+
   const macro = macroEnumName(options)
   const named = ast.macro.apply(node, [macro], { depth: 'shallow' })
   const tupleNode = ast.schema.narrow(named, 'tuple')
