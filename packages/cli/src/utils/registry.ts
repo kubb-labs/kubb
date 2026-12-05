@@ -93,30 +93,48 @@ export function summarize(description: string): string {
   return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
 }
 
-/**
- * `ids` in an order where each id comes after the ids its manifest names in `dependencies`, so `kubb add` adds a
- * plugin before the plugins that need it. Ids that do not depend on each other keep their order. Reversed, the order
- * removes a plugin before the plugins it needs.
- */
-export function inDependencyOrder({ ids, entries }: { ids: Array<string>; entries: Array<RegistryEntry> }): Array<string> {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]))
-  const idByName = new Map(entries.map((entry) => [entry.manifest.name, entry.id]))
+/** `ids` with each id after the ids `before` returns for it. Ids that do not depend on each other keep their order. */
+function inOrder({ ids, before }: { ids: Array<string>; before: (id: string) => Array<string> }): Array<string> {
   const seen = new Set<string>()
   const ordered: Array<string> = []
 
   function visit(id: string): void {
     if (seen.has(id)) return
     seen.add(id)
-    for (const name of byId.get(id)?.manifest.dependencies ?? []) {
-      const dependency = idByName.get(name)
-      if (dependency && ids.includes(dependency)) visit(dependency)
-    }
+    for (const other of before(id)) visit(other)
     ordered.push(id)
   }
 
   for (const id of ids) visit(id)
 
   return ordered
+}
+
+/** Whether the manifest of `id` names the extension `other` in `dependencies`. */
+function needs({ byId, id, other }: { byId: Map<string, RegistryEntry>; id: string; other: string }): boolean {
+  const name = byId.get(other)?.manifest.name
+
+  return name !== undefined && (byId.get(id)?.manifest.dependencies?.includes(name) ?? false)
+}
+
+/**
+ * `ids` with each id after the ids its manifest names in `dependencies`, so `kubb add` adds a plugin before the plugins
+ * that need it. Ids that do not depend on each other keep their order.
+ */
+export function inDependencyOrder({ ids, entries }: { ids: Array<string>; entries: Array<RegistryEntry> }): Array<string> {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]))
+
+  return inOrder({ ids, before: (id) => ids.filter((other) => needs({ byId, id, other })) })
+}
+
+/**
+ * `ids` with each id after the ids that name it in `dependencies`, so `kubb remove` removes a plugin before the plugins
+ * it needs. Ids that do not depend on each other keep their order.
+ */
+export function inRemovalOrder({ ids, entries }: { ids: Array<string>; entries: Array<RegistryEntry> }): Array<string> {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]))
+
+  return inOrder({ ids, before: (id) => ids.filter((other) => needs({ byId, id: other, other: id })) })
 }
 
 /**

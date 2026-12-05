@@ -18,7 +18,7 @@ import {
   extensionFilter,
   extensionOption,
   fetchRegistryIndex,
-  inDependencyOrder,
+  inRemovalOrder,
   registryUrl,
   summarize,
   toRegistryId,
@@ -49,13 +49,17 @@ type Project = {
  */
 type RemoveResult = 'canceled' | { plannedSource: string } | undefined
 
-type RemoveExtensionOptions = Project & {
+type RemoveExtensionOptions = {
   id: string
   /**
    * The id as it was typed, for the message when the registry does not list it.
    */
   input: string
   entries: Array<RegistryEntry>
+  /**
+   * The project as the id before left it in a dry run, or `undefined` to read it again.
+   */
+  project: Project | undefined
   configFile: string
   configName: string
   cwd: string
@@ -63,11 +67,16 @@ type RemoveExtensionOptions = Project & {
   uninstall: boolean
   dryRun: boolean
   summary: Summary
+  /**
+   * The ids the user kept in this run, by answering no or by keeping a plugin that needs them.
+   */
+  kept: Set<string>
 }
 
-type RemoveEntryOptions = Omit<RemoveExtensionOptions, 'id' | 'input'> & {
-  entry: RegistryEntry
-}
+type RemoveEntryOptions = Omit<RemoveExtensionOptions, 'id' | 'input' | 'project'> &
+  Project & {
+    entry: RegistryEntry
+  }
 
 /** What removing `entry` edits and uninstalls, worked out before the preview. */
 type RemovePlan = {
@@ -159,26 +168,38 @@ function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entrie
   return entries.filter((other) => other.id !== entry.id && other.manifest.dependencies?.includes(entry.manifest.name) && running.has(other.artifact.package))
 }
 
-/** Why `entry` cannot be removed: it is the adapter, or a plugin in the config needs it. */
+/**
+ * Why `entry` cannot be removed: it is the adapter, or a plugin in the config needs it. When the user kept every plugin
+ * that needs it in this run, the status is `canceled`, so the id is skipped without a failure.
+ */
 function refusalOf({
   entry,
   entries,
   source,
   configName,
+  kept,
 }: {
   entry: RegistryEntry
   entries: Array<RegistryEntry>
   source: string
   configName: string
-}): { title: string; lines: Array<string> } | undefined {
+  kept: Set<string>
+}): { title: string; status: 'failed' | 'canceled'; lines: Array<string> } | undefined {
   const { manifest } = entry
   if (manifest.kind === extensionKinds.adapter)
-    return { title: 'The adapter cannot be removed', lines: [`  A config needs one adapter. Change it in ${configName} by hand.`] }
+    return { title: 'The adapter cannot be removed', status: 'failed', lines: [`  A config needs one adapter. Change it in ${configName} by hand.`] }
   const dependents = dependentsOf({ entry, entries, source })
   if (!dependents.length) return undefined
   const names = dependents.map((other) => other.manifest.name).join(', ')
+  const verb = dependents.length === 1 ? 'needs' : 'need'
+  if (dependents.every((other) => kept.has(other.id)))
+    return {
+      title: 'Remove skipped',
+      status: 'canceled',
+      lines: [`  ${pascalCase(manifest.kind)}  ${manifest.name}`, `  You kept ${names}, which ${verb} it.`],
+    }
 
-  return { title: `${names} ${dependents.length === 1 ? 'needs' : 'need'} ${manifest.name}`, lines: [`  Remove ${names} first.`] }
+  return { title: `${names} ${verb} ${manifest.name}`, status: 'failed', lines: [`  Remove ${names} first.`] }
 }
 
 /** Why the first edit did not apply, or `undefined` when it did. */
@@ -294,6 +315,7 @@ async function applyRemove({
   cwd,
   yes,
   summary,
+  kept,
 }: {
   plan: RemovePlan
   configFile: string
@@ -301,10 +323,12 @@ async function applyRemove({
   cwd: string
   yes: boolean
   summary: Summary
+  kept: Set<string>
 }): Promise<RemoveResult> {
   const confirmed = yes || (await clack.confirm({ message: 'Remove it?', initialValue: true }))
   if (clack.isCancel(confirmed) || !confirmed) {
     summary('Remove canceled', 'canceled', [`  ${plan.kind}  ${plan.entry.manifest.name}`, '  No changes made'])
+    kept.add(plan.entry.id)
 
     return clack.isCancel(confirmed) ? 'canceled' : undefined
   }
@@ -324,9 +348,16 @@ async function removeEntry({
   uninstall,
   dryRun,
   summary,
+  kept,
 }: RemoveEntryOptions): Promise<RemoveResult> {
-  const refusal = refusalOf({ entry, entries, source, configName })
-  if (refusal) return fail({ summary, ...refusal })
+  const refusal = refusalOf({ entry, entries, source, configName, kept })
+  if (refusal?.status === 'canceled') {
+    kept.add(entry.id)
+    summary(refusal.title, refusal.status, refusal.lines)
+
+    return
+  }
+  if (refusal) return fail({ summary, title: refusal.title, lines: refusal.lines })
   const plan = planRemove({ entry, installed, source, uninstall })
   if ('reason' in plan) return fail({ summary, title: `Could not edit ${configName}`, lines: [`  ${plan.reason}`] })
   if (!plan.preview.changed && !plan.uninstalls) {
@@ -342,15 +373,15 @@ async function removeEntry({
     return { plannedSource: plan.preview.source }
   }
 
-  return applyRemove({ plan, configFile, configName, cwd, yes, summary })
+  return applyRemove({ plan, configFile, configName, cwd, yes, summary, kept })
 }
 
 /**
  * Removes one extension: its checks, preview, confirmation, config edit, uninstall, and its own
  * summary. A failure sets the exit code and ends only this id. Ctrl+C or Esc at the confirmation
- * returns `canceled`, and a plain no skips only this id.
+ * returns `canceled`, and a plain no adds this id to `kept`.
  */
-async function removeExtension({ id, input, entries, summary, ...options }: RemoveExtensionOptions): Promise<RemoveResult> {
+async function removeExtension({ id, input, entries, project, summary, ...options }: RemoveExtensionOptions): Promise<RemoveResult> {
   try {
     const entry = entries.find((candidate) => candidate.id === id)
     if (!entry) {
@@ -358,13 +389,28 @@ async function removeExtension({ id, input, entries, summary, ...options }: Remo
 
       return fail({ summary, title: `No extension named ${input}`, lines: suggestions.map((suggestion) => `  kubb remove ${suggestion}`) })
     }
+    const { installed, source } = project ?? (await readProject({ cwd: options.cwd, configFile: options.configFile }))
 
-    return await removeEntry({ ...options, entry, entries, summary })
+    return await removeEntry({ ...options, installed, source, entry, entries, summary })
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Remove failed', 'failed', ['  See the error above'])
     process.exitCode = exitCodeOf(error)
   }
+}
+
+/** The config passed with `--config`, or the one found from `cwd`. Throws when there is none. */
+function resolveConfigFile({ configPath, cwd }: { configPath: string | undefined; cwd: string }): string {
+  const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
+  if (!configFile)
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.configNotFound,
+      severity: 'error',
+      message: 'No kubb.config.ts found. Pass its path with --config.',
+      help: 'Run `kubb remove <id> --config <path>`.',
+    })
+
+  return configFile
 }
 
 /**
@@ -388,14 +434,7 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
       })
     // Every id is checked before the first one is removed, and an id named twice runs once.
     const named = new Map(ids.map((input) => [toRegistryId(input), input]))
-    const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
-    if (!configFile)
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.configNotFound,
-        severity: 'error',
-        message: 'No kubb.config.ts found. Pass its path with --config.',
-        help: 'Run `kubb remove <id> --config <path>`.',
-      })
+    const configFile = resolveConfigFile({ configPath, cwd })
     const configName = path.relative(cwd, configFile) || configFile
     const [entries, project] = await withSpinner({
       message: 'Reading the registry',
@@ -403,27 +442,26 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
     })
 
     const picked = named.size ? [...named.keys()] : await pickExtensions({ entries, installed: project.installed, summary })
+    const kept = new Set<string>()
     let current: Project | undefined = project
-    // Reversed, so a plugin leaves the config before the plugins it needs.
-    for (const [index, id] of inDependencyOrder({ ids: picked, entries }).toReversed().entries()) {
-      const idSummary = openBlock({ index, title: toShortId(id), summary })
-      current ??= await readProject({ cwd, configFile })
+    for (const [index, id] of inRemovalOrder({ ids: picked, entries }).entries()) {
       const result = await removeExtension({
         id,
         input: named.get(id) ?? id,
         entries,
-        ...current,
+        project: current,
         configFile,
         configName,
         cwd,
         yes,
         uninstall,
         dryRun,
-        summary: idSummary,
+        summary: openBlock({ index, title: toShortId(id), summary }),
+        kept,
       })
       if (result === 'canceled') return
       // A real run changed the files, so the next id reads them again. A dry run wrote nothing, so the next id previews from the config this one planned.
-      current = dryRun ? { ...current, source: result?.plannedSource ?? current.source } : undefined
+      current = dryRun && current ? { ...current, source: result?.plannedSource ?? current.source } : undefined
     }
   } catch (error) {
     logError(getErrorMessage(error))

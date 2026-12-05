@@ -169,13 +169,38 @@ describe('kubb remove', () => {
     await writeFile(path.join(cwd, 'kubb.config.ts'), source)
     vi.mocked(clack.confirm).mockResolvedValueOnce(clack.CANCEL_SYMBOL)
 
-    // Removed in reverse order, so plugin-w comes first.
-    await run({ ids: ['acme/plugin-x', 'acme/plugin-w'], yes: false, uninstall: true })
+    await run({ ids: ['acme/plugin-w', 'acme/plugin-x'], yes: false, uninstall: true })
 
     expect(clack.confirm).toHaveBeenCalledOnce()
     expect(output.join('\n')).not.toContain('plugin-x v1.2.0')
     expect(uninstallPackages).not.toHaveBeenCalled()
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(source)
+  })
+
+  it('skips a plugin that a plugin the user kept needs, without a failure', async () => {
+    await writeFile(path.join(cwd, 'kubb.config.ts'), configWithBoth)
+    vi.mocked(clack.confirm).mockResolvedValueOnce(false)
+
+    await run({ ids: ['acme/plugin-x', 'acme/plugin-y'], yes: false, uninstall: true })
+
+    expect(clack.confirm).toHaveBeenCalledOnce()
+    expect(output.join('\n')).toContain('You kept plugin-y, which needs it.')
+    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(configWithBoth)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('fails each later id on its own when the config cannot be read again', async () => {
+    const pluginW = registryEntry({ name: 'plugin-w', version: '1.0.0', manifest: { export: 'pluginW' } })
+    const pluginV = registryEntry({ name: 'plugin-v', version: '1.0.0', manifest: { export: 'pluginV' } })
+    stubFetch({ body: registryIndex([pluginX, pluginW, pluginV]) })
+    vi.mocked(uninstallPackages).mockImplementationOnce(async () => rm(path.join(cwd, 'kubb.config.ts')))
+
+    await run({ ids: ['acme/plugin-x', 'acme/plugin-w', 'acme/plugin-v'], yes: true, uninstall: true })
+
+    expect(output.join('\n')).toContain('✓ Plugin removed')
+    expect(output.filter((line) => line.includes('✗ Remove failed'))).toHaveLength(2)
+    expect(process.exitCode).toBe(1)
   })
 
   it('keeps the package with --no-uninstall', async () => {

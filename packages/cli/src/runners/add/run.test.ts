@@ -161,7 +161,7 @@ describe('kubb add', () => {
     await run({ ids: [], yes: false, install: false })
 
     const prompt = vi.mocked(clack.autocompleteMultiselect).mock.calls[0]![0]
-    expect(prompt.message).toBe('Pick the extensions to add · 5 in the registry')
+    expect(prompt.message).toBe('Pick the extensions to add · 3 not installed')
     expect(prompt.options).toStrictEqual([
       { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
       { value: 'lorem/plugin-w', label: 'lorem/plugin-w (community) · An extension' },
@@ -262,6 +262,17 @@ describe('kubb add', () => {
       ['@acme/kubb-plugin-ts@5.0.0'],
       ['@acme/kubb-plugin-zod@5.2.0'],
     ])
+  })
+
+  it('does not ask again about a plugin declined earlier in the run', async () => {
+    stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
+    vi.mocked(clack.confirm).mockResolvedValueOnce(false)
+
+    await run({ ids: ['plugin-zod', 'plugin-ts'], yes: false, install: true })
+
+    expect(clack.select).not.toHaveBeenCalled()
+    expect(vi.mocked(installPackages).mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-zod@5.2.0']])
+    expect(output.join('\n')).toContain('Missing plugins  plugin-ts')
   })
 
   it('stops the run when a question is canceled', async () => {

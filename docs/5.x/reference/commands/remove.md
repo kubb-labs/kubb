@@ -41,7 +41,7 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `[ids...]` | No       | The [registry ids](/docs/5.x/reference/commands#ids). Without ids, the CLI asks you to [pick extensions](#remove-pick). |
 
-With several ids, `kubb remove` removes them in turn, each before the plugins it needs. Each one gets its own preview, confirmation, and summary. Answering no skips that id, and Ctrl+C or Esc stops the run.
+With several ids, `kubb remove` removes them in turn, each before the plugins it needs. Other ids keep the order you give. Each one gets its own preview, confirmation, and summary. Answering no keeps that plugin, and the ids it needs are skipped without an error. Ctrl+C or Esc stops the run.
 
 ## Pick extensions {#remove-pick}
 

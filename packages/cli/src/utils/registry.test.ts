@@ -1,6 +1,7 @@
-import { Diagnostics, Harness } from '@kubb/core'
+import { Diagnostics, Harness, isRegistryEntry, type RegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extensionLabel, fetchRegistryIndex, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
+import { extensionLabel, fetchRegistryIndex, inDependencyOrder, inRemovalOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
+import { registryEntry } from './registryFixture.ts'
 
 afterEach(() => {
   delete process.env.KUBB_REGISTRY
@@ -38,6 +39,36 @@ describe('summarize', () => {
 
   it('cuts a longer sentence to 64 characters, ending with …', () => {
     expect(summarize(`${'a'.repeat(70)}.`)).toBe(`${'a'.repeat(63)}…`)
+  })
+})
+
+/** A registry entry for `acme/<name>` that needs the plugins `dependencies` names. */
+function entryOf({ name, dependencies = [] }: { name: string; dependencies?: Array<string> }): RegistryEntry {
+  const entry = registryEntry({ name, version: '1.0.0', manifest: { dependencies } })
+  if (!isRegistryEntry(entry)) throw new Error(`${name} is not a registry entry`)
+
+  return entry
+}
+
+const entries = [entryOf({ name: 'plugin-ts' }), entryOf({ name: 'plugin-zod', dependencies: ['plugin-ts'] }), entryOf({ name: 'plugin-faker' })]
+
+describe('inDependencyOrder', () => {
+  it('puts a plugin before the plugins that need it, and keeps the order of unrelated ids', () => {
+    expect(inDependencyOrder({ ids: ['acme/plugin-zod', 'acme/plugin-faker', 'acme/plugin-ts'], entries })).toStrictEqual([
+      'acme/plugin-ts',
+      'acme/plugin-zod',
+      'acme/plugin-faker',
+    ])
+  })
+})
+
+describe('inRemovalOrder', () => {
+  it('puts a plugin after the plugins that need it, and keeps the order of unrelated ids', () => {
+    expect(inRemovalOrder({ ids: ['acme/plugin-ts', 'acme/plugin-faker', 'acme/plugin-zod'], entries })).toStrictEqual([
+      'acme/plugin-zod',
+      'acme/plugin-ts',
+      'acme/plugin-faker',
+    ])
   })
 })
 

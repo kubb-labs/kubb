@@ -43,7 +43,7 @@ flowchart LR
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `[ids...]` | The [registry ids](/docs/5.x/reference/commands#ids). Without ids, the CLI asks you to [pick extensions](#add-search). |
 
-With several ids, `kubb add` adds them in turn, each after the plugins it needs. Each one gets its own preview, questions, install, and summary. Answering no skips that id, and Ctrl+C or Esc stops the run.
+With several ids, `kubb add` adds them in turn, each after the plugins it needs. Other ids keep the order you give. Each one gets its own preview, questions, install, and summary. Answering no skips that id, and a later id that needs it does not ask about it again. Ctrl+C or Esc stops the run.
 
 ## Pick extensions {#add-search}
 

@@ -66,25 +66,34 @@ type Project = {
  */
 type AddResult = 'canceled' | { plannedSource: string } | undefined
 
-type AddExtensionOptions = Project & {
+type AddExtensionOptions = {
   id: string
   /**
    * The id as it was typed, for the message when the registry does not list it.
    */
   input: string
   entries: Array<RegistryEntry>
+  /**
+   * The project as the id before left it in a dry run, or `undefined` to read it again.
+   */
+  project: Project | undefined
   foundConfig: string | undefined
   cwd: string
   yes: boolean
   install: boolean
   dryRun: boolean
   summary: Summary
+  /**
+   * The ids the user declined in this run, by answering no or by adding a plugin without them.
+   */
+  declined: Set<string>
 }
 
-type AddEntryOptions = Omit<AddExtensionOptions, 'id' | 'input'> & {
-  entry: RegistryEntry
-  installedPackages: Array<string>
-}
+type AddEntryOptions = Omit<AddExtensionOptions, 'id' | 'input' | 'project'> &
+  Project & {
+    entry: RegistryEntry
+    installedPackages: Array<string>
+  }
 
 type Dependencies = {
   names: Array<string>
@@ -207,7 +216,7 @@ async function pickExtensions({
   }
 
   const ids = await clack.autocompleteMultiselect({
-    message: `Pick the extensions to add · ${entries.length} in the registry`,
+    message: `Pick the extensions to add · ${addable.length} not installed`,
     options: addable.map((entry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })),
     filter: extensionFilter(addable),
   })
@@ -319,8 +328,8 @@ function bundledImports({
 function planAdd({
   entry,
   kind,
-  missing,
-  withDependencies,
+  adding,
+  skipped,
   configFile,
   configSource,
   installed,
@@ -328,14 +337,14 @@ function planAdd({
 }: {
   entry: RegistryEntry
   kind: string
-  missing: Array<RegistryEntry>
-  withDependencies: boolean
+  adding: Array<RegistryEntry>
+  skipped: Array<RegistryEntry>
   configFile: string | undefined
   configSource: string | undefined
   installed: Array<InstalledPackage>
   cwd: string
 }): AddPlan {
-  const targets = [...(withDependencies ? missing : []), entry]
+  const targets = [...adding, entry]
   const preview = configFile && configSource !== undefined ? previewConfig({ details: targets, source: configSource }) : undefined
   const versions = new Map(installed.map((item) => [item.package, item.version]))
   const bundled = bundledImports({ configSource, preview, versions, targets })
@@ -352,7 +361,7 @@ function planAdd({
     configFile,
     configName: configFile ? path.relative(cwd, configFile) || configFile : undefined,
     targets,
-    skipped: withDependencies ? [] : missing,
+    skipped,
     preview,
     bundled,
     specs,
@@ -537,6 +546,7 @@ async function applyAdd({
   install,
   summary,
   installedPackages,
+  declined,
 }: {
   plan: AddPlan
   cwd: string
@@ -544,11 +554,13 @@ async function applyAdd({
   install: boolean
   summary: Summary
   installedPackages: Array<string>
+  declined: Set<string>
 }): Promise<AddResult> {
   const { entry, kind } = plan
   const confirmed = yes || (await clack.confirm({ message: 'Add it?', initialValue: true }))
   if (clack.isCancel(confirmed) || !confirmed) {
     summary('Add canceled', 'canceled', [`  ${kind}  ${entry.manifest.name}`, '  No changes made'])
+    declined.add(entry.id)
 
     return clack.isCancel(confirmed) ? 'canceled' : undefined
   }
@@ -572,31 +584,37 @@ async function addEntry({
   dryRun,
   summary,
   installedPackages,
+  declined,
 }: AddEntryOptions): Promise<AddResult> {
   const kind = pascalCase(entry.manifest.kind)
   const configFile = configFileFor({ manifest: entry.manifest, foundConfig })
   const dependencies = readDependencies({ manifest: entry.manifest, entries, installed, configSource, configFile })
+  // A plugin declined earlier in this run is not asked about again.
+  const asked = dependencies.missing.filter((dependency) => !declined.has(dependency.id))
   // A dry run asks nothing and previews the recommended answer.
-  const withDependencies = await confirmDependencies({ entry, missing: dependencies.missing, yes: yes || dryRun })
+  const withDependencies = await confirmDependencies({ entry, missing: asked, yes: yes || dryRun })
   if (withDependencies === undefined) {
     summary('Add canceled', 'canceled', [`  ${kind}  ${entry.manifest.name}`, '  No changes made'])
 
     return 'canceled'
   }
 
-  const plan = planAdd({ entry, kind, missing: dependencies.missing, withDependencies, configFile, configSource, installed, cwd })
+  const adding = withDependencies ? asked : []
+  const skipped = dependencies.missing.filter((dependency) => !adding.includes(dependency))
+  for (const dependency of skipped) declined.add(dependency.id)
+  const plan = planAdd({ entry, kind, adding, skipped, configFile, configSource, installed, cwd })
   logPlan({ plan, dependencies, install })
   if (dryRun) return finishDryRun({ plan, configSource, summary })
 
-  return applyAdd({ plan, cwd, yes, install, summary, installedPackages })
+  return applyAdd({ plan, cwd, yes, install, summary, installedPackages, declined })
 }
 
 /**
  * Adds one extension: its preview, the question about the plugins it needs, the confirmation, the
  * install, the config edit, and its own summary. A failure sets the exit code and ends only this id.
- * Ctrl+C or Esc at a question returns `canceled`, and a plain no skips only this id.
+ * Ctrl+C or Esc at a question returns `canceled`, and a plain no skips this id and adds it to `declined`.
  */
-async function addExtension({ id, input, entries, summary, ...options }: AddExtensionOptions): Promise<AddResult> {
+async function addExtension({ id, input, entries, project, summary, ...options }: AddExtensionOptions): Promise<AddResult> {
   // The packages installed so far, which a failure lists.
   const installedPackages: Array<string> = []
 
@@ -610,7 +628,9 @@ async function addExtension({ id, input, entries, summary, ...options }: AddExte
       return
     }
 
-    return await addEntry({ ...options, entry, entries, summary, installedPackages })
+    const { installed, configSource } = project ?? (await readProject({ cwd: options.cwd, configFile: options.foundConfig }))
+
+    return await addEntry({ ...options, installed, configSource, entry, entries, summary, installedPackages })
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Add failed', 'failed', installedPackages.length ? [`  Packages  ${installedPackages.join(', ')} installed`] : ['  No changes made'])
@@ -648,14 +668,26 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
     })
 
     const picked = named.size ? [...named.keys()] : await pickExtensions({ entries, installed: project.installed, registry, summary })
+    const declined = new Set<string>()
     let current: Project | undefined = project
     for (const [index, id] of inDependencyOrder({ ids: picked, entries }).entries()) {
       const idSummary = openBlock({ index, title: toShortId(id), summary })
-      current ??= await readProject({ cwd, configFile: foundConfig })
-      const result = await addExtension({ id, input: named.get(id) ?? id, entries, ...current, foundConfig, cwd, yes, install, dryRun, summary: idSummary })
+      const result = await addExtension({
+        id,
+        input: named.get(id) ?? id,
+        entries,
+        project: current,
+        foundConfig,
+        cwd,
+        yes,
+        install,
+        dryRun,
+        summary: idSummary,
+        declined,
+      })
       if (result === 'canceled') return
       // A real run changed the files, so the next id reads them again. A dry run wrote nothing, so the next id previews from the config this one planned.
-      current = dryRun ? { ...current, configSource: result?.plannedSource ?? current.configSource } : undefined
+      current = dryRun && current ? { ...current, configSource: result?.plannedSource ?? current.configSource } : undefined
     }
   } catch (error) {
     logError(getErrorMessage(error))
