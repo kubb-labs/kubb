@@ -7,6 +7,8 @@ import { cliHarness } from './harness.ts'
 
 const DEFAULT_REGISTRY = 'https://kubb.dev/registry'
 
+const SUMMARY_MAX_LENGTH = 64
+
 // The message ends up in console and CI logs, so a password in the URL must not.
 function withoutCredentials(value: string): string {
   if (!URL.canParse(value)) return '<not a URL>'
@@ -48,6 +50,61 @@ export function toRegistryId(input: string): string {
 /** The shortest id `kubb add` and `kubb update` accept: the slug for an official extension, else `owner/slug`. */
 export function toShortId(id: string): string {
   return id.startsWith('kubb-labs/') ? id.slice('kubb-labs/'.length) : id
+}
+
+/**
+ * The picker row for an extension: the short id, `(community)` for an id that keeps its owner, then `text`, such as a
+ * description or a version change, when it is not empty.
+ */
+export function extensionOption({ id, text }: { id: string; text: string }): { value: string; label: string } {
+  const shortId = toShortId(id)
+  const community = shortId.includes('/') ? ' (community)' : ''
+
+  return { value: id, label: `${shortId}${community}${text ? ` · ${text}` : ''}` }
+}
+
+export function byShortId(a: { id: string }, b: { id: string }): number {
+  return toShortId(a.id).localeCompare(toShortId(b.id))
+}
+
+/**
+ * The first sentence of a registry description, cut to 64 characters with `…`.
+ */
+export function summarize(description: string): string {
+  const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
+
+  return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
+}
+
+/**
+ * `ids` with each id after the ids its manifest names in `dependencies`, so `kubb add` adds a plugin before the plugins
+ * that need it. With `dependentsFirst`, each id comes after the ids that need it instead, for `kubb remove`. Ids that do
+ * not depend on each other keep their order.
+ */
+export function inDependencyOrder({
+  ids,
+  entries,
+  dependentsFirst = false,
+}: {
+  ids: Array<string>
+  entries: Array<RegistryEntry>
+  dependentsFirst?: boolean
+}): Array<string> {
+  const manifests = new Map(entries.map((entry) => [entry.id, entry.manifest]))
+  const needs = (id: string, other: string) => manifests.get(id)?.dependencies?.includes(manifests.get(other)?.name ?? '') ?? false
+  const seen = new Set<string>()
+  const ordered: Array<string> = []
+
+  function visit(id: string): void {
+    if (seen.has(id)) return
+    seen.add(id)
+    for (const other of ids) if (dependentsFirst ? needs(other, id) : needs(id, other)) visit(other)
+    ordered.push(id)
+  }
+
+  for (const id of ids) visit(id)
+
+  return ordered
 }
 
 /**

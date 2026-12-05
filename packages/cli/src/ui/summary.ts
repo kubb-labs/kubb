@@ -4,7 +4,9 @@ import { logOutro } from './intro.ts'
 
 export type SummaryStatus = 'success' | 'failed' | 'warning' | 'planned' | 'canceled'
 
-export function createSummary(hrStart: [number, number]): (title: string, status: SummaryStatus, lines: ReadonlyArray<string>) => void {
+export type Summary = (title: string, status: SummaryStatus, lines: ReadonlyArray<string>) => void
+
+export function createSummary(hrStart: [number, number]): Summary {
   return (title, status, lines) => logCommandSummary({ title, status, hrStart, block: true, lines })
 }
 

@@ -1,6 +1,7 @@
-import { Diagnostics, Harness } from '@kubb/core'
+import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchRegistryIndex, isOutdated, registryUrl, toRegistryId } from './registry.ts'
+import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
+import { registryEntry } from './registryFixture.ts'
 
 afterEach(() => {
   delete process.env.KUBB_REGISTRY
@@ -18,6 +19,46 @@ describe('toRegistryId', () => {
         diagnostic: expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' }),
       }),
     )
+  })
+})
+
+describe('extensionOption', () => {
+  it('leaves out the separator when the text is empty', () => {
+    expect(extensionOption({ id: 'acme/plugin-graphql', text: '' })).toStrictEqual({ value: 'acme/plugin-graphql', label: 'acme/plugin-graphql (community)' })
+  })
+})
+
+describe('summarize', () => {
+  it.each([
+    ['the first sentence without its period', 'Zod schemas from your spec. Also writes mocks.', 'Zod schemas from your spec'],
+    ['a longer sentence cut to 64 characters, ending with …', `${'a'.repeat(70)}.`, `${'a'.repeat(63)}…`],
+  ])('keeps %s', (_label, description, expected) => {
+    expect(summarize(description)).toBe(expected)
+  })
+})
+
+describe('inDependencyOrder', () => {
+  const entries = [
+    registryEntry({ name: 'plugin-ts', version: '1.0.0' }),
+    registryEntry({ name: 'plugin-zod', version: '1.0.0', manifest: { dependencies: ['plugin-ts'] } }),
+    registryEntry({ name: 'plugin-faker', version: '1.0.0' }),
+  ].filter(isRegistryEntry)
+
+  it.each([
+    {
+      label: 'before the plugins that need it',
+      dependentsFirst: false,
+      ids: ['acme/plugin-zod', 'acme/plugin-faker', 'acme/plugin-ts'],
+      expected: ['acme/plugin-ts', 'acme/plugin-zod', 'acme/plugin-faker'],
+    },
+    {
+      label: 'after the plugins that need it with dependentsFirst',
+      dependentsFirst: true,
+      ids: ['acme/plugin-ts', 'acme/plugin-faker', 'acme/plugin-zod'],
+      expected: ['acme/plugin-zod', 'acme/plugin-ts', 'acme/plugin-faker'],
+    },
+  ])('puts a plugin $label, and keeps the order of unrelated ids', ({ dependentsFirst, ids, expected }) => {
+    expect(inDependencyOrder({ ids, entries, dependentsFirst })).toStrictEqual(expected)
   })
 })
 

@@ -39,7 +39,7 @@ describe('run', () => {
   })
 
   it('ends a missing positional argument with exit code 2', async () => {
-    await run(['remove'])
+    await run(['validate'])
 
     expect(process.exitCode).toBe(2)
   })

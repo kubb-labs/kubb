@@ -73,9 +73,10 @@ describe('kubb update', () => {
 
     expect(clack.multiselect).toHaveBeenCalledWith(
       expect.objectContaining({
+        message: 'Pick the extensions to update',
         options: [
-          { value: 'acme/plugin-x', label: '@acme/kubb-plugin-x', hint: '1.0.0 → 1.1.0' },
-          { value: 'acme/plugin-z', label: '@acme/kubb-plugin-z', hint: '1.0.0 → 2.0.0' },
+          { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · 1.0.0 → 1.1.0' },
+          { value: 'acme/plugin-z', label: 'acme/plugin-z (community) · 1.0.0 → 2.0.0 · major' },
         ],
         initialValues: ['acme/plugin-x'],
       }),
