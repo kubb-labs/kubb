@@ -108,10 +108,6 @@ stateDiagram-v2
 > [!WARNING]
 > Flags only add permissions. To turn one off, run `kubb studio permissions`, then restart without that `--allow-*` flag. A running connection keeps the old permissions until it restarts.
 
-### Credentials
-
-Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. See [Studio credentials](#studio-credentials).
-
 ## Options
 
 `connect`, `start`, and `login` take the connection and permission flags. `status` takes `--url` only, and `snapshot` has its own set.
@@ -149,11 +145,23 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 ## Snapshot output
 
-`--json` prints one object with the fields in [JSON output](#json-output). A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
+`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `agentUrl`.
+
+- It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
+- It adds `changes` and `branchChanges` when a comparison exists.
+- Installing a snapshot needs a separate `registry` API key.
+
+| Field           | Compared with                                                                                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes`       | The previous snapshot on the same pull request or branch.                                                                                                                                                                                                       |
+| `branchChanges` | The latest snapshot of the `--base-id` agent, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that agent. `baseFound` is `false` when that agent does not exist yet, and `true` when it has no snapshot of this package. |
+
+A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
 
 ## CI agent identity
 
-`snapshot` detects GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id`. See [CI agent identity details](#ci-agent-identity-details).
+- `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. On other providers, set one on the base branch and pass it as `--base-id` on pull request runs.
+- `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
 
 ## Plugins in Studio {#plugins-in-studio}
 
@@ -178,24 +186,6 @@ See [Studio agent](#studio-agent) for where the agent finds extensions.
 In CI, `kubb studio snapshot` identifies the CI agent and compares the new snapshot with earlier ones. It uploads with `POST /v1/snapshots` to the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio`. A Studio on `localhost` takes it on its own origin. On GitHub Actions, the upload also names the repository and the pull request of the run.
 
 The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
-
-#### JSON output
-
-`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `agentUrl`.
-
-- It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
-- It adds `changes` and `branchChanges` when a comparison exists.
-- Installing a snapshot needs a separate `registry` API key.
-
-| Field           | Compared with                                                                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `changes`       | The previous snapshot on the same pull request or branch.                                                                                                                                                                                                       |
-| `branchChanges` | The latest snapshot of the `--base-id` agent, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that agent. `baseFound` is `false` when that agent does not exist yet, and `true` when it has no snapshot of this package. |
-
-#### CI agent identity details
-
-- `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. On other providers, set one on the base branch and pass it as `--base-id` on pull request runs.
-- `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
 
 #### GitLab CI
 
@@ -234,14 +224,10 @@ Studio also lists [extension registry](/extensions) plugins. A plugin the agent 
 
 ### Studio credentials {#studio-credentials}
 
-[`KUBB_HOME`](#credentials) holds the credentials. `status` prints the worker log path. A log that reaches 1 MiB moves to `worker.log.1`.
+Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `status` prints the worker log path. A log that reaches 1 MiB moves to `worker.log.1`.
 
 - The CLI keeps one pairing per project: the folder of the Kubb config found by walking up from the current folder, like `kubb generate`, or else the current folder.
 - A connected CLI renews its token daily, so it does not pair again.
 - Pairing also creates a key that never leaves the machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.
 - A project paired with an earlier release has no key and keeps working. `kubb studio login` adds one.
 - `stop` waits for a running generation to clean up. An interrupted run does not start again.
-
-### Studio permissions {#studio-permissions}
-
-See [Permissions](/docs/5.x/reference/permissions).
