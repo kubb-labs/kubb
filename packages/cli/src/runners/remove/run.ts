@@ -10,6 +10,7 @@ import { logBlock, logError, logStep } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { closestIds, fetchRegistryIndex, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
+import { exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager, uninstallPackages } from '../init/utils.ts'
 
 export type RemoveOptions = {
@@ -163,6 +164,7 @@ export async function run({ id: input, configPath, yes, uninstall, dryRun = fals
     ])
   } catch (error) {
     logError(getErrorMessage(error))
-    fail('Remove failed', ['  See the error above'])
+    summary('Remove failed', 'failed', ['  See the error above'])
+    process.exitCode = exitCodeOf(error)
   }
 }

@@ -170,6 +170,18 @@ describe('kubb add', () => {
     if (!answer) expect(output.join('\n')).toContain('Plugin configured; dependencies missing')
   })
 
+  it.each([
+    { label: 'no id with --yes', id: undefined },
+    { label: 'an id that is not owner/slug', id: 'acme/plugin/x' },
+  ])('exits with code 2 for $label', async ({ id }) => {
+    stubFetch({ body: registryIndex([pluginX]) })
+
+    await run({ id, yes: true, install: true })
+
+    expect(installPackages).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(2)
+  })
+
   it('suggests the closest id for a typo and links the registry', async () => {
     stubFetch({ body: registryIndex([pluginTs, pluginZod, pluginX]) })
 

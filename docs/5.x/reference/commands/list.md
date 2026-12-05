@@ -45,6 +45,7 @@ The list holds each `package.json` dependency that ships a valid [`kubb-extensio
 | ---- | --------------------------------------------------------------------------------------------------------- |
 | `0`  | The list prints, also when the registry is unreachable or nothing is installed.                           |
 | `1`  | `KUBB_REGISTRY` is neither an `https://` URL nor an `http://` URL on `localhost`, `127.0.0.1` or `[::1]`. |
+| `2`  | A flag is unknown.                                                                                        |
 
 ## Less common cases {#less-common-cases}
 

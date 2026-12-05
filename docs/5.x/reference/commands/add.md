@@ -100,9 +100,10 @@ When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks
 | Code | When                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------- |
 | `0`  | The extension is added, or a prompt was canceled.                                           |
-| `1`  | The id is invalid, unknown, or missing with `--yes`.                                        |
+| `1`  | The id is not in the registry.                                                              |
 | `1`  | The registry cannot be read, or the extension does not support the Kubb or Node.js version. |
 | `1`  | No config is found for a plugin or parser, the install fails, or the config edit fails.     |
+| `2`  | The id is not `owner/slug` or `slug`, `--yes` has no id, or a flag is unknown.              |
 
 ## Less common cases {#less-common-cases}
 

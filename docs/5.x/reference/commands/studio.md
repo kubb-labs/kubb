@@ -174,10 +174,13 @@ See [Studio agent](#studio-agent) for where the agent finds extensions.
 
 ## Exit codes
 
-| Code | When                 |
-| ---- | -------------------- |
-| `0`  | The action succeeds. |
-| `1`  | The action fails.    |
+| Code  | When                                                                                                                                |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | The action succeeds, or `b` hands the connection to the background worker.                                                          |
+| `1`   | The action fails.                                                                                                                   |
+| `2`   | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio snapshot`, or an unknown flag. |
+| `130` | Ctrl+C or `SIGINT` disconnects a connection that runs in the terminal.                                                              |
+| `143` | `SIGTERM` disconnects it.                                                                                                           |
 
 ## Less common cases {#less-common-cases}
 

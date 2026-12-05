@@ -91,3 +91,4 @@ See [Config loading](/docs/5.x/reference/configuration#config-loading).
 | ---- | ------------------------------------------------------------------------------------ |
 | `0`  | The spec is valid.                                                                   |
 | `1`  | The spec is invalid, a config entry has no adapter, or the adapter is not installed. |
+| `2`  | The input argument is missing, or a flag is unknown or has an invalid value.         |

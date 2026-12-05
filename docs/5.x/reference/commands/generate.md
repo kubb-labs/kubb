@@ -100,13 +100,13 @@ An AI agent gets plain output even in a terminal. Kubb detects one from environm
 
 ## Exit codes
 
-| Code | Without `--check`                                          | With `--check` or `--diff`                                 |
-| ---- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `0`  | The run succeeds.                                          | The files on disk are up to date.                          |
-| `1`  | The config fails to load, or any config fails to generate. | A file would be added, modified, or deleted.               |
-| `2`  |                                                            | The config fails to load, or any config fails to generate. |
+| Code | Without `--check`                                          | With `--check` or `--diff`                                                                |
+| ---- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `0`  | The run succeeds.                                          | The files on disk are up to date.                                                         |
+| `1`  | The config fails to load, or any config fails to generate. | A file would be added, modified, or deleted.                                              |
+| `2`  | A flag or argument is invalid, such as an unknown flag.    | The config fails to load, any config fails to generate, or a flag or argument is invalid. |
 
-One failing config does not stop the others.
+One failing config does not stop the others. Ctrl+C exits with `130` and `SIGTERM` with `143`, also in watch mode.
 
 ## Less common cases {#less-common-cases}
 

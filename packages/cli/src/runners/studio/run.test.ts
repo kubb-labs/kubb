@@ -178,6 +178,17 @@ describe('runStudio', () => {
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
   })
+
+  it('exits with code 2 for an invalid argument', async () => {
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failure = new Diagnostics.Error({ code: Diagnostics.code.invalidArgument, severity: 'error', message: 'An organization CI API key is required.' })
+
+    await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
+
+    expect(process.exitCode).toBe(2)
+    process.exitCode = undefined
+  })
 })
 
 describe('login', () => {
@@ -576,6 +587,40 @@ describe('connect', () => {
     await connect(options)
 
     expect(startWorker).toHaveBeenCalledWith(options, expect.any(Function))
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('exits with code 130 when Ctrl+C disconnects', async () => {
+    using _project = stubProject({ stored: credentials })
+    using _tty = fakeTty()
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(connectAgent).mockImplementation(async ({ hooks, signal }) => {
+      await hooks?.callHook('studio:connected', connected)
+      process.stdin.emit('data', Buffer.from('\u0003'))
+      expect(signal?.aborted).toBe(true)
+    })
+
+    await connect(options)
+
+    expect(process.exitCode).toBe(130)
+    process.exitCode = undefined
+  })
+
+  it.each([
+    { signal: 'SIGINT', code: 130 },
+    { signal: 'SIGTERM', code: 143 },
+  ] as const)('exits with code $code on $signal', async ({ signal: name, code }) => {
+    using _project = stubProject({ stored: credentials })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(connectAgent).mockImplementation(async ({ signal }) => {
+      process.emit(name)
+      expect(signal?.aborted).toBe(true)
+    })
+
+    await connect(options)
+
+    expect(process.exitCode).toBe(code)
+    process.exitCode = undefined
   })
 })
 
