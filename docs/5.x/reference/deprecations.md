@@ -12,7 +12,7 @@ navigation:
 
 # Deprecations
 
-Kubb v6 removes every API on this page. Each one still works in v5. Move to the replacement before you upgrade.
+Kubb v6 removes every API on this page. Each still works in v5, so move to its replacement before upgrading.
 
 ## @kubb/core {#kubb-core}
 
@@ -38,21 +38,22 @@ Kubb v6 removes every API on this page. Each one still works in v5. Move to the 
 
 ## @kubb/kit {#kubb-kit}
 
-| Deprecated           | Use instead                                        |
-| -------------------- | -------------------------------------------------- |
-| `definePlugin`       | `defineExtension` with `kind: 'plugin'`            |
-| `defineGenerator`    | `defineTemplate`                                   |
-| `addGenerator`       | `defineTemplate` and `addTemplate`                 |
-| `setMacros`          | `addMacro(...macros)`                              |
-| `Generator` type     | `Template` with `defineTemplate` and `addTemplate` |
-| `camelCase`          | `casing.camel`                                     |
-| `pascalCase`         | `casing.pascal`                                    |
-| `extractRefName`     | `ast.ref.getName`                                  |
-| `syncSchemaRef`      | `ast.ref.mergeSchema`                              |
-| `isStringType`       | `ast.schema.is(node, 'string')`                    |
-| `macroSimplifyUnion` | `macroDedupeUnion`                                 |
+| Deprecated              | Use instead                                        |
+| ----------------------- | -------------------------------------------------- |
+| `definePlugin`          | `defineExtension` with `kind: 'plugin'`            |
+| `defineGenerator`       | `defineTemplate`                                   |
+| `addGenerator`          | `defineTemplate` and `addTemplate`                 |
+| `setMacros`             | `addMacro(...macros)`                              |
+| `Generator` type        | `Template` with `defineTemplate` and `addTemplate` |
+| `GeneratorContext` type | `TemplateContext`                                  |
+| `camelCase`             | `casing.camel`                                     |
+| `pascalCase`            | `casing.pascal`                                    |
+| `extractRefName`        | `ast.ref.getName`                                  |
+| `syncSchemaRef`         | `ast.ref.mergeSchema`                              |
+| `isStringType`          | `ast.schema.is(node, 'string')`                    |
+| `macroSimplifyUnion`    | `macroDedupeUnion`                                 |
 
-In Kubb v6, `ctx.printer` in a template is typed as possibly `undefined`, as it is at runtime when the plugin registers no printer. Check it before you use it, for example with `if (!ctx.printer) return null`.
+In Kubb v6, a template's `ctx.printer` is typed as possibly `undefined`, as it already is at runtime when the plugin registers no printer. Check it first, for example with `if (!ctx.printer) return null`.
 
 ## @kubb/ast {#kubb-ast}
 

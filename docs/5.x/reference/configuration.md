@@ -29,7 +29,7 @@ export default defineConfig({
 
 ## How Kubb loads a config
 
-Kubb loads the `--config` file. Without one, it loads the first `kubb.config.ts` or variant, such as `.kubbrc.ts`, in the working folder or a parent. See [Config loading](#config-loading).
+Kubb loads the `--config` file, or else the first `kubb.config.ts` or variant, such as `.kubbrc.ts`, in the working folder or a parent. See [Config loading](#config-loading).
 
 ## Config formats
 
@@ -60,9 +60,7 @@ The function gets the CLI context:
 
 ### Multiple configurations (array)
 
-Pass an array to generate from several specs in one run. A config function can return an array too.
-
-The array needs at least one config. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array of them.
+Pass an array to generate from several specs in one run. A config function can return an array too. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -78,7 +76,7 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 
 ## Defaults {#defaults}
 
-`defineConfig` from `kubb/config` and `createKubb` from `kubb` fill in these defaults for every option you leave out.
+`defineConfig` from `kubb/config` and `createKubb` from `kubb` fill in these defaults for omitted options.
 
 | Option                 | Default                                                                          |
 | ---------------------- | -------------------------------------------------------------------------------- |
@@ -96,7 +94,7 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 | `root`                 | The config file's folder, or the folder above `.config/` or `configs/`           |
 | `reporters`            | `[cli, json, file, html]`                                                        |
 
-When you call `createKubb` yourself, `root` defaults to `process.cwd()`. `createKubb` from `@kubb/core` applies fewer defaults. The build tool integrations run fewer reporters. See [Config loading](#config-loading).
+`createKubb` and the build tool integrations differ in `root`, defaults, and reporters. See [Config loading](#config-loading).
 
 ## Top-level options
 
@@ -111,7 +109,7 @@ The run heading the CLI prints before the input, such as `petStore ./petStore.ya
 ### `input`
 
 :::field{type="string | Record<string, unknown>"}
-Where Kubb reads your spec. Required when an adapter is set, as `defineConfig` does by default. Kubb detects the kind:
+The spec to read. Required when an adapter is set, which `defineConfig` does by default. Kubb detects the kind:
 
 | Value                                                                                       | Read as                                  |
 | ------------------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -120,8 +118,6 @@ Where Kubb reads your spec. Required when an adapter is set, as `defineConfig` d
 | A string starting with `git+`                                                               | A file in a git repository               |
 | A URL string                                                                                | A remote spec                            |
 | Any other string                                                                            | A file path, relative to [`root`](#root) |
-
-A git input is `git+<repo>#<ref>:<path>` and needs `git` on the `PATH`.
 
 ::::code-group
 
@@ -179,7 +175,7 @@ export default defineConfig({
 
 ::::
 
-See [Git input](#git-input) for refs and credentials, and [External `$ref` files](#external-refs).
+See [Git input](#git-input) for the `git+<repo>#<ref>:<path>` format, and [External `$ref` files](#external-refs).
 :::
 
 ### `output`
@@ -195,7 +191,7 @@ The folder for generated files, absolute or relative to `root`. Plugin output pa
 #### `output.clean`
 
 :::field{type="boolean"}
-Remove every file in `output.path` before generating, and in the [`shared`](#shared) directory when one is set. Default: `false`.
+Empties `output.path`, and the [`shared`](#shared) directory when set, before generating. Default: `false`.
 
 > [!WARNING]
 > Use `clean: true` only on a generated-code folder. Kubb stops with [`KUBB_CLEAN_ROOT`](/docs/5.x/reference/diagnostics#kubb-clean-root) when `output.path` is the project root or a parent of it.
@@ -234,7 +230,7 @@ export default defineConfig({
 })
 ```
 
-Kubb runs each command without a shell. Quotes group an argument, as in `--config="my config.json"`, but `&&`, pipes, `VAR=1 cmd`, and globs have no special meaning. To chain steps, put them in a package script and run `npm run <script>`.
+Kubb runs each command without a shell. Quotes group an argument, as in `--config="my config.json"`, but `&&`, pipes, `VAR=1 cmd`, and globs are plain text. To chain steps, run a package script with `npm run <script>`.
 
 Format, lint, and `postGenerate` run only after a build without errors. A failing step reports [`KUBB_FORMAT_FAILED`](/docs/5.x/reference/diagnostics#kubb-format-failed), [`KUBB_LINT_FAILED`](/docs/5.x/reference/diagnostics#kubb-lint-failed), or [`KUBB_POST_GENERATE_FAILED`](/docs/5.x/reference/diagnostics#kubb-post-generate-failed).
 :::
@@ -280,7 +276,7 @@ The notice Kubb writes at the top of each generated file. Default: `'simple'`. A
 ### `shared`
 
 :::field{type="{ path: string }"}
-Directory for schemas that several configs of an [array](#multiple-configurations-array) define identically. Kubb writes each one once under `path`, resolved against [`root`](#root), and every other generated file imports it from there. Give every config the same value:
+Directory for schemas that several configs of an [array](#multiple-configurations-array) define identically. Kubb writes each one once under `path`, resolved against [`root`](#root), and other generated files import it from there. Give every config the same value:
 
 ```typescript twoslash [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -311,7 +307,7 @@ When `animals.json` and `fruits.json` both define `Name`, Kubb writes `src/gen/c
 - A plugin with `output.mode: 'file'` or a custom `file.path` shares nothing. Neither does a managed Studio agent.
 - Barrels re-export the shared schemas a config defines. The shared directory gets no barrels.
 - [`output.format`](#outputformat), [`output.lint`](#outputlint) and [`output.clean`](#outputclean) apply to the shared directory too.
-- Keep `path` outside every `output.path`, and give the configs the same plugin options. Kubb warns when two configs write a shared file differently, and the last one wins.
+- Keep `path` outside every `output.path`, and give the configs the same plugin options. When two configs write a shared file differently, Kubb warns and the last one wins.
 :::
 
 ### `plugins`
@@ -323,15 +319,15 @@ The plugins to run, in dependency order. Default: `[]`, with `pluginBarrel()` ap
 ### `adapter`
 
 :::field{type="Adapter"}
-Turns your input into Kubb's AST. Default: `adapterOas()`, bundled with `kubb`.
+Turns the input into Kubb's AST. Default: `adapterOas()`, bundled with `kubb`.
 
-To pass options, such as `adapterOas({ validate: false })`, install and import `@kubb/adapter-oas`. `kubb` does not re-export it. See the [adapter options](/extensions/kubb-labs/adapter-oas/options).
+To pass options, such as `adapterOas({ validate: true })`, install and import `@kubb/adapter-oas`, which `kubb` does not re-export. See the [adapter options](/extensions/kubb-labs/adapter-oas/options).
 :::
 
 ### `parsers`
 
 :::field{type="Array<Parser>"}
-Turn file nodes into source text, each for the extensions in its `extNames`. Default: `[parserTs(), parserTsx(), parserMd()]`, bundled with `kubb`. A list you pass replaces the default. See [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts).
+Turn file nodes into source text, each for the extensions in its `extNames`. Default: `[parserTs(), parserTsx(), parserMd()]`, bundled with `kubb`. A passed list replaces the default. See [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts).
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -378,12 +374,7 @@ export default defineConfig({
 ### `security`
 
 :::field{type="{ read?: boolean | { allow?: string[]; deny?: string[] }; net?: boolean | { allow?: string[]; deny?: string[] } }"}
-Limits which local files and hosts Kubb reads when your spec points at them with a `$ref`. Without it, `kubb generate` reads every file and host.
-
-It has two parts:
-
-- `read`: the folders a `$ref` file may be in.
-- `net`: the hosts a `$ref` URL may be on.
+Limits which local files and hosts a `$ref` may read: `read` sets the folders, and `net` sets the hosts. Without it, `kubb generate` reads every file and host.
 
 ```ts [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -398,10 +389,7 @@ export default defineConfig({
 })
 ```
 
-Once `security` is set, a `$ref` reads files inside your project and public hosts, plus what you allow. A file or host the rules refuse fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). Secret files such as `.env` and keys are always refused.
-
-- [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
-- [Security](/docs/5.x/reference/security) lists every setting.
+A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). [Security](/docs/5.x/reference/security) lists every setting and the built-in rules, and [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
 :::
 
 ::
@@ -436,10 +424,7 @@ flowchart TD
 
 #### Root folder
 
-Without [`root`](#root), the root is the config file's folder, or its parent for a config in `.config/` or `configs/`.
-
-- A relative `root` resolves from that folder.
-- `createKubb` without a config file uses `process.cwd()`.
+Without [`root`](#root), the root is the config file's folder, or its parent for a config in `.config/` or `configs/`. A relative `root` resolves from that folder. `createKubb` without a config file uses `process.cwd()`.
 
 #### Defaults outside the CLI
 
@@ -450,11 +435,11 @@ Without `kubb generate`, fewer [defaults](#defaults) apply:
 
 #### Extension commands
 
-`kubb add`, `kubb update`, `kubb list`, and `kubb remove` read `--config`, or search for a config as `kubb generate` does. With several config entries, `add` and `remove` edit the first one. See [Project files](/docs/5.x/reference/commands#project-files).
+`kubb add`, `kubb update`, `kubb list`, and `kubb remove` find the config as `kubb generate` does. See [Project files](/docs/5.x/reference/commands#project-files) for which entry they edit.
 
 #### kubb validate
 
-The adapter `kubb validate` runs depends on the config it finds. See [Which adapter runs](/docs/5.x/reference/commands/validate#which-adapter-runs).
+`kubb validate` picks its adapter from the config it finds:
 
 | Situation                                       | Adapter                                                                                     |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -467,8 +452,6 @@ The adapter `kubb validate` runs depends on the config it finds. See [Which adap
 
 ### External `$ref` files {#external-refs}
 
-A spec can point at another file or URL with a `$ref`.
-
 - A relative `$ref` resolves from the folder of the input file.
 - An object or inline input has no file, so its refs resolve from `root`.
 - An OpenAPI 3.2 `$self` changes the base.
@@ -476,20 +459,17 @@ A spec can point at another file or URL with a `$ref`.
 
 What a `$ref` may read depends on where Kubb runs:
 
-| Run                                             | Local `$ref` files                             | `$ref` URLs          |
-| ----------------------------------------------- | ---------------------------------------------- | -------------------- |
-| `kubb generate` without [`security`](#security) | Any file                                       | Any host             |
-| `kubb generate` with `security`                 | What the rules allow                           | What the rules allow |
-| A URL input                                     | None, so a fetched spec cannot read your files | As above             |
-| A Kubb Studio agent you host                    | Files inside the project or the input's folder | Public hosts only    |
-| A hosted (managed) Kubb Studio agent            | Files in the repository of a git input         | Public hosts only    |
+| Run                                             | Local `$ref` files                              | `$ref` URLs          |
+| ----------------------------------------------- | ----------------------------------------------- | -------------------- |
+| `kubb generate` without [`security`](#security) | Any file                                        | Any host             |
+| `kubb generate` with `security`                 | What the rules allow                            | What the rules allow |
+| A URL input                                     | None, so a fetched spec cannot read local files | As above             |
+| A self-hosted Kubb Studio agent                 | Files inside the project or the input's folder  | Public hosts only    |
+| A hosted (managed) Kubb Studio agent            | Files in the repository of a git input          | Public hosts only    |
 
-A host is not public when it is `localhost`, a private network address, or a cloud metadata address. A redirect to such a host is refused too.
+[Security](/docs/5.x/reference/security#net) defines a public host. A redirect to a host that is not public is refused too.
 
-To fix a refused `$ref`:
-
-1. Move the file into the project, or inline the schema.
-2. Or allow its folder with `read`, or its host with `net.allow`, in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
+To fix a refused `$ref`, move the file into the project, inline the schema, or allow its folder with `read` or its host with `net.allow` in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
 
 ### Security rules {#security-rules}
 
@@ -501,6 +481,6 @@ For a spec in a git repository, write `input` as `git+<repo>#<ref>:<path>`.
 
 - `<ref>` is a branch, a tag, or a full commit SHA on hosts that fetch by SHA, such as GitHub and GitLab.
 - Leave out `<ref>:` to use the default branch.
-- Kubb runs a shallow `git fetch` into a temporary folder. It needs `git` on the `PATH`. For a private repository, it uses your git credentials.
+- Kubb runs a shallow `git fetch` into a temporary folder, so it needs `git` on the `PATH`. A private repository uses the local git credentials.
 
 See [Read the spec from a git repository](/docs/5.x/how-to/recipes#read-the-spec-from-a-git-repository) for a config.

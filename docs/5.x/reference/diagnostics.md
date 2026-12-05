@@ -13,7 +13,7 @@ navigation:
 
 # Diagnostics
 
-A Kubb diagnostic tells you what went wrong, where in the spec, and how to fix it. Its stable code links to its entry here.
+A Kubb diagnostic names the problem, its place in the spec, and the fix. Its stable code links to its entry on this page.
 
 ::code-group
 
@@ -68,7 +68,7 @@ The adapter crashed while parsing the input.
 
 ### KUBB_ADAPTER_REQUIRED {#kubb-adapter-required}
 
-`@kubb/plugin-redoc` runs without the OpenAPI adapter.
+`@kubb/plugin-redoc` runs without the OpenAPI adapter, or `kubb validate` loads a config entry with no adapter.
 
 **Fix:** Set `adapter: adapterOas()` in `kubb.config.ts`.
 
@@ -80,15 +80,15 @@ Two files in one barrel folder export the same name.
 
 ### KUBB_CLEAN_ROOT {#kubb-clean-root}
 
-`output.path` is the project root or a parent of it, so `output.clean` would delete your source.
+`output.path` or `shared.path` is the project root or a parent of it, so `output.clean` would delete the project source.
 
-**Fix:** Point `output.path` at a generated folder such as `./src/gen`, or turn off `output.clean`.
+**Fix:** Point the path at a generated folder such as `./src/gen`, or turn off `output.clean`.
 
 ### KUBB_CONFIG_EDIT_FAILED {#kubb-config-edit-failed}
 
-Kubb could not change the config file safely, for example to add, remove, or turn off a plugin.
+Kubb could not safely edit the config file, such as to add, remove, or turn off a plugin.
 
-**Fix:** Make the change by hand. The message names the edit and why Kubb refused it.
+**Fix:** Edit it by hand. The message names the edit and why Kubb refused it.
 
 ### KUBB_CONFIG_FAILED {#kubb-config-failed}
 
@@ -98,7 +98,7 @@ The config file threw while loading, or exports no configuration.
 
 ### KUBB_CONFIG_NOT_FOUND {#kubb-config-not-found}
 
-Kubb found no `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` and `configs/` folders, or a parent folder, and no `--config` path was passed.
+No `--config` was passed, and Kubb found no `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` or `configs/` subfolder, or a parent.
 
 **Fix:** Run [`kubb init`](/docs/5.x/reference/commands/init), or pass the path with `--config`.
 
@@ -106,7 +106,7 @@ Kubb found no `kubb.config.*` or `.kubbrc.*` file in the folder, its `.config/` 
 
 The [`output.format`](/docs/5.x/reference/configuration#outputformat) tool failed. Kubb still writes the files.
 
-**Fix:** Run the formatter on the output folder to see the error.
+**Fix:** Check the formatter's install and config, then run it on the output folder to see the error.
 
 ### KUBB_GIT_INPUT_FAILED {#kubb-git-input-failed}
 
@@ -124,7 +124,7 @@ A configured plugin's `meta.version` is outside the `version` range in another p
 
 An extension's `meta.compatibility.kubb` or `.node` range excludes the running version.
 
-**Fix:** Upgrade Kubb or Node.js into the range, or install an extension version that supports yours.
+**Fix:** Upgrade Kubb or Node.js into the range, or install an extension version that supports the running ones.
 
 ### KUBB_INLINE_FAILED {#kubb-inline-failed}
 
@@ -136,7 +136,7 @@ Kubb cannot inline a name imported from an all-inline file, so it skips that fil
 
 Kubb cannot read the `input` file or the `kubb generate <path>` path.
 
-**Fix:** Check that the file exists and is readable. Relative paths resolve against [`root`](/docs/5.x/reference/configuration#root).
+**Fix:** Check that the file exists and is readable. A relative path resolves against [`root`](/docs/5.x/reference/configuration#root).
 
 ### KUBB_INPUT_REQUEST_FAILED {#kubb-input-request-failed}
 
@@ -166,7 +166,7 @@ A URL that gets credentials or installs packages uses plain `http://` on another
 
 A bug in Kubb.
 
-**Fix:** Rerun with `--verbose` for the stack, then report it on [GitHub](https://github.com/kubb-labs/kubb/issues) with the spec and config.
+**Fix:** Rerun with `--verbose` or `--reporter json` for the stack, then report it on [GitHub](https://github.com/kubb-labs/kubb/issues) with the spec and config.
 
 ### KUBB_INVALID_ARGUMENT {#kubb-invalid-argument}
 
@@ -182,17 +182,17 @@ The `input` has a syntax error, no `openapi` or `swagger` version, or a version 
 
 ### KUBB_INVALID_CONFIG {#kubb-invalid-config}
 
-One of these is wrong, and Kubb stops before it generates:
+Kubb stops before generating when:
 
-- The config file exports something other than a config object or a non-empty array of them, such as `null` from a config function. The message names the file.
+- The config file does not export a config object or a non-empty array of them, such as `null` from a config function. The message names the file.
 - The config has no `output.path`.
-- [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names a tool Kubb does not know, such as `'prettierr'`.
+- [`output.format`](/docs/5.x/reference/configuration#outputformat) or [`output.lint`](/docs/5.x/reference/configuration#outputlint) names an unknown tool, such as `'prettierr'`.
 
 **Fix:** Export `defineConfig({ ... })`, or a function that returns one. Set `output.path`, and set `output.format` and `output.lint` to `'auto'`, `false`, or a tool the message lists.
 
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 
-A plugin's options cannot work as given, such as `group` or `sdk.mode: 'tag'` with file output. The message names the case.
+A plugin's options cannot work as given, such as `group` or `sdk.mode: 'tag'` with file output.
 
 **Fix:** Change what the message names. See [Invalid plugin options](#invalid-plugin-options).
 
@@ -222,19 +222,19 @@ A plugin lists another in `dependencies` without `optional: true`, and the confi
 
 ### KUBB_MODULE_NOT_FOUND {#kubb-module-not-found}
 
-A package Kubb or an extension loads at run time is missing, or its installed version does not work.
+A package that Kubb or an extension loads at run time is missing, or its installed version does not work.
 
 **Fix:** Install the package the message names. `caused by:` shows the load error.
 
 ### KUBB_MOVED_TO_KIT {#kubb-moved-to-kit}
 
-Code called a resolver, generator or macro helper from `@kubb/core`: `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `Resolver`, `createResolver`, `defineResolver`, `defineGenerator` or `toFilePath`. These moved to `@kubb/kit`. `@kubb/kit` 5.23.1 still imports them from core, so it reports this error when it loads next to a newer `@kubb/core`. The deprecated `ctx.driver.getResolver(name)` also reports it when the plugin has no resolver set with `setResolver`.
+Code called a resolver, generator, or macro helper, such as `defineResolver` or `addGenerator`, from `@kubb/core`. These moved to `@kubb/kit`, as [Deprecations](/docs/5.x/reference/deprecations#kubb-core) lists. `@kubb/kit` 5.23.1 still imports them from core, so it reports this error next to a newer `@kubb/core`. The deprecated `ctx.driver.getResolver(name)` also reports it for a plugin without a `setResolver` resolver.
 
-**Fix:** Import the helper from `kubb/kit`, and replace `ctx.driver.getResolver(name)` with `ctx.getResolver(name)` in a template, or with `getResolver(name)` from `kubb/kit` in any other hook, such as a visit hook. If a plugin triggers it, run `pnpm update "@kubb/*"` so every @kubb package is on one version.
+**Fix:** Import the helper from `kubb/kit`. Replace `ctx.driver.getResolver(name)` with `ctx.getResolver(name)` in a template, or with `getResolver(name)` from `kubb/kit` in other hooks. If a plugin triggers it, run `pnpm update "@kubb/*"` to put every @kubb package on one version.
 
 ### KUBB_NO_CONTEXT {#kubb-no-context}
 
-A `kubb/kit` composable such as `useKubb()` ran outside a plugin hook: `setup`, `kubb:plugin:setup`, a hook in the plugin's `hooks` map or a visit hook. `addTemplate()`, `setResolver()`, `addMacro()` and `setMacros()` also report it for a plugin defined with `defineExtension` from `@kubb/core`. `setOptions()`, `useOptions()` and `injectFile()` report it in any hook other than `setup` and `kubb:plugin:setup`.
+A `kubb/kit` composable such as `useKubb()` ran outside a plugin hook: `setup`, `kubb:plugin:setup`, a hook in the plugin's `hooks` map, or a visit hook. `addTemplate()`, `setResolver()`, `addMacro()` and `setMacros()` also report it for a plugin defined with `defineExtension` from `@kubb/core`. `setOptions()`, `useOptions()` and `injectFile()` report it in any hook but `setup` and `kubb:plugin:setup`.
 
 **Fix:** Call it inside a plugin hook, or in code the hook awaits. Define the plugin with `defineExtension` from `kubb/kit`.
 
@@ -258,9 +258,9 @@ A plugin threw, or reported an error through `ctx.error`.
 
 ### KUBB_PLUGIN_NOT_FOUND {#kubb-plugin-not-found}
 
-A plugin requires another that is not in the config. [`getResolver`](/docs/5.x/reference/kit/resolvers) also throws it for a name that is neither a plugin in the config nor provided.
+A plugin requires another that is not in the config, or [`getResolver`](/docs/5.x/reference/kit/resolvers) gets a name that is neither a configured plugin nor provided.
 
-**Fix:** Add it to `plugins` in any order, or remove the plugin that needs it. For `getResolver`, fix the name. Do not add `@kubb/plugin-oas`: in v5 the adapter reads OpenAPI.
+**Fix:** Add it to `plugins` in any order, or remove the plugin that needs it. For `getResolver`, fix the name. Do not add `@kubb/plugin-oas`, because in v5 the adapter reads OpenAPI.
 
 ### KUBB_POST_GENERATE_FAILED {#kubb-post-generate-failed}
 
@@ -276,7 +276,7 @@ A `$ref` points at a missing definition, or a file or URL Kubb cannot read.
 
 ### KUBB_ACCESS_REFUSED {#kubb-access-refused}
 
-The `security` rules of the run refuse a local file or a host. Most often a `$ref` points at it, but a URL or git `input` and the requests the CLI makes itself report it too. A secret file such as `.env` or a key is always refused. A file outside the project or a host that is not public is refused unless `security` allows it.
+The run's `security` rules refuse a local file or a host. Most often a `$ref` points at it, but a URL or git `input` and the CLI's own requests report it too. Secret files, such as `.env` or a key, are always refused. A file outside the project or a non-public host is refused unless `security` allows it.
 
 **Fix:** Move the file inside the project, inline the schema, or serve it from a public URL. When the message names a host, add it to `net.allow` in [`security`](/docs/5.x/reference/security).
 
@@ -320,19 +320,19 @@ This machine has no agent token for the Studio URL and cannot pair here, as in C
 
 Kubb Studio answered a pairing or token request without the fields the agent needs.
 
-**Fix:** Try again later, and update `@kubb/cli` if it keeps failing.
+**Fix:** Try again later. If it keeps failing, update `@kubb/cli`.
 
 ### KUBB_STUDIO_REFUSED {#kubb-studio-refused}
 
 Kubb Studio refused a pairing code or an agent token. A code works once, for 5 minutes. A token stops working once it expires or is revoked.
 
-**Fix:** For an agent an MCP client paired, get a new code from the client's `kubb_studio_connect` tool. For any other agent, pair again with [`kubb studio login`](/docs/5.x/reference/commands/studio).
+**Fix:** For an agent an MCP client paired, get a new code from its `kubb_studio_connect` tool. For any other agent, pair again with [`kubb studio login`](/docs/5.x/reference/commands/studio).
 
 ### KUBB_STUDIO_WORKER_FAILED {#kubb-studio-worker-failed}
 
 The [`kubb studio start`](/docs/5.x/reference/commands/studio#background-connection) worker could not start, stop, or be verified, or it already runs for this project.
 
-**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before a foreground `kubb studio`, or set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
+**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before a foreground `kubb studio`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
 
 ### KUBB_UNKNOWN {#kubb-unknown}
 
@@ -350,13 +350,13 @@ Schemas that only `$ref` each other form a loop, so Kubb types them as `unknown`
 
 ### KUBB_DUPLICATE_DISCRIMINATOR {#kubb-duplicate-discriminator}
 
-`oneOf` or `anyOf` members share a `discriminator` value, so the `discriminator` cannot pick a member.
+`oneOf` or `anyOf` members share a `discriminator` value, so it cannot pick a member.
 
 **Fix:** Give each member its own value, or drop the `discriminator` to match by shape.
 
 ### KUBB_DUPLICATE_OPERATION_ID {#kubb-duplicate-operation-id}
 
-Two operations share an `operationId`, so Kubb adds a `_2`, `_3`, … suffix to each later one. A generated id can collide too: `/a-b` and `/a/b` both get `get_a-b`. Ids that give the same generated name, such as `get-pets` and `getPets`, also count as the same. A suffix never takes an id that another operation declares.
+Two operations share an `operationId`, so Kubb adds a `_2`, `_3`, … suffix to each later one. Generated ids collide too: `/a-b` and `/a/b` both get `get_a-b`. Ids that give the same generated name, such as `get-pets` and `getPets`, also count as the same. A suffix never takes an id another operation declares.
 
 **Fix:** Give each operation its own `operationId`.
 
@@ -374,9 +374,9 @@ The spec fails OpenAPI schema validation, so the output can be incomplete or wro
 
 ### KUBB_OUTSIDE_OUTPUT {#kubb-outside-output}
 
-A plugin wrote a file outside `output.path` and `shared.path`. Kubb still writes it, but `output.clean` never removes it.
+A plugin wrote a file outside `output.path` and `shared.path`. Kubb writes it, but `output.clean` never removes it.
 
-**Fix:** Check the plugin's `output.path` and its `group.name` function, so every generated path stays inside `output.path`.
+**Fix:** Keep every path the plugin's `output.path` and `group.name` produce inside `output.path`.
 
 ### KUBB_PLUGIN_WARNING {#kubb-plugin-warning}
 
@@ -386,9 +386,9 @@ A plugin reported a non-fatal problem through `ctx.warn`.
 
 ### KUBB_SHARED_FILE_MISMATCH {#kubb-shared-file-mismatch}
 
-Configs that use the same `shared.path` generated different content for the same shared file, so the last config to write it wins.
+Configs that use the same `shared.path` generated different content for one shared file, so the last config to write it wins.
 
-**Fix:** Give the configs that use the same `shared.path` the same plugin options and banner.
+**Fix:** Give those configs the same plugin options and banner.
 
 ### KUBB_UNSUPPORTED_FORMAT {#kubb-unsupported-format}
 
@@ -402,17 +402,17 @@ Kubb has no type for a schema's `format`, so it uses the base type.
 
 The spec uses a schema or operation marked `deprecated`. Generation is unchanged.
 
-**Fix:** Move off the deprecated definition when you can.
+**Fix:** Move off the deprecated definition.
 
 ### KUBB_PERFORMANCE {#kubb-performance}
 
-One plugin's generation time, shown with `--verbose` and as `timings` in [Machine-readable output](#machine-readable-output).
+One plugin's generation time, shown with `--verbose` and as `timings` in the [JSON report](#machine-readable-output).
 
 **Fix:** None needed.
 
 ### KUBB_PLUGIN_INFO {#kubb-plugin-info}
 
-A plugin reported a message through `ctx.info`, shown in the summary and JSON report.
+A plugin reported a message through `ctx.info`. The summary and the JSON report show it.
 
 **Fix:** None needed.
 
@@ -420,11 +420,13 @@ A plugin reported a message through `ctx.info`, shown in the summary and JSON re
 
 npm has a newer Kubb than the one running. See [Update check](#update-check).
 
-**Fix:** Update Kubb and your plugins.
+**Fix:** Update Kubb and the plugins.
 
 ## Machine-readable output
 
-`kubb generate --reporter json` prints a JSON array to stdout, one report per config, even for a single config. When the config does not load, the array holds one entry with `name`, `status: "failed"`, `counts`, and `diagnostics`.
+`kubb generate --reporter json` prints a JSON array to stdout with one report per config, even for a single config. When the config does not load, the array holds one entry with `name`, `status: "failed"`, `counts`, and `diagnostics`.
+
+::code-collapse{name="JSON report example"}
 
 ```json [Report]
 [
@@ -458,22 +460,25 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
 ]
 ```
 
-| Field                             | Holds                                                                                                                                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`                            | The config `name`, or `""`                                                                                                                                                                       |
-| `counts`                          | Diagnostics by severity, without timings                                                                                                                                                         |
-| `versions`                        | The Kubb version, and the installed version of each package that ships a `kubb-extension.json`. Kubb Studio returns the same list for a run.                                                     |
-| `timings`                         | Per-plugin durations, slowest first                                                                                                                                                              |
-| `fileChanges`                     | File and line changes, when collected                                                                                                                                                            |
-| `files`                           | Each added, modified, or deleted file as `{ path, status, linesAdded, linesRemoved }`, sorted by path, with `path` relative to `root`, when collected. With `--check`, see `check.files` instead |
-| `check.changed`                   | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): `true` when the output on disk is out of date                                                                                |
-| `check.files`                     | With `--check`: each out-of-date file as `{ path, status, linesAdded, linesRemoved }`. `path` is relative to `root`, and `status` is `added`, `modified`, or `deleted`.                          |
-| `diagnostics[].title`, `.cause`   | The code's catalog entry                                                                                                                                                                         |
-| `diagnostics[].position`          | `{ file, line, column }` of the problem in a local spec file, when the adapter can place it                                                                                                      |
-| `diagnostics[].help`              | Its own fix, or the catalog fix                                                                                                                                                                  |
-| `diagnostics[].plugin`, `.issues` | The reporting plugin, and a crashed extension's issue tracker                                                                                                                                    |
-| `diagnostics[].causes`, `.stack`  | Wrapped error messages, and a [crash](#crashes) stack                                                                                                                                            |
-| `diagnostics[].docsUrl`           | This page's entry. `KUBB_UNKNOWN` has none.                                                                                                                                                      |
+::
+
+| Field                             | Holds                                                                                                                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                            | The config `name`, or `""`                                                                                                                                                               |
+| `counts`                          | Diagnostics by severity, without timings                                                                                                                                                 |
+| `versions`                        | The Kubb version, and the installed version of each package that ships a `kubb-extension.json`. Kubb Studio returns the same list for a run.                                             |
+| `timings`                         | Per-plugin durations, slowest first                                                                                                                                                      |
+| `fileChanges`                     | File and line changes, when collected                                                                                                                                                    |
+| `files`                           | When collected, each added, modified, or deleted file as `{ path, status, linesAdded, linesRemoved }`, sorted by path, with `path` relative to `root`. With `--check`, see `check.files` |
+| `check.changed`                   | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): `true` when the output on disk is out of date                                                                        |
+| `check.files`                     | With `--check`: each out-of-date file in the `files` shape. `status` is `added`, `modified`, or `deleted`.                                                                               |
+| `check.lockfile`                  | With `--check`: why formatted files cannot be compared, `missing` or `disabled` by `--no-lockfile`                                                                                       |
+| `diagnostics[].title`, `.cause`   | The code's catalog entry                                                                                                                                                                 |
+| `diagnostics[].position`          | `{ file, line, column }` of the problem in a local spec file, when the adapter can place it                                                                                              |
+| `diagnostics[].help`              | Its own fix, or the catalog fix                                                                                                                                                          |
+| `diagnostics[].plugin`, `.issues` | The reporting plugin, and a crashed extension's issue tracker                                                                                                                            |
+| `diagnostics[].causes`, `.stack`  | Wrapped error messages, and a [crash](#crashes) stack                                                                                                                                    |
+| `diagnostics[].docsUrl`           | This page's entry. `KUBB_UNKNOWN` has none.                                                                                                                                              |
 
 Any error still exits with code 1, or with code 2 under `--check`. See [`--reporter`](/docs/5.x/reference/commands/generate#reporters) for other reporters.
 
@@ -481,35 +486,28 @@ Any error still exits with code 1, or with code 2 under `--check`. See [`--repor
 
 ### Update check {#update-check}
 
-When a run prints [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available) without a network request, it reuses an earlier answer.
+`kubb generate` asks npm for [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available) at most once every 24 hours. It keeps the answer in `KUBB_HOME` (default `~/.kubb`), so the notice also shows on runs that make no request.
 
-- `kubb generate` asks npm at most once every 24 hours and keeps the answer in `KUBB_HOME` (default `~/.kubb`), so the notice also shows on runs that make no request.
-- CI skips the check, detected from variables such as `CI` or `GITHUB_ACTIONS`.
+CI skips the check, detected from variables such as `CI` or `GITHUB_ACTIONS`.
 
 ### Diagnostic details {#diagnostic-details}
-
-Each row adds what a code's entry leaves out.
 
 | Code                                                                                   | Detail                                                                                                                                                                                                                                      |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`KUBB_ADAPTER_FAILED`](#kubb-adapter-failed)                                          | Errors the adapter reports on purpose, such as `KUBB_REF_NOT_FOUND`, keep their own code.                                                                                                                                                   |
-| [`KUBB_ADAPTER_REQUIRED`](#kubb-adapter-required)                                      | `defineConfig` adds the OpenAPI adapter when `adapter` is left out, so this happens only with a custom adapter or with `createKubb` from `@kubb/core`.                                                                                      |
+| [`KUBB_ADAPTER_REQUIRED`](#kubb-adapter-required)                                      | `defineConfig` adds the OpenAPI adapter when `adapter` is left out, so this happens only with a custom adapter, a config without `defineConfig`, or `createKubb` from `@kubb/core`.                                                         |
 | [`KUBB_BARREL_DUPLICATE_EXPORT`](#kubb-barrel-duplicate-export)                        | The barrel keeps the first export and drops the rest, so the code still parses, but the run fails. A type and a value may share a name.                                                                                                     |
 | [`KUBB_DUPLICATE_DISCRIMINATOR`](#kubb-duplicate-discriminator)                        | Zod's `z.discriminatedUnion` throws on the first parse of such a union.                                                                                                                                                                     |
-| [`KUBB_FORMAT_FAILED`](#kubb-format-failed)                                            | Check the formatter's install and config.                                                                                                                                                                                                   |
 | [`KUBB_GIT_INPUT_FAILED`](#kubb-git-input-failed)                                      | `git` is missing, the repository or ref does not exist, or the credentials were refused. For a private repository, set up a credential helper or SSH key.                                                                                   |
 | [`KUBB_INCOMPATIBLE_EXTENSION`](#kubb-incompatible-extension)                          | Kubb checks at run time and in `kubb add`.                                                                                                                                                                                                  |
 | [`KUBB_INLINE_FAILED`](#kubb-inline-failed)                                            | The imported name has no inline definition, refers to itself, or has no parser that supports inlining. One diagnostic lists every case.                                                                                                     |
 | [`KUBB_INPUT_NOT_FOUND`](#kubb-input-not-found)                                        | A URL reports `KUBB_INPUT_REQUEST_FAILED` or `KUBB_INPUT_UNREACHABLE` instead.                                                                                                                                                              |
 | [`KUBB_INPUT_REQUEST_FAILED`](#kubb-input-request-failed)                              | A 404 means a wrong path, and a 5xx a failing server. The extension commands also report it for an invalid registry index.                                                                                                                  |
-| [`KUBB_INPUT_UNREACHABLE`](#kubb-input-unreachable)                                    | The cause is a refused connection, an unknown host, an expired certificate, or a timeout. The message names which one. For a local server, check the port.                                                                                  |
-| [`KUBB_INTERNAL_ERROR`](#kubb-internal-error)                                          | The bug is in Kubb, not in your config or spec. `--reporter json` also shows the stack.                                                                                                                                                     |
+| [`KUBB_INPUT_UNREACHABLE`](#kubb-input-unreachable)                                    | The message names the cause: a refused connection, an unknown host, an expired certificate, or a timeout. For a local server, check the port.                                                                                               |
 | [`KUBB_INVALID_DOCUMENT`](#kubb-invalid-document)                                      | The check runs even with validation off. A passed `input` must be the spec itself, not an HTML page or a wrapper object.                                                                                                                    |
-| [`KUBB_INVALID_PLUGIN_OPTIONS`](#kubb-invalid-plugin-options)                          | See [Invalid plugin options](#invalid-plugin-options).                                                                                                                                                                                      |
-| [`KUBB_INVALID_SPEC`](#kubb-invalid-spec)                                              | [`kubb validate`](/docs/5.x/reference/commands/validate) lists every problem as an error and exits with code 1. `@kubb/adapter-oas` checks while [`validate`](/extensions/kubb-labs/adapter-oas/options#validate) is `true`, the default.   |
-| [`KUBB_NO_CONTEXT`](#kubb-no-context)                                                  | The composable has no plugin to apply to. The message names the composable.                                                                                                                                                                 |
-| [`KUBB_PATH_TRAVERSAL`](#kubb-path-traversal)                                          | The refusal stops a crafted spec or a wrong `group.name` from placing files elsewhere on disk.                                                                                                                                              |
-| [`KUBB_PERFORMANCE`](#kubb-performance)                                                | Kubb never prints it as a problem. The time leaves out config loading, format, lint, and post-generate.                                                                                                                                     |
+| [`KUBB_INVALID_SPEC`](#kubb-invalid-spec)                                              | [`kubb validate`](/docs/5.x/reference/commands/validate) lists every problem as an error and exits with code 1. The adapter's [`validate`](/extensions/kubb-labs/adapter-oas/options#validate) option defaults to `false`.                  |
+| [`KUBB_NO_CONTEXT`](#kubb-no-context)                                                  | The message names the composable.                                                                                                                                                                                                           |
+| [`KUBB_PERFORMANCE`](#kubb-performance)                                                | Never printed as a problem. The time leaves out config loading, format, lint, and post-generate.                                                                                                                                            |
 | [`KUBB_PLUGIN_FAILED`](#kubb-plugin-failed)                                            | The diagnostic names the plugin and keeps the thrown error as its cause. Plugin authors can raise a stable code with [`Diagnostics.Error` or `Diagnostics.report`](/docs/5.x/reference/kit/engine#diagnostics).                             |
 | [`KUBB_PLUGIN_NOT_FOUND`](#kubb-plugin-not-found)                                      | `kubb init --plugins` also reports it for an id the registry does not list.                                                                                                                                                                 |
 | [`KUBB_PLUGIN_WARNING`](#kubb-plugin-warning), [`KUBB_PLUGIN_INFO`](#kubb-plugin-info) | Plugin authors can add a stable code and a location with `Diagnostics.report`.                                                                                                                                                              |
@@ -519,7 +517,7 @@ Each row adds what a code's entry leaves out.
 
 #### Invalid plugin options {#invalid-plugin-options}
 
-When a run stops with [`KUBB_INVALID_PLUGIN_OPTIONS`](#kubb-invalid-plugin-options), the `plugins` array or a plugin's options cannot work as given. The message names the case:
+[`KUBB_INVALID_PLUGIN_OPTIONS`](#kubb-invalid-plugin-options) names one of these cases:
 
 - `group` with file output: `output.mode: 'file'`, or an `output.path` with an extension.
 - `sdk.mode: 'tag'` with file output on `@kubb/plugin-fetch`, `@kubb/plugin-axios`, or `@kubb/plugin-client`.
@@ -529,4 +527,4 @@ When a run stops with [`KUBB_INVALID_PLUGIN_OPTIONS`](#kubb-invalid-plugin-optio
 - An extension without `meta.name` or `name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.
 
-Change what the message names. A single file has nothing to group or split, so remove `group`, use `sdk.mode: 'flat'`, or write to a directory.
+A single file has nothing to group or split, so remove `group`, use `sdk.mode: 'flat'`, or write to a directory.

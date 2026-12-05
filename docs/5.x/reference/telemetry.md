@@ -42,7 +42,7 @@ A detached process sends the request, so the CLI exits without waiting. The requ
 | `kubb validate` | When validation finishes or fails                                                                           |
 | `kubb studio`   | When the Studio command finishes or fails                                                                   |
 
-Each command prints a telemetry notice to stderr when it starts. `--help`, `-h`, `--version`, `-v`, and `--json` skip it, and so does a run by an AI coding agent such as Claude Code, Cursor, or Codex. Telemetry itself stays on: set `KUBB_DISABLE_TELEMETRY=1` to turn it off.
+Each command prints a telemetry notice to stderr when it starts. `--help`, `-h`, `--version`, `-v`, `--json`, and runs by an AI coding agent such as Claude Code, Cursor, or Codex skip the notice, but telemetry stays on.
 
 ## What is collected
 
@@ -68,7 +68,7 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 The resource attributes are `service.name: "kubb"`, `service.version` (the Kubb version), and `telemetry.sdk.language: "nodejs"`. The request carries the headers `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
 
 > [!WARNING]
-> `kubb.plugin_options` holds the shape of the options, not their values. Booleans, numbers and enum-like strings keep their value. An enum-like string is one word of letters and digits, up to 32 characters, such as `asConst` or `camelcase`. Every other value becomes its type name: a string such as `output.path`, `baseURL` or a `banner` is sent as `"string"`, an array as `"array"`, and a function as `"function"`. A string under a key that names a secret, such as `token`, `password` or `apiKey`, is always sent as `"string"`. Object keys are sent as written, so an option object keyed by file paths or other names sends those keys. Set `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` to `1` to send nothing.
+> `kubb.plugin_options` holds the shape of the options, not their values. Booleans, numbers and enum-like strings keep their value. An enum-like string is one word of letters and digits, up to 32 characters, such as `asConst` or `camelcase`. Every other value becomes its type name: a string such as `output.path`, `baseURL`, or a `banner` becomes `"string"`, an array `"array"`, and a function `"function"`. A string under a key that names a secret, such as `token`, `password`, or `apiKey`, is always `"string"`. Object keys are sent as written, so an option object keyed by file paths or other names sends those keys.
 
 ## What is not collected
 
@@ -77,7 +77,7 @@ The resource attributes are `service.name: "kubb"`, `service.version` (the Kubb 
 - Source code or generated code
 - A user, machine, or project identifier
 
-The one exception is an object key in `kubb.plugin_options`, which is sent as written. See the warning above.
+The one exception: object keys in `kubb.plugin_options` are sent as written.
 
 Kubb does not read environment variables or credential files for telemetry.
 
@@ -85,7 +85,7 @@ Kubb does not read environment variables or credential files for telemetry.
 
 Set `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` to `1` or `true`. Kubb then sends nothing and prints no notice.
 
-The CLI asks its [security rules](/docs/5.x/reference/security) whether the telemetry host is allowed, and `DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` deny it. The request itself is sent by a separate process, so `net.proxy` and `net.transport` do not apply to it.
+The opt-out variables make the CLI's [security rules](/docs/5.x/reference/security) deny the telemetry host. A separate process sends the request, so `net.proxy` and `net.transport` do not apply to it.
 
 ```shell [Terminal]
 DO_NOT_TRACK=1 kubb generate

@@ -13,7 +13,7 @@ navigation:
 
 # Kit API
 
-`kubb/kit` gives you the APIs to write plugins, adapters, parsers, and storage backends. It ships with `kubb`.
+`kubb/kit` holds the APIs for writing plugins, adapters, parsers, and storage backends. It ships with `kubb`.
 
 ## Parts of the kit
 
@@ -87,7 +87,7 @@ const line = `method: ${text.quote("o'clock")}` // method: 'o\'clock'
 
 ## Unique names {#renamer}
 
-`createRenamer()` hands out names that do not clash. When a name is taken, it adds 2, 3 and so on, as in `Options2`. Use it when one file or scope declares names from several sources, such as one name per content type.
+`createRenamer()` hands out names that do not clash. It adds 2, 3, and so on to a taken name, as in `Options2`. Use it when one file or scope declares names from several sources, such as one name per content type.
 
 | Method                             | What it does                                                                                |
 | ---------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -95,7 +95,7 @@ const line = `method: ${text.quote("o'clock")}` // method: 'o\'clock'
 | `bind({ name, owner })`            | Gives `name` to `owner` as it is, such as a name the file already imports.                  |
 | `assign({ name, owner?, emits? })` | Returns the first free name from `name`. The same `owner` may take a name it already holds. |
 
-`emits` returns the names one candidate claims, for a declaration that writes more than one, such as an enum value and its type. All of them must be free.
+`emits` returns every name one candidate claims, for a declaration that writes several, such as an enum value and its type. All of them must be free.
 
 ```typescript [renamer.ts]
 import { createRenamer } from 'kubb/kit'
