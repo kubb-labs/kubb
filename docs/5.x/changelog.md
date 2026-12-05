@@ -9,6 +9,56 @@ outline: 2
 
 # Changelog
 
+## v5.32.0 — Dec 5, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- `kubb validate` prints the line and column of each `KUBB_INVALID_SPEC` problem, such as `at: openapi.yaml:8:9`, and names it by its JSON pointer. The `json` report has a `position`, and `kubb generate` with `validate: true` adds the location to each warning. ([#4896](https://github.com/kubb-labs/kubb/pull/4896))
+
+### @kubb/cli
+
+#### Features
+
+- When an AI coding agent, such as Claude Code, Cursor, or Codex, runs `kubb generate` or `kubb validate`, Kubb prints plain text: a headline, the changed files, a `versions:` line, and up to 20 problems with their line, cause, fix, and docs link. Pass `--reporter json` for the JSON report, which now lists changed files in `files` and has a `versions` object. ([#4895](https://github.com/kubb-labs/kubb/pull/4895))
+- The `kubb mcp` command, the `@kubb/mcp` package, and the Kubb Claude Code plugin are removed. An agent with a shell runs the `kubb` CLI directly, and a client without one uses the [Kubb Studio connector](/docs/5.x/ai/studio). To migrate, run `/plugin uninstall kubb`, remove the `kubb` entry from your MCP client config, and uninstall `@kubb/mcp`. ([#4895](https://github.com/kubb-labs/kubb/pull/4895))
+
+#### Bug Fixes
+
+- The telemetry notice no longer prints when an AI coding agent runs a command. `KUBB_DISABLE_TELEMETRY=1` still turns telemetry off. ([#4896](https://github.com/kubb-labs/kubb/pull/4896))
+- A command error prints once. An unknown flag, such as `kubb generate --nope`, no longer prints an `AggregateError` stack trace. ([#4896](https://github.com/kubb-labs/kubb/pull/4896))
+- The problems of a config that throws before its summary are printed instead of dropped. ([#4898](https://github.com/kubb-labs/kubb/pull/4898))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- `fsStorage().readKeys()` lists hidden files, such as those in `src/gen/.kubb`, and `output.clean` deletes them. Kubb Studio no longer reports the `.kubb` files as changed on every run. ([#4893](https://github.com/kubb-labs/kubb/pull/4893))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Installing a plugin next to `kubb` no longer warns about an unmet peer dependency on `@kubb/ast` or `@kubb/core`. ([#4890](https://github.com/kubb-labs/kubb/pull/4890))
+- A sticky `RegExp` in `include`, `exclude`, or `override`, such as `/pets/y`, matches on every call, not only the first. ([#4867](https://github.com/kubb-labs/kubb/pull/4867))
+
+### @kubb/studio
+
+#### Features
+
+- The `kubb:diagnostic` event has a `position` with the spec file, line, and column when the spec is a local file in the project. ([#4895](https://github.com/kubb-labs/kubb/pull/4895))
+
+#### Bug Fixes
+
+- Kubb Studio can set an adapter option, such as `integerType`, in a `kubb.config.ts` that sets no `adapter`. ([#4897](https://github.com/kubb-labs/kubb/pull/4897))
+
+### kubb
+
+#### Bug Fixes
+
+- `npm i kubb` and `npx kubb init` work again on npm 10, which failed with "Cannot read properties of null (reading 'edgesOut')". ([#4897](https://github.com/kubb-labs/kubb/pull/4897))
+
 ## v5.31.0 — Dec 4, 2026
 
 ### @kubb/studio
