@@ -9,6 +9,25 @@ outline: 2
 
 # Changelog
 
+## v5.33.0 — Dec 5, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`. A plugin lists them in `runtimeDependencies` in its `kubb-extension.json`. ([#4902](https://github.com/kubb-labs/kubb/pull/4902))
+
+#### Bug Fixes
+
+- `kubb generate` and `kubb validate` print a plain summary in CI, a pipe, or an AI agent, without the banner or spinners. ([#4904](https://github.com/kubb-labs/kubb/pull/4904))
+- A wrong flag, argument, or environment variable exits with code 2, so `kubb generate --check` keeps 1 for out-of-date files. `kubb studio` exits with 130 on Ctrl+C and 143 on `SIGTERM`. ([#4905](https://github.com/kubb-labs/kubb/pull/4905))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Generation is faster on large specs. The output does not change. ([#4903](https://github.com/kubb-labs/kubb/pull/4903))
+
 ## v5.32.0 — Dec 5, 2026
 
 ### @kubb/adapter-oas
