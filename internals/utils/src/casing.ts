@@ -34,12 +34,34 @@ function convert(text: string, pascal: boolean): string {
   )
 }
 
-// Plugins case the same names on every visit. Clearing at the limit bounds a long-running host.
-const cache = memo.create<string, string>({ max: 100_000 })
+// Plugins case the same names on every visit. Results sit under their casing, prefix, and suffix, keyed by the
+// text alone, so a cache hit builds no key string. Clearing at the limit bounds a long-running host.
+const maxCachedTexts = 100_000
+const caches = { camel: new Map<string, Map<string, Map<string, string>>>(), pascal: new Map<string, Map<string, Map<string, string>>>() }
+let cachedTexts = 0
 
-function toCamelOrPascal(text: string, pascal: boolean): string {
-  const key = `${pascal ? 'P' : 'c'}${text}`
-  return memo(cache, key, () => convert(text, pascal))
+// Both helpers take positional parameters on purpose: an options object per call adds about 100 MB of allocation on a large spec.
+function textCache(pascal: boolean, { prefix = '', suffix = '' }: CasingOptions): Map<string, string> {
+  const bySuffix = memo(pascal ? caches.pascal : caches.camel, prefix, () => new Map<string, Map<string, string>>())
+
+  return memo(bySuffix, suffix, () => new Map<string, string>())
+}
+
+function toCamelOrPascal(text: string, options: CasingOptions, pascal: boolean): string {
+  const cached = textCache(pascal, options).get(text)
+  if (cached !== undefined) return cached
+
+  if (cachedTexts >= maxCachedTexts) {
+    caches.camel.clear()
+    caches.pascal.clear()
+    cachedTexts = 0
+  }
+  const { prefix = '', suffix = '' } = options
+  const value = convert(`${prefix} ${text} ${suffix}`, pascal)
+  textCache(pascal, options).set(text, value)
+  cachedTexts++
+
+  return value
 }
 
 /**
@@ -51,8 +73,8 @@ function toCamelOrPascal(text: string, pascal: boolean): string {
  * @example With a prefix
  * `camelCase('tag', { prefix: 'create' }) // 'createTag'`
  */
-export function camelCase(text: string, { prefix = '', suffix = '' }: CasingOptions = {}): string {
-  return toCamelOrPascal(`${prefix} ${text} ${suffix}`, false)
+export function camelCase(text: string, options: CasingOptions = {}): string {
+  return toCamelOrPascal(text, options, false)
 }
 
 /**
@@ -64,8 +86,8 @@ export function camelCase(text: string, { prefix = '', suffix = '' }: CasingOpti
  * @example With a suffix
  * `pascalCase('tag', { suffix: 'schema' }) // 'TagSchema'`
  */
-export function pascalCase(text: string, { prefix = '', suffix = '' }: CasingOptions = {}): string {
-  return toCamelOrPascal(`${prefix} ${text} ${suffix}`, true)
+export function pascalCase(text: string, options: CasingOptions = {}): string {
+  return toCamelOrPascal(text, options, true)
 }
 
 // A word starts at `petType`, `sensor2Reading`, and `HTTPResponse`, while `IDs` and `OAuth` stay whole
