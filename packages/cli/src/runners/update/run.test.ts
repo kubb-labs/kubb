@@ -227,6 +227,13 @@ describe('kubb update', () => {
     expect(output.join('\n')).toContain('No updates for acme/plugin-y.')
   })
 
+  it('exits with code 2 when an id is not owner/slug', async () => {
+    await run({ ids: ['acme/plugin/x'], dryRun: false, yes: true })
+
+    expect(installPackages).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(2)
+  })
+
   it('exits with code 1 when a named extension is not installed', async () => {
     await run({ ids: ['acme/plugin-missing'], dryRun: false, yes: true })
 

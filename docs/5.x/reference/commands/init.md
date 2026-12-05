@@ -90,6 +90,7 @@ Kubb is set up. Run npm run generate after changing the spec.
 | `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                         |
 | `1`  | The first generation or the runtime library install fails. The setup stays.                                                                                       |
 | `1`  | A plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is not in the registry, the registry cannot be read, or the install fails. |
+| `2`  | A flag is unknown or has an invalid value.                                                                                                                        |
 
 ## Less common cases {#less-common-cases}
 

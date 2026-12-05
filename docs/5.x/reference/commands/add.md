@@ -111,9 +111,10 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 | Code | When                                                                                                                                            |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | The extension is added, or a prompt was canceled.                                                                                               |
-| `1`  | The id is invalid, unknown, or missing with `--yes`.                                                                                            |
+| `1`  | The id is not in the registry.                                                                                                                  |
 | `1`  | The registry cannot be read, or the extension does not support the Kubb or Node.js version.                                                     |
 | `1`  | No config is found for a plugin or parser, an install fails, or the config edit fails. A failed runtime library install still edits the config. |
+| `2`  | The id is not `owner/slug` or `slug`, `--yes` has no id, or a flag is unknown.                                                                  |
 
 ## Less common cases {#less-common-cases}
 
@@ -121,14 +122,14 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 
 The summary lists the packages, the added calls, the next step (`kubb generate`), and the extension's options page. Its title gives the outcome:
 
-| Summary title                                  | When                                                                       |
-| ---------------------------------------------- | -------------------------------------------------------------------------- |
-| `Plugin ready`                                 | Installed and added to the config.                                         |
-| `Plugin configured`                            | Added to the config with `--no-install`.                                   |
-| `Plugin already configured`                    | The plugin was already in the config.                                      |
-| `Plugin needs configuration`                   | Installed, but the printed snippet must be added to the config by hand.    |
-| `Plugin configured; dependencies missing`      | Added without the declined required plugins.                               |
-| `Plugin configured; runtime libraries missing` | Installed and added to the config, but the runtime library install failed. |
+| Summary title                                            | When                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `Plugin ready`                                           | Installed and added to the config.                                                               |
+| `Plugin configured`                                      | Added to the config with `--no-install`.                                                         |
+| `Plugin already configured`                              | The plugin was already in the config.                                                            |
+| `Plugin needs configuration`                             | Installed, but the printed snippet must be added to the config by hand.                          |
+| `Plugin configured; dependencies missing`                | Added without the declined required plugins.                                                     |
+| `Plugin configured; runtime libraries missing`           | Installed and added to the config, but the runtime library install failed.                       |
 | `Adapter needs configuration; runtime libraries missing` | Installed, but the printed snippet must be added by hand and the runtime library install failed. |
 
 Adapters and parsers say `Adapter` and `Parser` instead, except in `Plugin configured; dependencies missing`, which every kind uses.

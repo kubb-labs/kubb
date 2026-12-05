@@ -170,7 +170,7 @@ A bug in Kubb.
 
 ### KUBB_INVALID_ARGUMENT {#kubb-invalid-argument}
 
-A flag, argument, or environment variable is missing or has a value the command cannot use.
+A flag, argument, or environment variable is missing or has a value the command cannot use. The command exits with code 2.
 
 **Fix:** Pass the value the message asks for. `--help` lists the flags.
 

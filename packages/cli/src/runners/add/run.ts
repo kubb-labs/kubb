@@ -19,6 +19,7 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { closestIds, fetchRegistryIndex, incompatibility, installSpec, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
+import { exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
@@ -357,6 +358,6 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Add failed', 'failed', installedPackages.length ? [`  Packages  ${installedPackages.join(', ')} installed`] : ['  No changes made'])
-    process.exitCode = 1
+    process.exitCode = exitCodeOf(error)
   }
 }

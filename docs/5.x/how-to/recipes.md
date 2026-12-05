@@ -161,7 +161,7 @@ export default defineConfig({
 
 When you commit the generated files, [`kubb generate --check`](/docs/5.x/reference/commands/generate#check-mode) fails the pipeline if they no longer match the spec and config. It writes nothing, and `--diff` prints what would change.
 
-When the job exits with code 1, run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed. See [Exit codes](/docs/5.x/reference/commands/generate#exit-codes).
+When the job exits with code 1, run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed, or a flag in the job is wrong. See [Exit codes](/docs/5.x/reference/commands/generate#exit-codes).
 
 Commit [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock) with the generated files. The check reads it to recognize formatted output, so the job needs no formatter or linter.
 

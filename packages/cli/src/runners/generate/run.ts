@@ -38,6 +38,7 @@ import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
 import { nameProcess } from '../../utils/env.ts'
+import { exitCode } from '../../utils/exitCode.ts'
 import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 
@@ -222,10 +223,10 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
     return queue
   }
   const { promise: ended, resolve: end } = Promise.withResolvers<number>()
-  const keys = quiet ? undefined : createKeyListener({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(130) } })
+  const keys = quiet ? undefined : createKeyListener({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(exitCode.sigint) } })
   const armKeys = keys?.arm
-  const onInterrupt = () => end(130)
-  const onTerminate = () => end(143)
+  const onInterrupt = () => end(exitCode.sigint)
+  const onTerminate = () => end(exitCode.sigterm)
   process.once('SIGINT', onInterrupt)
   process.once('SIGTERM', onTerminate)
 
@@ -525,7 +526,7 @@ export async function run({
   // piped to the telemetry process is flushed first.
   if (check && watchMode) {
     logError('--check cannot run with --watch. Remove one of them.')
-    process.exitCode = 2
+    process.exitCode = exitCode.usage
     return
   }
   const { outputCheck, failureExitCode } = await startOutputCheck({ check, diff, lockfile })

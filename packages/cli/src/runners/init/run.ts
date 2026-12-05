@@ -13,6 +13,7 @@ import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { fetchRegistryIndex, incompatibility, installSpec, registryUrl } from '../../utils/registry.ts'
+import { exitCodeOf } from '../../utils/exitCode.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 import {
@@ -402,6 +403,6 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
   } catch (error) {
     logError(styleText('red', 'An error occurred during initialization'))
     logError(Diagnostics.format(Diagnostics.from(error)).join('\n'))
-    process.exitCode = 1
+    process.exitCode = exitCodeOf(error)
   }
 }
