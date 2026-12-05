@@ -159,5 +159,11 @@ declare global {
       /** Fires once after the walk, after the `operations` generators ran with every kept operation. */
       'kubb:generate:operations': [nodes: Array<OperationNode>, ctx: TemplateContext]
     }
+    interface MemoRegistry {
+      /**
+       * File base names by extension and then name, set by `resolverCasedFile`.
+       */
+      'kubb:fileBaseNames': Map<string, Map<string, FileNode['baseName']>>
+    }
   }
 }

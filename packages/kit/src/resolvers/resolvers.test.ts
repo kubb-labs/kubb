@@ -52,6 +52,13 @@ describe('resolver parts', () => {
     expect(file.path).toBe('/src/types/pet/PetId.ts')
   })
 
+  it('keeps the base names of one name with different extensions apart', () => {
+    const resolver = createPartsResolver()
+    const path = (extname: '.ts' | '.json') => resolver.file({ name: 'pet.petId', extname, root: '/src', output: { path: 'types', mode: 'directory' } }).path
+
+    expect([path('.ts'), path('.json'), path('.ts')]).toStrictEqual(['/src/types/pet/PetId.ts', '/src/types/pet/PetId.json', '/src/types/pet/PetId.ts'])
+  })
+
   it('lets a patch replace one method and keep the rest of the part', () => {
     const resolver = Resolver.merge(createPartsResolver(), {
       response: {
