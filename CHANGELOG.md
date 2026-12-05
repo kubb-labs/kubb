@@ -1,5 +1,165 @@
 # Changelog
 
+## v5.33.0 — Dec 5, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Speed up generation on large specs. The generated output does not change. ([#4903](https://github.com/kubb-labs/kubb/pull/4903), [`b8a7830`](https://github.com/kubb-labs/kubb/commit/b8a783008d5cce4445a144208ca70ff0624f04c2))
+- Shortens the docs pages for the OpenAPI adapter, the Markdown and TypeScript parsers, and the barrel plugin.
+  
+  - The `@kubb/parser-ts` docs say that it drops the extension from import specifiers only. File names on disk never change. ([#4900](https://github.com/kubb-labs/kubb/pull/4900), [`076f533`](https://github.com/kubb-labs/kubb/commit/076f5332d3f7f350da559903e4bcace8950c7d55))
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- Speed up generation on large specs. The generated output does not change. ([#4903](https://github.com/kubb-labs/kubb/pull/4903), [`b8a7830`](https://github.com/kubb-labs/kubb/commit/b8a783008d5cce4445a144208ca70ff0624f04c2))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+  
+  - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
+  - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
+  - When that install fails, or with `kubb add --no-install`, the plugins stay configured and Kubb names the libraries to add. Studio still reports the extension as installed or updated.
+  
+  ```diff
+    {
+      "name": "plugin-zod",
+  +   "runtimeDependencies": { "zod": "^4.0.0" }
+    }
+  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+
+#### Bug Fixes
+
+- Print the plain summary in CI and pipes, and keep spinners, step lines, and the banner for interactive terminals.
+  
+  - `kubb generate` and `kubb validate` print the same summary-first text for CI, a pipe, and an AI agent, without the banner, step lines, update notice, or streamed post-generate output. Scripts that read the output, or need every problem, should use `--reporter json`.
+  - A config without `cli` in `reporters` prints no summary, also for an AI agent.
+  - A `--check` without a readable `kubb-lock.json` now says why formatted files show as out of date, also when files changed.
+  
+  ```diff
+  - Parsing spec
+  - ✓ Generated 18 files · 54 unchanged
+  + ✓ kubb generate · 18 files changed · +312 -47 · 466ms
+  ``` ([#4904](https://github.com/kubb-labs/kubb/pull/4904), [`40a936e`](https://github.com/kubb-labs/kubb/commit/40a936e1684972e1202603f7120da56eebd38161))
+- Exit `kubb studio` with 130 on Ctrl+C and 143 on `SIGTERM`, as `kubb generate --watch` does. Pressing `b` still exits with 0. ([#4905](https://github.com/kubb-labs/kubb/pull/4905), [`943581c`](https://github.com/kubb-labs/kubb/commit/943581c4c0c98149133b73b2ab5e28a2db27bd60))
+- Exit with code 2 for a wrong flag, argument, or environment variable, so `kubb generate --check` keeps 1 for out-of-date files.
+  
+  - Covers unknown flags, bad values, a missing or malformed extension id, and `KUBB_INVALID_ARGUMENT` errors in every command.
+  
+  ```diff
+    kubb generate --check --reporter jsn
+  - exit 1   # read by CI as "out of date"
+  + exit 2
+  ``` ([#4905](https://github.com/kubb-labs/kubb/pull/4905), [`943581c`](https://github.com/kubb-labs/kubb/commit/943581c4c0c98149133b73b2ab5e28a2db27bd60))
+
+### @kubb/core
+
+#### Features
+
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+  
+  - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
+  - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
+  - When that install fails, or with `kubb add --no-install`, the plugins stay configured and Kubb names the libraries to add. Studio still reports the extension as installed or updated.
+  
+  ```diff
+    {
+      "name": "plugin-zod",
+  +   "runtimeDependencies": { "zod": "^4.0.0" }
+    }
+  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+
+#### Bug Fixes
+
+- Speed up generation on large specs. The generated output does not change. ([#4903](https://github.com/kubb-labs/kubb/pull/4903), [`b8a7830`](https://github.com/kubb-labs/kubb/commit/b8a783008d5cce4445a144208ca70ff0624f04c2))
+- Print the plain summary in CI and pipes, and keep spinners, step lines, and the banner for interactive terminals.
+  
+  - `kubb generate` and `kubb validate` print the same summary-first text for CI, a pipe, and an AI agent, without the banner, step lines, update notice, or streamed post-generate output. Scripts that read the output, or need every problem, should use `--reporter json`.
+  - A config without `cli` in `reporters` prints no summary, also for an AI agent.
+  - A `--check` without a readable `kubb-lock.json` now says why formatted files show as out of date, also when files changed.
+  
+  ```diff
+  - Parsing spec
+  - ✓ Generated 18 files · 54 unchanged
+  + ✓ kubb generate · 18 files changed · +312 -47 · 466ms
+  ``` ([#4904](https://github.com/kubb-labs/kubb/pull/4904), [`40a936e`](https://github.com/kubb-labs/kubb/commit/40a936e1684972e1202603f7120da56eebd38161))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Speed up generation on large specs. The generated output does not change. ([#4903](https://github.com/kubb-labs/kubb/pull/4903), [`b8a7830`](https://github.com/kubb-labs/kubb/commit/b8a783008d5cce4445a144208ca70ff0624f04c2))
+
+### @kubb/parser-md
+
+#### Bug Fixes
+
+- Shortens the docs pages for the OpenAPI adapter, the Markdown and TypeScript parsers, and the barrel plugin.
+  
+  - The `@kubb/parser-ts` docs say that it drops the extension from import specifiers only. File names on disk never change. ([#4900](https://github.com/kubb-labs/kubb/pull/4900), [`076f533`](https://github.com/kubb-labs/kubb/commit/076f5332d3f7f350da559903e4bcace8950c7d55))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Shortens the docs pages for the OpenAPI adapter, the Markdown and TypeScript parsers, and the barrel plugin.
+  
+  - The `@kubb/parser-ts` docs say that it drops the extension from import specifiers only. File names on disk never change. ([#4900](https://github.com/kubb-labs/kubb/pull/4900), [`076f533`](https://github.com/kubb-labs/kubb/commit/076f5332d3f7f350da559903e4bcace8950c7d55))
+
+### @kubb/plugin-barrel
+
+#### Bug Fixes
+
+- Shortens the docs pages for the OpenAPI adapter, the Markdown and TypeScript parsers, and the barrel plugin.
+  
+  - The `@kubb/parser-ts` docs say that it drops the extension from import specifiers only. File names on disk never change. ([#4900](https://github.com/kubb-labs/kubb/pull/4900), [`076f533`](https://github.com/kubb-labs/kubb/commit/076f5332d3f7f350da559903e4bcace8950c7d55))
+
+### @kubb/studio
+
+#### Features
+
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+  
+  - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
+  - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
+  - When that install fails, or with `kubb add --no-install`, the plugins stay configured and Kubb names the libraries to add. Studio still reports the extension as installed or updated.
+  
+  ```diff
+    {
+      "name": "plugin-zod",
+  +   "runtimeDependencies": { "zod": "^4.0.0" }
+    }
+  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+
+### kubb
+
+#### Features
+
+- `kubb add`, `kubb init`, and `kubb update` install the libraries a plugin's generated code imports, such as `zod`.
+  
+  - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
+  - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
+  - When that install fails, or with `kubb add --no-install`, the plugins stay configured and Kubb names the libraries to add. Studio still reports the extension as installed or updated.
+  
+  ```diff
+    {
+      "name": "plugin-zod",
+  +   "runtimeDependencies": { "zod": "^4.0.0" }
+    }
+  ``` ([#4902](https://github.com/kubb-labs/kubb/pull/4902), [`8c2d7ef`](https://github.com/kubb-labs/kubb/commit/8c2d7ef79059cbbd46ed5c82eba7787ef68a78a0))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.32.0 — Dec 5, 2026
 
 ### @kubb/adapter-oas
