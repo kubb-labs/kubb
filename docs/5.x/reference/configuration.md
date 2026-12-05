@@ -356,7 +356,7 @@ The project root that `input` and `output.path` resolve against. Default: the co
 ### `reporters`
 
 :::field{type="Array<Reporter>"}
-The reporters a run can use. Default: the built-in `cli`, `json`, `file`, and `html` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`, which prints [plain text](/docs/5.x/reference/commands/generate#agent-output) when an AI agent runs Kubb.
+The reporters a run can use. Default: the built-in `cli`, `json`, `file`, and `html` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`, which prints [plain text](/docs/5.x/reference/commands/generate#plain-output) outside an interactive terminal, such as in CI or when an AI agent runs Kubb.
 :::
 
 ### `diagnostics`

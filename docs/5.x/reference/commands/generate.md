@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb generate - Generate code from your API spec
-description: The kubb generate command runs the code-generation pipeline from kubb.config.ts, with watch mode, dry runs, a CI check, AI agent output, and four reporters.
+description: The kubb generate command runs the code-generation pipeline from kubb.config.ts, with watch mode, dry runs, a CI check, plain output for CI and AI agents, and four reporters.
 outline:
   - 2
   - 3
@@ -63,7 +63,7 @@ A reporter renders a run. The config's [`reporters`](/docs/5.x/reference/configu
 
 | Reporter | Output                                                                                                                                                             |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `cli`    | The end-of-run [summary](#run-summary) in the terminal. Plain text in non-interactive terminals, and [agent output](#agent-output) for AI agents.                  |
+| `cli`    | The end-of-run [summary](#run-summary) in an interactive terminal, and [plain output](#plain-output) in CI, a pipe, or an AI agent.                                |
 | `json`   | A machine-readable report on stdout, with the run log on stderr. [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output) has the shape. |
 | `file`   | The summary, plugin timings, and problems in `.kubb/kubb[-<name>]-<timestamp>.log`. `<name>` is the config's `name`, if set.                                       |
 | `html`   | A browsable report of the generated files and diagnostics in `.kubb/kubb[-<name>]-<timestamp>/index.html`.                                                         |
@@ -74,11 +74,11 @@ kubb generate --reporter json       # print a JSON report for CI
 kubb generate --reporter cli,html   # run two reporters
 ```
 
-### Agent output {#agent-output}
+### Plain output {#plain-output}
 
-When an AI coding agent such as Claude Code, Cursor, or Codex runs `kubb generate`, the `cli` reporter prints plain text without a banner, spinner, color, or step lines. It lists at most 50 changed files and 20 problems, errors first, and counts the rest. Kubb Studio uses the same limits. A failed run prints:
+Outside an interactive terminal, such as in CI, in a pipe, or when an AI coding agent such as Claude Code, Cursor, or Codex runs `kubb generate`, the `cli` reporter prints plain text without a banner, spinner, color, step lines, or update notice. It lists at most 50 changed files and 20 problems, errors first, and counts the rest. Kubb Studio uses the same limits. A failed run prints:
 
-```text [Agent output]
+```text [Plain output]
 ✗ kubb generate failed · 1 error · 19ms
 output: ./src/gen
 versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0, @kubb/plugin-zod 5.31.0
@@ -92,9 +92,9 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 next: fix the errors above, then run `kubb generate` again
 ```
 
-A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings and the output of a failed formatter or linter follow the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems.
+A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings and the output of a failed formatter or linter follow the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems. A `--check` without a readable `kubb-lock.json` adds a `note:` line that says why formatted files show as out of date.
 
-Kubb detects an agent from environment variables such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. For the human output, unset the variable, such as `env -u CLAUDECODE kubb generate`, or pass `--reporter json` for the JSON report.
+An AI agent gets plain output even in a terminal. Kubb detects one from environment variables such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. For the live view, run Kubb in an interactive terminal without them, such as `env -u CLAUDECODE kubb generate`. Pass `--reporter json` for the JSON report.
 
 ## Exit codes
 
@@ -157,6 +157,8 @@ Paths are relative to `root`. `--diff` prints each file's hunks below its row. W
 ✓ 71 files up to date · 68 via kubb-lock.json
   Finished in 407ms · ./src/gen · 4 plugins
 ```
+
+These are the terminal summaries. In [plain output](#plain-output), such as in CI, the first line holds the verdict, such as `✗ kubb generate --check: 3 files out of date · 412ms`, and each file follows on its own line.
 
 A `deleted` file is one Kubb no longer generates. It appears only with [`output.clean`](/docs/5.x/reference/configuration#outputclean).
 
@@ -252,7 +254,7 @@ kubb generate --no-lockfile
 
 ### Run summary {#run-summary}
 
-The `cli` reporter ends a run with warnings, a verdict, the kinds of change, the next step, and a `Finished in` line with the duration, output path, and plugin count.
+In an interactive terminal, the `cli` reporter ends a run with warnings, a verdict, the kinds of change, the next step, and a `Finished in` line with the duration, output path, and plugin count.
 
 ```text [Summary]
 ✓ Generated 18 files · 54 unchanged (12 via kubb-lock.json)

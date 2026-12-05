@@ -24,23 +24,22 @@ A Kubb diagnostic names the problem, its place in the spec, and the fix. Its sta
     ↳ Learn more  kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
 ```
 
-```text [Agent]
+```text [Plain]
+✗ kubb generate failed · 1 error · 202ms
+output: ./src/gen
+
 error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Owner.
   at: petStore.yaml:336:17 (#/components/schemas/Owner)
   why: A `$ref` could not be resolved in the source document.
   fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
   docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
-✗ Generation failed  202ms
 
-  28 files generated
-  Plugins  3 passed
-  Issues   1 error
-  Target   ./src/gen
+next: fix the errors above, then run `kubb generate` again
 ```
 
 ::
 
-A terminal gets the first format. An AI agent, CI, or a pipe gets the second, with the reporting plugin in brackets after the code.
+An interactive terminal gets the first format. CI, a pipe, or an AI agent gets the second, the [plain output](/docs/5.x/reference/commands/generate#plain-output), which names the reporting plugin in brackets after the code.
 
 | Severity | Effect                                            |
 | -------- | ------------------------------------------------- |
@@ -54,7 +53,7 @@ To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/5.x/refe
 
 ## Crashes {#crashes}
 
-`KUBB_ADAPTER_FAILED`, `KUBB_PARSER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. The agent format, `--verbose`, and `--reporter json` show its stack.
+`KUBB_ADAPTER_FAILED`, `KUBB_PARSER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. The plain format, `--verbose`, and `--reporter json` show its stack.
 
 Report it with the stack and a spec fragment that reproduces it. Kubb prints a `report:` link when the extension sets [`meta.issues`](/docs/5.x/reference/kit/extensions#meta).
 

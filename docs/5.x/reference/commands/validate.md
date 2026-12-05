@@ -74,7 +74,7 @@ kubb validate ./openapi.yaml --reporter json
 }
 ```
 
-Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output). When an AI agent runs `kubb validate`, the `cli` reporter prints them as plain text: a `✓ kubb validate` or `✗ kubb validate failed` line, then each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows.
+Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output). Outside an interactive terminal, such as in CI, in a pipe, or when an AI agent runs `kubb validate`, the `cli` reporter prints them as plain text: a `✓ kubb validate` or `✗ kubb validate failed` line, then each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows.
 
 ## Which adapter runs
 

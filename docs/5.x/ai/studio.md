@@ -18,7 +18,7 @@ The Kubb Studio connector is a remote [Model Context Protocol](https://modelcont
 Kubb still runs on your machine. The agent generates from the `kubb.config.ts` in its own checkout.
 
 > [!NOTE]
-> The connector needs a Kubb Studio account. Without one, let your editor's agent run the `kubb` CLI, which prints [agent output](/docs/5.x/reference/commands/generate#agent-output).
+> The connector needs a Kubb Studio account. Without one, let your editor's agent run the `kubb` CLI, which prints [plain output](/docs/5.x/reference/commands/generate#plain-output).
 
 ## Before you connect
 
@@ -171,7 +171,7 @@ A run writes only to the output folders of the agent's `kubb.config.ts`, and onl
 
 :::accordion-item{label="How is this different from running the kubb CLI?"}
 
-An agent with a shell, such as Claude Code, Cursor, or Codex, can run `kubb generate` in your project with no account, and the CLI prints [agent output](/docs/5.x/reference/commands/generate#agent-output). The connector is a remote server that reaches the agents paired with your Studio organization, so it also works from clients without a shell, such as Claude on the web or Claude Desktop.
+An agent with a shell, such as Claude Code, Cursor, or Codex, can run `kubb generate` in your project with no account, and the CLI prints [plain output](/docs/5.x/reference/commands/generate#plain-output). The connector is a remote server that reaches the agents paired with your Studio organization, so it also works from clients without a shell, such as Claude on the web or Claude Desktop.
 
 :::
 
@@ -189,8 +189,8 @@ Pair an agent and choose what it shares.
 How an agent pairs with a one-time code.
 :::
 
-:::card{title="Agent output" to="/docs/5.x/reference/commands/generate#agent-output"}
-What `kubb generate` prints for an AI agent.
+:::card{title="Plain output" to="/docs/5.x/reference/commands/generate#plain-output"}
+What `kubb generate` prints for an AI agent or CI.
 :::
 
 ::
