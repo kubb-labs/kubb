@@ -53,6 +53,10 @@ const INSTALL_TIMEOUT_MS = 5 * 60_000
  */
 export type InstallMode = 'dev' | 'prod'
 
+// npm and pnpm follow a `save-dev` setting in `.npmrc` unless the command says where to save. yarn and bun
+// save to `dependencies` by default.
+const saveProd = ({ agent }: PackageManagerInfo) => (agent.startsWith('npm') || agent.startsWith('pnpm') ? ['--save-prod'] : [])
+
 type PackageManagerRun = {
   command: 'add' | 'uninstall'
   args: Array<string>
@@ -103,7 +107,13 @@ export function installPackages({
   onLine?: (line: string) => void
   mode?: InstallMode
 }): Promise<void> {
-  return runPackageManager({ command: 'add', args: mode === 'dev' ? ['-D', ...packages] : packages, packageManager, cwd, onLine })
+  return runPackageManager({
+    command: 'add',
+    args: mode === 'dev' ? ['-D', ...packages] : [...saveProd(packageManager), ...packages],
+    packageManager,
+    cwd,
+    onLine,
+  })
 }
 
 /**

@@ -32,11 +32,15 @@ describe('installPackages', () => {
     )
   })
 
-  it('adds the packages to dependencies in prod mode', async () => {
+  it.each([
+    { packageManager: pnpm, args: ['add', '--save-prod', 'zod@^4.0.0'] },
+    { packageManager: { name: 'npm', agent: 'npm' } as const, args: ['i', '--save-prod', 'zod@^4.0.0'] },
+    { packageManager: { name: 'yarn', agent: 'yarn' } as const, args: ['add', 'zod@^4.0.0'] },
+  ])('adds the packages to dependencies in prod mode with $packageManager.name, whatever .npmrc says', async ({ packageManager, args }) => {
     vi.mocked(x).mockReturnValueOnce(proc(0, []))
-    await installPackages({ packages: ['zod@^4.0.0'], packageManager: pnpm, cwd: '/repo', mode: 'prod' })
+    await installPackages({ packages: ['zod@^4.0.0'], packageManager, cwd: '/repo', mode: 'prod' })
 
-    expect(x).toHaveBeenLastCalledWith('pnpm', ['add', 'zod@^4.0.0'], expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: '/repo' }) }))
+    expect(x).toHaveBeenLastCalledWith(packageManager.agent, args, expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: '/repo' }) }))
   })
 })
 
