@@ -587,6 +587,53 @@ describe('connect', () => {
     await connect(options)
 
     expect(startWorker).toHaveBeenCalledWith(options, expect.any(Function))
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('exits with code 130 when Ctrl+C disconnects', async () => {
+    using _project = stubProject({ stored: credentials })
+    using _tty = fakeTty()
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(connectAgent).mockImplementation(async ({ hooks, signal }) => {
+      await hooks?.callHook('studio:connected', connected)
+      process.stdin.emit('data', Buffer.from('\u0003'))
+      expect(signal?.aborted).toBe(true)
+    })
+
+    await connect(options)
+
+    expect(process.exitCode).toBe(130)
+    process.exitCode = undefined
+  })
+
+  it.each([
+    { signal: 'SIGINT', code: 130 },
+    { signal: 'SIGTERM', code: 143 },
+  ] as const)('exits with code $code on $signal', async ({ signal: name, code }) => {
+    using _project = stubProject({ stored: credentials })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(connectAgent).mockImplementation(async ({ signal }) => {
+      process.emit(name)
+      expect(signal?.aborted).toBe(true)
+    })
+
+    await connect(options)
+
+    expect(process.exitCode).toBe(code)
+    process.exitCode = undefined
+  })
+
+  it('leaves the exit code to the background worker, which owns its signals', async () => {
+    using _project = stubProject({ stored: credentials })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const shutdown = new AbortController()
+    vi.mocked(connectAgent).mockImplementation(async () => {
+      shutdown.abort()
+    })
+
+    await connect(options, { signal: shutdown.signal, onState: () => {} })
+
+    expect(process.exitCode).toBeUndefined()
   })
 })
 

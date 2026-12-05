@@ -22,7 +22,7 @@ import installReporters from '../../loggers/reporters.ts'
 import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
-import { exitCodeOf } from '../../utils/exitCode.ts'
+import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
 import { canUseTTY, isRichOutput, nameProcess } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { loadConfigs } from '../../config.ts'
@@ -337,10 +337,20 @@ export async function connect(
   const shutdown = new AbortController()
   const signal = context.signal ?? shutdown.signal
   const stop = () => shutdown.abort()
+  // Ctrl+C, SIGINT, and SIGTERM exit with 130 or 143, as in `kubb generate --watch`. `b` hands the session off and exits with 0.
+  let interruptCode: number | undefined
+  const onInterrupt = () => {
+    interruptCode ??= exitCode.sigint
+    stop()
+  }
+  const onTerminate = () => {
+    interruptCode ??= exitCode.sigterm
+    stop()
+  }
   const events = process as unknown as NodeJS.EventEmitter
   if (!context.signal) {
-    events.once('SIGINT', stop)
-    events.once('SIGTERM', stop)
+    events.once('SIGINT', onInterrupt)
+    events.once('SIGTERM', onTerminate)
   }
   let unwatch: (() => void) | undefined
   let refresher: TokenRefresher | undefined
@@ -388,7 +398,7 @@ export async function connect(
           background = true
           stop()
         }
-        unwatch = createKeyListener({ keys: { b: onBackground, B: onBackground, [CTRL_C]: stop } })?.restore
+        unwatch = createKeyListener({ keys: { b: onBackground, B: onBackground, [CTRL_C]: onInterrupt } })?.restore
       }
       if (hinted || context.onState || options.logLevel === 'silent') return
       hinted = true
@@ -450,8 +460,9 @@ export async function connect(
     // A refreshed token is the only one Studio still accepts, so it reaches disk before the run ends.
     await refresher?.written()
     unwatch?.()
-    events.off('SIGINT', stop)
-    events.off('SIGTERM', stop)
+    events.off('SIGINT', onInterrupt)
+    events.off('SIGTERM', onTerminate)
+    if (interruptCode) process.exitCode = interruptCode
   }
 }
 
