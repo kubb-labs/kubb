@@ -15,6 +15,7 @@ import {
   type SerializedDiagnostic,
 } from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
+import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
@@ -28,16 +29,15 @@ export type ValidateOptions = {
   input: string
   configPath?: string
   /**
-   * How to print the result: the `cli` summary or one `json` object on stdout.
+   * How to print the result: the `cli` summary, as plain text outside an interactive terminal, or one `json` object on
+   * stdout.
    * @default 'cli'
    */
   reporter?: 'cli' | 'json'
-  /** Prints the `cli` result as plain text for an AI coding agent. The command sets it when it detects one. */
-  agent?: boolean
 }
 
-/** How the result prints: the `cli` summary, one `json` object, or plain text for an agent. */
-type ResultFormat = 'cli' | 'json' | 'agent'
+/** How the result prints: the `cli` summary, one `json` object, or plain text outside an interactive terminal. */
+type ResultFormat = 'cli' | 'json' | 'plain'
 
 /** The `--reporter json` output of `kubb validate`. */
 type ValidateReport = {
@@ -169,9 +169,9 @@ function printFailed({
  * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists.
  * Exits the process with code 1 on validation failure or missing dependency.
  */
-export async function run({ input, configPath, reporter = 'cli', agent = false }: ValidateOptions): Promise<void> {
+export async function run({ input, configPath, reporter = 'cli' }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
-  const format: ResultFormat = reporter === 'cli' && agent ? 'agent' : reporter
+  const format: ResultFormat = reporter === 'cli' && !isRichOutput() ? 'plain' : reporter
   const report = trackRun({ command: 'validate', hrStart })
   let current: Target | undefined
 
@@ -214,7 +214,7 @@ export async function run({ input, configPath, reporter = 'cli', agent = false }
   }
 }
 
-// A missing fallback adapter gets the install command as its fix, so `json` and the agent text show it too.
+// A missing fallback adapter gets the install command as its fix, so `json` and the plain text show it too.
 function describeFailure({ error, current }: { error: unknown; current: Target | undefined }): {
   diagnostic: Diagnostic
   adapterName: string | undefined
@@ -227,7 +227,7 @@ function describeFailure({ error, current }: { error: unknown; current: Target |
   return { diagnostic, adapterName: current?.adapter?.name, missingAdapter }
 }
 
-/** Prints the result as one `json` object, or as plain text for an agent, on stdout. */
+/** Prints the result as one `json` object, or as plain text, on stdout. */
 function printResult({
   format,
   status,

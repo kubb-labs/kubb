@@ -17,7 +17,7 @@ import {
 } from '@kubb/studio'
 import { AgentPermission } from '@kubb/studio/protocol'
 import { trackRun } from '../../telemetry.ts'
-import { plainWriter } from '../../loggers/plainWriter.ts'
+import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
@@ -384,7 +384,7 @@ export async function connect(
       hooks,
       logLevel: logLevelMap[options.logLevel ?? 'info'],
       reporters: [cliReporter],
-      ...(context.onState ? { writer: plainWriter } : {}),
+      ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
     })
     // `b` hands the session to the background worker; only a foreground run in a terminal listens.
     const listens = !context.onState && process.stdin.isTTY === true && canUseTTY()

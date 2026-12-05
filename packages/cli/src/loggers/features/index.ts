@@ -11,8 +11,8 @@ import { createWalk } from './walk.ts'
 
 /**
  * Wires a {@link LoggerWriter} onto the run's hooks. Each feature registers the hooks for one
- * concern, so every writer reports the same run in the same order: one group per config, a step
- * over the plugin work, a progress bar for the writes, one step per output phase, then the summary.
+ * concern. The rich writer gets one group per config, a step over the plugin work, a progress bar
+ * for the writes, and one step per output phase. Both get the summary, the plain one only that.
  * It hands back `renderSummary`, which writes the `cli` reporter's summary inside the group opened
  * for that config and closes the group.
  */

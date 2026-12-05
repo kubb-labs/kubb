@@ -1,6 +1,5 @@
 import { define } from 'gunshi'
 import { Diagnostics } from '@kubb/core'
-import { isAgent } from '../utils/env.ts'
 import { configArg } from './shared.ts'
 
 const VALIDATE_REPORTERS = ['cli', 'json'] as const
@@ -48,13 +47,13 @@ export const command = define({
     },
     reporter: {
       type: 'custom',
-      description: 'How to print the result: cli or json. Defaults to cli, which prints plain text when an AI agent runs the command',
+      description: 'How to print the result: cli or json. Defaults to cli, which prints plain text outside an interactive terminal',
       metavar: 'cli|json',
       parse: parseReporter,
     },
   },
   async run({ values }) {
     const { run } = await import('../runners/validate/run.ts')
-    await run({ input: values.input, configPath: values.config, reporter: values.reporter, agent: isAgent() })
+    await run({ input: values.input, configPath: values.config, reporter: values.reporter })
   },
 })

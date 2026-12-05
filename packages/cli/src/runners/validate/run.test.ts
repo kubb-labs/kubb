@@ -21,6 +21,13 @@ describe('runValidate', () => {
     await rm(cwd, { recursive: true, force: true })
   })
 
+  // The `cli` summary a person at an interactive terminal gets. Outside one, such as here, `cli` prints plain text.
+  async function richOutput() {
+    const env = await import('../../utils/env.ts')
+
+    return vi.spyOn(env, 'isRichOutput').mockReturnValue(true)
+  }
+
   it('validates input when @kubb/adapter-oas is available', async () => {
     const validate = vi.fn(async () => undefined)
     vi.doMock('@kubb/adapter-oas', () => ({
@@ -28,6 +35,7 @@ describe('runValidate', () => {
     }))
     using logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     using fetchSpy = vi.spyOn(globalThis, 'fetch')
+    using _rich = await richOutput()
 
     const { run: runValidate } = await import('./run.ts')
 
@@ -51,6 +59,7 @@ describe('runValidate', () => {
     }))
     using errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     using exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    using _rich = await richOutput()
 
     const { run: runValidate } = await import('./run.ts')
 
@@ -90,6 +99,7 @@ describe('runValidate', () => {
       throw new Error('OpenAPI adapter must not load')
     })
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    using _rich = await richOutput()
     const { run } = await import('./run.ts')
     await run({ input: 'schema.graphql' })
     expect(await readFile(marker, 'utf8')).toBe(join(cwd, 'schema.graphql'))
@@ -123,6 +133,7 @@ describe('runValidate', () => {
   it('does not substitute OpenAPI when a config has no adapter', async () => {
     await writeFile(join(cwd, 'kubb.config.mjs'), `export default { root: ${JSON.stringify(cwd)} }`)
     using error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    using _rich = await richOutput()
     const { run } = await import('./run.ts')
     await run({ input: 'schema.graphql' })
     expect(error.mock.calls.flat().join('\n')).toContain('No adapter is configured')
@@ -142,14 +153,14 @@ describe('runValidate', () => {
   // Runs `kubb validate --reporter json` and parses the object it writes to stdout.
   type ValidateJson = Record<string, unknown> & { diagnostics: Array<Record<string, unknown>> }
 
-  async function runJson({ agent }: { agent?: boolean } = {}): Promise<ValidateJson> {
+  async function runJson(): Promise<ValidateJson> {
     const writes: Array<string> = []
     using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
       writes.push(String(chunk))
       return true
     })
     const { run } = await import('./run.ts')
-    await run({ input: 'spec.yaml', reporter: 'json', agent })
+    await run({ input: 'spec.yaml', reporter: 'json' })
     return JSON.parse(writes.join('')) as ValidateJson
   }
 
@@ -173,11 +184,11 @@ describe('runValidate', () => {
     expect(result).toMatchObject({ status: 'success', input: 'spec.yaml', adapters: ['oas'], diagnostics: [] })
   })
 
-  it('prints the json object for an agent that passes --reporter json', async () => {
+  it('prints only the json object outside an interactive terminal', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
 
-    const result = await runJson({ agent: true })
+    const result = await runJson()
 
     expect(result).toMatchObject({ status: 'success', diagnostics: [] })
     expect(log).not.toHaveBeenCalled()
@@ -197,12 +208,12 @@ describe('runValidate', () => {
     expect(result.diagnostics[0]?.help).toBe('Install it with `npm install @kubb/adapter-oas`.')
   })
 
-  it('prints a failed validation with its code and next step for an agent', async () => {
+  it('prints a failed validation with its code and next step as plain text outside an interactive terminal', async () => {
     vi.doMock('@kubb/adapter-oas', failingAdapter)
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
 
-    await run({ input: 'spec.yaml', agent: true })
+    await run({ input: 'spec.yaml' })
 
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
@@ -212,12 +223,12 @@ describe('runValidate', () => {
     expect(text).toContain('next: fix the spec, then run `kubb validate` again')
   })
 
-  it('prints one success line for an agent', async () => {
+  it('prints one success line outside an interactive terminal', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
 
-    await run({ input: 'spec.yaml', agent: true })
+    await run({ input: 'spec.yaml' })
 
     expect(log.mock.calls).toHaveLength(1)
     expect(String(log.mock.calls[0]?.[0])).toMatch(/^✓ kubb validate · spec\.yaml · oas · /)

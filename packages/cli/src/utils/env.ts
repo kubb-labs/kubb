@@ -31,8 +31,8 @@ export function isRichOutput(): boolean {
 }
 
 /**
- * Returns `true` when an AI coding agent, such as Claude Code, Cursor, or Codex, runs the command. `kubb generate` and
- * `kubb validate` then print plain text: the result first, then each problem on labeled rows.
+ * Returns `true` when an AI coding agent, such as Claude Code, Cursor, or Codex, runs the command. Its output stays plain
+ * even over a pseudo-TTY, and the telemetry notice is left out.
  */
 export function isAgent(): boolean {
   return getAgentProfile().isAgent

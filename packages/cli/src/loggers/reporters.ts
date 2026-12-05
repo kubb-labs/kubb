@@ -41,7 +41,7 @@ export type ReportersOptions = {
   /** Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. */
   logLevel: number
   reporters: ReadonlyArray<Reporter>
-  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot` or the agent writer. */
+  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot` or the `json` run log on stderr. */
   writer?: LoggerWriter
   /**
    * Labels the memory-backed generation as a preview rather than a completed write.
@@ -57,6 +57,19 @@ export type ReportersOptions = {
   outputCheck?: Pick<OutputCheck, 'compare' | 'original'>
   /** Set to `false` to count the changes of a dry run without `kubb-lock.json`. */
   lockfile?: boolean
+  /** Shares the spec positions and versions with the other reporters of the run, so each is read once. */
+  lookups?: ReportLookups
+}
+
+/** Where each problem sits in the spec, and the installed versions, cached for the reporters that print them. */
+export type ReportLookups = {
+  positions: WeakMap<ReadonlyArray<Diagnostic>, ReturnType<typeof locateDiagnostics>>
+  versions: Map<string, Promise<Versions | undefined>>
+}
+
+/** An empty {@link ReportLookups}. Pass the same one to every `installReporters` call of a run. */
+export function createReportLookups(): ReportLookups {
+  return { positions: memo.create({ weak: true }), versions: memo.create() }
 }
 
 // The `cli` result shows the counted changes, including files the run left as they were.
@@ -87,11 +100,22 @@ class Reporters {
   readonly #seen = new Set<string>()
   readonly #outputCheck: ReportersOptions['outputCheck']
   // An array config often shares one root, so its `node_modules` is read once.
-  readonly #versions = memo.create<string, Promise<Versions | undefined>>()
+  readonly #lookups: ReportLookups
 
-  constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
+  constructor({
+    hooks,
+    logLevel,
+    reporters,
+    writer = defaultWriter(),
+    dryRun = false,
+    fileChanges = false,
+    outputCheck,
+    lockfile = true,
+    lookups = createReportLookups(),
+  }: ReportersOptions) {
+    this.#lookups = lookups
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
-    const audience = writer.mode === 'agent' ? 'agent' : 'human'
+    const audience = writer.mode === 'rich' ? 'human' : 'agent'
     this.#selected = reporters.flatMap((reporter) => {
       if (reporter.name !== 'cli') return [reporter]
       // `json` owns stdout.
@@ -120,8 +144,10 @@ class Reporters {
       this.#pluginFiles?.clear()
       this.#seen.clear()
     })
+    // A Studio command can install a plugin, so the next run reads the versions again.
+    hooks.hook('studio:command', () => lookups.versions.clear())
 
-    // `json` and the agent summary print where a problem sits in the spec and the installed versions. The human `cli`
+    // `json` and the plain summary print where a problem sits in the spec and the installed versions. The human `cli`
     // summary draws its own code frame through the logger.
     const locates = this.#selected.some((reporter) => reporter.name === 'json' || (reporter.name === 'cli' && audience === 'agent'))
     // A check reports on the config the user wrote, not on the copy prepared to write nothing.
@@ -167,13 +193,15 @@ class Reporters {
   }
 
   #readVersions(root: string): Promise<Versions | undefined> {
-    return memo(this.#versions, root, () => readVersions(root).catch(() => undefined))
+    return memo(this.#lookups.versions, root, () => readVersions(root).catch(() => undefined))
   }
 
   /** Where each problem sits in the config's input, when that input is a local file. */
   async #locate({ config, diagnostics }: { config: Config; diagnostics: ReadonlyArray<Diagnostic> }) {
     const input = getInputPath(config)
-    return locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics })
+    return memo(this.#lookups.positions, diagnostics, () =>
+      locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics }),
+    )
   }
 
   /** The run's totals: the check's comparison, or what the tracker counted. */
@@ -194,8 +222,8 @@ class Reporters {
 }
 
 /**
- * Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, in the agent
- * layout when the writer is for an agent, and is skipped when `json` owns stdout.
+ * Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, in the plain
+ * layout for any writer but the rich one, and is skipped when `json` owns stdout.
  */
 function installReporters(options: ReportersOptions): Reporters {
   return new Reporters(options)

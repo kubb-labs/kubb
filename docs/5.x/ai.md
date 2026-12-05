@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: AI assistants - Claude Code, MCP, and llms.txt
-description: Every way to use Kubb from an AI assistant, from the CLI's agent output and Kubb Studio to Context7 and llms.txt documentation feeds.
+description: Every way to use Kubb from an AI assistant, from the CLI's plain output and Kubb Studio to Context7 and llms.txt documentation feeds.
 outline: [2, 3]
 order: 7
 navigation:
@@ -11,11 +11,11 @@ navigation:
 
 # AI assistants
 
-An AI assistant can run Kubb through the CLI or Kubb Studio, and read the Kubb docs to write a correct config. When an agent runs `kubb generate` or `kubb validate`, the CLI prints [agent output](/docs/5.x/reference/commands/generate#agent-output): the changed files, and each problem with its line, fix, and docs link.
+An AI assistant can run Kubb through the CLI or Kubb Studio, and read the Kubb docs to write a correct config. When an agent runs `kubb generate` or `kubb validate`, the CLI prints [plain output](/docs/5.x/reference/commands/generate#plain-output): the changed files, and each problem with its line, fix, and docs link.
 
 | Tool                                | What it does                                                              | Guide                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Claude Code, Cursor, Codex          | Run `kubb generate` and `kubb validate` and read the agent output         | [Agent output](/docs/5.x/reference/commands/generate#agent-output)                 |
+| Claude Code, Cursor, Codex          | Run `kubb generate` and `kubb validate` and read the plain output         | [Plain output](/docs/5.x/reference/commands/generate#plain-output)                 |
 | Claude, Claude Code, any MCP client | Run Kubb on the agents paired with Kubb Studio and look up generated code | [Connect Claude to Kubb Studio](/docs/5.x/ai/studio)                               |
 | Context7                            | Current Kubb docs inside any assistant with Context7                      | [Give an assistant the Kubb docs](/docs/5.x/ai/docs#context7)                      |
 | Any assistant that reads URLs       | `llms.txt` and `llms-full.txt` feeds                                      | [Give an assistant the Kubb docs](/docs/5.x/ai/docs#llms-txt)                      |

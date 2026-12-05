@@ -25,14 +25,14 @@ export type WriterProgress = {
 }
 
 /**
- * How one logger draws. `installLogger` decides what a run says and in what order; a writer
- * decides only how each line looks, so every logger reports the same run the same way.
+ * How one logger draws. `installLogger` decides what a run says and in what order, and a writer how
+ * each line looks. The rich writer gets the live view, the plain one each config's summary.
  */
 export type LoggerWriter = {
   /**
-   * Who reads this output: a person at a terminal (`rich`), a log such as CI (`plain`), or an AI coding agent (`agent`).
+   * Who reads this output: a person at an interactive terminal (`rich`), or CI, a pipe, or an AI agent (`plain`).
    */
-  mode: 'rich' | 'plain' | 'agent'
+  mode: 'rich' | 'plain'
   /**
    * Opens a group. Every `group` is closed by a {@link LoggerWriter.groupEnd}.
    */

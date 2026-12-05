@@ -72,7 +72,7 @@ Try [Studio's browser sandbox](https://kubb.studio/try), [connect a local projec
 - Shape the output by grouping files by tag, including or excluding operations, and writing to disk, memory, or a custom storage backend.
 - Build your own plugins, templates, adapters, and renderers with the [`kubb/kit`](https://kubb.dev/docs/5.x/reference/kit) authoring toolkit, plus a JSX renderer for component-based output.
 - Run generation in your bundler with `unplugin-kubb` for [Vite](https://github.com/vitejs/vite), [Nuxt](https://github.com/nuxt/nuxt), [Astro](https://github.com/withastro/astro), [webpack](https://github.com/webpack/webpack), and more.
-- Let AI coding agents such as Claude Code, Cursor, and Codex run `kubb generate`, which prints a short [agent report](https://kubb.dev/docs/5.x/reference/commands/generate#agent-output) with each changed file and problem.
+- Let AI coding agents such as Claude Code, Cursor, and Codex run `kubb generate`, which prints a short [plain report](https://kubb.dev/docs/5.x/reference/commands/generate#plain-output) with each changed file and problem.
 
 ## Supporting Kubb
 

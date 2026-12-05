@@ -16,8 +16,8 @@ export class Spinner {
   }
 
   start(message: string): void {
-    const { silent, writer, text } = this.#ctx
-    if (silent) {
+    const { silent, human, writer, text } = this.#ctx
+    if (silent || !human) {
       return
     }
 

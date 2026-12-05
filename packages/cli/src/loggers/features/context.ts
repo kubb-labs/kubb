@@ -11,10 +11,8 @@ export type LoggerContext = {
   writer: LoggerWriter
   logLevel: number
   silent: boolean
-  /** A person at an interactive terminal, who gets the animated view. */
+  /** A person at an interactive terminal, who gets the live view. Anyone else gets the plain summary. */
   human: boolean
-  /** An AI coding agent, which gets each config's summary and its problems, without the progress lines. */
-  agent: boolean
   /** Set once a rich `kubb studio` session connects: each run then shows as one line. */
   session: boolean
   /** Whether a config's group is open, so a problem can wait for its end. */
@@ -37,7 +35,6 @@ export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOp
     logLevel,
     silent: logLevel <= logLevelMap.silent,
     human: writer.mode === 'rich',
-    agent: writer.mode === 'agent',
     session: false,
     groupOpen: false,
     text,

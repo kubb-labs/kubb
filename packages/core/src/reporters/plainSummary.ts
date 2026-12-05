@@ -1,20 +1,19 @@
 import { formatMs } from '@internals/utils'
 import type { ChangedFile, GenerationResult } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
-import { LOCKFILE_NAME } from '../lockfile.ts'
 import { buildReport, type Report } from './report.ts'
-import { displayPath, plural } from './summary.ts'
+import { displayPath, lockfileNote, plural } from './summary.ts'
 
 /**
- * The most changed files the agent summary lists per config. A first run can write thousands, which costs an agent
+ * The most changed files the plain summary lists per config. A first run can write thousands, which costs an agent
  * tokens without telling it more than the count does.
  */
-export const AGENT_MAX_FILES = 50
+export const PLAIN_MAX_FILES = 50
 
 /**
- * The most problems the agent summary prints per config, errors first. Kubb Studio sends the same number.
+ * The most problems the plain summary prints per config, errors first. Kubb Studio sends the same number.
  */
-export const AGENT_MAX_DIAGNOSTICS = 20
+export const PLAIN_MAX_DIAGNOSTICS = 20
 
 function issueParts({ counts }: Report): Array<string> {
   return [counts.errors ? plural(counts.errors, 'error') : undefined, counts.warnings ? plural(counts.warnings, 'warning') : undefined].filter(
@@ -30,7 +29,7 @@ function changeParts({ dryRun, fileChanges, files, filesCreated }: Report): Arra
   return fileChanges ? [counted, `+${fileChanges.linesAdded} -${fileChanges.linesRemoved}`] : [counted]
 }
 
-// The first line holds the verdict and counts, so an agent can stop reading after it.
+// The first line holds the verdict and counts, so a reader can stop after it.
 function headline(report: Report): string {
   const { status, check, dryRun } = report
   const time = formatMs(report.durationMs)
@@ -53,7 +52,7 @@ function patchLines(patch: string): Array<string> {
 function fileLines(report: Report): Array<string> {
   const files: ReadonlyArray<ChangedFile & { patch?: string }> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
-  const shown = files.slice(0, AGENT_MAX_FILES)
+  const shown = files.slice(0, PLAIN_MAX_FILES)
   const lines = shown.flatMap((file) => [
     `${file.status.padEnd(8)}  ${file.path}  +${file.linesAdded} -${file.linesRemoved}`,
     ...(file.patch ? patchLines(file.patch) : []),
@@ -62,34 +61,39 @@ function fileLines(report: Report): Array<string> {
   return ['', ...lines]
 }
 
-// The versions let an agent tell when a fix needs an upgrade.
+// The versions tell the reader when a fix needs an upgrade.
 function versionsLine(report: Report): string | undefined {
   if (!report.versions) return undefined
   const packages = Object.entries(report.versions.packages).map(([name, version]) => `${name} ${version}`)
   return `versions: ${[`kubb ${report.versions.kubb}`, ...packages].join(', ')}`
 }
 
+function timingsLine({ timings }: Report): string | undefined {
+  if (!timings.length) return undefined
+  return `timings: ${timings.map(({ plugin, durationMs }) => `${plugin} ${formatMs(durationMs)}`).join(', ')}`
+}
+
 function shownProblems(diagnostics: GenerationResult['diagnostics']) {
   const problems = diagnostics.filter(Diagnostics.isProblem)
   const sorted = [...problems.filter((problem) => problem.severity === 'error'), ...problems.filter((problem) => problem.severity !== 'error')]
-  return { shown: sorted.slice(0, AGENT_MAX_DIAGNOSTICS), hidden: Math.max(0, sorted.length - AGENT_MAX_DIAGNOSTICS) }
+  return { shown: sorted.slice(0, PLAIN_MAX_DIAGNOSTICS), hidden: Math.max(0, sorted.length - PLAIN_MAX_DIAGNOSTICS) }
 }
 
 function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
   if (report.check?.changed) return 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'
-  if (report.check?.lockfile) return `note: no readable ${LOCKFILE_NAME}, so files the formatter changed show as out of date`
   if (report.dryRun && !report.check) return 'next: run `kubb generate` to write the files'
   return undefined
 }
 
 /**
- * Renders one config's result for an AI coding agent: a headline, the config, output, and versions, the changed
- * files, then up to {@link AGENT_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:`
- * rows, and the next command to run. No color, spinner, or box drawing, so an agent reads only the result. The `cli`
- * reporter prints it when the CLI detects an agent.
+ * Renders one config's result as plain text: a headline, the config, output, and versions, the changed files, then up
+ * to {@link PLAIN_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the
+ * next command to run. No color, spinner, or box drawing, so the reader gets only the result. The `cli` reporter prints
+ * it outside an interactive terminal, such as in CI, a pipe, or an AI coding agent. `verbose` adds the plugin times and
+ * every stack frame.
  */
-export function formatAgentSummary(result: GenerationResult): Array<string> {
+export function formatPlainSummary(result: GenerationResult, { verbose = false }: { verbose?: boolean } = {}): Array<string> {
   const report = buildReport(result)
   const lines = [headline(report)]
   if (report.name) lines.push(`config: ${report.name}`)
@@ -97,16 +101,19 @@ export function formatAgentSummary(result: GenerationResult): Array<string> {
   const versions = versionsLine(report)
   if (versions) lines.push(versions)
   if (report.plugins.failed.length) lines.push(`failed plugins: ${report.plugins.failed.join(', ')}`)
+  const timings = verbose ? timingsLine(report) : undefined
+  if (timings) lines.push(timings)
   lines.push(...fileLines(report))
 
   const { shown, hidden } = shownProblems(result.diagnostics)
   for (const problem of shown) {
-    lines.push('', ...Diagnostics.format(problem, { audience: 'agent', position: result.diagnosticPositions?.get(problem) }))
+    lines.push('', ...Diagnostics.format(problem, { audience: 'agent', position: result.diagnosticPositions?.get(problem), verbose }))
   }
   if (hidden) lines.push('', `and ${plural(hidden, 'more problem')}`)
 
-  const next = nextLine(report)
-  if (next) lines.push('', next)
+  const lockfile = report.check?.lockfile
+  const closing = [lockfile ? `note: ${lockfileNote(lockfile)}` : undefined, nextLine(report)].filter((line): line is string => line !== undefined)
+  if (closing.length) lines.push('', ...closing)
 
   return lines
 }
