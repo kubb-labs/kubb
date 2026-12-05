@@ -13,7 +13,7 @@ import { createSpinner, withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { formatTable } from '../../ui/table.ts'
 import { bumpOf, fetchRegistryIndex, incompatibility, installSpec, isOutdated, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
-import { exitCodeOf } from '../../utils/exitCode.ts'
+import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
@@ -104,7 +104,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       if (tracked.some((entry) => entry.id === id)) continue
       logWarn(`${id} is not installed, or not in the registry.`)
       notUpdated.push(id)
-      process.exitCode = 1
+      process.exitCode = exitCode.failure
     }
 
     const current = ({ artifact }: RegistryEntry) => versions.get(artifact.package)
@@ -116,7 +116,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
         logWarn(`Skipped ${entry.id}: ${problem}`)
         if (wanted.has(entry.id)) {
           notUpdated.push(entry.id)
-          process.exitCode = 1
+          process.exitCode = exitCode.failure
         }
       }
       return !problem

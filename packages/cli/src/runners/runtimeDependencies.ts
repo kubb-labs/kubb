@@ -3,6 +3,7 @@ import { getErrorMessage } from '@internals/utils'
 import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
 import { logWarn } from '../ui/log.ts'
+import { exitCode } from '../utils/exitCode.ts'
 import type { PackageManagerInfo } from './init/utils.ts'
 import { installWithSpinner } from './installWithSpinner.ts'
 
@@ -88,7 +89,7 @@ export async function installRuntimeDependencies({
     return true
   } catch (error) {
     logWarn(`Could not install ${specs.join(' ')}: ${getErrorMessage(error)}`)
-    process.exitCode = 1
+    process.exitCode = exitCode.failure
 
     return false
   }
