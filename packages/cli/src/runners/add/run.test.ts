@@ -66,7 +66,7 @@ describe('kubb add', () => {
     await run({ id: 'acme/plugin-x', yes: true, install: true })
 
     expect(vi.mocked(Harness.prototype.fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
-    // A manifest without runtimeDependencies, like most community plugins, gets one install, as before.
+    // A manifest without runtimeDependencies, like most community plugins, gets one install.
     expect(installPackages).toHaveBeenCalledOnce()
     expect(installPackages).toHaveBeenCalledWith({
       packages: ['@acme/kubb-plugin-x@1.2.0'],

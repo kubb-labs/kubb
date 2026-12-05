@@ -81,7 +81,7 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 
 - When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`.
 - When that install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as it does with `--no-install`.
-- A plugin without `runtimeDependencies`, such as most community plugins, installs as before.
+- A plugin without `runtimeDependencies`, such as most community plugins, skips this step.
 
 ## Config changes {#add-config}
 

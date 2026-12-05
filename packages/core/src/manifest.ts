@@ -127,8 +127,7 @@ const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isOptionalString = (value: unknown) => value === undefined || typeof value === 'string'
 /** True when `value` is missing, or an array whose every item passes `check`. */
-const isOptionalArrayOf = (value: unknown, check: (item: unknown) => boolean) =>
-  value === undefined || (Array.isArray(value) && value.every((item) => check(item)))
+const isOptionalArrayOf = (value: unknown, check: (item: unknown) => boolean) => value === undefined || (Array.isArray(value) && value.every(check))
 const isFilledString = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const matches = (pattern: RegExp, value: unknown) => typeof value === 'string' && pattern.test(value)
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */

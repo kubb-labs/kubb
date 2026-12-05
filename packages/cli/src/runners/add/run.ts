@@ -11,7 +11,7 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { closestIds, fetchRegistryIndex, incompatibility, installSpec, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
-import { detectPackageManager } from '../init/utils.ts'
+import { detectPackageManager, type PackageManagerInfo } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
 
 export type AddOptions = {
@@ -136,6 +136,56 @@ function missingRuntimeDependencies({ targets, versions }: { targets: Array<Conf
     }
   }
   return ranges
+}
+
+/**
+ * Installs `runtime` into the project's `dependencies`. A failed install warns, sets exit code 1, and returns false
+ * instead of throwing, so `kubb add` still edits the config: the plugins are installed by then.
+ */
+async function installRuntimeDependencies({
+  runtime,
+  packageManager,
+  cwd,
+}: {
+  runtime: Map<string, string>
+  packageManager: PackageManagerInfo
+  cwd: string
+}): Promise<boolean> {
+  const specs = [...runtime].map(([name, range]) => `${name}@${range}`)
+  try {
+    await installWithSpinner({ packages: specs, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' })
+
+    return true
+  } catch (error) {
+    logWarn(`Could not install ${specs.join(' ')}: ${getErrorMessage(error)}`)
+    process.exitCode = 1
+
+    return false
+  }
+}
+
+/** The title of the closing summary: the first problem the user has to act on, or how far `kubb add` got. */
+function summaryTitle({
+  kind,
+  manual,
+  dependenciesMissing,
+  runtimeFailed,
+  configured,
+  install,
+}: {
+  kind: string
+  manual: boolean
+  dependenciesMissing: boolean
+  runtimeFailed: boolean
+  configured: boolean
+  install: boolean
+}): string {
+  if (manual) return `${kind} needs configuration`
+  if (dependenciesMissing) return 'Plugin configured; dependencies missing'
+  if (runtimeFailed) return `${kind} configured; runtime libraries missing`
+  if (!configured) return `${kind} already configured`
+
+  return install ? `${kind} ready` : `${kind} configured`
 }
 
 /** The first sentence of a registry description, cut to one terminal line. */
@@ -288,23 +338,13 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
 
     const packageManager = await detectPackageManager(cwd)
     const packages = () => (install ? `${installedPackages.length} installed with ${packageManager.name}` : 'installation skipped (--no-install)')
-    let runtimeFailed = false
     if (install) {
       const names = [...targets.filter((target) => specs.includes(installSpec(target.artifact))).map((target) => target.artifact.package), ...bundled]
       await installWithSpinner({ packages: specs, names: names.join(', '), packageManager, cwd })
       installedPackages.push(...names)
-      if (runtimeSpecs.length) {
-        // The plugins are installed, so a failed library install still lets the config edit run.
-        try {
-          await installWithSpinner({ packages: runtimeSpecs, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' })
-          installedPackages.push(...runtime.keys())
-        } catch (error) {
-          logWarn(`Could not install ${runtimeSpecs.join(' ')}: ${getErrorMessage(error)}`)
-          runtimeFailed = true
-          process.exitCode = 1
-        }
-      }
     }
+    const runtimeFailed = install && runtime.size > 0 && !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
+    if (install && !runtimeFailed) installedPackages.push(...runtime.keys())
 
     const unconfigured: Array<RegistryEntry> = configFile ? [] : [entry]
     if (configFile) {
@@ -331,17 +371,7 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
         ...unconfigured.map((target) => toSnippet(target)),
       ])
     const dependenciesMissing = !withDependencies && missing.length > 0
-    const title = manual
-      ? `${kind} needs configuration`
-      : dependenciesMissing
-        ? 'Plugin configured; dependencies missing'
-        : runtimeFailed
-          ? `${kind} configured; runtime libraries missing`
-          : configured.length
-            ? install
-              ? `${kind} ready`
-              : `${kind} configured`
-            : `${kind} already configured`
+    const title = summaryTitle({ kind, manual, dependenciesMissing, runtimeFailed, configured: configured.length > 0, install })
     summary(title, manual || dependenciesMissing || runtimeFailed ? 'warning' : 'success', [
       `  Packages  ${packages()}`,
       ...configured.map((target) => styleText('green', `  + ${target.manifest.export}()`)),
