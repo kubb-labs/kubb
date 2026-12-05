@@ -94,7 +94,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 256,
-        "pattern": "^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*])?$",
+        "pattern": "^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*-])?$",
         "description": "A semver range, e.g. '^4.0.0'. Tags, URLs, and file:, npm:, or workspace: specs are not allowed."
       }
     },

@@ -48,6 +48,10 @@ describe('isExtensionManifest', () => {
     ).toBe(true)
   })
 
+  it('accepts a prerelease range that ends in a hyphen', () => {
+    expect(isExtensionManifest({ ...manifest, runtimeDependencies: { zod: '4.0.0-beta-' } })).toBe(true)
+  })
+
   it('accepts a beta flag', () => {
     expect(isExtensionManifest({ ...manifest, beta: true })).toBe(true)
   })
@@ -120,7 +124,7 @@ describe('manifestProblems', () => {
 describe('the runtimeDependencies pattern in the JSON Schema', () => {
   const pattern = new RegExp(schema.properties.runtimeDependencies.additionalProperties.pattern)
 
-  it.each(['^4.0.0', '*', '1.x', '>=1.0.0 <2.0.0', '^4.0.0 || ^5.0.0', '^4.0.0-beta.1'])('accepts %j', (range) => {
+  it.each(['^4.0.0', '*', '1.x', '>=1.0.0 <2.0.0', '^4.0.0 || ^5.0.0', '^4.0.0-beta.1', '4.0.0-beta-'])('accepts %j', (range) => {
     expect(pattern.test(range)).toBe(true)
   })
 

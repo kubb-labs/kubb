@@ -122,8 +122,9 @@ const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 const GITHUB_REPO = /^(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/
 const COMMIT = /^[0-9a-f]{40}$/
 // The `runtimeDependencies` value pattern in `schemas/kubb-extension.json`: range characters and spaces, with no
-// line break or tab, and no space or `|` at either end. verkit judges the range itself in `manifestProblems`.
-const SEMVER_RANGE = /^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*])?$/
+// line break or tab, and no space or `|` at either end. A prerelease can end in `-`, as in `4.0.0-beta-`. verkit judges
+// the range itself in `manifestProblems`.
+const SEMVER_RANGE = /^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*-])?$/
 /** Option path segments that would reach an object's prototype when Studio writes the value by path. */
 const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 
