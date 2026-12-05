@@ -27,14 +27,15 @@ export function canUseTTY(): boolean {
  * pseudo-TTY, so it gets the plain writer.
  */
 export function isRichOutput(): boolean {
-  return canUseTTY() && !getAgentProfile().isAgent
+  return canUseTTY() && !isAgent()
 }
 
 /**
- * The reporter a command uses when no `--reporter` is passed: `agent` when an AI coding agent runs it, else `cli`.
+ * Returns `true` when an AI coding agent, such as Claude Code, Cursor, or Codex, runs the command. `kubb generate` and
+ * `kubb validate` then print plain text: the result first, then each problem on labeled rows.
  */
-export function defaultReporterName(): 'agent' | 'cli' {
-  return getAgentProfile().isAgent ? 'agent' : 'cli'
+export function isAgent(): boolean {
+  return getAgentProfile().isAgent
 }
 
 /**

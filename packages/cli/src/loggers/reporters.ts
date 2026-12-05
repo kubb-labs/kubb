@@ -34,14 +34,14 @@ function tallyCheck({
 }
 
 /** The built-in reporters that show what a run changed: the counts and the changed files. */
-const CHANGE_REPORTERS = new Set<string>(['cli', 'json', 'agent'])
+const CHANGE_REPORTERS = new Set<string>(['cli', 'json'])
 
 export type ReportersOptions = {
   hooks: Hookable<KubbHooks>
   /** Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. */
   logLevel: number
   reporters: ReadonlyArray<Reporter>
-  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot`. */
+  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot` or the agent writer. */
   writer?: LoggerWriter
   /**
    * Labels the memory-backed generation as a preview rather than a completed write.
@@ -91,14 +91,12 @@ class Reporters {
 
   constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
-    const hasAgent = reporters.some((reporter) => reporter.name === 'agent')
+    const audience = writer.mode === 'agent' ? 'agent' : 'human'
     this.#selected = reporters.flatMap((reporter) => {
-      // `json` owns stdout, so the plain-text `agent` report would break its document.
-      if (reporter.name === 'agent') return hasJson ? [] : [reporter]
       if (reporter.name !== 'cli') return [reporter]
-      // `json` owns stdout, and `agent` prints the same result in its own layout.
-      if (hasJson || hasAgent) return []
-      return [createCliReporter({ render: installLogger({ hooks, writer, logLevel }).renderSummary })]
+      // `json` owns stdout.
+      if (hasJson) return []
+      return [createCliReporter({ render: installLogger({ hooks, writer, logLevel }).renderSummary, audience })]
     })
     this.#ctx = { logLevel }
     this.#outputCheck = outputCheck
@@ -123,9 +121,9 @@ class Reporters {
       this.#seen.clear()
     })
 
-    // `json` and `agent` print where a problem sits in the spec and the installed versions. `cli` draws its own code
-    // frame through the logger.
-    const locates = this.#selected.some((reporter) => reporter.name === 'json' || reporter.name === 'agent')
+    // `json` and the agent summary print where a problem sits in the spec and the installed versions. The human `cli`
+    // summary draws its own code frame through the logger.
+    const locates = this.#selected.some((reporter) => reporter.name === 'json' || (reporter.name === 'cli' && audience === 'agent'))
     // A check reports on the config the user wrote, not on the copy prepared to write nothing.
     const reportedConfig = (config: Config): Config => outputCheck?.original(config) ?? config
     // A check writes nothing to the output either, and every reporter gets its file changes.
@@ -195,7 +193,10 @@ class Reporters {
   }
 }
 
-/** Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, and is skipped when `json` owns stdout. */
+/**
+ * Installs the live logger and wires the selected reporters. `cli` renders its summary through the logger, in the agent
+ * layout when the writer is for an agent, and is skipped when `json` owns stdout.
+ */
 function installReporters(options: ReportersOptions): Reporters {
   return new Reporters(options)
 }

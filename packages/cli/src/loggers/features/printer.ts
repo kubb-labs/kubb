@@ -15,7 +15,12 @@ import type { Spinner } from './spinner.ts'
 export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; phases: Phases }
 
 export type PrinterState = {
-  /** Problems held back so the human view can print them grouped by plugin once the build ends. */
+  /**
+   * Whether problems wait for the build to end: the human view prints them grouped by plugin, and the agent summary
+   * lists them itself.
+   */
+  holding: boolean
+  /** Problems held back until the build ends. */
   problems: Array<ProblemDiagnostic>
   /** The finished config's diagnostics, for the closing verdict. */
   diagnostics: Array<Diagnostic>
@@ -23,16 +28,19 @@ export type PrinterState = {
   spec: { path: string; adapter: Adapter; source: Promise<string | undefined> } | undefined
 }
 
-/** Warnings, errors and diagnostics: printed as they come, or held back and grouped by plugin once a human's build ends. */
+/**
+ * Warnings, errors and diagnostics: printed as they come, or held back until the build ends. A human's build prints
+ * them grouped by plugin, and an agent's build leaves them to its summary.
+ */
 export class Printer {
-  readonly state: PrinterState = { problems: [], diagnostics: [], spec: undefined }
+  readonly state: PrinterState = { holding: false, problems: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
   readonly #formatOptions: DiagnosticFormatOptions
 
   constructor({ ctx, spinner, progress, phases }: PrinterOptions) {
     this.#ctx = ctx
-    const { writer, silent, human, logLevel, text, line, hooks } = ctx
-    const { audience } = writer
+    const { writer, silent, human, agent, logLevel, text, line, hooks } = ctx
+    const audience = human ? 'human' : 'agent'
     const { state } = this
     const formatOptions: DiagnosticFormatOptions = {
       audience,
@@ -61,7 +69,13 @@ export class Printer {
       // name tells a `TypeError` from a plain `Error`.
       const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
       const help = Diagnostics.isError(error) ? error.diagnostic.help : undefined
-      const [headline = '', ...details] = Diagnostics.format({ code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }, formatOptions)
+      const problem: ProblemDiagnostic = { code: Diagnostics.code.unknown, severity: 'error', message, help, cause: error }
+      // An agent's summary lists the build's errors with the result. A person sees an error as soon as it happens.
+      if (agent && state.holding) {
+        state.problems.push(problem)
+        return
+      }
+      const [headline = '', ...details] = Diagnostics.format(problem, formatOptions)
 
       if (!human) {
         spinner.stop()
@@ -103,8 +117,7 @@ export class Printer {
         return
       }
 
-      // Inside a build, the human view waits for the end to group by plugin.
-      if (human && ctx.groupOpen) {
+      if (state.holding) {
         state.problems.push(diagnostic)
         return
       }
@@ -168,9 +181,16 @@ export class Printer {
     }
   }
 
-  /** Prints the problems held back so far. */
+  /** Prints the problems held back so far, and prints the next ones as they come. */
   flush(): Promise<void> {
+    this.state.holding = false
+
     return this.#writeProblems(this.state.problems.splice(0))
+  }
+
+  /** Drops the problems held back so far, because the agent summary lists them, and prints the next ones as they come. */
+  discard(): void {
+    Object.assign(this.state, { holding: false, problems: [] })
   }
 
   /** `✖ Failed  1 error · 1 warning  in plugin-ts` once the build ended, or `✗ Generation failed` for a run that stopped early. */
@@ -185,7 +205,7 @@ export class Printer {
   }
 
   reset(): void {
-    Object.assign(this.state, { problems: [], diagnostics: [], spec: undefined })
+    Object.assign(this.state, { holding: false, problems: [], diagnostics: [], spec: undefined })
   }
 }
 

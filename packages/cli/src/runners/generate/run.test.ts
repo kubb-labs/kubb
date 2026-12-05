@@ -38,8 +38,11 @@ type BootstrapOptions = {
    * Reject the config load, with this error or a plain one, so the group has a failure to report.
    */
   fail?: boolean | Error
-  reporters?: Array<'cli' | 'json' | 'agent'>
-  defaultReporter?: 'cli' | 'agent'
+  reporters?: Array<'cli' | 'json'>
+  /**
+   * Runs as an AI coding agent would.
+   */
+  agent?: boolean
   /**
    * Configs the mocked loader returns. Empty renders only the Configuration group.
    */
@@ -55,7 +58,7 @@ type BootstrapOptions = {
  * Runs the command with no configs to generate, so only the bootstrap Configuration group renders.
  * Non-rich, so the group is plain text an assertion can read.
  */
-async function bootstrap({ fail = false, reporters, defaultReporter, configs = [], check, diff, force, lockfile = true, dryRun }: BootstrapOptions = {}) {
+async function bootstrap({ fail = false, reporters, agent, configs = [], check, diff, force, lockfile = true, dryRun }: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone, since `json` keeps it for the report.
   const stdout: Array<string> = []
@@ -79,9 +82,7 @@ async function bootstrap({ fail = false, reporters, defaultReporter, configs = [
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel: 'info', watch: false, reporters, defaultReporter, check, diff, force, lockfile, dryRun }).catch(
-    (error: Error) => void lines.push(error.message),
-  )
+  await run({ logLevel: 'info', watch: false, reporters, agent, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -89,7 +90,7 @@ async function bootstrap({ fail = false, reporters, defaultReporter, configs = [
   return Object.assign(lines, { stdout, fetchCalls: _fetch.mock.calls.length })
 }
 
-/** Runs `bootstrap` and returns what the `json` and `agent` reporters wrote to stdout directly too. */
+/** Runs `bootstrap` and returns what the `json` reporter wrote to stdout directly too. */
 async function bootstrapWritten(options: BootstrapOptions) {
   const written: Array<string> = []
   using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -150,11 +151,8 @@ describe('bootstrap configuration group', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
-  it.each([
-    ['--reporter agent', { reporters: ['agent'] as Array<'agent'> }],
-    ['an agent default', { defaultReporter: 'agent' as const }],
-  ])('prints only a headline and the error when the config cannot load, for %s', async (_label, options) => {
-    const lines = await bootstrap({ fail: new Error('Config failed loading: kubb.config.ts', { cause: new Error('boom') }), ...options })
+  it('prints only a headline and the error for an agent when the config cannot load', async () => {
+    const lines = await bootstrap({ fail: new Error('Config failed loading: kubb.config.ts', { cause: new Error('boom') }), agent: true })
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed · the config did not load')
     expect(lines.stdout.some((line) => line.startsWith('error KUBB_') && line.includes('boom'))).toBe(true)
@@ -251,14 +249,28 @@ describe('reporters', () => {
     expect(lines.at(-1)).toBe(check ? 'exit 2' : 'exit 1')
   })
 
-  it('prints the agent report without the banner, spinners, or step lines', async () => {
-    const lines = await bootstrapWritten({ configs: [config as unknown as Config], reporters: ['agent'] })
+  it('prints the agent summary without the banner, spinners, or step lines', async () => {
+    const lines = await bootstrap({ configs: [config as unknown as Config], agent: true })
+    const stdout = lines.stdout.join('\n')
 
-    expect(lines.written).toMatch(/^✗ kubb generate failed · 1 error · /)
-    expect(lines.written).toContain('output: ./gen')
-    expect(lines.written).toContain('next: fix the errors above, then run `kubb generate` again')
-    expect(lines.filter((line) => line.includes('Generation failed'))).toStrictEqual([])
+    expect(stdout).toMatch(/^✗ kubb generate failed · 1 error · /)
+    expect(stdout).toContain('output: ./gen')
+    expect(stdout).toContain('next: fix the errors above, then run `kubb generate` again')
+    expect(lines.filter((line) => line.includes('Generation failed') || line.includes('Parsing spec'))).toStrictEqual([])
     expect(lines.at(-1)).toBe('exit 1')
+  })
+
+  it('prints each problem once for an agent, in the summary', async () => {
+    const lines = await bootstrap({ configs: [config as unknown as Config], agent: true })
+
+    expect(lines.stdout.join('\n').match(/^error KUBB_/gm)).toHaveLength(1)
+  })
+
+  it('lets json own stdout when an agent passes --reporter json', async () => {
+    const lines = await bootstrapWritten({ configs: [config as unknown as Config], agent: true, reporters: ['json'] })
+
+    expect(lines.stdout).toStrictEqual([])
+    expect(JSON.parse(lines.written)).toMatchObject([{ status: 'failed' }])
   })
 
   it('starts the agent output with the failed headline when generation throws', async () => {
@@ -266,7 +278,7 @@ describe('reporters', () => {
       throw new Error('lockfile write failed')
     })
 
-    const lines = await bootstrapWritten({ configs: [config as unknown as Config], reporters: ['agent'] })
+    const lines = await bootstrap({ configs: [config as unknown as Config], agent: true })
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed')
     expect(lines.stdout.join('\n')).toContain('lockfile write failed')
@@ -680,11 +692,11 @@ describe('check', () => {
       expect(snapshot()).toStrictEqual(before)
     })
 
-    it('skips the build for the agent reporter too, with one line on stdout', async () => {
+    it('skips the build for an agent too, with one line on stdout', async () => {
       const { config, snapshot } = await fromSpecFile()
       const before = snapshot()
 
-      const lines = await bootstrapWritten({ configs: [config()], reporters: ['agent'] })
+      const lines = await bootstrap({ configs: [config()], agent: true })
 
       expect(lines.stdout).toStrictEqual(['✓ kubb generate · up to date (kubb-lock.json) · nothing generated. Pass --force to generate anyway.'])
       expect(snapshot()).toStrictEqual(before)
@@ -729,14 +741,15 @@ describe('check', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
-  it('prints the hunks under each file for the agent reporter with --diff', async () => {
+  it('prints the hunks under each file for an agent with --diff', async () => {
     const { config, file } = await generated()
     writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
 
-    const lines = await bootstrapWritten({ configs: [config], check: true, diff: true, reporters: ['agent'] })
+    const lines = await bootstrap({ configs: [config], check: true, diff: true, agent: true })
+    const stdout = lines.stdout.join('\n')
 
-    expect(lines.written).toContain('modified  src/gen/pet.ts  +1 -1\n  @@ -1,1 +1,1 @@')
-    expect(lines.written).toContain('  +export const pet = {name:"cat",   tags:[1,2]}')
+    expect(stdout).toContain('modified  src/gen/pet.ts  +1 -1\n  @@ -1,1 +1,1 @@')
+    expect(stdout).toContain('  +export const pet = {name:"cat",   tags:[1,2]}')
     expect(lines.at(-1)).toBe('exit 1')
   })
 

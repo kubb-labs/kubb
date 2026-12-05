@@ -1,9 +1,9 @@
 import { define } from 'gunshi'
 import { Diagnostics } from '@kubb/core'
-import { defaultReporterName } from '../utils/env.ts'
+import { isAgent } from '../utils/env.ts'
 import { configArg } from './shared.ts'
 
-const VALIDATE_REPORTERS = ['cli', 'json', 'agent'] as const
+const VALIDATE_REPORTERS = ['cli', 'json'] as const
 
 export type ValidateReporter = (typeof VALIDATE_REPORTERS)[number]
 
@@ -12,7 +12,7 @@ function isValidateReporter(value: string): value is ValidateReporter {
 }
 
 /**
- * Parses the `--reporter` value of `kubb validate`. Accepts `cli`, `json`, or `agent`, and throws for any other name.
+ * Parses the `--reporter` value of `kubb validate`. Accepts `cli` or `json`, and throws for any other name.
  *
  * @example
  * `parseReporter(' json ') // 'json'`
@@ -23,8 +23,8 @@ export function parseReporter(value: string): ValidateReporter {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
-      message: `must be one of cli, json, agent (got "${name}")`,
-      help: 'Use one of cli, json, agent.',
+      message: `must be one of cli, json (got "${name}")`,
+      help: 'Use cli or json.',
     })
   }
   return name
@@ -48,13 +48,13 @@ export const command = define({
     },
     reporter: {
       type: 'custom',
-      description: 'How to print the result: cli, json, or agent. Defaults to agent when an AI agent runs the command, else cli',
-      metavar: 'cli|json|agent',
+      description: 'How to print the result: cli or json. Defaults to cli, which prints plain text when an AI agent runs the command',
+      metavar: 'cli|json',
       parse: parseReporter,
     },
   },
   async run({ values }) {
     const { run } = await import('../runners/validate/run.ts')
-    await run({ input: values.input, configPath: values.config, reporter: values.reporter ?? defaultReporterName() })
+    await run({ input: values.input, configPath: values.config, reporter: values.reporter, agent: isAgent() })
   },
 })

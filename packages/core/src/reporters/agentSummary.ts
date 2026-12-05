@@ -1,19 +1,18 @@
-import process from 'node:process'
 import { formatMs } from '@internals/utils'
-import { type ChangedFile, type GenerationResult, logLevel as logLevelMap, type Reporter } from '../createReporter.ts'
+import type { ChangedFile, GenerationResult } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import { LOCKFILE_NAME } from '../lockfile.ts'
 import { buildReport, type Report } from './report.ts'
 import { displayPath, plural } from './summary.ts'
 
 /**
- * The most changed files the `agent` reporter lists per config. A first run can write thousands, which costs an agent
+ * The most changed files the agent summary lists per config. A first run can write thousands, which costs an agent
  * tokens without telling it more than the count does.
  */
 export const AGENT_MAX_FILES = 50
 
 /**
- * The most problems the `agent` reporter prints per config, errors first. Kubb Studio sends the same number.
+ * The most problems the agent summary prints per config, errors first. Kubb Studio sends the same number.
  */
 export const AGENT_MAX_DIAGNOSTICS = 20
 
@@ -86,10 +85,11 @@ function nextLine(report: Report): string | undefined {
 
 /**
  * Renders one config's result for an AI coding agent: a headline, the config, output, and versions, the changed
- * files, then up to {@link AGENT_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the next command to run. No color, spinner,
- * or box drawing, so an agent reads only the result.
+ * files, then up to {@link AGENT_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:`
+ * rows, and the next command to run. No color, spinner, or box drawing, so an agent reads only the result. The `cli`
+ * reporter prints it when the CLI detects an agent.
  */
-export function formatAgentReport(result: GenerationResult): Array<string> {
+export function formatAgentSummary(result: GenerationResult): Array<string> {
   const report = buildReport(result)
   const lines = [headline(report)]
   if (report.name) lines.push(`config: ${report.name}`)
@@ -107,28 +107,6 @@ export function formatAgentReport(result: GenerationResult): Array<string> {
 
   const next = nextLine(report)
   if (next) lines.push('', next)
+
   return lines
 }
-
-function createAgentReporter(): Reporter {
-  let printed = 0
-  return {
-    name: 'agent',
-    report(result, { logLevel }) {
-      if (logLevel <= logLevelMap.silent) return
-      // A blank line between configs, so each report reads as its own block.
-      const separator = printed++ ? '\n' : ''
-      process.stdout.write(`${separator}${formatAgentReport(result).join('\n')}\n`)
-    },
-    reset() {
-      printed = 0
-    },
-  }
-}
-
-/**
- * The `agent` reporter. Writes each config's result to stdout as plain text for an AI coding agent, with the
- * changed files, the `--diff` hunks, and every problem's location, cause, fix, and docs link. `kubb generate` uses
- * it when it detects an agent and no `--reporter` is passed.
- */
-export const agentReporter = createAgentReporter()

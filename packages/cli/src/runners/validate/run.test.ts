@@ -187,12 +187,12 @@ describe('runValidate', () => {
     expect(result.diagnostics[0]?.help).toBe('Install it with `npm install @kubb/adapter-oas`.')
   })
 
-  it('prints a failed validation with its code and next step for --reporter agent', async () => {
+  it('prints a failed validation with its code and next step for an agent', async () => {
     vi.doMock('@kubb/adapter-oas', failingAdapter)
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
 
-    await run({ input: 'spec.yaml', reporter: 'agent' })
+    await run({ input: 'spec.yaml', agent: true })
 
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
@@ -202,12 +202,12 @@ describe('runValidate', () => {
     expect(text).toContain('next: fix the spec, then run `kubb validate` again')
   })
 
-  it('prints one success line for --reporter agent', async () => {
+  it('prints one success line for an agent', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { run } = await import('./run.ts')
 
-    await run({ input: 'spec.yaml', reporter: 'agent' })
+    await run({ input: 'spec.yaml', agent: true })
 
     expect(log.mock.calls).toHaveLength(1)
     expect(String(log.mock.calls[0]?.[0])).toMatch(/^✓ kubb validate · spec\.yaml · oas · /)

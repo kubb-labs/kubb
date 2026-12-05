@@ -1,9 +1,9 @@
 import { defineWithTypes } from 'gunshi'
 import { Diagnostics, type ReporterName } from '@kubb/core'
-import { defaultReporterName } from '../utils/env.ts'
+import { isAgent } from '../utils/env.ts'
 import { configArg, dryRunId, type DryRunExtensions, logLevelArg } from './shared.ts'
 
-const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file', 'html', 'agent']
+const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file', 'html']
 
 /**
  * Splits and validates the comma-separated `--reporter` value against the known reporter names.
@@ -19,8 +19,8 @@ export function parseReporters(value: string): Array<ReporterName> {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,
         severity: 'error',
-        message: `must be one of cli, json, file, html, agent (got "${name}")`,
-        help: 'Use one of cli, json, file, html, agent.',
+        message: `must be one of cli, json, file, html (got "${name}")`,
+        help: 'Use one of cli, json, file, html.',
       })
     }
   }
@@ -52,7 +52,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb generate --check --diff      # also print what would change',
     'kubb generate --no-lockfile       # generate without reading or writing kubb-lock.json',
     'kubb generate --reporter html     # write an HTML run report',
-    'kubb generate --reporter agent    # plain-text report for an AI agent',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
     'kubb studio login                 # pair this machine with Studio without connecting',
@@ -107,8 +106,8 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     reporter: {
       type: 'custom',
       description:
-        'Reporters that render the run: cli, json, file, html, agent. Comma-separated. Defaults to agent when an AI agent runs the command, else cli. Overrides config.reporters',
-      metavar: 'cli|json|file|html|agent',
+        'Reporters that render the run: cli, json, file, html. Comma-separated. Defaults to cli, which prints plain text when an AI agent runs the command. Overrides config.reporters',
+      metavar: 'cli|json|file|html',
       parse: parseReporters,
     },
   },
@@ -123,8 +122,8 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
       logLevel,
       watch: values.watch,
       reporters: values.reporter,
-      // An AI coding agent gets the `agent` reporter unless it asks for another.
-      defaultReporter: defaultReporterName(),
+      // An AI coding agent gets plain text without the banner or progress.
+      agent: isAgent(),
       dryRun: ctx.extensions[dryRunId].enabled,
       // `--diff` alone is a check that also prints the diffs.
       check: values.check || values.diff,

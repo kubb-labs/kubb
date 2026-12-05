@@ -7,7 +7,7 @@ import type { LoggerWriter } from './types.ts'
  * bar for the writes.
  */
 export const clackWriter: LoggerWriter = {
-  audience: 'human',
+  mode: 'rich',
   group: (title) => clack.intro(title),
   groupEnd: (text) => clack.outro(text),
   step: (text) => clack.log.step(text, { spacing: 0 }),

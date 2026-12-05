@@ -1,5 +1,3 @@
-import type { DiagnosticFormatOptions } from '@kubb/core'
-
 /**
  * How a run ended, which decides the symbol a group closes on.
  */
@@ -27,12 +25,20 @@ export type WriterProgress = {
 }
 
 /**
+ * Who reads the output: a person at an interactive terminal (`rich`), a log such as CI or a pipe (`plain`), or an AI
+ * coding agent (`agent`), which gets each config's result and its problems without the progress lines.
+ */
+export type OutputMode = 'rich' | 'plain' | 'agent'
+
+/**
  * How one logger draws. `installLogger` decides what a run says and in what order; a writer
  * decides only how each line looks, so every logger reports the same run the same way.
  */
 export type LoggerWriter = {
-  /** Who reads this output, which picks the diagnostic format and whether problems wait to be grouped. */
-  audience: DiagnosticFormatOptions['audience']
+  /**
+   * Who reads this output. It picks the diagnostic and summary format, and whether problems wait for the build to end.
+   */
+  mode: OutputMode
   /**
    * Opens a group. Every `group` is closed by a {@link LoggerWriter.groupEnd}.
    */

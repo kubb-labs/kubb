@@ -1,5 +1,7 @@
 import { styleText } from 'node:util'
 import { createReporter, logLevel as logLevelMap, type Reporter } from '../createReporter.ts'
+import type { DiagnosticFormatOptions } from '../formatDiagnostic.ts'
+import { formatAgentSummary } from './agentSummary.ts'
 import { buildReport } from './report.ts'
 import { formatSummary, type SummaryRenderer } from './summary.ts'
 
@@ -17,19 +19,30 @@ const consoleRenderer: SummaryRenderer = (lines, { title, status }) => {
   }
 }
 
+export type CliReporterOptions = {
+  /**
+   * Sends the summary through output the host already owns, so it lands inside that host's grouping instead of
+   * alongside it. Omit it for plain `console.log` lines.
+   */
+  render?: SummaryRenderer
+  /**
+   * Who reads the summary. `'agent'` puts the result on the first line, then the changed files, every problem on
+   * labeled rows, and the next command to run, for an AI coding agent.
+   * @default 'human'
+   */
+  audience?: DiagnosticFormatOptions['audience']
+}
+
 /**
  * Builds a `cli` reporter that renders the {@link Report} for each config as it finishes.
- * Suppressed at `silent`. The `verbose` level adds the per-plugin timings.
- *
- * Pass `render` to send the summary through output the host already owns, so it lands inside that
- * host's grouping instead of alongside it. Omit it for the plain `console.log` writer.
+ * Suppressed at `silent`. The `verbose` level adds the per-plugin timings to the `human` summary.
  *
  * @example
  * ```ts
  * const reporter = createCliReporter({ render: (lines) => lines.forEach((line) => clack.log.message(line)) })
  * ```
  */
-export function createCliReporter({ render = consoleRenderer }: { render?: SummaryRenderer } = {}): Reporter {
+export function createCliReporter({ render = consoleRenderer, audience = 'human' }: CliReporterOptions = {}): Reporter {
   return createReporter({
     name: 'cli',
     report(result, { logLevel }) {
@@ -38,8 +51,9 @@ export function createCliReporter({ render = consoleRenderer }: { render?: Summa
       }
 
       const report = buildReport(result)
+      const lines = audience === 'agent' ? formatAgentSummary(result) : formatSummary(report, { showTimings: logLevel >= logLevelMap.verbose })
 
-      render(formatSummary(report, { showTimings: logLevel >= logLevelMap.verbose }), { title: report.name, status: report.status })
+      render(lines, { title: report.name, status: report.status })
     },
   })
 }

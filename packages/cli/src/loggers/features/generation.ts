@@ -44,6 +44,7 @@ class Generation {
       const input = getInputPath(config)
       writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
       ctx.groupOpen = true
+      printer.state.holding = ctx.human || ctx.agent
 
       spinner.start('Parsing spec')
     })
@@ -52,6 +53,11 @@ class Generation {
       spinner.stop()
       progress.stop()
       printer.state.diagnostics = diagnostics
+      // The agent summary lists the problems itself, right after this.
+      if (ctx.agent) {
+        printer.discard()
+        return
+      }
       await printer.flush()
     })
 

@@ -27,11 +27,19 @@ export type ValidateOptions = {
   input: string
   configPath?: string
   /**
-   * How to print the result: the `cli` summary, one `json` object on stdout, or plain `agent` text.
+   * How to print the result: the `cli` summary or one `json` object on stdout.
    * @default 'cli'
    */
-  reporter?: 'cli' | 'json' | 'agent'
+  reporter?: 'cli' | 'json'
+  /**
+   * Prints the `cli` result as plain text for an AI coding agent: the result on the first line, then the problem on
+   * labeled rows. The command sets it when it detects an agent.
+   */
+  agent?: boolean
 }
+
+/** How the result prints: the `cli` summary, one `json` object, or plain text for an agent. */
+type ResultFormat = 'cli' | 'json' | 'agent'
 
 /** The `--reporter json` output of `kubb validate`. */
 type ValidateReport = {
@@ -163,8 +171,9 @@ function printFailed({
  * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists.
  * Exits the process with code 1 on validation failure or missing dependency.
  */
-export async function run({ input, configPath, reporter = 'cli' }: ValidateOptions): Promise<void> {
+export async function run({ input, configPath, reporter = 'cli', agent = false }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
+  const format: ResultFormat = reporter === 'cli' && agent ? 'agent' : reporter
   const report = trackRun({ command: 'validate', hrStart })
   let current: Target | undefined
 
@@ -182,12 +191,12 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
     }
     await report({ status: 'success' })
 
-    if (reporter === 'cli') {
+    if (format === 'cli') {
       printPassed({ input, targets, hrStart })
       return
     }
     const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
-    printResult({ reporter, status: 'success', input, adapters, hrStart, diagnostics: [] })
+    printResult({ format, status: 'success', input, adapters, hrStart, diagnostics: [] })
   } catch (error) {
     await report({ status: 'failed' })
     // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
@@ -199,15 +208,15 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
       root: current?.root ?? process.cwd(),
       diagnostics: [diagnostic],
     })
-    if (reporter === 'cli') {
+    if (format === 'cli') {
       printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
       return
     }
-    printResult({ reporter, status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
+    printResult({ format, status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
   }
 }
 
-// A missing fallback adapter gets the install command as its fix, so `json` and `agent` show it too.
+// A missing fallback adapter gets the install command as its fix, so `json` and the agent text show it too.
 function describeFailure({ error, current }: { error: unknown; current: Target | undefined }): {
   diagnostic: Diagnostic
   adapterName: string | undefined
@@ -220,9 +229,9 @@ function describeFailure({ error, current }: { error: unknown; current: Target |
   return { diagnostic, adapterName: current?.adapter?.name, missingAdapter }
 }
 
-/** Prints the result for `--reporter json` or `--reporter agent`, on stdout. */
+/** Prints the result as one `json` object, or as plain text for an agent, on stdout. */
 function printResult({
-  reporter,
+  format,
   status,
   input,
   adapters,
@@ -230,7 +239,7 @@ function printResult({
   diagnostics,
   positions,
 }: {
-  reporter: 'json' | 'agent'
+  format: Exclude<ResultFormat, 'cli'>
   status: 'success' | 'failed'
   input: string
   adapters: Array<string>
@@ -239,7 +248,7 @@ function printResult({
   positions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
 }): void {
   const durationMs = getElapsedMs(hrStart)
-  if (reporter === 'json') {
+  if (format === 'json') {
     const result: ValidateReport = {
       status,
       input,
