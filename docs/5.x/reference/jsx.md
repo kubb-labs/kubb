@@ -13,11 +13,11 @@ navigation:
 
 # JSX renderer
 
-`kubb/jsx` lets you write a template's files as JSX instead of [`ast.factory`](/docs/5.x/reference/kit/ast#factory-functions) node builders.
+`kubb/jsx` describes a template's files in JSX instead of [`ast.factory`](/docs/5.x/reference/kit/ast#factory-functions) node builders.
 
 ## Renderers {#renderers}
 
-A renderer turns what a template returns into `FileNode`s. Kit renders JSX with `jsxRenderer` unless you pass another renderer, so `addTemplate(template)` is enough for a JSX template. A template that returns `FileNode`s from `ast.factory` needs no renderer either. Pass `addTemplate(template, { renderer })` only for another renderer, or `renderer: null` to skip rendering.
+A renderer turns what a template returns into `FileNode`s. Kit renders JSX with `jsxRenderer` by default, so `addTemplate(template)` is enough for a JSX template or one that returns `FileNode`s from `ast.factory`. Pass `addTemplate(template, { renderer })` for another renderer, or `renderer: null` to skip rendering.
 
 ```mermaid
 flowchart LR
@@ -85,7 +85,7 @@ Everything inside a `File` is an import, an export, or a source block. Pick the 
 
 | The content is                                          | Use                                                                         | Barrels list it    |
 | ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
-| A declaration you write in JSX                          | [`Const`](#const), [`Type`](#type) or [`Function`](#function) with `export` | Yes, when exported |
+| A declaration written in JSX                            | [`Const`](#const), [`Type`](#type) or [`Function`](#function) with `export` | Yes, when exported |
 | A declaration a printer or a template already printed   | [`Code`](#code) with `export`                                               | Yes, when exported |
 | Text that declares nothing, such as a statement or JSON | [`Raw`](#raw)                                                               | No                 |
 | Markdown                                                | A [Markdown component](#markdown)                                           | No                 |
@@ -117,7 +117,7 @@ With `baseName` and `path`, `File` declares a generated file. Without them, it r
 
 #### `Code` {#code}
 
-A printed declaration in the enclosing `File`, such as a schema from a printer or a class built as text. It works for any language. For a declaration written in JSX, or a TypeScript type, put a [JavaScript component](#javascript) directly in the `File`.
+A printed declaration in the enclosing `File`, in any language, such as a schema from a printer or a class built as text. For a declaration written in JSX, or a TypeScript type, put a [JavaScript component](#javascript) directly in the `File`.
 
 | Prop        | Type                | Description                                                                                                          |
 | ----------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -153,9 +153,9 @@ Text in the enclosing `File` that declares nothing, such as a statement like `fa
 
 #### `Origin` {#origin}
 
-Records where the sources inside it come from in the input, so tools can link generated code back to it. openapi-import uses this for go to definition. It works for every source block in a `File`, in any language.
+Records where the sources inside it come from in the input, so tools such as openapi-import can link generated code back to it for go to definition. It works for every source block in a `File`, in any language.
 
-You only need it when one template writes code for several parts of the input. Without it, a source gets the location of the node being generated. An inner `Origin` wins over an outer one.
+Use it when one template writes code for several parts of the input. Without it, a source gets the location of the node being generated. An inner `Origin` wins over an outer one.
 
 | Prop        | Type            | Description                                                                                   |
 | ----------- | --------------- | --------------------------------------------------------------------------------------------- |
@@ -185,7 +185,7 @@ An import at the top of the enclosing `File`.
 | `path`  | `string`                                                             | The module to import from                                                                                                                                 |
 | `root?` | `string \| null`                                                     | The file path the import is relative to                                                                                                                   |
 
-Each name prints as `type` when its `space` is `'type'`. A name without `space` is a value.
+A name prints as `type` when its `space` is `'type'`, and as a value without `space`.
 
 ```tsx
 <File.Import names={[{ name: 'useState', space: 'value' }]} path="react" />
@@ -421,10 +421,10 @@ Embeds a raw JSX string, fragments included, such as a component body in a `Func
 
 ### Inline sources {#inline-sources}
 
-When a plugin writes a `File` with `copy` or `inline`, Kubb copies or absorbs it instead of printing it.
+Kubb copies or absorbs a `File` with `copy` or `inline` instead of printing it.
 
 - `copy` is an absolute path to copy into the output, through the parser's `copy` hook if it has one. Its sources count for barrels but are not printed.
-- `inline` means Kubb never writes the file. A file that imports from it gets the `Const` or `Type` and the imports its body needs. A type used once, or a bare name, goes in place of the name. Anything else becomes one local declaration, numbered on a clash, such as `Response2`. Importing a `Function` or printed `Code` reports a problem, because neither has a body.
+- `inline` means Kubb never writes the file. A file that imports from it gets the `Const` or `Type` and the imports its body needs. A type used once, or a bare name, goes in place of the name. Anything else becomes one local declaration, numbered on a clash, such as `Response2`. Importing a `Function` or printed `Code` reports [`KUBB_INLINE_FAILED`](/docs/5.x/reference/diagnostics#kubb-inline-failed), because neither has a body.
 
 ```tsx
 <File baseName="AddPet.ts" path="src/gen/models/AddPet.ts" inline>
@@ -434,6 +434,6 @@ When a plugin writes a `File` with `copy` or `inline`, Kubb copies or absorbs it
 </File>
 ```
 
-The parser's `inline(files)` hook runs before barrels, and only its files absorb inline sources. `parserTs` and `parserTsx` have it. An `inline` set to an `InlineLanguage` object still works for older parsers, but it is deprecated.
+The parser's `inline(files)` hook runs before barrels, and only its files absorb inline sources. `parserTs` and `parserTsx` have it. An `inline` set to an `InlineLanguage` object still works for older parsers but is deprecated.
 
 With the `kubb/jsx` [setup](#setup), `.tsx` files load `jsx-runtime` and `jsx-dev-runtime` from `kubb/jsx`.

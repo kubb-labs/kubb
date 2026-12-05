@@ -11,17 +11,17 @@ navigation:
 
 # Generate code from your API spec with Rollup
 
-`kubb/rollup` generates code from your `kubb.config.ts` once, before the Rollup build continues. It ships with `kubb`.
+`kubb/rollup` ships with `kubb` and generates code from your `kubb.config.ts` once, before the Rollup build continues.
 
 ::steps{level="2"}
 
 ## Install Kubb and your plugins
 
-Follow [Installation](/docs/5.x/introduction/installation). Add `@rollup/plugin-typescript`, `tslib`, and `typescript` to your dev dependencies, so Rollup can compile `src/index.ts` and `rollup.config.ts`.
+Follow [Installation](/docs/5.x/introduction/installation), and add `@rollup/plugin-typescript`, `tslib`, and `typescript` as dev dependencies to compile `src/index.ts` and `rollup.config.ts`.
 
 ## Add Kubb to `rollup.config.ts`
 
-Pass one config object from your `kubb.config.ts` as `config`, not an array or a function.
+Pass one config object as `config`, not an array or a function:
 
 ```typescript [rollup.config.ts]
 import typescript from '@rollup/plugin-typescript'
@@ -34,12 +34,12 @@ export default {
 }
 ```
 
-Add `rollup.config.ts` to the `include` of `tsconfig.json`, such as `"include": ["src/**/*", "rollup.config.ts"]`, so the TypeScript plugin can compile it.
+Add `rollup.config.ts` to `include` in `tsconfig.json`, such as `"include": ["src/**/*", "rollup.config.ts"]`, so the TypeScript plugin compiles it.
 
 ## Run the build
 
-Run `rollup -c rollup.config.ts --configPlugin typescript`. Rollup loads only `.js`, `.mjs`, and `.cjs` config files by default, so `--configPlugin typescript` compiles the config first. If Kubb fails, the build fails.
+Run `rollup -c rollup.config.ts --configPlugin typescript`. `--configPlugin typescript` compiles the config, since Rollup loads only `.js`, `.mjs`, and `.cjs` configs by default.
 
 ::
 
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, reports, and watch rebuilds.
+[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

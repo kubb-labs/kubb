@@ -16,7 +16,7 @@ navigation:
 A parser turns a `FileNode` into the source text Kubb writes. Define one with [`defineExtension`](/docs/5.x/reference/kit/extensions#define-extension) and `kind: 'parser'`. `build` gets the user's options and returns the parser methods. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
 
 > [!TIP]
-> For TypeScript and JavaScript output, use [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts). When the config sets no `parsers`, `defineConfig` adds `parserTs()`, `parserTsx()`, and `parserMd()`. Write your own only for another language, such as Python, Kotlin, or Rust.
+> For TypeScript and JavaScript output, use [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts). When the config sets no `parsers`, `defineConfig` adds `parserTs()`, `parserTsx()`, and `parserMd()`. Write a custom parser only for another language, such as Python, Kotlin, or Rust.
 
 ```typescript [parserText.ts]
 import { defineExtension } from 'kubb/kit'
@@ -59,14 +59,14 @@ export default defineConfig({
 
 `build` returns these members:
 
-| Member     | Type                                                        | Required | Called                             | Purpose                                                                                                                                                                                                                                                                          |
-| ---------- | ----------------------------------------------------------- | -------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extNames` | `Array<FileNode['extname']> \| undefined`                   | Yes      |                                    | The file extensions this parser handles. With `undefined`, `parse` never runs.                                                                                                                                                                                                   |
-| `parse`    | `(file: FileNode) => string`                                | Yes      | After every plugin, once per file  | Prints the file's sources. Must be synchronous.                                                                                                                                                                                                                                  |
-| `print`    | `(...nodes: TNode[]) => string`                             | Yes      | By plugins, while they generate    | Prints compiler AST nodes, such as `ts.Node` for `parserTs`.                                                                                                                                                                                                                     |
-| `inline`   | `(files: Array<FileNode>) => InlineResult`                  | No       | Before barrels, once per run       | Moves what this parser's files import from `inline` files into them, and returns `{ files, virtualPaths, problems }`. `parserTs` has it. An `InlineLanguage` object still works here, but that form is deprecated. See [Inline sources](/docs/5.x/reference/jsx#inline-sources). |
-| `copy`     | `(file: FileNode, source: string) => UserFileNode`          | No       | For each `copy` file               | Describes a copied template as nodes, such as its imports as `ImportNode`s, for `parse` to print. Without it, Kubb copies the file as is.                                                                                                                                        |
-| `find`     | `(text: string) => Array<{ name: string; offset: number }>` | No       | By Kubb Studio, after a generation | Finds the declarations in `text`: each name declared at the top level, with the UTF-16 offset where it starts. Kubb Studio uses it to link generated code to the spec. `parserTs` has it.                                                                                        |
+| Member     | Type                                                        | Required | Called                             | Purpose                                                                                                                                                                                                                                                          |
+| ---------- | ----------------------------------------------------------- | -------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extNames` | `Array<FileNode['extname']> \| undefined`                   | Yes      |                                    | The file extensions this parser handles. With `undefined`, `parse` never runs.                                                                                                                                                                                   |
+| `parse`    | `(file: FileNode) => string`                                | Yes      | After every plugin, once per file  | Prints the file's sources. Must be synchronous.                                                                                                                                                                                                                  |
+| `print`    | `(...nodes: TNode[]) => string`                             | Yes      | By plugins, while they generate    | Prints compiler AST nodes, such as `ts.Node` for `parserTs`.                                                                                                                                                                                                     |
+| `inline`   | `(files: Array<FileNode>) => InlineResult`                  | No       | Before barrels, once per run       | Moves what this parser's files import from `inline` files into them, and returns `{ files, virtualPaths, problems }`. `parserTs` has it. An `InlineLanguage` object still works but is deprecated. See [Inline sources](/docs/5.x/reference/jsx#inline-sources). |
+| `copy`     | `(file: FileNode, source: string) => UserFileNode`          | No       | For each `copy` file               | Describes a copied template as nodes, such as its imports as `ImportNode`s, for `parse` to print. Without it, Kubb copies the file as is.                                                                                                                        |
+| `find`     | `(text: string) => Array<{ name: string; offset: number }>` | No       | By Kubb Studio, after a generation | Returns each top-level declaration in `text` with the UTF-16 offset where its name starts. Kubb Studio uses it to link generated code to the spec. `parserTs` has it.                                                                                            |
 
 [Parser selection](#parser-selection) and [Parser fallback](#parser-fallback) cover duplicate extensions and files no parser handles.
 
@@ -85,7 +85,7 @@ export default defineConfig({
 When two parsers in [`parsers`](/docs/5.x/reference/configuration#parsers) register the same file extension, the last one in the array wins.
 
 > [!IMPORTANT]
-> Put the parser you want for that extension last.
+> Put the parser that should handle that extension last.
 
 ### Parser fallback {#parser-fallback}
 

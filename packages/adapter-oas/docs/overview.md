@@ -2,7 +2,7 @@
 
 The OpenAPI adapter reads an OpenAPI 2.0, 3.0, 3.1, or 3.2 spec and converts it into the AST that every plugin generates code from.
 
-- It is the first step of every build, so its options apply to all plugins.
+- It runs first in every build, so its options apply to all plugins.
 - It downloads a remote `input` URL and any remote `$ref` with a plain GET request, without credentials.
 - It reads the local files that external `$ref`s point to, even outside the spec's folder, unless the host limits them, as a Kubb Studio agent does. See [External refs](https://kubb.dev/docs/5.x/reference/configuration#external-refs). It never writes files.
 

@@ -13,7 +13,7 @@ navigation:
 
 # Contributing
 
-Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requests](https://github.com/kubb-labs/kubb/pulls) first. Open an issue before an opinion-driven change. Each repository's `CONTRIBUTING.md` has the full rules: [kubb-labs/kubb](https://github.com/kubb-labs/kubb/blob/main/CONTRIBUTING.md) and [kubb-labs/plugins](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md).
+Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requests](https://github.com/kubb-labs/kubb/pulls) first, and open an issue before an opinion-driven change. Each repository's `CONTRIBUTING.md` has the full rules: [kubb-labs/kubb](https://github.com/kubb-labs/kubb/blob/main/CONTRIBUTING.md) and [kubb-labs/plugins](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md).
 
 ## What lives where
 
@@ -83,11 +83,11 @@ pnpm -F @kubb/core start                                          # rebuild one 
 pnpm vitest run --config ./configs/vitest.config.ts packages/core # test one package
 ```
 
-Put each test next to its source file. List a new test file in `configs/test-registry.json`, with one sentence on what it covers. In `kubb-labs/plugins`, test a folder such as `packages/plugin-ts`, and run `pnpm generate` after a plugin change.
+Put each test next to its source file, and list a new test file in `configs/test-registry.json` with one sentence on what it covers. In `kubb-labs/plugins`, test a folder such as `packages/plugin-ts`, and run `pnpm generate` after a plugin change.
 
 ### Add a changeset {#commits-and-changesets}
 
-Run `pnpm changeset` when the change ships in a published package, including a package's `docs/` folder, because kubb.dev reads it from the published version. Changes to `docs/5.x`, CI, and tests need none. Write [Conventional Commits](https://www.conventionalcommits.org/), such as `feat:` or `fix:`.
+Run `pnpm changeset` when the change ships in a published package, including a package's `docs/` folder, which kubb.dev reads from the published version. Changes to `docs/5.x`, CI, and tests need none. Write [Conventional Commits](https://www.conventionalcommits.org/), such as `feat:` or `fix:`.
 
 ### Open a pull request {#opening-a-pull-request}
 
@@ -114,7 +114,7 @@ Run these before you push. CI runs them on every pull request that changes code.
 
 | Kind             | Where                                                                    | How                                                                                                                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Community plugin | Your own repository, on npm under a name you own                         | [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins), then [Publish a plugin](/docs/5.x/how-to/publish-a-plugin). Copy the layout of [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios). |
+| Community plugin | Your repository, on npm under a name you own                             | [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins), then [Publish a plugin](/docs/5.x/how-to/publish-a-plugin). Copy the layout of [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios). |
 | Official plugin  | `packages/plugin-<name>/` in kubb-labs/plugins, as `@kubb/plugin-<name>` | [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name, then follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin).                   |
 
 ## Getting help

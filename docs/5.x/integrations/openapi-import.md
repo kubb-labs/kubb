@@ -11,13 +11,13 @@ navigation:
 
 # Import an OpenAPI spec in TypeScript with openapi-import
 
-[`openapi-import`](https://github.com/kubb-labs/openapi-import) lets you import a spec like a TypeScript module and get the output of every plugin in your `kubb.config.ts`, without generated files:
+[`openapi-import`](https://github.com/kubb-labs/openapi-import) lets you import a spec like a TypeScript module, with the output of every plugin in your `kubb.config.ts` and no generated files:
 
 ```ts
 import { type Pet, petStatusEnum } from './petStore.openapi.yaml'
 ```
 
-It is a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712). `tsc` and your editor type-check the plugin output in place of the spec. Go to definition, hover, and rename jump between the types and the spec keys. Your bundler supplies the values at run time:
+As a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712), it lets `tsc` and your editor type-check the plugin output in place of the spec. Go to definition, hover, and rename jump between the types and the spec keys. Your bundler supplies the values at run time:
 
 ```mermaid
 flowchart LR
@@ -119,7 +119,7 @@ export default defineConfig({
 })
 ```
 
-The types and the values then come from the same import:
+The types and values then come from one import:
 
 ```ts [src/pets.ts]
 import { type GetPetByIdPath, type GetPetByIdResponse, petStatusEnum } from '../petStore.openapi.yaml'
@@ -133,7 +133,7 @@ export async function getAvailablePet({ petId }: GetPetByIdPath): Promise<GetPet
 ```
 
 - A config with an `input` also writes the generated files at build time. Leave `input` out to import specs only.
-- The bundler reads `kubb.config.ts` once, so restart it after you change the config.
+- The bundler reads `kubb.config.ts` once, so restart it after a config change.
 
 ## Limits
 
@@ -141,4 +141,4 @@ export async function getAvailablePet({ petId }: GetPetByIdPath): Promise<GetPet
 - Files that `kubb.config.ts` imports are not watched. Restart the TypeScript server after you change them.
 - A changed spec runs a full Kubb build: about 0.4 s for a 10 KB spec and 2.6 s for a 1.4 MB spec.
 
-The [README](https://github.com/kubb-labs/openapi-import#limits) lists the editor and `$ref` limits. For a working setup, see [`examples/pet-store`](https://github.com/kubb-labs/openapi-import/tree/main/examples/pet-store).
+The [README](https://github.com/kubb-labs/openapi-import#limits) lists the editor and `$ref` limits, and [`examples/pet-store`](https://github.com/kubb-labs/openapi-import/tree/main/examples/pet-store) is a working setup.

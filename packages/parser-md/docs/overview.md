@@ -2,14 +2,14 @@
 
 The Markdown parser writes the `.md` and `.markdown` files that plugins generate, with YAML frontmatter from each file's `meta.frontmatter`.
 
-It joins each file's source blocks with blank lines and writes the frontmatter above the content.
+Below the frontmatter, it joins each file's source blocks with blank lines.
 
 ## Setup
 
 No setup is needed. `defineConfig` and the bundler integrations register `parserMd()` by default, next to `parserTs()` and `parserTsx()`.
 
 > [!WARNING]
-> A custom `parsers` array replaces the default set, so add `parserMd()` to it yourself and list every parser your plugins need. A file that no parser claims is written as its source text only, without imports, exports, banner, or footer.
+> A custom `parsers` array replaces the default set, so list `parserMd()` and every other parser your plugins need. A file no parser claims is written as its source text only, without imports, exports, banner, or footer.
 
 ## Options worth knowing
 
@@ -23,7 +23,7 @@ The parser takes no options. A plugin controls the output per file:
 
 ## Example
 
-This config sets a custom `parsers` array that keeps the Markdown parser. A plugin file with `meta.frontmatter` then prints like this:
+This config sets a custom `parsers` array that keeps the Markdown parser. A plugin file with `meta.frontmatter` prints like this:
 
 ::code-group
 

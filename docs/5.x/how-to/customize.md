@@ -11,7 +11,7 @@ navigation:
 
 # Customize generated code
 
-You change what a plugin generates with one of these options, without forking it:
+Three plugin options change what a plugin generates without forking it:
 
 | You want to change                                              | Use                          | Applies to                                                  |
 | --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
@@ -19,7 +19,7 @@ You change what a plugin generates with one of these options, without forking it
 | The schema itself, such as a field type, a name, or metadata    | [`macros`](#macros)          | Every plugin you pass the macro to                          |
 | The code printed for one schema type, such as `date`            | [`printer.nodes`](#printers) | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-faker` |
 
-Macros run before the resolver, so when a macro changes a name, the generated names, paths, and files follow:
+Macros run before the resolver, so when a macro renames a node, the generated names, paths, and files follow:
 
 ```mermaid
 flowchart LR
@@ -31,11 +31,11 @@ flowchart LR
 ```
 
 > [!TIP]
-> An override gets its context as `this` and as its second argument. In an arrow function, read it from the second argument, such as `(node, ctx) => ctx!.base(node)`. The second argument is typed as optional, so assert it with `!`.
+> An override gets its context as `this` and as its second argument. In an arrow function, read the second argument and assert it with `!`, since it is typed as optional: `(node, ctx) => ctx!.base(node)`.
 
 ## Resolvers {#resolvers}
 
-A resolver names every symbol and file a plugin writes. Pass only the methods you replace to the plugin's `resolver` option. The rest keep their defaults.
+A resolver names every symbol and file a plugin writes. Pass only the methods you replace to the plugin's `resolver` option, and the rest keep their defaults.
 
 | Method                              | Builds                                         | Plugin                                                      |
 | ----------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
@@ -45,7 +45,7 @@ A resolver names every symbol and file a plugin writes. Pass only the methods yo
 | `query.keyName(node)`               | A query key, such as `getPetByIdQueryKey`      | `@kubb/plugin-react-query`, `@kubb/plugin-vue-query`        |
 | `response.status(node, statusCode)` | A response name, such as `GetPetByIdStatus200` | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-faker` |
 
-Each plugin's options page lists its own namespaces. [Resolver overrides](/docs/5.x/reference/kit/resolvers#resolver-overrides) has the signatures. [`resolver`](/docs/5.x/reference/plugin-options#resolver) lists the shared members.
+Each plugin's options page lists its own namespaces. See [Resolver overrides](/docs/5.x/reference/kit/resolvers#resolver-overrides) for the signatures and [`resolver`](/docs/5.x/reference/plugin-options#resolver) for the shared members.
 
 ::code-group
 
@@ -173,7 +173,7 @@ export const macroUntagged = defineMacro({
 
 ### Register a macro
 
-Pass macros through a plugin's `macros` option, or register them in your own plugin's `setup` with the `addMacro` composable. A plugin passes its own `macros` option to `addMacro` too. Within the same `enforce` group, macros run in the order they are added, so the user's macros run after the plugin's. A macro with `enforce: 'pre'` still runs before one without `enforce`. Macros run per plugin, so they never change the nodes another plugin sees.
+Pass macros through a plugin's `macros` option, or call the `addMacro` composable in your own plugin's `setup`. A plugin passes its `macros` option to `addMacro` too. Within one `enforce` group, macros run in the order added, so the user's macros run after the plugin's. Macros run per plugin and never change the nodes another plugin sees.
 
 ```typescript [plugin.ts]
 import { addMacro, ast, defineExtension, defineMacro, type PluginType } from 'kubb/kit'
@@ -203,7 +203,7 @@ The diagram applies `macroIntegerToString` and `macroDropDescriptions` to a `Pet
 ::
 
 > [!TIP]
-> Keep macros pure. Return a new node instead of mutating the input, because every plugin shares the same AST nodes.
+> Keep macros pure. Every plugin shares the same AST nodes, so return a new node instead of mutating the input.
 
 ### Rename a schema
 
@@ -281,7 +281,7 @@ export default defineConfig({
 
 ## Printers {#printers}
 
-`printer.nodes` replaces the handler that prints one schema type, such as `date` or `object`. A handler returns code as a string. To change the schema itself, use [macros](#macros).
+`printer.nodes` replaces the handler that prints one schema type, such as `date` or `object`. A handler returns code as a string. To change the schema itself, use a [macro](#macros).
 
 | Plugin               | A handler returns                            | Inside a handler                                                                                                      |
 | -------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -345,8 +345,8 @@ pluginFaker({
 
 ### TypeScript handlers
 
-`this.transform(node)` returns a string, so a handler that passes it to `ts.factory` breaks. Build the type as a string.
+`this.transform(node)` returns a string, so passing it to `ts.factory` breaks. Build the type as a string.
 
 ### Zod encode and decode
 
-`this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. Type the handlers as `PrinterZodNodes` from `@kubb/plugin-zod` to read it. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows a direction-aware handler.
+`this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. To read it, type the handlers as `PrinterZodNodes` from `@kubb/plugin-zod`. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows a direction-aware handler.

@@ -11,22 +11,22 @@ navigation:
 
 # Publish a plugin
 
-Once your plugin is in the Kubb registry, users install it with `kubb add` and find it on [kubb.dev/extensions](/extensions) and in Kubb Studio. You package it, publish it, and submit it. Adapters and parsers follow the same steps. Start from a working plugin with a test, such as the one from [Create a plugin](/docs/5.x/tutorials/creating-plugins).
+A plugin in the Kubb registry installs with `kubb add` and appears on [kubb.dev/extensions](/extensions) and in Kubb Studio. Adapters and parsers follow the same steps. Start from a working plugin with a test, such as the one from [Create a plugin](/docs/5.x/tutorials/creating-plugins).
 
 > [!TIP]
-> A package already on npm still needs the manifest and the `docs/` folder in a published version. Add them, publish a new version, then go to [Submit to the registry](#submit-to-the-registry).
+> A package already on npm still needs the manifest and `docs/` in a published version. Add them, publish a new version, then [submit it](#submit-to-the-registry).
 
 ::steps{level="2"}
 
 ## Build the package
 
-Export the factory from the package entry point. Give relative imports a `.js` extension so the compiled ESM works in Node:
+Export the factory from the package entry point. Give relative imports a `.js` extension so the compiled ESM runs in Node:
 
 ```typescript [src/index.ts]
 export { pluginExample } from './plugin.js'
 ```
 
-Add a TypeScript build config and these `package.json` fields. Replace the package name with an available name you own:
+Add a TypeScript build config and these `package.json` fields, with a package name you own:
 
 :::code-tree{defaultValue="package.json"}
 
@@ -76,9 +76,9 @@ Before you publish, check that:
 
 - `files` ships the build, the manifest, and the `docs/` folder.
 - `exports` lists `kubb-extension.json` and `package.json`, because an `exports` map hides every path it does not list.
-- `repository` points to a GitHub repository you own, or one in an organization you belong to.
-- `kubb` or `@kubb/core` is a peer dependency, not a bundled one. Keep `kubb` as a dev dependency too, to build and test locally.
-- A `preinstall`, `install`, or `postinstall` script is allowed only when the overview explains what it does.
+- `repository` points to a GitHub repository you own or one in an organization you belong to.
+- `kubb` or `@kubb/core` is a peer dependency, not bundled. Keep `kubb` as a dev dependency too, to build and test locally.
+- A `preinstall`, `install`, or `postinstall` script is allowed only when the overview explains it.
 
 ## Add the manifest
 
@@ -98,9 +98,9 @@ Create `kubb-extension.json` at the package root. It tells the registry, `kubb a
 ```
 
 - Set `name` to the plugin's `meta.name` and `export` to the factory that `src/index.ts` exports.
-- Give `meta.compatibility` in `src/plugin.ts` the same ranges, so Kubb checks them at runtime too. With a bundler, [import `compatibility` from the manifest](/docs/5.x/reference/kit/manifest#import-compatibility-into-meta).
+- Give `meta.compatibility` in `src/plugin.ts` the same ranges so Kubb checks them at runtime too. With a bundler, [import `compatibility` from the manifest](/docs/5.x/reference/kit/manifest#import-compatibility-into-meta).
 
-[Extension manifest](/docs/5.x/reference/kit/manifest) lists every field and the `options` Studio shows as a form.
+[Extension manifest](/docs/5.x/reference/kit/manifest) lists every field, including the `options` Studio shows as a form.
 
 ## Write the docs {#write-the-docs}
 
@@ -126,7 +126,7 @@ Writes a comment with the HTTP method and path of every operation.
 Runs on its own and needs no other plugin.
 ```
 
-Leave install commands out of the overview. The page already shows them, and validation fails on them. [Extension docs](/docs/5.x/reference/kit/extension-docs) has the rules for the overview, guide names, and Markdown. Also ship a README with installation and a Kubb config example, and a license file.
+Leave install commands out of the overview: the page already shows them, and validation fails on them. [Extension docs](/docs/5.x/reference/kit/extension-docs) has the rules for the overview, guide names, and Markdown. Also ship a license file and a README with installation and a Kubb config example.
 
 ## Check the tarball
 
@@ -138,7 +138,7 @@ npm pack --dry-run
 npm pack
 ```
 
-Check that the dry run lists `dist/`, `kubb-extension.json`, `docs/`, and `package.json`, with no fixtures, tests, or generated client files. `prepack` runs the build and the test first.
+The dry run should list `dist/`, `kubb-extension.json`, `docs/`, and `package.json`, with no fixtures, tests, or generated client files. `prepack` runs the build and the test first.
 
 ## Publish a version
 
@@ -146,7 +146,7 @@ Check that the dry run lists `dist/`, `kubb-extension.json`, `docs/`, and `packa
 
 ::::tabs-item{label="npm"}
 
-Set a version that npm does not have yet, then sign in and publish:
+Set a version npm does not have yet, then sign in and publish:
 
 ```shell [Terminal]
 npm login
@@ -157,7 +157,7 @@ npm publish --access public
 
 ::::tabs-item{label="GitHub release"}
 
-If the package is not on npm, users install it from a GitHub release. `kubb add` installs `github:<owner>/<repo>#<commit>`, so nothing builds on the user's machine. The release must meet these rules:
+A package not on npm installs from a GitHub release. `kubb add` installs `github:<owner>/<repo>#<commit>`, so nothing builds on the user's machine. The release must meet these rules:
 
 - The package sits at the repository root. A scoped name uses your GitHub owner, such as `@acme/` for `github.com/acme`.
 - `dist/` is committed. `main`, `module`, and `exports` point to committed files, and `files` lists them and `kubb-extension.json`.
@@ -184,7 +184,7 @@ Open a [submission issue](https://github.com/kubb-labs/registry/issues/new?templ
 
 In **Categories**, tick every category that fits. The first tick is the main one.
 
-Within minutes, a workflow opens a review pull request with the record and links it on your issue. If the workflow reports a problem instead, fix it and edit the issue to submit again. Your id is `<owner>/<slug>`, such as `acme/kubb-plugin-example`.
+Within minutes, a workflow opens a review pull request with the record and links it on your issue. If it reports a problem instead, fix it and edit the issue to submit again. Your id is `<owner>/<slug>`, such as `acme/kubb-plugin-example`.
 
 ## Wait for the review {#review}
 
@@ -200,9 +200,9 @@ flowchart LR
 
 Checks on the pull request validate the record and the docs, and load your extension with install scripts off. A maintainer then reviews the package against [`REVIEW.md`](https://github.com/kubb-labs/registry/blob/main/REVIEW.md).
 
-After the pull request exists, editing the issue no longer submits it again. When a check fails or the maintainer asks for changes, publish a fixed version and reply in the pull request. See [Registry checks](#registry-checks).
+Once the pull request exists, editing the issue no longer resubmits. When a check fails or the maintainer asks for changes, publish a fixed version and reply in the pull request. See [Registry checks](#registry-checks).
 
-After the merge, the registry lists the extension within minutes. Users install it with:
+The registry lists the extension within minutes of the merge. Users install it with:
 
 ```shell [Terminal]
 kubb add acme/kubb-plugin-example
@@ -212,12 +212,10 @@ kubb add acme/kubb-plugin-example
 
 ## Release a new version
 
-A new version does not change what `kubb add` installs. Every Monday, a workflow opens a pull request that moves each pin to the latest npm version or GitHub release, with the same review. After the merge, users get it with [`kubb update`](/docs/5.x/reference/commands/update).
+Publishing a new version does not change what `kubb add` installs. Every Monday, a workflow opens a pull request that moves each pin to the latest npm version or GitHub release, with the same review. After the merge, users get it with [`kubb update`](/docs/5.x/reference/commands/update).
 
 ## Less common cases {#less-common-cases}
 
 ### Registry checks {#registry-checks}
 
-When the registry reviews a version you submit, it reads `kubb-extension.json` and `docs/` from the npm tarball or GitHub release, plus `package.json` for a GitHub release. Ship these files before you submit.
-
-See [Check the tarball](#check-the-tarball) and [Manifest validation](/docs/5.x/reference/kit/manifest#manifest-validation).
+The registry reads `kubb-extension.json` and `docs/` from the npm tarball or GitHub release, plus `package.json` for a GitHub release. Ship these files before you submit. See [Check the tarball](#check-the-tarball) and [Manifest validation](/docs/5.x/reference/kit/manifest#manifest-validation).

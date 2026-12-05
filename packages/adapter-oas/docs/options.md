@@ -1,6 +1,6 @@
 # Options
 
-Pass these options to `adapterOas()`. All of them are optional.
+Pass these options to `adapterOas()`. All are optional.
 
 ## Options overview
 
@@ -27,7 +27,7 @@ Pass these options to `adapterOas()`. All of them are optional.
 
 #### validate
 
-Set it to `true` to check the spec while generating and report each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning, without stopping the build. The check is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
+`true` checks the spec while generating and reports each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning, without stopping the build. It is off by default because it slows down a large spec. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
 
 |          |           |
 | -------- | --------- |
@@ -55,7 +55,7 @@ Picks the `servers` entry that becomes the document `baseURL`, and fills in its 
 | Required | `false`                                                  |
 | Default  | None, so `baseURL` is `null`                             |
 
-- `index`: position in the `servers` array, usually `0`. Plugins read it as `meta.serverIndex` to pick the same position in an operation's or a path's own `servers`. `meta.servers` and those lists leave out entries without a `url`, so the position shifts when such an entry comes before the selected one.
+- `index`: position in the `servers` array, usually `0`. Plugins read it as `meta.serverIndex` to pick the same position in an operation's or path's own `servers`. `meta.servers` and those lists skip entries without a `url`, so such an entry before the selected one shifts the position.
 - `variables`: placeholder values. A variable you leave out uses its spec `default`.
 
 ```typescript
@@ -65,7 +65,7 @@ adapterOas({ server: { index: 0, variables: { env: 'prod' } } })
 ```
 
 > [!WARNING]
-> Banners read this `baseURL` as `BannerMeta.baseURL`, but it does not set request URLs. For those, set `baseURL` on `@kubb/plugin-fetch`, `@kubb/plugin-axios`, or `@kubb/plugin-msw`.
+> Banners read this `baseURL` as `BannerMeta.baseURL`, but it does not set request URLs. Set `baseURL` on `@kubb/plugin-fetch`, `@kubb/plugin-axios`, or `@kubb/plugin-msw` for those.
 
 ### Schema shape
 
@@ -184,7 +184,7 @@ await getPet({ path: { storeId, petId } })
 
 ::
 
-An operation with a `matrix` path parameter keeps all its path parameter names, because a matrix value sends the name.
+An operation with a `matrix` path parameter keeps all its path parameter names, because a matrix value carries the name.
 
 ### Type mapping
 
@@ -222,7 +222,7 @@ Types all three as a JavaScript `Date`, which needs parsing to revive from JSON.
 
 ::
 
-To type each format on its own, pass an object. `dateTime` takes every value above, `date` and `time` take `false`, `'string'`, or `'date'`, and a key you leave out is `'string'`.
+To type each format on its own, pass an object. `dateTime` takes every value above. `date` and `time` take `false`, `'string'`, or `'date'`. A key you leave out is `'string'`.
 
 #### integerType
 
@@ -237,7 +237,7 @@ How `format: int64` and `format: uint64` integers are typed. Other integers are 
 ::field-group
 
 :::field{name="'bigint'"}
-Keeps 64-bit IDs exact. `JSON.stringify` and `JSON.parse` cannot round-trip a bigint, so use it only when the app handles bigint serialization.
+Keeps 64-bit IDs exact. `JSON.stringify` and `JSON.parse` cannot round-trip a bigint, so use it only when the app serializes bigints itself.
 :::
 
 :::field{name="'number'"}
@@ -274,7 +274,7 @@ Marks a value callers should not use, to match a legacy API. Inside `not`, `if`,
 
 #### emptySchemaType
 
-Type of a schema with nothing to infer a type from, such as `{}` or a response without a schema. It takes the [`unknownType`](#unknowntype) values.
+Type of a schema with nothing to infer a type from, such as `{}` or a response without a schema. Takes the [`unknownType`](#unknowntype) values.
 
 |          |                                          |
 | -------- | ---------------------------------------- |

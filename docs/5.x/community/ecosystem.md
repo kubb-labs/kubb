@@ -18,7 +18,7 @@ Projects and articles from the Kubb community.
 ::card-group
 
 :::card{title="KOPER" to="https://github.com/dxloop/koper"}
-A full-stack framework that uses Kubb for type-safe API integration.
+A full-stack framework that uses Kubb for type-safe API calls.
 :::
 
 :::card{title="Xata MCP Server" to="https://xata.io/blog/built-xata-mcp-server"}
@@ -52,7 +52,7 @@ Combines Kubb, Axios, and the Next.js App Router.
 :::
 
 :::card{title="Orval vs Kubb vs openapi-typescript in 2026" to="https://www.pistack.xyz/posts/2026-10-01-orval-vs-kubb-vs-openapi-typescript-typescript-client-generators/"}
-Pi Stack compares TypeScript API client generators, including Kubb.
+Pi Stack compares TypeScript API client generators, Kubb included.
 :::
 
 :::card{title="Meilleurs générateurs de clients TypeScript OpenAPI en 2027" to="https://dev.to/antoine_laurentt/meilleurs-generateurs-de-clients-typescript-openapi-en-2027-42cj"}
@@ -72,4 +72,4 @@ Apidog benchmarks Kubb, Hey API, Orval, and openapi-typescript on GitHub's REST 
 
 ## Community
 
-Built something with Kubb? Share it on [GitHub Discussions](https://github.com/kubb-labs/kubb/discussions) and we will add it here.
+Share a Kubb project on [GitHub Discussions](https://github.com/kubb-labs/kubb/discussions) to get it listed here.

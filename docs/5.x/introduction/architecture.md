@@ -38,14 +38,14 @@ Take `GET /pet/{petId}` (`getPetById`), whose response refers to a `Pet` schema:
 
 ## Adapters {#adapters}
 
-An adapter handles everything specific to the input format: references, nullability, discriminators, and formats. The default is the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas). A [custom adapter](/docs/5.x/reference/kit/adapters) converts another format into the same AST, so every plugin works with it.
+An adapter handles what is specific to the input format: references, nullability, discriminators, and formats. The default is the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas). A [custom adapter](/docs/5.x/reference/kit/adapters) converts another format into the same AST, so every plugin works with it.
 
 ::flow-diagram{preset="adapter"}
 ::
 
 ## AST {#ast}
 
-The AST is the model the adapter and the plugins share, so no plugin resolves references itself. An `InputNode` holds the reusable schemas and the operations, and operations link parameters, request bodies, and responses to schema nodes.
+The adapter and the plugins share the AST, so no plugin resolves references itself. An `InputNode` holds the reusable schemas and the operations. Operations link parameters, request bodies, and responses to schema nodes.
 
 ::ast-tree
 ::
@@ -54,7 +54,7 @@ Every node has a `kind`, and schema nodes also have a `type`. See [AST and node 
 
 ## Plugins {#plugins}
 
-Each plugin owns one output, such as types, a client, or your own files. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`. Its `setup` runs once and registers templates, a resolver, and macros.
+Each plugin owns one output, such as types, a client, or your own files. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`. Its `setup` runs once to register templates, a resolver, and macros.
 
 ::plugin-anatomy
 ::
@@ -73,15 +73,15 @@ A template turns AST nodes of one kind into files.
 
 ### Resolvers {#resolvers}
 
-A resolver decides identifiers, file names, and paths. A plugin that builds on another reads its resolver, so the Axios client still imports the right names after you rename the types. See [Resolvers](/docs/5.x/how-to/customize#resolvers).
+A resolver decides identifiers, file names, and paths. A plugin that builds on another reads its resolver, so the Axios client imports the right names after you rename the types. See [Resolvers](/docs/5.x/how-to/customize#resolvers).
 
 ### Macros and printers {#macros}
 
-A macro rewrites AST nodes before the templates see them, per plugin, so a change reaches every template of that plugin and no other. A printer turns a schema node into code for one target, such as a TypeScript type or a Zod expression. See [Macros](/docs/5.x/how-to/customize#macros) and [Printers](/docs/5.x/how-to/customize#printers).
+A macro rewrites AST nodes before the templates see them. It runs per plugin, so a change reaches every template of that plugin and no other. A printer turns a schema node into code for one target, such as a TypeScript type or a Zod expression. See [Macros](/docs/5.x/how-to/customize#macros) and [Printers](/docs/5.x/how-to/customize#printers).
 
 ### Renderers {#renderers}
 
-A renderer turns the elements a template returns into `FileNode`s. `jsxRenderer` from `kubb/jsx` renders JSX without React, and kit uses it unless you pass another with `addTemplate(template, { renderer })`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
+A renderer turns the elements a template returns into `FileNode`s. Kit uses `jsxRenderer` from `kubb/jsx`, which renders JSX without React, unless you pass another with `addTemplate(template, { renderer })`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
 
 ### Lifecycle {#lifecycle}
 
@@ -109,7 +109,7 @@ flowchart LR
   B -->|none| D[Fail: dependency cycle]
 ```
 
-[Dependencies](/docs/5.x/reference/kit/extensions#dependencies) win over `enforce`, and ties keep their order in `plugins`. With `plugins: [pluginAxios(), pluginTs()]`, `plugin-ts` comes first because `plugin-axios` depends on it. `plugin-barrel`, which `defineConfig` adds, sets `enforce: 'post'`, so it runs last and sees every file the others emitted.
+[Dependencies](/docs/5.x/reference/kit/extensions#dependencies) win over `enforce`, and ties keep their order in `plugins`. With `plugins: [pluginAxios(), pluginTs()]`, `plugin-ts` comes first because `plugin-axios` depends on it. `defineConfig` adds `plugin-barrel`, which sets `enforce: 'post'`, so it runs last and sees every file the others emitted.
 
 ## Parsers {#parsers}
 
@@ -118,7 +118,7 @@ Kubb sends each `FileNode` to the parser that claims its extension. Without a `p
 ::flow-diagram{preset="parsers"}
 ::
 
-To write one, see [Parsers](/docs/5.x/reference/kit/parsers).
+To write a parser, see [Parsers](/docs/5.x/reference/kit/parsers).
 
 ## Storage {#storage}
 

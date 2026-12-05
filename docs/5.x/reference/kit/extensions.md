@@ -13,11 +13,11 @@ navigation:
 
 # Extensions
 
-`defineExtension` from `kubb/kit` defines an extension: a plugin, an adapter, or a parser. You pass it a definition object, and it returns a factory. The config calls that factory with the user's options.
+`defineExtension` from `kubb/kit` defines an extension: a plugin, an adapter, or a parser. It takes a definition object and returns a factory, which the config calls with the user's options.
 
 ## `defineExtension` {#define-extension}
 
-`kind` picks what you define. The other fields follow from it:
+`kind` picks the type of extension, and the other fields follow from it:
 
 |                   | Plugin                                                                                    | Adapter                                                             | Parser                                     |
 | ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------ |
@@ -62,7 +62,7 @@ export const pluginExample = defineExtension({
 | `docs`          | `string`                           | URL of the extension's docs page.                                                              |
 | `issues`        | `string`                           | Issue tracker URL. Kubb prints it as the `report:` link when the extension crashes.            |
 
-Import `version` from `package.json` and `compatibility` from `kubb-extension.json`, so each lives in one file. [Import `compatibility` into `meta`](/docs/5.x/reference/kit/manifest#import-compatibility-into-meta) shows how. Named JSON imports need a bundler that inlines them, such as tsdown.
+Import `version` from `package.json` and `compatibility` from `kubb-extension.json`, so each lives in one file, as [Import `compatibility` into `meta`](/docs/5.x/reference/kit/manifest#import-compatibility-into-meta) shows. Named JSON imports need a bundler that inlines them, such as tsdown.
 
 ### Compatibility checks
 
@@ -70,7 +70,7 @@ Before any plugin runs, Kubb checks each extension's `meta.compatibility` agains
 
 ## `dependencies` {#dependencies}
 
-Only plugins take `dependencies`: the plugins yours builds on, keyed by `meta.name`. Kubb runs them first.
+Only plugins take `dependencies`: the plugins one builds on, keyed by `meta.name`. Kubb runs them first.
 
 ```typescript [plugin-example.ts]
 import { defineExtension } from 'kubb/kit'
@@ -133,25 +133,25 @@ The extension the factory returns gets `name` (from `meta.name`), `meta`, and th
 
 ### Compatibility ranges {#compatibility-ranges}
 
-When a run fails with [`KUBB_INCOMPATIBLE_EXTENSION`](/docs/5.x/reference/diagnostics#kubb-incompatible-extension), an extension's `meta.compatibility` does not match the running `@kubb/core` or Node.js.
+These rules apply to the [compatibility check](#compatibility-checks):
 
-- `kubb add` checks it before it installs.
+- `kubb add` checks the ranges before it installs.
 - Prereleases compare like releases.
 - A canary build (`0.0.0-canary-*`) skips the `kubb` range.
 
 ### Array dependencies {#array-dependencies}
 
-When a plugin declares [`dependencies`](#dependencies) as an array, such as `dependencies: ['plugin-ts']`, the array still works but only orders plugins.
+A plugin can still declare [`dependencies`](#dependencies) as an array, such as `dependencies: ['plugin-ts']`. Both forms set the order, but only the record checks plugins:
 
 | Form                          | A missing plugin                                                | Versions                                                                                               |
 | ----------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | An array of plugin names      | Skipped. It never raises `KUBB_MISSING_DEPENDENCY`.             | Not checked                                                                                            |
 | A record keyed by plugin name | A missing required plugin fails the run before any plugin runs. | Out of range fails the run before any plugin runs. A dependency without `meta.version` is not checked. |
 
-Both forms set the order. Use the record form to fail early when a required plugin is missing or out of range.
+Use the record form to fail early when a required plugin is missing or out of range.
 
 ### Hand-written extensions {#hand-written-extensions}
 
-When you write a plugin or parser object by hand instead of calling a factory, give it `meta`.
+A plugin or parser object written by hand, not returned by a factory, needs a `meta`. Kubb checks `meta.compatibility` only when `meta` is set.
 
-- An object without `meta` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).
+- A plugin object with neither `meta` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options). With only `name`, Kubb uses `{ name }` as its `meta`.

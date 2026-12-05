@@ -15,8 +15,6 @@ navigation:
 
 Kubb turns an API spec into the code your app uses to call that API: types, clients, query hooks, validators, and mocks. You pick the outputs with plugins in one `kubb.config.ts`. When the spec changes, run Kubb again and the code follows.
 
-Generate [TypeScript types](/extensions/kubb-labs/plugin-ts), [Axios](/extensions/kubb-labs/plugin-axios) and [Fetch](/extensions/kubb-labs/plugin-fetch) clients, [TanStack Query hooks](/extensions/kubb-labs/plugin-react-query), [Zod schemas](/extensions/kubb-labs/plugin-zod), and [Faker](/extensions/kubb-labs/plugin-faker) and [MSW](/extensions/kubb-labs/plugin-msw) mocks from an [OpenAPI spec](/extensions/kubb-labs/adapter-oas) with Kubb.
-
 ## What Kubb generates
 
 | Output                                 | Plugins                                                                                                                                                                          |
@@ -47,7 +45,7 @@ export default defineConfig({
 })
 ```
 
-The adapter turns the spec into AST nodes, and each plugin generates files from those nodes. [Architecture](/docs/5.x/introduction/architecture) explains each stage.
+The adapter turns the spec into AST nodes, and each plugin generates files from them. [Architecture](/docs/5.x/introduction/architecture) explains each stage.
 
 ::spec-journey
 ::

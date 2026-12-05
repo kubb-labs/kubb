@@ -10,7 +10,7 @@ navigation:
 
 # Publish Kubb snapshots with GitLab CI
 
-A GitLab job runs `kubb studio snapshot` on each merge request and protected branch. Meet the [prerequisites](/docs/5.x/integrations/ci#prerequisites) first: Kubb 5.6.2 or later, `tsdown`, and a CI key stored as `KUBB_TOKEN`.
+A GitLab job runs `kubb studio snapshot` on each merge request and protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later, `tsdown`, and a CI key stored as `KUBB_TOKEN`.
 
 ## Add the job
 
@@ -28,16 +28,16 @@ snapshot:
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $KUBB_TOKEN
 ```
 
-- The second rule snapshots every protected branch, such as `main` or a release branch, so a merge request has a snapshot of its target branch to compare with.
+- The second rule snapshots every protected branch, such as `main`, so each merge request has a target branch snapshot to compare with.
 - Kubb names a branch snapshot after GitLab's branch slug, so `release/1.0` and `release-1.0` share one. Give protected branches names that stay distinct as slugs.
-- Both rules need `KUBB_TOKEN`, so a pipeline without the key, such as one for an unprotected branch or a fork, skips the job before `npm ci` runs.
+- Both rules need `KUBB_TOKEN`, so a pipeline without it, such as one for an unprotected branch or a fork, skips the job before `npm ci`.
 
 > [!IMPORTANT]
-> By default, GitLab does not pass protected variables to merge request pipelines. In GitLab 18.1 or later, select **Allow merge request pipelines to access protected variables and runners** under **Settings › CI/CD › Variables**. The pipeline then gets `KUBB_TOKEN` only when the source and target branches are both protected and in the same project, and the user who starts it can merge into the target branch. See [merge request pipelines](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#control-access-to-protected-variables-and-runners).
+> By default, GitLab does not pass protected variables to merge request pipelines. In GitLab 18.1 or later, select **Allow merge request pipelines to access protected variables and runners** under **Settings › CI/CD › Variables**. The pipeline then gets `KUBB_TOKEN` only when both branches are protected and in the same project, and the user who starts it can merge into the target branch. See [merge request pipelines](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#control-access-to-protected-variables-and-runners).
 
 ## Post the result as a merge request note
 
-Save the `--json` output and run this script. It updates one note per merge request and needs only Node:
+Save the `--json` output and run this script, which updates one note per merge request and needs only Node:
 
 ```yaml [.gitlab-ci.yml]
 script:
@@ -47,9 +47,9 @@ script:
 ```
 
 > [!IMPORTANT]
-> Writing a note needs a project access token with the `api` scope, stored as `GITLAB_API_TOKEN`. `CI_JOB_TOKEN` does not carry that scope.
+> Writing a note needs a project access token with the `api` scope, stored as `GITLAB_API_TOKEN`. `CI_JOB_TOKEN` lacks that scope.
 >
-> Mark `GITLAB_API_TOKEN` as **Protected** too, like `KUBB_TOKEN`. Masking only hides the value in job logs: any code the job runs can read it, including install scripts that `npm ci` runs. The `rules` skip the job without `KUBB_TOKEN`, and the last script line skips the note without `GITLAB_API_TOKEN`.
+> Mark `GITLAB_API_TOKEN` as **Protected**, like `KUBB_TOKEN`. Masking only hides the value in job logs. Any code the job runs can still read it, including `npm ci` install scripts. Without the token, the last script line skips the note.
 >
 > Give the token the lowest role that can comment on merge requests, such as Reporter, and an expiry date.
 

@@ -59,9 +59,9 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Kubb version
 
-The action runs `node_modules/.bin/kubb` from `working-directory`, so the snapshot uses the Kubb version your config and plugins are built against. That install must be Kubb 5.6.2 or later. Without one, the action runs `npx` with `@kubb/cli@^5.30.1` and `@kubb/studio@^5.30.1`.
+The action runs `node_modules/.bin/kubb` from `working-directory`, so the snapshot uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.30.1` and `@kubb/studio@^5.30.1`.
 
-When the repository has no `tsdown` of its own, the action puts a pinned tsdown on `PATH` for the snapshot.
+When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` for the snapshot.
 
 ## Pull request comment
 
@@ -84,12 +84,12 @@ See [Pull request comment details](#pull-request-comment-details).
 
 These cases apply when the action runs on a pull request.
 
-- Deleting a closed pull request's agent is best effort. If the delete fails, the action logs a warning. Studio's idle cleanup removes the agent later.
+- Deleting a closed pull request's agent is best effort. When it fails, the action logs a warning, and Studio's idle cleanup removes the agent later.
 - When a `kubb/init-*` pull request is already open, the action stops without opening another.
 
 #### Pull request comment details
 
-The comment opens with the package name, version, and an `npm i <tarball-url>` command. Two sections then compare the generated files, each with a collapsed list of up to 50 files:
+Two sections compare the generated files, each with a collapsed list of up to 50 files:
 
 | Section                             | Compares with                                                                             | Without a base                                        |
 | ----------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |

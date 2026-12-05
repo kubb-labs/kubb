@@ -13,7 +13,7 @@ navigation:
 
 # Give an assistant the Kubb docs
 
-An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, not an older version. Pick the option your assistant supports.
+An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, not an older version.
 
 | Option                  | Works with                                       | Context it loads                       |
 | ----------------------- | ------------------------------------------------ | -------------------------------------- |
@@ -34,11 +34,11 @@ Run the setup and select your assistant:
 npx ctx7 setup
 ```
 
-The setup connects Context7 through MCP or installs its docs skill, as you choose.
+It connects Context7 through MCP or installs its docs skill, as you choose.
 
 ### Ask with Context7
 
-Include `use context7` in your prompt. Add the library ID to skip the library search:
+Include `use context7` in your prompt. The library ID skips the library search:
 
 ```text [Prompt]
 Create a kubb.config.ts that generates TypeScript types, a Fetch client, and React Query hooks
@@ -57,7 +57,7 @@ from ./petStore.yaml. Use Context7 library /kubb-labs/kubb.
 | [`https://kubb.dev/llms.txt`](https://kubb.dev/llms.txt)           | A table of contents with a one-line description per page |
 | [`https://kubb.dev/llms-full.txt`](https://kubb.dev/llms-full.txt) | The complete docs in one file                            |
 
-Use the full file for complete coverage:
+For complete coverage, use the full file:
 
 ```text [Prompt]
 Read https://kubb.dev/llms-full.txt and answer questions about Kubb.

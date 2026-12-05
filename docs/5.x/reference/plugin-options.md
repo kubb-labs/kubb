@@ -13,7 +13,7 @@ navigation:
 
 # Shared plugin options
 
-Every plugin that writes files takes these options to set where it writes, what it generates, and how it names files. A plugin's own options page lists only its defaults. `@kubb/plugin-barrel` takes none and reads [`output.barrel`](#output-barrel). `@kubb/plugin-redoc` takes only `output.path`.
+Every plugin that writes files takes these options. They set where it writes, what it generates, and how it names files. A plugin's options page lists only its defaults for these options. `@kubb/plugin-barrel` takes none and reads [`output.barrel`](#output-barrel). `@kubb/plugin-redoc` takes only `output.path`.
 
 ## output {#output}
 
@@ -26,7 +26,7 @@ Where the plugin writes its files and how it exports them. Default: set by each 
 ::
 
 > [!WARNING]
-> An `output` you pass replaces the plugin default whole. Repeat `barrel` in it, or the plugin falls back to the root `output.barrel`, which is `false` unless you set it.
+> A passed `output` replaces the plugin default whole. Repeat `barrel` in it, or the plugin falls back to the root `output.barrel`, which defaults to `false`.
 
 ```typescript [kubb.config.ts]
 import { pluginTs } from '@kubb/plugin-ts'
@@ -169,7 +169,7 @@ Pair `banner: '/* eslint-disable */'` with `footer: '/* eslint-enable */'` to sc
 ::field-group
 
 :::field{type="{ type: 'tag' | 'path', name?: (context: { group: string }) => string }"}
-Puts each operation's files in a `{output.path}/{groupName}/` subfolder, named after its tag or URL path. Default: no grouping.
+Puts each operation's files in a `{output.path}/{groupName}/` subfolder named after its tag or URL path. Default: no grouping.
 :::
 
 ::
@@ -251,7 +251,7 @@ Generates only the operations and schemas that match an entry. Default: everythi
 | `extension`   | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set |
 
 > [!WARNING]
-> A string `pattern` becomes `new RegExp(pattern)`, so it matches anywhere: `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match. A string that is not a valid regular expression, such as `'('`, fails the run with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options) before generation starts.
+> A string `pattern` becomes `new RegExp(pattern)`, so it matches anywhere: `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match. An invalid regular expression, such as `'('`, fails the run with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options) before generation.
 
 Without a `schemaName` entry, `include` keeps only the schemas its operations use. A `schemaName` entry also keeps the schemas the matched schemas reference. See [Filters](#filters).
 
@@ -353,7 +353,7 @@ pluginTs({
 ::field-group
 
 :::field{type="ResolverPatch<Resolver>"}
-Changes how the plugin names generated files and symbols. Members you leave out keep the plugin's behavior. Default: the plugin's resolver.
+Changes how the plugin names generated files and symbols. Omitted members keep the plugin's behavior. Default: the plugin's resolver.
 :::
 
 ::
@@ -397,7 +397,7 @@ Rewrite AST nodes before the plugin prints them, without forking its templates. 
 
 Macros run in order, each on the previous output. `@kubb/plugin-fetch`, `@kubb/plugin-axios`, and `@kubb/plugin-client` run their built-in macros first.
 
-Macros run before [`include`](#include), [`exclude`](#exclude), and [`override`](#override) match, so a filter sees the rewritten node. In the example below, `include: [{ type: 'tag', pattern: '^untagged$' }]` keeps the untagged operations and the schemas they use.
+Macros run before [`include`](#include), [`exclude`](#exclude), and [`override`](#override) match, so a filter sees the rewritten node. Below, the `include` keeps the untagged operations and the schemas they use.
 
 ```typescript [kubb.config.ts]
 import { defineMacro } from 'kubb/kit'
@@ -419,19 +419,16 @@ See [Macros](/docs/5.x/how-to/customize#macros) for a walkthrough, and [`ast.mac
 
 ### Filters {#filters}
 
-When an `include` or `exclude` mixes operation and `schemaName` entries, schemas follow their own rules.
+When filters mix operation and `schemaName` entries, schemas follow these rules:
 
 - Only `schemaName` entries filter schemas by name.
-- A `schemaName` entry in `include` also keeps every schema the matched schemas reference, directly or through other schemas, so the generated imports resolve. Add a schema to `exclude` to leave it out.
-- A `schemaName` entry in `exclude` also drops the schemas that only the excluded schemas reference. A schema that a kept schema or operation still uses stays.
+- A `schemaName` entry in `include` also keeps every schema the matched schemas reference, directly or indirectly, so the generated imports resolve. Add a schema to `exclude` to leave it out.
+- A `schemaName` entry in `exclude` also drops the schemas that only the excluded schemas reference. A schema that a kept schema or operation uses stays.
 - A `schemaName` entry in `override` also applies to the schemas the matched schemas reference, unless they match an `override` entry themselves.
-- An `include` with operation entries and no `schemaName` entry keeps only the schemas those operations use, also indirectly.
+- An `include` with operation entries and no `schemaName` entry keeps only the schemas those operations use, directly or indirectly.
 - An `include` with only `schemaName` entries generates no operations.
 
-A matching [`override`](#override) entry applies its `options` like this:
-
-- `options` takes any plugin option except `override`.
-- An `output` without `mode` reads it from `output.path`.
+A matching [`override`](#override) entry takes any plugin option except `override` in `options`. An `output` there without `mode` reads it from `output.path`.
 
 ### Group folders {#group-folders}
 

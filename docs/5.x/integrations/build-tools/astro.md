@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Astro
 
-`kubb/astro` generates code from your `kubb.config.ts` once, before `astro build` continues. It ships with `kubb`.
+`kubb/astro` ships with `kubb` and generates code from your `kubb.config.ts` once, before `astro build` continues.
 
 > [!IMPORTANT]
 > The integration adds the Vite plugin to Astro, so Kubb runs on `astro build` only. Run `kubb generate` before `astro dev`.
@@ -24,7 +24,7 @@ Follow [Installation](/docs/5.x/introduction/installation).
 
 ## Add Kubb to `astro.config.mjs`
 
-Pass one config object from your `kubb.config.ts` as `config`, not an array or a function.
+Pass one config object as `config`, not an array or a function:
 
 ```typescript [astro.config.mjs]
 import { defineConfig } from 'astro/config'
@@ -38,8 +38,8 @@ export default defineConfig({
 
 ## Run the build
 
-Run `astro build`. If Kubb fails, the build fails.
+Run `astro build`.
 
 ::
 
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, reports, and watch rebuilds.
+[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

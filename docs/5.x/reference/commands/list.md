@@ -14,7 +14,7 @@ navigation:
 
 # kubb list
 
-`kubb list` shows the extensions installed in your project, the version the registry pins for each, and whether an update exists. It takes no arguments or options.
+`kubb list` shows the installed extensions, the version the registry pins for each, and whether an update exists. It takes no arguments or options.
 
 Ids, versions, and project files work as in [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
@@ -37,9 +37,7 @@ kubb-labs/plugin-zod  @kubb/plugin-zod           5.4.4      5.4.4     no
 | `REGISTRY`  | The version the registry pins, or `-` when the registry does not list the package.                                                                 |
 | `UPDATE`    | `yes` when the installed version is older than the pinned one, or unknown. Run [`kubb update`](/docs/5.x/reference/commands/update) to install it. |
 
-The list holds each `package.json` dependency that ships a valid [`kubb-extension.json`](/docs/5.x/reference/kit/manifest) or that the registry lists. See [Command output](#command-output).
-
-When the registry cannot be read, it prints `Showing installed extensions only: <reason>` and lists the packages that ship a manifest.
+The list holds each `package.json` dependency that ships a valid [`kubb-extension.json`](/docs/5.x/reference/kit/manifest) or that the registry lists. When the registry cannot be read, it prints `Showing installed extensions only: <reason>` and lists the packages that ship a manifest. See [Command output](#command-output).
 
 ## Exit codes {#exit-codes}
 
@@ -52,8 +50,5 @@ When the registry cannot be read, it prints `Showing installed extensions only: 
 
 ### Command output {#command-output}
 
-`kubb list` shows each `package.json` package that ships a valid [`kubb-extension.json`](/docs/5.x/reference/kit/manifest) or is in the registry.
-
 - Extensions bundled with `kubb`, such as `@kubb/adapter-oas` and `@kubb/plugin-barrel`, appear only when `package.json` lists them.
-- When the registry cannot be read, it prints `Showing installed extensions only: <reason>` and lists the packages that ship a manifest.
 - When it finds nothing, it prints `No installed extensions found.`

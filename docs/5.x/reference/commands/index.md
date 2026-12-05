@@ -10,7 +10,7 @@ navigation:
 
 # Commands
 
-The `kubb` CLI generates code from your [configuration](/docs/5.x/reference/configuration) and manages the extensions you install from the [extension registry](/extensions).
+The `kubb` CLI generates code from a [configuration](/docs/5.x/reference/configuration) and manages extensions from the [extension registry](/extensions).
 
 ```shell [Terminal]
 kubb <command> [options]
@@ -33,14 +33,14 @@ kubb <command> [options]
 
 ## Extension commands {#extension-commands}
 
-`kubb add`, `kubb update`, `kubb list`, and `kubb remove` share these rules for the extensions you install from the [extension registry](/extensions).
+`kubb add`, `kubb update`, `kubb list`, and `kubb remove` share these rules.
 
 ### Registry ids {#ids}
 
 - An id is `<owner>/<slug>`, such as `acme/plugin-graphql`.
 - A bare `<slug>`, such as `plugin-zod`, means `kubb-labs/<slug>`.
 - Both parts use lowercase letters and digits joined by single hyphens. Any other shape is an error.
-- For an unknown id, the CLI prints `No extension named <id>` and up to three close ids.
+- For an unknown id, `add` and `remove` print `No extension named <id>` and up to three close ids.
 
 ### Versions and compatibility {#versions}
 
@@ -49,7 +49,7 @@ kubb <command> [options]
 | An npm version   | `<package>@<version>`            |
 | A GitHub release | `github:<owner>/<repo>#<commit>` |
 
-`add` and `update` refuse an extension that does not support your Kubb or Node.js version.
+`add` and `update` refuse an extension that does not support the installed Kubb or Node.js version.
 
 ### Project files {#project-files}
 
@@ -68,20 +68,20 @@ kubb <command> [options]
 
 ## Environment variables
 
-| Variable                        | Read by                                          | What it does                                                                                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `KUBB_DISABLE_TELEMETRY`        | every command                                    | `1` or `true` turns off anonymous telemetry and its notice.                                                                                                                                                                    |
-| `DO_NOT_TRACK`                  | every command                                    | Same as `KUBB_DISABLE_TELEMETRY`.                                                                                                                                                                                              |
-| `KUBB_DEBUG`                    | every command                                    | `1` or `true` turns on source maps in stack traces. Slows startup.                                                                                                                                                             |
-| `CI`                            | every command                                    | Any value except `false` or `0` marks a CI run: plain output, no update check, and no Studio browser pairing. A `KUBB_STUDIO_PAIRING_CODE` still pairs. `GITHUB_ACTIONS`, `GITLAB_CI`, and other provider variables count too. |
-| `KUBB_HOME`                     | `generate`, `studio`                             | Folder for the update check and Studio credentials, worker state, and log. Default: `~/.kubb`.                                                                                                                                 |
-| `KUBB_REGISTRY`                 | `init`, `add`, `update`, `list`, `remove`        | Registry base URL. Use `https://`, or `http://` only for `localhost`, `127.0.0.1` or `[::1]`. Default: `https://kubb.dev/registry`.                                                                                            |
-| `KUBB_TOKEN`                    | `studio snapshot`                                | Organization CI API key. Set it instead of the deprecated `--token` flag.                                                                                                                                                      |
-| `KUBB_STUDIO_PAIRING_CODE`      | `studio connect`, `studio start`, `studio login` | One-time pairing code from the `kubb_studio_connect` MCP tool. Pairs without a browser. See [Pair with a code](/docs/5.x/reference/commands/studio#pair-with-a-code).                                                          |
-| `KUBB_STUDIO_CONTROL_PORT`      | `studio start`                                   | Loopback port the background worker listens on, from 1024 to 65535. Set it when the default port is taken. Default: a port derived from the project folder.                                                                    |
-| `KUBB_AGENT_MAX_GENERATIONS`    | `studio`                                         | How many recent generations the agent keeps for Studio. Default: `8`.                                                                                                                                                          |
-| `KUBB_AGENT_MAX_GENERATIONS_MB` | `studio`                                         | Size cap in MB for those generations. Default: `100`.                                                                                                                                                                          |
+| Variable                        | Read by                                          | What it does                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KUBB_DISABLE_TELEMETRY`        | every command                                    | `1` or `true` turns off anonymous telemetry and its notice.                                                                                                                                                                           |
+| `DO_NOT_TRACK`                  | every command                                    | Same as `KUBB_DISABLE_TELEMETRY`.                                                                                                                                                                                                     |
+| `KUBB_DEBUG`                    | every command                                    | `1` or `true` turns on source maps in stack traces. Slows startup.                                                                                                                                                                    |
+| `CI`                            | every command                                    | Any value except `false` or `0` marks a CI run: plain output, no update check, and no Studio browser pairing, though a `KUBB_STUDIO_PAIRING_CODE` still pairs. `GITHUB_ACTIONS`, `GITLAB_CI`, and other provider variables count too. |
+| `KUBB_HOME`                     | `generate`, `studio`                             | Folder for the update check and Studio credentials, worker state, and log. Default: `~/.kubb`.                                                                                                                                        |
+| `KUBB_REGISTRY`                 | `init`, `add`, `update`, `list`, `remove`        | Registry base URL. Use `https://`, or `http://` only for `localhost`, `127.0.0.1` or `[::1]`. Default: `https://kubb.dev/registry`.                                                                                                   |
+| `KUBB_TOKEN`                    | `studio snapshot`                                | Organization CI API key. Set it instead of the deprecated `--token` flag.                                                                                                                                                             |
+| `KUBB_STUDIO_PAIRING_CODE`      | `studio connect`, `studio start`, `studio login` | One-time pairing code from the `kubb_studio_connect` MCP tool. Pairs without a browser. See [Pair with a code](/docs/5.x/reference/commands/studio#pair-with-a-code).                                                                 |
+| `KUBB_STUDIO_CONTROL_PORT`      | `studio start`                                   | Loopback port of the background worker, from 1024 to 65535, for when the default port is taken. Default: a port derived from the project folder.                                                                                      |
+| `KUBB_AGENT_MAX_GENERATIONS`    | `studio`                                         | How many recent generations the agent keeps for Studio. Default: `8`.                                                                                                                                                                 |
+| `KUBB_AGENT_MAX_GENERATIONS_MB` | `studio`                                         | Size cap in MB for those generations. Default: `100`.                                                                                                                                                                                 |
 
 ## Exit codes
 
-Every command exits with `0` on success and `1` on failure. Each command page lists the cases that differ, such as a canceled prompt.
+Every command exits with `0` on success and `1` on failure. Each command page lists its exceptions, such as a canceled prompt.

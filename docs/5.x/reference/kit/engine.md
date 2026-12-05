@@ -13,16 +13,16 @@ navigation:
 
 # Engine
 
-`createKubb` from the `kubb` package runs Kubb from your own code. [Configuration](/docs/5.x/reference/configuration) covers the config shape and its defaults.
+`createKubb` from the `kubb` package runs Kubb from code. [Configuration](/docs/5.x/reference/configuration) covers the config shape and its defaults.
 
 ## `createKubb` {#createkubb}
 
 `createKubb(config, options?)` returns a `Kubb` instance with the same defaults as `defineConfig`, so a config generates the same files from the CLI and from a script. `createKubb` from `@kubb/core` skips those defaults.
 
-| Option    | Type                  | Does                                                                                                                                                   |
-| --------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.                                                                               |
-| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                                           |
+| Option    | Type                  | Does                                                                                                                                     |
+| --------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks`   | `Hookable<KubbHooks>` | Shares one [hook](/docs/5.x/reference/kit/hooks) emitter between builds.                                                                 |
+| `signal`  | `AbortSignal`         | Stops the build at the next safe checkpoint.                                                                                             |
 | `harness` | `Harness`             | What the input may make Kubb read. It wins over the config's [`security`](/docs/5.x/reference/security). Build one with `createHarness`. |
 
 This script builds `petStore.yaml` and exits on any error:
@@ -57,7 +57,7 @@ console.log(`Generated ${files.length} files`)
 ```
 
 > [!WARNING]
-> `safeBuild()` does not throw when the pipeline fails. Check `Diagnostics.hasError(diagnostics)` before you use the files. Setup can still reject, for example when a plugin's `dependencies` callback throws or the signal aborts, so wrap the call in `try`/`catch`.
+> `safeBuild()` does not throw when the pipeline fails. Check `Diagnostics.hasError(diagnostics)` before using the files. Setup can still reject, for example when a plugin's `dependencies` callback throws or the signal aborts, so wrap the call in `try`/`catch`.
 
 ### `Kubb` instance members
 
@@ -71,21 +71,21 @@ flowchart LR
   safeBuild -->|when needed| setup[".setup()"]
 ```
 
-| Member         | Type                                    | Description                                                                                                                                                                                                            |
-| -------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.safeBuild()` | `() => Promise<BuildOutput>`            | The main call. Runs the pipeline and collects its problems in `diagnostics` instead of throwing. Setup can still reject, for example when a plugin's `dependencies` callback throws or the signal aborts, so catch it. |
-| `.build()`     | `() => Promise<BuildOutput>`            | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                                                         |
-| `.generate()`  | `(options?) => Promise<GenerateResult>` | Runs one full generation: the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes. Returns `{ success, files, diagnostics, input }` and never throws on a build error.                      |
-| `.setup()`     | `() => Promise<void>`                   | Sets up the driver and storage. The build methods call it when needed.                                                                                                                                                 |
-| `.dispose()`   | `() => void`                            | Releases the driver. The next build sets up a new one. `using kubb = createKubb(config)` disposes it too.                                                                                                              |
-| `.hooks`       | `Hookable<KubbHooks>`                   | Read-only. The hook emitter. Call `.hook(name, handler)` before a build.                                                                                                                                               |
-| `.config`      | `Config`                                | Read-only. The resolved config, available right after `createKubb`.                                                                                                                                                    |
-| `.storage`     | `Storage`                               | Read-only. The [storage](/docs/5.x/reference/kit/storage) backend, keyed by absolute path.                                                                                                                             |
-| `.driver`      | driver handle                           | The plugin driver, from `setup()` until the build ends. Throws outside that window.                                                                                                                                    |
+| Member         | Type                                    | Description                                                                                                                                                                                       |
+| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.safeBuild()` | `() => Promise<BuildOutput>`            | The main call. Runs the pipeline and collects its problems in `diagnostics` instead of throwing. Setup can still reject, as the warning above explains.                                           |
+| `.build()`     | `() => Promise<BuildOutput>`            | Runs `safeBuild()`, then throws an `AggregateError` of every error diagnostic.                                                                                                                    |
+| `.generate()`  | `(options?) => Promise<GenerateResult>` | Runs one full generation: the `kubb:generation:*` and `kubb:setup:*` hooks, the build, and the output passes. Returns `{ success, files, diagnostics, input }` and never throws on a build error. |
+| `.setup()`     | `() => Promise<void>`                   | Sets up the driver and storage. The build methods call it when needed.                                                                                                                            |
+| `.dispose()`   | `() => void`                            | Releases the driver. The next build sets up a new one. `using kubb = createKubb(config)` disposes it too.                                                                                         |
+| `.hooks`       | `Hookable<KubbHooks>`                   | Read-only. The hook emitter. Call `.hook(name, handler)` before a build.                                                                                                                          |
+| `.config`      | `Config`                                | Read-only. The resolved config, available right after `createKubb`.                                                                                                                               |
+| `.storage`     | `Storage`                               | Read-only. The [storage](/docs/5.x/reference/kit/storage) backend, keyed by absolute path.                                                                                                        |
+| `.driver`      | driver handle                           | The plugin driver, from `setup()` until the build ends. Throws outside that window.                                                                                                               |
 
 ### `Kubb.generate(configs)` {#kubb-generate}
 
-The static `Kubb.generate` from `@kubb/core` builds every config in a [`defineConfig([...])` array](/docs/5.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. Pass `hooks` and `signal` as the second argument.
+The static `Kubb.generate` from `@kubb/core` builds every config in a [`defineConfig([...])` array](/docs/5.x/reference/configuration#multiple-configurations-array), as `kubb generate` does. The second argument takes `hooks`, `signal`, `harness`, `only`, and the `.generate()` options.
 
 ```typescript [build.ts]
 import { Kubb } from '@kubb/core'
@@ -99,21 +99,21 @@ for await (const { success, files, kubb } of Kubb.generate(configs)) {
 - Kubb builds one config at a time and yields its result when it finishes.
 - Each result is a `GenerateResult` plus the `kubb` instance that built it.
 - A failing config does not stop the others. Its result has `success: false`. Only an aborted `signal` rejects.
-- Configs with the same [`shared`](/docs/5.x/reference/configuration#shared) path are compared first, and each build writes its shared schemas there.
+- Configs with the same [`shared`](/docs/5.x/reference/configuration#shared) path are compared first. Each build writes its shared schemas there.
 - `{ only: index }` builds one config. It is still compared with the others and never empties the shared directory.
 
 ### `BuildOutput` fields {#buildoutput-fields}
 
-| Field         | Type                | Description                                                          |
-| ------------- | ------------------- | -------------------------------------------------------------------- |
-| `files`       | `Array<FileNode>`   | The generated files.                                                 |
-| `storage`     | `Storage`           | The storage backend.                                                 |
-| `driver`      | driver handle       | Deprecated. The plugin driver, already disposed: only `plugins` and `config` keep their values. |
-| `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin. |
-| `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.             |
+| Field         | Type                | Description                                                                                                               |
+| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `files`       | `Array<FileNode>`   | The generated files.                                                                                                      |
+| `storage`     | `Storage`           | The storage backend.                                                                                                      |
+| `driver`      | driver handle       | Deprecated. The plugin driver, already disposed: only `plugins` and `config` keep their values.                           |
+| `diagnostics` | `Array<Diagnostic>` | Problems from the build, plus a `performance` diagnostic per plugin.                                                      |
+| `input`       | `InputNode \| null` | The parsed spec, or `null` when there was none to parse.                                                                  |
 | `sources`     | `Array<string>`     | The files and URLs the adapter read for the spec. `undefined` when the adapter does not track them or nothing was parsed. |
 
-A problem diagnostic has a `code`, a `severity` (`error`, `warning`, or `info`), a `message`, and the `plugin` that produced it. It can add a `location`, `help`, and an `issues` URL. A failed plugin keeps its original error on `cause`.
+A problem diagnostic has a `code`, a `severity` (`error`, `warning`, or `info`), a `message`, and the `plugin` that produced it. It can add a `location`, `help`, and an `issues` URL. A diagnostic that wraps a thrown error, such as a failed plugin's, keeps it on `cause`.
 
 ## `Diagnostics` {#diagnostics}
 

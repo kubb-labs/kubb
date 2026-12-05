@@ -13,7 +13,7 @@ navigation:
 
 # Your first TypeScript client from an API spec
 
-Kubb turns a one-operation Petstore spec into TypeScript types and an Axios client. Then you change the spec and run Kubb again. You need npm and a Node.js version from [Prerequisites](/docs/5.x/introduction/installation#prerequisites).
+You generate TypeScript types and an Axios client from a one-operation Petstore spec, then change the spec and run Kubb again. You need npm and a Node.js version from [Prerequisites](/docs/5.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
@@ -134,7 +134,7 @@ tag:
   type: string
 ```
 
-Run `npx kubb generate` again. `Pet` in `src/gen/models/Pet.ts` now has an optional `tag` field, because `required` does not list it.
+Run `npx kubb generate` again. `Pet` in `src/gen/models/Pet.ts` now has an optional `tag` field, since `required` does not list it.
 
 ::
 

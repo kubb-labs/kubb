@@ -13,7 +13,7 @@ navigation:
 
 Start with the types, then replace `openapi-fetch` and `openapi-react-query`. You can stop after any step.
 
-[openapi-typescript](https://openapi-ts.dev) ([GitHub](https://github.com/openapi-ts/openapi-typescript)) gets [no more updates, security fixes included](https://github.com/openapi-ts/openapi-typescript/issues/2874), and `openapi-fetch` and `openapi-react-query` are in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559). openapi-typescript 7.13.0 also needs TypeScript 5 and fails on TypeScript 7, which Kubb supports.
+[openapi-typescript](https://openapi-ts.dev) ([GitHub](https://github.com/openapi-ts/openapi-typescript)) gets [no more updates, security fixes included](https://github.com/openapi-ts/openapi-typescript/issues/2874), and `openapi-fetch` and `openapi-react-query` are in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559). openapi-typescript 7.13.0 needs TypeScript 5 and fails on TypeScript 7, which Kubb supports.
 
 ## What maps to what
 
@@ -33,7 +33,7 @@ Start with the types, then replace `openapi-fetch` and `openapi-react-query`. Yo
 
 ## Generate the types
 
-Create this config. It writes every type into `src/gen/types.ts`, like the single `schema.d.ts` from openapi-typescript. `integerType: 'number'` keeps `int64` as `number`, as openapi-typescript does. Kubb's default is `bigint`.
+Create this config, which writes every type into `src/gen/types.ts`, like the single `schema.d.ts` from openapi-typescript. `integerType: 'number'` keeps `int64` as `number` like openapi-typescript, instead of Kubb's default `bigint`.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -48,7 +48,7 @@ export default defineConfig({
 })
 ```
 
-Install the packages it imports. `kubb add` needs the config to exist, and leaves a plugin that is already in it unchanged:
+Install the packages it imports. `kubb add` needs the config file and leaves a plugin that is already in it unchanged:
 
 :::code-group{sync="package-manager"}
 
@@ -76,7 +76,7 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 
 :::
 
-Change your `generate` script to `kubb generate` and run it. Leave `schema.d.ts` in place until the last step, because `openapi-fetch` reads it. That file stops following the spec once openapi-typescript no longer runs. If you pause before the last step, run both commands in the script:
+Change your `generate` script to `kubb generate` and run it. Keep `schema.d.ts` until the last step, since `openapi-fetch` reads it. If you pause before then, run both commands in the script, so that file keeps following the spec:
 
 :::code-group
 
@@ -192,7 +192,7 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 
 :::
 
-Like the middleware, the interceptor sends the header on every request. To send it only to operations that declare a security scheme, set `auth` instead. It gets each scheme, and its return value goes where that scheme says, such as the `api_key` header, so return the right credential per scheme:
+Like the middleware, the interceptor sends the header on every request. To send it only to operations that declare a security scheme, set `auth` instead. It gets each scheme, and its return value goes where the scheme says, such as the `api_key` header, so return the right credential per scheme:
 
 ```typescript
 client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token) })
@@ -202,7 +202,7 @@ client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token)
 
 ## Replace openapi-react-query
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query). With a package manager, also add `pluginReactQuery()` after `pluginFetch` in `plugins`:
+Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query). With a package manager, also add the import and `pluginReactQuery()` after `pluginFetch` in `plugins`:
 
 :::code-group{sync="package-manager"}
 

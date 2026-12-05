@@ -14,7 +14,7 @@ navigation:
 
 # kubb remove
 
-`kubb remove` deletes a plugin or parser from your `kubb.config.ts` and uninstalls its package. It shows the lines it removes and asks first.
+`kubb remove` deletes a plugin or parser from `kubb.config.ts` and uninstalls its package. It shows the lines it removes and asks first.
 
 Ids, versions, and project files work as in [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
@@ -41,7 +41,7 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 
 ## What it removes
 
-`kubb remove` drops the call and its unused import. It leaves the generated files on disk. With [`output.clean`](/docs/5.x/reference/configuration#outputclean), the next `kubb generate` removes them.
+`kubb remove` drops the call and its unused import, and leaves the generated files on disk. With [`output.clean`](/docs/5.x/reference/configuration#outputclean), the next `kubb generate` removes them.
 
 | It refuses to remove                                 | Because                                |
 | ---------------------------------------------------- | -------------------------------------- |
@@ -49,7 +49,7 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 | The last parser                                      | A config needs at least one.           |
 | An extension another plugin in the config depends on | Remove that plugin first.              |
 
-Extensions that ship with `kubb`, such as `@kubb/plugin-barrel` and `@kubb/parser-md`, leave the config but stay installed. See [Command output](#command-output).
+`@kubb/parser-ts`, `@kubb/parser-md`, and `@kubb/plugin-barrel` ship with `kubb`, so they leave the config but stay installed. See [Command output](#command-output).
 
 ## Options {#options}
 
@@ -67,18 +67,14 @@ Extensions that ship with `kubb`, such as `@kubb/plugin-barrel` and `@kubb/parse
 
 | Code | When                                                                                                       |
 | ---- | ---------------------------------------------------------------------------------------------------------- |
-| `0`  | The extension is removed, is not in the project, or you canceled a prompt.                                 |
+| `0`  | The extension is removed, is not in the project, or a prompt was canceled.                                 |
 | `1`  | The id is invalid or unknown, no config is found, the extension cannot be removed, or the uninstall fails. |
 
 ## Less common cases {#less-common-cases}
 
 ### Command output {#command-output}
 
-`kubb remove` removes the call, even one Kubb Studio switched off, and drops the unused import.
-
-- It leaves the plugin's generated files on disk. With [`output.clean`](/docs/5.x/reference/configuration#outputclean), the next `kubb generate` removes them.
-- It refuses an adapter, such as `@kubb/adapter-oas`, because a config needs one. Change the adapter in the config by hand.
-- `@kubb/parser-ts`, `@kubb/parser-md`, and `@kubb/plugin-barrel` ship with `kubb`. They leave the config but stay installed.
-- A package that another config entry still imports also stays installed.
-- Only plugins that run count as dependents. A plugin Studio switched off does not block the removal.
-- When the extension is not in the project, nothing changes and the exit code is 0.
+- `kubb remove` also removes a call that Kubb Studio switched off.
+- A package that another config entry still imports stays installed.
+- Only plugins that run count as dependents, so a plugin Studio switched off does not block the removal.
+- When the extension is not in the project, nothing changes.

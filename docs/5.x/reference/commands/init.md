@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb init - Set up Kubb in a project
-description: The init command detects your spec and package manager, asks for plugins and an output folder, then installs Kubb and writes kubb.config.ts.
+description: The init command detects the spec and package manager, asks for plugins and an output folder, then installs Kubb and writes kubb.config.ts.
 outline:
   - 2
   - 3
@@ -13,7 +13,7 @@ navigation:
 
 # kubb init
 
-`kubb init` sets up Kubb in your project. It asks three questions, shows you the config, then installs Kubb, writes `kubb.config.ts`, and runs the first generation.
+`kubb init` sets up Kubb in a project. It asks three questions, shows the config, then installs Kubb, writes `kubb.config.ts`, and runs the first generation.
 
 ```shell [Terminal]
 npx kubb init
@@ -25,25 +25,23 @@ npx kubb init
 
 ### Detect the project
 
-Kubb finds your package manager by the rules in [Project files](/docs/5.x/reference/commands#project-files). Without a `package.json`, it offers to create one.
-
-It looks for `openapi*` or `swagger*` files (`.yaml`, `.yml`, or `.json`) up to three folders deep. See [Spec detection in kubb init](#init-spec-detection).
+Kubb finds the package manager by the rules in [Project files](/docs/5.x/reference/commands#project-files), and offers to create a `package.json` when there is none. It looks for `openapi*` or `swagger*` files (`.yaml`, `.yml`, or `.json`) up to three folders deep. See [Spec detection in kubb init](#init-spec-detection).
 
 ### Ask three questions
 
-| Question                                         | Choices                                                          | Default                                     |
-| ------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------- |
-| Which spec to read                               | A file it found, a URL, or another file                          | The first file found, else `./openapi.yaml` |
-| Which [plugins](/extensions/kind/plugins) to add | The registry plugins that support your Kubb and Node.js versions | `plugin-ts`                                 |
-| Output folder                                    | Any path                                                         | `./src/gen`                                 |
+| Question                                         | Choices                                                         | Default                                     |
+| ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------- |
+| Which spec to read                               | A file it found, a URL, or another file                         | The first file found, else `./openapi.yaml` |
+| Which [plugins](/extensions/kind/plugins) to add | The registry plugins that support the Kubb and Node.js versions | `plugin-ts`                                 |
+| Output folder                                    | Any path                                                        | `./src/gen`                                 |
 
-Kubb does not pick plugins from your framework or installed libraries.
+Kubb does not pick plugins from the framework or installed libraries.
 
 ### Review the config
 
-Kubb checks each plugin's [extension manifest](/docs/5.x/reference/kit/manifest). When a plugin needs another one you did not pick, such as a client plugin next to `plugin-react-query`, the wizard names it and asks again.
+Kubb checks each plugin's [extension manifest](/docs/5.x/reference/kit/manifest). When a plugin needs one that was not picked, such as a client plugin next to `plugin-react-query`, the wizard names it and asks again.
 
-Then it shows you `kubb.config.ts` and the packages to install. Pick **Change a choice** to answer again. If `kubb.config.ts` exists, Kubb asks before it overwrites it.
+It then shows `kubb.config.ts` and the packages to install. Pick **Change a choice** to answer the prompts again. Kubb asks before it overwrites an existing `kubb.config.ts`.
 
 ### Install, write, and generate
 
@@ -61,7 +59,7 @@ Kubb installs `kubb` at the CLI version and each plugin at its registry pin. It 
 | `--plugins <ids>` |       |         | Comma-separated [registry ids](/docs/5.x/reference/commands#ids) or short names, such as `ts,zod`. Skips the plugin question. An id the registry does not list stops `kubb init`. |
 | `--dry-run`       |       | `false` | Run the wizard without installing packages, writing files, or generating.                                                                                                         |
 
-Each value flag skips only its own question. Pass all three to also skip the review. Without `--yes`, Kubb still asks before it overwrites `kubb.config.ts`.
+Each value flag skips only its own question, and all three together also skip the review. Without `--yes`, Kubb still asks before it overwrites `kubb.config.ts`.
 
 ## Examples
 
@@ -88,7 +86,7 @@ Kubb is set up. Run npm run generate after changing the spec.
 
 | Code | When                                                                                                                                                              |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Kubb is set up, or you canceled a prompt.                                                                                                                         |
+| `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                         |
 | `1`  | The first generation fails. The setup stays.                                                                                                                      |
 | `1`  | A plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is not in the registry, the registry cannot be read, or the install fails. |
 
@@ -96,12 +94,4 @@ Kubb is set up. Run npm run generate after changing the spec.
 
 ### Spec detection in kubb init {#init-spec-detection}
 
-On start, `kubb init` detects the package manager and looks for a spec.
-
-- It reads the package manager (`npm`, `pnpm`, `yarn`, or `bun`) from the `packageManager` field or a lockfile, else `npm`.
-- Without a `package.json`, it offers to create one.
-- It looks up to three folders deep for `openapi*` or `swagger*` files ending in `.yaml`, `.yml`, or `.json`.
-- It skips `node_modules`, `dist`, `build`, `coverage`, and hidden folders.
-- It shows the version and operation count of the first one.
-
-For a spec with another name or a deeper path, pass it with [`--input`](#options).
+The spec search skips `node_modules`, `dist`, `build`, `coverage`, and hidden folders. It shows the version and operation count of the first spec found. For a spec with another name or a deeper path, pass [`--input`](#options).
