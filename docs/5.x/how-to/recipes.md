@@ -258,7 +258,7 @@ Kubb runs `git` from the `PATH` with your credentials, so a private repository w
 
 ## Limit what a spec may read {#security}
 
-A spec can `$ref` other files and URLs, and by default `kubb generate` reads all of them. Add [`security`](/docs/5.x/reference/configuration#security) to limit that. Each recipe below is the value of this `security` key:
+A spec can `$ref` other files and URLs, and by default `kubb generate` reads all of them. Add [`security`](/docs/5.x/reference/configuration#security) to limit that. Each row of the table below is a value for this `security` key:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -269,73 +269,21 @@ export default defineConfig({
   output: { path: './src/gen' },
   plugins: [pluginTs()],
   security: {
-    // a recipe from this section
+    // a value from the table below
   },
 })
 ```
 
 Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The rules are the same on your machine, in CI, and on a Kubb Studio agent you host.
 
-### Share schemas from a folder next to the project
-
-```typescript
-security: {
-  read: { allow: ['../shared-schemas'] },
-}
-```
-
-Files in the project stay readable, since `allow` adds to the project folder.
-
-### Read from an internal host
-
-```typescript
-security: {
-  net: { allow: ['specs.corp.internal'] },
-}
-```
-
-Kubb reaches a listed host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`. For a spec on your own machine, allow `localhost:3000`.
-
-### Reach only the hosts you list
-
-```typescript
-security: {
-  net: { public: false, allow: ['specs.corp.internal', 'raw.githubusercontent.com'] },
-}
-```
-
-`public: false` turns every other host off.
-
-### Run CI without a network
-
-```typescript
-security: {
-  net: process.env.CI ? false : {},
-}
-```
-
-On a CI runner, Kubb reaches no host. Elsewhere the built-in rules apply.
-
-### Refuse a folder or a host
-
-```typescript
-security: {
-  read: { deny: ['fixtures/private/**'] },
-  net: { deny: ['*.example.org'] },
-}
-```
-
-A deny wins over every allow.
-
-### Use the company proxy
-
-```typescript
-security: {
-  net: { proxy: true },
-}
-```
-
-Requests go through `HTTP_PROXY` or `HTTPS_PROXY`. A host on `NO_PROXY` connects directly.
+| To                                              | Set `security` to                                                                         | Effect                                                                                                                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Share schemas from a folder next to the project | `{ read: { allow: ['../shared-schemas'] } }`                                              | Files in the project stay readable, since `allow` adds to the project folder.                                                                                    |
+| Read from an internal host                      | `{ net: { allow: ['specs.corp.internal'] } }`                                             | Kubb reaches a listed host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`, such as `localhost:3000` for a spec on your machine. |
+| Reach only the hosts you list                   | `{ net: { public: false, allow: ['specs.corp.internal', 'raw.githubusercontent.com'] } }` | `public: false` turns every other host off.                                                                                                                      |
+| Run CI without a network                        | `{ net: process.env.CI ? false : {} }`                                                    | On a CI runner, Kubb reaches no host. Elsewhere the built-in rules apply.                                                                                        |
+| Refuse a folder or a host                       | `{ read: { deny: ['fixtures/private/**'] }, net: { deny: ['*.example.org'] } }`           | A deny wins over every allow.                                                                                                                                    |
+| Use the company proxy                           | `{ net: { proxy: true } }`                                                                | Requests go through `HTTP_PROXY` or `HTTPS_PROXY`. A host on `NO_PROXY` connects directly.                                                                       |
 
 When a run fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused), the message names the file or host and the rule that refused it. [Security](/docs/5.x/reference/security) lists every setting.
 
