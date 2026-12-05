@@ -671,6 +671,30 @@ describe('installExtension', () => {
     })
   })
 
+  it('reports the extension as installed, with the output, when only its runtime libraries failed', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const output = 'Could not install zod@^4.0.0: network error\n! Plugin configured; runtime libraries missing\n  Finished in 2.1s'
+    exec(1, output)
+
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true, reason: output })
+  })
+
+  it('reads the verdict from all of stdout when stderr fills the output it reports', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const stdout = 'Could not install zod@^4.0.0: network error\n! Plugin configured; runtime libraries missing\n  Finished in 2.1s'
+    exec(1, stdout, Array.from({ length: 25 }, (_, index) => `npm warn deprecated package-${index}`).join('\n'))
+
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({ installed: true, reason: expect.not.stringContaining('Finished in') })
+  })
+
+  it('reports a failed install when only a description printed before the verdict mentions the runtime libraries', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const output = '  plugin-zod  Plugin configured; runtime libraries missing\nnpm ERR! network\n✗ Add failed\n  Finished in 2.1s'
+    exec(1, output)
+
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: false, reason: output })
+  })
+
   it('holds off a save and a second install while kubb add runs, and ends the child when the socket closes', async () => {
     const { agent, socket } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     const started = Promise.withResolvers<AbortSignal>()
@@ -720,6 +744,14 @@ describe('installExtension', () => {
 
     await expect(agent.updateExtensions({})).resolves.toStrictEqual({ updated: false, reason: 'npm ERR! network' })
     expect(x).toHaveBeenCalledWith(process.execPath, ['/bin/kubb.js', 'update', '--yes'], expect.anything())
+  })
+
+  it('reports the extensions as updated, with the output, when only their runtime libraries failed', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const output = 'Could not install zod@^4.0.0: network error\n! Extensions updated; runtime libraries missing\n  Finished in 2.1s'
+    exec(1, output)
+
+    await expect(agent.updateExtensions({})).resolves.toStrictEqual({ updated: true, reason: output })
   })
 
   it('refuses an update without allowUpdate or with an id that is not a registry id, and needs no other permission', async () => {

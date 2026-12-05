@@ -21,11 +21,14 @@ vi.mock('@clack/prompts', async (importOriginal) => ({
   confirm: vi.fn(async () => true),
 }))
 
-const official = (name: string, exportName: string) => ({
-  ...registryEntry({ name, version: '1.0.0', manifest: { export: exportName } }),
+const official = (name: string, manifest: object) => ({
+  ...registryEntry({ name, version: '1.0.0', manifest }),
   id: `kubb-labs/${name}`,
 })
-const index = registryIndex([official('plugin-ts', 'pluginTs'), official('plugin-zod', 'pluginZod')])
+const index = registryIndex([
+  official('plugin-ts', { export: 'pluginTs' }),
+  official('plugin-zod', { export: 'pluginZod', runtimeDependencies: { zod: '^4.0.0' } }),
+])
 
 // Stand-ins for the `@gunshi/plugin-dryrun` extension: one runs each task, the other returns its dry-run fallback
 const wrap = ((fn: unknown) => fn) as DryRunExtension['wrap']
@@ -73,21 +76,48 @@ describe('kubb init', () => {
   it('asks nothing with --yes and flags, and keeps the setup when the first run fails', async () => {
     await run({ yes: true, input: './openapi.yaml', plugins: 'ts,zod', output: 'src/api', dryRun: off })
 
-    expect(installPackages).toHaveBeenCalledWith(
-      [expect.stringMatching(/^kubb@/), '@acme/kubb-plugin-ts@1.0.0', '@acme/kubb-plugin-zod@1.0.0'],
-      expect.objectContaining({ name: 'npm' }),
+    expect(installPackages).toHaveBeenNthCalledWith(1, {
+      packages: [expect.stringMatching(/^kubb@/), '@acme/kubb-plugin-ts@1.0.0', '@acme/kubb-plugin-zod@1.0.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
       cwd,
-    )
+    })
+    expect(installPackages).toHaveBeenNthCalledWith(2, {
+      packages: ['zod@^4.0.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      mode: 'prod',
+    })
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`path: 'src/api'`)
     expect(config).toContain('plugins: [pluginTs(), pluginZod()]')
     expect((JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')) as { scripts: unknown }).scripts).toStrictEqual({ generate: 'kubb generate' })
-    expect(output.slice(0, 2)).toStrictEqual([
+    expect(output.slice(0, 3)).toStrictEqual([
       expect.stringContaining('Installed kubb @acme/kubb-plugin-ts @acme/kubb-plugin-zod with npm'),
+      expect.stringContaining('Installed zod with npm'),
       expect.stringContaining('Wrote kubb.config.ts'),
     ])
     expect(output.at(-1)).toBe('Kubb is set up, but the first run failed. Fix the error, then run npm run generate.')
     expect(vi.mocked(clack.select)).not.toHaveBeenCalled()
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('leaves a runtime library the project lists at its version', async () => {
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ name: 'app', dependencies: { zod: '^4.1.0' } }))
+
+    await run({ yes: true, input: './openapi.yaml', plugins: 'zod', output: 'src/api', dryRun: off })
+
+    expect(installPackages).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the setup and names the runtime libraries when their install fails', async () => {
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ yes: true, input: './openapi.yaml', plugins: 'zod', output: 'src/api', dryRun: off })
+
+    const printed = output.join('\n')
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginZod()]')
+    expect(printed).toContain('Could not install zod@^4.0.0: ERESOLVE could not resolve')
+    expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
     expect(process.exitCode).toBe(1)
   })
 
@@ -127,6 +157,7 @@ describe('kubb init', () => {
     const reviews = output.filter((line) => line.includes('plugins: ['))
     expect(reviews).toHaveLength(2)
     expect(reviews[0]).toContain('plugins: [pluginZod()]')
+    expect(reviews[0]).toMatch(/Runtime\s+zod@\^4\.0\.0/)
     expect(reviews[1]).toContain('plugins: [pluginTs(), pluginZod()]')
     expect(vi.mocked(clack.multiselect).mock.calls[0]![0].initialValues).toStrictEqual(['kubb-labs/plugin-ts'])
     expect(vi.mocked(clack.multiselect).mock.calls[1]![0].initialValues).toStrictEqual(['kubb-labs/plugin-zod'])

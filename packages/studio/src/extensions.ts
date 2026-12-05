@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
-import { BUNDLED_PACKAGES, readImports } from '@internals/shared'
+import { BUNDLED_PACKAGES, readImports, RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import {
   AgentMessage,
   AgentPermission,
@@ -16,6 +16,7 @@ import {
   type UpdateExtensionsInput,
   type UpdateExtensionsResult,
 } from './protocol.ts'
+import type { RunToolResult } from './runTool.ts'
 
 /** `owner/slug` or `slug`, as `kubb add` takes it. Checked before it becomes an argument. */
 const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/
@@ -32,7 +33,7 @@ export type ExtensionCommandContext = {
   busy: () => AgentMessage | undefined
   warn: (warning: { message: string; permission?: AgentPermission }) => Promise<void>
   logCommand: (command: 'installExtension' | 'updateExtensions' | 'removeExtension', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
-  runKubb: (input: { bin: string; args: Array<string> }) => Promise<{ failed: boolean; output: string }>
+  runKubb: (input: { bin: string; args: Array<string> }) => Promise<RunToolResult>
 }
 
 /** The CLI the project depends on, so `kubb add` installs next to what the config imports. */
@@ -153,6 +154,24 @@ function firstRefusal({
 
 const isRegistryId = (id: unknown): id is string => typeof id === 'string' && REGISTRY_ID.test(id)
 
+// The verdict line of a command summary: a status symbol, then the title.
+const VERDICT = /^[✓✗!◇○] /
+
+/**
+ * Whether the command's verdict, the last line of `stdout` that starts with a status symbol, says only the runtime
+ * libraries failed. A manifest description printed before the verdict never decides it. It reads all of stdout, since
+ * the output a caller shows keeps only its last lines, which stderr can fill.
+ */
+function onlyLibrariesMissing(stdout: string): boolean {
+  return (
+    stdout
+      .split('\n')
+      .findLast((line) => VERDICT.test(line))
+      ?.trimEnd()
+      .endsWith(`; ${RUNTIME_LIBRARIES_MISSING}`) ?? false
+  )
+}
+
 /**
  * Installs a registry extension into the project with `kubb add <id> --yes`, which also adds a
  * plugin to `kubb.config.ts`. Studio calls `connect()` again afterwards to see the result.
@@ -170,9 +189,13 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   })
   if ('refusal' in checked) return { installed: false, ...checked.refusal }
 
-  const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['add', input.id, '--yes', '--config', context.configFile] })
-  await context.logCommand('installExtension', `${failed ? 'failed to install' : 'installed'} ${input.id}`, input.requestedBy, failed)
-  return failed ? { installed: false, reason: output } : { installed: true }
+  const { failed, output, stdout } = await context.runKubb({ bin: checked.bin, args: ['add', input.id, '--yes', '--config', context.configFile] })
+  // `kubb add` exits with 1 when only the runtime libraries fail, after it installed and configured the extension.
+  const librariesMissing = failed && onlyLibrariesMissing(stdout)
+  const installed = !failed || librariesMissing
+  const info = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
+  await context.logCommand('installExtension', info, input.requestedBy, failed)
+  return { installed, ...(failed && { reason: output }) }
 }
 
 /**
@@ -189,9 +212,13 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
   })
   if ('refusal' in checked) return { updated: false, ...checked.refusal }
 
-  const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['update', ...ids, '--yes'] })
-  await context.logCommand('updateExtensions', `${failed ? 'failed to update' : 'updated'} ${ids.join(', ') || 'all extensions'}`, input?.requestedBy, failed)
-  return failed ? { updated: false, reason: output } : { updated: true }
+  const { failed, output, stdout } = await context.runKubb({ bin: checked.bin, args: ['update', ...ids, '--yes'] })
+  // `kubb update` exits with 1 when only the runtime libraries fail, after it installed the new versions.
+  const librariesMissing = failed && onlyLibrariesMissing(stdout)
+  const updated = !failed || librariesMissing
+  const info = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
+  await context.logCommand('updateExtensions', info, input?.requestedBy, failed)
+  return { updated, ...(failed && { reason: output }) }
 }
 
 /**

@@ -59,6 +59,16 @@ const pluginZod = {
   id: 'kubb-labs/plugin-zod',
 }
 
+function withRuntime<TEntry extends { manifest: object }>({
+  entry,
+  runtimeDependencies,
+}: {
+  entry: TEntry
+  runtimeDependencies: Record<string, string>
+}): TEntry {
+  return { ...entry, manifest: { ...entry.manifest, runtimeDependencies } }
+}
+
 describe('kubb add', () => {
   it('installs the pinned version and adds the plugin to the config, reading the index once', async () => {
     stubFetch({ body: registryIndex([pluginX]) })
@@ -66,7 +76,15 @@ describe('kubb add', () => {
     await run({ id: 'acme/plugin-x', yes: true, install: true })
 
     expect(vi.mocked(Harness.prototype.fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x@1.2.0'], expect.objectContaining({ name: 'pnpm' }), cwd, expect.any(Function))
+    // A manifest without runtimeDependencies, like most community plugins, gets one install.
+    expect(installPackages).toHaveBeenCalledOnce()
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-x@1.2.0'],
+      packageManager: expect.objectContaining({ name: 'pnpm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`import { pluginX } from '@acme/kubb-plugin-x'`)
     expect(config).toContain('plugins: [pluginX()]')
@@ -165,9 +183,127 @@ describe('kubb add', () => {
     await run({ id: 'plugin-zod', yes, install: true })
 
     expect(vi.mocked(clack.select).mock.calls.length).toBe(yes ? 0 : 1)
-    expect(installPackages).toHaveBeenCalledWith(installs, expect.anything(), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({ packages: installs, packageManager: expect.anything(), cwd, onLine: expect.any(Function), mode: 'dev' })
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain(plugins)
     if (!answer) expect(output.join('\n')).toContain('Plugin configured; dependencies missing')
+  })
+
+  it('installs the runtime dependencies as dependencies, after the plugins', async () => {
+    stubFetch({ body: registryIndex([pluginTs, withRuntime({ entry: pluginZod, runtimeDependencies: { zod: '^4.0.0' } })]) })
+
+    await run({ id: 'plugin-zod', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.map(([options]) => [options.packages, options.mode])).toStrictEqual([
+      [['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-zod@5.2.0'], 'dev'],
+      [['zod@^4.0.0'], 'prod'],
+    ])
+    expect(output.join('\n')).toContain('Packages  3 installed with pnpm')
+  })
+
+  it('skips a runtime dependency the project lists in dependencies or devDependencies', async () => {
+    const runtimeDependencies = { zod: '^4.0.0', '@standard-schema/spec': '^1.0.0', valibot: '^1.0.0' }
+    await writeFile(
+      path.join(cwd, 'package.json'),
+      JSON.stringify({ dependencies: { '@standard-schema/spec': '^1.0.0' }, devDependencies: { valibot: '^1.0.0' } }),
+    )
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
+  })
+
+  it('shows the runtime dependencies on a Runtime line in a dry run, and installs nothing', async () => {
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true, dryRun: true })
+
+    expect(output.join('\n')).toContain('Runtime   zod@^4.0.0')
+    expect(installPackages).not.toHaveBeenCalled()
+  })
+
+  it('tells what to install by hand with --no-install, runtime dependencies included', async () => {
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: false })
+
+    const printed = output.join('\n')
+    expect(installPackages).not.toHaveBeenCalled()
+    expect(printed).not.toContain('Runtime   ')
+    expect(printed).toContain('Install @acme/kubb-plugin-x@1.2.0 to use it.')
+    expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
+  })
+
+  it.each([
+    { first: '^4.0.0', second: '^4.2.0' },
+    { first: '^4.2.0', second: '^4.0.0' },
+  ])('installs the narrower range when plugins list $first and $second for one runtime dependency', async ({ first, second }) => {
+    stubFetch({
+      body: registryIndex([
+        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
+        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: second } }),
+      ]),
+    })
+
+    await run({ id: 'plugin-zod', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.2.0'], mode: 'prod' })
+  })
+
+  it.each([
+    { first: '>=4.1.5', second: '~4.1.0', installed: '>=4.1.5 ~4.1.0' },
+    { first: '4.0.0 - 4.5.0', second: '>=4.2.0', installed: '>=4.0.0 <=4.5.0 >=4.2.0' },
+  ])('installs the versions both $first and $second allow when they only partly overlap', async ({ first, second, installed }) => {
+    stubFetch({
+      body: registryIndex([
+        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
+        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: second } }),
+      ]),
+    })
+
+    await run({ id: 'plugin-zod', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: [`zod@${installed}`], mode: 'prod' })
+  })
+
+  it("installs the requested plugin's range and warns when two ranges do not overlap", async () => {
+    stubFetch({
+      body: registryIndex([
+        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: '^3.0.0' } }),
+        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: '^4.0.0' } }),
+      ]),
+    })
+
+    await run({ id: 'plugin-zod', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
+    expect(output.join('\n')).toContain('zod@^3.0.0 and zod@^4.0.0 do not overlap. Installing zod@^4.0.0 for plugin-zod.')
+  })
+
+  it('keeps an installed version outside the range, and warns', async () => {
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ dependencies: { zod: '^3.23.8' } }))
+    await mkdir(path.join(cwd, 'node_modules', 'zod'), { recursive: true })
+    await writeFile(path.join(cwd, 'node_modules', 'zod', 'package.json'), JSON.stringify({ name: 'zod', version: '3.23.8' }))
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true })
+
+    expect(installPackages).toHaveBeenCalledOnce()
+    expect(output.join('\n')).toContain('plugin-x needs zod@^4.0.0, and 3.23.8 is installed.')
+  })
+
+  it('configures the plugin and warns when the runtime dependencies fail to install', async () => {
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true })
+
+    const printed = output.join('\n')
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain(`import { pluginX } from '@acme/kubb-plugin-x'`)
+    expect(printed).toContain('Could not install zod@^4.0.0: ERESOLVE could not resolve')
+    expect(printed).toContain('Plugin configured; runtime libraries missing')
+    expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
+    expect(process.exitCode).toBe(1)
   })
 
   it.each([
@@ -203,7 +339,13 @@ describe('kubb add', () => {
 
     await run({ id: 'acme/plugin-x', yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledWith([`github:acme/kubb-plugin-x#${commit}`], expect.objectContaining({ name: 'pnpm' }), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: [`github:acme/kubb-plugin-x#${commit}`],
+      packageManager: expect.objectContaining({ name: 'pnpm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain(`import { pluginX } from '@acme/kubb-plugin-x'`)
     expect(process.exitCode).toBeUndefined()
   })
@@ -233,6 +375,19 @@ describe('kubb add', () => {
     expect(printed).toContain('Add the snippet above, then run kubb generate.')
   })
 
+  it('names the runtime libraries that failed for an adapter next to its manual configuration', async () => {
+    const adapterX = registryEntry({ name: 'adapter-x', version: '1.2.0', kind: extensionKinds.adapter, manifest: { export: 'adapterX' } })
+    stubFetch({ body: registryIndex([withRuntime({ entry: adapterX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ id: 'acme/adapter-x', yes: true, install: true })
+
+    const printed = output.join('\n')
+    expect(printed).toContain(`import { adapterX } from '@acme/kubb-adapter-x'\n\nadapter: adapterX(),`)
+    expect(printed).toContain('! Adapter needs configuration; runtime libraries missing')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('refuses a parser before installing it when there is no config', async () => {
     await rm(path.join(cwd, 'kubb.config.ts'))
     stubFetch({
@@ -255,12 +410,13 @@ describe('kubb add', () => {
 
     await run({ id: 'acme/parser-yaml', yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledWith(
-      ['@acme/kubb-parser-yaml@1.2.0', '@kubb/parser-ts@5.13.0', '@kubb/parser-md@5.13.0'],
-      expect.objectContaining({ name: 'pnpm' }),
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-parser-yaml@1.2.0', '@kubb/parser-ts@5.13.0', '@kubb/parser-md@5.13.0'],
+      packageManager: expect.objectContaining({ name: 'pnpm' }),
       cwd,
-      expect.any(Function),
-    )
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`import { parserTs, parserTsx } from '@kubb/parser-ts'`)
     expect(config).toContain('parsers: [parserTs(), parserTsx(), parserMd(), parserYaml()],')
@@ -278,7 +434,13 @@ describe('kubb add', () => {
 
     await run({ id: 'acme/parser-yaml', yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-parser-yaml@1.2.0'], expect.objectContaining({ name: 'pnpm' }), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-parser-yaml@1.2.0'],
+      packageManager: expect.objectContaining({ name: 'pnpm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('parsers: [parserTs(), parserYaml()],')
   })
 

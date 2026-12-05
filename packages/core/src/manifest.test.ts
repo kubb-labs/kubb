@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import schema from '../schemas/kubb-extension.json'
 import { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
 import type { ExtensionManifest } from './manifest.ts'
 
@@ -41,6 +42,16 @@ describe('isExtensionManifest', () => {
     ).toBe(true)
   })
 
+  it('accepts runtime dependencies with semver ranges', () => {
+    expect(
+      isExtensionManifest({ ...manifest, runtimeDependencies: { zod: '^4.0.0', '@tanstack/vue-query': '^5.41.0', vue: '>=3.3.0', axios: '^1.7.0 || ^2.0.0' } }),
+    ).toBe(true)
+  })
+
+  it('accepts a prerelease range that ends in a hyphen', () => {
+    expect(isExtensionManifest({ ...manifest, runtimeDependencies: { zod: '4.0.0-beta-' } })).toBe(true)
+  })
+
   it('accepts a beta flag', () => {
     expect(isExtensionManifest({ ...manifest, beta: true })).toBe(true)
   })
@@ -55,6 +66,22 @@ describe('isExtensionManifest', () => {
     ['a maintainer with an unknown property', { ...manifest, maintainers: [{ name: 'Acme', githubUrl: 'https://github.com/acme' }] }],
     ['a dependency that is not an extension name', { ...manifest, dependencies: ['../plugin-ts'] }],
     ['an optional dependency that is not an extension name', { ...manifest, optionalDependencies: ['../plugin-faker'] }],
+    ['runtime dependencies that are a list', { ...manifest, runtimeDependencies: ['zod'] }],
+    ['a runtime dependency that is not a package name', { ...manifest, runtimeDependencies: { '--registry=evil': '^1.0.0' } }],
+    ['a runtime dependency without a range', { ...manifest, runtimeDependencies: { zod: '' } }],
+    ['a runtime dependency with a tag', { ...manifest, runtimeDependencies: { zod: 'latest' } }],
+    ['a runtime dependency with a file spec', { ...manifest, runtimeDependencies: { zod: 'file:../zod' } }],
+    ['a runtime dependency with an npm alias', { ...manifest, runtimeDependencies: { zod: 'npm:evil@1.0.0' } }],
+    ['a runtime dependency with a URL', { ...manifest, runtimeDependencies: { zod: 'https://example.com/zod.tgz' } }],
+    ['a runtime dependency with a leading space', { ...manifest, runtimeDependencies: { zod: ' ^4.0.0' } }],
+    ['a runtime dependency with a trailing space', { ...manifest, runtimeDependencies: { zod: '^4.0.0 ' } }],
+    ['a runtime dependency with a line break', { ...manifest, runtimeDependencies: { zod: '^4.0.0\n|| ^5.0.0' } }],
+    ['a runtime dependency with a tab', { ...manifest, runtimeDependencies: { zod: '^4.0.0\t|| ^5.0.0' } }],
+    ['a runtime dependency with a tag that starts with a digit', { ...manifest, runtimeDependencies: { zod: '4next' } }],
+    ['a runtime dependency with a workspace spec', { ...manifest, runtimeDependencies: { zod: 'workspace:^' } }],
+    ['a runtime dependency with a GitHub spec', { ...manifest, runtimeDependencies: { zod: 'github:colinhacks/zod' } }],
+    ['a runtime dependency whose range is not a string', { ...manifest, runtimeDependencies: { zod: 4 } }],
+    ['a runtime dependency with a range over 256 characters', { ...manifest, runtimeDependencies: { zod: `^4.0.0${' || ^4.0.0'.repeat(26)}` } }],
     ['an unknown role', { ...manifest, role: 'consmer' }],
     ['a beta flag that is not a boolean', { ...manifest, beta: 'yes' }],
     ['options that are not a list', { ...manifest, options: {} }],
@@ -85,6 +112,34 @@ describe('manifestProblems', () => {
 
   it('passes options without problems', () => {
     expect(problems([select, { key: 'path', path: ['output', 'path'], label: 'Path', type: 'text' }])).toStrictEqual([])
+  })
+
+  it('reports a runtime dependency range that is not a semver range', () => {
+    expect(manifestProblems({ ...manifest, runtimeDependencies: { zod: '4next', vue: '^3.3.0' } } as ExtensionManifest)).toStrictEqual([
+      'runtime dependency "zod" has "4next", which is not a semver range',
+    ])
+  })
+})
+
+describe('the runtimeDependencies pattern in the JSON Schema', () => {
+  const pattern = new RegExp(schema.properties.runtimeDependencies.additionalProperties.pattern)
+
+  it.each(['^4.0.0', '*', '1.x', '>=1.0.0 <2.0.0', '^4.0.0 || ^5.0.0', '^4.0.0-beta.1', '4.0.0-beta-'])('accepts %j', (range) => {
+    expect(pattern.test(range)).toBe(true)
+  })
+
+  it.each([
+    ' ^4.0.0',
+    '^4.0.0 ',
+    '^4.0.0\n|| ^5.0.0',
+    '^4.0.0\t|| ^5.0.0',
+    '^4.0.0 ||',
+    'latest',
+    'file:../zod',
+    'npm:evil@1.0.0',
+    'https://example.com/zod.tgz',
+  ])('rejects %j, as the CLI does', (range) => {
+    expect(pattern.test(range)).toBe(false)
   })
 })
 

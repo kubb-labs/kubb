@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { findConfigFile } from '@internals/shared'
+import { findConfigFile, RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Hookable, logLevel as logLevelMap, readInstalledPackages } from '@kubb/core'
 import type { FileChanges, KubbHooks, RegistryEntry, Reporter } from '@kubb/core'
@@ -13,9 +13,10 @@ import { createSpinner, withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { formatTable } from '../../ui/table.ts'
 import { bumpOf, fetchRegistryIndex, incompatibility, installSpec, isOutdated, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
-import { exitCodeOf } from '../../utils/exitCode.ts'
+import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
+import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
 export type UpdateOptions = {
   /**
@@ -64,10 +65,22 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
   }
 }
 
+/** The title of the closing summary: the first problem the user has to act on, or `Update complete`. */
+function summaryTitle({ generationFailed, namedFailed, runtimeFailed }: { generationFailed: boolean; namedFailed: boolean; runtimeFailed: boolean }): string {
+  if (generationFailed) return 'Extensions updated; generation failed'
+  // Checked before the runtime libraries, so Studio never reads a skipped named id as a successful update
+  if (namedFailed) return 'Some extensions not updated'
+  if (runtimeFailed) return `Extensions updated; ${RUNTIME_LIBRARIES_MISSING}`
+
+  return 'Update complete'
+}
+
 /**
  * Moves installed extensions to the version the registry pins. Shows each version change with its
  * bump, asks which to install with majors left out, installs them, and regenerates to show which
- * files changed. With `dryRun`, only lists the updates and installs nothing.
+ * files changed. After the extensions, installs the `runtimeDependencies` of the new versions that the
+ * project lacks as regular dependencies. When that install fails, it warns, still regenerates, and sets
+ * exit code 1. With `dryRun`, only lists the updates and installs nothing.
  */
 export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
   const cwd = process.cwd()
@@ -85,11 +98,13 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const versions = new Map(installed.map((item) => [item.package, item.version]))
 
     const tracked = entries.filter((entry) => versions.has(entry.artifact.package) && (!wanted.size || wanted.has(entry.id)))
+    // Named ids that do not update. A caller that named one, such as Studio, must not read the run as a successful update.
+    const notUpdated: Array<string> = []
     for (const id of wanted) {
       if (tracked.some((entry) => entry.id === id)) continue
       logWarn(`${id} is not installed, or not in the registry.`)
-      // A caller that named it, such as Studio, must not read the run as a successful update.
-      process.exitCode = 1
+      notUpdated.push(id)
+      process.exitCode = exitCode.failure
     }
 
     const current = ({ artifact }: RegistryEntry) => versions.get(artifact.package)
@@ -99,8 +114,10 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       const problem = incompatibility(entry.manifest)
       if (problem) {
         logWarn(`Skipped ${entry.id}: ${problem}`)
-        // Same as a missing id: Studio would report an update that installed nothing.
-        if (wanted.has(entry.id)) process.exitCode = 1
+        if (wanted.has(entry.id)) {
+          notUpdated.push(entry.id)
+          process.exitCode = exitCode.failure
+        }
       }
       return !problem
     })
@@ -177,6 +194,10 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       cwd,
     })
     installedPackages.push(...selected.map((entry) => entry.artifact.package))
+    // A new version can list a library the old one did not, such as `zod` for a plugin that now generates schemas
+    const runtime = missingRuntimeDependencies({ targets: selected, versions })
+    const runtimeFailed = !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
+    if (!runtimeFailed) installedPackages.push(...runtime.keys())
 
     // Regenerating rewrites output files, so it is asked for. `--yes` only accepts the install.
     const foundConfig = findConfigFile(cwd)
@@ -186,12 +207,14 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const changed = configPath ? await regenerate({ cwd, configPath }) : undefined
 
     const generationFailed = Boolean(configPath && !changed)
-    summary(generationFailed ? 'Extensions updated; generation failed' : 'Update complete', generationFailed ? 'warning' : 'success', [
-      `  Packages  ${selected.length} installed with ${packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,
+    const namedFailed = notUpdated.length > 0
+    summary(summaryTitle({ generationFailed, namedFailed, runtimeFailed }), generationFailed || namedFailed || runtimeFailed ? 'warning' : 'success', [
+      `  Packages  ${installedPackages.length} installed with ${packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,
       ...skipped,
       ...(changed ? [`  Files     ${changed.changes.added} added · ${changed.changes.modified} modified · ${changed.changes.deleted} deleted`] : []),
       ...(!configPath ? ['  Regeneration not run'] : []),
       ...(generationFailed ? ['', 'Fix the generation error, then run kubb generate.'] : []),
+      ...(runtimeFailed ? ['', `Add ${toRuntimeSpecs(runtime).join(' ')} to your app's dependencies.`] : []),
     ])
   } catch (error) {
     logError(getErrorMessage(error))

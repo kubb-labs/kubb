@@ -80,7 +80,13 @@ describe('kubb update', () => {
         initialValues: ['acme/plugin-x'],
       }),
     )
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x@1.1.0'], expect.objectContaining({ name: 'npm' }), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-x@1.1.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     expect(output.join('\n')).toContain('Skipped  Plugin @acme/kubb-plugin-z 2.0.0  run kubb update acme/plugin-z later')
   })
 
@@ -90,7 +96,13 @@ describe('kubb update', () => {
     expect(clack.multiselect).not.toHaveBeenCalled()
     expect(clack.confirm).not.toHaveBeenCalled()
     expect(generate).not.toHaveBeenCalled()
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x@1.1.0'], expect.anything(), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-x@1.1.0'],
+      packageManager: expect.anything(),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     expect(output.join('\n')).toContain('✓ Update complete')
     expect(output.join('\n')).toContain('Packages  1 installed with npm')
     expect(output.join('\n')).toContain('Regeneration not run')
@@ -135,6 +147,50 @@ describe('kubb update', () => {
     expect(await readFile(path.join(gen, 'kept.ts'), 'utf8')).toBe('same')
   })
 
+  it('installs the runtime libraries a new version lists and the project lacks', async () => {
+    const runtimeDependencies = { zod: '^4.0.0', 'left-pad': '^1.0.0' }
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies } })]) })
+
+    await run({ ids: [], dryRun: false, yes: true })
+
+    expect(installPackages).toHaveBeenCalledTimes(2)
+    expect(installPackages).toHaveBeenLastCalledWith({
+      packages: ['zod@^4.0.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'prod',
+    })
+    expect(output.join('\n')).toContain('Packages  2 installed with npm')
+  })
+
+  it('keeps the update and names the runtime libraries when their install fails', async () => {
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies: { zod: '^4.0.0' } } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ ids: [], dryRun: false, yes: true })
+
+    const printed = output.join('\n')
+    expect(printed).toContain('Could not install zod@^4.0.0: ERESOLVE could not resolve')
+    expect(printed).toContain('Extensions updated; runtime libraries missing')
+    expect(printed).toContain('Packages  1 installed with npm')
+    expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('names the skipped id instead of the runtime libraries when both fail, so Studio reports a failed update', async () => {
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies: { zod: '^4.0.0' } } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ ids: ['acme/plugin-x', 'acme/plugin-nope'], dryRun: false, yes: true })
+
+    const printed = output.join('\n')
+    expect(printed).toContain('acme/plugin-nope is not installed, or not in the registry.')
+    expect(printed).toContain('Some extensions not updated')
+    expect(printed).not.toContain('runtime libraries missing')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('installs a newer GitHub release from its commit', async () => {
     const commit = '0123456789abcdef0123456789abcdef01234567'
     const artifact = { kind: 'github', owner: 'acme', repo: 'kubb-plugin-x', tag: 'v1.1.0', commit }
@@ -142,13 +198,25 @@ describe('kubb update', () => {
 
     await run({ ids: [], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledWith([`github:acme/kubb-plugin-x#${commit}`], expect.objectContaining({ name: 'npm' }), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: [`github:acme/kubb-plugin-x#${commit}`],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
   })
 
   it('installs a major with --yes when its id is named', async () => {
     await run({ ids: ['acme/plugin-z'], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-z@2.0.0'], expect.anything(), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-z@2.0.0'],
+      packageManager: expect.anything(),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
   })
 
   it('only updates the ids it is given', async () => {

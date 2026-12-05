@@ -2,7 +2,16 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
+import {
+  BUNDLED_PACKAGES,
+  ConfigEditOperation,
+  extensionKinds,
+  editConfig,
+  editConfigFile,
+  findConfigFile,
+  readImports,
+  RUNTIME_LIBRARIES_MISSING,
+} from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
@@ -13,6 +22,7 @@ import { closestIds, fetchRegistryIndex, incompatibility, installSpec, registryU
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
+import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
 export type AddOptions = {
   /**
@@ -122,6 +132,34 @@ async function confirmDependencies({
   return clack.isCancel(answer) ? undefined : answer
 }
 
+/** The title of the closing summary: the first problem the user has to act on, or how far `kubb add` got. */
+function summaryTitle({
+  kind,
+  adapter,
+  manual,
+  dependenciesMissing,
+  runtimeFailed,
+  configured,
+  install,
+}: {
+  kind: string
+  adapter: boolean
+  manual: boolean
+  dependenciesMissing: boolean
+  runtimeFailed: boolean
+  configured: boolean
+  install: boolean
+}): string {
+  // An adapter is always added by hand, so its title still has to name runtime libraries that failed to install.
+  if (manual && adapter && runtimeFailed) return `${kind} needs configuration; ${RUNTIME_LIBRARIES_MISSING}`
+  if (manual) return `${kind} needs configuration`
+  if (dependenciesMissing) return 'Plugin configured; dependencies missing'
+  if (runtimeFailed) return `${kind} configured; ${RUNTIME_LIBRARIES_MISSING}`
+  if (!configured) return `${kind} already configured`
+
+  return install ? `${kind} ready` : `${kind} configured`
+}
+
 /** The first sentence of a registry description, cut to one terminal line. */
 function summarize(description: string, max = 64): string {
   const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
@@ -133,8 +171,9 @@ function summarize(description: string, max = 64): string {
  * adds it to `kubb.config.ts`, offering to add the plugins it needs as well. An adapter is never
  * written: the command prints the snippet to swap it in by hand. Without an id, asks which one.
  * Previews the packages and config lines before asking. Refuses when the running Kubb or Node.js
- * version is outside its compatibility. With `dryRun`, stops after the preview: installs nothing and
- * leaves the config as it is.
+ * version is outside its compatibility. After the extensions, installs the `runtimeDependencies` the
+ * project lacks as regular dependencies. When that install fails, it warns, still edits the config, and
+ * sets exit code 1. With `dryRun`, stops after the preview: installs nothing and leaves the config as it is.
  */
 export async function run({ id: input, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
   const cwd = process.cwd()
@@ -239,10 +278,13 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       ...targets.filter((target) => target === entry || !versions.has(target.artifact.package)).map((target) => installSpec(target.artifact)),
       ...bundled.map((name) => (kubbVersion ? `${name}@${kubbVersion}` : name)),
     ]
+    const runtime = missingRuntimeDependencies({ targets, versions, installing: [...targets.map((target) => target.artifact.package), ...bundled] })
+    const runtimeSpecs = toRuntimeSpecs(runtime)
     logStep(`${kind} ${styleText('cyan', manifest.name)} v${artifact.version} · ${summarize(manifest.description)}`)
     logBlock([
       ...(dependencies.length ? [`Needs     ${dependencies.map(dependencyStatus).join('  ')}`] : []),
       install ? `Installs  ${specs.join('  ')}` : 'Installs  nothing (--no-install)',
+      ...(install && runtimeSpecs.length ? [`Runtime   ${runtimeSpecs.join('  ')}`] : []),
       ...(configName ? [`Config    ${configName}`] : [`Config    prints the ${manifest.kind} snippet to add`]),
       ...(preview && 'lines' in preview ? preview.lines.map((line) => styleText('green', `  + ${line}`)) : []),
       ...(preview && 'reason' in preview ? [styleText('yellow', `  cannot edit it: ${preview.reason}`)] : []),
@@ -273,6 +315,8 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       await installWithSpinner({ packages: specs, names: names.join(', '), packageManager, cwd })
       installedPackages.push(...names)
     }
+    const runtimeFailed = install && !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
+    if (install && !runtimeFailed) installedPackages.push(...runtime.keys())
 
     const unconfigured: Array<RegistryEntry> = configFile ? [] : [entry]
     if (configFile) {
@@ -299,20 +343,14 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
         ...unconfigured.map((target) => toSnippet(target)),
       ])
     const dependenciesMissing = !withDependencies && missing.length > 0
-    const title = manual
-      ? `${kind} needs configuration`
-      : dependenciesMissing
-        ? 'Plugin configured; dependencies missing'
-        : configured.length
-          ? install
-            ? `${kind} ready`
-            : `${kind} configured`
-          : `${kind} already configured`
-    summary(title, manual || dependenciesMissing ? 'warning' : 'success', [
+    const adapter = manifest.kind === extensionKinds.adapter
+    const title = summaryTitle({ kind, adapter, manual, dependenciesMissing, runtimeFailed, configured: configured.length > 0, install })
+    summary(title, manual || dependenciesMissing || runtimeFailed ? 'warning' : 'success', [
       `  Packages  ${packages()}`,
       ...configured.map((target) => styleText('green', `  + ${target.manifest.export}()`)),
       '',
       ...(!install ? [`Install ${specs.join(' ')} to use it.`] : []),
+      ...((!install || runtimeFailed) && runtimeSpecs.length ? [`Add ${runtimeSpecs.join(' ')} to your app's dependencies.`] : []),
       ...(dependenciesMissing ? [`Missing plugins  ${missing.map((target) => target.manifest.name).join(', ')}`] : []),
       manual ? 'Add the snippet above, then run kubb generate.' : 'Next     kubb generate',
       `Options  kubb.dev/extensions/${entry.id}`,

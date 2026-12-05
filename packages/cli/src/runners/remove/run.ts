@@ -154,7 +154,7 @@ export async function run({ id: input, configPath, yes, uninstall, dryRun = fals
     if (uninstalls)
       await withSpinner({
         message: `Uninstalling ${artifact.package} with ${packageManager.name}`,
-        promise: uninstallPackages([artifact.package], packageManager, cwd),
+        promise: uninstallPackages({ packages: [artifact.package], packageManager, cwd }),
       })
 
     summary(`${kind} removed`, 'success', [

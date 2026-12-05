@@ -1,5 +1,13 @@
 export { configFileCandidates, findConfigFile, getConfigFolder, loadConfigFile } from './config.ts'
-export { BUNDLED_PACKAGES, CONFIG_EXTENSIONS, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME, REGISTRY_ID_PATTERN, initDefaults } from './constants.ts'
+export {
+  BUNDLED_PACKAGES,
+  CONFIG_EXTENSIONS,
+  KUBB_CONFIG_FILENAME,
+  KUBB_PACKAGE_NAME,
+  REGISTRY_ID_PATTERN,
+  RUNTIME_LIBRARIES_MISSING,
+  initDefaults,
+} from './constants.ts'
 export { generateConfigFile } from './init.ts'
 export { loadModule } from './loader.ts'
 export { editConfig, editConfigFile, readConfig, readImports } from './editor/configFile.ts'

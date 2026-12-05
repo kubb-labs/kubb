@@ -47,7 +47,8 @@ kubb update plugin-zod plugin-ts --yes   # two extensions, no prompt
 
 - Minor and patch updates start selected.
 - A major starts unselected unless its id was named.
-- After the install, it asks before it generates again.
+- After the updates, it installs the [runtime libraries](/docs/5.x/reference/commands/add#add-runtime-dependencies) the new versions list and the project lacks, as regular dependencies.
+- It then asks before it generates again.
 
 ## Which extensions it updates {#update-scope}
 
@@ -65,11 +66,11 @@ An extension gets an update when its installed version is older than the pinned 
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                                                                                  |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | The updates are installed, nothing is outdated, or a prompt was canceled. Also when the generation after the install fails.                           |
-| `1`  | An id is not installed (the other ids still update), a named extension's update is not compatible, the registry cannot be read, or the install fails. |
-| `2`  | An id is not `owner/slug` or `slug` (nothing updates), or a flag is unknown.                                                                          |
+| Code | When                                                                                                                                                                                                      |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The updates are installed, nothing is outdated, or a prompt was canceled. Also when the generation after the install fails.                                                                               |
+| `1`  | An id is not installed (the other ids still update), a named extension's update is not compatible, the registry cannot be read, or the install fails. A failed runtime library install keeps the updates. |
+| `2`  | An id is not `owner/slug` or `slug` (nothing updates), or a flag is unknown.                                                                                                                              |
 
 ## Less common cases {#less-common-cases}
 
@@ -77,8 +78,9 @@ An extension gets an update when its installed version is older than the pinned 
 
 To generate again, `kubb update` finds the config like [`kubb generate`](/docs/5.x/reference/commands/generate). The summary lists installed and skipped packages and changed files.
 
-| Case                                      | Result                                                     |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| A named id matches no installed extension | It prints `<id> is not installed, or not in the registry.` |
-| Nothing is outdated                       | The summary says `Already up to date`.                     |
-| The generation after the install fails    | The summary says `Extensions updated; generation failed`.  |
+| Case                                      | Result                                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| A named id matches no installed extension | It prints `<id> is not installed, or not in the registry.` After an install, the summary says `Some extensions not updated`. |
+| Nothing is outdated                       | The summary says `Already up to date`.                                                                                       |
+| The generation after the install fails    | The summary says `Extensions updated; generation failed`.                                                                    |
+| The runtime library install fails         | The summary says `Extensions updated; runtime libraries missing` and names the libraries to add.                             |

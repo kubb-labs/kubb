@@ -1,4 +1,4 @@
-import { isValid } from 'verkit'
+import { isValid, isValidRange } from 'verkit'
 import type { ExtensionKind } from './defineExtension.ts'
 
 /** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */
@@ -55,6 +55,12 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
+  /**
+   * npm packages the generated code imports at runtime, with the semver range it supports, such as
+   * `{ "zod": "^4.0.0" }`. `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks as
+   * regular dependencies.
+   */
+  runtimeDependencies?: Record<string, string>
   compatibility?: { kubb?: string; node?: string }
   /** Plugins only: `client` ships the HTTP client runtime, `consumer` calls one but ships none. */
   role?: 'client' | 'consumer'
@@ -116,12 +122,18 @@ const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 const GITHUB_REPO = /^(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/
 const COMMIT = /^[0-9a-f]{40}$/
+// The `runtimeDependencies` value pattern in `schemas/kubb-extension.json`: range characters and spaces, with no
+// line break or tab, and no space or `|` at either end. A prerelease can end in `-`, as in `4.0.0-beta-`. verkit judges
+// the range itself in `manifestProblems`.
+const SEMVER_RANGE = /^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*-])?$/
 /** Option path segments that would reach an object's prototype when Studio writes the value by path. */
 const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isOptionalString = (value: unknown) => value === undefined || typeof value === 'string'
-const isFilledString = (value: unknown) => typeof value === 'string' && value !== ''
+/** True when `value` is missing, or an array whose every item passes `check`. */
+const isOptionalArrayOf = (value: unknown, check: (item: unknown) => boolean) => value === undefined || (Array.isArray(value) && value.every(check))
+const isFilledString = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const matches = (pattern: RegExp, value: unknown) => typeof value === 'string' && pattern.test(value)
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
 const canonicalJSON = (value: unknown) =>
@@ -153,6 +165,15 @@ function isMaintainer(value: unknown): boolean {
   )
 }
 
+/**
+ * Checks the shape of one `runtimeDependencies` entry: an npm package name and at most 256 characters
+ * that can only form a semver range. A URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec,
+ * fails here, so the entry cannot make a package manager install anything else.
+ */
+function isRuntimeDependency([name, range]: [string, unknown]): boolean {
+  return isPackageName(name) && typeof range === 'string' && range.length <= 256 && SEMVER_RANGE.test(range)
+}
+
 /** Checks the shape of one manifest option, including that its path cannot reach a prototype. */
 function isOption(value: unknown): value is ExtensionManifestOption {
   if (!isObject(value)) return false
@@ -171,12 +192,14 @@ function isOption(value: unknown): value is ExtensionManifestOption {
 }
 
 /**
- * What is wrong with the options of a well-formed manifest, beyond their shape: keys are unique, a
- * select has choices, and a select's default is one of its choice values. Empty when they pass.
+ * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
+ * choices, a select's default is one of its choice values, and every `runtimeDependencies` value is a
+ * semver range, not a tag such as `4next`. Empty when they pass. The registry runs it after the JSON
+ * Schema, so it refuses what the CLI would skip.
  */
-export function manifestProblems({ options = [] }: ExtensionManifest): Array<string> {
+export function manifestProblems({ options = [], runtimeDependencies = {} }: ExtensionManifest): Array<string> {
   const seen = new Set<string>()
-  return options.flatMap((option) => {
+  const optionProblems = options.flatMap((option) => {
     const problems = seen.has(option.key) ? [`option "${option.key}" is declared more than once`] : []
     seen.add(option.key)
     if (option.type !== 'select') return problems
@@ -184,6 +207,11 @@ export function manifestProblems({ options = [] }: ExtensionManifest): Array<str
     const knownDefault = !('default' in option) || option.choices.some((choice) => canonicalJSON(choice.value) === canonicalJSON(option.default))
     return knownDefault ? problems : [...problems, `option "${option.key}" has a default that is not one of its choices`]
   })
+  const rangeProblems = Object.entries(runtimeDependencies)
+    .filter(([, range]) => !isValidRange(range))
+    .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
+
+  return [...optionProblems, ...rangeProblems]
 }
 
 /**
@@ -202,6 +230,7 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     maintainers,
     dependencies,
     optionalDependencies,
+    runtimeDependencies,
     compatibility,
     role,
     beta,
@@ -214,14 +243,15 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     IDENTIFIER.test(exportName) &&
     typeof displayName === 'string' &&
     typeof description === 'string' &&
-    (maintainers === undefined || (Array.isArray(maintainers) && maintainers.every(isMaintainer))) &&
-    (dependencies === undefined || (Array.isArray(dependencies) && dependencies.every(isPackageName))) &&
-    (optionalDependencies === undefined || (Array.isArray(optionalDependencies) && optionalDependencies.every(isPackageName))) &&
+    isOptionalArrayOf(maintainers, isMaintainer) &&
+    isOptionalArrayOf(dependencies, isPackageName) &&
+    isOptionalArrayOf(optionalDependencies, isPackageName) &&
+    (runtimeDependencies === undefined || (isObject(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
     (compatibility === undefined ||
       (isObject(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&
     (role === undefined || role === 'client' || role === 'consumer') &&
     (beta === undefined || typeof beta === 'boolean') &&
-    (options === undefined || (Array.isArray(options) && options.every(isOption))) &&
+    isOptionalArrayOf(options, isOption) &&
     manifestProblems(value as ExtensionManifest).length === 0
   )
 }
