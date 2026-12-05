@@ -57,7 +57,7 @@ kubb <command> [options]
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Installed extensions | `dependencies` and `devDependencies` in the `package.json` of the current folder.                                                                                                                                                                                                                                                   |
 | Config file          | `--config`, or the search in [How Kubb loads a config](/docs/5.x/reference/configuration#how-kubb-loads-a-config). With several config entries, `add` and `remove` edit the first one.                                                                                                                                              |
-| Package manager      | The `packageManager` field in `package.json`, then a lockfile, else `npm`. Supports `npm`, `pnpm`, `yarn`, and `bun`. `add` and `update` install extensions as dev dependencies, and `add`, `init`, and `update` install a plugin's [runtime libraries](/docs/5.x/reference/commands/add#add-runtime-dependencies) as dependencies. |
+| Package manager      | The `packageManager` field in `package.json`, then a lockfile, else `npm`. Supports `npm`, `pnpm`, `yarn`, and `bun`. `add`, `init`, and `update` install extensions as dev dependencies and a plugin's [runtime libraries](/docs/5.x/reference/commands/add#add-runtime-dependencies) as dependencies. |
 
 ## Global flags
 

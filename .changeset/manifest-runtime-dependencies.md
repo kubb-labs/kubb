@@ -9,7 +9,7 @@
 
 - `kubb-extension.json` takes an optional `runtimeDependencies`: each npm package the generated code imports, with its semver range.
 - Each command installs the ones the project lacks as `dependencies` after the plugins, and warns when an installed version is outside a range.
-- When that install fails, or with `kubb add --no-install`, the plugins stay configured and Kubb names the libraries to add. Studio counts them as installed.
+- When that install fails, or with `kubb add --no-install`, the plugins stay configured and Kubb names the libraries to add. Studio still reports the extension as installed or updated.
 
 ```diff
   {

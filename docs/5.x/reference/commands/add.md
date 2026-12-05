@@ -81,7 +81,7 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 
 - When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`. When the ranges only partly overlap, it installs the versions both allow. When they do not overlap, the range of the plugin you asked for wins, and `kubb add` warns.
 - When the library install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as it does with `--no-install`.
-- A plugin without `runtimeDependencies`, such as most community plugins, skips this step.
+- A plugin without `runtimeDependencies` skips this step.
 
 ## Config changes {#add-config}
 
@@ -129,6 +129,7 @@ The summary lists the packages, the added calls, the next step (`kubb generate`)
 | `Plugin needs configuration`                   | Installed, but the printed snippet must be added to the config by hand.    |
 | `Plugin configured; dependencies missing`      | Added without the declined required plugins.                               |
 | `Plugin configured; runtime libraries missing` | Installed and added to the config, but the runtime library install failed. |
+| `Adapter needs configuration; runtime libraries missing` | Installed, but the printed snippet must be added by hand and the runtime library install failed. |
 
 Adapters and parsers say `Adapter` and `Parser` instead, except in `Plugin configured; dependencies missing`, which every kind uses.
 

@@ -140,7 +140,7 @@ The npm packages the generated code imports, each with the semver range it suppo
 
 Each key must be an npm package name, and each value a semver range. A tag such as `latest`, a URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec makes the manifest invalid, and Kubb skips the extension.
 
-List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since Kubb would put it in `dependencies`.
+List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since Kubb installs it into `dependencies`.
 :::
 
 ### `compatibility`
@@ -189,7 +189,7 @@ Each `options` entry is one Studio form field that edits the value at `path` in 
 
 ## Validation
 
-Kubb skips an invalid manifest, and the registry review lists its problems. To run Kubb's checks in code, call `isExtensionManifest(value)` from `kubb/kit`. `manifestProblems(manifest)` lists the option problems of a well-formed manifest. [Manifest validation](#manifest-validation) lists what each reader checks.
+Kubb skips an invalid manifest, and the registry review lists its problems. To run Kubb's checks in code, call `isExtensionManifest(value)` from `kubb/kit`. `manifestProblems(manifest)` lists the option problems and invalid `runtimeDependencies` ranges of a well-formed manifest. [Manifest validation](#manifest-validation) lists what each reader checks.
 
 ## Import `compatibility` into `meta` {#import-compatibility-into-meta}
 
@@ -225,7 +225,7 @@ Each reader checks the manifest differently:
 | Reader                                                                | Checks                                                                                                                                                                                                                                                                                    | On failure                                                                             |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `kubb add`, `kubb init`, `kubb update`, `kubb list`, the Studio agent | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
-| The registry                                                          | The JSON Schema, unique option keys, `choices` on every `select`, and a `select` default that equals one of its choices.                                                                                                                                                                  | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| The registry                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, and a semver range for each `runtimeDependencies` value.                                                                                                                                                                  | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
 
 ### Manifest readers {#manifest-readers}
 

@@ -57,7 +57,8 @@ export type ExtensionManifest = {
   optionalDependencies?: Array<string>
   /**
    * npm packages the generated code imports at runtime, with the semver range it supports, such as
-   * `{ "zod": "^4.0.0" }`. `kubb add` installs the ones the project lacks as regular dependencies.
+   * `{ "zod": "^4.0.0" }`. `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks as
+   * regular dependencies.
    */
   runtimeDependencies?: Record<string, string>
   compatibility?: { kubb?: string; node?: string }
