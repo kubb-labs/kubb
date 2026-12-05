@@ -1,0 +1,48 @@
+import { getAgentProfile } from 'gunshi/agent'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { run } from './index.ts'
+
+vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
+
+describe('run', () => {
+  let stderr: Array<string>
+
+  beforeEach(() => {
+    stderr = []
+    vi.spyOn(console, 'error').mockImplementation((...args: Array<unknown>) => {
+      stderr.push(args.join(' '))
+    })
+    vi.stubEnv('DO_NOT_TRACK', '')
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    vi.stubEnv('CI', '')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    vi.mocked(getAgentProfile).mockReturnValue({ isAgent: false })
+    process.exitCode = undefined
+  })
+
+  it('ends an unknown flag with exit code 1 and no stack trace', async () => {
+    await expect(run(['--nope'])).resolves.toBeUndefined()
+
+    expect(process.exitCode).toBe(1)
+    expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')
+    expect(stderr.join('\n')).not.toContain('AggregateError')
+  })
+
+  it('prints the telemetry notice for a person', async () => {
+    await run(['--nope'])
+
+    expect(stderr.join('\n')).toContain('Kubb collects anonymous telemetry data')
+  })
+
+  it('leaves the telemetry notice out when an AI coding agent runs it', async () => {
+    vi.mocked(getAgentProfile).mockReturnValue({ isAgent: true, name: 'claude' })
+
+    await run(['--nope'])
+
+    expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')
+  })
+})

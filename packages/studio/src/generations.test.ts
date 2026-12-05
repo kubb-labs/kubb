@@ -280,4 +280,17 @@ describe('listDisk', () => {
       await rm(root, { recursive: true, force: true })
     }
   })
+
+  it('takes in the runtime files a run writes to a hidden folder, so they do not count as changed', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'kubb-list-disk-'))
+    try {
+      await mkdir(path.join(root, 'gen', '.kubb'), { recursive: true })
+      await writeFile(path.join(root, 'gen', '.kubb', 'fetch.ts'), 'export {}')
+      await writeFile(path.join(root, 'gen', 'pet.ts'), 'export {}')
+
+      expect((await listDisk({ root, outputPath: 'gen', maxFiles: 10 }))?.paths).toStrictEqual(new Set(['gen/.kubb/fetch.ts', 'gen/pet.ts']))
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })

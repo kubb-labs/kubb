@@ -14,7 +14,13 @@ export type SummaryRenderer = (lines: ReadonlyArray<string>, meta: { title: stri
 const separator = styleText('dim', ' · ')
 const statusTones = { added: 'green', modified: 'yellow', deleted: 'red' } as const
 
-function plural(count: number, word: string): string {
+/**
+ * The count with its noun, adding `s` for any count other than one.
+ *
+ * @example
+ * `plural(3, 'file') // '3 files'`
+ */
+export function plural(count: number, word: string): string {
   return `${count} ${count === 1 ? word : `${word}s`}`
 }
 
@@ -149,14 +155,23 @@ function pluginText({ plugins }: Report): string {
   return plural(total, 'plugin')
 }
 
+/**
+ * A path as the reports show it: relative with `./` inside the working directory, else the absolute path.
+ *
+ * @example
+ * `displayPath('/app/src/gen') // './src/gen', run from /app`
+ */
+export function displayPath(path: string): string {
+  const fromCwd = relative(host.cwd(), path)
+  return fromCwd.startsWith('..') || isAbsolute(fromCwd) ? path : `./${fromCwd}`
+}
+
 /** `Finished in 218ms · ./src/gen · 2 plugins · 1 warning`, the run's details after the verdict. */
 function finishedLine(report: Report): string {
   const { durationMs, output, counts, status } = report
-  const destination = relative(host.cwd(), output)
-  const displayPath = destination.startsWith('..') || isAbsolute(destination) ? output : `./${destination}`
   const parts = [
     `Finished in ${formatMs(durationMs)}`,
-    displayPath,
+    displayPath(output),
     pluginText(report),
     // A failed run names its errors in the verdict.
     counts.errors && status !== 'failed' ? plural(counts.errors, 'error') : undefined,

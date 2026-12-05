@@ -1,6 +1,9 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import process from 'node:process'
-import { Hookable, type KubbHooks, runHook } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
+import { type Adapter, type Config, Hookable, type KubbHooks, runHook } from '@kubb/core'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createGenerationStream, GenerationStream } from './generationStream.ts'
 
 describe('Generation event stream', () => {
@@ -115,6 +118,12 @@ describe('Generation event stream', () => {
 })
 
 describe('hook events from a command core runs', () => {
+  let dir: string | undefined
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true })
+    dir = undefined
+  })
+
   it('publishes hook:start, one hook:line per stdout line and a successful hook:end under one id', async () => {
     const hooks = new Hookable<KubbHooks>()
     const generation = createGenerationStream({ hooks, runId: 'run-1' })
@@ -132,5 +141,36 @@ describe('hook events from a command core runs', () => {
       ['kubb:hook:line', { id, line: 'second' }],
       ['kubb:hook:end', { id, command: process.execPath, args, success: true, error: undefined }],
     ])
+  })
+
+  it('sends where a diagnostic sits in a spec inside the root, and leaves it out for a spec outside it', async () => {
+    // Places the pointer at the first occurrence of its last token in the source.
+    const adapter = {
+      locate: (source: string, location: { pointer: string }) => {
+        const start = source.indexOf(location.pointer.split('/').at(-1)!)
+        return start === -1 ? undefined : { start, end: start + 3 }
+      },
+    } as unknown as Adapter
+    const root = await mkdtemp(path.join(tmpdir(), 'kubb-stream-'))
+    dir = root
+    await mkdir(path.join(root, 'app', 'specs'), { recursive: true })
+    await writeFile(path.join(root, 'app', 'specs', 'openapi.yaml'), 'openapi: 3.1.0\ncomponents:\n  Pet: {}\n')
+    await writeFile(path.join(root, 'outside.yaml'), 'Pet: {}\n')
+
+    const positionFor = async (input: string) => {
+      const hooks = new Hookable<KubbHooks>()
+      const generation = createGenerationStream({ hooks, runId: 'run-1' })
+      const config = { root: path.join(root, 'app'), input, adapter, plugins: [] } as unknown as Config
+      await hooks.callHook('kubb:generation:start', { config } as unknown as KubbHooks['kubb:generation:start'][0])
+      await hooks.callHook('kubb:diagnostic', {
+        diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing', location: { kind: 'schema', pointer: '#/components/Pet' } },
+      } as unknown as KubbHooks['kubb:diagnostic'][0])
+      await generation.close()
+      const events = await Array.fromAsync(generation.stream)
+      return (events.find((event) => event.type === 'kubb:diagnostic')?.data as Array<{ position?: unknown }>)[0]?.position
+    }
+
+    expect(await positionFor('./specs/openapi.yaml')).toStrictEqual({ file: 'specs/openapi.yaml', line: 3, column: 3 })
+    expect(await positionFor('../outside.yaml')).toBeUndefined()
   })
 })

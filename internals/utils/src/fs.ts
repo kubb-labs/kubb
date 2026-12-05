@@ -1,5 +1,5 @@
 import { existsSync, readFile, readFileSync, writeFile } from 'node:fs'
-import { access, glob as globNode, lstat, mkdir, realpath } from 'node:fs/promises'
+import { access, glob as globNode, lstat, mkdir, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { runtime } from './runtime.ts'
 
@@ -159,14 +159,25 @@ export async function writeRaw(path: string, content: string): Promise<void> {
 }
 
 /**
- * Lists non-hidden regular files below `directory` as relative POSIX paths, excluding directories and symlinks.
+ * Lists regular files below `directory` as relative POSIX paths, excluding directories and symlinks. Hidden files,
+ * and files in hidden folders, are left out unless `dot` is set.
  * Uses Bun.Glob under Bun because its Node glob compatibility API lacks directory-entry support.
  *
  * @example
  * for await (const path of listFiles('./src')) console.log(path)
+ * @example
+ * // Takes in `src/gen/.kubb/fetch.ts`
+ * for await (const path of listFiles('./src/gen', { dot: true })) console.log(path)
  */
-export async function* listFiles(directory: string): AsyncGenerator<string> {
+export async function* listFiles(directory: string, { dot = false }: { dot?: boolean } = {}): AsyncGenerator<string> {
   const cwd = resolve(directory)
+  if (dot) {
+    // Node's glob has no option to match hidden entries, and a recursive readdir does not follow symlinks.
+    for (const entry of await readdir(cwd, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile()) yield toPosixPath(relative(cwd, join(entry.parentPath, entry.name)))
+    }
+    return
+  }
   if (runtime.isBun) {
     yield* new Bun.Glob('**/*').scan({ cwd, dot: false, onlyFiles: true, followSymlinks: false })
     return

@@ -1,5 +1,6 @@
 import { defineWithTypes } from 'gunshi'
 import { Diagnostics, type ReporterName } from '@kubb/core'
+import { isAgent } from '../utils/env.ts'
 import { configArg, dryRunId, type DryRunExtensions, logLevelArg } from './shared.ts'
 
 const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file', 'html']
@@ -7,7 +8,7 @@ const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file', 'html']
 /**
  * Splits and validates the comma-separated `--reporter` value against the known reporter names.
  */
-function parseReporters(value: string): Array<ReporterName> {
+export function parseReporters(value: string): Array<ReporterName> {
   const names = value
     .split(',')
     .map((name) => name.trim())
@@ -104,7 +105,8 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     },
     reporter: {
       type: 'custom',
-      description: 'Reporters that render the run: cli, json, file, html. Comma-separated. Overrides config.reporters',
+      description:
+        'Reporters that render the run: cli, json, file, html. Comma-separated. Defaults to cli, which prints plain text when an AI agent runs the command. Overrides config.reporters',
       metavar: 'cli|json|file|html',
       parse: parseReporters,
     },
@@ -120,6 +122,8 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
       logLevel,
       watch: values.watch,
       reporters: values.reporter,
+      // An AI coding agent gets plain text without the banner or progress.
+      agent: isAgent(),
       dryRun: ctx.extensions[dryRunId].enabled,
       // `--diff` alone is a check that also prints the diffs.
       check: values.check || values.diff,

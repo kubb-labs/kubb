@@ -1,8 +1,8 @@
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { getElapsedMs } from '@internals/utils'
 import { host } from '../host.ts'
-import type { GenerationResult } from '../createReporter.ts'
-import { Diagnostics } from '../diagnostics.ts'
+import type { ChangedFile, GenerationResult } from '../createReporter.ts'
+import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
 import { resolveKubbDir } from '../storages/kubbStorage.ts'
 import type { Config } from '../types.ts'
@@ -59,8 +59,17 @@ export type Report = {
   /** Unchanged files that match only through `kubb-lock.json`. */
   filesFromLockfile: number
   fileChanges?: GenerationResult['fileChanges']
+  /**
+   * The added, modified, and deleted files, sorted by path, with `path` relative to `config.root`.
+   * Left out when the host did not count the changes, and with `--check`, which lists them in `check.files`.
+   */
+  files?: Array<ChangedFile>
   dryRun?: boolean
   check?: GenerationResult['check']
+  /**
+   * The Kubb version and the installed version of each extension package. Left out when the host did not read them.
+   */
+  versions?: GenerationResult['versions']
   /**
    * Wall-clock time spent generating this config, in milliseconds.
    */
@@ -77,6 +86,10 @@ export type Report = {
    * The build problems, serialized to their JSON-safe fields plus a `docsUrl`.
    */
   diagnostics: Array<SerializedDiagnostic>
+}
+
+function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile>; root: string }): Array<ChangedFile> {
+  return files.map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path })).sort((a, b) => a.path.localeCompare(b.path))
 }
 
 /**
@@ -106,11 +119,33 @@ export function buildReport(result: GenerationResult): Report {
     filesUnchanged,
     filesFromLockfile,
     fileChanges: result.fileChanges,
+    ...(result.changedFiles && !result.check ? { files: toReportFiles({ files: result.changedFiles, root: resolve(config.root ?? '.') }) } : {}),
     dryRun: result.dryRun,
     check: result.check,
+    ...(result.versions ? { versions: result.versions } : {}),
     durationMs: getElapsedMs(hrStart),
     output: getOutputDir(config),
     timings,
-    diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic)),
+    diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: result.diagnosticPositions?.get(diagnostic) })),
+  }
+}
+
+/**
+ * The {@link Report} of a run that failed before any config generated, such as a config that does not load, so a
+ * `json` consumer reads the same shape as for a generated config: empty counts and plugins, and `diagnostic`.
+ */
+export function buildFailedReport(diagnostic: Diagnostic): Report {
+  return {
+    name: '',
+    status: 'failed',
+    plugins: { passed: 0, failed: [], total: 0 },
+    counts: Diagnostics.count([diagnostic]),
+    filesCreated: 0,
+    filesUnchanged: 0,
+    filesFromLockfile: 0,
+    durationMs: 0,
+    output: '',
+    timings: [],
+    diagnostics: Diagnostics.isProblem(diagnostic) ? [Diagnostics.serialize(diagnostic)] : [],
   }
 }

@@ -215,6 +215,38 @@ describe('validateDocument', () => {
     expect(Diagnostics.from(error)).toMatchObject({ code: Diagnostics.code.invalidSpec, message: expect.stringContaining('missing-validate-target.yaml') })
   })
 
+  it('points the thrown error at the first problem in the spec', async () => {
+    const error = Diagnostics.from(await validateDocument(invalidSchema, { throwOnError: true }).catch((caught: unknown) => caught))
+
+    expect(error.location).toStrictEqual({ kind: 'document', pointer: '#/paths/~1pets/get/responses/200' })
+  })
+
+  it('points a missing $ref at the reference', async () => {
+    const document = {
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Pet: { type: 'array', items: { $ref: '#/components/schemas/Missing' } } } },
+    } as unknown as Document
+    const error = Diagnostics.from(await validateDocument(document, { throwOnError: true }).catch((caught: unknown) => caught))
+
+    expect(error.location).toStrictEqual({ kind: 'schema', pointer: '#/components/schemas/Missing', ref: '#/components/schemas/Missing' })
+  })
+
+  it('gives each warning the pointer of its problem', async () => {
+    const diagnostics: Array<Diagnostic> = []
+
+    await Diagnostics.scope(
+      (diagnostic) => diagnostics.push(diagnostic),
+      () => validateDocument(invalidSchema),
+    )
+
+    expect(diagnostics.filter(Diagnostics.isProblem).map((diagnostic) => diagnostic.location)).toContainEqual({
+      kind: 'document',
+      pointer: '#/paths/~1pets/get/responses/200',
+    })
+  })
+
   it('reports each problem as a KUBB_INVALID_SPEC warning inside a build', async () => {
     const diagnostics: Array<Diagnostic> = []
 

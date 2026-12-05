@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
@@ -55,15 +56,57 @@ export async function readInstalledExtensions({ root, source }: { root: string; 
     },
     () => [],
   )
-  const installed = await readInstalledPackages({ root, packages: [...imports, ...BUNDLED_PACKAGES], resolveFrom: ['kubb'] })
+  const [installed, dependencies] = await Promise.all([
+    readInstalledPackages({ root, packages: [...imports, ...BUNDLED_PACKAGES], resolveFrom: ['kubb'] }),
+    readDependencies(root),
+  ])
 
   return new Map(
-    installed.flatMap(({ package: name, version, manifest }) =>
-      version !== undefined && manifest
-        ? [[name, { package: name, version, manifest, ...(BUNDLED_PACKAGES.includes(name) ? { bundled: true as const } : {}) }] as const]
-        : [],
-    ),
+    installed.flatMap(({ package: name, version, manifest }) => {
+      if (version === undefined || !manifest) return []
+      const bundled = BUNDLED_PACKAGES.includes(name)
+
+      return [
+        [
+          name,
+          {
+            package: name,
+            version,
+            manifest,
+            ...(bundled && { bundled: true as const }),
+            ...(bundled && !isImportable({ root, name, dependencies }) && { importable: false as const }),
+          },
+        ] as const,
+      ]
+    }),
   )
+}
+
+/**
+ * Whether kubb.config.ts at `root` can import `name`: the project lists it, as Yarn PnP needs, or it sits in a
+ * `node_modules` folder from `root` up, where an ESM import looks. `NODE_PATH` and global folders do not count, since
+ * an ESM import ignores them.
+ */
+function isImportable({ root, name, dependencies }: { root: string; name: string; dependencies: ReadonlyArray<string> }): boolean {
+  if (dependencies.includes(name)) return true
+
+  return ancestors(path.resolve(root)).some((dir) => existsSync(path.join(dir, 'node_modules', name, 'package.json')))
+}
+
+function ancestors(dir: string): Array<string> {
+  const parent = path.dirname(dir)
+
+  return parent === dir ? [dir] : [dir, ...ancestors(parent)]
+}
+
+/** The packages the project's package.json lists in `dependencies` or `devDependencies`. */
+async function readDependencies(root: string): Promise<Array<string>> {
+  const packageJSON = await readFile(path.join(root, 'package.json'), 'utf8').then(
+    (text) => JSON.parse(text) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> },
+    () => undefined,
+  )
+
+  return [...Object.keys(packageJSON?.dependencies ?? {}), ...Object.keys(packageJSON?.devDependencies ?? {})]
 }
 
 type Refusal = { reason: AgentMessage; permission?: AgentPermission }

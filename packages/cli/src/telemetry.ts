@@ -11,7 +11,7 @@ import { cliHarness, TELEMETRY_URL } from './utils/harness.ts'
 /** OpenTelemetry ingestion endpoint for anonymous usage telemetry. */
 const OTLP_ENDPOINT = TELEMETRY_URL
 
-export type TelemetryCommand = 'generate' | 'mcp' | 'studio' | 'validate'
+export type TelemetryCommand = 'generate' | 'studio' | 'validate'
 
 /**
  * Anonymous plugin name and options snapshot sent with each telemetry event.
@@ -32,10 +32,6 @@ export type RunResult = {
   status: 'success' | 'failed'
   plugins?: Array<TelemetryPlugin>
   filesCreated?: number
-  /**
-   * Name the MCP client sends in its `initialize` request, e.g. `'claude-code'`. Only set for `kubb mcp`.
-   */
-  mcpClient?: string
   /**
    * Diagnostics the run collected. Only the code, severity, and plugin of each problem leave the machine.
    */
@@ -112,7 +108,7 @@ export function toOptionShape(value: unknown, depth = 0, key = ''): unknown {
  *
  * @see https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/
  */
-export function buildOtlpPayload({ command, duration, status, plugins = [], filesCreated = 0, mcpClient, diagnostics = [] }: OtlpPayloadOptions): OtlpPayload {
+export function buildOtlpPayload({ command, duration, status, plugins = [], filesCreated = 0, diagnostics = [] }: OtlpPayloadOptions): OtlpPayload {
   const traceId = randomBytes(16).toString('hex')
   const spanId = randomBytes(8).toString('hex')
   const endTimeNs = BigInt(Date.now()) * 1_000_000n
@@ -131,8 +127,6 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
     { key: 'kubb.tty', value: { boolValue: process.stdin.isTTY === true } },
     ...(agent.isAgent && agent.name ? [{ key: 'kubb.agent', value: { stringValue: agent.name } }] : []),
-    // The client picks this name, so cap its length before it leaves the machine.
-    ...(mcpClient ? [{ key: 'kubb.mcp_client', value: { stringValue: mcpClient.slice(0, 64) } }] : []),
     { key: 'kubb.files_created', value: { intValue: filesCreated } },
     { key: 'kubb.status', value: { stringValue: status } },
     {

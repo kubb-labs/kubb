@@ -1,5 +1,5 @@
 import { styleText } from 'node:util'
-import { type Config, type Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { type Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { LoggerWriter } from '../types.ts'
 
 /**
@@ -11,7 +11,10 @@ export type LoggerContext = {
   writer: LoggerWriter
   logLevel: number
   silent: boolean
+  /** A person at an interactive terminal, who gets the animated view. */
   human: boolean
+  /** An AI coding agent, which gets each config's summary and its problems, without the progress lines. */
+  agent: boolean
   /** Set once a rich `kubb studio` session connects: each run then shows as one line. */
   session: boolean
   /** Whether a config's group is open, so a problem can wait for its end. */
@@ -33,7 +36,8 @@ export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOp
     writer,
     logLevel,
     silent: logLevel <= logLevelMap.silent,
-    human: writer.audience === 'human',
+    human: writer.mode === 'rich',
+    agent: writer.mode === 'agent',
     session: false,
     groupOpen: false,
     text,
@@ -48,11 +52,4 @@ export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOp
 /** `HH:MM:SS` in 24-hour time. */
 export function clock(date = new Date()): string {
   return date.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
-}
-
-/** Display path for a config's input: the string form, or its `path` field when the input is an object. */
-export function getInputPath(config: Config): string | undefined {
-  const { input } = config
-  if (typeof input === 'string') return input
-  return typeof input?.path === 'string' ? input.path : undefined
 }

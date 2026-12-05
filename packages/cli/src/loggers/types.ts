@@ -1,5 +1,3 @@
-import type { DiagnosticFormatOptions } from '@kubb/core'
-
 /**
  * How a run ended, which decides the symbol a group closes on.
  */
@@ -31,8 +29,10 @@ export type WriterProgress = {
  * decides only how each line looks, so every logger reports the same run the same way.
  */
 export type LoggerWriter = {
-  /** Who reads this output, which picks the diagnostic format and whether problems wait to be grouped. */
-  audience: DiagnosticFormatOptions['audience']
+  /**
+   * Who reads this output: a person at a terminal (`rich`), a log such as CI (`plain`), or an AI coding agent (`agent`).
+   */
+  mode: 'rich' | 'plain' | 'agent'
   /**
    * Opens a group. Every `group` is closed by a {@link LoggerWriter.groupEnd}.
    */

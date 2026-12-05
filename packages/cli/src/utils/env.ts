@@ -24,10 +24,18 @@ export function canUseTTY(): boolean {
 /**
  * Returns `true` when output can carry spinners and clack's gutter: an interactive TTY that no AI
  * coding agent is reading. Cursor-movement escapes are hard for an agent to parse even over a
- * pseudo-TTY, so it gets the plain writer.
+ * pseudo-TTY, so it never gets them.
  */
 export function isRichOutput(): boolean {
-  return canUseTTY() && !getAgentProfile().isAgent
+  return canUseTTY() && !isAgent()
+}
+
+/**
+ * Returns `true` when an AI coding agent, such as Claude Code, Cursor, or Codex, runs the command. `kubb generate` and
+ * `kubb validate` then print plain text: the result first, then each problem on labeled rows.
+ */
+export function isAgent(): boolean {
+  return getAgentProfile().isAgent
 }
 
 /**

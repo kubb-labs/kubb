@@ -1,5 +1,8 @@
+import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import type { Hookable, KubbHooks } from '@kubb/core'
+import { getInputPath, positionInSpec } from '@internals/shared'
+import { read } from '@internals/utils'
+import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
 import { type GenerationEvent, type GenerationEventPayloads, type GenerationEventType, generationEventTypes } from './protocol.ts'
 import { relativeStoragePath } from './generations.ts'
 
@@ -16,7 +19,31 @@ export type GenerationStreamOptions = {
 
 const isDiscardable = (type: GenerationEventType) => type === 'kubb:files:processing:update' || type === 'kubb:info' || type === 'kubb:success'
 
-function createProjections({ debug, root }: { debug: boolean; root: () => string }): Projections {
+type Spec = { adapter: Adapter; source: string; file: string }
+
+/**
+ * The local spec file of `config`, with its path relative to `config.root`. `undefined` for a URL, inline data, an
+ * adapter that cannot locate, or a file outside the root, whose path stays on the agent.
+ */
+async function readSpec(config: Config): Promise<Spec | undefined> {
+  const input = getInputPath(config)
+  if (!input || !config.adapter?.locate || getInputKind(input) !== 'file') return undefined
+  const absolute = path.resolve(config.root, input)
+  const file = path.relative(config.root, absolute)
+  if (file.startsWith('..') || path.isAbsolute(file)) return undefined
+  const source = await read(absolute).catch(() => undefined)
+  return source === undefined ? undefined : { adapter: config.adapter, source, file: file.split(path.sep).join('/') }
+}
+
+function createProjections({
+  debug,
+  root,
+  positions,
+}: {
+  debug: boolean
+  root: () => string
+  positions: WeakMap<Diagnostic, DiagnosticPosition>
+}): Projections {
   // Stacks hold local paths and source lines, so they are sent only with `debug`.
   // Every text a plugin or child process wrote reaches the Studio UI, so terminal escape codes are stripped from all of them.
   const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
@@ -52,6 +79,7 @@ function createProjections({ debug, root }: { debug: boolean; root: () => string
         help: 'help' in diagnostic && diagnostic.help !== undefined ? stripVTControlCharacters(diagnostic.help) : undefined,
         plugin: 'plugin' in diagnostic ? diagnostic.plugin : undefined,
         stack: 'cause' in diagnostic ? stackOf(diagnostic.cause) : undefined,
+        position: positions.get(diagnostic),
       },
     ],
     'kubb:generation:start': ({ config }) => [{ name: config.name, plugins: config.plugins.length }],
@@ -97,11 +125,14 @@ export class GenerationStream {
   #controller!: ReadableStreamDefaultController<GenerationEvent>
   #root = ''
   #closed = false
+  #config: Config | undefined
+  #spec: Promise<Spec | undefined> | undefined
+  readonly #positions = new WeakMap<Diagnostic, DiagnosticPosition>()
 
   constructor({ hooks, runId, debug = false }: GenerationStreamOptions) {
     this.#hooks = hooks
     this.#runId = runId
-    this.#projections = createProjections({ debug, root: () => this.#root })
+    this.#projections = createProjections({ debug, root: () => this.#root, positions: this.#positions })
     this.stream = new ReadableStream<GenerationEvent>(
       {
         start: (value) => {
@@ -122,7 +153,32 @@ export class GenerationStream {
         this.#root = config.root
       },
     })
+    this.#on({
+      name: 'kubb:generation:start',
+      handler: ({ config }) => {
+        this.#config = config
+        this.#spec = undefined
+      },
+    })
+    // Registered before the forwarding listener, which runs after it and sends the position with the diagnostic.
+    this.#on({
+      name: 'kubb:diagnostic',
+      handler: async ({ diagnostic }) => {
+        const position = await this.#locate(diagnostic)
+        if (position) this.#positions.set(diagnostic, position)
+      },
+    })
     for (const type of generationEventTypes) this.#forward(type)
+  }
+
+  /** Where `diagnostic` sits in the spec. The spec is read once per generation, on the first diagnostic with a location. */
+  async #locate(diagnostic: Diagnostic): Promise<DiagnosticPosition | undefined> {
+    if (!this.#config || !('location' in diagnostic) || !diagnostic.location) return undefined
+    this.#spec ??= readSpec(this.#config)
+    const spec = await this.#spec
+    if (!spec) return undefined
+    const position = positionInSpec({ adapter: spec.adapter, source: spec.source, location: diagnostic.location })
+    return position && { file: spec.file, line: position.line, column: position.column }
   }
 
   // Keeps the remover of each listener, so one generation's listeners come off the session emitter when it ends.

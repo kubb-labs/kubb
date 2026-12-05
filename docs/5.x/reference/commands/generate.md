@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb generate - Generate code from your API spec
-description: The generate command runs the Kubb code-generation pipeline from your kubb.config.ts, with watch mode, dry runs, a CI check, and cli, json, file, and html reporters.
+description: The generate command runs the Kubb code-generation pipeline from your kubb.config.ts, with watch mode, dry runs, a CI check, plain-text output for AI agents, and cli, json, file, and html reporters.
 outline:
   - 2
   - 3
@@ -63,7 +63,7 @@ A reporter decides how you see a run. The config's [`reporters`](/docs/5.x/refer
 
 | Reporter | Output                                                                                                                                                                        |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cli`    | The end-of-run summary in the terminal. Plain text in non-interactive terminals and AI agent sessions.                                                                        |
+| `cli`    | The end-of-run summary in the terminal. Plain text in non-interactive terminals, and the [agent output](#agent-output) when an AI agent runs Kubb.                            |
 | `json`   | A machine-readable report on stdout for CI. The run log goes to stderr. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output) for the shape. |
 | `file`   | The summary, plugin timings, and problems in `.kubb/kubb[-<name>]-<timestamp>.log`. `<name>` is the config's `name`, if set.                                                  |
 | `html`   | A browsable report of the generated files and diagnostics in `.kubb/kubb[-<name>]-<timestamp>/index.html`.                                                                    |
@@ -73,6 +73,28 @@ kubb generate --reporter file       # write a log file
 kubb generate --reporter json       # print a JSON report for CI
 kubb generate --reporter cli,html   # run two reporters
 ```
+
+### Agent output {#agent-output}
+
+When an AI coding agent such as Claude Code, Cursor, or Codex runs `kubb generate`, the `cli` reporter prints plain text for it. The output has no banner, spinner, color, or step lines, so the agent reads only the result: a headline, the changed files, each problem with its line, cause, fix, and docs link, and the next command. It lists at most 50 changed files and 20 problems, errors first, and counts the rest. Kubb Studio uses the same limits. For a failed run, the output looks like this:
+
+```text [Agent output]
+✗ kubb generate failed · 1 error · 19ms
+output: ./src/gen
+versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0, @kubb/plugin-zod 5.31.0
+
+error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
+  at: openapi.yaml:14:15 (#/components/schemas/Pet)
+  why: A `$ref` could not be resolved in the source document.
+  fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
+  docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
+
+next: fix the errors above, then run `kubb generate` again
+```
+
+A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings, and the output of a command that failed, such as the formatter or linter, print after the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems.
+
+Kubb detects an agent from the environment variables the agent sets, such as `AI_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, or `CODEX_SANDBOX`. To get the output a person sees, unset the variable for that command, for example `env -u CLAUDECODE kubb generate`. Pass `--reporter json` for the JSON report instead.
 
 The `cli` summary ends like `oxlint` or `pnpm`: the details first, then a verdict line with the file counts, the kinds of change, and a `Finished in` line with the duration, the output path, and the plugins:
 

@@ -105,7 +105,7 @@ export async function loadTsdown({ load = () => import('tsdown'), detect = () =>
     code: Diagnostics.code.missingDependency,
     severity: 'error',
     message: "Missing dependency: tsdown. A snapshot builds its dist files with the project's tsdown or the one on PATH.",
-    help: 'Run `npm i -D tsdown` in the project, or `npm i -g tsdown` in CI. kubb-labs/action installs it for you.',
+    help: 'Run `npm i -D tsdown --legacy-peer-deps` in the project, or `npm i -g tsdown` in CI. kubb-labs/action installs it for you.',
   })
 }
 
