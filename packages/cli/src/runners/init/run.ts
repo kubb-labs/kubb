@@ -292,7 +292,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     await (yes
       ? withSpinner({
           message: '',
-          promise: dryRun.run(() => installPackages(packagesToInstall, packageManager, cwd), dry),
+          promise: dryRun.run(() => installPackages({ packages: packagesToInstall, packageManager, cwd }), dry),
           done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
           plain: true,
         })
@@ -301,7 +301,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
           names: `${packagesToInstall.length} packages`,
           packageManager,
           cwd,
-          install: async (packages, packageManager, cwd, onLine) => void (await dryRun.run(() => installPackages(packages, packageManager, cwd, onLine), dry)),
+          install: async (options) => void (await dryRun.run(() => installPackages(options), dry)),
         }))
 
     await withSpinner({

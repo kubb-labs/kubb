@@ -32,7 +32,8 @@ flowchart LR
   C -- no --> X[Exit 1]
   C -- yes --> D[Preview and confirm]
   D --> E[Install package and required plugins]
-  E --> F[Edit kubb.config.ts]
+  E --> R[Install missing runtime libraries]
+  R --> F[Edit kubb.config.ts]
 ```
 
 ## Arguments
@@ -47,15 +48,17 @@ Without an id, `kubb add` lists the registry. Typing filters on the id, display 
 
 ## Preview and summary {#add-preview}
 
-Before it asks, the CLI shows the required plugins, the packages to install, and the config lines to add:
+Before it asks, the CLI shows the required plugins, the packages to install, the [runtime libraries](#add-runtime-dependencies) the project lacks, and the config lines to add:
 
 ```text [Output]
-◇  Plugin plugin-faker v5.3.2 · Generates a Faker.js mock-data factory for every schema in your…
-│  Needs     plugin-ts ✓ installed
-│  Installs  @kubb/plugin-faker@5.3.2
+◇  Plugin plugin-mcp v5.9.5 · Generates a Model Context Protocol server from your OpenAPI spe…
+│  Needs     plugin-zod + adding
+│  Installs  @kubb/plugin-zod@5.13.5  @kubb/plugin-mcp@5.9.5
+│  Runtime   zod@^4.2.0  @modelcontextprotocol/server@^2.0.0
 │  Config    kubb.config.ts
-│    + import { pluginFaker } from '@kubb/plugin-faker'
-│    + plugins: [pluginTs(), pluginFaker()],
+│    + import { pluginZod } from '@kubb/plugin-zod'
+│    + import { pluginMcp } from '@kubb/plugin-mcp'
+│    + plugins: [pluginTs(), pluginZod(), pluginMcp()],
 ◆  Add it?
 ```
 
@@ -71,6 +74,14 @@ When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks
 | `Only <name>`                     | Adds the extension alone. `kubb generate` fails until the rest are added. |
 
 `--yes` adds them.
+
+## Runtime libraries {#add-runtime-dependencies}
+
+Some plugins generate code that imports a library, such as `zod` for `@kubb/plugin-zod`, and list it in the [`runtimeDependencies`](/docs/5.x/reference/kit/manifest#runtimedependencies) field of their manifest. After `kubb add` installs the plugins, it installs each listed library that the project's `dependencies` and `devDependencies` lack, as a regular dependency, because the app ships it. It leaves a library the project already lists at its version.
+
+- When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`.
+- When that install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as it does with `--no-install`.
+- A plugin without `runtimeDependencies`, such as most community plugins, installs as before.
 
 ## Config changes {#add-config}
 

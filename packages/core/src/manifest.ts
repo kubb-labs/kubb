@@ -1,4 +1,4 @@
-import { isValid } from 'verkit'
+import { isValid, isValidRange } from 'verkit'
 import type { ExtensionKind } from './defineExtension.ts'
 
 /** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */
@@ -55,6 +55,11 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
+  /**
+   * npm packages the generated code imports at runtime, with the semver range it supports, such as
+   * `{ "zod": "^4.0.0" }`. `kubb add` installs the ones the project lacks as regular dependencies.
+   */
+  runtimeDependencies?: Record<string, string>
   compatibility?: { kubb?: string; node?: string }
   /** Plugins only: `client` ships the HTTP client runtime, `consumer` calls one but ships none. */
   role?: 'client' | 'consumer'
@@ -121,7 +126,7 @@ const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isOptionalString = (value: unknown) => value === undefined || typeof value === 'string'
-const isFilledString = (value: unknown) => typeof value === 'string' && value !== ''
+const isFilledString = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const matches = (pattern: RegExp, value: unknown) => typeof value === 'string' && pattern.test(value)
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
 const canonicalJSON = (value: unknown) =>
@@ -151,6 +156,15 @@ function isMaintainer(value: unknown): boolean {
     isFilledString(value.name) &&
     (value.github === undefined || isFilledString(value.github))
   )
+}
+
+/**
+ * Checks one `runtimeDependencies` entry: an npm package name and a semver range of at most 256
+ * characters. Anything but a range fails, such as a tag, a URL, or a `file:`, `npm:`, or `workspace:`
+ * spec, so the entry cannot make a package manager install anything else.
+ */
+function isRuntimeDependency([name, range]: [string, unknown]): boolean {
+  return isPackageName(name) && isFilledString(range) && range.length <= 256 && range === range.trim() && isValidRange(range)
 }
 
 /** Checks the shape of one manifest option, including that its path cannot reach a prototype. */
@@ -202,6 +216,7 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     maintainers,
     dependencies,
     optionalDependencies,
+    runtimeDependencies,
     compatibility,
     role,
     beta,
@@ -217,6 +232,7 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     (maintainers === undefined || (Array.isArray(maintainers) && maintainers.every(isMaintainer))) &&
     (dependencies === undefined || (Array.isArray(dependencies) && dependencies.every(isPackageName))) &&
     (optionalDependencies === undefined || (Array.isArray(optionalDependencies) && optionalDependencies.every(isPackageName))) &&
+    (runtimeDependencies === undefined || (isObject(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
     (compatibility === undefined ||
       (isObject(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&
     (role === undefined || role === 'client' || role === 'consumer') &&

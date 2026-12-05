@@ -3,7 +3,7 @@ import * as clack from '@clack/prompts'
 import { formatMs, getElapsedMs } from '@internals/utils'
 import { isRichOutput } from '../utils/env.ts'
 import { createSpinner } from '../ui/spinner.ts'
-import { installPackages, type PackageManagerInfo } from './init/utils.ts'
+import { type InstallMode, installPackages, type PackageManagerInfo } from './init/utils.ts'
 
 /** How many package manager lines stay visible under the install title while it runs. */
 const LOG_LINES = 6
@@ -18,19 +18,22 @@ export async function installWithSpinner({
   names,
   packageManager,
   cwd,
+  mode = 'dev',
   install = installPackages,
 }: {
   packages: Array<string>
   names: string
   packageManager: PackageManagerInfo
   cwd: string
+  /** Where the packages go: `devDependencies` or `dependencies`. */
+  mode?: Exclude<InstallMode, 'uninstall'>
   /** Runs the install itself, so a dry run can skip it. */
   install?: typeof installPackages
 }): Promise<void> {
   const start = process.hrtime()
   const task = createTask(`Installing ${names} with ${packageManager.name}`)
   try {
-    await install(packages, packageManager, cwd, task.message)
+    await install({ packages, packageManager, cwd, onLine: task.message, mode })
   } catch (error) {
     task.error('Install failed')
     throw error

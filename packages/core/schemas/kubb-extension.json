@@ -86,6 +86,18 @@
       "description": "Names of the extensions used when they are in the same config, or needed only for some option values, e.g. ['plugin-faker'] for plugin-msw's parser: 'faker'.",
       "items": { "type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*$" }
     },
+    "runtimeDependencies": {
+      "type": "object",
+      "description": "npm packages the generated code imports at runtime, with the semver range it supports, e.g. { \"zod\": \"^4.0.0\" }. kubb add installs the ones the project lacks as regular dependencies.",
+      "propertyNames": { "maxLength": 214, "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*$" },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "pattern": "^[0-9xX*<>=~^v][0-9A-Za-z.+*<>=~^| -]*$",
+        "description": "A semver range, e.g. '^4.0.0'. Tags, URLs, and file:, npm:, or workspace: specs are not allowed."
+      }
+    },
     "compatibility": {
       "type": "object",
       "description": "Version ranges the extension supports. Only these two keys are allowed, so a typo cannot skip a check.",

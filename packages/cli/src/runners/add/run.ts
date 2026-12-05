@@ -5,6 +5,7 @@ import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
+import { isRangeSubset } from 'verkit'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
@@ -119,6 +120,22 @@ async function confirmDependencies({
     initialValue: true,
   })
   return clack.isCancel(answer) ? undefined : answer
+}
+
+/**
+ * The packages the generated code of `targets` imports that the project's `package.json` does not
+ * list, mapped to their semver range. When two targets list one package, the narrower range wins, so a
+ * plugin that needs `zod@^4.2.0` is not held back by one that accepts `^4.0.0`.
+ */
+function missingRuntimeDependencies({ targets, versions }: { targets: Array<ConfigTarget>; versions: Map<string, unknown> }): Map<string, string> {
+  const ranges = new Map<string, string>()
+  for (const { manifest } of targets) {
+    for (const [name, range] of Object.entries(manifest.runtimeDependencies ?? {})) {
+      const current = ranges.get(name)
+      if (!versions.has(name) && (current === undefined || isRangeSubset(range, current))) ranges.set(name, range)
+    }
+  }
+  return ranges
 }
 
 /** The first sentence of a registry description, cut to one terminal line. */
@@ -238,10 +255,14 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       ...targets.filter((target) => target === entry || !versions.has(target.artifact.package)).map((target) => installSpec(target.artifact)),
       ...bundled.map((name) => (kubbVersion ? `${name}@${kubbVersion}` : name)),
     ]
+    // The libraries the generated code imports go to `dependencies`, so they ship with the app.
+    const runtime = missingRuntimeDependencies({ targets, versions })
+    const runtimeSpecs = [...runtime].map(([name, range]) => `${name}@${range}`)
     logStep(`${kind} ${styleText('cyan', manifest.name)} v${artifact.version} · ${summarize(manifest.description)}`)
     logBlock([
       ...(dependencies.length ? [`Needs     ${dependencies.map(dependencyStatus).join('  ')}`] : []),
       install ? `Installs  ${specs.join('  ')}` : 'Installs  nothing (--no-install)',
+      ...(install && runtimeSpecs.length ? [`Runtime   ${runtimeSpecs.join('  ')}`] : []),
       ...(configName ? [`Config    ${configName}`] : [`Config    prints the ${manifest.kind} snippet to add`]),
       ...(preview && 'lines' in preview ? preview.lines.map((line) => styleText('green', `  + ${line}`)) : []),
       ...(preview && 'reason' in preview ? [styleText('yellow', `  cannot edit it: ${preview.reason}`)] : []),
@@ -267,10 +288,22 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
 
     const packageManager = await detectPackageManager(cwd)
     const packages = () => (install ? `${installedPackages.length} installed with ${packageManager.name}` : 'installation skipped (--no-install)')
+    let runtimeFailed = false
     if (install) {
       const names = [...targets.filter((target) => specs.includes(installSpec(target.artifact))).map((target) => target.artifact.package), ...bundled]
       await installWithSpinner({ packages: specs, names: names.join(', '), packageManager, cwd })
       installedPackages.push(...names)
+      if (runtimeSpecs.length) {
+        // The plugins are installed, so a failed library install still lets the config edit run.
+        try {
+          await installWithSpinner({ packages: runtimeSpecs, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' })
+          installedPackages.push(...runtime.keys())
+        } catch (error) {
+          logWarn(`Could not install ${runtimeSpecs.join(' ')}: ${getErrorMessage(error)}`)
+          runtimeFailed = true
+          process.exitCode = 1
+        }
+      }
     }
 
     const unconfigured: Array<RegistryEntry> = configFile ? [] : [entry]
@@ -302,16 +335,19 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       ? `${kind} needs configuration`
       : dependenciesMissing
         ? 'Plugin configured; dependencies missing'
-        : configured.length
-          ? install
-            ? `${kind} ready`
-            : `${kind} configured`
-          : `${kind} already configured`
-    summary(title, manual || dependenciesMissing ? 'warning' : 'success', [
+        : runtimeFailed
+          ? `${kind} configured; runtime libraries missing`
+          : configured.length
+            ? install
+              ? `${kind} ready`
+              : `${kind} configured`
+            : `${kind} already configured`
+    summary(title, manual || dependenciesMissing || runtimeFailed ? 'warning' : 'success', [
       `  Packages  ${packages()}`,
       ...configured.map((target) => styleText('green', `  + ${target.manifest.export}()`)),
       '',
       ...(!install ? [`Install ${specs.join(' ')} to use it.`] : []),
+      ...((!install || runtimeFailed) && runtimeSpecs.length ? [`Add ${runtimeSpecs.join(' ')} to your app's dependencies.`] : []),
       ...(dependenciesMissing ? [`Missing plugins  ${missing.map((target) => target.manifest.name).join(', ')}`] : []),
       manual ? 'Add the snippet above, then run kubb generate.' : 'Next     kubb generate',
       `Options  kubb.dev/extensions/${entry.id}`,

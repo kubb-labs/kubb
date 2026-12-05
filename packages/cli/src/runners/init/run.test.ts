@@ -73,11 +73,11 @@ describe('kubb init', () => {
   it('asks nothing with --yes and flags, and keeps the setup when the first run fails', async () => {
     await run({ yes: true, input: './openapi.yaml', plugins: 'ts,zod', output: 'src/api', dryRun: off })
 
-    expect(installPackages).toHaveBeenCalledWith(
-      [expect.stringMatching(/^kubb@/), '@acme/kubb-plugin-ts@1.0.0', '@acme/kubb-plugin-zod@1.0.0'],
-      expect.objectContaining({ name: 'npm' }),
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: [expect.stringMatching(/^kubb@/), '@acme/kubb-plugin-ts@1.0.0', '@acme/kubb-plugin-zod@1.0.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
       cwd,
-    )
+    })
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`path: 'src/api'`)
     expect(config).toContain('plugins: [pluginTs(), pluginZod()]')

@@ -1,6 +1,6 @@
 import { x } from 'tinyexec'
 import { describe, expect, it, vi } from 'vitest'
-import { installPackages } from './utils.ts'
+import { installPackages, uninstallPackages } from './utils.ts'
 
 vi.mock('tinyexec', () => ({ x: vi.fn() }))
 
@@ -18,7 +18,7 @@ describe('installPackages', () => {
   it('streams the package manager output to the caller and puts the end of it in the error when the install fails', async () => {
     const onLine = vi.fn()
     vi.mocked(x).mockReturnValueOnce(proc(0, ['Progress: resolved 3', 'Done']))
-    await expect(installPackages(['@kubb/plugin-zod@5.4.8'], pnpm, '/repo', onLine)).resolves.toBeUndefined()
+    await expect(installPackages({ packages: ['@kubb/plugin-zod@5.4.8'], packageManager: pnpm, cwd: '/repo', onLine })).resolves.toBeUndefined()
     expect(x).toHaveBeenCalledWith('pnpm', ['add', '-D', '@kubb/plugin-zod@5.4.8'], {
       nodeOptions: { cwd: '/repo', stdio: ['ignore', 'pipe', 'pipe'] },
       timeout: 5 * 60_000,
@@ -27,8 +27,26 @@ describe('installPackages', () => {
     expect(onLine.mock.calls.flat()).toStrictEqual(['Progress: resolved 3', 'Done'])
 
     vi.mocked(x).mockReturnValueOnce(proc(1, ['Progress: resolved 3', 'ERR_PNPM_FETCH_404 Not Found']))
-    await expect(installPackages(['@kubb/plugin-nope'], pnpm, '/repo')).rejects.toThrow(
+    await expect(installPackages({ packages: ['@kubb/plugin-nope'], packageManager: pnpm, cwd: '/repo' })).rejects.toThrow(
       /failed with exit code 1:\nProgress: resolved 3\nERR_PNPM_FETCH_404 Not Found$/,
+    )
+  })
+
+  it('adds the packages to dependencies in prod mode', async () => {
+    vi.mocked(x).mockReturnValueOnce(proc(0, []))
+    await installPackages({ packages: ['zod@^4.0.0'], packageManager: pnpm, cwd: '/repo', mode: 'prod' })
+
+    expect(x).toHaveBeenLastCalledWith('pnpm', ['add', 'zod@^4.0.0'], expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: '/repo' }) }))
+  })
+
+  it('removes the packages with uninstallPackages', async () => {
+    vi.mocked(x).mockReturnValueOnce(proc(0, []))
+    await uninstallPackages(['@kubb/plugin-zod'], pnpm, '/repo')
+
+    expect(x).toHaveBeenLastCalledWith(
+      'pnpm',
+      ['remove', '@kubb/plugin-zod'],
+      expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: '/repo' }) }),
     )
   })
 })

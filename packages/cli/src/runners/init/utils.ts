@@ -49,18 +49,34 @@ const INSTALL_OUTPUT_LINES = 20
 const INSTALL_TIMEOUT_MS = 5 * 60_000
 
 /**
- * Installs the given packages at `cwd` using the detected package manager. Each output line goes
- * to `onLine`, so the caller can show it while the install runs; a failed install also keeps the
- * end of the output in the error.
+ * What {@link installPackages} does with its packages: `dev` and `prod` add them to `devDependencies`
+ * or `dependencies`, and `uninstall` removes them.
  */
-export async function installPackages(
-  packages: Array<string>,
-  packageManager: PackageManagerInfo,
-  cwd: string = process.cwd(),
-  onLine?: (line: string) => void,
-  command: 'add' | 'uninstall' = 'add',
-): Promise<void> {
-  const { command: bin, args } = resolveCommand(packageManager.agent, command, command === 'add' ? ['-D', ...packages] : packages)!
+export type InstallMode = 'dev' | 'prod' | 'uninstall'
+
+/**
+ * Installs the given packages at `cwd` using the detected package manager, as dev dependencies
+ * unless `mode` says otherwise. Each output line goes to `onLine`, so the caller can show it while
+ * the install runs; a failed install also keeps the end of the output in the error.
+ */
+export async function installPackages({
+  packages,
+  packageManager,
+  cwd = process.cwd(),
+  onLine,
+  mode = 'dev',
+}: {
+  packages: Array<string>
+  packageManager: PackageManagerInfo
+  cwd?: string
+  onLine?: (line: string) => void
+  mode?: InstallMode
+}): Promise<void> {
+  const { command: bin, args } = resolveCommand(
+    packageManager.agent,
+    mode === 'uninstall' ? 'uninstall' : 'add',
+    mode === 'dev' ? ['-D', ...packages] : packages,
+  )!
   // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled install.
   const result = x(bin, args, {
     nodeOptions: { cwd, stdio: ['ignore', 'pipe', 'pipe'] },
@@ -83,7 +99,7 @@ export async function installPackages(
  * Uninstalls the given packages at `cwd` with the package manager's remove command, like {@link installPackages}.
  */
 export function uninstallPackages(packages: Array<string>, packageManager: PackageManagerInfo, cwd: string = process.cwd()): Promise<void> {
-  return installPackages(packages, packageManager, cwd, undefined, 'uninstall')
+  return installPackages({ packages, packageManager, cwd, mode: 'uninstall' })
 }
 
 /**

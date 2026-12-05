@@ -80,7 +80,13 @@ describe('kubb update', () => {
         initialValues: ['acme/plugin-x'],
       }),
     )
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x@1.1.0'], expect.objectContaining({ name: 'npm' }), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-x@1.1.0'],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     expect(output.join('\n')).toContain('Skipped  Plugin @acme/kubb-plugin-z 2.0.0  run kubb update acme/plugin-z later')
   })
 
@@ -90,7 +96,13 @@ describe('kubb update', () => {
     expect(clack.multiselect).not.toHaveBeenCalled()
     expect(clack.confirm).not.toHaveBeenCalled()
     expect(generate).not.toHaveBeenCalled()
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x@1.1.0'], expect.anything(), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-x@1.1.0'],
+      packageManager: expect.anything(),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
     expect(output.join('\n')).toContain('✓ Update complete')
     expect(output.join('\n')).toContain('Packages  1 installed with npm')
     expect(output.join('\n')).toContain('Regeneration not run')
@@ -142,13 +154,25 @@ describe('kubb update', () => {
 
     await run({ ids: [], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledWith([`github:acme/kubb-plugin-x#${commit}`], expect.objectContaining({ name: 'npm' }), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: [`github:acme/kubb-plugin-x#${commit}`],
+      packageManager: expect.objectContaining({ name: 'npm' }),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
   })
 
   it('installs a major with --yes when its id is named', async () => {
     await run({ ids: ['acme/plugin-z'], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-z@2.0.0'], expect.anything(), cwd, expect.any(Function))
+    expect(installPackages).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-z@2.0.0'],
+      packageManager: expect.anything(),
+      cwd,
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
   })
 
   it('only updates the ids it is given', async () => {

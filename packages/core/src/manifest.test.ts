@@ -41,6 +41,12 @@ describe('isExtensionManifest', () => {
     ).toBe(true)
   })
 
+  it('accepts runtime dependencies with semver ranges', () => {
+    expect(
+      isExtensionManifest({ ...manifest, runtimeDependencies: { zod: '^4.0.0', '@tanstack/vue-query': '^5.41.0', vue: '>=3.3.0', cypress: '^15 || ^16' } }),
+    ).toBe(true)
+  })
+
   it('accepts a beta flag', () => {
     expect(isExtensionManifest({ ...manifest, beta: true })).toBe(true)
   })
@@ -55,6 +61,18 @@ describe('isExtensionManifest', () => {
     ['a maintainer with an unknown property', { ...manifest, maintainers: [{ name: 'Acme', githubUrl: 'https://github.com/acme' }] }],
     ['a dependency that is not an extension name', { ...manifest, dependencies: ['../plugin-ts'] }],
     ['an optional dependency that is not an extension name', { ...manifest, optionalDependencies: ['../plugin-faker'] }],
+    ['runtime dependencies that are a list', { ...manifest, runtimeDependencies: ['zod'] }],
+    ['a runtime dependency that is not a package name', { ...manifest, runtimeDependencies: { '--registry=evil': '^1.0.0' } }],
+    ['a runtime dependency without a range', { ...manifest, runtimeDependencies: { zod: '' } }],
+    ['a runtime dependency with a tag', { ...manifest, runtimeDependencies: { zod: 'latest' } }],
+    ['a runtime dependency with a file spec', { ...manifest, runtimeDependencies: { zod: 'file:../zod' } }],
+    ['a runtime dependency with an npm alias', { ...manifest, runtimeDependencies: { zod: 'npm:evil@1.0.0' } }],
+    ['a runtime dependency with a URL', { ...manifest, runtimeDependencies: { zod: 'https://example.com/zod.tgz' } }],
+    ['a runtime dependency with surrounding spaces', { ...manifest, runtimeDependencies: { zod: ' ^4.0.0' } }],
+    ['a runtime dependency with a workspace spec', { ...manifest, runtimeDependencies: { zod: 'workspace:^' } }],
+    ['a runtime dependency with a GitHub spec', { ...manifest, runtimeDependencies: { zod: 'github:colinhacks/zod' } }],
+    ['a runtime dependency whose range is not a string', { ...manifest, runtimeDependencies: { zod: 4 } }],
+    ['a runtime dependency with a range over 256 characters', { ...manifest, runtimeDependencies: { zod: `^4.0.0${' || ^4.0.0'.repeat(26)}` } }],
     ['an unknown role', { ...manifest, role: 'consmer' }],
     ['a beta flag that is not a boolean', { ...manifest, beta: 'yes' }],
     ['options that are not a list', { ...manifest, options: {} }],

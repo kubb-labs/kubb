@@ -133,6 +133,14 @@ The extensions that must be in the same config, such as `["plugin-ts"]`. `kubb i
 The extensions the plugin uses when present, or needs only for some option values, such as `["plugin-faker"]` for `@kubb/plugin-msw` with `parser: 'faker'`. List the runtime `dependencies` marked `optional: true` or picked from the options. `kubb init` does not require them.
 :::
 
+### `runtimeDependencies`
+
+:::field{type="Record<string, string>"}
+The npm packages the generated code imports, each with the semver range it supports, such as `{ "zod": "^4.0.0" }` for `@kubb/plugin-zod`. [`kubb add`](/docs/5.x/reference/commands/add#add-runtime-dependencies) installs the ones the project's `dependencies` and `devDependencies` lack as `dependencies`, because the app ships them. Each key must be an npm package name, and each value a semver range. A tag such as `latest`, a URL, or a `file:`, `npm:`, or `workspace:` spec makes the manifest invalid.
+
+List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since `kubb add` would put it in `dependencies`. The field is optional, so a manifest without it stays valid.
+:::
+
 ### `compatibility`
 
 :::field{type="{ kubb?: string; node?: string }"}
@@ -212,18 +220,19 @@ Keep `name` as a typed constant, because a JSON import widens it to `string`.
 
 Each reader checks the manifest differently:
 
-| Reader                                                                | Checks                                                                                                                                                                                                                             | On failure                                                                             |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `kubb add`, `kubb init`, `kubb update`, `kubb list`, the Studio agent | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
-| The registry                                                          | The JSON Schema, unique option keys, `choices` on every `select`, and a `select` default that equals one of its choices.                                                                                                           | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| Reader                                                                | Checks                                                                                                                                                                                                                                                                                    | On failure                                                                             |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `kubb add`, `kubb init`, `kubb update`, `kubb list`, the Studio agent | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
+| The registry                                                          | The JSON Schema, unique option keys, `choices` on every `select`, and a `select` default that equals one of its choices.                                                                                                                                                                  | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
 
 ### Manifest readers {#manifest-readers}
 
 Studio, `kubb add`, and kubb.dev also read these fields:
 
-| Field          | Who reads it                                                                  |
-| -------------- | ----------------------------------------------------------------------------- |
-| `kind`         | Studio builds a form for every kind and lets users switch plugins on and off. |
-| `export`       | `kubb add` imports it, and the Studio agent calls it.                         |
-| `icon`         | Studio shows a generic icon when the manifest has none.                       |
-| `dependencies` | kubb.dev lists them.                                                          |
+| Field                 | Who reads it                                                                  |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `kind`                | Studio builds a form for every kind and lets users switch plugins on and off. |
+| `export`              | `kubb add` imports it, and the Studio agent calls it.                         |
+| `icon`                | Studio shows a generic icon when the manifest has none.                       |
+| `dependencies`        | kubb.dev lists them.                                                          |
+| `runtimeDependencies` | `kubb add` installs the ones the project lacks.                               |
