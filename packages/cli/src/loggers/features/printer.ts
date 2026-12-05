@@ -15,10 +15,7 @@ import type { Spinner } from './spinner.ts'
 export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; phases: Phases }
 
 export type PrinterState = {
-  /**
-   * Whether diagnostics wait for the build to end, grouped by plugin for a person. For an agent, errors and warnings
-   * wait too, so its summary's verdict comes first.
-   */
+  /** Whether diagnostics wait for the build to end. For an agent, errors and warnings wait too, so its verdict comes first. */
   holding: boolean
   /** Problems held back until the build ends. */
   problems: Array<ProblemDiagnostic>
@@ -30,10 +27,7 @@ export type PrinterState = {
   spec: { path: string; adapter: Adapter; source: Promise<string | undefined> } | undefined
 }
 
-/**
- * Warnings, errors and diagnostics: printed as they come, or held back until the build ends. A human's build prints
- * them grouped by plugin, and an agent's build leaves them to its summary.
- */
+/** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for an agent. */
 export class Printer {
   readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
@@ -42,7 +36,6 @@ export class Printer {
   constructor({ ctx, spinner, progress, phases }: PrinterOptions) {
     this.#ctx = ctx
     const { writer, silent, human, agent, logLevel, text, line, hooks } = ctx
-    // Plain logs, such as CI, get the labeled rows an agent gets.
     const audience = human ? 'human' : 'agent'
     const { state } = this
     const formatOptions: DiagnosticFormatOptions = {
@@ -149,8 +142,7 @@ export class Printer {
     return { ...this.#formatOptions, position: { file: relative(process.cwd(), spec.path), ...position } }
   }
 
-  // Prints problems grouped under their plugin's name, each with the code aligned at the right. A `headline` puts plain
-  // output in one block under it.
+  // Prints problems grouped under their plugin's name, or for plain output in one block under `headline` when given.
   async #writeProblems(problems: ReadonlyArray<ProblemDiagnostic>, headline: ReadonlyArray<string> = []): Promise<void> {
     const { writer, human } = this.#ctx
     if (!problems.length) {
@@ -194,10 +186,7 @@ export class Printer {
     }
   }
 
-  /**
-   * Prints the problems held back so far, and prints the next ones as they come. Plain output puts them under
-   * `headline` when one is given.
-   */
+  /** Prints the problems held back so far, under `headline` in plain output, and prints the next ones as they come. */
   flush(headline?: ReadonlyArray<string>): Promise<void> {
     this.state.holding = false
 

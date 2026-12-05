@@ -31,10 +31,7 @@ export type ValidateOptions = {
    * @default 'cli'
    */
   reporter?: 'cli' | 'json'
-  /**
-   * Prints the `cli` result as plain text for an AI coding agent: the result on the first line, then the problem on
-   * labeled rows. The command sets it when it detects an agent.
-   */
+  /** Prints the `cli` result as plain text for an AI coding agent. The command sets it when it detects one. */
   agent?: boolean
 }
 

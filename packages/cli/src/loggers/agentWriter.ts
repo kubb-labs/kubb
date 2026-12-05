@@ -5,12 +5,8 @@ import type { LoggerWriter } from './types.ts'
 const skip = () => {}
 
 /**
- * Draws for an AI coding agent: each config's summary, the warnings and failed command output after it, and the
- * problems outside a build, as blocks of plain lines without color, with a blank line between them. Steps, progress,
- * plugin timings, and the update notice cost an agent tokens without telling it anything, so they are left out.
- *
- * @example
- * `installReporters({ hooks, logLevel, reporters, writer: createAgentWriter((line) => console.log(line)) })`
+ * Draws for an AI coding agent: each summary, then its warnings and failed command output, as plain blocks with a blank
+ * line between them. Steps, progress, plugin timings, and the update notice cost tokens without telling it anything.
  */
 export function createAgentWriter(write: (line: string) => void): LoggerWriter {
   let blocks = 0

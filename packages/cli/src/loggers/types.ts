@@ -30,9 +30,7 @@ export type WriterProgress = {
  */
 export type LoggerWriter = {
   /**
-   * Who reads this output: a person at an interactive terminal (`rich`), a log such as CI or a pipe (`plain`), or an
-   * AI coding agent (`agent`). It picks the diagnostic and summary format, and whether problems wait for the build to
-   * end.
+   * Who reads this output: a person at a terminal (`rich`), a log such as CI (`plain`), or an AI coding agent (`agent`).
    */
   mode: 'rich' | 'plain' | 'agent'
   /**
