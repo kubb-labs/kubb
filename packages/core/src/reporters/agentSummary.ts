@@ -75,10 +75,15 @@ function shownProblems(diagnostics: GenerationResult['diagnostics']) {
   return { shown: sorted.slice(0, AGENT_MAX_DIAGNOSTICS), hidden: Math.max(0, sorted.length - AGENT_MAX_DIAGNOSTICS) }
 }
 
+// Why a check cannot recognize formatted files, which explains files it lists as out of date.
+const LOCKFILE_NOTES = {
+  missing: `note: no readable ${LOCKFILE_NAME}, so files the formatter or linter changed show as out of date`,
+  disabled: `note: --no-lockfile is set, so files the formatter or linter changed show as out of date`,
+} as const satisfies Record<NonNullable<NonNullable<Report['check']>['lockfile']>, string>
+
 function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
   if (report.check?.changed) return 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'
-  if (report.check?.lockfile) return `note: no readable ${LOCKFILE_NAME}, so files the formatter changed show as out of date`
   if (report.dryRun && !report.check) return 'next: run `kubb generate` to write the files'
   return undefined
 }
@@ -86,8 +91,8 @@ function nextLine(report: Report): string | undefined {
 /**
  * Renders one config's result for an AI coding agent: a headline, the config, output, and versions, the changed
  * files, then up to {@link AGENT_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:`
- * rows, and the next command to run. No color, spinner, or box drawing, so an agent reads only the result. The `cli`
- * reporter prints it when the CLI detects an agent.
+ * rows, and the next command to run. No color, spinner, or box drawing, so the reader gets only the result. The `cli`
+ * reporter prints it outside an interactive terminal, such as in CI, a pipe, or an AI coding agent.
  */
 export function formatAgentSummary(result: GenerationResult): Array<string> {
   const report = buildReport(result)
@@ -105,8 +110,9 @@ export function formatAgentSummary(result: GenerationResult): Array<string> {
   }
   if (hidden) lines.push('', `and ${plural(hidden, 'more problem')}`)
 
-  const next = nextLine(report)
-  if (next) lines.push('', next)
+  const lockfile = report.check?.lockfile
+  const closing = [lockfile ? LOCKFILE_NOTES[lockfile] : undefined, nextLine(report)].filter((line): line is string => line !== undefined)
+  if (closing.length) lines.push('', ...closing)
 
   return lines
 }

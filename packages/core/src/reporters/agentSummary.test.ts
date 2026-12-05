@@ -124,4 +124,15 @@ describe('formatAgentSummary', () => {
 
     expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
   })
+
+  it.each([
+    ['missing', 'note: no readable kubb-lock.json, so files the formatter or linter changed show as out of date'],
+    ['disabled', 'note: --no-lockfile is set, so files the formatter or linter changed show as out of date'],
+  ] as const)('says why formatted files are out of date when the lockfile is %s, above the next step', (lockfile, note) => {
+    const lines = formatAgentSummary(
+      result({ check: { changed: true, lockfile, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } }),
+    )
+
+    expect(lines.slice(-2)).toStrictEqual([note, 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'])
+  })
 })
