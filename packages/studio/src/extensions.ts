@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
-import { BUNDLED_PACKAGES, readImports } from '@internals/shared'
+import { BUNDLED_PACKAGES, readImports, RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import {
   AgentMessage,
   AgentPermission,
@@ -153,10 +153,6 @@ function firstRefusal({
 
 const isRegistryId = (id: unknown): id is string => typeof id === 'string' && REGISTRY_ID.test(id)
 
-// The end of the summary title `kubb add` and `kubb update` print when the extensions are installed, but the
-// libraries their generated code imports are not.
-const RUNTIME_LIBRARIES_MISSING = '; runtime libraries missing'
-
 // The verdict line of a command summary: a status symbol, then the title.
 const VERDICT = /^[✓✗!◇○] /
 
@@ -170,7 +166,7 @@ function onlyLibrariesMissing(output: string): boolean {
       .split('\n')
       .findLast((line) => VERDICT.test(line))
       ?.trimEnd()
-      .endsWith(RUNTIME_LIBRARIES_MISSING) ?? false
+      .endsWith(`; ${RUNTIME_LIBRARIES_MISSING}`) ?? false
   )
 }
 

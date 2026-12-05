@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { findConfigFile } from '@internals/shared'
+import { findConfigFile, RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import { getErrorMessage, pascalCase } from '@internals/utils'
 import { Hookable, logLevel as logLevelMap, readInstalledPackages } from '@kubb/core'
 import type { FileChanges, KubbHooks, RegistryEntry, Reporter } from '@kubb/core'
@@ -67,7 +67,7 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
 /** The title of the closing summary: the first problem the user has to act on, or `Update complete`. */
 function summaryTitle({ generationFailed, runtimeFailed }: { generationFailed: boolean; runtimeFailed: boolean }): string {
   if (generationFailed) return 'Extensions updated; generation failed'
-  if (runtimeFailed) return 'Extensions updated; runtime libraries missing'
+  if (runtimeFailed) return `Extensions updated; ${RUNTIME_LIBRARIES_MISSING}`
 
   return 'Update complete'
 }

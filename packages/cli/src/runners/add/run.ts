@@ -2,7 +2,16 @@ import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
+import {
+  BUNDLED_PACKAGES,
+  ConfigEditOperation,
+  extensionKinds,
+  editConfig,
+  editConfigFile,
+  findConfigFile,
+  readImports,
+  RUNTIME_LIBRARIES_MISSING,
+} from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
@@ -141,10 +150,10 @@ function summaryTitle({
   install: boolean
 }): string {
   // An adapter is always added by hand, so its title still has to name runtime libraries that failed to install.
-  if (manual && adapter && runtimeFailed) return `${kind} needs configuration; runtime libraries missing`
+  if (manual && adapter && runtimeFailed) return `${kind} needs configuration; ${RUNTIME_LIBRARIES_MISSING}`
   if (manual) return `${kind} needs configuration`
   if (dependenciesMissing) return 'Plugin configured; dependencies missing'
-  if (runtimeFailed) return `${kind} configured; runtime libraries missing`
+  if (runtimeFailed) return `${kind} configured; ${RUNTIME_LIBRARIES_MISSING}`
   if (!configured) return `${kind} already configured`
 
   return install ? `${kind} ready` : `${kind} configured`
