@@ -65,8 +65,10 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
 }
 
 /** The title of the closing summary: the first problem the user has to act on, or `Update complete`. */
-function summaryTitle({ generationFailed, runtimeFailed }: { generationFailed: boolean; runtimeFailed: boolean }): string {
+function summaryTitle({ generationFailed, namedFailed, runtimeFailed }: { generationFailed: boolean; namedFailed: boolean; runtimeFailed: boolean }): string {
   if (generationFailed) return 'Extensions updated; generation failed'
+  // Checked before the runtime libraries, so Studio never reads a skipped named id as a successful update
+  if (namedFailed) return 'Some extensions not updated'
   if (runtimeFailed) return `Extensions updated; ${RUNTIME_LIBRARIES_MISSING}`
 
   return 'Update complete'
@@ -95,10 +97,12 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const versions = new Map(installed.map((item) => [item.package, item.version]))
 
     const tracked = entries.filter((entry) => versions.has(entry.artifact.package) && (!wanted.size || wanted.has(entry.id)))
+    // Named ids that do not update. A caller that named one, such as Studio, must not read the run as a successful update.
+    const notUpdated: Array<string> = []
     for (const id of wanted) {
       if (tracked.some((entry) => entry.id === id)) continue
       logWarn(`${id} is not installed, or not in the registry.`)
-      // A caller that named it, such as Studio, must not read the run as a successful update.
+      notUpdated.push(id)
       process.exitCode = 1
     }
 
@@ -109,8 +113,10 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       const problem = incompatibility(entry.manifest)
       if (problem) {
         logWarn(`Skipped ${entry.id}: ${problem}`)
-        // Same as a missing id: Studio would report an update that installed nothing.
-        if (wanted.has(entry.id)) process.exitCode = 1
+        if (wanted.has(entry.id)) {
+          notUpdated.push(entry.id)
+          process.exitCode = 1
+        }
       }
       return !problem
     })
@@ -200,7 +206,8 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const changed = configPath ? await regenerate({ cwd, configPath }) : undefined
 
     const generationFailed = Boolean(configPath && !changed)
-    summary(summaryTitle({ generationFailed, runtimeFailed }), generationFailed || runtimeFailed ? 'warning' : 'success', [
+    const namedFailed = notUpdated.length > 0
+    summary(summaryTitle({ generationFailed, namedFailed, runtimeFailed }), generationFailed || namedFailed || runtimeFailed ? 'warning' : 'success', [
       `  Packages  ${installedPackages.length} installed with ${packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,
       ...skipped,
       ...(changed ? [`  Files     ${changed.changes.added} added · ${changed.changes.modified} modified · ${changed.changes.deleted} deleted`] : []),

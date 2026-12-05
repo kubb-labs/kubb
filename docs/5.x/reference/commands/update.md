@@ -79,7 +79,7 @@ To generate again, `kubb update` finds the config like [`kubb generate`](/docs/5
 
 | Case                                      | Result                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| A named id matches no installed extension | It prints `<id> is not installed, or not in the registry.`                                       |
+| A named id matches no installed extension | It prints `<id> is not installed, or not in the registry.` After an install, the summary says `Some extensions not updated`. |
 | Nothing is outdated                       | The summary says `Already up to date`.                                                           |
 | The generation after the install fails    | The summary says `Extensions updated; generation failed`.                                        |
 | The runtime library install fails         | The summary says `Extensions updated; runtime libraries missing` and names the libraries to add. |

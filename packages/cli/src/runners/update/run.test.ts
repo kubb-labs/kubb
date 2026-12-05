@@ -178,6 +178,19 @@ describe('kubb update', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('names the skipped id instead of the runtime libraries when both fail, so Studio reports a failed update', async () => {
+    stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies: { zod: '^4.0.0' } } })]) })
+    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+
+    await run({ ids: ['acme/plugin-x', 'acme/plugin-nope'], dryRun: false, yes: true })
+
+    const printed = output.join('\n')
+    expect(printed).toContain('acme/plugin-nope is not installed, or not in the registry.')
+    expect(printed).toContain('Some extensions not updated')
+    expect(printed).not.toContain('runtime libraries missing')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('installs a newer GitHub release from its commit', async () => {
     const commit = '0123456789abcdef0123456789abcdef01234567'
     const artifact = { kind: 'github', owner: 'acme', repo: 'kubb-plugin-x', tag: 'v1.1.0', commit }
