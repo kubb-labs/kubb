@@ -3,6 +3,7 @@ import dryrun from '@gunshi/plugin-dryrun'
 import { cli } from 'gunshi'
 import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
 import { isAgent } from './utils/env.ts'
+import { exitCode, exitCodeOf } from './utils/exitCode.ts'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
 import { command as generateCommand } from './commands/generate.ts'
@@ -81,13 +82,14 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     strict: true,
     plugins: [dryrun({ name: 'dry-run' })],
     onErrorCommand: async (_ctx, error) => {
-      process.exitCode = 1
       printedError = error
       // Gunshi already printed each argument error, so the stack trace adds nothing.
       if (error instanceof AggregateError) {
+        process.exitCode = exitCode.usage
         console.error('Run the command with --help to see its arguments.')
         return
       }
+      process.exitCode = exitCodeOf(error)
       console.error(error)
     },
   }).catch((error: unknown) => {

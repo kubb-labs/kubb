@@ -84,4 +84,14 @@ kubb <command> [options]
 
 ## Exit codes
 
-Every command exits with `0` on success and `1` on failure. Each command page lists its exceptions, such as a canceled prompt.
+Every command uses these codes. Each command page says when, and lists its exceptions, such as a canceled prompt.
+
+| Code  | When                                                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | The command succeeds.                                                                                                                                                           |
+| `1`   | The command fails.                                                                                                                                                              |
+| `2`   | A flag, argument, or environment variable is missing or invalid, such as an unknown flag. See [`KUBB_INVALID_ARGUMENT`](/docs/5.x/reference/diagnostics#kubb-invalid-argument). |
+| `130` | Ctrl+C or `SIGINT` stops the command.                                                                                                                                           |
+| `143` | `SIGTERM` stops the command.                                                                                                                                                    |
+
+`2` matches clap, argparse, ESLint, and Prettier, and keeps `1` free for [`kubb generate --check`](/docs/5.x/reference/commands/generate#exit-codes) to mean "out of date".

@@ -178,6 +178,17 @@ describe('runStudio', () => {
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
   })
+
+  it('exits with code 2 for an invalid argument', async () => {
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failure = new Diagnostics.Error({ code: Diagnostics.code.invalidArgument, severity: 'error', message: 'An organization CI API key is required.' })
+
+    await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
+
+    expect(process.exitCode).toBe(2)
+    process.exitCode = undefined
+  })
 })
 
 describe('login', () => {

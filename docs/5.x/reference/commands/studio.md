@@ -174,10 +174,11 @@ See [Studio agent](#studio-agent) for where the agent finds extensions.
 
 ## Exit codes
 
-| Code | When                 |
-| ---- | -------------------- |
-| `0`  | The action succeeds. |
-| `1`  | The action fails.    |
+| Code | When                                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The action succeeds.                                                                                                                |
+| `1`  | The action fails.                                                                                                                   |
+| `2`  | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio snapshot`, or an unknown flag. |
 
 ## Less common cases {#less-common-cases}
 

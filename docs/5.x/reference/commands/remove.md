@@ -65,10 +65,11 @@ kubb remove plugin-zod --no-uninstall   # keep the package installed
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                                       |
-| ---- | ---------------------------------------------------------------------------------------------------------- |
-| `0`  | The extension is removed, is not in the project, or a prompt was canceled.                                 |
-| `1`  | The id is invalid or unknown, no config is found, the extension cannot be removed, or the uninstall fails. |
+| Code | When                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------------- |
+| `0`  | The extension is removed, is not in the project, or a prompt was canceled.                                  |
+| `1`  | The id is not in the registry, no config is found, the extension cannot be removed, or the uninstall fails. |
+| `2`  | The id is missing or not `owner/slug` or `slug`, or a flag is unknown.                                      |
 
 ## Less common cases {#less-common-cases}
 

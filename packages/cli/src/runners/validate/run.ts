@@ -19,6 +19,7 @@ import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
 import { logCommandSummary } from '../../ui/summary.ts'
+import { exitCodeOf } from '../../utils/exitCode.ts'
 
 export type ValidateOptions = {
   /**
@@ -197,7 +198,7 @@ export async function run({ input, configPath, reporter = 'cli', agent = false }
   } catch (error) {
     await report({ status: 'failed' })
     // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
-    process.exitCode = 1
+    process.exitCode = exitCodeOf(error)
     const { diagnostic, adapterName, missingAdapter } = describeFailure({ error, current })
     const positions = await locateDiagnostics({
       adapter: current?.adapter,

@@ -22,6 +22,7 @@ import installReporters from '../../loggers/reporters.ts'
 import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
+import { exitCodeOf } from '../../utils/exitCode.ts'
 import { canUseTTY, isRichOutput, nameProcess } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { loadConfigs } from '../../config.ts'
@@ -527,6 +528,6 @@ export async function runStudio(
   } catch (error) {
     await report({ status: 'failed' })
     console.error(Diagnostics.format(Diagnostics.from(error)).join('\n'))
-    process.exitCode = 1
+    process.exitCode = exitCodeOf(error)
   }
 }
