@@ -94,4 +94,4 @@ Every command uses these codes. Each command page says when, and lists its excep
 | `130` | Ctrl+C or `SIGINT` stops the command.                                                                                                                                           |
 | `143` | `SIGTERM` stops the command.                                                                                                                                                    |
 
-`2` matches clap, argparse, ESLint, and Prettier, and keeps `1` free for [`kubb generate --check`](/docs/5.x/reference/commands/generate#exit-codes) to mean "out of date".
+`2` keeps `1` free for [`kubb generate --check`](/docs/5.x/reference/commands/generate#exit-codes) to mean "out of date".

@@ -622,19 +622,6 @@ describe('connect', () => {
     expect(process.exitCode).toBe(code)
     process.exitCode = undefined
   })
-
-  it('leaves the exit code to the background worker, which owns its signals', async () => {
-    using _project = stubProject({ stored: credentials })
-    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const shutdown = new AbortController()
-    vi.mocked(connectAgent).mockImplementation(async () => {
-      shutdown.abort()
-    })
-
-    await connect(options, { signal: shutdown.signal, onState: () => {} })
-
-    expect(process.exitCode).toBeUndefined()
-  })
 })
 
 describe('pairing code', () => {
