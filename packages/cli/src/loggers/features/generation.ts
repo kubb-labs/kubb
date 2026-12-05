@@ -17,6 +17,8 @@ export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; progress
  */
 class Generation {
   readonly #options: GenerationOptions
+  // The running config's name, for the verdict an agent gets when that config ends without a summary.
+  #name = ''
 
   constructor(options: GenerationOptions) {
     this.#options = options
@@ -27,9 +29,12 @@ class Generation {
       this.#reset()
     })
 
-    onRun('kubb:generation:start', ({ config }) => {
+    onRun('kubb:generation:start', async ({ config }) => {
+      // A config that threw before its end has no summary, so the problems it held print before its group closes.
+      await this.#flushUnfinished()
       this.#closeGroup('failed')
       this.#reset()
+      this.#name = config.name ?? ''
 
       walk.state.totalPlugins = config.plugins?.length ?? 0
       progress.state.inMemory = config.storage?.name === 'memory'
@@ -42,6 +47,7 @@ class Generation {
       const input = getInputPath(config)
       writer.group(text([styleText('bold', config.name ?? 'kubb'), input ? styleText('dim', input) : undefined].filter(Boolean).join(' ')))
       ctx.groupOpen = true
+      printer.state.holding = ctx.human || ctx.agent
 
       spinner.start('Parsing spec')
     })
@@ -50,14 +56,39 @@ class Generation {
       spinner.stop()
       progress.stop()
       printer.state.diagnostics = diagnostics
+      // The agent summary lists the problems itself, so they wait for it. A summary that never renders, such as after
+      // a reporter before `cli` threw, leaves them to the next flush.
+      if (ctx.agent) {
+        return
+      }
       await printer.flush()
     })
 
     hooks.hook('kubb:lifecycle:end', async () => {
-      await printer.flush()
+      await this.#flushUnfinished()
       this.#closeGroup('failed')
       this.#reset()
     })
+  }
+
+  // Prints what a config held when it ended without a summary. An agent reads the verdict first, so its problems go
+  // under a failed headline.
+  async #flushUnfinished(): Promise<void> {
+    const { ctx, printer } = this.#options
+    if (!ctx.agent) {
+      return printer.flush()
+    }
+
+    await printer.flush(['✗ kubb generate failed', ...(this.#name ? [`config: ${this.#name}`] : [])])
+    this.#writeAgentNotes()
+  }
+
+  // What an agent's summary leaves out, after its verdict: the warnings, then a failed command's own output.
+  #writeAgentNotes(): void {
+    const { ctx, printer, phases } = this.#options
+    printer.flushNotes()
+    const output = phases.takeFailedOutput()
+    if (output.length) ctx.writer.raw(output)
   }
 
   #reset(): void {
@@ -87,7 +118,7 @@ class Generation {
 
   // An arrow function, because the `cli` reporter calls it without the instance.
   renderSummary: SummaryRenderer = (lines, { status }) => {
-    const { ctx, spinner, progress } = this.#options
+    const { ctx, spinner, progress, printer } = this.#options
     if (ctx.silent || !ctx.groupOpen) {
       return
     }
@@ -97,6 +128,10 @@ class Generation {
     if (ctx.human) this.#closeGroup(status)
     ctx.groupOpen = false
     ctx.writer.diagnostic([...lines])
+    if (ctx.agent) {
+      printer.discard()
+      this.#writeAgentNotes()
+    }
   }
 }
 

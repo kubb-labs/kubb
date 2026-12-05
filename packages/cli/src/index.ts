@@ -1,8 +1,8 @@
 import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli } from 'gunshi'
-import { getAgentProfile } from 'gunshi/agent'
 import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
+import { isAgent } from './utils/env.ts'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
 import { command as generateCommand } from './commands/generate.ts'
@@ -48,7 +48,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     args.includes('--json') || args.some((arg, index) => /^--reporter=.*\bjson\b/.test(arg) || (arg === '--reporter' && /\bjson\b/.test(args[index + 1] ?? '')))
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
-  if (!isTelemetryDisabled() && !isQuietFlag && !getAgentProfile().isAgent) {
+  if (!isTelemetryDisabled() && !isQuietFlag && !isAgent()) {
     console.error(
       `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )

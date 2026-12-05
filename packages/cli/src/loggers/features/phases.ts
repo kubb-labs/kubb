@@ -77,6 +77,19 @@ function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
   if (result.stderr) console.error(result.stderr)
 }
 
+// A failed command's own output for an agent, under the command it came from.
+function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<string> {
+  if (result.success) {
+    return []
+  }
+  const lines = trimBlankEdges([result.stdout, result.stderr].filter(Boolean).join('\n').split('\n'))
+  if (!lines.length) {
+    return []
+  }
+
+  return [`output of \`${formatCommandLabel(result)}\`:`, ...lines.map((outputLine) => `  ${outputLine}`)]
+}
+
 export type PhasesOptions = { ctx: LoggerContext; spinner: Spinner }
 
 /**
@@ -87,6 +100,8 @@ export class Phases {
   readonly #spinner: Spinner
   #phase: Phase | null = null
   #commands = new Map<string, { hrStart: [number, number]; lines: Array<string> }>()
+  // An agent's failed command output, which waits for its summary.
+  #failedOutput: Array<string> = []
 
   constructor({ ctx, spinner }: PhasesOptions) {
     this.#ctx = ctx
@@ -102,8 +117,9 @@ export class Phases {
 
     onRun('kubb:command:end', (result) => this.#endCommand(result))
 
-    // Not registered at silent: the missing `kubb:command:line` listener is also what tells the runner not to stream.
-    if (silent) {
+    // Not registered at silent or for an agent: the missing `kubb:command:line` listener is also what tells the runner
+    // not to stream, so only a failed command's output reaches them.
+    if (silent || ctx.agent) {
       return
     }
 
@@ -203,6 +219,10 @@ export class Phases {
       printFailedOutput(result)
       return
     }
+    if (this.#ctx.agent) {
+      this.#failedOutput.push(...failedOutputLines(result))
+      return
+    }
 
     const active = this.#commands.get(id)
     if (!active) {
@@ -233,9 +253,15 @@ export class Phases {
     this.#writeOutput(lines)
   }
 
+  /** Hands over the failed command output held for an agent. */
+  takeFailedOutput(): Array<string> {
+    return this.#failedOutput.splice(0)
+  }
+
   reset(): void {
     this.#phase = null
     this.#commands = new Map()
+    this.#failedOutput = []
   }
 }
 

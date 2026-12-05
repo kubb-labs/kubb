@@ -44,7 +44,7 @@ On failure, it prints the validation error with its code, fix, and docs link. Wh
 | Flag                | Alias | Default | What it does                                                                                                                   |
 | ------------------- | ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `--config <path>`   | `-c`  |         | Path to the Kubb config. Without it, Kubb looks for one the way [`kubb generate`](/docs/5.x/reference/commands/generate) does. |
-| `--reporter <name>` |       | `cli`   | `cli`, `json`, or `agent`. Defaults to `agent` when an AI agent runs it. See [Output](#output).                                |
+| `--reporter <name>` |       | `cli`   | `cli` or `json`. See [Output](#output).                                                                                        |
 
 ```shell [Terminal]
 kubb validate ./schema.graphql --config ./kubb.config.ts
@@ -74,7 +74,7 @@ kubb validate ./openapi.yaml --reporter json
 }
 ```
 
-Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output). `--reporter agent` prints the same as plain text: a `✓ kubb validate` or `✗ kubb validate failed` line, then each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows.
+Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output). When an AI agent runs `kubb validate`, the `cli` reporter prints these fields as plain text: a `✓ kubb validate` or `✗ kubb validate failed` line, then each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows.
 
 ## Which adapter runs
 

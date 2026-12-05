@@ -11,7 +11,7 @@ export const SYMBOLS = { info: 'ℹ', warn: '⚠', error: '✗', step: '◇' } a
  */
 export function createPlainWriter(write: (line: string) => void): LoggerWriter {
   return {
-    audience: 'agent',
+    mode: 'plain',
     group: write,
     groupEnd: write,
     step: (text) => write(`${SYMBOLS.step} ${text}`),
@@ -39,7 +39,7 @@ export function createPlainWriter(write: (line: string) => void): LoggerWriter {
 }
 
 /**
- * Draws on the console, for non-TTY environments and for an AI coding agent reading the output.
- * Reports the same run in the same order as `clackWriter`, without the animation.
+ * Draws on the console, for non-TTY environments such as CI or a pipe. Reports the same run in the same order as
+ * `clackWriter`, without the animation.
  */
 export const plainWriter = createPlainWriter((line) => console.log(line))

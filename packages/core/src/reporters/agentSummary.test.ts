@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { GenerationResult } from '../createReporter.ts'
 import type { Diagnostic } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
-import { logLevel } from '../createReporter.ts'
-import { AGENT_MAX_DIAGNOSTICS, AGENT_MAX_FILES, agentReporter, formatAgentReport } from './agentReporter.ts'
+import { AGENT_MAX_DIAGNOSTICS, AGENT_MAX_FILES, formatAgentSummary } from './agentSummary.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
@@ -11,9 +10,9 @@ function result(overrides: Partial<GenerationResult>): GenerationResult {
   return { config, diagnostics: [], filesCreated: 0, status: 'success', hrStart: process.hrtime(), ...overrides }
 }
 
-describe('formatAgentReport', () => {
+describe('formatAgentSummary', () => {
   it('lists the changed files under a headline with the counts', () => {
-    const lines = formatAgentReport(
+    const lines = formatAgentSummary(
       result({
         filesCreated: 3,
         fileChanges: { added: 1, modified: 1, deleted: 0, linesAdded: 4, linesRemoved: 1 },
@@ -38,14 +37,14 @@ describe('formatAgentReport', () => {
     },
     { name: 'a run without changes', overrides: { changedFiles: [] }, headline: /^✓ kubb generate · no changes · / },
     { name: 'a run without counted changes', overrides: { filesCreated: 4 }, headline: /^✓ kubb generate · 4 files · / },
-    { name: 'an up-to-date check', overrides: { check: { changed: false, files: [] } }, headline: /^✓ kubb generate --check: up to date · / },
+    { name: 'an up-to-date check', overrides: { check: { changed: false, files: [] }, dryRun: true }, headline: /^✓ kubb generate --check: up to date · / },
     {
       name: 'a run with warnings',
       overrides: { diagnostics: [{ code: 'KUBB_UNSUPPORTED_FORMAT', severity: 'warning' as const, message: 'unknown format' }], changedFiles: [] },
       headline: /^✓ kubb generate · no changes · 1 warning · /,
     },
   ])('starts the report of $name with its headline', ({ overrides, headline }) => {
-    expect(formatAgentReport(result(overrides as Partial<GenerationResult>))[0]).toMatch(headline)
+    expect(formatAgentSummary(result(overrides as Partial<GenerationResult>))[0]).toMatch(headline)
   })
 
   it('prints each problem with its position, cause, fix, and docs link, then the next step', () => {
@@ -55,7 +54,7 @@ describe('formatAgentReport', () => {
       message: 'Could not find a definition for #/components/schemas/Pet.',
       location: { kind: 'schema', pointer: '#/components/schemas/Pet' },
     }
-    const text = formatAgentReport(
+    const text = formatAgentSummary(
       result({ status: 'failed', diagnostics: [problem], diagnosticPositions: new Map([[problem, { file: 'openapi.yaml', line: 6, column: 31 }]]) }),
     ).join('\n')
 
@@ -67,7 +66,7 @@ describe('formatAgentReport', () => {
   })
 
   it('reports a check that found stale files with the command that updates them', () => {
-    const lines = formatAgentReport(
+    const lines = formatAgentSummary(
       result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } }),
     )
 
@@ -83,7 +82,7 @@ describe('formatAgentReport', () => {
       linesAdded: 1,
       linesRemoved: 0,
     }))
-    const lines = formatAgentReport(result({ changedFiles }))
+    const lines = formatAgentSummary(result({ changedFiles }))
 
     expect(lines.filter((line) => line.startsWith('added'))).toHaveLength(AGENT_MAX_FILES)
     expect(lines).toContain('and 5 more')
@@ -95,7 +94,7 @@ describe('formatAgentReport', () => {
       ...Array.from({ length: AGENT_MAX_DIAGNOSTICS }, (_, index) => problem('warning', index)),
       ...Array.from({ length: 3 }, (_, index) => problem('error', index)),
     ]
-    const lines = formatAgentReport(result({ status: 'failed', diagnostics }))
+    const lines = formatAgentSummary(result({ status: 'failed', diagnostics }))
     const printed = lines.filter((line) => /^(error|warning) /.test(line))
 
     expect(printed).toHaveLength(AGENT_MAX_DIAGNOSTICS)
@@ -104,14 +103,14 @@ describe('formatAgentReport', () => {
   })
 
   it('prints the Kubb and extension versions after the output', () => {
-    const lines = formatAgentReport(result({ versions: { kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } } }))
+    const lines = formatAgentSummary(result({ versions: { kubb: '5.31.0', packages: { '@kubb/plugin-ts': '5.31.0' } } }))
 
     expect(lines[2]).toBe('versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0')
   })
 
   it('prints the hunks of a --diff patch under their file, without the header lines', () => {
     const patch = ['Index: src/gen/pet.ts', '===', '--- src/gen/pet.ts', '+++ src/gen/pet.ts', '@@ -1 +1 @@', '-a', '+b'].join('\n')
-    const lines = formatAgentReport(
+    const lines = formatAgentSummary(
       result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1, patch }] } }),
     )
 
@@ -119,29 +118,10 @@ describe('formatAgentReport', () => {
     expect(lines.slice(row + 1, row + 4)).toStrictEqual(['  @@ -1 +1 @@', '  -a', '  +b'])
     expect(lines.some((line) => line.includes('+++'))).toBe(false)
   })
-})
 
-describe('agentReporter', () => {
-  it('separates the reports of several configs with a blank line, and starts over after reset', async () => {
-    const writes: Array<string> = []
-    using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-      writes.push(String(chunk))
-      return true
-    })
+  it('ends an up-to-date check without a next step', () => {
+    const lines = formatAgentSummary(result({ check: { changed: false, files: [] }, dryRun: true }))
 
-    await agentReporter.report(result({}), { logLevel: 3 })
-    await agentReporter.report(result({}), { logLevel: 3 })
-    agentReporter.reset?.()
-    await agentReporter.report(result({}), { logLevel: 3 })
-
-    expect(writes.map((chunk) => chunk.startsWith('\n'))).toStrictEqual([false, true, false])
-  })
-
-  it('prints nothing with --silent', async () => {
-    using write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-
-    await agentReporter.report(result({}), { logLevel: logLevel.silent })
-
-    expect(write).not.toHaveBeenCalled()
+    expect(lines.some((line) => line.startsWith('next:'))).toBe(false)
   })
 })

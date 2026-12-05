@@ -19,13 +19,12 @@ export const logLevel = {
 /**
  * A built-in reporter that renders a run's output, independent of the live logger view.
  *
- * - `cli` renders the per-config summary to the terminal (the default).
+ * - `cli` renders the per-config summary to the terminal (the default), in plain text for an AI coding agent.
  * - `json` writes a machine-readable report to stdout, for CI.
  * - `file` writes a config's diagnostics to `.kubb/kubb-<name>-<timestamp>.log`.
  * - `html` writes a browsable report directory to `.kubb/kubb-<name>-<timestamp>/`.
- * - `agent` writes plain text for an AI coding agent to stdout, the default when the CLI detects one.
  */
-export type ReporterName = 'cli' | 'json' | 'file' | 'html' | 'agent'
+export type ReporterName = 'cli' | 'json' | 'file' | 'html'
 
 /**
  * Files attributed to the plugin that first added them.

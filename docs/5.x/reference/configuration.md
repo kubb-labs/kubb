@@ -94,7 +94,7 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 | `parsers`              | `[parserTs(), parserTsx(), parserMd()]`                                          |
 | `storage`              | `fsStorage()`                                                                    |
 | `root`                 | The config file's folder, or the folder above `.config/` or `configs/`           |
-| `reporters`            | `[cli, json, file, html, agent]`                                                 |
+| `reporters`            | `[cli, json, file, html]`                                                        |
 
 When you call `createKubb` yourself, `root` defaults to `process.cwd()`. `createKubb` from `@kubb/core` applies fewer defaults. The build tool integrations run fewer reporters. See [Config loading](#config-loading).
 
@@ -360,7 +360,7 @@ The project root that `input` and `output.path` resolve against. Default: the co
 ### `reporters`
 
 :::field{type="Array<Reporter>"}
-The reporters a run can use. Default: the built-in `cli`, `json`, `file`, `html`, and `agent` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`, or to `agent` when an AI agent runs Kubb.
+The reporters a run can use. Default: the built-in `cli`, `json`, `file`, and `html` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`, which prints [plain text](/docs/5.x/reference/commands/generate#agent-output) when an AI agent runs Kubb.
 :::
 
 ### `diagnostics`
