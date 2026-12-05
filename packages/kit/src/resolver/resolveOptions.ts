@@ -19,14 +19,16 @@ const mergedCaches = memo.create<object, WeakMap<object, unknown>>({ weak: true 
 
 function testPattern(value: string, pattern: string | RegExp): boolean {
   if (typeof pattern === 'string') return memo(patterns, pattern, () => new RegExp(pattern)).test(value)
-  // .match() preserves the behavior of user-supplied global and sticky expressions.
+  // .match() ignores lastIndex for a global expression. A sticky one starts where its last match ended, so reset it.
+  if (pattern.sticky) pattern.lastIndex = 0
   return value.match(pattern) !== null
 }
 
 // Methods match case-insensitively: the typed values are uppercase, older configs use lowercase.
 function testMethod(method: string, pattern: string | RegExp): boolean {
   if (typeof pattern === 'string') return memo(methodPatterns, pattern, () => new RegExp(pattern, 'i')).test(method)
-  return method.match(pattern.ignoreCase ? pattern : new RegExp(pattern.source, `${pattern.flags}i`)) !== null
+  if (pattern.ignoreCase) return testPattern(method, pattern)
+  return method.match(new RegExp(pattern.source, `${pattern.flags}i`)) !== null
 }
 
 // Every filter type with a `pattern` that matches operations, so a new one cannot miss its matcher.
