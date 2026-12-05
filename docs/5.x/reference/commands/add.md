@@ -1,8 +1,8 @@
 ---
 layout: doc
-title: kubb add - Install an extension from the registry
-description: The add command installs a plugin, adapter, or parser from the Kubb
-  extension registry at its reviewed version and adds a plugin to kubb.config.ts.
+title: kubb add - Install extensions from the registry
+description: The add command installs plugins, adapters, and parsers from the Kubb
+  extension registry at their reviewed version and adds each plugin to kubb.config.ts.
 outline:
   - 2
   - 3
@@ -14,13 +14,14 @@ navigation:
 
 # kubb add
 
-`kubb add` installs an extension at the version the registry pins and adds a plugin or parser to `kubb.config.ts`. For an adapter, it prints the code to add by hand.
+`kubb add` installs extensions at the version the registry pins and adds each plugin or parser to `kubb.config.ts`. For an adapter, it prints the code to add by hand.
 
 Ids, versions, and project files work as in [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
 ```shell [Terminal]
-kubb add                             # search the registry
+kubb add                             # search the registry and pick
 kubb add plugin-zod                  # an official plugin by slug
+kubb add plugin-zod plugin-faker     # two plugins, one after the other
 kubb add acme/plugin-graphql --yes   # a community plugin, no prompt
 kubb add plugin-zod --no-install     # edit the config only
 ```
@@ -38,13 +39,32 @@ flowchart LR
 
 ## Arguments
 
-| Argument | What it does                                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `[id]`   | The [registry id](/docs/5.x/reference/commands#ids). Without it, the CLI asks to [pick an extension](#add-search). |
+| Argument   | What it does                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `[ids...]` | The [registry ids](/docs/5.x/reference/commands#ids). Without ids, the CLI asks you to [pick extensions](#add-search). |
 
-## Pick an extension {#add-search}
+With several ids, `kubb add` adds them in turn. Each one gets its own preview, questions, install, and summary.
 
-Without an id, `kubb add` lists the registry. Typing filters on the id, display name, and description. An installed extension shows `installed` and cannot be picked.
+## Pick extensions {#add-search}
+
+Without ids, `kubb add` lists the registry, sorted by id:
+
+```text [Output]
+◆  Pick the extensions to add · 42 in the registry
+│
+│  Search:
+│  ◻ acme/plugin-graphql (community) · GraphQL operations
+│  ◻ plugin-faker · Faker data from your spec
+│  ◻ plugin-ts · TypeScript types from your spec
+│  ◻ plugin-zod · Zod schemas from your spec
+│  ↑/↓ to navigate • Tab: select • Enter: confirm • Type: to search
+```
+
+- Each row shows the id, `(community)` for an extension outside `kubb-labs`, and the first sentence of its description.
+- Typing filters on the id, display name, and description.
+- Tab picks an extension, and Enter adds the picked ones in turn.
+- An installed extension cannot be picked, and shows `installed` when you move to it.
+- When you pick nothing, the command ends with `Add canceled` and changes nothing.
 
 ## Preview and summary {#add-preview}
 
@@ -110,11 +130,13 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 
 | Code | When                                                                                                                                            |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | The extension is added, or a prompt was canceled.                                                                                               |
-| `1`  | The id is not in the registry.                                                                                                                  |
+| `0`  | The extensions are added, or a prompt was canceled.                                                                                             |
+| `1`  | An id is not in the registry.                                                                                                                   |
 | `1`  | The registry cannot be read, or the extension does not support the Kubb or Node.js version.                                                     |
 | `1`  | No config is found for a plugin or parser, an install fails, or the config edit fails. A failed runtime library install still edits the config. |
-| `2`  | The id is not `owner/slug` or `slug`, `--yes` has no id, or a flag is unknown.                                                                  |
+| `2`  | An id is not `owner/slug` or `slug` (nothing is added), `--yes` has no id, or a flag is unknown.                                                |
+
+With several ids, an id that fails sets the exit code, and the ids after it still run.
 
 ## Less common cases {#less-common-cases}
 

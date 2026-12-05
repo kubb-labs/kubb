@@ -4,24 +4,45 @@ import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readConfig, readImports } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
-import { Diagnostics, readInstalledPackages } from '@kubb/core'
+import { Diagnostics, type InstalledPackage, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
-import { closestIds, fetchRegistryIndex, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
+import { closestIds, extensionLabel, fetchRegistryIndex, registryUrl, summarize, toRegistryId, toShortId } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager, uninstallPackages } from '../init/utils.ts'
 
 export type RemoveOptions = {
   /**
-   * `owner/slug`, or a bare `slug` for an official extension.
+   * Registry ids, each `owner/slug` or a bare `slug` for an official extension. Picked from the installed ones when empty.
    */
-  id: string
+  ids: Array<string>
   configPath?: string
   yes: boolean
   uninstall: boolean
   dryRun?: boolean
+}
+
+type Project = {
+  installed: Array<InstalledPackage>
+  source: string
+}
+
+type RemoveExtensionOptions = Project & {
+  id: string
+  /**
+   * The id as it was typed, for the message when the registry does not list it.
+   */
+  input: string
+  entries: Array<RegistryEntry>
+  configFile: string
+  configName: string
+  cwd: string
+  yes: boolean
+  uninstall: boolean
+  dryRun: boolean
+  summary: ReturnType<typeof createSummary>
 }
 
 /** The lines of `before` that `after` no longer has, trimmed. */
@@ -37,37 +58,60 @@ function removedLines({ before, after }: { before: string; after: string }): Arr
     .map((line) => line.trim())
 }
 
+/** The installed packages and the config source. */
+async function readProject({ cwd, configFile }: { cwd: string; configFile: string }): Promise<Project> {
+  const [installed, source] = await Promise.all([readInstalledPackages({ root: cwd }), read(configFile)])
+
+  return { installed, source }
+}
+
 /**
- * Removes a plugin or parser from `kubb.config.ts` and uninstalls its package. Refuses the adapter,
- * which the config needs, and an extension another one in the config depends on. Previews the
- * change before asking. With `dryRun`, stops after the preview: uninstalls nothing and leaves the
- * config as it is.
+ * The installed extensions the registry lists, less the ones that ship with `kubb`, sorted by short id.
  */
-export async function run({ id: input, configPath, yes, uninstall, dryRun = false }: RemoveOptions): Promise<void> {
-  const cwd = process.cwd()
-  const hrStart = process.hrtime()
-  const summary = createSummary(hrStart)
+function removableEntries({ entries, installed }: { entries: Array<RegistryEntry>; installed: Array<InstalledPackage> }): Array<RegistryEntry> {
+  const packages = new Set(installed.map((item) => item.package))
+
+  return entries
+    .filter((entry) => packages.has(entry.artifact.package) && !BUNDLED_PACKAGES.includes(entry.artifact.package))
+    .toSorted((a, b) => toShortId(a.id).localeCompare(toShortId(b.id)))
+}
+
+/** The ids picked from `entries`. Empty when nothing is picked or the prompt is canceled. */
+async function selectExtensions(entries: Array<RegistryEntry>): Promise<Array<string>> {
+  const ids = await clack.autocompleteMultiselect({
+    message: 'Pick the extensions to remove',
+    placeholder: 'Search',
+    options: entries.map((entry) => ({ value: entry.id, label: extensionLabel({ id: entry.id, text: summarize(entry.manifest.description) }) })),
+    required: false,
+  })
+
+  return clack.isCancel(ids) ? [] : ids
+}
+
+/**
+ * Removes one extension: its checks, preview, confirmation, config edit, uninstall, and its own
+ * summary. A failure sets the exit code and ends only this id.
+ */
+async function removeExtension({
+  id,
+  input,
+  entries,
+  installed,
+  source,
+  configFile,
+  configName,
+  cwd,
+  yes,
+  uninstall,
+  dryRun,
+  summary,
+}: RemoveExtensionOptions): Promise<void> {
   const fail = (title: string, lines: ReadonlyArray<string>) => {
     summary(title, 'failed', lines)
     process.exitCode = 1
   }
-  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Remove ')) })
 
   try {
-    const id = toRegistryId(input)
-    const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
-    if (!configFile)
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.configNotFound,
-        severity: 'error',
-        message: 'No kubb.config.ts found. Pass its path with --config.',
-        help: 'Run `kubb remove <id> --config <path>`.',
-      })
-    const configName = path.relative(cwd, configFile) || configFile
-    const [entries, installed, source] = await withSpinner({
-      message: 'Reading the registry',
-      promise: Promise.all([fetchRegistryIndex({ registry: registryUrl() }), readInstalledPackages({ root: cwd }), read(configFile)]),
-    })
     const versions = new Map(installed.map((item) => [item.package, item.version]))
 
     const entry = entries.find((candidate) => candidate.id === id)
@@ -162,6 +206,66 @@ export async function run({ id: input, configPath, yes, uninstall, dryRun = fals
       '',
       'Next     kubb generate',
     ])
+  } catch (error) {
+    logError(getErrorMessage(error))
+    summary('Remove failed', 'failed', ['  See the error above'])
+    process.exitCode = exitCodeOf(error)
+  }
+}
+
+/**
+ * Removes plugins or parsers from `kubb.config.ts` and uninstalls their packages. Without ids, asks
+ * which of the installed ones to remove. Runs the ids one after the other, each with its own preview,
+ * confirmation, and summary, and keeps a failed id's exit code. Refuses the adapter, which the config
+ * needs, and an extension another one in the config depends on. With `dryRun`, stops after each
+ * preview: uninstalls nothing and leaves the config as it is.
+ */
+export async function run({ ids, configPath, yes, uninstall, dryRun = false }: RemoveOptions): Promise<void> {
+  const cwd = process.cwd()
+  const summary = createSummary(process.hrtime())
+  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Remove ')) })
+
+  try {
+    if (!ids.length && yes)
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.invalidArgument,
+        severity: 'error',
+        message: 'Pass registry ids, such as plugin-zod, when using --yes.',
+        help: 'Run `kubb remove plugin-zod --yes`, or drop `--yes` to pick from a list.',
+      })
+    // Every id is checked before the first one is removed, and an id named twice runs once.
+    const named = new Map(ids.map((input) => [toRegistryId(input), input]))
+    const configFile = configPath ? path.resolve(configPath) : findConfigFile(cwd)
+    if (!configFile)
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.configNotFound,
+        severity: 'error',
+        message: 'No kubb.config.ts found. Pass its path with --config.',
+        help: 'Run `kubb remove <id> --config <path>`.',
+      })
+    const configName = path.relative(cwd, configFile) || configFile
+    const [entries, project] = await withSpinner({
+      message: 'Reading the registry',
+      promise: Promise.all([fetchRegistryIndex({ registry: registryUrl() }), readProject({ cwd, configFile })]),
+    })
+
+    const removable = removableEntries({ entries, installed: project.installed })
+    if (!named.size && !removable.length) {
+      summary('No installed extensions to remove', 'success', ['  The ones that ship with kubb stay.'])
+
+      return
+    }
+    const picked = named.size ? [...named.keys()] : await selectExtensions(removable)
+    if (!picked.length) {
+      summary('Remove canceled', 'canceled', ['  No changes made'])
+
+      return
+    }
+    for (const [index, id] of picked.entries()) {
+      // Removing an extension changes the config and the installed packages the next one reads.
+      const current = index === 0 ? project : await readProject({ cwd, configFile })
+      await removeExtension({ id, input: named.get(id) ?? id, entries, ...current, configFile, configName, cwd, yes, uninstall, dryRun, summary })
+    }
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Remove failed', 'failed', ['  See the error above'])

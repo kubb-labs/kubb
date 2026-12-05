@@ -51,6 +51,31 @@ export function toShortId(id: string): string {
 }
 
 /**
+ * The row an extension picker shows, as Kubb Studio's pickers do: the short id, `(community)` for an id that keeps
+ * its owner, then `text`, such as a description or a version change.
+ *
+ * @example Official extension
+ * `extensionLabel({ id: 'kubb-labs/plugin-zod', text: '1.0.0 → 1.1.0' })` gives `plugin-zod · 1.0.0 → 1.1.0`
+ *
+ * @example Community extension
+ * `extensionLabel({ id: 'acme/plugin-graphql', text: 'GraphQL operations' })` gives `acme/plugin-graphql (community) · GraphQL operations`
+ */
+export function extensionLabel({ id, text }: { id: string; text?: string }): string {
+  const shortId = toShortId(id)
+  const community = shortId.includes('/') ? ' (community)' : ''
+
+  return `${shortId}${community}${text ? ` · ${text}` : ''}`
+}
+
+/**
+ * The first sentence of a registry description, cut to one terminal line.
+ */
+export function summarize(description: string, max = 64): string {
+  const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
+  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence
+}
+
+/**
  * GETs `url` as JSON. A non-2xx answer or a body that is not JSON returns no `body`.
  * A network error throws with the URL.
  */

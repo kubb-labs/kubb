@@ -13,12 +13,22 @@ import {
   RUNTIME_LIBRARIES_MISSING,
 } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
-import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
+import { Diagnostics, type ExtensionManifest, type InstalledPackage, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
-import { closestIds, fetchRegistryIndex, incompatibility, installSpec, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
+import {
+  closestIds,
+  extensionLabel,
+  fetchRegistryIndex,
+  incompatibility,
+  installSpec,
+  registryUrl,
+  summarize,
+  toRegistryId,
+  toShortId,
+} from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
@@ -26,9 +36,9 @@ import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs 
 
 export type AddOptions = {
   /**
-   * `owner/slug`, or a bare `slug` for an official extension. Asked for when omitted.
+   * Registry ids, each `owner/slug` or a bare `slug` for an official extension. Picked from a list when empty.
    */
-  id?: string
+  ids: Array<string>
   configPath?: string
   yes: boolean
   install: boolean
@@ -36,6 +46,26 @@ export type AddOptions = {
 }
 
 type ConfigTarget = Pick<RegistryDetail, 'artifact' | 'manifest'>
+
+type Project = {
+  installed: Array<InstalledPackage>
+  configSource: string | undefined
+}
+
+type AddExtensionOptions = Project & {
+  id: string
+  /**
+   * The id as it was typed, for the message when the registry does not list it.
+   */
+  input: string
+  entries: Array<RegistryEntry>
+  foundConfig: string | undefined
+  cwd: string
+  yes: boolean
+  install: boolean
+  dryRun: boolean
+  summary: ReturnType<typeof createSummary>
+}
 
 /** The import and the `defineConfig` property to merge into `kubb.config.ts` by hand. */
 function toSnippet({ artifact, manifest }: ConfigTarget): string {
@@ -74,15 +104,23 @@ function previewConfig({ details, source }: { details: Array<ConfigTarget>; sour
   return { lines: lines.map((line) => line.trim()), source: result.source }
 }
 
-async function selectExtension({
+/** The installed packages and the config source. */
+async function readProject({ cwd, configFile }: { cwd: string; configFile: string | undefined }): Promise<Project> {
+  const [installed, configSource] = await Promise.all([readInstalledPackages({ root: cwd }), configFile ? read(configFile).catch(() => undefined) : undefined])
+
+  return { installed, configSource }
+}
+
+/** The ids picked from the registry. Empty when nothing is picked or the prompt is canceled. */
+async function selectExtensions({
   entries,
-  versions,
+  installed,
   registry,
 }: {
   entries: Array<RegistryEntry>
-  versions: Map<string, unknown>
+  installed: Array<InstalledPackage>
   registry: string
-}): Promise<string | undefined> {
+}): Promise<Array<string>> {
   if (!entries.length)
     throw new Diagnostics.Error({
       code: Diagnostics.code.registryFailed,
@@ -93,20 +131,25 @@ async function selectExtension({
 
   // Filters in memory, so typing never waits on the network.
   const searchText = new Map(entries.map((entry) => [entry.id, `${entry.id} ${entry.manifest.displayName} ${entry.manifest.description}`.toLowerCase()]))
+  const packages = new Set(installed.map((item) => item.package))
   const options = entries
-    .toSorted((a, b) => a.id.localeCompare(b.id))
+    .toSorted((a, b) => toShortId(a.id).localeCompare(toShortId(b.id)))
     .map((entry) => {
-      const installed = versions.has(entry.artifact.package)
-      return { value: entry.id, label: toShortId(entry.id), hint: installed ? 'installed' : summarize(entry.manifest.description), disabled: installed }
+      const isInstalled = packages.has(entry.artifact.package)
+      const label = extensionLabel({ id: entry.id, text: summarize(entry.manifest.description) })
+
+      return { value: entry.id, label, disabled: isInstalled, ...(isInstalled && { hint: 'installed' }) }
     })
 
-  const id = await clack.autocomplete({
-    message: `Add an extension · ${entries.length} in the registry`,
+  const ids = await clack.autocompleteMultiselect({
+    message: `Pick the extensions to add · ${entries.length} in the registry`,
     placeholder: 'Search',
     options,
     filter: (search, option) => searchText.get(option.value)?.includes(search.toLowerCase()) ?? false,
+    required: false,
   })
-  return clack.isCancel(id) ? undefined : id
+
+  return clack.isCancel(ids) ? [] : ids
 }
 
 /** Asks whether to also add the required plugins the config lacks. `--yes` adds them. */
@@ -160,62 +203,32 @@ function summaryTitle({
   return install ? `${kind} ready` : `${kind} configured`
 }
 
-/** The first sentence of a registry description, cut to one terminal line. */
-function summarize(description: string, max = 64): string {
-  const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
-  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence
-}
-
 /**
- * Installs an extension from the Kubb registry at its reviewed version and, for a plugin or a parser,
- * adds it to `kubb.config.ts`, offering to add the plugins it needs as well. An adapter is never
- * written: the command prints the snippet to swap it in by hand. Without an id, asks which one.
- * Previews the packages and config lines before asking. Refuses when the running Kubb or Node.js
- * version is outside its compatibility. After the extensions, installs the `runtimeDependencies` the
- * project lacks as regular dependencies. When that install fails, it warns, still edits the config, and
- * sets exit code 1. With `dryRun`, stops after the preview: installs nothing and leaves the config as it is.
+ * Adds one extension: its preview, the question about the plugins it needs, the confirmation, the
+ * install, the config edit, and its own summary. A failure sets the exit code and ends only this id.
  */
-export async function run({ id: input, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
-  const cwd = process.cwd()
-  const hrStart = process.hrtime()
-  const summary = createSummary(hrStart)
+async function addExtension({
+  id,
+  input,
+  entries,
+  installed,
+  configSource,
+  foundConfig,
+  cwd,
+  yes,
+  install,
+  dryRun,
+  summary,
+}: AddExtensionOptions): Promise<void> {
   const installedPackages: Array<string> = []
   const configured: Array<RegistryEntry> = []
-  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Add ')) })
 
   try {
-    const registry = registryUrl()
-    if (!input && yes)
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.invalidArgument,
-        severity: 'error',
-        message: 'Pass a registry id, such as plugin-zod, when using --yes.',
-        help: 'Run `kubb add plugin-zod --yes`, or drop `--yes` to pick from a list.',
-      })
-    const inputId = input ? toRegistryId(input) : undefined
-    const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
-    const [entries, installed, configSource] = await withSpinner({
-      message: 'Reading the registry',
-      promise: Promise.all([
-        fetchRegistryIndex({ registry }),
-        readInstalledPackages({ root: cwd }),
-        foundConfig ? read(foundConfig).catch(() => undefined) : undefined,
-      ]),
-    })
     const versions = new Map(installed.map((item) => [item.package, item.version]))
-
-    const id = inputId ?? (await selectExtension({ entries, versions, registry }))
-    if (!id) {
-      summary('Add canceled', 'canceled', ['  No changes made'])
-      return
-    }
     const entry = entries.find((candidate) => candidate.id === id)
     if (!entry) {
       const suggestions = closestIds({ input: id, ids: entries.map((entry) => entry.id) }).map(toShortId)
-      summary(`No extension named ${input ?? id}`, 'failed', [
-        ...suggestions.map((suggestion) => `  kubb add ${suggestion}`),
-        '  Browse all  kubb.dev/extensions',
-      ])
+      summary(`No extension named ${input}`, 'failed', [...suggestions.map((suggestion) => `  kubb add ${suggestion}`), '  Browse all  kubb.dev/extensions'])
       process.exitCode = 1
       return
     }
@@ -358,6 +371,56 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
   } catch (error) {
     logError(getErrorMessage(error))
     summary('Add failed', 'failed', installedPackages.length ? [`  Packages  ${installedPackages.join(', ')} installed`] : ['  No changes made'])
+    process.exitCode = exitCodeOf(error)
+  }
+}
+
+/**
+ * Installs extensions from the Kubb registry at their reviewed version and, for a plugin or a parser,
+ * adds each to `kubb.config.ts`, offering to add the plugins it needs as well. An adapter is never
+ * written: the command prints the snippet to swap it in by hand. Without ids, asks which ones.
+ * Runs the ids one after the other, each with its own preview, confirmation, and summary, and keeps
+ * a failed id's exit code. Refuses an extension when the running Kubb or Node.js version is outside
+ * its compatibility. After the extensions, installs the `runtimeDependencies` the project lacks as
+ * regular dependencies. When that install fails, it warns, still edits the config, and sets exit
+ * code 1. With `dryRun`, stops after each preview: installs nothing and leaves the config as it is.
+ */
+export async function run({ ids, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
+  const cwd = process.cwd()
+  const summary = createSummary(process.hrtime())
+  logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Add ')) })
+
+  try {
+    const registry = registryUrl()
+    if (!ids.length && yes)
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.invalidArgument,
+        severity: 'error',
+        message: 'Pass registry ids, such as plugin-zod, when using --yes.',
+        help: 'Run `kubb add plugin-zod --yes`, or drop `--yes` to pick from a list.',
+      })
+    // Every id is checked before the first one is added, and an id named twice runs once.
+    const named = new Map(ids.map((input) => [toRegistryId(input), input]))
+    const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
+    const [entries, project] = await withSpinner({
+      message: 'Reading the registry',
+      promise: Promise.all([fetchRegistryIndex({ registry }), readProject({ cwd, configFile: foundConfig })]),
+    })
+
+    const picked = named.size ? [...named.keys()] : await selectExtensions({ entries, installed: project.installed, registry })
+    if (!picked.length) {
+      summary('Add canceled', 'canceled', ['  No changes made'])
+
+      return
+    }
+    for (const [index, id] of picked.entries()) {
+      // Adding an extension changes the config and the installed packages the next one reads.
+      const current = index === 0 ? project : await readProject({ cwd, configFile: foundConfig })
+      await addExtension({ id, input: named.get(id) ?? id, entries, ...current, foundConfig, cwd, yes, install, dryRun, summary })
+    }
+  } catch (error) {
+    logError(getErrorMessage(error))
+    summary('Add failed', 'failed', ['  No changes made'])
     process.exitCode = exitCodeOf(error)
   }
 }

@@ -12,7 +12,17 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { createSpinner, withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { formatTable } from '../../ui/table.ts'
-import { bumpOf, fetchRegistryIndex, incompatibility, installSpec, isOutdated, registryUrl, toRegistryId, toShortId } from '../../utils/registry.ts'
+import {
+  bumpOf,
+  extensionLabel,
+  fetchRegistryIndex,
+  incompatibility,
+  installSpec,
+  isOutdated,
+  registryUrl,
+  toRegistryId,
+  toShortId,
+} from '../../utils/registry.ts'
 import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
 import { detectPackageManager } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
@@ -159,12 +169,16 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const chosen = yes
       ? defaults.map((entry) => entry.id)
       : await clack.multiselect({
-          message: 'Select the updates to install',
-          options: proposals.map((entry) => ({
-            value: entry.id,
-            label: entry.artifact.package,
-            hint: `${current(entry) ?? 'not installed'} → ${entry.artifact.version}`,
-          })),
+          message: 'Pick the extensions to update',
+          options: proposals
+            .toSorted((a, b) => toShortId(a.id).localeCompare(toShortId(b.id)))
+            .map((entry) => ({
+              value: entry.id,
+              label: extensionLabel({
+                id: entry.id,
+                text: `${current(entry) ?? 'not installed'} → ${entry.artifact.version}${isMajor(entry) ? ' · major' : ''}`,
+              }),
+            })),
           initialValues: defaults.map((entry) => entry.id),
           required: false,
         })

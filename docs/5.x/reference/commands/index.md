@@ -25,10 +25,10 @@ kubb <command> [options]
 | [`kubb init`](/docs/5.x/reference/commands/init)                 | Set up a config, install plugins, and run the first generation. |
 | [`kubb generate [input]`](/docs/5.x/reference/commands/generate) | Generate code from `kubb.config.ts`. The default command.       |
 | [`kubb validate <input>`](/docs/5.x/reference/commands/validate) | Check a spec without generating.                                |
-| [`kubb add [id]`](/docs/5.x/reference/commands/add)              | Install a plugin, adapter, or parser from the registry.         |
+| [`kubb add [ids...]`](/docs/5.x/reference/commands/add)          | Install plugins, adapters, or parsers from the registry.        |
 | [`kubb update [ids...]`](/docs/5.x/reference/commands/update)    | Update installed extensions to the version the registry pins.   |
 | [`kubb list`](/docs/5.x/reference/commands/list)                 | List installed extensions and available updates.                |
-| [`kubb remove <id>`](/docs/5.x/reference/commands/remove)        | Remove a plugin or parser from the config and uninstall it.     |
+| [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)    | Remove plugins or parsers from the config and uninstall them.   |
 | [`kubb studio [action]`](/docs/5.x/reference/commands/studio)    | Connect the project to Kubb Studio.                             |
 
 ## Extension commands {#extension-commands}

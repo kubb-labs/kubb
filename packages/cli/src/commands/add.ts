@@ -7,6 +7,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   examples: [
     'kubb add',
     'kubb add plugin-zod',
+    'kubb add plugin-zod plugin-faker',
     'kubb add kubb-labs/plugin-react-query',
     'kubb add acme/plugin-x --yes',
     'kubb add plugin-zod --no-install',
@@ -14,10 +15,10 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   ].join('\n'),
   toKebab: true,
   args: {
-    id: {
+    ids: {
       type: 'positional',
-      description: 'Registry id: owner/slug, or a slug for an official extension. Asked for when omitted',
-      required: false,
+      description: 'Registry ids: owner/slug, or a slug for an official extension. Picked from a list when omitted',
+      multiple: true,
     },
     ...configArg,
     ...yesArg,
@@ -31,6 +32,6 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   async run({ values, extensions }) {
     // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('../runners/add/run.ts')
-    await run({ id: values.id, configPath: values.config, yes: values.yes, install: values.install, dryRun: extensions[dryRunId].enabled })
+    await run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, install: values.install, dryRun: extensions[dryRunId].enabled })
   },
 })

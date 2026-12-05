@@ -39,12 +39,13 @@ kubb update plugin-zod plugin-ts --yes   # two extensions, no prompt
 │  @kubb/plugin-zod  5.2.0    6.0.0       major · breaking
 │  @kubb/plugin-msw  5.4.2    up to date
 │
-◆  Select the updates to install
-│  ◼ @kubb/plugin-ts (5.0.0 → 5.2.0)
-│  ◻ @kubb/plugin-zod (5.2.0 → 6.0.0)
+◆  Pick the extensions to update
+│  ◼ plugin-ts · 5.0.0 → 5.2.0
+│  ◻ plugin-zod · 5.2.0 → 6.0.0 · major
 │  ↑/↓ to navigate • Space: select • Enter: confirm
 ```
 
+- Rows are sorted by id. Each shows the id, `(community)` for an extension outside `kubb-labs`, the version change, and `major` for a major update.
 - Minor and patch updates start selected.
 - A major starts unselected unless its id was named.
 - After the updates, it installs the [runtime libraries](/docs/5.x/reference/commands/add#add-runtime-dependencies) the new versions list and the project lacks, as regular dependencies.
