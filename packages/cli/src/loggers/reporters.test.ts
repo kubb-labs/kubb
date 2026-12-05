@@ -426,6 +426,22 @@ describe('installReporters', () => {
 
     expect((await renderGroup()).includes('petstore')).toBe(plain)
   })
+
+  it('prints the problems of a config that never ended before its group closes', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const lines: Array<string> = []
+    const writer = { ...createPlainWriter((line) => lines.push(stripVTControlCharacters(line))), audience: 'human' as const }
+    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer })
+    const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() }) as unknown as Config
+
+    await hooks.callHook('kubb:generation:start', { config: config('first') })
+    await hooks.callHook('kubb:diagnostic', { diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet' } })
+    await hooks.callHook('kubb:generation:start', { config: config('second') })
+
+    const problemAt = lines.findIndex((line) => line.includes('missing Pet'))
+    expect(problemAt).toBeGreaterThan(-1)
+    expect(problemAt).toBeLessThan(lines.findIndex((line) => line.includes('Generation failed')))
+  })
 })
 
 describe('studio session events', () => {

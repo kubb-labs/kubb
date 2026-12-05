@@ -27,7 +27,9 @@ class Generation {
       this.#reset()
     })
 
-    onRun('kubb:generation:start', ({ config }) => {
+    onRun('kubb:generation:start', async ({ config }) => {
+      // A config that threw before its end has no summary, so the problems it held print before its group closes.
+      await printer.flush()
       this.#closeGroup('failed')
       this.#reset()
 
