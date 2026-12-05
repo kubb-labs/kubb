@@ -72,4 +72,4 @@ Apidog benchmarks Kubb, Hey API, Orval, and openapi-typescript on GitHub's REST 
 
 ## Community
 
-Built something with Kubb? Share it on [GitHub Discussions](https://github.com/kubb-labs/kubb/discussions) and we will add it here.
+Share a Kubb project on [GitHub Discussions](https://github.com/kubb-labs/kubb/discussions) to get it listed here.

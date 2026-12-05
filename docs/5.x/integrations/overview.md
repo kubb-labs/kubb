@@ -11,7 +11,7 @@ navigation:
 
 # Integrate Kubb with Studio, CI, and build tools
 
-Every integration runs the same `kubb.config.ts`. You pick where Kubb runs.
+Every integration runs the same `kubb.config.ts` in a different place.
 
 ```mermaid
 flowchart LR
