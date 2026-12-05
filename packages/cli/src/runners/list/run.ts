@@ -6,6 +6,7 @@ import { logOutro } from '../../ui/intro.ts'
 import { logBlock, logError, logWarn } from '../../ui/log.ts'
 import { formatTable } from '../../ui/table.ts'
 import { fetchRegistryIndex, isOutdated, registryUrl } from '../../utils/registry.ts'
+import { exitCodeOf } from '../../utils/exitCode.ts'
 
 export type ListRow = {
   id?: string
@@ -52,6 +53,6 @@ export async function run(): Promise<void> {
     logBlock([styleText('dim', head!), ...body])
   } catch (error) {
     logError(getErrorMessage(error))
-    process.exitCode = 1
+    process.exitCode = exitCodeOf(error)
   }
 }

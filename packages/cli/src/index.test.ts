@@ -24,12 +24,24 @@ describe('run', () => {
     process.exitCode = undefined
   })
 
-  it('ends an unknown flag with exit code 1 and no stack trace', async () => {
+  it('ends an unknown flag with exit code 2 and no stack trace', async () => {
     await expect(run(['--nope'])).resolves.toBeUndefined()
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(stderr.join('\n')).toContain('Run the command with --help to see its arguments.')
     expect(stderr.join('\n')).not.toContain('AggregateError')
+  })
+
+  it('ends an unknown flag under --check with exit code 2, which --check keeps for failures', async () => {
+    await run(['generate', '--check', '--nope'])
+
+    expect(process.exitCode).toBe(2)
+  })
+
+  it('ends a missing positional argument with exit code 2', async () => {
+    await run(['remove'])
+
+    expect(process.exitCode).toBe(2)
   })
 
   it('prints the telemetry notice for a person', async () => {

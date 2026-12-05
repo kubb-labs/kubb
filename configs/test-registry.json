@@ -88,6 +88,7 @@
   "packages/cli/src/runners/validate/run.test.ts": "Golden path for kubb validate with and without adapter-oas and with a configured adapter.",
   "packages/cli/src/ui/mascot.test.ts": "Pins that the generate banner jumps to its last frame once the config loads and prints no frames without a rich terminal.",
   "packages/cli/src/utils/env.test.ts": "Pins the columns=0 IDE terminal regression; reporters.test.ts only covers the TTY-true path.",
+  "packages/cli/src/utils/exitCode.test.ts": "Pins the exit code contract: KUBB_INVALID_ARGUMENT exits with 2, also inside a cause chain, and any other error with 1, which kubb generate --check reads as out of date.",
   "packages/cli/src/utils/harness.test.ts": "Pins that DO_NOT_TRACK and KUBB_DISABLE_TELEMETRY deny the telemetry host, and that a registry URL the user set is reachable in CI.",
   "packages/cli/src/utils/keys.test.ts": "Raw-mode key listener shared by watch mode and kubb studio: pins the clack Ctrl+C alias swap and the one-time restore.",
   "packages/cli/src/utils/registry.test.ts": "Trust-boundary validator: rejects path-like ids, non-http KUBB_REGISTRY, bad semver, non-JSON index.",

@@ -147,6 +147,13 @@ describe('kubb remove', () => {
     expect(uninstallPackages).not.toHaveBeenCalled()
   })
 
+  it('exits with code 2 when the id is not owner/slug', async () => {
+    await run({ id: 'acme/plugin/x', yes: true, uninstall: true })
+
+    expect(output.join('\n')).toContain('"acme/plugin/x" is not a registry id')
+    expect(process.exitCode).toBe(2)
+  })
+
   it('refuses the adapter', async () => {
     await run({ id: 'acme/adapter-x', yes: true, uninstall: true })
 
