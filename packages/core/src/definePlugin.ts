@@ -206,11 +206,11 @@ export function assertPluginOption({
 /**
  * Pattern filter on one operation or schema field: a literal string or a regex, matched case-sensitive.
  * `tag` matches any of an operation's OpenAPI `tags`, `operationId` its id, `path` its full URL path,
- * `contentType` a request body content type, `schemaName` a `#/components/schemas` name, and `variant` a variant name.
+ * `contentType` a request body content type, and `schemaName` a `#/components/schemas` name.
  */
-export type ByPattern<T extends 'tag' | 'operationId' | 'path' | 'schemaName' | 'contentType' | 'variant'> = {
+export type ByPattern<T extends 'tag' | 'operationId' | 'path' | 'schemaName' | 'contentType'> = {
   /**
-   * Field to match: `'tag'`, `'operationId'`, `'path'`, `'schemaName'`, `'contentType'`, or `'variant'`.
+   * Field to match: `'tag'`, `'operationId'`, `'path'`, `'schemaName'`, or `'contentType'`.
    */
   type: T
   /**
@@ -257,11 +257,6 @@ export type BySchemaName = ByPattern<'schemaName'>
  */
 export type ByContentType = ByPattern<'contentType'>
 
-/**
- * Filter by the variant of a template's output, such as `'suspense'` or `'default'`. It applies to each variant of the nodes the other entries keep.
- */
-export type ByVariant = ByPattern<'variant'>
-
 export type ByExtension = {
   /** Filter operations by a vendor extension (`x-*` key) on the source operation. Does not apply to schemas. */
   type: 'extension'
@@ -273,9 +268,9 @@ export type ByExtension = {
 
 /**
  * Pattern filter for include, exclude, and override rules. Matches operations or schemas
- * by tag, operationId, path, method, content type, schema name, or vendor extension, and a template's output by variant.
+ * by tag, operationId, path, method, content type, schema name, or vendor extension.
  */
-export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension | ByVariant
+export type Filter = ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension
 
 /**
  * @deprecated Use `Filter` instead. Removed in Kubb v6.
@@ -314,21 +309,6 @@ export type Override<TOptions> = Filter & {
   options: Omit<Partial<TOptions>, 'override'>
 }
 
-/**
- * Filter paired with one extra variant: for each operation or schema the filter matches, every template of the plugin
- * also renders once as `name`, with `options` merged over the node's options. Every plugin takes it as the `variants`
- * option, and its templates name their output by `ctx.variant`.
- *
- * @example
- * ```ts
- * variants: [{ type: 'operationId', pattern: 'listUsers', name: 'error', options: { status: 500 } }]
- * ```
- */
-export type Variants<TOptions> = (ByTag | ByOperationId | ByPath | ByMethod | ByContentType | BySchemaName | ByExtension) & {
-  name: string
-  options?: Omit<Partial<TOptions>, 'override' | 'variants'>
-}
-
 /** Options every generator plugin accepts. `TResolvedOptions` is the options object an `override` entry can set. */
 export type PluginOptions<TResolvedOptions> = OutputOptions & {
   /** Skip operations matching at least one entry in the list. */
@@ -337,10 +317,6 @@ export type PluginOptions<TResolvedOptions> = OutputOptions & {
   include?: Array<Filter>
   /** Apply a different options object to operations matching a pattern. */
   override?: Array<Override<TResolvedOptions>>
-  /**
-   * Render every template once more per named variant, for the operations or schemas an entry matches.
-   */
-  variants?: Array<Variants<TResolvedOptions>>
 }
 
 /** The `PluginOptions` keys after a plugin applies its defaults. An interface, so a plugin's `ResolvedOptions` can pass itself as `TResolvedOptions`. */
@@ -349,7 +325,6 @@ export interface ResolvedPluginOptions<TResolvedOptions> {
   exclude: Array<Filter>
   include: Array<Filter> | undefined
   override: Array<Override<TResolvedOptions>>
-  variants?: Array<Variants<TResolvedOptions>>
   group: Group | null
 }
 
@@ -572,7 +547,6 @@ export type NormalizedPlugin<TOptions extends PluginType = PluginType> = Plugin<
     include?: Array<Filter>
     exclude: Array<Filter>
     override: Array<Override<TOptions['resolvedOptions']>>
-    variants?: Array<Variants<TOptions['resolvedOptions']>>
   }
 }
 

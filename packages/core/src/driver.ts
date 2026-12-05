@@ -53,8 +53,6 @@ function hasVisitHooks(plugin: NormalizedPlugin): boolean {
   return VISIT_HOOKS.some((name) => plugin.hooks?.[name])
 }
 
-type EntryOptions = { output?: Output; group?: Group | null }
-
 /**
  * The options bag a `NormalizedPlugin` starts with before a plugin refines it: a directory output
  * at the plugin root and empty filter lists.
@@ -70,47 +68,23 @@ function normalizePluginOptions(rawOptions: Plugin['options'], pluginName: strin
   const options: NormalizedPlugin['options'] = { ...defaultPluginOptions(), ...(rawOptions ?? {}) }
   const group = 'group' in options ? (options.group as Group | null | undefined) : undefined
   options.output = normalizeOutput({ output: options.output, group, pluginName })
-  // An override or a variant replaces `output` as a whole, so its `output` needs the same `mode` default.
-  // A variant or a variant override merges over the node's options, whose `group` is known only per node, so kit checks it there.
-  const normalizeEntry = <TEntry extends { options?: object }>(entry: TEntry, inherited: Group | null | undefined): TEntry => {
-    const entryOptions: EntryOptions = entry.options ?? {}
-    const { output } = entryOptions
+  // An override replaces `output` as a whole, so its `output` needs the same `mode` default.
+  options.override = options.override?.map((entry) => {
+    const { output } = entry.options as { output?: Output }
     if (!output) return entry
-    const entryGroup = 'group' in entryOptions ? entryOptions.group : inherited
-    return { ...entry, options: { ...entryOptions, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
-  }
+    const entryGroup = 'group' in entry.options ? (entry.options.group as Group | null | undefined) : group
+    return { ...entry, options: { ...entry.options, output: normalizeOutput({ output, group: entryGroup, pluginName }) } }
+  })
   assertFilterPatterns({ options, pluginName })
-  options.override = options.override?.map((entry) => normalizeEntry(entry, entry.type === 'variant' ? undefined : group))
-  options.variants = options.variants?.map((entry) => normalizeEntry(entry, undefined))
   return options
 }
 
 // Throws `KUBB_INVALID_PLUGIN_OPTIONS` for a filter that is not an object or whose pattern is not a valid regular expression, before the walk.
 function assertFilterPatterns({ options, pluginName }: { options: NormalizedPlugin['options']; pluginName: string }): void {
-  const { variants } = options
-  const lists = { include: options.include, exclude: options.exclude, override: options.override, variants }
+  const lists = { include: options.include, exclude: options.exclude, override: options.override }
   for (const [option, filters] of Object.entries(lists)) {
     for (const filter of filters ?? []) assertFilter({ filter, option, pluginName })
   }
-  for (const entry of variants ?? []) {
-    const reason = invalidVariantReason(entry as { type?: unknown; name?: unknown })
-    if (!reason) continue
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidPluginOptions,
-      severity: 'error',
-      plugin: pluginName,
-      message: `Plugin "${pluginName}" has a \`variants\` entry ${JSON.stringify(entry)} that ${reason}.`,
-      help: "Give the entry the name of the variant it adds, such as `{ type: 'tag', pattern: 'pet', name: 'error' }`.",
-      location: { kind: 'config' },
-    })
-  }
-}
-
-function invalidVariantReason({ type, name }: { type?: unknown; name?: unknown }): string | null {
-  if (type === 'variant') return 'is a `variant` filter, which matches no node'
-  if (typeof name !== 'string' || name === '') return 'has no `name`'
-  if (name === 'default') return 'is named `default`, the output every node already writes'
-  return null
 }
 
 function assertFilter({ filter, option, pluginName }: { filter: unknown; option: string; pluginName: string }): void {
@@ -126,7 +100,7 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
     })
   if (typeof filter !== 'object' || filter === null) {
     throw invalid({
-      message: `has an entry in \`${option}\` that is not a filter object: ${JSON.stringify(filter)}.`,
+      message: `has an \`${option}\` entry ${JSON.stringify(filter)} that is not a filter object.`,
       help: "Pass objects such as `{ type: 'tag', pattern: 'pet' }`.",
     })
   }

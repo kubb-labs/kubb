@@ -57,10 +57,6 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterC
   /** The printer from the plugin's `setPrinter` factory, or `undefined` without one. */
   printer: Exclude<TOptions['printer'], undefined>
   /**
-   * The variant this `render` call writes: `'default'`, a key of the template's `variants`, or a name from the plugin's `variants` option.
-   */
-  variant: string
-  /**
    * The `<File>` props for the file `node` is written to. See the `file` composable.
    */
   file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget
@@ -89,21 +85,9 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
   [K in TemplateKind]: TemplateOf<K, TOptions, TElement>
 }[TemplateKind]
 
-/**
- * Decides whether a template also renders one variant for a node. `options` are the node's options.
- */
-export type TemplateVariant<TKind extends TemplateKind = TemplateKind, TOptions extends PluginType = PluginType> = (props: {
-  node: TemplateNode[TKind]
-  options: TOptions['resolvedOptions']
-}) => boolean
-
 /** A {@link Template} of one kind. */
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
-  /**
-   * `render` runs as `'default'`, then once per key whose function returns `true`, with the key in `ctx.variant`.
-   */
-  variants?: TKind extends 'Operations' ? never : Record<string, TemplateVariant<TKind, TOptions>>
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
 } & ThisType<TemplateContext<TOptions>>
 
@@ -168,13 +152,9 @@ declare global {
      * They fire only when the config has an adapter, since without one no walk occurs. Each fires only for a plugin with generators of its kind.
      */
     interface KubbHooksRegistry {
-      /**
-       * Fires for each schema node the plugin keeps, after its `schema` generators ran. `ctx` holds the node's options before the variant rules.
-       */
+      /** Fires for each schema node the plugin keeps, after its `schema` generators ran. */
       'kubb:generate:schema': [node: SchemaNode, ctx: TemplateContext]
-      /**
-       * Fires for each operation node the plugin keeps, after its `operation` generators ran. `ctx` holds the node's options before the variant rules.
-       */
+      /** Fires for each operation node the plugin keeps, after its `operation` generators ran. */
       'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
       /** Fires once after the walk, after the `operations` generators ran with every kept operation. */
       'kubb:generate:operations': [nodes: Array<OperationNode>, ctx: TemplateContext]

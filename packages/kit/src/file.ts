@@ -1,13 +1,12 @@
 import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
-import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb, type Variants } from '@kubb/core'
-import { declaredVariants, resolveVariants } from './resolver/resolveOptions.ts'
+import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
 import type { PrinterContext } from './types.ts'
 
 export type FileContext = Pick<
   PrinterContext,
-  'config' | 'meta' | 'memo' | 'schemas' | 'operations' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
+  'config' | 'meta' | 'memo' | 'schemas' | 'root' | 'resolver' | 'options' | 'getResolver' | 'requirePlugin' | 'plugin'
 >
 
 export type FileOptions = {
@@ -45,33 +44,22 @@ export type LocationOptions = {
   exclude?: Array<Filter>
   include?: Array<Filter>
   override?: Array<Override<LocationOptions>>
-  variants?: Array<Variants<LocationOptions>>
 }
 
 /**
- * A plugin's options for the `default` output of `node`, or for `variant`, as the visitor renders them: after its
- * `include`, `exclude` and `override` rules and its variant rules. `null` when the rules leave the output out, or when
- * no template writes that variant for `node`.
+ * A plugin's options for `node` after its `include`, `exclude` and `override` rules, or `null` when the rules leave `node` out.
  */
 export function resolvePluginOptions({
   ctx,
   node,
   plugin,
-  variant = 'default',
 }: {
   ctx: FileContext
   node: SchemaNode | OperationNode
   plugin: PluginName
-  variant?: string
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
-  const { exclude, include, override } = base
-  const options = ctx.getResolver(plugin).default.options(node, { options: base, exclude, include, override })
-  if (!options) return null
-
-  const templates = (ctx.memo.get(slot.templates(plugin)) as Array<RegisteredTemplate> | undefined) ?? []
-  const names = variant === 'default' ? [variant] : declaredVariants({ templates, node, options })
-  return resolveVariants({ node, names, context: { ...options, options } }).get(variant) ?? null
+  return ctx.getResolver(plugin).default.options(node, { options: base, exclude: base.exclude, include: base.include, override: base.override })
 }
 
 function toLocation({

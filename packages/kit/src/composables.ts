@@ -14,12 +14,11 @@ import type {
   TemplateKind,
   TemplateNode,
   TemplateResult,
-  TemplateVariant,
 } from './types.ts'
 
 /**
  * Every memo slot kit keeps. Per plugin under `<plugin>:<slot>`, `provided` for a shared name under `kit:provide:<name>`,
- * and the build-wide `fromSchemas`, `fromOperations` and `schemaPaths` (per file extension).
+ * and the build-wide `fromSchemas` and `schemaPaths` (per file extension).
  */
 export const slot = {
   kit: (name: string) => `${name}:kit`,
@@ -30,7 +29,6 @@ export const slot = {
   visit: (name: string) => `${name}:visit`,
   provided: (name: string) => `kit:provide:${name}`,
   fromSchemas: 'kit:from:schemas',
-  fromOperations: 'kit:from:operations',
   schemaPaths: (extname: string) => `file:schemaPaths:${extname}`,
 } as const
 
@@ -105,7 +103,6 @@ export type RegisteredTemplate = {
   name: string
   kind: TemplateKind
   render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
-  variants?: Record<string, TemplateVariant>
   renderer?: RendererFactory | null
 }
 
@@ -125,7 +122,6 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
       name: `${ctx.plugin.name} ${template.kind} template`,
       kind: template.kind,
       render: template.render as RegisteredTemplate['render'],
-      variants: template.variants as RegisteredTemplate['variants'],
       renderer: options.renderer as RendererFactory | null | undefined,
     },
   ])

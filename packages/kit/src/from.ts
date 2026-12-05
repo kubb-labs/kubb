@@ -1,10 +1,8 @@
-import { memo } from '@internals/utils'
-import { ast, type ImportNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { PluginName } from '@kubb/core'
-import { type FileContext, type LocationOptions, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
-import { matchesNode } from './resolver/resolveOptions.ts'
+import { type FileContext, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
-import { providedResolver, type RegisteredTemplate, slot } from './composables.ts'
+import { providedResolver, slot } from './composables.ts'
 import type { ProvideName, ResolverFor } from './types.ts'
 
 /**
@@ -66,32 +64,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
-// A name member takes the variant it names as `{ variant }` in its last argument.
-function toVariant(arg: unknown): string | undefined {
-  return isPlainObject(arg) && typeof arg.variant === 'string' ? arg.variant : undefined
-}
-
-const renderedNodes = memo.create<ReadonlyArray<Macro>, WeakMap<SchemaNode | OperationNode, SchemaNode | OperationNode>>({ weak: true })
-
-// Pointers and paths survive macros. A generic operation without a pointer has no key.
-function operationKey(operation: OperationNode): string | undefined {
-  if (operation.pointer) return operation.pointer
-  return operation.method && operation.path ? `${operation.method} ${operation.path}` : undefined
-}
-
-// The node as `plugin` renders it: the input node after that plugin's macros.
-function renderedNode(ctx: FileContext, plugin: PluginName, node: SchemaNode | OperationNode | null): SchemaNode | OperationNode | null {
-  if (!node) return null
-  const macros = (ctx.memo.get(slot.macros(plugin)) as ReadonlyArray<Macro> | undefined) ?? []
-  if (macros.length === 0) return node
-  // A template passes its node after its own plugin's macros, so start again from the input operation.
-  const operations = ctx.memo(slot.fromOperations, () => new Map(ctx.operations.map((operation) => [operationKey(operation), operation] as const)))
-  const key = node.kind === ast.node.kinds.operation ? operationKey(node) : undefined
-  const input = key ? (operations.get(key) ?? node) : node
-  const cache = memo(renderedNodes, macros, () => new WeakMap())
-  return memo(cache, input, () => ast.macro.apply(input, macros))
-}
-
 function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
   const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
   if (typeof arg === 'string') return schemas.get(arg) ?? null
@@ -107,9 +79,7 @@ function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | nu
  * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
- * The plugin's rules read the node after its macros, as its own walk does. A node its `include` or `exclude` rules leave out gets no import.
- * A member called with `{ variant }` as its last argument gets the file of that variant, and no import when the plugin's rules leave the variant out.
- * A name the plugin has no variant for, such as a content type, is looked up in the `default` output.
+ * A node the plugin's `include` or `exclude` rules leave out gets no import.
  *
  * @example
  * `from('plugin-ts').resolver.name('Pet') // { name: 'Pet', import: { name: ['Pet'], path } }`
@@ -127,16 +97,8 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  const isVariantOf = ({ variant, node }: { variant: string; node: SchemaNode | OperationNode }): boolean => {
-    const templates = (ctx.memo.get(slot.templates(pluginName)) as Array<RegisteredTemplate> | undefined) ?? []
-    const { variants = [] } = ctx.requirePlugin(pluginName).options as LocationOptions
-    const declared = templates.some((template) => template.kind === node.kind && Object.hasOwn(template.variants ?? {}, variant))
-    return declared || variants.some((entry) => entry.name === variant && matchesNode({ node, filter: entry }))
-  }
-  // `node` is the node as the target renders it, after its macros.
-  const toRefName = ({ name, node, requested }: { name: string; node: SchemaNode | OperationNode | null; requested?: string }): RefName => {
-    const variant = node && requested !== undefined && isVariantOf({ variant: requested, node }) ? requested : 'default'
-    const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName, variant })
+  const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
+    const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file
     return { name, import: ast.factory.createImport({ names: [{ name, space: 'value' }], path }), toString: () => name }
@@ -145,21 +107,18 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
     if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, wrapValue(member, value)]))
     if (typeof value !== 'function') return value
     return (...args: Array<unknown>) => {
-      const input = toNode(ctx, args[0])
-      const node = renderedNode(ctx, pluginName, input)
-      // A member gets the node a target macro changed, so it names what the target writes. A schema name stays a string.
-      const result = value.apply(self, node === input || typeof args[0] === 'string' ? args : [node, ...args.slice(1)])
+      const result = value.apply(self, args)
       if (typeof result !== 'string') return result
-      return toRefName({ name: result, node: identifier.test(result) ? node : null, requested: toVariant(args.at(-1)) })
+      return toRefName(result, identifier.test(result) ? toNode(ctx, args[0]) : null)
     }
   }
 
   const wrapped: Record<string, unknown> = {
     ...Object.fromEntries(Object.entries(resolver).flatMap(([key, value]) => (skipped.has(key) ? [] : [[key, wrapValue(value, resolver)]]))),
-    name: (name: string) => toRefName({ name: resolver.name(name), node: renderedNode(ctx, pluginName, toNode(ctx, name)) }),
+    name: (name: string) => toRefName(resolver.name(name), toNode(ctx, name)),
   }
   return {
     resolver: wrapped as FromResolver<SourceResolver<TSource>>,
-    ref: (node, name) => toRefName({ name, node: renderedNode(ctx, pluginName, node) }),
+    ref: (node, name) => toRefName(name, node),
   }
 }

@@ -3,7 +3,6 @@ import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, from } from './from.ts'
-import { defineMacro } from './authoring.ts'
 import { getResolver, provide, slot } from './composables.ts'
 import { Resolver } from './resolver/resolver.ts'
 
@@ -28,11 +27,10 @@ const adminOperation = ast.factory.createOperation({ operationId: 'listUsers', m
 type TestResolver = Resolver & {
   response: { options(node: ast.OperationNode): string; description(node: ast.OperationNode): string }
   status(code: number): string
-  schemaType(name: string): string
   tags(): Array<string>
   reserved: Array<string>
   lookup: Map<string, number>
-  nested: { deep: { options(node: ast.OperationNode, options?: { variant?: string }): string } }
+  nested: { deep: { options(node: ast.OperationNode): string } }
 }
 
 const tsResolver = new Resolver({
@@ -44,7 +42,6 @@ const tsResolver = new Resolver({
     description: (node: ast.OperationNode) => `Lists ${node.operationId}.`,
   },
   status: (code: number) => `Status${code}`,
-  schemaType: (name: string) => `${name}Type`,
   tags: () => ['pets'],
   reserved: ['Pet'],
   nested: { deep: { options: (node: ast.OperationNode) => `${node.operationId}Deep` } },
@@ -98,110 +95,6 @@ describe('from', () => {
 
     expect(types.response.options(listPets).import?.path).toBe('/root/src/gen/types/listPets.ts')
     expect(types.response.options(pointOperation).import?.path).toBe('/root/src/gen/types/pointOperation.ts')
-  })
-
-  it('points a variant name at the file its variant options give, and leaves out a variant the rules exclude', () => {
-    const ctx = createContext()
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
-      exclude: [{ type: 'variant', pattern: 'hidden' }],
-      override: [{ type: 'variant', pattern: 'legacy', options: { output: { path: 'legacy', mode: 'directory' } } }],
-      variants: [{ type: 'operationId', pattern: 'listPets', name: 'mock', options: { output: { path: 'mocks', mode: 'directory' } } }],
-    })
-    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.operation, variants: { legacy: () => true, hidden: () => true, off: () => false } }])
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-    const variantPath = (variant: string) => types.nested.deep.options(listPets, { variant }).import?.path
-
-    expect(variantPath('default')).toBe('/root/src/gen/types/listPets.ts')
-    expect(variantPath('legacy')).toBe('/root/src/gen/legacy/listPets.ts')
-    expect(variantPath('mock')).toBe('/root/src/gen/mocks/listPets.ts')
-    expect(variantPath('hidden')).toBeUndefined()
-    expect(variantPath('off')).toBeUndefined()
-  })
-
-  it("matches the target's rules against the node after the target's macros", () => {
-    const ctx = createContext()
-    const raw = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'], pointer: '#/paths/~1pets/get' })
-    const seen = { ...raw, summary: 'after the consumer macros' }
-    const retag = defineMacro({ name: 'retag', operation: (node) => (node.operationId === 'listPets' ? { ...node, tags: ['legacy'] } : undefined) })
-    Object.assign(ctx, { operations: [raw] })
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
-      variants: [{ type: 'tag', pattern: '^legacy$', name: 'old', options: { output: { path: 'old', mode: 'directory' } } }],
-    })
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-
-    expect(types.nested.deep.options(seen, { variant: 'old' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
-    ctx.memo.set(slot.macros('plugin-ts'), [retag])
-    expect(types.nested.deep.options(seen, { variant: 'old' }).import?.path).toBe('/root/src/gen/old/listPets.ts')
-    ctx.memo.set(slot.macros('plugin-ts'), [defineMacro({ name: 'admin', operation: (node) => ({ ...node, tags: ['admin'] }) })])
-    expect(types.nested.deep.options(seen).import).toBeNull()
-  })
-
-  it("names and finds the node as the target's macros leave it", () => {
-    const ctx = createContext()
-    const raw = ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', tags: ['pets'] })
-    // The consumer's own macros changed the tag, and the operation has no pointer or protocol.
-    const seen = { ...raw, tags: ['changed'], protocol: undefined }
-    const rename = defineMacro({ name: 'rename', operation: (node) => ({ ...node, operationId: 'listAllPets' }) })
-    const paged = ({ node }: { node: ast.OperationNode }) => node.tags?.includes('pets') === true && node.operationId === 'listAllPets'
-    Object.assign(ctx, { operations: [raw] })
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
-      override: [{ type: 'variant', pattern: 'paged', options: { output: { path: 'paged', mode: 'directory' } } }],
-    })
-    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.operation, variants: { paged } }])
-    ctx.memo.set(slot.macros('plugin-ts'), [rename])
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-    const ref = types.nested.deep.options(seen, { variant: 'paged' })
-
-    expect(ref.name).toBe('listAllPetsDeep')
-    expect(ref.import?.path).toBe('/root/src/gen/paged/listAllPets.ts')
-  })
-
-  it("applies the target's macros in ref() and to operations without a pointer, and passes a schema name as given", () => {
-    const ctx = createContext()
-    const first = ast.factory.createOperation({ operationId: 'first' })
-    const second = ast.factory.createOperation({ operationId: 'second' })
-    const rename = defineMacro({ name: 'rename', operation: (node) => ({ ...node, operationId: `${node.operationId}Renamed` }) })
-    const annotate = defineMacro({ name: 'annotate', schema: (node) => ({ ...node, description: 'changed' }) })
-    Object.assign(ctx, { operations: [listPets, first, second] })
-    ctx.memo.set(slot.macros('plugin-ts'), [rename, annotate])
-    const { resolver: types, ref } = fromIn(ctx, 'plugin-ts')
-
-    expect(types.nested.deep.options(first).name).toBe('firstRenamedDeep')
-    expect(ref(listPets, 'Pets').import?.path).toBe('/root/src/gen/types/listPetsRenamed.ts')
-    expect(types.schemaType('Point')).toMatchObject({ name: 'PointType', import: { path: '/root/src/gen/types/point.ts' } })
-  })
-
-  it('applies the variant rules for the default output to a member called without a variant', () => {
-    const ctx = createContext()
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
-      override: [{ type: 'variant', pattern: '^default$', options: { output: { path: 'moved', mode: 'directory' } } }],
-    })
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-
-    expect(types.nested.deep.options(listPets).import?.path).toBe('/root/src/gen/moved/listPets.ts')
-  })
-
-  it('looks up a variant name the plugin has no variant for in the default output', () => {
-    const ctx = createContext()
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
-      include: [{ type: 'variant', pattern: '^default$' }],
-      override: [{ type: 'variant', pattern: 'formData', options: { output: { path: 'forms', mode: 'directory' } } }],
-    })
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-
-    expect(types.nested.deep.options(listPets, { variant: 'formData' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
-  })
-
-  it('looks up a variant another kind or node declares in the default output', () => {
-    const ctx = createContext()
-    Object.assign(ctx.requirePlugin('plugin-ts' as never).options as unknown as object, {
-      include: [{ type: 'variant', pattern: '^default$' }],
-      variants: [{ type: 'operationId', pattern: '^point$', name: 'formData' }],
-    })
-    ctx.memo.set(slot.templates('plugin-ts'), [{ kind: ast.node.kinds.schema, variants: { formData: () => true } }])
-    const { resolver: types } = fromIn(ctx, 'plugin-ts')
-
-    expect(types.nested.deep.options(listPets, { variant: 'formData' }).import?.path).toBe('/root/src/gen/types/listPets.ts')
   })
 
   it('leaves out the import when the first argument names no generated file', () => {

@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Templates - Write files with defineTemplate
-description: defineTemplate declares a template that writes a plugin's files for each schema or operation. Covers kinds, variants, TemplateContext, file, and from.
+description: defineTemplate declares a template that writes a plugin's files for each schema or operation. Covers its kinds, the TemplateContext, file, from, code, and the memo cache.
 outline:
   - 2
   - 3
@@ -39,11 +39,10 @@ export const pluginZod = defineExtension({
 
 ## `defineTemplate` {#definetemplate}
 
-| Field      | Type                                             | Does                                                                                  |
-| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `kind`     | `'Schema' \| 'Operation' \| 'Operations'`        | Required. Picks the nodes `render` gets.                                              |
-| `render`   | `(node, ctx) => Output`                          | Required. Returns the files for one node, or for every operation with `'Operations'`. |
-| `variants` | `Record<string, ({ node, options }) => boolean>` | Optional. Named extra outputs for one node. See [Variants](#variants).                |
+| Field    | Type                                      | Does                                                                                  |
+| -------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `kind`   | `'Schema' \| 'Operation' \| 'Operations'` | Required. Picks the nodes `render` gets.                                              |
+| `render` | `(node, ctx) => Output`                   | Required. Returns the files for one node, or for every operation with `'Operations'`. |
 
 | `kind`         | `render` gets                                                 | Runs                                | Use it for                   |
 | -------------- | ------------------------------------------------------------- | ----------------------------------- | ---------------------------- |
@@ -77,41 +76,6 @@ export const getOperation = defineTemplate({
   },
 })
 ```
-
-### Variants {#variants}
-
-A variant is a named alternative of the output for one node, such as a suspense hook next to the plain hook. Declare the variants a template can write in `variants`. Kit runs `render` once as `'default'`, then once per key whose function returns `true`, and sets `ctx.variant` to the name.
-
-```tsx [queryOperation.tsx]
-import { defineTemplate } from 'kubb/kit'
-import { File } from '@kubb/renderer-jsx'
-import type { PluginQuery } from './types.ts'
-
-export const queryOperation = defineTemplate<PluginQuery>({
-  kind: 'Operation',
-  variants: {
-    suspense: ({ options }) => !!options.suspense,
-    infinite: ({ node, options }) => !!options.infinite && node.method === 'GET',
-  },
-  render(node, ctx) {
-    // ctx.variant is 'default', 'suspense' or 'infinite'
-    const suffix = ctx.variant === 'default' ? '' : ` ${ctx.variant}`
-    return <File {...ctx.file(node, { name: `${node.operationId}${suffix}` })}>…</File>
-  },
-})
-```
-
-- A variant function gets the node and its options after `exclude`, `include`, and `override`.
-- Give each variant its own file or export name. Two variants that write the same name collide.
-- A user drops or changes one variant with a [`variant` filter](/docs/5.x/reference/plugin-options#variant-filters), and `ctx.options` then holds that variant's options.
-- An `'Operations'` template has no variants. Its `ctx.variant` is `'default'`. Pass `variant` to `ctx.resolver.default.options` to get one variant's options. It applies the filters and the `variants` option, not a template's `variants` functions, so it does not tell whether a template writes that variant. It returns `null` when a filter leaves the variant out.
-
-```typescript [hookOptions.ts]
-const { exclude, include, override, variants } = ctx.options
-const suspenseOptions = ctx.resolver.default.options(node, { options: ctx.options, exclude, include, override, variants, variant: 'suspense' })
-```
-
-Users add variants from the config with the [`variants`](/docs/5.x/reference/plugin-options#variants) option, which is part of `PluginOptions`. Kit renders each template once more per name, for the nodes the entry matches. A template that writes one output per node returns `null` when `ctx.variant` is a name it does not know.
 
 ### Writing `FileNode`s {#filenodes}
 
@@ -156,7 +120,6 @@ This template writes `operations/<operationId>.ts` in the output folder. When yo
 | `ctx.config`     | `Config`                       | The resolved Kubb config.                                                                                                   |
 | `ctx.root`       | `string`                       | Absolute path of the root output folder, the same for every plugin.                                                         |
 | `ctx.options`    | `TResolvedOptions`             | The node's options after `exclude`, `include`, and `override`. In `operations()`, the plugin's options.                     |
-| `ctx.variant`    | `string`                       | The [variant](#variants) this call writes: `'default'`, or a variant's name.                                                |
 | `ctx.plugin`     | `Plugin`                       | The current plugin.                                                                                                         |
 | `ctx.resolver`   | `Resolver`                     | The current plugin's [resolver](/docs/5.x/reference/kit/resolvers).                                                         |
 | `ctx.printer`    | `Printer \| undefined`         | The printer from the plugin's [`setPrinter`](/docs/5.x/reference/kit/plugins#printer) factory, or `undefined` without one.  |
@@ -169,21 +132,21 @@ This template writes `operations/<operationId>.ts` in the output folder. When yo
 
 `ctx` also has these helpers:
 
-| Helper                | Signature                                                                 | Does                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `ctx.addFile()`       | `(...files: Array<FileNode>) => Promise<void>`                            | Adds files, skipping any that already exist.                                                                    |
-| `ctx.upsertFile()`    | `(...files: Array<FileNode>) => Promise<void>`                            | Adds files, or merges their sources and imports into an existing file.                                          |
-| `ctx.getFile()`       | `(path: string) => FileNode \| undefined`                                 | Returns the file at `path` as the build holds it now, such as one an earlier plugin wrote.                      |
-| `ctx.dispatch()`      | `({ result, renderer?, pointer? }) => Promise<ReadonlyArray<FileNode>>`   | Adds a template result: files as they are, or elements through `renderer`. Returns the files this result added. |
-| `ctx.getPlugin()`     | `(name: string) => Plugin \| undefined`                                   | Returns a plugin by name.                                                                                       |
-| `ctx.requirePlugin()` | `(name: string) => Plugin`                                                | Returns a plugin by name, or throws.                                                                            |
-| `ctx.getResolver()`   | `(name: string) => Resolver`                                              | Returns another plugin's resolver.                                                                              |
-| `ctx.file()`          | `(node, options?) => FileTarget`                                          | Returns the `<File>` props for a node's file. See [`file`](#file).                                              |
-| `ctx.from()`          | `(source?) => From`                                                       | Returns a plugin's resolver whose names carry their imports. See [`from`](#from).                               |
-| `ctx.memo()`          | `(key: string, compute: () => T) => T`                                    | Caches a value for the whole build. See [`memo`](#memo).                                                        |
-| `ctx.info()`          | `(message: string, options?: { code?, help?, location? }) => void`        | Reports an `info` diagnostic for this plugin.                                                                   |
-| `ctx.warn()`          | `(message: string, options?: { code?, help?, location? }) => void`        | Reports a `warning`, which does not fail the build.                                                             |
-| `ctx.error()`         | `(error: string \| Error, options?: { code?, help?, location? }) => void` | Reports an `error`, which fails the build. A `Diagnostics.Error` keeps its code, help, and location.            |
+| Helper                | Signature                                                                 | Does                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ctx.addFile()`       | `(...files: Array<FileNode>) => Promise<void>`                            | Adds files, skipping any that already exist.                                                         |
+| `ctx.upsertFile()`    | `(...files: Array<FileNode>) => Promise<void>`                            | Adds files, or merges their sources and imports into an existing file.                               |
+| `ctx.getFile()`       | `(path: string) => FileNode \| undefined`                                 | Returns the file at `path` as the build holds it now, such as one an earlier plugin wrote.           |
+| `ctx.dispatch()`      | `({ result, renderer?, pointer? }) => Promise<void>`                      | Adds a template result: files as they are, or elements through `renderer`.                           |
+| `ctx.getPlugin()`     | `(name: string) => Plugin \| undefined`                                   | Returns a plugin by name.                                                                            |
+| `ctx.requirePlugin()` | `(name: string) => Plugin`                                                | Returns a plugin by name, or throws.                                                                 |
+| `ctx.getResolver()`   | `(name: string) => Resolver`                                              | Returns another plugin's resolver.                                                                   |
+| `ctx.file()`          | `(node, options?) => FileTarget`                                          | Returns the `<File>` props for a node's file. See [`file`](#file).                                   |
+| `ctx.from()`          | `(source?) => From`                                                       | Returns a plugin's resolver whose names carry their imports. See [`from`](#from).                    |
+| `ctx.memo()`          | `(key: string, compute: () => T) => T`                                    | Caches a value for the whole build. See [`memo`](#memo).                                             |
+| `ctx.info()`          | `(message: string, options?: { code?, help?, location? }) => void`        | Reports an `info` diagnostic for this plugin.                                                        |
+| `ctx.warn()`          | `(message: string, options?: { code?, help?, location? }) => void`        | Reports a `warning`, which does not fail the build.                                                  |
+| `ctx.error()`         | `(error: string \| Error, options?: { code?, help?, location? }) => void` | Reports an `error`, which fails the build. A `Diagnostics.Error` keeps its code, help, and location. |
 
 ### Naming files with `file` {#file}
 
@@ -236,8 +199,6 @@ The first argument of a resolver method picks the file to import from:
 - Anything else, such as a status code: no import.
 
 A name also gets no import when the result is not an identifier, such as a description, or when the plugin's `include` or `exclude` rules leave the node out.
-
-A member called with `{ variant }` as its last argument, such as `query.name(node, { variant: 'suspense' })`, gets the import of the file that [variant](#variants) is written to. A variant the plugin's rules leave out gets no import. A name the plugin has no variant for, such as a content type in `response.body(node, { variant: 'formData' })`, is looked up in the `default` output.
 
 You pass only the node. The target resolver's [`file.name`](/docs/5.x/reference/kit/resolvers#resolver-overrides) decides the file.
 

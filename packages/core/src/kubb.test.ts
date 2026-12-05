@@ -269,62 +269,6 @@ describe('createKubb', () => {
     ])
   })
 
-  it('fails with KUBB_INVALID_PLUGIN_OPTIONS for an invalid string pattern in a `variants` entry', async () => {
-    const filtered = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-filter' },
-      setup: () => ({ variants: [{ type: 'operationId', pattern: '(', name: 'error' }] }),
-    })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
-
-    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
-      {
-        code: Diagnostics.code.invalidPluginOptions,
-        plugin: 'plugin-filter',
-        message: expect.stringContaining('Plugin "plugin-filter" has an invalid `variants` pattern "(" for type "operationId"'),
-      },
-    ])
-  })
-
-  it.each([
-    { title: 'that is not an object', entry: 'pet', message: 'has an entry in `variants` that is not a filter object: "pet".' },
-    { title: 'without a name', entry: { type: 'tag', pattern: 'pet' }, message: 'that has no `name`.' },
-    { title: 'with a variant filter', entry: { type: 'variant', pattern: 'x', name: 'a' }, message: 'that is a `variant` filter, which matches no node.' },
-    { title: 'named default', entry: { type: 'tag', pattern: 'pet', name: 'default' }, message: 'that is named `default`' },
-  ])('fails with KUBB_INVALID_PLUGIN_OPTIONS for a `variants` entry $title', async ({ entry, message }) => {
-    const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ variants: [entry] }) })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
-
-    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
-      { code: Diagnostics.code.invalidPluginOptions, plugin: 'plugin-filter', message: expect.stringContaining(message) },
-    ])
-  })
-
-  it.each([
-    { title: 'leaves the plugin group of a `variants` file output to each node', key: 'variants', ownOptions: {}, problems: [] },
-    { title: 'leaves the plugin group of a variant `override` file output to each node', key: 'override', ownOptions: {}, problems: [] },
-    {
-      title: 'fails for a `variants` file output with its own group',
-      key: 'variants',
-      ownOptions: { group: { type: 'tag' } },
-      problems: [{ code: Diagnostics.code.invalidPluginOptions, message: expect.stringContaining("resolves `output.mode` to 'file'") }],
-    },
-  ])('$title', async ({ key, ownOptions, problems }) => {
-    const options = { output: { path: 'single.ts' }, ...ownOptions }
-    const entry = key === 'variants' ? { type: 'tag', pattern: 'pet', name: 'single', options } : { type: 'variant', pattern: 'single', options }
-    const grouped = defineExtension({
-      kind: 'plugin',
-      meta: { name: 'plugin-grouped' },
-      setup: () => ({ group: { type: 'tag' }, [key]: [entry] }),
-    })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [grouped] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
-
-    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject(problems)
-  })
-
   it('fails with KUBB_INVALID_PLUGIN_OPTIONS naming the entry for a filter that is not an object', async () => {
     const filtered = defineExtension({
       kind: 'plugin',
@@ -339,18 +283,8 @@ describe('createKubb', () => {
       {
         code: Diagnostics.code.invalidPluginOptions,
         plugin: 'plugin-filter',
-        message: 'Plugin "plugin-filter" has an entry in `include` that is not a filter object: "pet".',
+        message: 'Plugin "plugin-filter" has an `include` entry "pet" that is not a filter object.',
       },
-    ])
-  })
-
-  it('fails with KUBB_INVALID_PLUGIN_OPTIONS for an `override` entry that is null', async () => {
-    const filtered = defineExtension({ kind: 'plugin', meta: { name: 'plugin-filter' }, setup: () => ({ override: [null] as never }) })()
-
-    const { diagnostics } = await createKubb(makeConfig({ ...config, plugins: [filtered] }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
-
-    expect(diagnostics.filter(Diagnostics.isProblem)).toMatchObject([
-      { code: Diagnostics.code.invalidPluginOptions, message: 'Plugin "plugin-filter" has an entry in `override` that is not a filter object: null.' },
     ])
   })
 

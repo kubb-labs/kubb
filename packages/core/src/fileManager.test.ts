@@ -367,7 +367,7 @@ describe('FileManager#dispatch', () => {
     const fileManager = new FileManager()
     const renderer = vi.fn()
 
-    await expect(fileManager.dispatch({ result, renderer: renderer as never })).resolves.toEqual([])
+    await expect(fileManager.dispatch({ result, renderer: renderer as never })).resolves.toBeUndefined()
     expect(renderer).not.toHaveBeenCalled()
   })
 
@@ -378,15 +378,6 @@ describe('FileManager#dispatch', () => {
     fileManager.dispatch({ result })
 
     expect(upsert).not.toHaveBeenCalled()
-  })
-
-  it('resolves to the stored files for a file array', async () => {
-    const fileManager = new FileManager()
-
-    const stored = await fileManager.dispatch({ result: [makeFile('/gen/a.ts', 'const a = 1'), makeFile('/gen/b.ts', 'const b = 1')] })
-
-    expect(stored.map((file) => file.path)).toStrictEqual(['/gen/a.ts', '/gen/b.ts'])
-    expect(stored).toStrictEqual(fileManager.files)
   })
 
   it('links each source without a pointer to the node it was generated from', () => {

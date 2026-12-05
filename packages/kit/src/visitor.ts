@@ -1,18 +1,16 @@
 import { memo, toError } from '@internals/utils'
-import { ast, type FileNode, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
 import { getResolver, type RegisteredTemplate, slot } from './composables.ts'
 import { resolveFile } from './file.ts'
 import { resolveFrom } from './from.ts'
-import { declaredVariants, operationFilterTypes, resolveVariants } from './resolver/resolveOptions.ts'
+import { operationFilterTypes } from './resolver/resolveOptions.ts'
 import type { Resolver } from './resolver/resolver.ts'
 import type { TemplateContext, PrinterContext, PrinterFactory, TemplateKind, TemplateNode } from './types.ts'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
-// The variant of the output a template writes without naming one.
-const DEFAULT_VARIANT = 'default'
 
 type Resolved<TNode> = { transformedNode: TNode; options: NormalizedPlugin['options'] }
 
@@ -33,8 +31,6 @@ type VisitState = {
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
   printers: WeakMap<object, unknown>
-  // Variants already reported as writing only what `default` wrote.
-  droppedVariants: Set<string>
 }
 
 // The driver hands visit hooks the normalized plugin, so its options are filled in.
@@ -218,10 +214,9 @@ function run<TArgs extends Array<unknown>, TResult>(ctx: object, fn: (...args: T
   return withContext(ctx, () => fn.apply(ctx, args))
 }
 
-function withPrinter({ state, ctx, variant = DEFAULT_VARIANT }: { state: VisitState; ctx: PrinterContext; variant?: string }): TemplateContext {
+function withPrinter(state: VisitState, ctx: PrinterContext): TemplateContext {
   const generatorContext: TemplateContext = {
     ...ctx,
-    variant,
     printer: undefined,
     file: (node, options) => resolveFile(generatorContext, node, options),
     from: (source) => resolveFrom(generatorContext, source),
@@ -233,85 +228,18 @@ function withPrinter({ state, ctx, variant = DEFAULT_VARIANT }: { state: VisitSt
   return generatorContext
 }
 
-function hasVariantRules({ exclude, include, override }: NormalizedPlugin['options']): boolean {
-  return [exclude, include, override].some((filters) => filters?.some(({ type }) => type === 'variant'))
-}
-
-type RenderArgs = { state: VisitState; template: RegisteredTemplate; node: TemplateNode[TemplateKind]; ctx: TemplateContext; pointer?: string }
-
-function variantContexts({ state, template, node, ctx }: RenderArgs): Array<TemplateContext> {
-  const options = ctx.options as NormalizedPlugin['options']
-  // Most templates and configs name no variant, so the node renders once with the context it has.
-  if (node.kind === ast.node.kinds.operations || (!template.variants && !options.variants?.length && !hasVariantRules(options))) return [ctx]
-
-  const declared = declaredVariants({ templates: [template], node, options })
-  return [...resolveVariants({ node, names: [DEFAULT_VARIANT, ...declared], context: { ...options, options } })].map(([variant, resolved]) =>
-    variant === DEFAULT_VARIANT && resolved === options ? ctx : withPrinter({ state, ctx: { ...state.context, options: resolved }, variant }),
-  )
-}
-
-// Keyed like `combineSources` dedupes. A file with an unnamed source cannot be compared, so it has no key.
-function declarationKeys(files: ReadonlyArray<FileNode>): Array<string> | null {
-  const sourceKey = (source: FileNode['sources'][number]) => `${source.name}:${ast.file.isExported(source)}:${ast.file.getSpace(source)}`
-  const sources = files.flatMap((file) => file.sources.map((source) => (source.name ? `${file.path}\0${sourceKey(source)}` : null)))
-  return sources.length && sources.every((key) => key !== null) ? (sources as Array<string>) : null
-}
-
-// The file manager keeps the first declaration of a name, so a variant that only repeats `default` is dropped.
-function warnDroppedVariant({
-  state,
-  ctx,
-  written,
-  files,
-}: {
-  state: VisitState
-  ctx: TemplateContext
-  written: ReadonlySet<string>
-  files: ReadonlyArray<FileNode>
-}): void {
-  const keys = declarationKeys(files)
-  if (!keys?.every((key) => written.has(key)) || state.droppedVariants.has(ctx.variant)) return
-  state.droppedVariants.add(ctx.variant)
-  ctx.warn(`Variant "${ctx.variant}" of "${ctx.plugin.name}" writes the same files and names as "default", so its output is dropped.`, {
-    help: 'Give the variant options that move its output, such as `output.path`.',
-  })
-}
-
 // An unset `renderer` renders JSX elements with `jsxRenderer`. `null` keeps a template on files only.
-function pickRenderer(template: RegisteredTemplate, result: unknown): RegisteredTemplate['renderer'] | null {
-  if (template.renderer !== undefined) return template.renderer
-  return isKubbElement(result) ? jsxRenderer : null
-}
-
-async function renderVariant({ template, node, ctx, pointer }: Omit<RenderArgs, 'state'>): Promise<ReadonlyArray<FileNode>> {
-  const result = await run(ctx, template.render, node, ctx)
-  const renderer = pickRenderer(template, result)
-  if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
-    ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
-      help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
-    })
-  }
-  return ctx.dispatch({ result, renderer, pointer })
-}
-
-async function render({ state, node, ctx, pointer }: Omit<RenderArgs, 'template'>): Promise<void> {
-  for (const template of state.templates[node.kind]) {
-    const written = new Set<string>()
-    for (const variantContext of variantContexts({ state, template, node, ctx })) {
-      const files = await renderVariant({ template, node, ctx: variantContext, pointer })
-      if (variantContext.variant !== DEFAULT_VARIANT) {
-        warnDroppedVariant({ state, ctx: variantContext, written, files })
-        continue
-      }
-      for (const key of declarationKeys(files) ?? []) written.add(key)
+async function render(templates: Array<RegisteredTemplate>, node: TemplateNode[TemplateKind], ctx: TemplateContext, pointer?: string): Promise<void> {
+  for (const template of templates) {
+    const result = await run(ctx, template.render, node, ctx)
+    const renderer = template.renderer !== undefined ? template.renderer : isKubbElement(result) ? jsxRenderer : null
+    if (result && !Array.isArray(result) && (result as { kind?: unknown }).kind !== ast.node.kinds.file && !renderer) {
+      ctx.warn(`"${template.name}" returned a value without a renderer to write it, so it wrote nothing.`, {
+        help: 'Return a `FileNode` or `Array<FileNode>`, or return JSX and leave `renderer` unset.',
+      })
     }
+    await ctx.dispatch({ result, renderer, pointer })
   }
-}
-
-async function renderNode(state: VisitState, { transformedNode, options }: Resolved<SchemaNode | OperationNode>): Promise<TemplateContext> {
-  const generatorContext = withPrinter({ state, ctx: { ...state.context, options } })
-  await render({ state, node: transformedNode, ctx: generatorContext, pointer: transformedNode.pointer })
-  return generatorContext
 }
 
 /**
@@ -339,7 +267,6 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
         resolvedOperations: new Map(),
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
-        droppedVariants: new Set(),
       }
       ctx.memo.set(slot.visit(name), state)
 
@@ -357,8 +284,10 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (resolved instanceof Error) throw resolved
       if (!state || !resolved) return
 
-      const generatorContext = await renderNode(state, resolved)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', resolved.transformedNode, generatorContext))
+      const { transformedNode, options } = resolved
+      const generatorContext = withPrinter(state, { ...state.context, options })
+      await render(state.templates.Schema, transformedNode, generatorContext, transformedNode.pointer)
+      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:schema', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:operation'(node, ctx) {
       const state = getState(ctx)
@@ -372,15 +301,17 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       state.operations.push(resolved.transformedNode)
       if (!state.templates.Operation.length) return
 
-      const generatorContext = await renderNode(state, resolved)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', resolved.transformedNode, generatorContext))
+      const { transformedNode, options } = resolved
+      const generatorContext = withPrinter(state, { ...state.context, options })
+      await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
+      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:end'(ctx) {
       const state = getState(ctx)
       if (!state?.templates.Operations.length) return
 
-      const generatorContext = withPrinter({ state, ctx: { ...state.context, options: pluginOptions(ctx) } })
-      await render({ state, node: ast.factory.createOperations({ operations: state.operations }), ctx: generatorContext })
+      const generatorContext = withPrinter(state, { ...state.context, options: pluginOptions(ctx) })
+      await render(state.templates.Operations, ast.factory.createOperations({ operations: state.operations }), generatorContext)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operations', state.operations, generatorContext))
     },
   }

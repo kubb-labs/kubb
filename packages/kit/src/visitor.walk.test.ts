@@ -1,13 +1,12 @@
 import { ast, type FileNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import type { Macro } from '@kubb/ast'
-import { type Config, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, type PluginVisitContext, setOptions, useKubb } from '@kubb/core'
+import { type Config, Hookable, Driver, type KubbHooks, memoryStorage, type Plugin, type PluginVisitContext, useKubb } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
-import { addGenerator, addMacro, addTemplate, getResolver, setResolver } from './composables.ts'
+import { addGenerator, addMacro, getResolver, setResolver } from './composables.ts'
 import { defineExtension } from './defineExtension.ts'
-import { defineTemplate } from './defineTemplate.ts'
 import { defineResolver, Resolver } from './resolver/resolver.ts'
-import type { Generator, Template, TemplateContext } from './types.ts'
+import type { Generator, TemplateContext } from './types.ts'
 
 // Runs each plain test plugin through kit's `defineExtension`, so it gets kit's visitor.
 function kit(plugin: Plugin): Plugin {
@@ -585,93 +584,4 @@ test('keeps one resolver for the walk when a visit hook replaces it in memo', as
   expect(seen).toHaveLength(2)
   expect(new Set(seen).size).toBe(1)
   expect(seen[0]).not.toBe(getResolver('swap', driver.memo))
-})
-
-describe('variants', () => {
-  const run = async ({ options, templates }: { options: Record<string, unknown>; templates: Array<Template> }) => {
-    const plugin: Plugin = {
-      name: 'variants',
-      hooks: {
-        'kubb:plugin:setup'() {
-          setOptions({ output: { path: '.' }, exclude: [], override: [], ...options } as never)
-          for (const template of templates) addTemplate(template)
-        },
-      },
-    }
-    const driver = makeDriver(makeConfig({ adapter: inputAdapter(), plugins: [plugin] }))
-    await driver.setup()
-    return driver.run()
-  }
-  const recorder = () => {
-    const seen: Array<string> = []
-    const template = defineTemplate({
-      kind: 'Operation',
-      variants: { s: ({ node }) => node.operationId === 'getPet' },
-      render(node, ctx) {
-        seen.push(`${node.operationId}:${ctx.variant}:${(ctx.options as { output: { path: string; mode?: string } }).output.path}`)
-        return null
-      },
-    })
-    return { seen, template }
-  }
-
-  it('renders the default output, then each variant whose function returns true', async () => {
-    const { seen, template } = recorder()
-    await run({ options: {}, templates: [template] })
-
-    expect(seen).toStrictEqual(['getPet:default:.', 'getPet:s:.', 'listPets:default:.'])
-  })
-
-  it('leaves out a variant that `exclude` names', async () => {
-    const { seen, template } = recorder()
-    await run({ options: { exclude: [{ type: 'variant', pattern: '^s$' }] }, templates: [template] })
-
-    expect(seen).toStrictEqual(['getPet:default:.', 'listPets:default:.'])
-  })
-
-  it('adds a variant from the plugin option with the output mode of the plugin output', async () => {
-    const modes: Array<string> = []
-    const template = defineTemplate({
-      kind: 'Operation',
-      render(node, ctx) {
-        const { output } = ctx.options as { output: { path: string; mode?: string } }
-        modes.push(`${node.operationId}:${ctx.variant}:${output.path}:${output.mode}`)
-        return null
-      },
-    })
-    const variants = [{ type: 'operationId', pattern: '^getPet$', name: 'x', options: { output: { path: 'x' } } }]
-    await run({ options: { variants }, templates: [template] })
-
-    expect(modes).toStrictEqual(['getPet:default:.:directory', 'getPet:x:x:directory', 'listPets:default:.:directory'])
-  })
-
-  it('warns once for a variant that writes the same files and names as default', async () => {
-    const template = defineTemplate({
-      kind: 'Operation',
-      render(node) {
-        const source = ast.factory.createSource({ name: node.operationId, nodes: [ast.factory.createText('export {}')] })
-        return ast.factory.createFile({ baseName: `${node.operationId}.ts`, path: `${node.operationId}.ts`, sources: [source] })
-      },
-    })
-    const variants = [{ type: 'operationId', pattern: 'Pet', name: 'x' }]
-    const { diagnostics } = await run({ options: { variants }, templates: [template] })
-
-    expect(diagnostics.map((diagnostic) => diagnostic.message).filter((message) => message.startsWith('Variant'))).toStrictEqual([
-      'Variant "x" of "variants" writes the same files and names as "default", so its output is dropped.',
-    ])
-  })
-
-  it('renders an Operations template once', async () => {
-    const seen: Array<string> = []
-    const template = defineTemplate({
-      kind: 'Operations',
-      render(node, ctx) {
-        seen.push(`${node.operations.length}:${ctx.variant}`)
-        return null
-      },
-    })
-    await run({ options: { variants: [{ type: 'operationId', pattern: 'Pet', name: 'x' }] }, templates: [template] })
-
-    expect(seen).toStrictEqual(['2:default'])
-  })
 })
