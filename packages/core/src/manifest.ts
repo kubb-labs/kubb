@@ -126,6 +126,9 @@ const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isOptionalString = (value: unknown) => value === undefined || typeof value === 'string'
+/** True when `value` is missing, or an array whose every item passes `check`. */
+const isOptionalArrayOf = (value: unknown, check: (item: unknown) => boolean) =>
+  value === undefined || (Array.isArray(value) && value.every((item) => check(item)))
 const isFilledString = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const matches = (pattern: RegExp, value: unknown) => typeof value === 'string' && pattern.test(value)
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
@@ -229,15 +232,15 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     IDENTIFIER.test(exportName) &&
     typeof displayName === 'string' &&
     typeof description === 'string' &&
-    (maintainers === undefined || (Array.isArray(maintainers) && maintainers.every(isMaintainer))) &&
-    (dependencies === undefined || (Array.isArray(dependencies) && dependencies.every(isPackageName))) &&
-    (optionalDependencies === undefined || (Array.isArray(optionalDependencies) && optionalDependencies.every(isPackageName))) &&
+    isOptionalArrayOf(maintainers, isMaintainer) &&
+    isOptionalArrayOf(dependencies, isPackageName) &&
+    isOptionalArrayOf(optionalDependencies, isPackageName) &&
     (runtimeDependencies === undefined || (isObject(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
     (compatibility === undefined ||
       (isObject(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&
     (role === undefined || role === 'client' || role === 'consumer') &&
     (beta === undefined || typeof beta === 'boolean') &&
-    (options === undefined || (Array.isArray(options) && options.every(isOption))) &&
+    isOptionalArrayOf(options, isOption) &&
     manifestProblems(value as ExtensionManifest).length === 0
   )
 }
