@@ -11,7 +11,8 @@ import { pascalCase } from '@kubb/core'
  * `childName(undefined, 'params') // null`
  */
 export function childName(parentName: string | null | undefined, propName: string): string | null {
-  return parentName ? pascalCase([parentName, propName].join(' ')) : null
+  // Passing the parent as `prefix` lets a repeated lookup skip building the joined string.
+  return parentName ? pascalCase(propName, { prefix: parentName }) : null
 }
 
 /**
