@@ -1,5 +1,150 @@
 # Changelog
 
+## v5.32.0 — Dec 5, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- `@kubb/adapter-oas` and `@kubb/plugin-barrel` no longer list `@kubb/ast` as a dependency, since neither imports it. They still get it through `@kubb/kit`. ([#4892](https://github.com/kubb-labs/kubb/pull/4892), [`6a31d5f`](https://github.com/kubb-labs/kubb/commit/6a31d5f51dc463fca8d653f0892df166e63559b9))
+- Give `KUBB_INVALID_SPEC` the location of the problem in the spec. `kubb validate` now prints its line and column, such as `at: openapi.yaml:8:9`, and the `json` report has a `position`. A missing `$ref` points at the line that uses it. Each `KUBB_INVALID_SPEC` warning from `kubb generate` with `validate: true` gets its location too.
+  
+  The message now names each problem by its JSON pointer, such as `/paths/~1pets/get/responses/200 must have required property 'description'`, instead of a code frame from a JSON copy of the spec with the wrong line numbers. ([#4896](https://github.com/kubb-labs/kubb/pull/4896), [`52893da`](https://github.com/kubb-labs/kubb/commit/52893da884e413086a4e3ee21c04f75f3dda6c8f))
+
+### @kubb/cli
+
+#### Features
+
+- Print plain text for AI coding agents. When Claude Code, Cursor, Codex, or another agent runs `kubb generate`, the `cli` reporter prints a headline, the changed files, and each problem with its line, cause, fix, and docs link, without a banner or spinners.
+  
+  ```text
+  ✗ kubb generate failed · 1 error · 19ms
+  output: ./src/gen
+  versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0, @kubb/plugin-zod 5.31.0
+  
+  error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
+    at: openapi.yaml:14:15 (#/components/schemas/Pet)
+    why: A `$ref` could not be resolved in the source document.
+    fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
+    docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
+  
+  next: fix the errors above, then run `kubb generate` again
+  ```
+  
+  Pass `--reporter json` for the JSON report instead.
+  
+  - `kubb validate` takes `--reporter cli|json`, prints the same plain text for an agent, and its errors now show the code, fix, and docs link.
+  - Warnings and a failed command's output print after the agent summary. A config that fails before its summary prints `✗ kubb generate failed` first.
+  - `createCliReporter` takes `audience: 'agent'` to render this layout.
+  - The `json` report lists each changed file in `files`, and each diagnostic in a local spec has a `position` with its file, line, and column.
+  - `kubb generate --reporter json` prints a failed report on stdout when the config does not load, instead of leaving stdout empty.
+  - The `json` report now also has `fileChanges`, `filesUnchanged`, and `filesFromLockfile` outside `--check`, and `filesCreated` counts added, modified, and unchanged files, as the `cli` summary does.
+  - An agent that runs `kubb generate` on an up-to-date project gets the `kubb-lock.json` skip, with one line of output.
+  - The agent output lists at most 20 problems, errors first, as Kubb Studio does, and prints a `versions:` line. The `json` report has the same `versions` object: the Kubb version and each installed extension package. ([#4895](https://github.com/kubb-labs/kubb/pull/4895), [`819c55e`](https://github.com/kubb-labs/kubb/commit/819c55ec79cae605aec6924de1a46cb4dfefd6f2))
+- Remove the `kubb mcp` command and the `@kubb/mcp` package. An AI coding agent with a shell, such as Claude Code, Cursor, or Codex, runs `kubb generate` and `kubb validate` directly, and Kubb prints the `agent` report for it. Clients without a shell, such as Claude Desktop or Claude on the web, can run Kubb through the [Kubb Studio connector](https://kubb.dev/docs/5.x/ai/studio).
+  
+  The Kubb Claude Code plugin is removed too, with its `/kubb:` commands, skills, and agent. Claude Code runs the `kubb` CLI directly, and reads the Kubb docs through Context7 or `llms.txt`.
+  
+  To migrate, uninstall the plugin with `/plugin uninstall kubb`, remove the `kubb` entry from your MCP client config, such as `.mcp.json` or `claude_desktop_config.json`, and uninstall `@kubb/mcp` if you added it yourself. ([#4895](https://github.com/kubb-labs/kubb/pull/4895), [`819c55e`](https://github.com/kubb-labs/kubb/commit/819c55ec79cae605aec6924de1a46cb4dfefd6f2))
+
+#### Bug Fixes
+
+- Skip the telemetry notice when an AI coding agent, such as Claude Code, Cursor, or Codex, runs a command. Agents read stderr too, so the notice was two extra lines on every run. Telemetry stays on, and `KUBB_DISABLE_TELEMETRY=1` still turns it off. ([#4896](https://github.com/kubb-labs/kubb/pull/4896), [`52893da`](https://github.com/kubb-labs/kubb/commit/52893da884e413086a4e3ee21c04f75f3dda6c8f))
+- Print the problems of a config that throws before its summary, instead of dropping them when the next config starts. ([#4898](https://github.com/kubb-labs/kubb/pull/4898), [`ee5fdc6`](https://github.com/kubb-labs/kubb/commit/ee5fdc61237283d98fb44a7a91e9b3acfee4bfc4))
+- Print a command error once. An unknown flag such as `kubb generate --nope` now prints the flag error and the `--help` hint, without the `AggregateError` stack trace after it. ([#4896](https://github.com/kubb-labs/kubb/pull/4896), [`52893da`](https://github.com/kubb-labs/kubb/commit/52893da884e413086a4e3ee21c04f75f3dda6c8f))
+
+### @kubb/core
+
+#### Features
+
+- Print plain text for AI coding agents. When Claude Code, Cursor, Codex, or another agent runs `kubb generate`, the `cli` reporter prints a headline, the changed files, and each problem with its line, cause, fix, and docs link, without a banner or spinners.
+  
+  ```text
+  ✗ kubb generate failed · 1 error · 19ms
+  output: ./src/gen
+  versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0, @kubb/plugin-zod 5.31.0
+  
+  error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
+    at: openapi.yaml:14:15 (#/components/schemas/Pet)
+    why: A `$ref` could not be resolved in the source document.
+    fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
+    docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
+  
+  next: fix the errors above, then run `kubb generate` again
+  ```
+  
+  Pass `--reporter json` for the JSON report instead.
+  
+  - `kubb validate` takes `--reporter cli|json`, prints the same plain text for an agent, and its errors now show the code, fix, and docs link.
+  - Warnings and a failed command's output print after the agent summary. A config that fails before its summary prints `✗ kubb generate failed` first.
+  - `createCliReporter` takes `audience: 'agent'` to render this layout.
+  - The `json` report lists each changed file in `files`, and each diagnostic in a local spec has a `position` with its file, line, and column.
+  - `kubb generate --reporter json` prints a failed report on stdout when the config does not load, instead of leaving stdout empty.
+  - The `json` report now also has `fileChanges`, `filesUnchanged`, and `filesFromLockfile` outside `--check`, and `filesCreated` counts added, modified, and unchanged files, as the `cli` summary does.
+  - An agent that runs `kubb generate` on an up-to-date project gets the `kubb-lock.json` skip, with one line of output.
+  - The agent output lists at most 20 problems, errors first, as Kubb Studio does, and prints a `versions:` line. The `json` report has the same `versions` object: the Kubb version and each installed extension package. ([#4895](https://github.com/kubb-labs/kubb/pull/4895), [`819c55e`](https://github.com/kubb-labs/kubb/commit/819c55ec79cae605aec6924de1a46cb4dfefd6f2))
+
+#### Bug Fixes
+
+- `fsStorage().readKeys()` now lists hidden files, such as the runtime files a run writes to `src/gen/.kubb`, as `memoryStorage` already did. `output.clean` deletes those files too. Kubb Studio no longer reports the `.kubb` files as changed on every run, and a dry run with `output.clean` now lists them when it would delete them. ([#4893](https://github.com/kubb-labs/kubb/pull/4893), [`8a6b03d`](https://github.com/kubb-labs/kubb/commit/8a6b03d836ffed58fa7483091caee2e931b24066))
+
+### @kubb/kit
+
+#### Bug Fixes
+
+- Installing a plugin next to `kubb` no longer warns about an unmet peer dependency on `@kubb/ast` or `@kubb/core`. `@kubb/kit` and `@kubb/plugin-barrel` now list both as dependencies with a caret range, so the package manager reuses the copy that `kubb` installs. ([#4890](https://github.com/kubb-labs/kubb/pull/4890), [`445f387`](https://github.com/kubb-labs/kubb/commit/445f3875dc9649265b5982a12e949c2b04e9c67d))
+- A sticky `RegExp` in `include`, `exclude`, or `override`, such as `/pets/y`, now matches on every call. Before, it matched once and then failed, because it kept its `lastIndex` between calls. ([#4867](https://github.com/kubb-labs/kubb/pull/4867), [`be7537e`](https://github.com/kubb-labs/kubb/commit/be7537e6f5640b83b975b755001bf1a0e1faf6c0))
+
+### @kubb/plugin-barrel
+
+#### Bug Fixes
+
+- `@kubb/adapter-oas` and `@kubb/plugin-barrel` no longer list `@kubb/ast` as a dependency, since neither imports it. They still get it through `@kubb/kit`. ([#4892](https://github.com/kubb-labs/kubb/pull/4892), [`6a31d5f`](https://github.com/kubb-labs/kubb/commit/6a31d5f51dc463fca8d653f0892df166e63559b9))
+- Installing a plugin next to `kubb` no longer warns about an unmet peer dependency on `@kubb/ast` or `@kubb/core`. `@kubb/kit` and `@kubb/plugin-barrel` now list both as dependencies with a caret range, so the package manager reuses the copy that `kubb` installs. ([#4890](https://github.com/kubb-labs/kubb/pull/4890), [`445f387`](https://github.com/kubb-labs/kubb/commit/445f3875dc9649265b5982a12e949c2b04e9c67d))
+
+### @kubb/studio
+
+#### Features
+
+- The `kubb:diagnostic` event an agent sends to Kubb Studio now has a `position` with the spec file, line, and column, when the spec is a local file inside the project root. Kubb Studio can then show the same location as `kubb generate --reporter json`. ([#4895](https://github.com/kubb-labs/kubb/pull/4895), [`819c55e`](https://github.com/kubb-labs/kubb/commit/819c55ec79cae605aec6924de1a46cb4dfefd6f2))
+
+#### Bug Fixes
+
+- `fsStorage().readKeys()` now lists hidden files, such as the runtime files a run writes to `src/gen/.kubb`, as `memoryStorage` already did. `output.clean` deletes those files too. Kubb Studio no longer reports the `.kubb` files as changed on every run, and a dry run with `output.clean` now lists them when it would delete them. ([#4893](https://github.com/kubb-labs/kubb/pull/4893), [`8a6b03d`](https://github.com/kubb-labs/kubb/commit/8a6b03d836ffed58fa7483091caee2e931b24066))
+- Kubb Studio sets an adapter option, such as `integerType`, in a `kubb.config.ts` that sets no `adapter`:
+  
+  ```diff
+    export default defineConfig({
+      input: './petstore.yaml',
+  +   adapter: adapterOas({ integerType: 'number' }),
+    })
+  ``` ([#4897](https://github.com/kubb-labs/kubb/pull/4897), [`921f7bf`](https://github.com/kubb-labs/kubb/commit/921f7bfb23606ed028725f8faa7b644749647943))
+- `npm i kubb` and `npx kubb init` work again on npm 10, which failed with "Cannot read properties of null (reading 'edgesOut')".
+  
+  - Drop the optional `tsdown` peer. Snapshots build with the project's `tsdown` or the one on PATH. ([#4897](https://github.com/kubb-labs/kubb/pull/4897), [`921f7bf`](https://github.com/kubb-labs/kubb/commit/921f7bfb23606ed028725f8faa7b644749647943))
+
+### kubb
+
+#### Features
+
+- Remove the `kubb mcp` command and the `@kubb/mcp` package. An AI coding agent with a shell, such as Claude Code, Cursor, or Codex, runs `kubb generate` and `kubb validate` directly, and Kubb prints the `agent` report for it. Clients without a shell, such as Claude Desktop or Claude on the web, can run Kubb through the [Kubb Studio connector](https://kubb.dev/docs/5.x/ai/studio).
+  
+  The Kubb Claude Code plugin is removed too, with its `/kubb:` commands, skills, and agent. Claude Code runs the `kubb` CLI directly, and reads the Kubb docs through Context7 or `llms.txt`.
+  
+  To migrate, uninstall the plugin with `/plugin uninstall kubb`, remove the `kubb` entry from your MCP client config, such as `.mcp.json` or `claude_desktop_config.json`, and uninstall `@kubb/mcp` if you added it yourself. ([#4895](https://github.com/kubb-labs/kubb/pull/4895), [`819c55e`](https://github.com/kubb-labs/kubb/commit/819c55ec79cae605aec6924de1a46cb4dfefd6f2))
+
+#### Bug Fixes
+
+- `npm i kubb` and `npx kubb init` work again on npm 10, which failed with "Cannot read properties of null (reading 'edgesOut')".
+  
+  - Drop the optional `tsdown` peer. Snapshots build with the project's `tsdown` or the one on PATH. ([#4897](https://github.com/kubb-labs/kubb/pull/4897), [`921f7bf`](https://github.com/kubb-labs/kubb/commit/921f7bfb23606ed028725f8faa7b644749647943))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.31.0 — Dec 4, 2026
 
 ### @kubb/studio
