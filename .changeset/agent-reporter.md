@@ -22,6 +22,7 @@ next: fix the errors above, then run `kubb generate` again
 `--reporter json` still prints the JSON report.
 
 - `kubb validate` takes `--reporter cli|json`, prints the same plain text for an agent, and its errors now show the code, fix, and docs link.
+- Warnings and a failed command's output print after the agent summary. A config that fails before its summary prints `✗ kubb generate failed` first.
 - `createCliReporter` takes `audience: 'agent'` to render this layout.
 - The `json` report lists each changed file in `files`, and each diagnostic in a local spec has a `position` with its file, line, and column.
 - `kubb generate --reporter json` prints a failed report on stdout when the config does not load, instead of leaving stdout empty.

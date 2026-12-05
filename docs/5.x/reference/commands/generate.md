@@ -92,7 +92,9 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 next: fix the errors above, then run `kubb generate` again
 ```
 
-A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Kubb detects the agent from the environment variables it sets. `--reporter json` still prints the JSON report.
+A successful run starts with a line such as `✓ kubb generate · 3 files changed · +11 -7 · 412ms`, then one line per file, such as `modified  src/gen/types/Pet.ts  +8 -5`. Warnings, and the output of a command that failed, such as the formatter or linter, print after the summary. A config that fails before its summary prints `✗ kubb generate failed` and its `config:` name above its problems.
+
+Kubb detects the agent from the environment variables it sets. `--reporter json` still prints the JSON report.
 
 The `cli` summary ends like `oxlint` or `pnpm`: the details first, then a verdict line with the file counts, the kinds of change, and a `Finished in` line with the duration, the output path, and the plugins:
 

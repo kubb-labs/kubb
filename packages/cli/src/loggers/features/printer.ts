@@ -16,12 +16,14 @@ export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner; progress: P
 
 export type PrinterState = {
   /**
-   * Whether problems wait for the build to end: the human view prints them grouped by plugin, and the agent summary
-   * lists them itself.
+   * Whether diagnostics wait for the build to end, grouped by plugin for a person. For an agent, errors and warnings
+   * wait too, so its summary's verdict comes first.
    */
   holding: boolean
   /** Problems held back until the build ends. */
   problems: Array<ProblemDiagnostic>
+  /** Warnings held back for an agent, printed after its summary. */
+  notes: Array<string>
   /** The finished config's diagnostics, for the closing verdict. */
   diagnostics: Array<Diagnostic>
   /** A local-file input, which a located diagnostic points into; `load` parses it once, on the first such diagnostic. */
@@ -33,13 +35,14 @@ export type PrinterState = {
  * them grouped by plugin, and an agent's build leaves them to its summary.
  */
 export class Printer {
-  readonly state: PrinterState = { holding: false, problems: [], diagnostics: [], spec: undefined }
+  readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
   readonly #formatOptions: DiagnosticFormatOptions
 
   constructor({ ctx, spinner, progress, phases }: PrinterOptions) {
     this.#ctx = ctx
     const { writer, silent, human, agent, logLevel, text, line, hooks } = ctx
+    // Plain logs, such as CI, get the labeled rows an agent gets.
     const audience = human ? 'human' : 'agent'
     const { state } = this
     const formatOptions: DiagnosticFormatOptions = {
@@ -55,7 +58,12 @@ export class Printer {
         return
       }
 
-      writer.warn(line(styleText('yellow', '⚠'), message, logLevel >= logLevelMap.info ? info : undefined))
+      const formatted = line(styleText('yellow', '⚠'), message, logLevel >= logLevelMap.info ? info : undefined)
+      if (agent && state.holding) {
+        state.notes.push(formatted)
+        return
+      }
+      writer.warn(formatted)
     })
 
     // Unguarded: a failure stays visible even at silent.
@@ -141,13 +149,18 @@ export class Printer {
     return { ...this.#formatOptions, position: { file: relative(process.cwd(), spec.path), ...position } }
   }
 
-  // Prints problems grouped under their plugin's name, each with the code aligned at the right.
-  async #writeProblems(problems: ReadonlyArray<ProblemDiagnostic>): Promise<void> {
+  // Prints problems grouped under their plugin's name, each with the code aligned at the right. A `headline` puts plain
+  // output in one block under it.
+  async #writeProblems(problems: ReadonlyArray<ProblemDiagnostic>, headline: ReadonlyArray<string> = []): Promise<void> {
     const { writer, human } = this.#ctx
     if (!problems.length) {
       return
     }
     const formatted = await Promise.all(problems.map(async (problem) => Diagnostics.format(problem, await this.#optionsFor(problem))))
+    if (!human && headline.length) {
+      writer.diagnostic([...headline, ...formatted.flatMap((lines) => ['', ...lines])])
+      return
+    }
     if (!human) {
       for (const lines of formatted) writer.diagnostic(lines)
       return
@@ -181,16 +194,25 @@ export class Printer {
     }
   }
 
-  /** Prints the problems held back so far, and prints the next ones as they come. */
-  flush(): Promise<void> {
+  /**
+   * Prints the problems held back so far, and prints the next ones as they come. Plain output puts them under
+   * `headline` when one is given.
+   */
+  flush(headline?: ReadonlyArray<string>): Promise<void> {
     this.state.holding = false
 
-    return this.#writeProblems(this.state.problems.splice(0))
+    return this.#writeProblems(this.state.problems.splice(0), headline)
   }
 
   /** Drops the problems held back so far, because the agent summary lists them, and prints the next ones as they come. */
   discard(): void {
     Object.assign(this.state, { holding: false, problems: [] })
+  }
+
+  /** Prints the warnings held back for an agent as one block. */
+  flushNotes(): void {
+    const notes = this.state.notes.splice(0)
+    if (notes.length) this.#ctx.writer.warn(notes.join('\n'))
   }
 
   /** `✖ Failed  1 error · 1 warning  in plugin-ts` once the build ended, or `✗ Generation failed` for a run that stopped early. */
@@ -205,7 +227,7 @@ export class Printer {
   }
 
   reset(): void {
-    Object.assign(this.state, { holding: false, problems: [], diagnostics: [], spec: undefined })
+    Object.assign(this.state, { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined })
   }
 }
 

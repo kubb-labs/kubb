@@ -498,7 +498,7 @@ describe('agent output', () => {
     expect(blocks[0]?.match(/error KUBB_REF_NOT_FOUND/g)).toHaveLength(1)
   })
 
-  it('prints a problem from a config that never ended before the next config starts', async () => {
+  it('prints a problem from a config that never ended under a failed verdict before the next config starts', async () => {
     const { hooks, blocks } = installAgent()
 
     await hooks.callHook('kubb:generation:start', { config: agentConfig('first') })
@@ -506,7 +506,61 @@ describe('agent output', () => {
     await hooks.callHook('kubb:generation:start', { config: agentConfig('second') })
 
     expect(blocks).toHaveLength(1)
-    expect(blocks[0]).toContain('parser crashed')
+    expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: parser crashed/)
+  })
+
+  it('prints the problems of a config whose summary never rendered at the end of the run', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const blocks: Array<string> = []
+    const failing = createReporter({
+      name: 'file',
+      report() {
+        throw new Error('disk full')
+      },
+    })
+    installReporters({ hooks, logLevel: logLevel.info, reporters: [failing, cliReporter], writer: createAgentWriter((block) => blocks.push(block)) })
+    const config = agentConfig('petstore')
+
+    await hooks.callHook('kubb:generation:start', { config })
+    await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
+    await expect(end({ hooks, config, diagnostics: [problem] })).rejects.toThrow()
+    await hooks.callHook('kubb:lifecycle:end')
+
+    expect(blocks).toStrictEqual([expect.stringMatching(/^✗ kubb generate failed\nconfig: petstore\n\nerror KUBB_REF_NOT_FOUND: missing Pet/)])
+  })
+
+  it('prints the warnings of a build after its summary, without color', async () => {
+    const { hooks, blocks } = installAgent()
+    const config = agentConfig('petstore')
+
+    await hooks.callHook('kubb:generation:start', { config })
+    await hooks.callHook('kubb:warn', { message: 'Prettier not found' })
+    await end({ hooks, config })
+
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]).toMatch(/^✓ kubb generate · /)
+    expect(blocks[1]).toBe('\n⚠ Prettier not found')
+  })
+
+  it('prints only the output of a failed command, after the summary', async () => {
+    const { hooks, blocks } = installAgent()
+    const config = agentConfig('petstore')
+
+    await hooks.callHook('kubb:generation:start', { config })
+    await hooks.callHook('kubb:command:start', { id: '1', command: 'prettier', args: ['--write'] })
+    await hooks.callHook('kubb:command:end', { id: '1', command: 'prettier', args: ['--write'], success: true, error: null })
+    await hooks.callHook('kubb:command:start', { id: '2', command: 'oxlint' })
+    await hooks.callHook('kubb:command:end', {
+      id: '2',
+      command: 'oxlint',
+      success: false,
+      error: new Error('exit 1'),
+      stdout: '\nsrc/gen/pet.ts: unused import\n',
+    })
+    await end({ hooks, config })
+
+    expect(blocks).toHaveLength(2)
+    expect(blocks[1]).toBe('\noutput of `oxlint`:\n  src/gen/pet.ts: unused import')
   })
 
   it('prints a problem outside a build as it comes', async () => {
