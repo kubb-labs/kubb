@@ -38,10 +38,12 @@ describe('installPackages', () => {
 
     expect(x).toHaveBeenLastCalledWith('pnpm', ['add', 'zod@^4.0.0'], expect.objectContaining({ nodeOptions: expect.objectContaining({ cwd: '/repo' }) }))
   })
+})
 
-  it('removes the packages with uninstallPackages', async () => {
+describe('uninstallPackages', () => {
+  it('removes the packages with the package manager', async () => {
     vi.mocked(x).mockReturnValueOnce(proc(0, []))
-    await uninstallPackages(['@kubb/plugin-zod'], pnpm, '/repo')
+    await uninstallPackages({ packages: ['@kubb/plugin-zod'], packageManager: pnpm, cwd: '/repo' })
 
     expect(x).toHaveBeenLastCalledWith(
       'pnpm',

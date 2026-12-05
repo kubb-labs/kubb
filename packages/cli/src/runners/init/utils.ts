@@ -49,35 +49,25 @@ const INSTALL_OUTPUT_LINES = 20
 const INSTALL_TIMEOUT_MS = 5 * 60_000
 
 /**
- * What {@link installPackages} does with its packages: `dev` and `prod` add them to `devDependencies`
- * or `dependencies`, and `uninstall` removes them.
+ * Where {@link installPackages} saves its packages: `dev` to `devDependencies`, `prod` to `dependencies`.
  */
-export type InstallMode = 'dev' | 'prod' | 'uninstall'
+export type InstallMode = 'dev' | 'prod'
+
+type PackageManagerRun = {
+  command: 'add' | 'uninstall'
+  args: Array<string>
+  packageManager: PackageManagerInfo
+  cwd: string
+  onLine?: (line: string) => void
+}
 
 /**
- * Installs the given packages at `cwd` using the detected package manager, as dev dependencies
- * unless `mode` says otherwise. Each output line goes to `onLine`, so the caller can show it while
- * the install runs; a failed install also keeps the end of the output in the error.
+ * Runs `packageManager`'s `command` with `args` at `cwd` and sends each output line to `onLine`.
+ * A failed run keeps the end of the output in the error.
  */
-export async function installPackages({
-  packages,
-  packageManager,
-  cwd = process.cwd(),
-  onLine,
-  mode = 'dev',
-}: {
-  packages: Array<string>
-  packageManager: PackageManagerInfo
-  cwd?: string
-  onLine?: (line: string) => void
-  mode?: InstallMode
-}): Promise<void> {
-  const { command: bin, args } = resolveCommand(
-    packageManager.agent,
-    mode === 'uninstall' ? 'uninstall' : 'add',
-    mode === 'dev' ? ['-D', ...packages] : packages,
-  )!
-  // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled install.
+async function runPackageManager({ command, args: input, packageManager, cwd, onLine }: PackageManagerRun): Promise<void> {
+  const { command: bin, args } = resolveCommand(packageManager.agent, command, input)!
+  // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled run.
   const result = x(bin, args, {
     nodeOptions: { cwd, stdio: ['ignore', 'pipe', 'pipe'] },
     timeout: INSTALL_TIMEOUT_MS,
@@ -96,10 +86,39 @@ export async function installPackages({
 }
 
 /**
- * Uninstalls the given packages at `cwd` with the package manager's remove command, like {@link installPackages}.
+ * Installs `packages` at `cwd` with `packageManager`'s add command. `dev`, the default, saves them to
+ * `devDependencies`, and `prod` to `dependencies`. Each output line goes to `onLine`, so the caller can
+ * show it while the install runs. A failed install keeps the end of the output in the error.
  */
-export function uninstallPackages(packages: Array<string>, packageManager: PackageManagerInfo, cwd: string = process.cwd()): Promise<void> {
-  return installPackages({ packages, packageManager, cwd, mode: 'uninstall' })
+export function installPackages({
+  packages,
+  packageManager,
+  cwd = process.cwd(),
+  onLine,
+  mode = 'dev',
+}: {
+  packages: Array<string>
+  packageManager: PackageManagerInfo
+  cwd?: string
+  onLine?: (line: string) => void
+  mode?: InstallMode
+}): Promise<void> {
+  return runPackageManager({ command: 'add', args: mode === 'dev' ? ['-D', ...packages] : packages, packageManager, cwd, onLine })
+}
+
+/**
+ * Removes `packages` at `cwd` with `packageManager`'s remove command, like {@link installPackages}.
+ */
+export function uninstallPackages({
+  packages,
+  packageManager,
+  cwd = process.cwd(),
+}: {
+  packages: Array<string>
+  packageManager: PackageManagerInfo
+  cwd?: string
+}): Promise<void> {
+  return runPackageManager({ command: 'uninstall', args: packages, packageManager, cwd })
 }
 
 /**

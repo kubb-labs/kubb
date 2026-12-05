@@ -26,7 +26,7 @@ export async function installWithSpinner({
   packageManager: PackageManagerInfo
   cwd: string
   /** Where the packages go: `devDependencies` or `dependencies`. */
-  mode?: Exclude<InstallMode, 'uninstall'>
+  mode?: InstallMode
   /** Runs the install itself, so a dry run can skip it. */
   install?: typeof installPackages
 }): Promise<void> {

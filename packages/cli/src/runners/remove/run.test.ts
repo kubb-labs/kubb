@@ -70,7 +70,7 @@ describe('kubb remove', () => {
     await run({ id: 'acme/plugin-x', yes: true, uninstall: true })
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
-    expect(uninstallPackages).toHaveBeenCalledWith(['@acme/kubb-plugin-x'], expect.objectContaining({ name: 'pnpm' }), cwd)
+    expect(uninstallPackages).toHaveBeenCalledWith({ packages: ['@acme/kubb-plugin-x'], packageManager: expect.objectContaining({ name: 'pnpm' }), cwd })
     expect(output.join('\n')).toContain('Plugin removed')
     expect(process.exitCode).toBeUndefined()
   })
