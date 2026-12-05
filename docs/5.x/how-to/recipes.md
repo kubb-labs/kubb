@@ -13,7 +13,9 @@ navigation:
 
 # Configure generation
 
-Each recipe is a complete `kubb.config.ts`. After [Installation](/docs/5.x/introduction/installation), replace `./petStore.yaml` with your spec, install the listed packages, and run `npx kubb generate`. The `kubb` tab installs each plugin with [`kubb add`](/docs/5.x/reference/commands/add) at the version the [extension registry](/extensions) pins. `kubb add` needs an existing `kubb.config.ts`, so run [`npx kubb init`](/docs/5.x/reference/commands/init) first if you have none.
+Each recipe is a complete `kubb.config.ts` for a project set up with [Installation](/docs/5.x/introduction/installation). Replace `./petStore.yaml` with your spec, install the listed packages, and run `npx kubb generate`.
+
+The `kubb` tab uses [`kubb add`](/docs/5.x/reference/commands/add), which installs each plugin at the version the [extension registry](/extensions) pins. It needs a `kubb.config.ts`, so run [`npx kubb init`](/docs/5.x/reference/commands/init) first if you have none.
 
 > [!WARNING]
 > With `clean: true`, Kubb removes `./src/gen` before it generates, so keep your own files elsewhere.
@@ -94,7 +96,7 @@ export default defineConfig({
 
 :::tabs-item{label="Zod and MSW"}
 
-Runtime validation with [Zod](https://zod.dev), plus [MSW](https://mswjs.io) request handlers backed by [Faker.js](https://fakerjs.dev) mock data.
+[Zod](https://zod.dev) validation, and [MSW](https://mswjs.io) request handlers that return [Faker.js](https://fakerjs.dev) mock data.
 
 ::::code-group
 
@@ -136,7 +138,7 @@ To use the global `fetch` instead of Axios, replace `pluginAxios` with [`pluginF
 ## Format, lint, and run commands after generation
 
 - `format` and `lint` take a tool name, or `'auto'` for the first one installed. Install the tools first, such as `npm install -D @biomejs/biome oxlint`.
-- [`output.postGenerate`](/docs/5.x/reference/configuration#outputpostgenerate) runs shell commands after formatting and linting. The example runs a `typecheck` script, such as `"typecheck": "tsc --noEmit"` in `package.json`.
+- [`output.postGenerate`](/docs/5.x/reference/configuration#outputpostgenerate) runs shell commands after formatting and linting. Here it runs a `typecheck` script, such as `"typecheck": "tsc --noEmit"`.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -157,11 +159,11 @@ export default defineConfig({
 
 ## Check generated code in CI
 
-When you commit the generated files, [`kubb generate --check`](/docs/5.x/reference/commands/generate#check-mode) fails the pipeline if they no longer match the spec and the config. It writes nothing. `--diff` prints what would change.
+When you commit the generated files, [`kubb generate --check`](/docs/5.x/reference/commands/generate#check-mode) fails the pipeline if they no longer match the spec and config. It writes nothing, and `--diff` prints what would change.
 
 When the job exits with code 1, run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed. See [Exit codes](/docs/5.x/reference/commands/generate#exit-codes).
 
-Commit [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock) next to the generated files. The check reads it to recognize formatted output, so the job needs no formatter or linter.
+Commit [`kubb-lock.json`](/docs/5.x/reference/commands/generate#kubb-lock) with the generated files. The check reads it to recognize formatted output, so the job needs no formatter or linter.
 
 ::code-group
 
@@ -200,14 +202,14 @@ To see which generated files changed against the base branch, publish a [Studio 
 
 ## Keep generated diffs reviewable {#reviewable-diffs}
 
-Mark the output and the lockfile as generated, so GitHub collapses them in pull requests. Use your `output.path` without a leading `./`:
+Mark the output and the lockfile as generated so GitHub collapses them in pull requests. Use your `output.path` without the leading `./`:
 
 ```text [.gitattributes]
 src/gen/** linguist-generated=true
 kubb-lock.json linguist-generated=true
 ```
 
-For a large spec, add [`group: { type: 'tag' }`](/docs/5.x/reference/plugin-options#group) to each plugin so a change stays in one folder. For one file per plugin, give `output.path` an extension, such as `pluginTs({ output: { path: 'types.ts' } })`.
+For a large spec, add [`group: { type: 'tag' }`](/docs/5.x/reference/plugin-options#group) to each plugin so a change stays in one folder. For one file per plugin, give `output.path` an extension: `pluginTs({ output: { path: 'types.ts' } })`.
 
 ## Add barrel files {#barrel-files}
 
@@ -233,13 +235,13 @@ export default defineConfig({
 ```
 
 > [!IMPORTANT]
-> Your own `output` on a plugin replaces its default, barrel included. Set `barrel` in it, or the plugin falls back to the root `output.barrel`. A plugin writes a barrel only in directory mode, when its `output.path` has no file extension.
+> Your own `output` on a plugin replaces its default, barrel included. Set `barrel` in it, or the plugin falls back to the root `output.barrel`. A plugin writes a barrel only when its `output.path` has no file extension.
 
 [`output.barrel`](/docs/5.x/reference/plugin-options#output-barrel) shows each export style and the `nested` and `namespace` fields.
 
 ## Read the spec from a git repository
 
-When the spec lives in another repository, set `input` to `git+<repo>#<ref>:<path>`. Pin `<ref>` to a tag or commit so every run uses the same spec:
+For a spec in another repository, set `input` to `git+<repo>#<ref>:<path>`. Pin `<ref>` to a tag or commit so every run uses the same spec:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -256,7 +258,7 @@ Kubb runs `git` from the `PATH` with your credentials, so a private repository w
 
 ## Limit what a spec may read {#security}
 
-A spec can point at other files and URLs with `$ref`. By default `kubb generate` reads all of them. Add [`security`](/docs/5.x/reference/configuration#security) to limit that. Each recipe below is the `security` key of your config, so add it next to `input` and `plugins`:
+A spec can `$ref` other files and URLs, and by default `kubb generate` reads all of them. Add [`security`](/docs/5.x/reference/configuration#security) to limit that. Each recipe below is the value of this `security` key:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -272,7 +274,7 @@ export default defineConfig({
 })
 ```
 
-Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The recipes open or close more. The same rules apply on your machine, in CI, and on a Kubb Studio agent you host.
+Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The rules are the same on your machine, in CI, and on a Kubb Studio agent you host.
 
 ### Share schemas from a folder next to the project
 
@@ -282,7 +284,7 @@ security: {
 }
 ```
 
-The folder adds to the project folder, so files in the project stay readable.
+Files in the project stay readable, since `allow` adds to the project folder.
 
 ### Read from an internal host
 
@@ -292,7 +294,7 @@ security: {
 }
 ```
 
-Kubb reaches the host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`. For a spec on your own machine, allow `localhost:3000`.
+Kubb reaches a listed host on a private address too. Write `host`, `*.host` for subdomains, or `host:port`. For a spec on your own machine, allow `localhost:3000`.
 
 ### Reach only the hosts you list
 
@@ -312,7 +314,7 @@ security: {
 }
 ```
 
-The config is TypeScript, so it can read the environment. On a CI runner no host is reached. Elsewhere the built-in rules apply.
+On a CI runner, Kubb reaches no host. Elsewhere the built-in rules apply.
 
 ### Refuse a folder or a host
 
@@ -342,6 +344,6 @@ When a run fails with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#ku
 | To                                         | Do this                                                                                                                                             |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Generate again when the local spec changes | Run `kubb generate --watch`. A URL or git input generates once. See [Watch mode details](/docs/5.x/reference/commands/generate#watch-mode-details). |
-| Generate from several specs in one run     | Pass an array to `defineConfig`, each entry with its own plugins and output directory. Set a `name` per entry to tell them apart in the CLI output. |
+| Generate from several specs in one run     | Pass an array to `defineConfig`, each entry with its own plugins and output directory. A `name` per entry tells them apart in the CLI output.       |
 | Drive Kubb from a script                   | Call [`createKubb`](/docs/5.x/reference/kit/engine#createkubb) to run builds or read diagnostics.                                                   |
 | Fail CI on an invalid spec                 | Run [`kubb validate`](/docs/5.x/reference/commands/validate) before `kubb generate`.                                                                |

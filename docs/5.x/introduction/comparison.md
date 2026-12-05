@@ -13,7 +13,7 @@ navigation:
 
 # Kubb vs orval, HeyAPI, and openapi-typescript
 
-Kubb, [orval](https://orval.dev) ([GitHub](https://github.com/orval-labs/orval)), [HeyAPI](https://heyapi.dev) ([GitHub](https://github.com/hey-api/openapi-ts)), and [openapi-typescript](https://openapi-ts.dev) ([GitHub](https://github.com/openapi-ts/openapi-typescript)) all generate code from OpenAPI specs. This page shows where they differ.
+Kubb, [orval](https://orval.dev) ([GitHub](https://github.com/orval-labs/orval)), [HeyAPI](https://heyapi.dev) ([GitHub](https://github.com/hey-api/openapi-ts)), and [openapi-typescript](https://openapi-ts.dev) ([GitHub](https://github.com/openapi-ts/openapi-typescript)) all generate code from OpenAPI specs.
 
 ## Switch to Kubb
 
@@ -36,7 +36,7 @@ Types, `openapi-fetch`, and `openapi-react-query`.
 ::
 
 > [!WARNING]
-> openapi-typescript is no longer maintained. In December 2025, its maintainers put `openapi-fetch`, `openapi-react-query`, and `openapi-metadata` into [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559). In September 2026, openapi-typescript itself followed, with [no more updates, security fixes included](https://github.com/openapi-ts/openapi-typescript/issues/2874).
+> openapi-typescript is no longer maintained. Its maintainers put `openapi-fetch`, `openapi-react-query`, and `openapi-metadata` into [maintenance mode](https://github.com/openapi-ts/openapi-typescript/discussions/2559) in December 2025. In September 2026, openapi-typescript followed, with [no more updates, security fixes included](https://github.com/openapi-ts/openapi-typescript/issues/2874).
 
 ## Where Kubb differs
 
@@ -48,22 +48,22 @@ Types, `openapi-fetch`, and `openapi-react-query`.
 | The runtime follows the spec's parameter styles, encodes bodies per media type, and reads server-sent events.                       | [Client runtime](#client-runtime)                                       |
 | File review and pull request snapshots.                                                                                             | [Kubb Studio](#kubb-studio)                                             |
 
-We checked each cell in the tables below against each project's docs in October 2026, and the OpenAPI 3.2 row by generating from a 3.2 spec in November 2026.
+We checked each table cell against each project's docs in October 2026, and the OpenAPI 3.2 row by generating from a 3.2 spec in November 2026.
 
 ## Speed, CPU time, and memory
 
-Each tool generates types, Zod schemas, and a fetch client. Switch between one file per generator or many, and between speed, CPU time, and memory.
+Each tool generates types, Zod schemas, and a fetch client. The chart switches between one file per generator or many, and between speed, CPU time, and memory.
 
-With one file per generator, Kubb is the fastest and uses the least memory on every spec: 1.9 to 2.3× faster than HeyAPI and 1.3 to 5.9× faster than orval. With multiple files, Kubb still leads on speed and memory. HeyAPI and orval use less CPU time on the 1.1 MB spec, and HeyAPI also on the 10.6 MB spec.
+With one file per generator, Kubb is the fastest and uses the least memory on every spec: 1.9 to 2.3× faster than HeyAPI and 1.3 to 5.9× faster than orval. With multiple files, Kubb still leads on speed and memory, but HeyAPI and orval use less CPU time on the 1.1 MB spec, and HeyAPI also on the 10.6 MB spec.
 
 ::tool-benchmark
 ::
 
 How we measured, in November 2026:
 
-- The median of five runs (three on the 10.6 MB and 29.7 MB specs) on Node 22, Linux x64 with 4 cores.
+- Median of five runs (three on the 10.6 MB and 29.7 MB specs) on Node 22, Linux x64, 4 cores.
 - kubb 5.20.1 (`@kubb/plugin-ts` 5.5.3, `@kubb/plugin-zod` 5.9.3, `@kubb/plugin-fetch` 6.0.3), `@hey-api/openapi-ts` 0.99.0, and orval 8.47.0.
-- Synthetic OpenAPI 3.0 specs with 10 to 2,800 resources, with spec and runtime validation off in every tool.
+- Synthetic OpenAPI 3.0 specs with 10 to 2,800 resources, and spec and runtime validation off in every tool.
 - With multiple files, Kubb uses directory mode grouped by tag and orval uses `tags-split`. HeyAPI has no option to split its output.
 
 ## Plugin and feature coverage
@@ -92,7 +92,7 @@ How we measured, in November 2026:
 | [Barrel index files](/extensions/kubb-labs/plugin-barrel)          |       ✅       |       ✅       |       ✅       |       🛑       |
 
 1. openapi-typescript 7 reads 3.0 and 3.1 only. Convert Swagger 2.0 first, or use version 5.
-2. Kubb generates every OpenAPI 3.2 feature we tested: the `QUERY` method, `additionalOperations`, `querystring` parameters, `itemSchema` for server-sent events and JSON Lines, and `components/mediaTypes`.
+2. Kubb generates every 3.2 feature we tested: the `QUERY` method, `additionalOperations`, `querystring` parameters, `itemSchema` for server-sent events and JSON Lines, and `components/mediaTypes`.
 3. orval 8.48.0 generates `QUERY` operations. It skips `additionalOperations` and `querystring` parameters, and types `itemSchema` responses and media type references as `unknown`.
 4. HeyAPI 0.99.0 and openapi-typescript 7.13.0 read a 3.2 document without an error, but skip `QUERY` and `additionalOperations` operations, drop `querystring` parameters, and type the other 3.2 features as `unknown`.
 5. openapi-typescript generates types only. Clients and hooks come from the `openapi-fetch` and `openapi-react-query` runtimes, all in [maintenance mode](https://github.com/openapi-ts/openapi-typescript/issues/2874).
@@ -120,7 +120,7 @@ openapi-typescript ships no generated client, so this table and the next leave i
 
 ## Client runtime
 
-[Configure serialization](/extensions/kubb-labs/plugin-fetch/guides/serialization) has Kubb's runtime contract.
+[Configure serialization](/extensions/kubb-labs/plugin-fetch/guides/serialization) describes Kubb's runtime contract.
 
 | Feature                                                                                                                      | Kubb |     orval      |     HeyAPI     |
 | ---------------------------------------------------------------------------------------------------------------------------- | :--: | :------------: | :------------: |
@@ -136,7 +136,7 @@ openapi-typescript ships no generated client, so this table and the next leave i
 
 ## Kubb Studio
 
-[Kubb Studio](https://kubb.studio) is the web IDE for Kubb. An agent on your machine runs Kubb and never uploads your spec. The other three tools have no equivalent for:
+[Kubb Studio](https://kubb.studio) is the web IDE for Kubb. An agent on your machine runs Kubb, and it shares your parsed spec only when you allow it with [`--allow-read-ast`](/docs/5.x/integrations/studio#permissions). The other three tools have no equivalent for:
 
 - Shared agents for the team.
 - [Review added, changed, and removed files](/docs/5.x/integrations/studio#review-and-save-generated-files) before you save them.
