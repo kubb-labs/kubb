@@ -5,7 +5,6 @@ import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import * as clack from '@clack/prompts'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfigs } from '../../config.ts'
 import { registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
 import { installPackages } from './utils.ts'
 import { run } from './run.ts'
@@ -14,10 +13,6 @@ vi.mock('./utils.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./utils.ts')>()),
   installPackages: vi.fn(async () => {}),
 }))
-vi.mock('../../config.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../config.ts')>()
-  return { ...actual, loadConfigs: vi.fn(actual.loadConfigs) }
-})
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
   select: vi.fn(),
@@ -116,7 +111,6 @@ describe('kubb init', () => {
 
   it('keeps the setup and names the runtime libraries when their install fails', async () => {
     vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
-    vi.mocked(loadConfigs).mockResolvedValueOnce({ configs: [] } as unknown as Awaited<ReturnType<typeof loadConfigs>>)
 
     await run({ yes: true, input: './openapi.yaml', plugins: 'zod', output: 'src/api', dryRun: off })
 

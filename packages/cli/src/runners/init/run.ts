@@ -345,7 +345,6 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
     const step = { packageManager, cwd, yes, dryRun }
     await install({ ...step, packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
-    // The libraries the generated code imports go to `dependencies`, after the plugins that list them
     const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)
     const runtimeFailed = !(await installRuntimeDependencies({
       runtime: runtimeLibraries,
@@ -353,6 +352,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
       cwd,
       install: (packages) => install({ ...step, packages, names: [...runtimeLibraries.keys()].join(' '), mode: 'prod' }),
     }))
+    if (runtimeFailed) logWarn(`Add ${toRuntimeSpecs(runtimeLibraries).join(' ')} to your app's dependencies.`)
 
     await withSpinner({
       message: `Writing ${KUBB_CONFIG_FILENAME}`,
@@ -394,7 +394,6 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
       return
     }
 
-    if (runtimeFailed) logWarn(`Add ${toRuntimeSpecs(runtimeLibraries).join(' ')} to your app's dependencies.`)
     if (yes) {
       console.log(`Kubb is set up. Run ${generateCommand({ packageManager, script, watch: false })} after changing the spec.`)
       return
