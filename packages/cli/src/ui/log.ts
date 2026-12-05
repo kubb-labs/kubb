@@ -4,10 +4,7 @@ import { clackWriter } from '../loggers/clackWriter.ts'
 import { createPlainWriter, SYMBOLS } from '../loggers/plainWriter.ts'
 import type { LoggerWriter } from '../loggers/types.ts'
 
-/**
- * The writer the loggers draw with on this terminal, so a command's own lines look like its run: clack on an
- * interactive terminal, else plain lines on the console, such as for CI, a pipe, or an AI coding agent.
- */
+/** The writer the loggers draw with on this terminal, so a command's own lines look like its run. */
 export function writer(): LoggerWriter {
   return isRichOutput() ? clackWriter : createPlainWriter((line) => console.log(line))
 }

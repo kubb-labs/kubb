@@ -30,8 +30,7 @@ export type WriterProgress = {
  */
 export type LoggerWriter = {
   /**
-   * Who reads this output: a person at an interactive terminal (`rich`), or anything else (`plain`), such as CI, a pipe,
-   * a log file, or an AI coding agent.
+   * Who reads this output: a person at an interactive terminal (`rich`), or CI, a pipe, or an AI agent (`plain`).
    */
   mode: 'rich' | 'plain'
   /**

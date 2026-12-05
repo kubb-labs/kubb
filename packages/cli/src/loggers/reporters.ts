@@ -91,7 +91,6 @@ class Reporters {
 
   constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
-    // Only a person at an interactive terminal gets the human summary. Everyone else reads the result first.
     const audience = writer.mode === 'rich' ? 'human' : 'agent'
     this.#selected = reporters.flatMap((reporter) => {
       if (reporter.name !== 'cli') return [reporter]

@@ -39,19 +39,12 @@ beforeEach(() => void vi.stubEnv('KUBB_HOME', kubbHome))
 afterEach(() => void vi.unstubAllEnvs())
 afterAll(() => rmSync(kubbHome, { recursive: true, force: true }))
 
-/**
- * Draws the view a person at an interactive terminal gets as lines on `console.log`, so an assertion can read it. clack
- * draws no blank line between blocks, so the one plain output adds is dropped.
- */
+/** Draws the rich view as lines on `console.log`, without the blank lines plain output adds. */
 function createRichLines(): LoggerWriter {
   return { ...createPlainWriter((line) => console.log(line.replace(/^\n/, ''))), mode: 'rich' }
 }
 
-/**
- * Runs as on an interactive terminal: the loggers draw through {@link createRichLines}, and what clack draws straight to
- * stdout, such as the `Configuration` intro, is dropped. The banner asks the stream for its colors, which the test
- * stream cannot answer, so it gets none.
- */
+/** Runs as on an interactive terminal, drawn through {@link createRichLines}, without colors. */
 function useRichOutput(): Disposable {
   const spies = [
     vi.spyOn(env, 'isRichOutput').mockReturnValue(true),
@@ -75,10 +68,7 @@ type BootstrapOptions = {
    */
   fail?: boolean | Error
   reporters?: Array<ReporterName>
-  /**
-   * Runs as on an interactive terminal, with the banner, steps, and the human summary. Without it, the run prints plain
-   * output, as in CI, a pipe, or an AI coding agent.
-   */
+  /** Runs as on an interactive terminal, with the banner, steps, and the human summary. */
   rich?: boolean
   logLevel?: 'silent' | 'info'
   /**
@@ -884,7 +874,6 @@ describe('check', () => {
     })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    // Keys are read only on an interactive terminal.
     using _rich = useRichOutput()
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))

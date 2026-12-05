@@ -11,11 +11,7 @@ export type LoggerContext = {
   writer: LoggerWriter
   logLevel: number
   silent: boolean
-  /**
-   * A person at an interactive terminal, who gets the live view: groups, spinners, progress, and steps. Any other reader,
-   * such as CI, a pipe, or an AI coding agent, gets each config's summary with its problems, then its warnings and the
-   * output of a failed command.
-   */
+  /** A person at an interactive terminal, who gets the live view. Anyone else gets the plain summary. */
   human: boolean
   /** Set once a rich `kubb studio` session connects: each run then shows as one line. */
   session: boolean
