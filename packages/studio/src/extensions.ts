@@ -157,6 +157,23 @@ const isRegistryId = (id: unknown): id is string => typeof id === 'string' && RE
 // libraries their generated code imports are not.
 const RUNTIME_LIBRARIES_MISSING = '; runtime libraries missing'
 
+// The verdict line of a command summary: a status symbol, then the title.
+const VERDICT = /^[✓✗!◇○] /
+
+/**
+ * Whether the command's verdict, the last line that starts with a status symbol, says only the runtime libraries failed.
+ * A manifest description printed before the verdict never decides it.
+ */
+function onlyLibrariesMissing(output: string): boolean {
+  return (
+    output
+      .split('\n')
+      .findLast((line) => VERDICT.test(line))
+      ?.trimEnd()
+      .endsWith(RUNTIME_LIBRARIES_MISSING) ?? false
+  )
+}
+
 /**
  * Installs a registry extension into the project with `kubb add <id> --yes`, which also adds a
  * plugin to `kubb.config.ts`. Studio calls `connect()` again afterwards to see the result.
@@ -176,7 +193,7 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['add', input.id, '--yes', '--config', context.configFile] })
   // `kubb add` exits with 1 when only the runtime libraries fail, after it installed and configured the extension.
-  const librariesMissing = failed && output.includes(RUNTIME_LIBRARIES_MISSING)
+  const librariesMissing = failed && onlyLibrariesMissing(output)
   const installed = !failed || librariesMissing
   const info = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
   await context.logCommand('installExtension', info, input.requestedBy, failed)
@@ -199,7 +216,7 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['update', ...ids, '--yes'] })
   // `kubb update` exits with 1 when only the runtime libraries fail, after it installed the new versions.
-  const librariesMissing = failed && output.includes(RUNTIME_LIBRARIES_MISSING)
+  const librariesMissing = failed && onlyLibrariesMissing(output)
   const updated = !failed || librariesMissing
   const info = `${updated ? 'updated' : 'failed to update'} ${ids.join(', ') || 'all extensions'}${librariesMissing ? ' without their runtime libraries' : ''}`
   await context.logCommand('updateExtensions', info, input?.requestedBy, failed)
