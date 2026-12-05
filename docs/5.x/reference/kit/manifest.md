@@ -136,11 +136,11 @@ The extensions the plugin uses when present, or needs only for some option value
 ### `runtimeDependencies`
 
 :::field{type="Record<string, string>"}
-The npm packages the generated code imports, each with the semver range it supports, such as `{ "zod": "^4.0.0" }` for `@kubb/plugin-zod`. [`kubb add`](/docs/5.x/reference/commands/add#add-runtime-dependencies) installs the ones the project lacks.
+The npm packages the generated code imports, each with the semver range it supports, such as `{ "zod": "^4.0.0" }` for `@kubb/plugin-zod`. [`kubb add`](/docs/5.x/reference/commands/add#add-runtime-dependencies) and [`kubb init`](/docs/5.x/reference/commands/init) install the ones the project lacks.
 
 Each key must be an npm package name, and each value a semver range. A tag such as `latest`, a URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec makes the manifest invalid, and Kubb skips the extension.
 
-List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since `kubb add` would put it in `dependencies`.
+List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since Kubb would put it in `dependencies`.
 :::
 
 ### `compatibility`
@@ -229,7 +229,7 @@ Each reader checks the manifest differently:
 
 ### Manifest readers {#manifest-readers}
 
-Studio, `kubb add`, and kubb.dev also read these fields:
+Studio, `kubb add`, `kubb init`, and kubb.dev also read these fields:
 
 | Field                 | Who reads it                                                                  |
 | --------------------- | ----------------------------------------------------------------------------- |
@@ -237,4 +237,4 @@ Studio, `kubb add`, and kubb.dev also read these fields:
 | `export`              | `kubb add` imports it, and the Studio agent calls it.                         |
 | `icon`                | Studio shows a generic icon when the manifest has none.                       |
 | `dependencies`        | kubb.dev lists them.                                                          |
-| `runtimeDependencies` | `kubb add` installs the ones the project lacks.                               |
+| `runtimeDependencies` | `kubb add` and `kubb init` install the ones the project lacks.                |

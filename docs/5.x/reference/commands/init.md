@@ -41,11 +41,11 @@ Kubb does not pick plugins from the framework or installed libraries.
 
 Kubb checks each plugin's [extension manifest](/docs/5.x/reference/kit/manifest). When a plugin needs one that was not picked, such as a client plugin next to `plugin-react-query`, the wizard names it and asks again.
 
-It then shows `kubb.config.ts` and the packages to install. Pick **Change a choice** to answer the prompts again. Kubb asks before it overwrites an existing `kubb.config.ts`.
+It then shows `kubb.config.ts`, the packages to install, and the runtime libraries the plugins need. Pick **Change a choice** to answer the prompts again. Kubb asks before it overwrites an existing `kubb.config.ts`.
 
 ### Install, write, and generate
 
-Kubb installs `kubb` at the CLI version and each plugin at its registry pin. It writes `kubb.config.ts`, adds a `"generate": "kubb generate"` script when `package.json` has none, and runs the first generation.
+Kubb installs `kubb` at the CLI version and each plugin at its registry pin. It then installs the [runtime libraries](/docs/5.x/reference/commands/add#add-runtime-dependencies) the plugins list and the project lacks, such as `zod` for `plugin-zod`, as regular dependencies. It writes `kubb.config.ts`, adds a `"generate": "kubb generate"` script when `package.json` has none, and runs the first generation.
 
 ::
 
@@ -77,6 +77,7 @@ npx kubb init --yes --input ./openapi.yaml --plugins ts,zod --output src/api
 
 ```text [Output]
 ✓ Installed kubb @kubb/plugin-ts @kubb/plugin-zod with npm
+✓ Installed zod with npm
 ✓ Wrote kubb.config.ts
 ✓ Generated 84 files in src/api
 Kubb is set up. Run npm run generate after changing the spec.
@@ -87,7 +88,7 @@ Kubb is set up. Run npm run generate after changing the spec.
 | Code | When                                                                                                                                                              |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Kubb is set up, or a prompt was canceled.                                                                                                                         |
-| `1`  | The first generation fails. The setup stays.                                                                                                                      |
+| `1`  | The first generation or the runtime library install fails. The setup stays.                                                                                       |
 | `1`  | A plugin misses a dependency (with `--yes` or all three value flags), a `--plugins` id is not in the registry, the registry cannot be read, or the install fails. |
 
 ## Less common cases {#less-common-cases}

@@ -6,7 +6,7 @@ import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import { resolveCommand } from 'package-manager-detector'
 import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME } from '@internals/shared'
 import { exists, formatMs, getElapsedMs, write } from '@internals/utils'
-import { createKubb, Diagnostics, type RegistryEntry } from '@kubb/core'
+import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { loadConfigs } from '../../config.ts'
 import { isHttpUrl, pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro, logOutro } from '../../ui/intro.ts'
@@ -14,6 +14,7 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { fetchRegistryIndex, incompatibility, installSpec, registryUrl } from '../../utils/registry.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
+import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 import {
   addGenerateScript,
   detectPackageManager,
@@ -21,6 +22,7 @@ import {
   findSpecFiles,
   generateScript,
   initPackageJson,
+  type InstallMode,
   installPackages,
   missingPluginDependencies,
   type PackageManagerInfo,
@@ -115,9 +117,52 @@ function generateCommand({ packageManager, script, watch }: { packageManager: Pa
 }
 
 /**
+ * Installs `packages` into `mode`'s dependency list: one `Installed` line with `yes`, the install log otherwise.
+ * A dry run installs nothing.
+ */
+async function install({
+  packages,
+  names,
+  mode,
+  packageManager,
+  cwd,
+  yes,
+  dryRun,
+}: {
+  packages: Array<string>
+  names: string
+  mode?: InstallMode
+  packageManager: PackageManagerInfo
+  cwd: string
+  yes: boolean
+  dryRun: DryRunExtension
+}): Promise<void> {
+  const dry = { message: `install ${pluralize(packages.length, 'package')} with ${packageManager.name}` }
+  if (yes) {
+    await withSpinner({
+      message: '',
+      promise: dryRun.run(() => installPackages({ packages, packageManager, cwd, mode }), dry),
+      done: () => `Installed ${names} with ${packageManager.name}`,
+      plain: true,
+    })
+    return
+  }
+  await installWithSpinner({
+    packages,
+    names,
+    packageManager,
+    cwd,
+    mode,
+    install: async (options) => void (await dryRun.run(() => installPackages(options), dry)),
+  })
+}
+
+/**
  * Runs the Kubb setup wizard: detects the package manager and specs, asks for the spec, plugins, and
  * output folder, shows the config for review, then installs, writes `kubb.config.ts`, adds a
- * `generate` script, and runs the first generation.
+ * `generate` script, and runs the first generation. After Kubb and the plugins, it installs the
+ * `runtimeDependencies` the project lacks as regular dependencies. When that install fails, it warns,
+ * keeps the setup, and sets exit code 1.
  * Pass `yes: true` to skip all prompts and print one line per step.
  */
 export async function run({ yes, input: inputFlag, output: outputFlag, plugins: pluginsFlag, dryRun }: InitOptions): Promise<void> {
@@ -150,6 +195,8 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
     const packageManager = await detectPackageManager(cwd)
     const specs = await findSpecFiles(cwd)
+    const versions = new Map((await readInstalledPackages({ root: cwd })).map((item) => [item.package, item.version]))
+    const runtimeOf = (plugins: Array<RegistryEntry>) => missingRuntimeDependencies({ targets: plugins, versions })
 
     if (!yes) {
       logStep(`Package manager  ${packageManager.name}`)
@@ -233,6 +280,8 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
 
     // Flags for all three choices leave nothing to ask or review, as before the review step existed
     const answered = yes || Boolean(inputFlag && outputFlag && pluginsFlag)
+    // The runtime libraries of the reviewed choices, so their warnings print once per review
+    let runtime: Map<string, string> | undefined
     if (!answered) {
       let firstPass = true
       while (true) {
@@ -253,8 +302,14 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
         }
         const config = buildConfig(choices)
         const packages = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
+        runtime = runtimeOf(choices.plugins)
         logStep(`Review ${KUBB_CONFIG_FILENAME}`)
-        logBlock([...config.trimEnd().split('\n'), '', `${styleText('dim', 'Installs')}  ${packages.join(' ')} with ${packageManager.name}`])
+        logBlock([
+          ...config.trimEnd().split('\n'),
+          '',
+          `${styleText('dim', 'Installs')}  ${packages.join(' ')} with ${packageManager.name}`,
+          ...(runtime.size ? [`${styleText('dim', 'Runtime')}   ${toRuntimeSpecs(runtime).join(' ')}`] : []),
+        ])
         const configExists = await exists(path.join(cwd, KUBB_CONFIG_FILENAME))
         const confirmed = unwrap(
           await clack.select({
@@ -288,21 +343,14 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
     const packagesToInstall = [`${KUBB_PACKAGE_NAME}@${version}`, ...choices.plugins.map((entry) => installSpec(entry.artifact))]
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
-    const dry = { message: `install ${packagesToInstall.length} packages with ${packageManager.name}` }
-    await (yes
-      ? withSpinner({
-          message: '',
-          promise: dryRun.run(() => installPackages({ packages: packagesToInstall, packageManager, cwd }), dry),
-          done: () => `Installed ${packageNames.join(' ')} with ${packageManager.name}`,
-          plain: true,
-        })
-      : installWithSpinner({
-          packages: packagesToInstall,
-          names: `${packagesToInstall.length} packages`,
-          packageManager,
-          cwd,
-          install: async (options) => void (await dryRun.run(() => installPackages(options), dry)),
-        }))
+    const step = { packageManager, cwd, yes, dryRun }
+    await install({ ...step, packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
+    // The libraries the generated code imports go to `dependencies`, after the plugins that list them
+    const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)
+    const runtimeFailed = !(await installRuntimeDependencies({
+      runtime: runtimeLibraries,
+      install: (packages) => install({ ...step, packages, names: [...runtimeLibraries.keys()].join(' '), mode: 'prod' }),
+    }))
 
     await withSpinner({
       message: `Writing ${KUBB_CONFIG_FILENAME}`,
@@ -344,6 +392,7 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
       return
     }
 
+    if (runtimeFailed) logWarn(`Add ${toRuntimeSpecs(runtimeLibraries).join(' ')} to your app's dependencies.`)
     if (yes) {
       console.log(`Kubb is set up. Run ${generateCommand({ packageManager, script, watch: false })} after changing the spec.`)
       return
