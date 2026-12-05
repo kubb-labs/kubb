@@ -153,6 +153,10 @@ function firstRefusal({
 
 const isRegistryId = (id: unknown): id is string => typeof id === 'string' && REGISTRY_ID.test(id)
 
+// The end of the summary title `kubb add` prints when the extension is installed and configured, but the libraries
+// its generated code imports are not.
+const RUNTIME_LIBRARIES_MISSING = 'configured; runtime libraries missing'
+
 /**
  * Installs a registry extension into the project with `kubb add <id> --yes`, which also adds a
  * plugin to `kubb.config.ts`. Studio calls `connect()` again afterwards to see the result.
@@ -171,8 +175,12 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   if ('refusal' in checked) return { installed: false, ...checked.refusal }
 
   const { failed, output } = await context.runKubb({ bin: checked.bin, args: ['add', input.id, '--yes', '--config', context.configFile] })
-  await context.logCommand('installExtension', `${failed ? 'failed to install' : 'installed'} ${input.id}`, input.requestedBy, failed)
-  return failed ? { installed: false, reason: output } : { installed: true }
+  // `kubb add` exits with 1 when only the runtime libraries fail, after it installed and configured the extension.
+  const librariesMissing = failed && output.includes(RUNTIME_LIBRARIES_MISSING)
+  const installed = !failed || librariesMissing
+  const info = `${installed ? 'installed' : 'failed to install'} ${input.id}${librariesMissing ? ' without its runtime libraries' : ''}`
+  await context.logCommand('installExtension', info, input.requestedBy, failed)
+  return { installed, ...(failed && { reason: output }) }
 }
 
 /**

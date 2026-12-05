@@ -277,7 +277,9 @@ export type InstallExtensionInput = { id: string; requestedBy?: string }
 
 /**
  * `installed` is false when the agent refused or `kubb add` failed, with `reason` saying why. A refusal's
- * `reason` is an {@link AgentMessage}, and `permission` names the permission that was missing.
+ * `reason` is an {@link AgentMessage}, and `permission` names the permission that was missing. When only
+ * the extension's runtime libraries failed to install, `installed` is true and `reason` holds the output
+ * that names them.
  */
 export type InstallExtensionResult = { installed: boolean; reason?: string; permission?: AgentPermission }
 

@@ -671,6 +671,14 @@ describe('installExtension', () => {
     })
   })
 
+  it('reports the extension as installed, with the output, when only its runtime libraries failed', async () => {
+    const { agent } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
+    const output = 'Could not install zod@^4.0.0: network error\n✗ Plugin configured; runtime libraries missing'
+    exec(1, output)
+
+    await expect(agent.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true, reason: output })
+  })
+
   it('holds off a save and a second install while kubb add runs, and ends the child when the socket closes', async () => {
     const { agent, socket } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     const started = Promise.withResolvers<AbortSignal>()
