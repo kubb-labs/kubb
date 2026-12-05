@@ -121,6 +121,9 @@ const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 const GITHUB_REPO = /^(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/
 const COMMIT = /^[0-9a-f]{40}$/
+// The `runtimeDependencies` value pattern in `schemas/kubb-extension.json`: range characters and spaces, with no
+// line break or tab, and no space or `|` at either end. verkit judges the range itself in `manifestProblems`.
+const SEMVER_RANGE = /^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*])?$/
 /** Option path segments that would reach an object's prototype when Studio writes the value by path. */
 const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 
@@ -161,12 +164,12 @@ function isMaintainer(value: unknown): boolean {
 }
 
 /**
- * Checks one `runtimeDependencies` entry: an npm package name and a semver range of at most 256
- * characters. Anything but a range fails, such as a tag, a URL, or a `file:`, `npm:`, or `workspace:`
- * spec, so the entry cannot make a package manager install anything else.
+ * Checks the shape of one `runtimeDependencies` entry: an npm package name and at most 256 characters
+ * that can only form a semver range. A URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec,
+ * fails here, so the entry cannot make a package manager install anything else.
  */
 function isRuntimeDependency([name, range]: [string, unknown]): boolean {
-  return isPackageName(name) && isFilledString(range) && range.length <= 256 && range === range.trim() && isValidRange(range)
+  return isPackageName(name) && typeof range === 'string' && range.length <= 256 && SEMVER_RANGE.test(range)
 }
 
 /** Checks the shape of one manifest option, including that its path cannot reach a prototype. */
@@ -187,12 +190,14 @@ function isOption(value: unknown): value is ExtensionManifestOption {
 }
 
 /**
- * What is wrong with the options of a well-formed manifest, beyond their shape: keys are unique, a
- * select has choices, and a select's default is one of its choice values. Empty when they pass.
+ * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
+ * choices, a select's default is one of its choice values, and every `runtimeDependencies` value is a
+ * semver range, not a tag such as `4next`. Empty when they pass. The registry runs it after the JSON
+ * Schema, so it refuses what the CLI would skip.
  */
-export function manifestProblems({ options = [] }: ExtensionManifest): Array<string> {
+export function manifestProblems({ options = [], runtimeDependencies = {} }: ExtensionManifest): Array<string> {
   const seen = new Set<string>()
-  return options.flatMap((option) => {
+  const optionProblems = options.flatMap((option) => {
     const problems = seen.has(option.key) ? [`option "${option.key}" is declared more than once`] : []
     seen.add(option.key)
     if (option.type !== 'select') return problems
@@ -200,6 +205,11 @@ export function manifestProblems({ options = [] }: ExtensionManifest): Array<str
     const knownDefault = !('default' in option) || option.choices.some((choice) => canonicalJSON(choice.value) === canonicalJSON(option.default))
     return knownDefault ? problems : [...problems, `option "${option.key}" has a default that is not one of its choices`]
   })
+  const rangeProblems = Object.entries(runtimeDependencies)
+    .filter(([, range]) => !isValidRange(range))
+    .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
+
+  return [...optionProblems, ...rangeProblems]
 }
 
 /**
