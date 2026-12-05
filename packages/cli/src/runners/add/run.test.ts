@@ -59,6 +59,16 @@ const pluginZod = {
   id: 'kubb-labs/plugin-zod',
 }
 
+function withRuntime<TEntry extends { manifest: object }>({
+  entry,
+  runtimeDependencies,
+}: {
+  entry: TEntry
+  runtimeDependencies: Record<string, string>
+}): TEntry {
+  return { ...entry, manifest: { ...entry.manifest, runtimeDependencies } }
+}
+
 describe('kubb add', () => {
   it('installs the pinned version and adds the plugin to the config, reading the index once', async () => {
     stubFetch({ body: registryIndex([pluginX]) })
@@ -178,25 +188,42 @@ describe('kubb add', () => {
     if (!answer) expect(output.join('\n')).toContain('Plugin configured; dependencies missing')
   })
 
-  it('installs the runtime dependencies the project lacks as dependencies, after the plugins', async () => {
-    const zodWithRuntime = { ...pluginZod, manifest: { ...pluginZod.manifest, runtimeDependencies: { zod: '^4.0.0', '@standard-schema/spec': '^1.0.0' } } }
-    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ dependencies: { '@standard-schema/spec': '^1.0.0' } }))
-    stubFetch({ body: registryIndex([pluginTs, zodWithRuntime]) })
+  it('installs the runtime dependencies as dependencies, after the plugins', async () => {
+    stubFetch({ body: registryIndex([pluginTs, withRuntime({ entry: pluginZod, runtimeDependencies: { zod: '^4.0.0' } })]) })
 
-    await run({ id: 'plugin-zod', yes: false, install: true })
+    await run({ id: 'plugin-zod', yes: true, install: true })
 
-    const printed = output.join('\n')
-    expect(printed).toContain('Runtime   zod@^4.0.0')
-    expect(printed).not.toContain('@standard-schema/spec@')
     expect(vi.mocked(installPackages).mock.calls.map(([options]) => [options.packages, options.mode])).toStrictEqual([
       [['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-zod@5.2.0'], 'dev'],
       [['zod@^4.0.0'], 'prod'],
     ])
-    expect(printed).toContain('Packages  3 installed with pnpm')
+    expect(output.join('\n')).toContain('Packages  3 installed with pnpm')
+  })
+
+  it('skips a runtime dependency the project lists in dependencies or devDependencies', async () => {
+    const runtimeDependencies = { zod: '^4.0.0', '@standard-schema/spec': '^1.0.0', valibot: '^1.0.0' }
+    await writeFile(
+      path.join(cwd, 'package.json'),
+      JSON.stringify({ dependencies: { '@standard-schema/spec': '^1.0.0' }, devDependencies: { valibot: '^1.0.0' } }),
+    )
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
+  })
+
+  it('shows the runtime dependencies on a Runtime line in a dry run, and installs nothing', async () => {
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true, dryRun: true })
+
+    expect(output.join('\n')).toContain('Runtime   zod@^4.0.0')
+    expect(installPackages).not.toHaveBeenCalled()
   })
 
   it('tells what to install by hand with --no-install, runtime dependencies included', async () => {
-    stubFetch({ body: registryIndex([{ ...pluginX, manifest: { ...pluginX.manifest, runtimeDependencies: { zod: '^4.0.0' } } }]) })
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
 
     await run({ id: 'acme/plugin-x', yes: true, install: false })
 
@@ -207,19 +234,50 @@ describe('kubb add', () => {
     expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
   })
 
-  it('installs the narrower range when two plugins list the same runtime dependency', async () => {
-    const tsWithRuntime = { ...pluginTs, manifest: { ...pluginTs.manifest, runtimeDependencies: { zod: '^4.0.0' } } }
-    const zodWithRuntime = { ...pluginZod, manifest: { ...pluginZod.manifest, runtimeDependencies: { zod: '^4.2.0' } } }
-    stubFetch({ body: registryIndex([tsWithRuntime, zodWithRuntime]) })
+  it.each([
+    { first: '^4.0.0', second: '^4.2.0' },
+    { first: '^4.2.0', second: '^4.0.0' },
+  ])('installs the narrower range when plugins list $first and $second for one runtime dependency', async ({ first, second }) => {
+    stubFetch({
+      body: registryIndex([
+        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
+        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: second } }),
+      ]),
+    })
 
     await run({ id: 'plugin-zod', yes: true, install: true })
 
     expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.2.0'], mode: 'prod' })
   })
 
-  it('still configures the plugin and warns when the runtime dependencies fail to install', async () => {
-    const xWithRuntime = { ...pluginX, manifest: { ...pluginX.manifest, runtimeDependencies: { zod: '^4.0.0' } } }
-    stubFetch({ body: registryIndex([xWithRuntime]) })
+  it("installs the requested plugin's range and warns when two ranges do not overlap", async () => {
+    stubFetch({
+      body: registryIndex([
+        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: '^3.0.0' } }),
+        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: '^4.0.0' } }),
+      ]),
+    })
+
+    await run({ id: 'plugin-zod', yes: true, install: true })
+
+    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
+    expect(output.join('\n')).toContain('zod@^3.0.0 and zod@^4.0.0 do not overlap. Installing zod@^4.0.0 for plugin-zod.')
+  })
+
+  it('keeps an installed version outside the range, and warns', async () => {
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ dependencies: { zod: '^3.23.8' } }))
+    await mkdir(path.join(cwd, 'node_modules', 'zod'), { recursive: true })
+    await writeFile(path.join(cwd, 'node_modules', 'zod', 'package.json'), JSON.stringify({ name: 'zod', version: '3.23.8' }))
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
+
+    await run({ id: 'acme/plugin-x', yes: true, install: true })
+
+    expect(installPackages).toHaveBeenCalledOnce()
+    expect(output.join('\n')).toContain('plugin-x needs zod@^4.0.0, and 3.23.8 is installed.')
+  })
+
+  it('configures the plugin and warns when the runtime dependencies fail to install', async () => {
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
     vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
 
     await run({ id: 'acme/plugin-x', yes: true, install: true })

@@ -5,7 +5,7 @@ import * as clack from '@clack/prompts'
 import { BUNDLED_PACKAGES, ConfigEditOperation, extensionKinds, editConfig, editConfigFile, findConfigFile, readImports } from '@internals/shared'
 import { getErrorMessage, pascalCase, read } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, readInstalledPackages, type RegistryDetail, type RegistryEntry } from '@kubb/core'
-import { isRangeSubset } from 'verkit'
+import { isRangeSubset, isValid, rangesIntersect, satisfies } from 'verkit'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
@@ -122,17 +122,35 @@ async function confirmDependencies({
   return clack.isCancel(answer) ? undefined : answer
 }
 
+/** Warns when the version of `name` the project has installed is outside the `range` that `plugin` needs. */
+function warnOutsideRange({ plugin, name, range, installed }: { plugin: string; name: string; range: string; installed: string | undefined }): void {
+  if (installed !== undefined && isValid(installed) && !satisfies(installed, range)) logWarn(`${plugin} needs ${name}@${range}, and ${installed} is installed.`)
+}
+
+/**
+ * The range to install for `name` when `plugin` asks for `range` and an earlier target asked for `current`: the
+ * narrower of the two, or `range`, with a warning, when they do not overlap.
+ */
+function pickRange({ plugin, name, range, current }: { plugin: string; name: string; range: string; current: string | undefined }): string {
+  if (current === undefined || isRangeSubset(range, current)) return range
+  if (rangesIntersect(range, current)) return current
+  logWarn(`${name}@${current} and ${name}@${range} do not overlap. Installing ${name}@${range} for ${plugin}.`)
+  return range
+}
+
 /**
  * The packages the generated code of `targets` imports that the project's `package.json` does not
  * list, mapped to their semver range. When two targets list one package, the narrower range wins, so a
- * plugin that needs `zod@^4.2.0` is not held back by one that accepts `^4.0.0`.
+ * plugin that needs `zod@^4.2.0` is not held back by one that accepts `^4.0.0`. When the two ranges do
+ * not overlap, the later target's range wins, since `targets` ends with the extension the user asked for.
+ * A listed package stays at its version.
  */
-function missingRuntimeDependencies({ targets, versions }: { targets: Array<ConfigTarget>; versions: Map<string, unknown> }): Map<string, string> {
+function missingRuntimeDependencies({ targets, versions }: { targets: Array<ConfigTarget>; versions: Map<string, string | undefined> }): Map<string, string> {
   const ranges = new Map<string, string>()
   for (const { manifest } of targets) {
     for (const [name, range] of Object.entries(manifest.runtimeDependencies ?? {})) {
-      const current = ranges.get(name)
-      if (!versions.has(name) && (current === undefined || isRangeSubset(range, current))) ranges.set(name, range)
+      warnOutsideRange({ plugin: manifest.name, name, range, installed: versions.get(name) })
+      if (!versions.has(name)) ranges.set(name, pickRange({ plugin: manifest.name, name, range, current: ranges.get(name) }))
     }
   }
   return ranges
@@ -153,6 +171,7 @@ async function installRuntimeDependencies({
 }): Promise<boolean> {
   const specs = [...runtime].map(([name, range]) => `${name}@${range}`)
   try {
+    // `dependencies`, not `devDependencies`, so the libraries ship with the app.
     await installWithSpinner({ packages: specs, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' })
 
     return true
@@ -199,8 +218,9 @@ function summarize(description: string, max = 64): string {
  * adds it to `kubb.config.ts`, offering to add the plugins it needs as well. An adapter is never
  * written: the command prints the snippet to swap it in by hand. Without an id, asks which one.
  * Previews the packages and config lines before asking. Refuses when the running Kubb or Node.js
- * version is outside its compatibility. With `dryRun`, stops after the preview: installs nothing and
- * leaves the config as it is.
+ * version is outside its compatibility. After the extensions, installs the `runtimeDependencies` the
+ * project lacks as regular dependencies. When that install fails, it warns, still edits the config, and
+ * sets exit code 1. With `dryRun`, stops after the preview: installs nothing and leaves the config as it is.
  */
 export async function run({ id: input, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
   const cwd = process.cwd()
@@ -305,7 +325,6 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       ...targets.filter((target) => target === entry || !versions.has(target.artifact.package)).map((target) => installSpec(target.artifact)),
       ...bundled.map((name) => (kubbVersion ? `${name}@${kubbVersion}` : name)),
     ]
-    // The libraries the generated code imports go to `dependencies`, so they ship with the app.
     const runtime = missingRuntimeDependencies({ targets, versions })
     const runtimeSpecs = [...runtime].map(([name, range]) => `${name}@${range}`)
     logStep(`${kind} ${styleText('cyan', manifest.name)} v${artifact.version} · ${summarize(manifest.description)}`)
