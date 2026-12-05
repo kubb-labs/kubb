@@ -6,11 +6,6 @@ import { logWarn } from '../ui/log.ts'
 import type { PackageManagerInfo } from './init/utils.ts'
 import { installWithSpinner } from './installWithSpinner.ts'
 
-/** Warns when the version of `name` the project has installed is outside the `range` that `plugin` needs. */
-function warnOutsideRange({ plugin, name, range, installed }: { plugin: string; name: string; range: string; installed: string | undefined }): void {
-  if (installed !== undefined && isValid(installed) && !satisfies(installed, range)) logWarn(`${plugin} needs ${name}@${range}, and ${installed} is installed.`)
-}
-
 /**
  * The versions both `a` and `b` allow, as one range: each `||` part of `a` joined with each part of `b` it
  * overlaps, such as `>=4.1.5 ~4.1.0`. A hyphen range is written out first, since it cannot share a part.
@@ -42,6 +37,7 @@ function pickRange({ plugin, name, range, current }: { plugin: string; name: str
  * overlap become the versions both allow. When the two do not overlap, the later target's range wins, so
  * callers put the extension the user asked for last.
  * A listed package stays at its version.
+ * Logs a warning when an installed version is outside a range, or when two ranges do not overlap.
  */
 export function missingRuntimeDependencies({
   targets,
@@ -53,7 +49,9 @@ export function missingRuntimeDependencies({
   const ranges = new Map<string, string>()
   for (const { manifest } of targets) {
     for (const [name, range] of Object.entries(manifest.runtimeDependencies ?? {})) {
-      warnOutsideRange({ plugin: manifest.name, name, range, installed: versions.get(name) })
+      const installed = versions.get(name)
+      if (installed !== undefined && isValid(installed) && !satisfies(installed, range))
+        logWarn(`${manifest.name} needs ${name}@${range}, and ${installed} is installed.`)
       if (!versions.has(name)) ranges.set(name, pickRange({ plugin: manifest.name, name, range, current: ranges.get(name) }))
     }
   }
@@ -67,8 +65,8 @@ export function toRuntimeSpecs(runtime: Map<string, string>): Array<string> {
 
 /**
  * Installs `runtime` into `dependencies`, so the libraries ship with the app. An empty `runtime` installs nothing.
- * A failed install warns, sets exit code 1, and returns false instead of throwing, so the command still writes
- * the config: the plugins are installed by then.
+ * A failed install warns, sets exit code 1, and returns false instead of throwing, so the command can finish
+ * its other steps: the extensions are installed by then.
  */
 export async function installRuntimeDependencies({
   runtime,

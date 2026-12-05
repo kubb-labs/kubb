@@ -55,9 +55,11 @@ export type InstallMode = 'dev' | 'prod'
 
 // npm and pnpm follow a `save-dev` setting in `.npmrc` unless the command says where to save. yarn and bun
 // save to `dependencies` by default.
-const saveProd = ({ agent }: PackageManagerInfo) => (agent.startsWith('npm') || agent.startsWith('pnpm') ? ['--save-prod'] : [])
+function saveProd({ agent }: PackageManagerInfo): Array<string> {
+  return agent.startsWith('npm') || agent.startsWith('pnpm') ? ['--save-prod'] : []
+}
 
-type PackageManagerRun = {
+type RunPackageManagerOptions = {
   command: 'add' | 'uninstall'
   args: Array<string>
   packageManager: PackageManagerInfo
@@ -69,7 +71,7 @@ type PackageManagerRun = {
  * Runs `packageManager`'s `command` with `args` at `cwd` and sends each output line to `onLine`.
  * A failed run keeps the end of the output in the error.
  */
-async function runPackageManager({ command, args: input, packageManager, cwd, onLine }: PackageManagerRun): Promise<void> {
+async function runPackageManager({ command, args: input, packageManager, cwd, onLine }: RunPackageManagerOptions): Promise<void> {
   const { command: bin, args } = resolveCommand(packageManager.agent, command, input)!
   // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled run.
   const result = x(bin, args, {
