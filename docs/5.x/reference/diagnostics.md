@@ -39,7 +39,7 @@ next: fix the errors above, then run `kubb generate` again
 
 ::
 
-An interactive terminal gets the Terminal format. CI, a pipe, or an AI agent gets the Plain format, the [plain output](/docs/5.x/reference/commands/generate#plain-output), which names the reporting plugin in brackets after the code.
+An interactive terminal gets the Terminal format. CI, a pipe, or an AI agent gets the Plain format, the [plain output](/docs/5.x/reference/commands/generate#plain-output). A problem a plugin reported names that plugin in brackets after the code.
 
 | Severity | Effect                                            |
 | -------- | ------------------------------------------------- |
