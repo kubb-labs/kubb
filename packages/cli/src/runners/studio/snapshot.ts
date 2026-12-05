@@ -219,7 +219,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
   const logLevel = logLevelMap[options.logLevel ?? 'info']
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
-  // The steps below are the CI log; the run's own summary and problems only show when asked for with --log-level verbose.
+  // The steps below are the CI log. The run's summary and warnings show with --log-level verbose, its errors always.
   installReporters({
     hooks,
     logLevel: logLevel > logLevelMap.info ? logLevel : logLevelMap.silent,

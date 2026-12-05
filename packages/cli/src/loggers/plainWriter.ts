@@ -7,14 +7,14 @@ import type { LoggerWriter } from './types.ts'
 export const SYMBOLS = { info: 'ℹ', warn: '⚠', error: '✗', step: '◇' } as const
 
 /**
- * Draws with one `write` call per line or block, without color, e.g. `console.error` so stdout
- * carries only JSON. Nothing animates, so a spinner prints its messages as lines. A block of
+ * Draws through `write`, such as `console.error` so stdout carries only JSON, one call per line
+ * or block and without color. Nothing animates, so a spinner prints its messages as lines. A block of
  * several lines, such as a summary, gets a blank line before and after it, so each block reads on
  * its own while single lines stay together.
  */
 export function createPlainWriter(write: (line: string) => void): LoggerWriter {
-  let previous: 'none' | 'line' | 'block' = 'none'
-  const print = (text: string) => {
+  let previous: 'line' | 'block' | undefined
+  function print(text: string): void {
     const kind = text.includes('\n') ? 'block' : 'line'
     const gap = previous === 'block' || (kind === 'block' && previous === 'line')
     previous = kind

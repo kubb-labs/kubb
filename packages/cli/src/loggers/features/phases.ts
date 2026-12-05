@@ -77,7 +77,7 @@ function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
   if (result.stderr) console.error(result.stderr)
 }
 
-// A failed command's own output for plain output, under the command it came from.
+// A failed command's own output, under the command it came from, for the plain summary.
 function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<string> {
   if (result.success) {
     return []
@@ -100,7 +100,7 @@ export class Phases {
   readonly #spinner: Spinner
   #phase: Phase | null = null
   #commands = new Map<string, { hrStart: [number, number]; lines: Array<string> }>()
-  // A failed command's output in plain output, which waits for its summary.
+  // A failed command's output, held until the plain summary prints.
   #failedOutput: Array<string> = []
 
   constructor({ ctx, spinner }: PhasesOptions) {
@@ -253,7 +253,7 @@ export class Phases {
     this.#writeOutput(lines)
   }
 
-  /** Hands over the failed command output held for plain output. */
+  /** Hands over the failed command output held for the plain summary. */
   takeFailedOutput(): Array<string> {
     return this.#failedOutput.splice(0)
   }

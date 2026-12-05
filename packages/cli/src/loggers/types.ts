@@ -25,8 +25,8 @@ export type WriterProgress = {
 }
 
 /**
- * How one logger draws. `installLogger` decides what a run says and in what order; a writer
- * decides only how each line looks, so every logger reports the same run the same way.
+ * How one logger draws. `installLogger` decides what a run says and in what order, and a writer how
+ * each line looks. The rich writer gets the live view, the plain one each config's summary.
  */
 export type LoggerWriter = {
   /**

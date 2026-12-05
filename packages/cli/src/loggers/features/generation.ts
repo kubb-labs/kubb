@@ -123,15 +123,12 @@ class Generation {
 
   // An arrow function, because the `cli` reporter calls it without the instance.
   renderSummary: SummaryRenderer = (lines, { status }) => {
-    const { ctx, spinner, progress, printer } = this.#options
+    const { ctx, printer } = this.#options
     if (ctx.silent || !ctx.groupOpen) {
       return
     }
 
-    spinner.stop()
-    progress.stop()
-    if (ctx.human) this.#closeGroup(status)
-    ctx.groupOpen = false
+    this.#closeGroup(status)
     ctx.writer.diagnostic([...lines])
     if (!ctx.human) {
       printer.discard()
