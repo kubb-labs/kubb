@@ -57,6 +57,19 @@ export type ReportersOptions = {
   outputCheck?: Pick<OutputCheck, 'compare' | 'original'>
   /** Set to `false` to count the changes of a dry run without `kubb-lock.json`. */
   lockfile?: boolean
+  /** Shares the spec positions and versions with the other reporters of the run, so each is read once. */
+  lookups?: ReportLookups
+}
+
+/** Where each problem sits in the spec, and the installed versions, cached for the reporters that print them. */
+export type ReportLookups = {
+  positions: WeakMap<ReadonlyArray<Diagnostic>, ReturnType<typeof locateDiagnostics>>
+  versions: Map<string, Promise<Versions | undefined>>
+}
+
+/** An empty {@link ReportLookups}. Pass the same one to every `installReporters` call of a run. */
+export function createReportLookups(): ReportLookups {
+  return { positions: memo.create({ weak: true }), versions: memo.create() }
 }
 
 // The `cli` result shows the counted changes, including files the run left as they were.
@@ -87,9 +100,20 @@ class Reporters {
   readonly #seen = new Set<string>()
   readonly #outputCheck: ReportersOptions['outputCheck']
   // An array config often shares one root, so its `node_modules` is read once.
-  readonly #versions = memo.create<string, Promise<Versions | undefined>>()
+  readonly #lookups: ReportLookups
 
-  constructor({ hooks, logLevel, reporters, writer = defaultWriter(), dryRun = false, fileChanges = false, outputCheck, lockfile = true }: ReportersOptions) {
+  constructor({
+    hooks,
+    logLevel,
+    reporters,
+    writer = defaultWriter(),
+    dryRun = false,
+    fileChanges = false,
+    outputCheck,
+    lockfile = true,
+    lookups = createReportLookups(),
+  }: ReportersOptions) {
+    this.#lookups = lookups
     const hasJson = reporters.some((reporter) => reporter.name === 'json')
     const audience = writer.mode === 'rich' ? 'human' : 'agent'
     this.#selected = reporters.flatMap((reporter) => {
@@ -120,6 +144,8 @@ class Reporters {
       this.#pluginFiles?.clear()
       this.#seen.clear()
     })
+    // A Studio command can install a plugin, so the next run reads the versions again.
+    hooks.hook('studio:command', () => lookups.versions.clear())
 
     // `json` and the plain summary print where a problem sits in the spec and the installed versions. The human `cli`
     // summary draws its own code frame through the logger.
@@ -167,13 +193,15 @@ class Reporters {
   }
 
   #readVersions(root: string): Promise<Versions | undefined> {
-    return memo(this.#versions, root, () => readVersions(root).catch(() => undefined))
+    return memo(this.#lookups.versions, root, () => readVersions(root).catch(() => undefined))
   }
 
   /** Where each problem sits in the config's input, when that input is a local file. */
   async #locate({ config, diagnostics }: { config: Config; diagnostics: ReadonlyArray<Diagnostic> }) {
     const input = getInputPath(config)
-    return locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics })
+    return memo(this.#lookups.positions, diagnostics, () =>
+      locateDiagnostics({ adapter: config.adapter, input: input && resolve(config.root, input), root: resolve(config.root), diagnostics }),
+    )
   }
 
   /** The run's totals: the check's comparison, or what the tracker counted. */

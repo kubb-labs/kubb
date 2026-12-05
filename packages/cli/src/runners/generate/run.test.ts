@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
@@ -24,8 +24,7 @@ import {
 } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../config.ts'
-import { createPlainWriter } from '../../loggers/plainWriter.ts'
-import type { LoggerWriter } from '../../loggers/types.ts'
+import { createRichLines } from '../../mocks.ts'
 import * as telemetry from '../../telemetry.ts'
 import * as log from '../../ui/log.ts'
 import * as mascot from '../../ui/mascot.ts'
@@ -39,16 +38,11 @@ beforeEach(() => void vi.stubEnv('KUBB_HOME', kubbHome))
 afterEach(() => void vi.unstubAllEnvs())
 afterAll(() => rmSync(kubbHome, { recursive: true, force: true }))
 
-/** Draws the rich view as lines on `console.log`, without the blank lines plain output adds. */
-function createRichLines(): LoggerWriter {
-  return { ...createPlainWriter((line) => console.log(line.replace(/^\n/, ''))), mode: 'rich' }
-}
-
-/** Runs as on an interactive terminal, drawn through {@link createRichLines}, without colors. */
+/** Runs as on an interactive terminal, drawn as lines on `console.log`, without colors. */
 function useRichOutput(): Disposable {
   const spies = [
     vi.spyOn(env, 'isRichOutput').mockReturnValue(true),
-    vi.spyOn(log, 'writer').mockImplementation(createRichLines),
+    vi.spyOn(log, 'writer').mockImplementation(() => createRichLines((line) => console.log(line))),
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true),
   ]
   const { hasColors } = process.stdout
@@ -80,6 +74,7 @@ type BootstrapOptions = {
   force?: boolean
   lockfile?: boolean
   dryRun?: boolean
+  watch?: boolean
 }
 
 /**
@@ -96,6 +91,7 @@ async function bootstrap({
   force,
   lockfile = true,
   dryRun,
+  watch = false,
 }: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone, since `json` keeps it for the report.
@@ -120,7 +116,7 @@ async function bootstrap({
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel, watch: false, reporters, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch, reporters, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -314,10 +310,11 @@ describe('reporters', () => {
     expect(lines.stdout.join('\n').match(/^error KUBB_/gm)).toHaveLength(1)
   })
 
-  it('prints the plain summary for a config whose reporters leave out cli', async () => {
+  it('prints no summary for a config whose reporters leave out cli, as in an interactive terminal', async () => {
     const lines = await bootstrap({ configs: [{ ...config, reporters: [jsonReporter] } as unknown as Config] })
 
-    expect(lines.stdout.join('\n')).toMatch(/^✗ kubb generate failed · 1 error · /)
+    expect(lines.stdout).toStrictEqual([])
+    expect(lines.at(-1)).toBe('exit 1')
   })
 
   it('prints nothing of its own in plain output when only another reporter runs', async () => {
@@ -339,7 +336,7 @@ describe('reporters', () => {
     expect(stdout).not.toMatch(/^. kubb generate/m)
   })
 
-  it('lets json own stdout when plain output passes --reporter json', async () => {
+  it('lets json own stdout outside an interactive terminal', async () => {
     const lines = await bootstrapWritten({ configs: [config as unknown as Config], reporters: ['json'] })
 
     expect(lines.stdout).toStrictEqual([])
@@ -694,7 +691,7 @@ describe('check', () => {
 
   it.each([
     [true, '⚠ No readable kubb-lock.json, so a file the formatter or linter changed shows as out of date.'],
-    [false, 'note: no readable kubb-lock.json, so files the formatter or linter changed show as out of date'],
+    [false, 'note: No readable kubb-lock.json, so a file the formatter or linter changed shows as out of date.'],
   ])('exits 1 and names kubb-lock.json when formatted output has no lockfile (rich: %s)', async (rich, note) => {
     const { config, root } = await generated()
     rmSync(join(root, 'kubb-lock.json'))
@@ -766,6 +763,23 @@ describe('check', () => {
 
       expect(lines.stdout).toStrictEqual(['✓ kubb generate · up to date (kubb-lock.json) · nothing generated. Pass --force to generate anyway.'])
       expect(snapshot()).toStrictEqual(before)
+    })
+
+    it('prints nothing when it skips the build at --silent', async () => {
+      const { config } = await fromSpecFile()
+
+      const lines = await bootstrap({ configs: [config()], logLevel: 'silent' })
+
+      expect(lines.stdout).toStrictEqual([])
+    })
+
+    it('says it skipped the build in an interactive terminal', async () => {
+      const { config } = await fromSpecFile()
+      using logStep = vi.spyOn(log, 'logStep')
+
+      await bootstrap({ configs: [config()], rich: true })
+
+      expect(logStep).toHaveBeenCalledWith('kubb-lock.json is up to date, generation is skipped. Use --force to generate anyway.')
     })
 
     it.each([
@@ -919,6 +933,34 @@ describe('check', () => {
     process.exitCode = undefined
     expect(stdout).toHaveBeenCalledOnce()
     expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toHaveLength(1)
+  })
+
+  it('names the watched file once in plain output', async () => {
+    const target = project()
+    const spec = join(target.root, 'openapi.json')
+    writeFileSync(spec, JSON.stringify(target.config.input))
+    const watched = { ...target.config, input: spec } as Config
+    const lines: Array<string> = []
+    using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(String(line)))
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
+    using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
+    using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    const running = run({ logLevel: 'info', watch: true, lockfile: true })
+
+    await vi.waitFor(() => expect(lines.some((line) => line.startsWith('watching: '))).toBe(true), { timeout: 10_000 })
+    process.emit('SIGTERM')
+    await running
+    process.exitCode = undefined
+
+    expect(lines.filter((line) => line.startsWith('watching: '))).toStrictEqual([`watching: ${relative(process.cwd(), spec)}`])
+  })
+
+  it('says in plain output that watch mode generates once without a local input file', async () => {
+    const lines = await bootstrap({ configs: [project().config], watch: true })
+
+    expect(lines.stdout.some((line) => line.includes('Watch mode only follows a local `input` file'))).toBe(true)
   })
 
   it('sends telemetry for the first watch build only', async () => {

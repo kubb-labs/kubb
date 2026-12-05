@@ -21,17 +21,13 @@ import {
 import { createMockedPlugin } from '@kubb/core/mocks'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createRichLines } from '../mocks.ts'
 import * as env from '../utils/env.ts'
+import * as versions from './versions.ts'
 import installReporters from './reporters.ts'
 import { createPlainWriter } from './plainWriter.ts'
-import type { LoggerWriter } from './types.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
-
-/** Draws the human view as lines, so an assertion can read what a person at a terminal sees. */
-function createRichLines(write: (line: string) => void): LoggerWriter {
-  return { ...createPlainWriter(write), mode: 'rich' }
-}
 
 /**
  * Writes the way `FileManager.write` does: one read of the stored file, skipped under a folder that
@@ -670,6 +666,24 @@ describe('studio session events', () => {
     expect(lines).toContainEqual(expect.stringMatching(/^14:09:13 {2}generate {3}by Stijn {9}✓ 122 files in \S+ \(3 plugins, in memory\)$/))
     expect(lines).toContain('14:09:13  generate   by Ana           ✖ 1 error, see Studio')
     expect(lines).toContain('14:09:13  saveConfig by Stijn Van Hulle-Peeters ✓ (applied 1/1 edits to kubb.config.ts)')
+  })
+
+  it('prints each run in full before its line, and reads the versions again after a command', async () => {
+    using readVersions = vi.spyOn(versions, 'readVersions').mockResolvedValue({ kubb: '5.0.6', packages: {} })
+    const storage = memoryStorage()
+    const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [{}], storage } as unknown as Config
+    const lines = await render(async (hooks) => {
+      for (const info of ['first', 'second']) {
+        await hooks.callHook('kubb:generation:start', { config })
+        await hooks.callHook('kubb:generation:end', { config, storage, diagnostics: [], filesCreated: 2, status: 'success' })
+        await hooks.callHook('studio:command', { command: 'generate', info })
+      }
+    })
+
+    expect(readVersions).toHaveBeenCalledTimes(2)
+    const summary = lines.findIndex((line) => line.includes('✓ kubb generate'))
+    expect(lines[summary]).toContain('versions: kubb 5.0.6')
+    expect(lines[summary + 1]).toMatch(/generate .*\(first\)$/)
   })
 
   it('drops everything but errors at silent', async () => {

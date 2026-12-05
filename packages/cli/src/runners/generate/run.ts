@@ -25,7 +25,7 @@ import {
 import { version } from '../../../package.json'
 import { type RunResult, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
-import installReporters, { selectReporters } from '../../loggers/reporters.ts'
+import installReporters, { createReportLookups, selectReporters } from '../../loggers/reporters.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
@@ -167,15 +167,25 @@ function logRebuild({ diff: { schemas, operations }, durationMs }: { diff: Build
  * the reporters once. A signal sets the exit code to 130 or 143. Returns whether the build succeeded
  * when there is no file to watch.
  */
-async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { quiet: boolean }): Promise<boolean> {
+async function watch({
+  configs,
+  hooks,
+  quiet,
+  plain,
+  silent,
+  lockfile,
+}: GenerateOptions & { quiet: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
+  // Plain output also says whether the run watches. `json` owns stdout.
+  const announces = !quiet || (plain && !silent)
   const watchPaths = [...new Set(configs.flatMap(({ input }) => (typeof input === 'string' && getInputKind(input) === 'file' ? [input] : [])))]
   if (!watchPaths.length) {
-    if (!quiet) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
+    if (announces) logWarn('Watch mode only follows a local `input` file, so the configs are generated once.')
     return generate({ configs, hooks, lockfile })
   }
   nameProcess()
 
-  const label = styleText('yellow', `Watching ${watchPaths.map((watchPath) => path.relative(process.cwd(), watchPath)).join(', ')}`)
+  const watched = watchPaths.map((watchPath) => path.relative(process.cwd(), watchPath)).join(', ')
+  const label = styleText('yellow', `Watching ${watched}`)
   const tracker = createBuildTracker(hooks)
   let previous: BuildSnapshot | undefined
   // Don't removeAll() between builds, that would also drop logger and lifecycle
@@ -188,11 +198,13 @@ async function watch({ configs, hooks, quiet, lockfile }: GenerateOptions & { qu
     const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
     tracked = true
     const snapshot = tracker.take()
+    const first = !previous
     if (previous && !quiet) logRebuild({ diff: diffBuilds(previous, snapshot), durationMs: getElapsedMs(hrStart) })
     previous = snapshot
 
-    // `json` owns stdout, and plain output carries only the results, so the step line and the tip stay out.
+    // `json` owns stdout, so the step line and the tip stay out. Plain output names the watched files once.
     if (!quiet) logStep(armKeys ? `${label}  ${styleText('dim', 'r rebuild · q quit')}` : label)
+    else if (first && announces) console.log(`watching: ${watched}`)
     armKeys?.()
     if (succeeded && !quiet) {
       logSpacer()
@@ -345,14 +357,15 @@ async function generateOrSkip({
   watchMode,
   canSkip,
   plain,
-}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean }): Promise<boolean> {
+  silent,
+}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
   if (canSkip && (await isUpToDate(configs))) {
-    if (plain) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
+    if (plain && !silent) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
     else if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
     return true
   }
 
-  return watchMode ? watch({ configs, hooks, quiet, lockfile }) : generate({ configs, hooks, force, lockfile })
+  return watchMode ? watch({ configs, hooks, quiet, plain, silent, lockfile }) : generate({ configs, hooks, force, lockfile })
 }
 
 /**
@@ -474,20 +487,19 @@ async function loadConfigsWithBanner({
 function outputMode({ requestedNames, logLevel }: { requestedNames: ReadonlyArray<ReporterName>; logLevel: number }) {
   const json = requestedNames.includes('json')
   const plain = !json && !isRichOutput()
+  const silent = logLevel <= logLevelMap.silent
 
-  return { json, plain, quiet: logLevel <= logLevelMap.silent || json || plain }
+  return { json, plain, silent, quiet: silent || json || plain }
 }
 
 /**
  * The reporters to run: the config's own, or the built-ins `defineConfig` registers when it has none, narrowed to
- * `requestedNames`. Plain output is the `cli` summary, so it gets `cli` even from a config that registers reporters
- * without it.
+ * `requestedNames`.
  */
-function pickReporters({ configs, requestedNames, plain }: { configs: Array<Config>; requestedNames: Array<ReporterName>; plain: boolean }): Array<Reporter> {
+function pickReporters({ configs, requestedNames }: { configs: Array<Config>; requestedNames: Array<ReporterName> }): Array<Reporter> {
   const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
-  const available = plain && !configured.some((reporter) => reporter.name === 'cli') ? [...configured, cliReporter] : configured
 
-  return selectReporters(available, requestedNames)
+  return selectReporters(configured, requestedNames)
 }
 
 /**
@@ -526,10 +538,11 @@ export async function run({
   // built-in reporters on the config; a config exported without it falls back to them below.
   const requestedNames: Array<ReporterName> = cliReporters?.length ? cliReporters : ['cli']
 
-  const { json, plain, quiet } = outputMode({ requestedNames, logLevel })
+  const { json, plain, silent, quiet } = outputMode({ requestedNames, logLevel })
+  const lookups = createReportLookups()
 
   // The run log goes to stderr in `json` mode, so an error with no report entry is never silent and stdout stays one JSON document.
-  if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error) })
+  if (json) installReporters({ hooks, logLevel, reporters: [cliReporter], writer: createPlainWriter(console.error), lookups })
 
   const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, cliReporters, hooks, logLevel, quiet, json, plain })
   if (!configs) {
@@ -538,8 +551,8 @@ export async function run({
     return
   }
 
-  const reporters = pickReporters({ configs, requestedNames, plain })
-  installReporters({ hooks, logLevel, reporters, dryRun, outputCheck, lockfile })
+  const reporters = pickReporters({ configs, requestedNames })
+  installReporters({ hooks, logLevel, reporters, dryRun, outputCheck, lockfile, lookups })
 
   await hooks.callHook('kubb:lifecycle:start', { version })
 
@@ -550,7 +563,7 @@ export async function run({
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
     // Only `cli` can do without the results of a build. The others report on each config.
     const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean) && requestedNames.every((name) => name === 'cli')
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip, plain })
+    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip, plain, silent })
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()
@@ -558,7 +571,7 @@ export async function run({
 
     await hooks.callHook('kubb:lifecycle:end')
     drained = true
-    reportOutcome({ succeeded, failureExitCode, outputCheck, json, silent: logLevel <= logLevelMap.silent, lockfile })
+    reportOutcome({ succeeded, failureExitCode, outputCheck, json, silent, lockfile })
 
     // Watch mode prints a tip after each successful build. Regular generate commands need to
     // print one explicitly after the lifecycle group has closed so it stays outside the group.
