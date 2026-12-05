@@ -136,9 +136,11 @@ The extensions the plugin uses when present, or needs only for some option value
 ### `runtimeDependencies`
 
 :::field{type="Record<string, string>"}
-The npm packages the generated code imports, each with the semver range it supports, such as `{ "zod": "^4.0.0" }` for `@kubb/plugin-zod`. [`kubb add`](/docs/5.x/reference/commands/add#add-runtime-dependencies) installs the ones the project's `dependencies` and `devDependencies` lack as `dependencies`, because the app ships them. Each key must be an npm package name, and each value a semver range. A tag such as `latest`, a URL, or a `file:`, `npm:`, or `workspace:` spec makes the manifest invalid.
+The npm packages the generated code imports, each with the semver range it supports, such as `{ "zod": "^4.0.0" }` for `@kubb/plugin-zod`. [`kubb add`](/docs/5.x/reference/commands/add#add-runtime-dependencies) installs the ones the project lacks.
 
-List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since `kubb add` would put it in `dependencies`. The field is optional, so a manifest without it stays valid.
+Each key must be an npm package name, and each value a semver range. A tag such as `latest`, a URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec makes the manifest invalid, and Kubb skips the extension.
+
+List only libraries the app ships. Leave out test tooling, such as `msw`, `cypress`, or `@playwright/test`, since `kubb add` would put it in `dependencies`.
 :::
 
 ### `compatibility`

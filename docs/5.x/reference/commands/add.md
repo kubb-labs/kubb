@@ -48,7 +48,7 @@ Without an id, `kubb add` lists the registry. Typing filters on the id, display 
 
 ## Preview and summary {#add-preview}
 
-Before it asks, the CLI shows the required plugins, the packages to install, the [runtime libraries](#add-runtime-dependencies) the project lacks, and the config lines to add:
+Before it asks, the CLI shows the required plugins, the packages to install, the [runtime libraries](#add-runtime-dependencies) the project lacks (left out with `--no-install`), and the config lines to add:
 
 ```text [Output]
 ◇  Plugin plugin-mcp v5.9.5 · Generates a Model Context Protocol server from your OpenAPI spe…
@@ -77,10 +77,10 @@ When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks
 
 ## Runtime libraries {#add-runtime-dependencies}
 
-Some plugins generate code that imports a library, such as `zod` for `@kubb/plugin-zod`, and list it in the [`runtimeDependencies`](/docs/5.x/reference/kit/manifest#runtimedependencies) field of their manifest. After `kubb add` installs the plugins, it installs each listed library that the project's `dependencies` and `devDependencies` lack, as a regular dependency, because the app ships it. It leaves a library the project already lists at its version.
+Some plugins generate code that imports a library, such as `zod` for `@kubb/plugin-zod`, and list it in the [`runtimeDependencies`](/docs/5.x/reference/kit/manifest#runtimedependencies) field of their manifest. After `kubb add` installs the plugins, it installs each listed library that the project's `dependencies` and `devDependencies` lack, as a regular dependency, because the app ships it. It leaves a library the project already lists at its version, and warns when that version is outside the plugin's range.
 
-- When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`.
-- When that install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as it does with `--no-install`.
+- When two plugins list the same library, the narrower range wins, such as `zod@^4.2.0` for `@kubb/plugin-mcp` over `^4.0.0` for `@kubb/plugin-zod`. When the ranges do not overlap, the range of the plugin you asked for wins, and `kubb add` warns.
+- When the library install fails, `kubb add` still configures the plugins, warns, and exits with code 1. The summary names the libraries to add by hand, as it does with `--no-install`.
 - A plugin without `runtimeDependencies`, such as most community plugins, skips this step.
 
 ## Config changes {#add-config}
@@ -108,12 +108,12 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 
 ## Exit codes {#exit-codes}
 
-| Code | When                                                                                        |
-| ---- | ------------------------------------------------------------------------------------------- |
-| `0`  | The extension is added, or a prompt was canceled.                                           |
-| `1`  | The id is invalid, unknown, or missing with `--yes`.                                        |
-| `1`  | The registry cannot be read, or the extension does not support the Kubb or Node.js version. |
-| `1`  | No config is found for a plugin or parser, the install fails, or the config edit fails.     |
+| Code | When                                                                                                                                            |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The extension is added, or a prompt was canceled.                                                                                               |
+| `1`  | The id is invalid, unknown, or missing with `--yes`.                                                                                            |
+| `1`  | The registry cannot be read, or the extension does not support the Kubb or Node.js version.                                                     |
+| `1`  | No config is found for a plugin or parser, an install fails, or the config edit fails. A failed runtime library install still edits the config. |
 
 ## Less common cases {#less-common-cases}
 
@@ -121,13 +121,14 @@ Some plugins generate code that imports a library, such as `zod` for `@kubb/plug
 
 The summary lists the packages, the added calls, the next step (`kubb generate`), and the extension's options page. Its title gives the outcome:
 
-| Summary title                             | When                                                                    |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| `Plugin ready`                            | Installed and added to the config.                                      |
-| `Plugin configured`                       | Added to the config with `--no-install`.                                |
-| `Plugin already configured`               | The plugin was already in the config.                                   |
-| `Plugin needs configuration`              | Installed, but the printed snippet must be added to the config by hand. |
-| `Plugin configured; dependencies missing` | Added without the declined required plugins.                            |
+| Summary title                                  | When                                                                       |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| `Plugin ready`                                 | Installed and added to the config.                                         |
+| `Plugin configured`                            | Added to the config with `--no-install`.                                   |
+| `Plugin already configured`                    | The plugin was already in the config.                                      |
+| `Plugin needs configuration`                   | Installed, but the printed snippet must be added to the config by hand.    |
+| `Plugin configured; dependencies missing`      | Added without the declined required plugins.                               |
+| `Plugin configured; runtime libraries missing` | Installed and added to the config, but the runtime library install failed. |
 
 Adapters and parsers say `Adapter` and `Parser` instead, except in `Plugin configured; dependencies missing`, which every kind uses.
 

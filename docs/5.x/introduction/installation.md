@@ -127,7 +127,7 @@ Kubb writes the generated files to `output.path`.
 ## Install runtime libraries
 
 > [!IMPORTANT]
-> Install the libraries your generated code imports. `kubb init` and `kubb add` install only Kubb packages. An Axios client needs `axios`, and React Query hooks need `react` and `@tanstack/react-query`. Each plugin page lists its requirements.
+> `kubb add` installs the libraries a plugin's generated code imports. `kubb init` installs only Kubb packages, so add those libraries by hand: an Axios client needs `axios`, and React Query hooks need `react` and `@tanstack/react-query`. Each plugin page lists its requirements.
 
 ## Add plugins later
 
