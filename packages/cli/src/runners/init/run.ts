@@ -197,7 +197,8 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     const packageManager = await detectPackageManager(cwd)
     const specs = await findSpecFiles(cwd)
     const versions = new Map((await readInstalledPackages({ root: cwd })).map((item) => [item.package, item.version]))
-    const runtimeOf = (plugins: Array<RegistryEntry>) => missingRuntimeDependencies({ targets: plugins, versions })
+    const runtimeOf = (plugins: Array<RegistryEntry>) =>
+      missingRuntimeDependencies({ targets: plugins, versions, installing: [KUBB_PACKAGE_NAME, ...plugins.map((entry) => entry.artifact.package)] })
 
     if (!yes) {
       logStep(`Package manager  ${packageManager.name}`)

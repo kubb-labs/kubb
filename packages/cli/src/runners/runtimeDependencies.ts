@@ -37,15 +37,18 @@ function pickRange({ plugin, name, range, current }: { plugin: string; name: str
  * plugin that needs `zod@^4.2.0` is not held back by one that accepts `^4.0.0`, and two ranges that only partly
  * overlap become the versions both allow. When the two do not overlap, the later target's range wins, so
  * callers put the extension the user asked for last.
- * A listed package stays at its version.
+ * A listed package stays at its version, and so does a package in `installing`, which the same command installs
+ * at the version the registry pins.
  * Logs a warning when an installed version is outside a range, or when two ranges do not overlap.
  */
 export function missingRuntimeDependencies({
   targets,
   versions,
+  installing = [],
 }: {
   targets: Array<{ manifest: ExtensionManifest }>
   versions: Map<string, string | undefined>
+  installing?: Array<string>
 }): Map<string, string> {
   const ranges = new Map<string, string>()
   for (const { manifest } of targets) {
@@ -53,7 +56,7 @@ export function missingRuntimeDependencies({
       const installed = versions.get(name)
       if (installed !== undefined && isValid(installed) && !satisfies(installed, range))
         logWarn(`${manifest.name} needs ${name}@${range}, and ${installed} is installed.`)
-      if (!versions.has(name)) ranges.set(name, pickRange({ plugin: manifest.name, name, range, current: ranges.get(name) }))
+      if (!versions.has(name) && !installing.includes(name)) ranges.set(name, pickRange({ plugin: manifest.name, name, range, current: ranges.get(name) }))
     }
   }
   return ranges

@@ -278,7 +278,7 @@ export async function run({ id: input, configPath, yes, install, dryRun = false 
       ...targets.filter((target) => target === entry || !versions.has(target.artifact.package)).map((target) => installSpec(target.artifact)),
       ...bundled.map((name) => (kubbVersion ? `${name}@${kubbVersion}` : name)),
     ]
-    const runtime = missingRuntimeDependencies({ targets, versions })
+    const runtime = missingRuntimeDependencies({ targets, versions, installing: [...targets.map((target) => target.artifact.package), ...bundled] })
     const runtimeSpecs = toRuntimeSpecs(runtime)
     logStep(`${kind} ${styleText('cyan', manifest.name)} v${artifact.version} · ${summarize(manifest.description)}`)
     logBlock([

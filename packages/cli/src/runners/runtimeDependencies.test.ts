@@ -18,4 +18,10 @@ describe('missingRuntimeDependencies', () => {
 
     expect(missingRuntimeDependencies({ targets, versions: new Map() })).toStrictEqual(new Map([['zod', '^4.0.0 >=4.1.0 <5.0.0']]))
   })
+
+  it('leaves out a package the same command installs, so it keeps its pinned version', () => {
+    const targets = [target('plugin-a', { '@kubb/plugin-ts': '^4.0.0', zod: '^4.0.0' })]
+
+    expect(missingRuntimeDependencies({ targets, versions: new Map(), installing: ['@kubb/plugin-ts'] })).toStrictEqual(new Map([['zod', '^4.0.0']]))
+  })
 })
