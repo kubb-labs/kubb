@@ -395,15 +395,11 @@ async function addExtension({
 }
 
 /**
- * Installs extensions from the Kubb registry at their reviewed version and, for a plugin or a parser,
- * adds each to `kubb.config.ts`, offering to add the plugins it needs as well. An adapter is never
- * written: the command prints the snippet to swap it in by hand. Without ids, asks which ones from the
- * extensions the project has not installed. Runs the ids one after the other, each after the plugins it
- * needs, with its own preview, confirmation, and summary, and keeps a failed id's exit code. Ctrl+C or
- * Esc at a question stops the run. Refuses an extension when the running Kubb or Node.js version is
- * outside its compatibility. After the extensions, installs the `runtimeDependencies` the project lacks
- * as regular dependencies. When that install fails, it warns, still edits the config, and sets exit
- * code 1. With `dryRun`, stops after each preview: installs nothing and leaves the config as it is.
+ * Installs registry extensions at their reviewed version, or the ones picked when `ids` is empty, and adds each
+ * plugin or parser to `kubb.config.ts`. An adapter is printed as a snippet instead. Runs the ids one at a time, each
+ * after the plugins it needs, and keeps a failed id's exit code. Ctrl+C or Esc stops the run. Refuses an extension
+ * outside the running Kubb or Node.js version. Then installs the `runtimeDependencies` the project lacks, and sets
+ * exit code 1 when that fails. With `dryRun`, stops after each preview.
  */
 export async function run({ ids, configPath, yes, install, dryRun = false }: AddOptions): Promise<void> {
   const cwd = process.cwd()
@@ -412,7 +408,6 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
 
   try {
     const registry = registryUrl()
-    // The list to pick from needs a person at a terminal.
     if (!ids.length && !isInteractiveRun({ yes }))
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,

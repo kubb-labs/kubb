@@ -251,12 +251,10 @@ async function removeExtension({
 }
 
 /**
- * Removes plugins or parsers from `kubb.config.ts` and uninstalls their packages. Without ids, asks
- * which of the installed ones to remove. Runs the ids one after the other, each before the plugins it
- * needs, with its own preview, confirmation, and summary, and keeps a failed id's exit code. Ctrl+C or
- * Esc at a question stops the run. Refuses the adapter, which the config needs, and an extension
- * another one in the config depends on. With `dryRun`, stops after each preview: uninstalls nothing
- * and leaves the config as it is.
+ * Removes plugins or parsers from `kubb.config.ts` and uninstalls their packages, or the ones picked when `ids` is
+ * empty. Runs the ids one at a time, each before the plugins it needs, and keeps a failed id's exit code. Ctrl+C or
+ * Esc stops the run. Refuses the adapter and an extension another one in the config depends on. With `dryRun`, stops
+ * after each preview.
  */
 export async function run({ ids, configPath, yes, uninstall, dryRun = false }: RemoveOptions): Promise<void> {
   const cwd = process.cwd()
@@ -264,7 +262,6 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
   logIntro({ title: isInteractiveRun({ yes, dryRun }) ? undefined : styleText('bgCyan', styleText('black', ' Kubb Remove ')) })
 
   try {
-    // The list to pick from needs a person at a terminal.
     if (!ids.length && !isInteractiveRun({ yes }))
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,

@@ -56,10 +56,7 @@ export function toShortId(id: string): string {
  * The row an extension picker shows, as Kubb Studio's pickers do: the short id, `(community)` for an id that keeps
  * its owner, then `text`, such as a description or a version change, when it is not empty.
  *
- * @example Official extension
- * `extensionLabel({ id: 'kubb-labs/plugin-zod', text: '1.0.0 → 1.1.0' })` gives `plugin-zod · 1.0.0 → 1.1.0`
- *
- * @example Community extension
+ * @example
  * `extensionLabel({ id: 'acme/plugin-graphql', text: 'GraphQL operations' })` gives `acme/plugin-graphql (community) · GraphQL operations`
  */
 export function extensionLabel({ id, text }: { id: string; text: string }): string {
@@ -69,16 +66,10 @@ export function extensionLabel({ id, text }: { id: string; text: string }): stri
   return `${shortId}${community}${text ? ` · ${text}` : ''}`
 }
 
-/**
- * The picker option for the extension `id`: the id as its value, and the row {@link extensionLabel} builds with `text`.
- */
 export function extensionOption({ id, text }: { id: string; text: string }): { value: string; label: string } {
   return { value: id, label: extensionLabel({ id, text }) }
 }
 
-/**
- * Compares two extensions by short id, the order every extension picker lists them in.
- */
 export function byShortId(a: { id: string }, b: { id: string }): number {
   return toShortId(a.id).localeCompare(toShortId(b.id))
 }
