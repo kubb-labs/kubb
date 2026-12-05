@@ -11,9 +11,9 @@ navigation:
 
 # Connect a project to Kubb Studio
 
-[Kubb Studio](https://kubb.studio) lets you generate and review your project's clients, types, schemas, hooks, and mocks from the browser. `kubb studio` connects your project as an agent: Studio sends the job, and Kubb runs on your machine.
+[Kubb Studio](https://kubb.studio) lets you generate and review your project's code from the browser. `kubb studio` connects your project as an agent: Studio sends the job, and Kubb runs on your machine.
 
-`kubb studio` needs Kubb 5.30.1 or later. Studio refuses older agents. Pick the agent that fits:
+`kubb studio` needs Kubb 5.30.1 or later, and Studio refuses older agents. Pick the agent that fits:
 
 | Agent                                                        | Runs on             | Use it for                                                                        |
 | ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ Run this in your project folder:
 kubb studio
 ```
 
-Approve the pairing code in Studio and answer the permission prompts. Keep the command running, select the agent in Studio, and generate. Each project folder pairs as its own agent.
+Approve the pairing code in Studio and answer the permission prompts. Keep the command running, then select the agent in Studio and generate. Each project folder pairs as its own agent.
 
 ## Choose permissions {#permissions}
 
@@ -49,7 +49,7 @@ See [Permissions](/docs/5.x/reference/permissions) for every flag, such as `--al
 
 ## Review and save generated files
 
-Connect with both flags to view contents and diffs, then write the files to disk:
+Connect with both flags to view contents and diffs and write the files to disk:
 
 ```shell [Terminal]
 kubb studio --allow-read --allow-write
@@ -70,4 +70,4 @@ kubb studio stop                 # end the background connection
 See [Background connection](/docs/5.x/reference/commands/studio#background-connection) for worker states, logs, and restarts.
 
 > [!IMPORTANT]
-> Without a TTY, the CLI skips the permission prompts, so pass the flags the run needs. In CI it does not pair either: use [`kubb studio snapshot`](/docs/5.x/integrations/ci) with a CI API key.
+> Without a TTY, the CLI skips the permission prompts, so pass the flags the run needs. In CI it does not pair either, so use [`kubb studio snapshot`](/docs/5.x/integrations/ci) with a CI API key.

@@ -13,11 +13,9 @@ navigation:
 
 Start with the types, then replace one [orval](https://orval.dev) ([GitHub](https://github.com/orval-labs/orval)) output at a time: the client, the query hooks, the Zod schemas, and the mocks. You can stop after any step.
 
-The examples move an orval config with `client: 'react-query'`, `httpClient: 'fetch'`, `mock: true`, and a second `client: 'zod'` output, all written to `src/api`.
-
 ## The config, before and after
 
-The Kubb config is the result of every step below. Each step adds one plugin to it.
+The examples move this orval config, which writes to `src/api`. The Kubb config is the result of every step below.
 
 ::code-group
 
@@ -110,7 +108,7 @@ export default defineConfig({
 
 ## Generate the types
 
-Create this config. It writes every type into `src/gen/types.ts`. `integerType: 'number'` keeps `int64` as `number`, as orval does. Kubb's default is `bigint`.
+Create this config, which writes every type into `src/gen/types.ts`. `integerType: 'number'` keeps `int64` as `number` like orval, instead of Kubb's default `bigint`.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -125,7 +123,7 @@ export default defineConfig({
 })
 ```
 
-Install the packages it imports. `kubb add` needs the config to exist, and leaves a plugin that is already in it unchanged:
+Install the packages it imports. `kubb add` needs the config file and skips a plugin that is already in it:
 
 :::code-group{sync="package-manager"}
 
@@ -153,7 +151,7 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 
 :::
 
-Change your `generate` script to `kubb generate` and run it. Leave `src/api` in place until the last step, because the rest of the app still imports it. Those files stop following the spec once orval no longer runs. If you pause before the last step, use `orval && kubb generate` as the script:
+Change your `generate` script to `kubb generate` and run it. Keep `src/api` until the last step, since the app still imports it. If you pause before then, use `orval && kubb generate`, so those files keep following the spec:
 
 :::code-group
 
@@ -175,7 +173,7 @@ Change your `generate` script to `kubb generate` and run it. Leave `src/api` in 
 
 :::
 
-Then replace the model imports. Kubb names an enum's values `petStatusEnum` and its type `PetStatusEnumKey`:
+Then replace the model imports:
 
 :::code-group
 
@@ -225,7 +223,7 @@ bun add -d @kubb/plugin-fetch
 
 :::
 
-`kubb add` adds `pluginFetch()` to `plugins`. With a package manager, add the import and the plugin yourself. Then set its options, with your API's URL as `baseURL`. The Petstore URL is an example:
+`kubb add` adds `pluginFetch()` to `plugins`. With a package manager, add the import and the plugin yourself. Then set `baseURL` to your API's URL in place of the Petstore example:
 
 ```typescript [kubb.config.ts]
 import { pluginFetch } from '@kubb/plugin-fetch'
@@ -237,7 +235,7 @@ plugins: [
 ],
 ```
 
-`throwOnErrorDefault: false` keeps the behavior of orval's fetch client: an error status resolves instead of throwing. orval puts the error body in `data`. Kubb puts it in `error` and leaves `data` undefined. Run `kubb generate`, then replace each call:
+`throwOnErrorDefault: false` keeps the behavior of orval's fetch client: an error status resolves instead of throwing. Kubb puts the error body in `error`, not `data`, and leaves `data` undefined. Run `kubb generate`, then replace each call:
 
 :::code-group
 
@@ -263,7 +261,7 @@ const { data, error, status } = await getPetById({ path: { petId: 1 } })
 
 :::
 
-The interceptor sends the header on every request, like a custom `mutator` that sets it. To send a credential only to operations that declare a security scheme, set `auth` instead. It gets each scheme, and its return value goes where that scheme says, such as the `api_key` header:
+The interceptor sends the header on every request, like a custom `mutator`. To send a credential only to operations that declare a security scheme, set `auth` instead. It gets each scheme, and its return value goes where the scheme says, such as the `api_key` header:
 
 ```typescript
 client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token) })
@@ -273,7 +271,7 @@ client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token)
 
 ## Replace the query hooks
 
-Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query). With a package manager, also import `pluginReactQuery` from `@kubb/plugin-react-query` and add `pluginReactQuery()` after `pluginFetch` in `plugins`:
+Add [`@kubb/plugin-react-query`](/extensions/kubb-labs/plugin-react-query). With a package manager, also add the import and `pluginReactQuery()` after `pluginFetch` in `plugins`:
 
 :::code-group{sync="package-manager"}
 
@@ -299,16 +297,16 @@ bun add -d @kubb/plugin-react-query
 
 :::
 
-Set `hooks: true` to get `useGetPetById` and `useAddPet`, as orval writes them. Without it, the plugin writes only the query and mutation options:
+Set `hooks: true` to get hooks such as `useGetPetById`, as orval writes them. Without it, the plugin writes only the query and mutation options and keys:
 
 ```typescript [kubb.config.ts]
 pluginReactQuery({ hooks: true }),
 ```
 
-Run `kubb generate`, then replace each hook. Two things differ from hooks on orval's fetch client:
+Run `kubb generate`, then replace each hook. Unlike hooks on orval's fetch client:
 
 - A hook's `data` holds the response body, not `{ data, status, headers }`.
-- An error status goes to the hook's `error` and to `onError`, whatever `throwOnErrorDefault` says. With orval it resolves as `data`, so move any `status` check on `data` there.
+- An error status goes to the hook's `error` and `onError`, whatever `throwOnErrorDefault` says. orval resolves it as `data`, so move any `status` check on `data` there.
 
 :::code-group
 
@@ -336,7 +334,7 @@ mutate({ body: { name: 'Rex', photoUrls: [] } })
 
 ## Replace the Zod schemas
 
-Add [`@kubb/plugin-zod`](/extensions/kubb-labs/plugin-zod). With a package manager, also import `pluginZod` from `@kubb/plugin-zod` and add `pluginZod()` to `plugins`. The schemas need Zod 4, so upgrade `zod` first if the app is on Zod 3:
+Add [`@kubb/plugin-zod`](/extensions/kubb-labs/plugin-zod). With a package manager, also add the import and `pluginZod()` to `plugins`. The schemas need Zod 4, so upgrade `zod` first if the app is on Zod 3:
 
 :::code-group{sync="package-manager"}
 
@@ -362,7 +360,7 @@ bun add -d @kubb/plugin-zod
 
 :::
 
-orval writes one schema per operation and inlines the model in each. Kubb writes one schema per model, such as `petSchema`, and the operation schemas refer to it. Run `kubb generate`, then replace each import:
+orval inlines the model in each operation schema. Kubb writes one schema per model, such as `petSchema`, and the operation schemas refer to it. Run `kubb generate`, then replace each import:
 
 :::code-group
 
@@ -385,7 +383,7 @@ const path = getPetByIdPathSchema.parse(params)
 
 ## Replace the mocks
 
-Add [`@kubb/plugin-faker`](/extensions/kubb-labs/plugin-faker) and [`@kubb/plugin-msw`](/extensions/kubb-labs/plugin-msw). The generated code needs MSW 3 and `@faker-js/faker` 10, so upgrade them first if the app is on older versions:
+Add [`@kubb/plugin-faker`](/extensions/kubb-labs/plugin-faker) and [`@kubb/plugin-msw`](/extensions/kubb-labs/plugin-msw). The generated code needs MSW 3 and `@faker-js/faker` 10, so upgrade older versions first:
 
 :::code-group{sync="package-manager"}
 
@@ -412,7 +410,7 @@ bun add -d @kubb/plugin-faker @kubb/plugin-msw
 
 :::
 
-Set the options on `pluginMsw`. `parser: 'faker'` makes a handler return generated data, like orval's mocks, and `handlers: true` exports every handler as one list:
+Set the `pluginMsw` options. `parser: 'faker'` makes a handler return generated data like orval's mocks, and `handlers: true` exports every handler as one list:
 
 ```typescript [kubb.config.ts]
 import { pluginFaker } from '@kubb/plugin-faker'

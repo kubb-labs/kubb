@@ -10,7 +10,7 @@ navigation:
 
 # Publish Kubb snapshots with GitHub Actions
 
-The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio snapshot on each pull request. Its comment lists the generated files that changed against the base branch and the previous run. Meet the [prerequisites](/docs/5.x/integrations/ci#prerequisites) first: Kubb 5.6.2 or later and a CI key stored as `KUBB_TOKEN`.
+The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio snapshot on each pull request. Its comment lists the generated files that changed against the base branch and the previous run. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later and a CI key stored as `KUBB_TOKEN`.
 
 ## Add the workflow
 
@@ -42,7 +42,7 @@ jobs:
 ```
 
 > [!NOTE]
-> GitHub does not give secrets to workflows from fork pull requests, so the action skips the snapshot on those and logs why. Pull requests from branches in the repository get a snapshot.
+> GitHub gives no secrets to workflows from fork pull requests, so the action skips their snapshot and logs why.
 
 | Permission             | Lets the action                                                                                                                                                                               |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

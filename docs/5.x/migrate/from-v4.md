@@ -18,7 +18,7 @@ Update the packages and the config, run Kubb, then fix the imports and call site
 
 ## Before you start {#before-you-start}
 
-Use Node.js 22.22 or later, also in CI and Docker. Update `kubb` and your plugins to v5. Package names stay the same, except these:
+Use Node.js 22.22 or later, also in CI and Docker. Update `kubb` and your plugins to v5. Package names stay the same, except:
 
 | v4 package                                                | v5                                                              |
 | --------------------------------------------------------- | --------------------------------------------------------------- |
@@ -115,7 +115,7 @@ export default defineConfig({
 
 | v4                                             | v5                                                                                                                                                                                                              |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transformers.name`                            | [`resolver.name`](/docs/5.x/how-to/customize). Its input casing can differ from v4. Check the names, or call the exported resolver for the default casing.                                                      |
+| `transformers.name`                            | [`resolver.name`](/docs/5.x/how-to/customize). Its input casing can differ from v4, so check the names or call the exported resolver for the default casing.                                                    |
 | `transformers.schema`                          | `macros`.                                                                                                                                                                                                       |
 | `mapper`                                       | A schema macro or a `printer.nodes` override.                                                                                                                                                                   |
 | `generators`                                   | A custom plugin with [templates](/docs/5.x/reference/kit/templates).                                                                                                                                            |
@@ -250,15 +250,13 @@ Run `kubb generate`, review the changed files, and type-check your app. Most err
 
 ## Less common changes {#v4-upgrade-edge-cases}
 
-Check the rows for your plugins.
-
 | Area         | Change                                                                                                                                                                                                                                       |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Output       | `format: 'auto'` and `lint: 'auto'` try the oxc tools first.                                                                                                                                                                                 |
 | HTTP clients | The client's `auth` resolver follows the spec's security schemes.                                                                                                                                                                            |
 | TypeScript   | Open string unions keep suggestions with `(string & {})`. Shared fields of a discriminated union move into a common intersection. JSDoc drops the format suffix from `@type`, adds the spec's examples, and adds `@type object` for objects. |
 | Zod          | Output uses chained Zod 4 calls, functional wrappers with `mini: true`, and getters only for circular references.                                                                                                                            |
-| React Query  | `client` is `'axios' \| 'fetch' \| 'client'`, detected when exactly one is registered. The trailing client config excludes `path`, `query`, `body`, `headers`, and `url`. Suspense hooks always run.                                         |
+| React Query  | `client` is `'axios' \| 'fetch' \| 'ky' \| 'client'`, detected when exactly one is registered. The trailing client config excludes `path`, `query`, `body`, `headers`, `cookies`, `url`, and `throwOnError`. Suspense hooks always run.      |
 | Vue Query    | Parameter groups accept `MaybeRefOrGetter`, unwrapped with `toValue()`.                                                                                                                                                                      |
 | Faker        | Factories such as `createPet` keep their names and take a generic `TData`, so overrides keep their types.                                                                                                                                    |
 | MSW          | A handler for an operation with a body accepts an `HttpResponseResolver` typed against that body.                                                                                                                                            |

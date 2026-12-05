@@ -15,9 +15,7 @@ navigation:
 
 A snapshot is an installable npm package of your generated code. `kubb studio snapshot` builds it on the CI runner, uploads it to [Studio](/docs/5.x/integrations/studio), and exits.
 
-Run it on pull or merge requests and on their base branch, so each request has a snapshot to compare with.
-
-A snapshot shows what a request changes in the generated code. To fail a pipeline when the committed code is out of date, use [`kubb generate --check`](/docs/5.x/how-to/recipes#check-generated-code-in-ci).
+Run it on pull or merge requests and on their base branch, so each request has a snapshot to compare with. To fail a pipeline when the committed code is out of date, use [`kubb generate --check`](/docs/5.x/how-to/recipes#check-generated-code-in-ci) instead.
 
 ```mermaid
 flowchart LR
@@ -31,7 +29,7 @@ flowchart LR
 ## Prerequisites
 
 - A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
-- `tsdown` in the dev dependencies (`npm i -D tsdown --legacy-peer-deps`, since npm 10 fails on tsdown's optional peers without the flag) or on `PATH`. Snapshots build their `dist` files with it. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) puts it on `PATH` for you, and on other CI `npm i -g tsdown` does the same. Kubb 5.28.5 and earlier need the dev dependency.
+- `tsdown`, which builds the snapshot's `dist` files. Add it with `npm i -D tsdown --legacy-peer-deps` (npm 10 needs the flag for tsdown's optional peers), or put it on `PATH` in CI with `npm i -g tsdown`. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) does that for you. Kubb 5.28.5 and earlier need the dev dependency.
 - Two Studio API keys, created under **Settings › Developers › Tokens**:
 
 | Key type | Store it as                                               | Used for                                       |
@@ -59,13 +57,13 @@ kubb studio snapshot --id jenkins:api:main                              # on mai
 kubb studio snapshot --id jenkins:api:pr-12 --base-id jenkins:api:main  # on a pull request
 ```
 
-To pass the tarball URL to another step, run `kubb studio snapshot --json | jq -r '.url'`. See [CI agent identity](/docs/5.x/reference/commands/studio#ci-agent-identity) and [Snapshot output](/docs/5.x/reference/commands/studio#snapshot-output) for every field.
+To pass the tarball URL to another step, run `kubb studio snapshot --json | jq -r '.url'`. [CI agent identity](/docs/5.x/reference/commands/studio#ci-agent-identity) and [Snapshot output](/docs/5.x/reference/commands/studio#snapshot-output) list every field.
 
 ## Review the snapshot
 
 Studio has no diff view for snapshots. The GitHub Action lists the changed files in its comment, and `--json` reports them in `changes` and `branchChanges` on any provider.
 
-After the runner exits, open the CI agent's editor in Studio to read its latest unexpired package, comment on source lines, or preview generated HTML. Run the pipeline again to publish new output.
+Open the CI agent's editor in Studio to read its latest unexpired package, comment on source lines, or preview generated HTML. Run the pipeline again to publish new output.
 
 > [!NOTE]
 > Snapshots expire after seven days. If the default branch can go a week without a push, schedule a run.
