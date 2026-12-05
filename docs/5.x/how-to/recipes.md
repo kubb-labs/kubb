@@ -138,7 +138,7 @@ To use the global `fetch` instead of Axios, replace `pluginAxios` with [`pluginF
 ## Format, lint, and run commands after generation
 
 - `format` and `lint` take a tool name, or `'auto'` for the first one installed. Install the tools first, such as `npm install -D @biomejs/biome oxlint`.
-- [`output.postGenerate`](/docs/5.x/reference/configuration#outputpostgenerate) runs shell commands after formatting and linting. Here it runs a `typecheck` script, such as `"typecheck": "tsc --noEmit"`.
+- [`output.postGenerate`](/docs/5.x/reference/configuration#outputpostgenerate) runs shell commands after formatting and linting. Here it runs a `typecheck` script in `package.json`, such as `"typecheck": "tsc --noEmit"`.
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -235,7 +235,7 @@ export default defineConfig({
 ```
 
 > [!IMPORTANT]
-> Your own `output` on a plugin replaces its default, barrel included. Set `barrel` in it, or the plugin falls back to the root `output.barrel`. A plugin writes a barrel only when its `output.path` has no file extension.
+> Your own `output` on a plugin replaces its default, barrel included. Set `barrel` in it, or the plugin falls back to the root `output.barrel`. A plugin writes a barrel only in directory mode, the default when its `output.path` has no file extension.
 
 [`output.barrel`](/docs/5.x/reference/plugin-options#output-barrel) shows each export style and the `nested` and `namespace` fields.
 

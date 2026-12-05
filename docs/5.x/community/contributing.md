@@ -41,7 +41,7 @@ Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requ
 
 ## Workflow
 
-Both repositories need Node.js 22.22 or later, pnpm 11 or later, and Git. `corepack enable` gets the pnpm version the repository pins.
+Both repositories need Node.js 22.22 or later, pnpm 11 or later, and Git. Run `corepack enable` to get the pnpm version the repository pins.
 
 ::steps{level="3"}
 

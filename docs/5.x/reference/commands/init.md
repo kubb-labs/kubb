@@ -41,7 +41,7 @@ Kubb does not pick plugins from the framework or installed libraries.
 
 Kubb checks each plugin's [extension manifest](/docs/5.x/reference/kit/manifest). When a plugin needs one that was not picked, such as a client plugin next to `plugin-react-query`, the wizard names it and asks again.
 
-It then shows `kubb.config.ts` and the packages to install. **Change a choice** answers again. Kubb asks before it overwrites an existing `kubb.config.ts`.
+It then shows `kubb.config.ts` and the packages to install. Pick **Change a choice** to answer the prompts again. Kubb asks before it overwrites an existing `kubb.config.ts`.
 
 ### Install, write, and generate
 

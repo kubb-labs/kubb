@@ -162,6 +162,8 @@ A `deleted` file is one Kubb no longer generates. It appears only with [`output.
 
 With `--reporter json`, each report holds `check.changed`, `check.files`, and `check.lockfile`, and `--diff` prints the diffs to stderr. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output).
 
+`--check` differs from `--dry-run` in what it reports:
+
 |                                           | `--dry-run` | `--check` |
 | ----------------------------------------- | ----------- | --------- |
 | Exit code when files would change         | `0`         | `1`       |

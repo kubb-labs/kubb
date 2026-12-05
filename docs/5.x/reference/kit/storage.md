@@ -81,7 +81,7 @@ Every member is required. Keys are the files' absolute paths. The build result e
 
 ### Storage keys {#storage-keys}
 
-With `base`, every backend returns posix paths relative to it, such as `models/pet.ts`. A key under a sibling folder, such as `${base}2/`, is not inside `base`. `empty(base)` removes the same keys. A custom backend must return the same shape.
+`readKeys(base)` returns the keys inside `base` as posix paths relative to it, such as `models/pet.ts`, on every backend. A key under a sibling folder, such as `${base}2/`, is not inside `base`. `empty(base)` removes the same keys. A custom backend must return the same shape.
 
 Without `base`, the result depends on the backend.
 

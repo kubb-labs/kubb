@@ -30,7 +30,7 @@ The registry ignores other files and skips a file larger than 256 KiB.
 
 ## Title and description
 
-Start each file with a `#` title on its first line, with no frontmatter. The first paragraph after the title is the description, and kubb.dev also uses it as the meta description. A heading, list, table, callout, code fence, or component before that paragraph leaves the file without a description.
+Start each file with a `#` title on its first line, with no frontmatter. The first paragraph after the title is the description. kubb.dev uses a guide's description as its meta description, and the overview page uses the `description` from `kubb-extension.json` instead. A heading, list, table, quote, code fence, component, horizontal rule, or line that starts with `<` before that paragraph leaves the file without a description.
 
 ## Guides
 
@@ -46,7 +46,7 @@ Write plain Markdown with absolute `https://` URLs for links and images. A code 
 
 | Renders                                                                                                     | Does not render                                                        |
 | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| The callouts `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, and `> [!WARNING]`                                  | Raw HTML outside code, except an autolink such as `<https://kubb.dev>` |
+| The callouts `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, and `> [!CAUTION]`                  | Raw HTML outside code, except an autolink such as `<https://kubb.dev>` |
 | `::code-group`, `::field-group` with `:::field`, `::steps`, `::code-collapse`, `::tabs` with `:::tabs-item` | `<!--@include-->` lines, twoslash code fences, and any other component |
 
 Before a version is approved, validation reports each item that does not render.

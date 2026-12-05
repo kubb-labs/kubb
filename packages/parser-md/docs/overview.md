@@ -2,7 +2,7 @@
 
 The Markdown parser writes the `.md` and `.markdown` files that plugins generate, with YAML frontmatter from each file's `meta.frontmatter`.
 
-It joins each file's source blocks with blank lines, below the frontmatter.
+Below the frontmatter, it joins each file's source blocks with blank lines.
 
 ## Setup
 

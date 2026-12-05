@@ -5,6 +5,6 @@
 '@kubb/plugin-barrel': patch
 ---
 
-Shorter docs pages for the OpenAPI adapter, the Markdown and TypeScript parsers, and the barrel plugin.
+Shortens the docs pages for the OpenAPI adapter, the Markdown and TypeScript parsers, and the barrel plugin.
 
-- Say that `@kubb/parser-ts` drops the extension from import specifiers only. File names on disk never change.
+- The `@kubb/parser-ts` docs say that it drops the extension from import specifiers only. File names on disk never change.

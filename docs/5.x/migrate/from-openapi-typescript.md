@@ -48,7 +48,7 @@ export default defineConfig({
 })
 ```
 
-Install the packages it imports. `kubb add` needs the config file and skips a plugin that is already in it:
+Install the packages it imports. `kubb add` needs the config file and leaves a plugin that is already in it unchanged:
 
 :::code-group{sync="package-manager"}
 

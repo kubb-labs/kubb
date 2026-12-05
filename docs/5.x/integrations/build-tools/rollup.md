@@ -38,7 +38,7 @@ Add `rollup.config.ts` to `include` in `tsconfig.json`, such as `"include": ["sr
 
 ## Run the build
 
-Run `rollup -c rollup.config.ts --configPlugin typescript`. The flag compiles the config, since Rollup loads only `.js`, `.mjs`, and `.cjs` configs by default.
+Run `rollup -c rollup.config.ts --configPlugin typescript`. `--configPlugin typescript` compiles the config, since Rollup loads only `.js`, `.mjs`, and `.cjs` configs by default.
 
 ::
 

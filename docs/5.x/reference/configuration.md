@@ -94,7 +94,7 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 | `root`                 | The config file's folder, or the folder above `.config/` or `configs/`           |
 | `reporters`            | `[cli, json, file, html]`                                                        |
 
-`createKubb` and the build tool integrations differ in `root`, defaults, and reporters. See [Config loading](#config-loading).
+`createKubb` from `@kubb/core` applies fewer defaults, and the build tool integrations run only the summary reporter. See [Config loading](#config-loading).
 
 ## Top-level options
 
@@ -374,7 +374,7 @@ export default defineConfig({
 ### `security`
 
 :::field{type="{ read?: boolean | { allow?: string[]; deny?: string[] }; net?: boolean | { allow?: string[]; deny?: string[] } }"}
-Limits which local files and hosts a `$ref` may read: `read` sets the folders, and `net` sets the hosts. Without it, `kubb generate` reads every file and host.
+Limits which local files and hosts a `$ref` may read: `read` sets the folders, and `net` sets the hosts. Without it, `kubb generate` reads every file and host. Once set, Kubb starts from the [built-in rules](/docs/5.x/reference/security#built-in): files inside `root`, public hosts only, and secret files such as `.env` always refused.
 
 ```ts [kubb.config.ts]
 import { defineConfig } from 'kubb/config'

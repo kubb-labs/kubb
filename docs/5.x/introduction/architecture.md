@@ -109,7 +109,7 @@ flowchart LR
   B -->|none| D[Fail: dependency cycle]
 ```
 
-[Dependencies](/docs/5.x/reference/kit/extensions#dependencies) win over `enforce`, and ties keep their order in `plugins`. With `plugins: [pluginAxios(), pluginTs()]`, `plugin-ts` comes first because `plugin-axios` depends on it. `defineConfig` adds `plugin-barrel` with `enforce: 'post'`, so it runs last and sees every file the others emitted.
+[Dependencies](/docs/5.x/reference/kit/extensions#dependencies) win over `enforce`, and ties keep their order in `plugins`. With `plugins: [pluginAxios(), pluginTs()]`, `plugin-ts` comes first because `plugin-axios` depends on it. `defineConfig` adds `plugin-barrel`, which sets `enforce: 'post'`, so it runs last and sees every file the others emitted.
 
 ## Parsers {#parsers}
 

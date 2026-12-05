@@ -340,7 +340,7 @@ type PrinterNodes = Partial<{
 }>
 ```
 
-A handler gets the context as `this` and as its second argument, so an arrow function reads it as `ctx`: `array: (node, ctx) => ctx!.transform(node.items[0])`. The second argument is optional and types `options` as `object`, so read typed options from `this.options`. The root `print` override gets the root context the same way.
+A handler gets the context as `this` and as its second argument, so an arrow function reads it as `ctx`: `array: (node, ctx) => ctx!.transform(node.items[0])`. The second argument is typed as optional, with `options` as `object`, so read typed options from `this.options`. The root `print` override gets the root context the same way.
 
 | `this` member                    | Does                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------ |
