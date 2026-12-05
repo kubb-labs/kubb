@@ -108,11 +108,22 @@ describe('formatPlainSummary', () => {
     expect(lines[2]).toBe('versions: kubb 5.31.0, @kubb/plugin-ts 5.31.0')
   })
 
-  it.each([true, false])('lists the plugin timings, slowest first, only when asked (showTimings: %s)', (showTimings) => {
+  it.each([true, false])('lists the plugin timings, slowest first, only when verbose (verbose: %s)', (verbose) => {
     const diagnostics = [Diagnostics.performance({ plugin: 'plugin-ts', duration: 12 }), Diagnostics.performance({ plugin: 'plugin-zod', duration: 88 })]
-    const lines = formatPlainSummary(result({ diagnostics }), { showTimings })
+    const lines = formatPlainSummary(result({ diagnostics }), { verbose })
 
-    expect(lines.includes('timings: plugin-zod 88ms, plugin-ts 12ms')).toBe(showTimings)
+    expect(lines.includes('timings: plugin-zod 88ms, plugin-ts 12ms')).toBe(verbose)
+  })
+
+  it.each([true, false])('prints every stack frame of a crash only when verbose (verbose: %s)', (verbose) => {
+    const cause = new Error('boom')
+    cause.stack = ['Error: boom', ...['a', 'b', 'c', 'd', 'e'].map((name) => `    at ${name} (kubb.config.ts:1:1)`)].join('\n')
+    const lines = formatPlainSummary(result({ status: 'failed', diagnostics: [{ code: 'KUBB_UNKNOWN', severity: 'error', message: 'boom', cause }] }), {
+      verbose,
+    })
+
+    expect(lines.some((line) => line.includes('at c (kubb.config.ts:1:1)'))).toBe(true)
+    expect(lines.some((line) => line.includes('at e (kubb.config.ts:1:1)'))).toBe(verbose)
   })
 
   it('prints the hunks of a --diff patch under their file, without the header lines', () => {

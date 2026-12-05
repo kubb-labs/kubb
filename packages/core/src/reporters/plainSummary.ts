@@ -90,9 +90,10 @@ function nextLine(report: Report): string | undefined {
  * Renders one config's result as plain text: a headline, the config, output, and versions, the changed files, then up
  * to {@link PLAIN_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the
  * next command to run. No color, spinner, or box drawing, so the reader gets only the result. The `cli` reporter prints
- * it outside an interactive terminal, such as in CI, a pipe, or an AI coding agent. `showTimings` adds the plugin times.
+ * it outside an interactive terminal, such as in CI, a pipe, or an AI coding agent. `verbose` adds the plugin times and
+ * every stack frame.
  */
-export function formatPlainSummary(result: GenerationResult, { showTimings = false }: { showTimings?: boolean } = {}): Array<string> {
+export function formatPlainSummary(result: GenerationResult, { verbose = false }: { verbose?: boolean } = {}): Array<string> {
   const report = buildReport(result)
   const lines = [headline(report)]
   if (report.name) lines.push(`config: ${report.name}`)
@@ -100,13 +101,13 @@ export function formatPlainSummary(result: GenerationResult, { showTimings = fal
   const versions = versionsLine(report)
   if (versions) lines.push(versions)
   if (report.plugins.failed.length) lines.push(`failed plugins: ${report.plugins.failed.join(', ')}`)
-  const timings = showTimings ? timingsLine(report) : undefined
+  const timings = verbose ? timingsLine(report) : undefined
   if (timings) lines.push(timings)
   lines.push(...fileLines(report))
 
   const { shown, hidden } = shownProblems(result.diagnostics)
   for (const problem of shown) {
-    lines.push('', ...Diagnostics.format(problem, { audience: 'agent', position: result.diagnosticPositions?.get(problem) }))
+    lines.push('', ...Diagnostics.format(problem, { audience: 'agent', position: result.diagnosticPositions?.get(problem), verbose }))
   }
   if (hidden) lines.push('', `and ${plural(hidden, 'more problem')}`)
 

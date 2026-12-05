@@ -40,7 +40,7 @@ export type CliReporterOptions = {
 
 /**
  * Builds a `cli` reporter that renders the {@link Report} for each config as it finishes.
- * Suppressed at `silent`. The `verbose` level adds the per-plugin timings.
+ * Suppressed at `silent`. The `verbose` level adds the per-plugin timings, and every stack frame in plain output.
  *
  * @example
  * ```ts
@@ -56,8 +56,8 @@ export function createCliReporter({ audience = 'human', render = audience === 'a
       }
 
       const report = buildReport(result)
-      const showTimings = logLevel >= logLevelMap.verbose
-      const lines = audience === 'agent' ? formatPlainSummary(result, { showTimings }) : formatSummary(report, { showTimings })
+      const verbose = logLevel >= logLevelMap.verbose
+      const lines = audience === 'agent' ? formatPlainSummary(result, { verbose }) : formatSummary(report, { showTimings: verbose })
 
       render(lines, { title: report.name, status: report.status })
     },
