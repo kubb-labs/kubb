@@ -377,16 +377,18 @@ async function reportCrash({
   hooks,
   json,
   plain,
+  silent,
   drained,
 }: {
   error: unknown
   hooks: Hookable<KubbHooks>
   json: boolean
   plain: boolean
+  silent: boolean
   drained: boolean
 }): Promise<void> {
   // Plain output leads with the verdict, so it comes before the problem rows.
-  if (plain && !drained) console.log('✗ kubb generate failed')
+  if (plain && !silent && !drained) console.log('✗ kubb generate failed')
   await Diagnostics.emit(hooks, error)
   if (json && !drained) printFailedJsonReport(error)
 }
@@ -419,7 +421,7 @@ async function reportConfigFailure({
   plain: boolean
 }): Promise<void> {
   if (!json) installReporters({ hooks, logLevel, reporters: [cliReporter] })
-  if (plain) console.log('✗ kubb generate failed · the config did not load')
+  if (plain && logLevel > logLevelMap.silent) console.log('✗ kubb generate failed · the config did not load')
   // A diagnostic thrown while the config file runs, such as invalid extension options, sits in the cause chain.
   await Diagnostics.emit(hooks, error)
   if (json) printFailedJsonReport(error)
@@ -580,7 +582,7 @@ export async function run({
     }
   } catch (error) {
     updateCheck.abort()
-    await reportCrash({ error, hooks, json, plain, drained })
+    await reportCrash({ error, hooks, json, plain, silent, drained })
     process.exitCode = failureExitCode
   }
 }

@@ -194,6 +194,15 @@ describe('bootstrap configuration group', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
+  it('prints only the error in plain output at silent when the config cannot load', async () => {
+    const lines = await bootstrap({ fail: new Error('Config failed loading: kubb.config.ts', { cause: new Error('boom') }), logLevel: 'silent' })
+
+    expect(lines.stdout[0]).toMatch(/^error KUBB_/)
+    expect(lines.stdout.join('\n')).toContain('caused by: boom')
+    expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
+    expect(lines.at(-1)).toBe('exit 1')
+  })
+
   it('writes nothing of its own when json owns stdout', async () => {
     const lines = await bootstrap({ reporters: ['json'] })
 
@@ -352,6 +361,19 @@ describe('reporters', () => {
 
     expect(lines.stdout[0]).toBe('✗ kubb generate failed')
     expect(lines.stdout.join('\n')).toContain('lockfile write failed')
+    expect(lines.at(-1)).toBe('exit 1')
+  })
+
+  it('prints only the error in plain output at silent when generation throws', async () => {
+    using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(() => {
+      throw new Error('lockfile write failed')
+    })
+
+    const lines = await bootstrap({ configs: [config as unknown as Config], logLevel: 'silent' })
+
+    expect(lines.stdout[0]).toMatch(/^error KUBB_/)
+    expect(lines.stdout.join('\n')).toContain('lockfile write failed')
+    expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
     expect(lines.at(-1)).toBe('exit 1')
   })
 
