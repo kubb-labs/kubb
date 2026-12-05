@@ -63,8 +63,11 @@ export function getExternalDocs(source: unknown): ast.ExternalDocs | undefined {
  */
 export function pickExtensions(source: object | null | undefined): Record<string, unknown> | undefined {
   if (!source) return undefined
-  const entries = Object.entries(source).filter(([key]) => key.startsWith('x-'))
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+  // Runs on every schema, and most have no `x-` key, so it reads the keys alone instead of a key-value pair per key.
+  const keys = Object.keys(source).filter((key) => key.startsWith('x-'))
+  if (!keys.length) return undefined
+
+  return Object.fromEntries(keys.map((key) => [key, (source as Record<string, unknown>)[key]]))
 }
 
 /**

@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { createText } from './code.ts'
 import { createFile, createImport, createSource } from './file.ts'
@@ -12,6 +13,16 @@ describe('createFile', () => {
     expect(file.kind).toBe('File')
     expect(typeof file.id).toBe('string')
     expect(file.id.length).toBeGreaterThan(0)
+  })
+
+  it('gives every file of one path the SHA-256 of that path as id', () => {
+    const ids = ['src/models/pet.ts', 'src/models/order.ts', 'src/models/pet.ts'].map((path) => createFile({ baseName: 'pet.ts', path }).id)
+
+    expect(ids).toStrictEqual([
+      hash('sha256', 'src/models/pet.ts', 'hex'),
+      hash('sha256', 'src/models/order.ts', 'hex'),
+      hash('sha256', 'src/models/pet.ts', 'hex'),
+    ])
   })
 
   it('throws when baseName has no extension', () => {

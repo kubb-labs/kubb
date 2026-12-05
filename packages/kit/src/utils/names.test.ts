@@ -9,6 +9,7 @@ describe('childName', () => {
   it('returns PascalCase of `parentName + propName`', () => {
     expect(childName('Order', 'params')).toBe('OrderParams')
     expect(childName('Order', 'shipping_address')).toBe('OrderShippingAddress')
+    expect(childName('orderItem', 'unit-price')).toBe('OrderItemUnitPrice')
   })
 })
 

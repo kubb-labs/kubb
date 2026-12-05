@@ -56,6 +56,13 @@ describe('casing cache', () => {
     expect(pascalCase('pet-store')).toBe('PetStore')
     expect(camelCase('pet-store')).toBe('petStore')
   })
+
+  test('keeps results with a prefix or a suffix apart from the bare text', () => {
+    expect(pascalCase('status', { prefix: 'Order' })).toBe('OrderStatus')
+    expect(pascalCase('status', { suffix: 'Order' })).toBe('StatusOrder')
+    expect(pascalCase('status')).toBe('Status')
+    expect(camelCase('status', { prefix: 'Order' })).toBe('orderStatus')
+  })
 })
 
 describe('snake casing', () => {
