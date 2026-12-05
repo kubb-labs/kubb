@@ -1,7 +1,7 @@
 import { styleText } from 'node:util'
 import { createReporter, logLevel as logLevelMap, type Reporter } from '../createReporter.ts'
 import type { DiagnosticFormatOptions } from '../formatDiagnostic.ts'
-import { formatAgentSummary } from './agentSummary.ts'
+import { formatPlainSummary } from './plainSummary.ts'
 import { buildReport } from './report.ts'
 import { formatSummary, type SummaryRenderer } from './summary.ts'
 
@@ -19,7 +19,7 @@ const consoleRenderer: SummaryRenderer = (lines, { title, status }) => {
   }
 }
 
-/** Renders the agent summary as it is: no blank line before it and no colored title, since its first line says it all. */
+/** Renders the plain summary as it is: no blank line before it and no colored title, since its first line says it all. */
 const plainRenderer: SummaryRenderer = (lines) => {
   console.log(lines.join('\n'))
 }
@@ -27,12 +27,12 @@ const plainRenderer: SummaryRenderer = (lines) => {
 export type CliReporterOptions = {
   /**
    * Sends the summary through output the host already owns, so it lands inside that host's grouping instead of
-   * alongside it. Omit it for plain `console.log` lines: a colored title for a person, the bare lines for an agent.
+   * alongside it. Omit it for plain `console.log` lines: a colored title for a person, the bare lines for plain output.
    */
   render?: SummaryRenderer
   /**
    * Who reads the summary. `'agent'` puts the result on the first line, then the changed files, every problem on
-   * labeled rows, and the next command to run, for an AI coding agent.
+   * labeled rows, and the next command to run, for CI, a pipe, or an AI coding agent.
    * @default 'human'
    */
   audience?: DiagnosticFormatOptions['audience']
@@ -40,7 +40,7 @@ export type CliReporterOptions = {
 
 /**
  * Builds a `cli` reporter that renders the {@link Report} for each config as it finishes.
- * Suppressed at `silent`. The `verbose` level adds the per-plugin timings to the `human` summary.
+ * Suppressed at `silent`. The `verbose` level adds the per-plugin timings.
  *
  * @example
  * ```ts
@@ -56,7 +56,8 @@ export function createCliReporter({ audience = 'human', render = audience === 'a
       }
 
       const report = buildReport(result)
-      const lines = audience === 'agent' ? formatAgentSummary(result) : formatSummary(report, { showTimings: logLevel >= logLevelMap.verbose })
+      const showTimings = logLevel >= logLevelMap.verbose
+      const lines = audience === 'agent' ? formatPlainSummary(result, { showTimings }) : formatSummary(report, { showTimings })
 
       render(lines, { title: report.name, status: report.status })
     },
