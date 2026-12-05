@@ -7,15 +7,18 @@ import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
 import {
   type Config,
+  createReporter,
   defineExtension,
   Diagnostics,
   fsStorage,
   Harness,
   Hookable,
+  jsonReporter,
   Kubb,
   type KubbHooks,
   memoryStorage,
   type PostGenerateCommand,
+  type ReporterName,
   resolveMeta,
   type UserConfig,
 } from '@kubb/core'
@@ -38,11 +41,12 @@ type BootstrapOptions = {
    * Reject the config load, with this error or a plain one, so the group has a failure to report.
    */
   fail?: boolean | Error
-  reporters?: Array<'cli' | 'json'>
+  reporters?: Array<ReporterName>
   /**
    * Runs as an AI coding agent would.
    */
   agent?: boolean
+  logLevel?: 'silent' | 'info'
   /**
    * Configs the mocked loader returns. Empty renders only the Configuration group.
    */
@@ -58,7 +62,18 @@ type BootstrapOptions = {
  * Runs the command with no configs to generate, so only the bootstrap Configuration group renders.
  * Non-rich, so the group is plain text an assertion can read.
  */
-async function bootstrap({ fail = false, reporters, agent, configs = [], check, diff, force, lockfile = true, dryRun }: BootstrapOptions = {}) {
+async function bootstrap({
+  fail = false,
+  reporters,
+  agent,
+  logLevel = 'info',
+  configs = [],
+  check,
+  diff,
+  force,
+  lockfile = true,
+  dryRun,
+}: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone, since `json` keeps it for the report.
   const stdout: Array<string> = []
@@ -82,7 +97,7 @@ async function bootstrap({ fail = false, reporters, agent, configs = [], check, 
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel: 'info', watch: false, reporters, agent, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch: false, reporters, agent, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -264,6 +279,32 @@ describe('reporters', () => {
     const lines = await bootstrap({ configs: [config as unknown as Config], agent: true })
 
     expect(lines.stdout.join('\n').match(/^error KUBB_/gm)).toHaveLength(1)
+  })
+
+  it('prints the agent summary for a config whose reporters leave out cli', async () => {
+    const lines = await bootstrap({ configs: [{ ...config, reporters: [jsonReporter] } as unknown as Config], agent: true })
+
+    expect(lines.stdout.join('\n')).toMatch(/^✗ kubb generate failed · 1 error · /)
+  })
+
+  it('prints for a person when an agent asks only for a reporter other than cli', async () => {
+    const report = vi.fn()
+    const file = createReporter({ name: 'file', report })
+
+    const lines = await bootstrap({ configs: [{ ...config, reporters: [file] } as unknown as Config], agent: true, reporters: ['file'] })
+
+    expect(report).toHaveBeenCalledOnce()
+    expect(lines.stdout).toContain('1 config ready')
+    expect(lines.stdout.some((line) => line.startsWith('✗ kubb generate failed'))).toBe(false)
+  })
+
+  it('prints only the error rows for an agent at silent', async () => {
+    const lines = await bootstrap({ configs: [config as unknown as Config], agent: true, logLevel: 'silent' })
+    const stdout = lines.stdout.join('\n')
+
+    expect(stdout).toMatch(/^error KUBB_/)
+    expect(stdout.match(/^error KUBB_/gm)).toHaveLength(1)
+    expect(stdout).not.toMatch(/^. kubb generate/m)
   })
 
   it('lets json own stdout when an agent passes --reporter json', async () => {

@@ -118,7 +118,8 @@ export type GenerateCommandOptions = {
   reporters?: Array<ReporterName>
   /**
    * Prints for an AI coding agent: no banner, steps, or progress, and each config's result on the first line of its
-   * summary. The command sets it when it detects an agent.
+   * summary. The command sets it when it detects an agent. Ignored when `reporters` leaves out `cli`, or includes
+   * `json`, which owns stdout.
    */
   agent?: boolean
   dryRun?: boolean
@@ -479,12 +480,12 @@ async function loadConfigsWithBanner({
 
 /**
  * How the run prints. `json` owns stdout, so the command writes nothing of its own around it. An agent gets the
- * logger's agent writer, which prints each config's result, so the banner, spinners, and step lines would only cost
- * tokens.
+ * logger's agent writer, which prints each config's result through `cli`, so the banner, spinners, and step lines would
+ * only cost tokens. A run without `cli` prints as it does for a person.
  */
 function outputMode({ requestedNames, logLevel, agent: isAgentRun }: { requestedNames: ReadonlyArray<ReporterName>; logLevel: number; agent: boolean }) {
   const json = requestedNames.includes('json')
-  const agent = !json && isAgentRun
+  const agent = !json && isAgentRun && requestedNames.includes('cli')
   const writer: LoggerWriter | undefined = agent ? createAgentWriter((line) => console.log(line)) : undefined
 
   return { json, agent, quiet: logLevel <= logLevelMap.silent || json || agent, writer }
@@ -492,12 +493,14 @@ function outputMode({ requestedNames, logLevel, agent: isAgentRun }: { requested
 
 /**
  * The reporters to run: the config's own, or the built-ins `defineConfig` registers when it has none, narrowed to
- * `requestedNames`.
+ * `requestedNames`. An agent reads the `cli` summary, so it gets `cli` even from a config that registers reporters
+ * without it.
  */
-function pickReporters({ configs, requestedNames }: { configs: Array<Config>; requestedNames: Array<ReporterName> }): Array<Reporter> {
+function pickReporters({ configs, requestedNames, agent }: { configs: Array<Config>; requestedNames: Array<ReporterName>; agent: boolean }): Array<Reporter> {
   const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
+  const available = agent && !configured.some((reporter) => reporter.name === 'cli') ? [...configured, cliReporter] : configured
 
-  return selectReporters(configured, requestedNames)
+  return selectReporters(available, requestedNames)
 }
 
 /**
@@ -549,7 +552,7 @@ export async function run({
     return
   }
 
-  const reporters = pickReporters({ configs, requestedNames })
+  const reporters = pickReporters({ configs, requestedNames, agent })
   installReporters({ hooks, logLevel, reporters, writer, dryRun, outputCheck, lockfile })
 
   await hooks.callHook('kubb:lifecycle:start', { version })

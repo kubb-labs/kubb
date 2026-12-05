@@ -142,14 +142,14 @@ describe('runValidate', () => {
   // Runs `kubb validate --reporter json` and parses the object it writes to stdout.
   type ValidateJson = Record<string, unknown> & { diagnostics: Array<Record<string, unknown>> }
 
-  async function runJson(): Promise<ValidateJson> {
+  async function runJson({ agent }: { agent?: boolean } = {}): Promise<ValidateJson> {
     const writes: Array<string> = []
     using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
       writes.push(String(chunk))
       return true
     })
     const { run } = await import('./run.ts')
-    await run({ input: 'spec.yaml', reporter: 'json' })
+    await run({ input: 'spec.yaml', reporter: 'json', agent })
     return JSON.parse(writes.join('')) as ValidateJson
   }
 
@@ -171,6 +171,16 @@ describe('runValidate', () => {
 
     expect(process.exitCode).toBeUndefined()
     expect(result).toMatchObject({ status: 'success', input: 'spec.yaml', adapters: ['oas'], diagnostics: [] })
+  })
+
+  it('prints the json object for an agent that passes --reporter json', async () => {
+    vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
+    using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+
+    const result = await runJson({ agent: true })
+
+    expect(result).toMatchObject({ status: 'success', diagnostics: [] })
+    expect(log).not.toHaveBeenCalled()
   })
 
   it('gives the install command as the fix in json when @kubb/adapter-oas is missing', async () => {
