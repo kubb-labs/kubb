@@ -32,7 +32,7 @@ Run this in your project folder:
 kubb studio start
 ```
 
-Approve the pairing code in Studio and answer the permission prompts. The connection then runs in the background, so select the agent in Studio and generate. Each project folder pairs as its own agent. `kubb studio stop` ends the connection, and `kubb studio start --attach` keeps it in the terminal instead.
+Approve the pairing code in Studio and answer the permission prompts. The connection then runs in the background, so select the agent in Studio and generate. Each project folder pairs as its own agent. `kubb studio stop` ends the connection, and `kubb studio run` keeps it in the terminal instead.
 
 ## Choose permissions {#permissions}
 

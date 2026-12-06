@@ -16,12 +16,12 @@ navigation:
 `kubb studio start` connects a project to [Kubb Studio](https://kubb.studio), and pairs the machine first when it has no pairing. The CLI generates on the local machine and sends progress and file paths to Studio. [Permissions](#permissions) share more, such as `--allow-read` for file contents.
 
 ```shell [Terminal]
-kubb studio start             # in the background
-kubb studio start --attach    # in this terminal, for CI and containers
+kubb studio start    # in the background, like docker start
+kubb studio run      # in this terminal, like docker run, for CI and containers
 kubb studio stop
 ```
 
-`start` runs in the background, like `docker start`. `--attach`, or `-a`, keeps it in the terminal. `kubb studio` alone runs `start --attach`.
+`start` runs in the background, and `--attach`, or `-a`, keeps it in the terminal. `run` stays in the terminal, and `--detach`, or `-d`, sends it to the background. `kubb studio` alone runs `run`.
 
 ## Pair the machine
 
@@ -73,11 +73,12 @@ When Studio later rejects the token of an agent paired with a code, the CLI forg
 
 ## Actions
 
-The first argument picks the action. Without one, `kubb studio` runs `start --attach`.
+The first argument picks the action. Without one, `kubb studio` runs `run`.
 
 | Action        | What it does                                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `start`       | Pairs when needed, resolves permissions, then connects in the background. `--attach` stays in the terminal.       |
+| `run`         | Like `start`, but stays in the terminal. `--detach` runs it in the background.                                    |
 | `stop`        | Stops the background worker and keeps its pairing                                                                 |
 | `pair`        | Pairs this machine again without a session. Saved permissions reset.                                              |
 | `unpair`      | Stops the worker and forgets this project's token                                                                 |
@@ -85,7 +86,7 @@ The first argument picks the action. Without one, `kubb studio` runs `start --at
 | `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
 | `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
 
-`connect`, `login`, and `logout` still work as older names for `start --attach`, `pair`, and `unpair`.
+`connect`, `login`, and `logout` still work as older names for `run`, `pair`, and `unpair`.
 
 Studio can stop an agent too, from the agent page, the `kubb_stop_agent` MCP tool, or `POST /api/agents/{id}/stop`. The agent exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
@@ -106,7 +107,7 @@ stateDiagram-v2
   stopped --> [*]
 ```
 
-- One worker owns a project. Stop it before `start --attach`.
+- One worker owns a project. Stop it before `run`.
 - The worker survives a closed terminal and retries temporary failures. Start it again after a crash or reboot.
 - When its token is rejected, run `kubb studio pair`, then `kubb studio start`.
 - To change the URL or config, stop the worker and start it with the new flags.

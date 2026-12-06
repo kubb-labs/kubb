@@ -25,13 +25,13 @@ describe('routeStudioFlags', () => {
   it.each([
     [
       ['studio', '--url', 'http://localhost:3000'],
-      ['studio', 'start', '--attach', '--url', 'http://localhost:3000'],
+      ['studio', 'run', '--url', 'http://localhost:3000'],
     ],
     [
       ['studio', '--open', '--config', './kubb.config.ts'],
-      ['studio', 'start', '--attach', '--open', '--config', './kubb.config.ts'],
+      ['studio', 'run', '--open', '--config', './kubb.config.ts'],
     ],
-  ])('routes %j to studio start --attach', (args, expected) => {
+  ])('routes %j to studio run', (args, expected) => {
     expect(routeStudioFlags(args)).toStrictEqual(expected)
   })
 
@@ -116,24 +116,25 @@ describe('studio subcommands', () => {
     expect(login).not.toHaveBeenCalled()
   })
 
-  it('starts the background worker for kubb studio start', async () => {
-    await runKubb(['studio', 'start'])
+  it.each([[['start']], [['run', '--detach']], [['run', '-d']]])('starts the background worker for kubb studio %j', async (args) => {
+    await runKubb(['studio', ...args])
 
     expect(startWorker).toHaveBeenCalledOnce()
     expect(connect).not.toHaveBeenCalled()
   })
 
-  it.each([[['start', '--attach']], [['start', '-a']], [['connect']]])('stays in the terminal for kubb studio %j', async (args) => {
+  it.each([[['run']], [['start', '--attach']], [['start', '-a']], [['connect']]])('stays in the terminal for kubb studio %j', async (args) => {
     await runKubb(['studio', ...args])
 
     expect(connect).toHaveBeenCalledOnce()
     expect(startWorker).not.toHaveBeenCalled()
   })
 
-  it('lists start, stop, pair and unpair in the help, but not connect, login and logout', async () => {
+  it('lists start, run, stop, pair and unpair in the help, but not connect, login and logout', async () => {
     const usage = await runKubb(['studio', '--help'])
 
     expect(usage).toMatch(/^\s+start <OPTIONS>\s+Connect this project/m)
+    expect(usage).toMatch(/^\s+run <OPTIONS>\s+Connect this project to Kubb Studio in this terminal/m)
     expect(usage).toMatch(/^\s+stop <OPTIONS>\s+Stop this project/m)
     expect(usage).toMatch(/^\s+pair <OPTIONS>\s+Pair this machine/m)
     expect(usage).toMatch(/^\s+unpair <OPTIONS>\s+Forget the stored/m)
