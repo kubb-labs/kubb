@@ -43,13 +43,13 @@ sequenceDiagram
 
 ## Pair with a code {#pair-with-a-code}
 
-An agent that an MCP client starts pairs without a person approving it. The `kubb_studio_connect` MCP tool returns a one-time code and the command to run:
+An agent that an MCP client starts pairs without a person approving it. The `kubb_pair_agent` MCP tool returns a one-time code and the command to run:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
 ```
 
-- `connect`, `start`, and `login` redeem the code from `KUBB_STUDIO_PAIRING_CODE` instead of showing one. The environment keeps it out of the process list, and the CLI never logs it.
+- `connect`, `start`, and `pair` redeem the code from `KUBB_STUDIO_PAIRING_CODE` instead of showing one. The environment keeps it out of the process list, and the CLI never logs it.
 - A code works once and lasts 5 minutes. The CLI never resends it, even after a refusal.
 - Only flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough to generate. The rest let the MCP client read the output and edit `kubb.config.ts` and its extensions. An install or update runs the package manager, install scripts included.
 - No browser opens, with or without `--no-open`.
@@ -76,11 +76,13 @@ The first argument picks the action, `connect` by default.
 | `connect`     | Holds a foreground session open and generates on request                                                          |
 | `start`       | Resolves pairing and permissions, then connects in the background                                                 |
 | `stop`        | Stops the background worker and keeps its pairing                                                                 |
-| `login`       | Pairs this machine again without a session. Saved permissions reset.                                              |
-| `logout`      | Stops the worker and forgets this project's token                                                                 |
+| `pair`        | Pairs this machine again without a session. Saved permissions reset.                                              |
+| `unpair`      | Stops the worker and forgets this project's token                                                                 |
 | `status`      | Shows pairing, worker state, permissions, and the log path, each with the command that changes it                 |
 | `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
 | `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
+
+`login` and `logout` still work as older names for `pair` and `unpair`.
 
 ## Background connection
 
@@ -101,7 +103,7 @@ stateDiagram-v2
 
 - One worker owns a project. Stop it before a foreground `connect`.
 - The worker survives a closed terminal and retries temporary failures. Start it again after a crash or reboot.
-- When its token is rejected, run `kubb studio login`, then `kubb studio start`.
+- When its token is rejected, run `kubb studio pair`, then `kubb studio start`.
 - To change the URL or config, stop the worker and start it with the new flags.
 - The worker listens on a loopback port derived from the project folder. When `start` reports the port is taken, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/5.x/reference/commands#environment-variables) to a free port.
 
@@ -110,7 +112,7 @@ stateDiagram-v2
 
 ## Options
 
-`connect`, `start`, and `login` take the connection and permission flags. `status` takes `--url` only, and `snapshot` has its own set.
+`connect`, `start`, and `pair` take the connection and permission flags. `status` takes `--url` only, and `snapshot` has its own set.
 
 ### Connection
 
@@ -232,5 +234,5 @@ Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/re
 - The CLI keeps one pairing per project: the folder of the Kubb config found by walking up from the current folder, like `kubb generate`, or else the current folder.
 - A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) renews before it expires.
 - Pairing also creates a key that never leaves the machine. It goes in the system keychain (macOS Keychain, Windows Credential Manager, or Secret Service on Linux), or next to the token when no keychain allows access, such as in CI or a container.
-- A project paired with an earlier release has no key and keeps working. `kubb studio login` adds one.
+- A project paired with an earlier release has no key and keeps working. `kubb studio pair` adds one.
 - `stop` waits for a running generation to clean up. An interrupted run does not start again.

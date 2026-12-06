@@ -34,7 +34,7 @@ declare global {
        */
       KUBB_TOKEN?: string
       /**
-       * One-time pairing code from the `kubb_studio_connect` MCP tool.
+       * One-time pairing code from the `kubb_pair_agent` MCP tool.
        */
       KUBB_STUDIO_PAIRING_CODE?: string
       /**

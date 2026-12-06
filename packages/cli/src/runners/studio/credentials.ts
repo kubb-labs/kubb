@@ -77,7 +77,7 @@ export type Credentials = {
 
 /**
  * Reads the stored credential, or null when this machine has not paired yet or the file is
- * unreadable or corrupt. A bad file is treated as "not paired" so `kubb studio login` can
+ * unreadable or corrupt. A bad file is treated as "not paired" so `kubb studio pair` can
  * overwrite it rather than the CLI dying on it.
  */
 export async function readCredentials(): Promise<Credentials | null> {

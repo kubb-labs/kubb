@@ -178,9 +178,9 @@ in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. 
 
 #### Arguments
 
-| Argument   | Required | Description                                                                                     |
-| ---------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `[action]` | No       | `connect` (default), `start`, `stop`, `login`, `logout`, `status`, `permissions`, or `snapshot` |
+| Argument   | Required | Description                                                                                    |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `[action]` | No       | `connect` (default), `start`, `stop`, `pair`, `unpair`, `status`, `permissions`, or `snapshot` |
 
 #### Options
 
@@ -214,13 +214,13 @@ npx kubb studio
 npx kubb studio --allow-write
 
 # Pair without connecting
-npx kubb studio login
+npx kubb studio pair
 
 # Show which machine is paired, and with which Studio
 npx kubb studio status
 
 # Forget the stored token
-npx kubb studio logout
+npx kubb studio unpair
 
 # Point at a self-hosted Studio
 npx kubb studio --url http://localhost:3000

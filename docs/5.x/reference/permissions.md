@@ -48,7 +48,7 @@ npx kubb studio connect --allow-read --allow-write
 ## Turn a permission off {#turn-off}
 
 > [!WARNING]
-> Flags only add permissions, and `login` resets the saved ones. To turn one off, run `kubb studio permissions`, then restart any running connection, which keeps the old permissions. Restart with the same `--url` and `--config`, but without that permission's `--allow-*` flag, which would grant it again.
+> Flags only add permissions, and `pair` resets the saved ones. To turn one off, run `kubb studio permissions`, then restart any running connection, which keeps the old permissions. Restart with the same `--url` and `--config`, but without that permission's `--allow-*` flag, which would grant it again.
 
 ## Managed agents {#managed}
 

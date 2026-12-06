@@ -1,8 +1,16 @@
-import { parseArgs, resolveArgs } from 'gunshi'
-import { describe, expect, it } from 'vitest'
+import { cli, define, parseArgs, resolveArgs } from 'gunshi'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { command as connectCommand } from './connect.ts'
 import { command as snapshotCommand } from './snapshot.ts'
-import { routeStudioFlags } from './index.ts'
+import { command, routeStudioFlags } from './index.ts'
+
+const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
+const login = vi.hoisted(() => vi.fn())
+const clearCredentials = vi.hoisted(() => vi.fn())
+
+vi.mock('../../runners/studio/run.ts', () => ({ runStudio, login, redeemPairing: vi.fn(), takePairingCode: () => undefined }))
+vi.mock('../../runners/studio/background.ts', () => ({ stopWorker: vi.fn() }))
+vi.mock('../../runners/studio/credentials.ts', () => ({ clearCredentials }))
 
 describe('routeStudioFlags', () => {
   it.each([
@@ -20,7 +28,7 @@ describe('routeStudioFlags', () => {
 
   it.each([
     [['studio']],
-    [['studio', 'login', '--url', 'http://localhost:3000']],
+    [['studio', 'pair', '--url', 'http://localhost:3000']],
     [['studio', '--help']],
     [['studio', '-h']],
     [['generate', '--config', 'kubb.config.ts']],
@@ -30,7 +38,7 @@ describe('routeStudioFlags', () => {
 })
 
 describe('studio connect flags', () => {
-  it('parses the command kubb_studio_connect hands out: no exec, no browser', () => {
+  it('parses the command kubb_pair_agent hands out: no exec, no browser', () => {
     const tokens = parseArgs([
       '--allow-write',
       '--allow-read',
@@ -64,5 +72,41 @@ describe('studio connect flags', () => {
   it('offers --token on snapshot only, the one command that reads the CI API key', () => {
     expect(connectCommand.args).not.toHaveProperty('token')
     expect(snapshotCommand.args).toHaveProperty('token')
+  })
+})
+
+describe('studio pair and unpair', () => {
+  const root = define({ name: 'kubb', run: () => {} })
+  const runKubb = (args: Array<string>) => cli(args, root, { name: 'kubb', subCommands: { studio: command } })
+
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it.each([['pair'], ['login']])('runs the pairing for kubb studio %s', async (name) => {
+    await runKubb(['studio', name])
+
+    expect(login).toHaveBeenCalledOnce()
+    expect(clearCredentials).not.toHaveBeenCalled()
+  })
+
+  it.each([['unpair'], ['logout']])('clears the credentials for kubb studio %s', async (name) => {
+    await runKubb(['studio', name])
+
+    expect(clearCredentials).toHaveBeenCalledOnce()
+    expect(login).not.toHaveBeenCalled()
+  })
+
+  it('lists pair and unpair in the help, but not login and logout', async () => {
+    const usage = await runKubb(['studio', '--help'])
+
+    expect(usage).toMatch(/\bpair\b/)
+    expect(usage).toMatch(/\bunpair\b/)
+    expect(usage).not.toMatch(/\blog(in|out)\b/)
   })
 })

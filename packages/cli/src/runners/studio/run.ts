@@ -97,7 +97,7 @@ export type LoginOptions = {
   /**
    * Credentials from before this login. When the fresh pairing resolves to the same agent on the
    * same Studio, its saved project permissions carry forward instead of being asked again.
-   * Left out for an explicitly requested `kubb studio login`, which always starts clean.
+   * Left out for an explicitly requested `kubb studio pair`, which always starts clean.
    */
   previousCredentials?: Credentials | null
 }
@@ -192,7 +192,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
 }
 
 /**
- * The environment variable an MCP client sets to a one-time pairing code from `kubb_studio_connect`.
+ * The environment variable an MCP client sets to a one-time pairing code from `kubb_pair_agent`.
  * It is read from the environment, so the code never shows in the process list.
  */
 export const PAIRING_CODE_ENV = 'KUBB_STUDIO_PAIRING_CODE'
@@ -211,7 +211,7 @@ export function takePairingCode(): string | undefined {
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
-      help: 'Ask the MCP client for a new code with the kubb_studio_connect tool.',
+      help: 'Ask the MCP client for a new code with the kubb_pair_agent tool.',
     })
   }
   return code
@@ -304,7 +304,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioNotPaired,
         severity: 'error',
-        message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio login\` on a machine with a browser.`,
+        message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio pair\` on a machine with a browser.`,
       })
     }
     return login(options, { signal })
@@ -484,9 +484,9 @@ async function assertNoBackgroundWorker(): Promise<void> {
   })
 }
 
-/** The `kubb studio login` command for a hint, with `--url` for a self-hosted Studio, since clearing the credentials drops the paired URL. */
+/** The `kubb studio pair` command for a hint, with `--url` for a self-hosted Studio, since clearing the credentials drops the paired URL. */
 function loginCommandFor(studioUrl: string): string {
-  return studioUrl === defaultStudioUrl ? 'kubb studio login' : `kubb studio login --url ${studioUrl}`
+  return studioUrl === defaultStudioUrl ? 'kubb studio pair' : `kubb studio pair --url ${studioUrl}`
 }
 
 function refused(message: string, help: string): Error {

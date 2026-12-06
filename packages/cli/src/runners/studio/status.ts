@@ -31,10 +31,10 @@ const tilde = (file: string) => (isPathInside(file, homedir()) ? `~${file.slice(
  */
 export function formatStatus({ studioUrl, credentials, worker, project, logPath, now = Date.now() }: FormatStatusOptions): Array<string> {
   const pairing = (() => {
-    if (!credentials) return { value: `${styleText('red', '✖')} not paired`, command: 'kubb studio login' }
+    if (!credentials) return { value: `${styleText('red', '✖')} not paired`, command: 'kubb studio pair' }
     const name = `agent ${credentials.agentId}${credentials.organizationSlug ? ` · org ${credentials.organizationSlug}` : ''}`
-    if (credentials.studioUrl !== studioUrl) return { value: `${styleText('yellow', '!')} ${name} · ${credentials.studioUrl}`, command: 'kubb studio login' }
-    return { value: `${styleText('green', '✓')} ${name}`, command: 'kubb studio logout' }
+    if (credentials.studioUrl !== studioUrl) return { value: `${styleText('yellow', '!')} ${name} · ${credentials.studioUrl}`, command: 'kubb studio pair' }
+    return { value: `${styleText('green', '✓')} ${name}`, command: 'kubb studio unpair' }
   })()
   const uptime = worker.startedAt ? ` · up ${formatUptime(now - worker.startedAt)}` : ''
   const workerRow = worker.running

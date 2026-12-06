@@ -72,7 +72,7 @@ export class InvalidAgentTokenError extends Diagnostics.Error {
       code: Diagnostics.code.studioRefused,
       severity: 'error',
       message: `Kubb Studio rejected this agent's token. It expired or was revoked, or the agent was deleted in ${studioUrl}.`,
-      help: 'Pair again with `kubb studio login`.',
+      help: 'Pair again with `kubb studio pair`.',
     })
     this.name = 'InvalidAgentTokenError'
   }

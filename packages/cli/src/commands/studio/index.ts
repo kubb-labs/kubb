@@ -1,11 +1,11 @@
 import { define } from 'gunshi'
 import { command as connectCommand } from './connect.ts'
-import { command as loginCommand } from './login.ts'
-import { command as logoutCommand } from './logout.ts'
+import { command as pairCommand } from './pair.ts'
 import { command as permissionsCommand } from './permissions.ts'
 import { command as snapshotCommand } from './snapshot.ts'
 import { command as startCommand, stopCommand } from './background.ts'
 import { command as statusCommand } from './status.ts'
+import { command as unpairCommand } from './unpair.ts'
 
 export const command = define({
   ...connectCommand,
@@ -14,21 +14,24 @@ export const command = define({
   examples: [
     'kubb studio',
     'kubb studio --allow-read',
-    'kubb studio login',
+    'kubb studio pair',
     'kubb studio status',
     'kubb studio permissions',
-    'kubb studio logout',
+    'kubb studio unpair',
     'kubb studio snapshot',
   ].join('\n'),
   subCommands: {
     start: startCommand,
     stop: stopCommand,
     connect: connectCommand,
-    login: loginCommand,
-    logout: logoutCommand,
+    pair: pairCommand,
+    unpair: unpairCommand,
     status: statusCommand,
     permissions: permissionsCommand,
     snapshot: snapshotCommand,
+    // Older names, kept so existing scripts still run. `internal` leaves them out of the help.
+    login: { ...pairCommand, internal: true },
+    logout: { ...unpairCommand, internal: true },
   },
 })
 

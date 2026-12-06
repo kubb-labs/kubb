@@ -325,7 +325,7 @@ describe('the handshake', () => {
 
 describe('close codes', () => {
   it('reports a rejected token as KUBB_STUDIO_REFUSED with the way to pair again', () => {
-    expect(new InvalidAgentTokenError(studioUrl).diagnostic).toMatchObject({ code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio login`.' })
+    expect(new InvalidAgentTokenError(studioUrl).diagnostic).toMatchObject({ code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio pair`.' })
   })
 
   it('rejects with IncompatibleAgentError when the agent is too old', async () => {

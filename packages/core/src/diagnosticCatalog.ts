@@ -276,7 +276,7 @@ const diagnosticCatalog = {
     title: 'Kubb Studio refused the agent',
     cause:
       'Kubb Studio did not accept the pairing code or the agent token. A code works once and for 5 minutes, and a token stops working once it expires or is revoked.',
-    fix: 'An agent an MCP client paired needs a new code from the `kubb_studio_connect` tool. Any other agent pairs again with `kubb studio login`.',
+    fix: 'An agent an MCP client paired needs a new code from the `kubb_pair_agent` tool. Any other agent pairs again with `kubb studio pair`.',
   },
   configNotFound: {
     code: 'KUBB_CONFIG_NOT_FOUND',
@@ -340,7 +340,7 @@ const diagnosticCatalog = {
     code: 'KUBB_STUDIO_NOT_PAIRED',
     title: 'Not paired with Kubb Studio',
     cause: 'This machine holds no agent token for the Kubb Studio URL, and it cannot pair here, for example in CI.',
-    fix: 'Run `kubb studio login` on a machine with a browser. In CI, use `kubb studio snapshot` or set `KUBB_STUDIO_PAIRING_CODE`.',
+    fix: 'Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio snapshot` or set `KUBB_STUDIO_PAIRING_CODE`.',
   },
   studioWorkerFailed: {
     code: 'KUBB_STUDIO_WORKER_FAILED',
