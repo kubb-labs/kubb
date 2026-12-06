@@ -476,9 +476,6 @@ export const AgentCloseCode = {
 /** Where a runner opens its WebSocket to Studio. */
 export const SOCKET_PATH = '/api/me/socket'
 
-/** @deprecated Use {@link SOCKET_PATH}. The client falls back to it on a Studio from before that path. */
-export const AGENT_SOCKET_PATH = '/api/agent/socket'
-
 /**
  * Optional header naming the process a socket belongs to, for agents that run several processes.
  */
