@@ -434,9 +434,9 @@ export async function connect(
         await clearCredentials(credentials.token)
         // A spent code cannot be redeemed again, and no person is there to approve a browser pairing.
         if (credentials.pairedWith === 'code') throw refused(error.message, 'Ask the MCP client for a new pairing code.')
-        const loginCommand = loginCommandFor(options.studioUrl)
-        if (pairedAgain) throw refused(`${error.message} Studio rejected the newly approved token too.`, `Run \`${loginCommand}\` and try again.`)
-        if (context.onState || isCIEnvironment() || !canUseTTY()) throw refused(error.message, `Run \`${loginCommand}\` to pair again.`)
+        const pairCommand = pairCommandFor(options.studioUrl)
+        if (pairedAgain) throw refused(`${error.message} Studio rejected the newly approved token too.`, `Run \`${pairCommand}\` and try again.`)
+        if (context.onState || isCIEnvironment() || !canUseTTY()) throw refused(error.message, `Run \`${pairCommand}\` to pair again.`)
 
         // The pairing prompts need stdin back.
         unwatch?.()
@@ -485,7 +485,7 @@ async function assertNoBackgroundWorker(): Promise<void> {
 }
 
 /** The `kubb studio pair` command for a hint, with `--url` for a self-hosted Studio, since clearing the credentials drops the paired URL. */
-function loginCommandFor(studioUrl: string): string {
+function pairCommandFor(studioUrl: string): string {
   return studioUrl === defaultStudioUrl ? 'kubb studio pair' : `kubb studio pair --url ${studioUrl}`
 }
 
@@ -496,7 +496,7 @@ function refused(message: string, help: string): Error {
 /** Prints the agent ID, the project, and its permissions once, after the first connect. */
 function logConnected({ agentId, permissions, listens }: { agentId: string; permissions: StudioOptions['permission']; listens: boolean }): void {
   logBlock([
-    // An MCP client passes this ID to `kubb_studio_generate`.
+    // An MCP client passes this ID to `kubb_generate`.
     `${styleText('dim', 'Agent ID')}  ${agentId}`,
     `${styleText('dim', 'Project')}  ${path.basename(process.cwd())}   ${styleText('dim', formatPermissionSummary(permissions))}`,
     styleText('dim', listens ? 'Press b to keep running in the background, Ctrl+C to disconnect' : 'Press Ctrl+C to disconnect'),

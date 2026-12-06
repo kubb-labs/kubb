@@ -9,7 +9,7 @@ import { logError } from '../ui/log.ts'
 import { createSummary } from '../ui/summary.ts'
 import type { Summary } from '../ui/summary.ts'
 import { exitCode, exitCodeOf } from '../utils/exitCode.ts'
-import { byShortId, closestIds, extensionOption, summarize, toRegistryId, toShortId } from '../utils/registry.ts'
+import { byShortId, closestIds, extensionOption, isRegistryMatch, searchWords, summarize, toRegistryId, toShortId } from '../utils/registry.ts'
 
 /**
  * How one id ended: `canceled` stops the run, and a dry run hands on the config source it planned, since it wrote
@@ -40,8 +40,8 @@ export function toRegistryIds({ command, ids, yes }: { command: string; ids: Arr
 }
 
 /**
- * Asks which of `entries` to pick, sorted by short id. Typing filters on the id, display name, and description in
- * memory, so it never waits on the network. Picking nothing ends the run with a canceled summary.
+ * Asks which of `entries` to pick, sorted by short id. Typing filters, word by word, on the id, package, display name,
+ * and description in memory, so it never waits on the network. Picking nothing ends the run with a canceled summary.
  */
 export async function pickExtensions({
   command,
@@ -54,11 +54,14 @@ export async function pickExtensions({
   entries: Array<RegistryEntry>
   summary: Summary
 }): Promise<Array<string>> {
-  const searchText = new Map(entries.map((entry) => [entry.id, `${entry.id} ${entry.manifest.displayName} ${entry.manifest.description}`.toLowerCase()]))
+  const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const ids = await clack.autocompleteMultiselect({
     message,
     options: entries.toSorted(byShortId).map((entry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })),
-    filter: (search, option) => searchText.get(option.value)?.includes(search.toLowerCase()) ?? false,
+    filter: (search, option) => {
+      const entry = byId.get(option.value)
+      return !!entry && isRegistryMatch({ entry, words: searchWords(search) })
+    },
   })
   if (!clack.isCancel(ids) && ids.length) return ids
   summary(`${pascalCase(command)} canceled`, 'canceled', ['  No changes made'])
