@@ -5,7 +5,7 @@ description: Command reference for kubb studio. Connect a project to Kubb Studio
 outline:
   - 2
   - 3
-order: 8
+order: 9
 navigation:
   title: kubb studio
   icon: i-iconoir-cube
@@ -55,7 +55,7 @@ KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --a
 - No browser opens, with or without `--no-open`.
 - The token lasts an hour. The CLI refreshes it at a random point between 70 and 85 percent of that time.
 - Pairing again from the same person, MCP client, and project folder gets the same agent and a new token.
-- Once connected, the CLI prints the agent ID. The MCP client passes it to `kubb_studio_generate`.
+- Once connected, the CLI prints the agent ID. The MCP client passes it to `kubb_generate`.
 
 When Studio refuses the code, the CLI prints why as [`KUBB_STUDIO_REFUSED`](/docs/5.x/reference/diagnostics#kubb-studio-refused) and exits with code `1`:
 
