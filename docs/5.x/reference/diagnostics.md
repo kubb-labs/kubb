@@ -313,7 +313,7 @@ Kubb Studio needs a newer agent than this Kubb version.
 
 This machine has no agent token for the Studio URL and cannot pair here, as in CI.
 
-**Fix:** Run `kubb studio login` on a machine with a browser. In CI, use `kubb studio snapshot` or `KUBB_STUDIO_PAIRING_CODE`.
+**Fix:** Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio snapshot` or `KUBB_STUDIO_PAIRING_CODE`.
 
 ### KUBB_STUDIO_PROTOCOL {#kubb-studio-protocol}
 
@@ -325,13 +325,13 @@ Kubb Studio answered a pairing or token request without the fields the agent nee
 
 Kubb Studio refused a pairing code or an agent token. A code works once, for 5 minutes. A token stops working once it expires or is revoked.
 
-**Fix:** For an agent an MCP client paired, get a new code from its `kubb_studio_connect` tool. For any other agent, pair again with [`kubb studio login`](/docs/5.x/reference/commands/studio).
+**Fix:** For an agent an MCP client paired, get a new code from its `kubb_pair_agent` tool. For any other agent, pair again with [`kubb studio pair`](/docs/5.x/reference/commands/studio).
 
 ### KUBB_STUDIO_WORKER_FAILED {#kubb-studio-worker-failed}
 
 The [`kubb studio start`](/docs/5.x/reference/commands/studio#background-connection) worker could not start, stop, or be verified, or it already runs for this project.
 
-**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before a foreground `kubb studio`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
+**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before `kubb studio start --attach`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
 
 ### KUBB_UNKNOWN {#kubb-unknown}
 

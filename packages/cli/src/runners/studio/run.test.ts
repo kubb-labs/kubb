@@ -384,7 +384,7 @@ describe('connect', () => {
     mockConnection('rejected')
 
     await expect(connect(options)).rejects.toMatchObject({
-      diagnostic: { code: 'KUBB_STUDIO_REFUSED', help: 'Run `kubb studio login --url http://localhost:3000` to pair again.' },
+      diagnostic: { code: 'KUBB_STUDIO_REFUSED', help: 'Run `kubb studio pair --url http://localhost:3000` to pair again.' },
     })
     expect(project.clear).toHaveBeenCalled()
   })
@@ -394,7 +394,7 @@ describe('connect', () => {
     using _project = stubProject({ stored: { ...credentials, studioUrl: hosted.studioUrl }, ci: true })
     mockConnection('rejected')
 
-    await expect(connect(hosted)).rejects.toMatchObject({ diagnostic: { help: 'Run `kubb studio login` to pair again.' } })
+    await expect(connect(hosted)).rejects.toMatchObject({ diagnostic: { help: 'Run `kubb studio pair` to pair again.' } })
   })
 
   it('pairs again interactively and carries saved permissions forward for the same agent identity', async () => {

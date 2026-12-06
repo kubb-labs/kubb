@@ -18,6 +18,7 @@ const commandLoaders = {
   update: () => import('./commands/update.ts'),
   remove: () => import('./commands/remove.ts'),
   list: () => import('./commands/list.ts'),
+  search: () => import('./commands/search.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders

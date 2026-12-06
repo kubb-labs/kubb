@@ -84,6 +84,8 @@ export type StudioValues = {
   config?: string
   url?: string
   open?: boolean
+  /** `kubb studio start --attach`: stay in this terminal instead of starting the background worker. */
+  attach?: boolean
   logLevel?: CLIOptions['logLevel']
 } & Partial<Record<AgentPermission, boolean>>
 
@@ -97,7 +99,7 @@ export type LoginOptions = {
   /**
    * Credentials from before this login. When the fresh pairing resolves to the same agent on the
    * same Studio, its saved project permissions carry forward instead of being asked again.
-   * Left out for an explicitly requested `kubb studio login`, which always starts clean.
+   * Left out for an explicitly requested `kubb studio pair`, which always starts clean.
    */
   previousCredentials?: Credentials | null
 }
@@ -192,7 +194,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
 }
 
 /**
- * The environment variable an MCP client sets to a one-time pairing code from `kubb_studio_connect`.
+ * The environment variable an MCP client sets to a one-time pairing code from `kubb_pair_agent`.
  * It is read from the environment, so the code never shows in the process list.
  */
 export const PAIRING_CODE_ENV = 'KUBB_STUDIO_PAIRING_CODE'
@@ -211,7 +213,7 @@ export function takePairingCode(): string | undefined {
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
-      help: 'Ask the MCP client for a new code with the kubb_studio_connect tool.',
+      help: 'Ask the MCP client for a new code with the kubb_pair_agent tool.',
     })
   }
   return code
@@ -304,7 +306,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioNotPaired,
         severity: 'error',
-        message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio login\` on a machine with a browser.`,
+        message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio pair\` on a machine with a browser.`,
       })
     }
     return login(options, { signal })
@@ -434,9 +436,9 @@ export async function connect(
         await clearCredentials(credentials.token)
         // A spent code cannot be redeemed again, and no person is there to approve a browser pairing.
         if (credentials.pairedWith === 'code') throw refused(error.message, 'Ask the MCP client for a new pairing code.')
-        const loginCommand = loginCommandFor(options.studioUrl)
-        if (pairedAgain) throw refused(`${error.message} Studio rejected the newly approved token too.`, `Run \`${loginCommand}\` and try again.`)
-        if (context.onState || isCIEnvironment() || !canUseTTY()) throw refused(error.message, `Run \`${loginCommand}\` to pair again.`)
+        const pairCommand = pairCommandFor(options.studioUrl)
+        if (pairedAgain) throw refused(`${error.message} Studio rejected the newly approved token too.`, `Run \`${pairCommand}\` and try again.`)
+        if (context.onState || isCIEnvironment() || !canUseTTY()) throw refused(error.message, `Run \`${pairCommand}\` to pair again.`)
 
         // The pairing prompts need stdin back.
         unwatch?.()
@@ -484,9 +486,9 @@ async function assertNoBackgroundWorker(): Promise<void> {
   })
 }
 
-/** The `kubb studio login` command for a hint, with `--url` for a self-hosted Studio, since clearing the credentials drops the paired URL. */
-function loginCommandFor(studioUrl: string): string {
-  return studioUrl === defaultStudioUrl ? 'kubb studio login' : `kubb studio login --url ${studioUrl}`
+/** The `kubb studio pair` command for a hint, with `--url` for a self-hosted Studio, since clearing the credentials drops the paired URL. */
+function pairCommandFor(studioUrl: string): string {
+  return studioUrl === defaultStudioUrl ? 'kubb studio pair' : `kubb studio pair --url ${studioUrl}`
 }
 
 function refused(message: string, help: string): Error {
@@ -496,7 +498,7 @@ function refused(message: string, help: string): Error {
 /** Prints the agent ID, the project, and its permissions once, after the first connect. */
 function logConnected({ agentId, permissions, listens }: { agentId: string; permissions: StudioOptions['permission']; listens: boolean }): void {
   logBlock([
-    // An MCP client passes this ID to `kubb_studio_generate`.
+    // An MCP client passes this ID to `kubb_generate`.
     `${styleText('dim', 'Agent ID')}  ${agentId}`,
     `${styleText('dim', 'Project')}  ${path.basename(process.cwd())}   ${styleText('dim', formatPermissionSummary(permissions))}`,
     styleText('dim', listens ? 'Press b to keep running in the background, Ctrl+C to disconnect' : 'Press Ctrl+C to disconnect'),

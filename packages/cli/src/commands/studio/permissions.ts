@@ -19,7 +19,7 @@ export const command = studioCommand({
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioNotPaired,
         severity: 'error',
-        message: 'This project is not paired with Kubb Studio. Run `kubb studio` first.',
+        message: 'This project is not paired with Kubb Studio. Run `kubb studio start` or `kubb studio pair` first.',
       })
     if (!canUseTTY())
       throw new Diagnostics.Error({
@@ -32,7 +32,7 @@ export const command = studioCommand({
     const configFile = findConfigFile()
     await resolvePermissions(options, credentials, configFile && path.relative(process.cwd(), configFile), { edit: true })
     console.log(
-      'Permissions saved. A running connection keeps the old ones until you restart it: press Ctrl+C and run `kubb studio` again, or run `kubb studio stop`, then `kubb studio start`. Keep `--url` and `--config`, and leave out the `--allow-*` flag of any permission you turned off, since a flag grants it anyway.',
+      'Permissions saved. A running connection keeps the old ones until you restart it: run `kubb studio stop`, then `kubb studio start` (or press Ctrl+C in an attached one and start it again). Keep `--url` and `--config`, and leave out the `--allow-*` flag of any permission you turned off, since a flag grants it anyway.',
     )
   },
 })

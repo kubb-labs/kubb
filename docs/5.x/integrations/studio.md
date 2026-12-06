@@ -11,13 +11,13 @@ navigation:
 
 # Connect a project to Kubb Studio
 
-[Kubb Studio](https://kubb.studio) lets you generate and review your project's code from the browser. `kubb studio` connects your project as an agent: Studio sends the job, and Kubb runs on your machine.
+[Kubb Studio](https://kubb.studio) lets you generate and review your project's code from the browser. `kubb studio start` connects your project as an agent, and pairs it first when needed: Studio sends the job, and Kubb runs on your machine.
 
 `kubb studio` needs Kubb 5.30.1 or later, and Studio refuses older agents. Pick the agent that fits:
 
 | Agent                                                        | Runs on             | Use it for                                                                        |
 | ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------- |
-| `kubb studio`                                                | Your machine        | Your own project                                                                  |
+| `kubb studio start`                                          | Your machine        | Your own project                                                                  |
 | [Docker agent](https://hub.docker.com/r/kubblabs/kubb-agent) | Your infrastructure | A team connection that stays up. An organization admin approves its pairing code. |
 | Browser sandbox                                              | Your browser        | A quick trial without an account. The spec stays on your device.                  |
 | `kubb studio snapshot`                                       | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
@@ -29,10 +29,10 @@ To run Kubb on a paired agent from Claude or another MCP client, see [Connect Cl
 Run this in your project folder:
 
 ```shell [Terminal]
-kubb studio
+kubb studio start
 ```
 
-Approve the pairing code in Studio and answer the permission prompts. Keep the command running, then select the agent in Studio and generate. Each project folder pairs as its own agent.
+Approve the pairing code in Studio and answer the permission prompts. The connection then runs in the background, so select the agent in Studio and generate. Each project folder pairs as its own agent. `kubb studio stop` ends the connection, and `kubb studio start --attach` keeps it in the terminal instead.
 
 ## Choose permissions {#permissions}
 

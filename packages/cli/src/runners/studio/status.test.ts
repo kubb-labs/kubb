@@ -36,10 +36,10 @@ describe('formatStatus', () => {
   it('points an unpaired machine at login and start', () => {
     const lines = rows({})
 
-    expect(lines[0]).toMatch(/^ {2}Pairing {6}✖ not paired +kubb studio login$/)
+    expect(lines[0]).toMatch(/^ {2}Pairing {6}✖ not paired +kubb studio pair$/)
     expect(lines[1]).toMatch(/○ stopped +kubb studio start$/)
     expect(lines[2]).toBe(`  Project      petstore · ${path.join('~', 'code', 'petstore')}`)
-    expect(lines[3]).toMatch(/not chosen yet +kubb studio connect$/)
+    expect(lines[3]).toMatch(/not chosen yet +kubb studio start$/)
     expect(lines.at(-1)).toBe('  Logs         /var/log/kubb.log')
   })
 
@@ -50,7 +50,7 @@ describe('formatStatus', () => {
       now: 1_000 + 90 * 60_000,
     })
 
-    expect(lines[0]).toMatch(/✓ agent agent-1 · org acme +kubb studio logout$/)
+    expect(lines[0]).toMatch(/✓ agent agent-1 · org acme +kubb studio unpair$/)
     expect(lines[1]).toMatch(/● connected · PID 42 · up 1h 30m +kubb studio stop$/)
     expect(lines[3]).toMatch(/^ {2}Permissions {2}✓ .+kubb studio permissions$/)
   })

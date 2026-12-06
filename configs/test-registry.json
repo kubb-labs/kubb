@@ -78,6 +78,7 @@
   "packages/cli/src/runners/list/run.test.ts": "Golden path for kubb list, including the offline registry fallback.",
   "packages/cli/src/runners/runtimeDependencies.test.ts": "Branchy range merge shared by add, init and update: the || parts two partly overlapping runtime ranges both allow.",
   "packages/cli/src/runners/remove/run.test.ts": "Golden path for kubb remove: dependents, disabled plugins, shared imports, adapter and last-parser refusals.",
+  "packages/cli/src/runners/search/run.test.ts": "Golden path for kubb search: every word must match, sorting, the installed mark, and no match.",
   "packages/cli/src/runners/studio/background.test.ts": "Studio worker ownership and authenticated stop; pins that an unrelated client cannot stop it.",
   "packages/cli/src/runners/studio/ci.test.ts": "Branchy CI detector across GitHub, GitLab, Bitbucket, CircleCI and GitLab slug rules.",
   "packages/cli/src/runners/studio/credentials.test.ts": "Pins a stable per-project machine id kept in a 0o700 folder; run.test.ts mocks this.",
