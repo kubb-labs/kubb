@@ -66,8 +66,6 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 
 ## Tools {#tools}
 
-Read-only tools come first. The tools after them change data.
-
 | Tool                       | What it does                                                                                                                                                                                                                                        | Changes data |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | `kubb_find_generated_code` | Finds where Kubb generated a schema or operation, and which operations use a schema. Also lists a route or tag.                                                                                                                                     | No           |

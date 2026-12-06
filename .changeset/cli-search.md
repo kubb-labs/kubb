@@ -2,7 +2,7 @@
 '@kubb/cli': minor
 ---
 
-`kubb search <query>` finds plugins, adapters, and parsers in the Kubb registry whose id, package, name, or description match every word.
+`kubb search <query>` finds plugins, adapters, and parsers in the Kubb registry. Each word must appear in the id, package, name, or description.
 
 ```shell
 kubb search zod

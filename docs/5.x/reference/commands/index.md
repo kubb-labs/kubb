@@ -34,7 +34,7 @@ kubb <command> [options]
 
 ## Extension commands {#extension-commands}
 
-`kubb add`, `kubb update`, `kubb list`, `kubb search`, and `kubb remove` share these rules.
+`kubb add`, `kubb update`, `kubb list`, and `kubb remove` share these rules. `kubb search` reads the same registry and project files, but takes no ids.
 
 ### Registry ids {#ids}
 
