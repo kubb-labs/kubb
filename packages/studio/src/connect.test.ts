@@ -201,7 +201,7 @@ describe('connectAgent', () => {
         }),
       ).rejects.toBeInstanceOf(InvalidAgentTokenError)
       expect(seen).toStrictEqual([
-        { url: '/api/agent/socket', headers: expect.objectContaining({ authorization: 'Bearer good', [AGENT_INSTANCE_HEADER]: expect.any(String) }) },
+        { url: '/api/me/socket', headers: expect.objectContaining({ authorization: 'Bearer good', [AGENT_INSTANCE_HEADER]: expect.any(String) }) },
       ])
     } finally {
       server.close()

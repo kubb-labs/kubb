@@ -174,31 +174,12 @@ describe('startPairing', () => {
     expect(body).not.toContain('PRIVATE KEY')
   })
 
-  it('asks at /api/device/code, and polls /api/device/token', async () => {
+  it('asks at /api/device/code', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
 
-    const started = await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
+    await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
 
     expect(String(fetchMock.mock.calls[0]![0])).toBe('https://studio.test/api/device/code')
-    expect(started.tokenPath).toBe('/api/device/token')
-  })
-
-  it('falls back to the old paths on a Studio that answers 404, and polls the old token path', async () => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ statusMessage: 'Not Found' }, 404)).mockResolvedValueOnce(createMockResponse(session))
-
-    const started = await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
-
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual(['https://studio.test/api/device/code', 'https://studio.test/api/auth/device/code'])
-    expect(started.tokenPath).toBe('/api/agent/token')
-  })
-
-  it('does not fall back on another error', async () => {
-    fetchMock.mockResolvedValue(createMockResponse({ error: 'invalid_request' }, 400))
-
-    await expect(
-      startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' }),
-    ).rejects.toThrow()
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('https://studio.test/api/auth/device/code')
   })
 
   it('rejects a response without a pairing code', async () => {
@@ -255,14 +236,14 @@ describe('pairAgent', () => {
 describe('renewAgentToken', () => {
   const options = { studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' }
 
-  it('trades the bearer token and the machine secret for a new token', async () => {
+  it('trades the token and the machine secret for a new token with the refresh_token grant', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
 
     await expect(renewAgentToken(options)).resolves.toEqual({ token: 'new-token' })
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(String(url)).toBe('https://studio.test/api/agent/token/refresh')
-    expect(new Headers(init.headers).get('authorization')).toBe('Bearer old-token')
-    expect(JSON.parse(String(init.body))).toStrictEqual({ machine_id: 'secret' })
+    expect(String(url)).toBe('https://studio.test/api/device/token')
+    expect(new Headers(init.headers).get('authorization')).toBeNull()
+    expect(JSON.parse(String(init.body))).toStrictEqual({ grant_type: 'refresh_token', refresh_token: 'old-token', machine_id: 'secret' })
   })
 
   it('adds a signature over the time and the token when the agent holds a key', async () => {
@@ -272,29 +253,35 @@ describe('renewAgentToken', () => {
     await renewAgentToken({ ...options, privateKey })
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string }
-    expect(body).toStrictEqual({ machine_id: 'secret', signed_at: Date.now(), signature: expect.any(String) })
+    expect(body).toStrictEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'old-token',
+      machine_id: 'secret',
+      signed_at: Date.now(),
+      signature: expect.any(String),
+    })
     const payload = getTokenRefreshPayload({ token: 'old-token', signedAt: body.signed_at })
     const publicKey = getAgentPublicKey(privateKey)
     expect(verifyAgentSignature({ publicKey, context: AgentSignatureContext.TOKEN_REFRESH, payload, signature: body.signature })).toBe(true)
   })
 
-  it.each([
-    ['a Studio without the route', 404],
-    ['an agent kind that does not refresh', 409],
-  ])('returns null for %s (%i), so the host keeps its token', async (_case, status) => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ statusMessage: 'nope' }, status))
+  it('returns null for an agent kind that does not refresh, so the host keeps its token', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'unauthorized_client' }, 400))
 
     await expect(renewAgentToken(options)).resolves.toBeNull()
+    expect(fetchMock).toHaveBeenCalledOnce()
   })
 
-  it('rejects with InvalidAgentTokenError when Studio refuses the token', async () => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ statusMessage: 'Unauthorized' }, 401))
+  it('rejects with InvalidAgentTokenError when Studio refuses the grant', async () => {
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'invalid_grant' }, 400))
 
     await expect(renewAgentToken(options)).rejects.toBeInstanceOf(InvalidAgentTokenError)
+    expect(fetchMock).toHaveBeenCalledOnce()
   })
 
   it.each([
     ['a server error', createMockResponse({}, 500), 'status 500'],
+    ['a refusal without an OAuth error code', createMockResponse({ error: true, statusMessage: 'Validation Error' }, 400), 'status 400'],
     ['an answer without a token', createMockResponse({}), 'without a token'],
   ])('rejects on %s', async (_case, response, message) => {
     fetchMock.mockResolvedValueOnce(response)
@@ -360,15 +347,6 @@ describe('redeemPairingCode', () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'agent-token', expires_in: 3600, agent, organization }))
 
     await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'agent-token', expiresIn: 3600, agent, ...expected })
-  })
-
-  it('sends the code to the old path when Studio has no /api/device/token yet', async () => {
-    fetchMock
-      .mockResolvedValueOnce(createMockResponse({ statusMessage: 'Not Found' }, 404))
-      .mockResolvedValueOnce(createMockResponse({ token: 'agent-token', expires_in: 3600, agent }))
-
-    await expect(redeemPairingCode(options)).resolves.toMatchObject({ token: 'agent-token' })
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual(['https://studio.test/api/device/token', 'https://studio.test/api/agent/token'])
   })
 
   it('rejects an answer without expires_in', async () => {

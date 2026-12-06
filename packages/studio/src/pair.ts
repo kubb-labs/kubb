@@ -8,11 +8,8 @@ import { InvalidAgentTokenError } from './connect.ts'
 import { AgentSignatureContext, type TokenRefreshProof } from './protocol.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
-// A Studio from before `/api/device` answers 404 on the new paths, so the client falls back to the old ones.
-const PAIR_PATHS = {
-  current: { code: '/api/device/code', token: '/api/device/token' },
-  old: { code: '/api/auth/device/code', token: '/api/agent/token' },
-} as const
+const DEVICE_CODE_PATH = '/api/device/code'
+const DEVICE_TOKEN_PATH = '/api/device/token'
 
 /**
  * RFC 8628 device-authorization response from Studio's `POST /api/device/code`.
@@ -25,12 +22,6 @@ export type PairingSession = {
   verification_uri_complete: string
   expires_in: number
   interval: number
-  /** The token path on the same routes the code came from. */
-  tokenPath?: string
-}
-
-function isNotFound(error: unknown): boolean {
-  return (error as { status?: unknown } | null)?.status === 404
 }
 
 export type PairingResult = {
@@ -163,12 +154,7 @@ export async function startPairing({
     })
 
   try {
-    const pairing = await request(PAIR_PATHS.current.code)
-      .then((found) => ({ ...found, tokenPath: PAIR_PATHS.current.token }))
-      .catch((error: unknown) => {
-        if (!isNotFound(error)) throw error
-        return request(PAIR_PATHS.old.code).then((found) => ({ ...found, tokenPath: PAIR_PATHS.old.token }))
-      })
+    const pairing = await request(DEVICE_CODE_PATH)
     if (typeof pairing?.device_code !== 'string')
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioProtocol,
@@ -229,7 +215,7 @@ async function requestPairingToken({
   signal?: AbortSignal
 }): Promise<PollResponse> {
   // A denial, an expiry, and "not yet" all come back as 4xx with a body to switch on.
-  const { status, _data } = await ofetch.raw<PollResponse>(secureUrl({ studioUrl, path: session.tokenPath ?? PAIR_PATHS.current.token }).href, {
+  const { status, _data } = await ofetch.raw<PollResponse>(secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href, {
     method: 'POST',
     body: { device_code: session.device_code },
     redirect: 'error',
@@ -385,10 +371,9 @@ export async function renewAgentToken({
       }
     : undefined
   const { status, _data } = await ofetch
-    .raw<{ token?: unknown; expires_in?: unknown }>(secureUrl({ studioUrl, path: '/api/agent/token/refresh' }).href, {
+    .raw<{ token?: unknown; expires_in?: unknown; error?: unknown }>(secureUrl({ studioUrl, path: DEVICE_TOKEN_PATH }).href, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: { machine_id: machineId, ...proof },
+      body: { grant_type: 'refresh_token', refresh_token: token, machine_id: machineId, ...proof },
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       ignoreResponseError: true,
@@ -406,8 +391,9 @@ export async function renewAgentToken({
       throw error
     })
 
-  if (status === 404 || status === 409) return null
-  if (status === 401) throw new InvalidAgentTokenError(studioUrl)
+  // A kind that does not renew its own token (managed or CI) answers `unauthorized_client`, and a dead token `invalid_grant`.
+  if (status === 400 && _data?.error === 'unauthorized_client') return null
+  if (status === 400 && _data?.error === 'invalid_grant') throw new InvalidAgentTokenError(studioUrl)
   if (status < 200 || status >= 300)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
@@ -516,18 +502,15 @@ export async function redeemPairingCode({
       // A second attempt would send a code the first may have spent.
       retry: 0,
     })
-  // A 404 means a Studio from before `/api/device/token`, which never saw the code, so the old path gets it.
-  const { status, _data } = await send(PAIR_PATHS.current.token)
-    .then((response) => (response.status === 404 ? send(PAIR_PATHS.old.token) : response))
-    .catch((error: unknown) => {
-      if (signal?.aborted) throw new PairingCanceledError()
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: `Could not reach Kubb Studio to redeem the pairing code: ${toError(error).message.replaceAll(pairingCode, '[redacted]')}`,
-        help: 'The code may still be valid. Check the network and run the command again before it expires.',
-      })
+  const { status, _data } = await send(DEVICE_TOKEN_PATH).catch((error: unknown) => {
+    if (signal?.aborted) throw new PairingCanceledError()
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.inputRequestFailed,
+      severity: 'error',
+      message: `Could not reach Kubb Studio to redeem the pairing code: ${toError(error).message.replaceAll(pairingCode, '[redacted]')}`,
+      help: 'The code may still be valid. Check the network and run the command again before it expires.',
     })
+  })
 
   const data: RedeemResponse = _data && typeof _data === 'object' ? _data : {}
   // Studio's own words are passed on, never the code, should an answer ever echo it.

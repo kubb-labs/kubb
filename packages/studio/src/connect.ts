@@ -15,7 +15,7 @@ import { createGenerationStream } from './generationStream.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
 import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
-  AGENT_SOCKET_PATH,
+  SOCKET_PATH,
   type AgentApi,
   AgentPermission,
   AgentCloseCode,
@@ -626,7 +626,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     debug: options.debug ?? false,
   }
   const { studioUrl, hooks, signal, maxRetryDelay } = resolved
-  const url = secureUrl({ studioUrl, path: AGENT_SOCKET_PATH, socket: true })
+  const url = secureUrl({ studioUrl, path: SOCKET_PATH, socket: true })
   // One per call, so a reconnect is the same process to Studio and a restart is a new one.
   const instanceId = randomUUID()
   let attempt = 0
