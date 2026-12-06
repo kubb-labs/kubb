@@ -8,10 +8,7 @@ import { InvalidAgentTokenError } from './connect.ts'
 import { AgentSignatureContext, type TokenRefreshProof } from './protocol.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
-/**
- * Where a machine pairs. A Studio from before these routes serves only the old paths, so the client falls back to
- * them when the new ones answer 404, which also means no code was spent.
- */
+// A Studio from before `/api/agent/pair` answers 404 on the new paths, so the client falls back to the old ones.
 const PAIR_PATHS = {
   current: { code: '/api/agent/pair/code', token: '/api/agent/pair/token' },
   old: { code: '/api/auth/device/code', token: '/api/agent/token' },
@@ -28,9 +25,7 @@ export type PairingSession = {
   verification_uri_complete: string
   expires_in: number
   interval: number
-  /**
-   * The path to poll for the token, on the same Studio routes the code came from. Defaults to `/api/agent/pair/token`.
-   */
+  /** The token path on the same routes the code came from. */
   tokenPath?: string
 }
 
