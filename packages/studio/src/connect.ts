@@ -638,7 +638,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
 
     if (code === AgentCloseCode.UNAUTHORIZED) throw new InvalidAgentTokenError(studioUrl)
     if (code === AgentCloseCode.INCOMPATIBLE) throw new IncompatibleAgentError({ studioUrl, detail: reason })
-    if (code === AgentCloseCode.SUPERSEDED) return
+    if (code === AgentCloseCode.SUPERSEDED || code === AgentCloseCode.STOPPED) return
 
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
@@ -650,7 +650,7 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
 
 /**
  * Connects this project to Kubb Studio and serves its commands until `signal` aborts. Reconnects
- * with jittered backoff, and resolves when another process of the agent takes over. Rejects with
+ * with jittered backoff, and resolves when another process of the agent takes over or someone stops it from Studio. Rejects with
  * {@link InvalidAgentTokenError} so the host can pair again, or {@link IncompatibleAgentError}.
  *
  * @example

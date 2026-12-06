@@ -26,7 +26,7 @@ You need:
 
 - A [Kubb Studio](https://kubb.studio) account. It is free to start.
 - A project with a `kubb.config.ts` and Kubb 5.30.1 or later. A dry run and a lookup by tag need Kubb 5.31.0.
-- One agent paired with Studio. Run [`kubb studio`](/docs/5.x/integrations/studio) in the project, or let the client pair its own agent with [`kubb_pair_agent`](#tools).
+- One agent paired with Studio. Run [`kubb studio start`](/docs/5.x/integrations/studio) in the project, or let the client pair its own agent with [`kubb_pair_agent`](#tools).
 
 ## Add the connector {#connect}
 
@@ -75,7 +75,9 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 | `kubb_list_agents`         | Lists the agents the client may run, and whether each is online. Also lists the organization's projects, with their agents and newest run.                                                                                                          | No           |
 | `kubb_list_runs`           | Lists past runs, with who started each and through which client. Also lists the organization's unexpired [snapshot packages](/docs/5.x/integrations/ci) with their install line.                                                                    | No           |
 | `kubb_get_run`             | Waits for a run and returns its status, changed files, diagnostics, and snapshot.                                                                                                                                                                   | No           |
-| `kubb_pair_agent`          | Returns a one-time pairing code, valid 5 minutes, and a `kubb studio connect` command. Run the command in the client's sandbox or on your machine: it pairs the agent on its first run and stays connected.                                         | Yes          |
+| `kubb_pair_agent`          | Returns a one-time pairing code, valid 5 minutes, and a `kubb studio start` command. Run the command in the client's sandbox or on your machine: it pairs the agent, then connects in the background.                                                | Yes          |
+| `kubb_start_agent` | Starts an agent. A Docker agent starts in Studio. For one on your machine it returns the `kubb studio start` command, with a pairing code when the folder has no agent yet. | Yes |
+| `kubb_stop_agent` | Stops an online agent. It exits and keeps its pairing, so `kubb_start_agent` starts it again. Needs Kubb 5.34.0 or later on the agent. | Yes |
 | `kubb_generate`            | Starts a run on an agent. `dryRun` previews the changes and writes nothing.                                                                                                                                                                         | Yes          |
 | `kubb_set_options`         | Changes an option in `kubb.config.ts` with `set`, and regenerates. `input` points the config at another public spec URL.                                                                                                                            | Yes          |
 | `kubb_add_extensions`      | Installs the registry extensions in `ids`, such as `plugin-zod` or a community `owner/slug`, adds them to `kubb.config.ts`, and regenerates. Adds the HTTP client you pick, or `plugin-fetch`, when a plugin such as `plugin-react-query` has none. | Yes          |
@@ -86,7 +88,7 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 
 `kubb_generate` overwrites the generated files in the agent's checkout. When a call names no agent, Claude asks you to pick one and approve the run. The tool waits up to 50 seconds, so the answer usually holds the changed files.
 
-`kubb_set_options`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on an agent the client paired itself with `kubb_pair_agent`. For an agent you paired with `kubb studio`, use the Studio editor or edit `kubb.config.ts`.
+`kubb_set_options`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on an agent the client paired itself with `kubb_pair_agent`. For an agent you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
 
 ### Pick what a call leaves open {#pick}
 
@@ -178,7 +180,7 @@ Studio does not store your spec or the content of your generated files. Your age
 
 :::accordion-item{label="Claude says I have no agents. What now?"}
 
-`kubb_list_agents` returns an empty list until you pair an agent. Run `kubb studio` in your project and approve the pairing code, or ask Claude to pair one with `kubb_pair_agent`.
+`kubb_list_agents` returns an empty list until you pair an agent. Run `kubb studio start` in your project and approve the pairing code, or ask Claude to pair one with `kubb_pair_agent`.
 
 :::
 

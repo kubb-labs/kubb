@@ -373,7 +373,7 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
       code: Diagnostics.code.studioWorkerFailed,
       severity: 'error',
       message: 'Background worker failed to start',
-      help: 'Run `kubb studio` in the foreground to see why it fails.',
+      help: 'Run `kubb studio start --attach` to see why it fails.',
     })
   try {
     const started = new Promise<void>((resolve, reject) => {
@@ -404,7 +404,8 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
     if (child.connected) child.disconnect()
     child.unref()
     const status = await getWorkerStatus()
-    console.log(`Background worker ${status.state} (PID ${status.pid ?? child.pid}). Logs: ${getWorkerLogPath()}`)
+    // An MCP client reads the agent ID from here and passes it to `kubb_generate`.
+    console.log(`Background worker ${status.state} (PID ${status.pid ?? child.pid}). Agent ID ${prepared.credentials.agentId}. Logs: ${getWorkerLogPath()}`)
   } catch (error) {
     // This is the child we just spawned, not a PID recovered from disk.
     child.kill('SIGTERM')

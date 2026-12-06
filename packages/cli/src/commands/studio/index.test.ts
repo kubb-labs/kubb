@@ -1,28 +1,37 @@
 import { cli, define, parseArgs, resolveArgs } from 'gunshi'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { command as connectCommand } from './connect.ts'
+import { command as startCommand } from './start.ts'
 import { command as snapshotCommand } from './snapshot.ts'
 import { command, routeStudioFlags } from './index.ts'
 
 const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
 const login = vi.hoisted(() => vi.fn())
+const connect = vi.hoisted(() => vi.fn())
+const startWorker = vi.hoisted(() => vi.fn())
 const clearCredentials = vi.hoisted(() => vi.fn())
 
-vi.mock('../../runners/studio/run.ts', () => ({ runStudio, login, redeemPairing: vi.fn(), takePairingCode: () => undefined }))
-vi.mock('../../runners/studio/background.ts', () => ({ stopWorker: vi.fn() }))
+vi.mock('../../runners/studio/run.ts', () => ({
+  runStudio,
+  login,
+  connect,
+  prepareConnection: vi.fn(),
+  redeemPairing: vi.fn(),
+  takePairingCode: () => undefined,
+}))
+vi.mock('../../runners/studio/background.ts', () => ({ startWorker, stopWorker: vi.fn() }))
 vi.mock('../../runners/studio/credentials.ts', () => ({ clearCredentials }))
 
 describe('routeStudioFlags', () => {
   it.each([
     [
       ['studio', '--url', 'http://localhost:3000'],
-      ['studio', 'connect', '--url', 'http://localhost:3000'],
+      ['studio', 'start', '--attach', '--url', 'http://localhost:3000'],
     ],
     [
       ['studio', '--open', '--config', './kubb.config.ts'],
-      ['studio', 'connect', '--open', '--config', './kubb.config.ts'],
+      ['studio', 'start', '--attach', '--open', '--config', './kubb.config.ts'],
     ],
-  ])('routes %j to studio connect', (args, expected) => {
+  ])('routes %j to studio start --attach', (args, expected) => {
     expect(routeStudioFlags(args)).toStrictEqual(expected)
   })
 
@@ -37,7 +46,7 @@ describe('routeStudioFlags', () => {
   })
 })
 
-describe('studio connect flags', () => {
+describe('studio start flags', () => {
   it('parses the command kubb_pair_agent hands out: no exec, no browser', () => {
     const tokens = parseArgs([
       '--allow-write',
@@ -52,7 +61,7 @@ describe('studio connect flags', () => {
       '--url',
       'https://kubb.studio',
     ])
-    const { values } = resolveArgs(connectCommand.args!, tokens, { toKebab: true })
+    const { values } = resolveArgs(startCommand.args!, tokens, { toKebab: true })
 
     expect(values).toMatchObject({
       allowWrite: true,
@@ -65,17 +74,22 @@ describe('studio connect flags', () => {
       allowSaveInput: true,
       allowExec: false,
       open: false,
+      attach: false,
       url: 'https://kubb.studio',
     })
   })
 
+  it('reads -a as --attach', () => {
+    expect(resolveArgs(startCommand.args!, parseArgs(['-a']), { toKebab: true }).values).toMatchObject({ attach: true })
+  })
+
   it('offers --token on snapshot only, the one command that reads the CI API key', () => {
-    expect(connectCommand.args).not.toHaveProperty('token')
+    expect(startCommand.args).not.toHaveProperty('token')
     expect(snapshotCommand.args).toHaveProperty('token')
   })
 })
 
-describe('studio pair and unpair', () => {
+describe('studio subcommands', () => {
   const root = define({ name: 'kubb', run: () => {} })
   const runKubb = (args: Array<string>) => cli(args, root, { name: 'kubb', subCommands: { studio: command } })
 
@@ -102,11 +116,27 @@ describe('studio pair and unpair', () => {
     expect(login).not.toHaveBeenCalled()
   })
 
-  it('lists pair and unpair in the help, but not login and logout', async () => {
+  it('starts the background worker for kubb studio start', async () => {
+    await runKubb(['studio', 'start'])
+
+    expect(startWorker).toHaveBeenCalledOnce()
+    expect(connect).not.toHaveBeenCalled()
+  })
+
+  it.each([[['start', '--attach']], [['start', '-a']], [['connect']]])('stays in the terminal for kubb studio %j', async (args) => {
+    await runKubb(['studio', ...args])
+
+    expect(connect).toHaveBeenCalledOnce()
+    expect(startWorker).not.toHaveBeenCalled()
+  })
+
+  it('lists start, stop, pair and unpair in the help, but not connect, login and logout', async () => {
     const usage = await runKubb(['studio', '--help'])
 
+    expect(usage).toMatch(/^\s+start <OPTIONS>\s+Connect this project/m)
+    expect(usage).toMatch(/^\s+stop <OPTIONS>\s+Stop this project/m)
     expect(usage).toMatch(/^\s+pair <OPTIONS>\s+Pair this machine/m)
     expect(usage).toMatch(/^\s+unpair <OPTIONS>\s+Forget the stored/m)
-    expect(usage).not.toMatch(/\blog(in|out)\b/)
+    expect(usage).not.toMatch(/^\s+(connect|login|logout)\b/m)
   })
 })

@@ -462,13 +462,15 @@ export type StudioApi = {
 
 /**
  * Close codes Studio sends when it ends an agent socket on purpose. `UNAUTHORIZED` means the token
- * was refused, so pair again. `SUPERSEDED` and `INCOMPATIBLE` mean stop. Any other code, `1011`
- * included, is an ordinary drop and the agent reconnects.
+ * was refused, so pair again. `SUPERSEDED`, `INCOMPATIBLE` and `STOPPED` mean stop. `STOPPED` is a person asking
+ * Studio to stop the agent, and the pairing stays. Any other code, `1011` included, is an ordinary drop and the agent
+ * reconnects.
  */
 export const AgentCloseCode = {
   UNAUTHORIZED: 4001,
   SUPERSEDED: 4002,
   INCOMPATIBLE: 4003,
+  STOPPED: 4004,
 } as const
 
 export const AGENT_SOCKET_PATH = '/api/agent/socket'

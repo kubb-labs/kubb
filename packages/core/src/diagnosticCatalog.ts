@@ -346,7 +346,7 @@ const diagnosticCatalog = {
     code: 'KUBB_STUDIO_WORKER_FAILED',
     title: 'Studio background worker failed',
     cause: 'The `kubb studio start` background worker could not start, stop, or be verified, or it is already running for this project.',
-    fix: 'Check `worker.log` (its path is in `kubb studio status`). Run `kubb studio stop` before a foreground `kubb studio`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the worker port.',
+    fix: 'Check `worker.log` (its path is in `kubb studio status`). Run `kubb studio stop` before `kubb studio start --attach`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the worker port.',
   },
   studioProtocol: {
     code: 'KUBB_STUDIO_PROTOCOL',

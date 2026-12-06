@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb studio - Connect a project to Kubb Studio
-description: Command reference for kubb studio. Connect a project to Kubb Studio, run it in the background, manage pairing and permissions, and publish CI snapshots.
+description: Command reference for kubb studio. Start and stop a project's connection to Kubb Studio, pair it, manage permissions, and publish CI snapshots.
 outline:
   - 2
   - 3
@@ -13,19 +13,23 @@ navigation:
 
 # kubb studio
 
-`kubb studio` connects a project to [Kubb Studio](https://kubb.studio). The CLI generates on the local machine and sends progress and file paths to Studio. [Permissions](#permissions) share more, such as `--allow-read` for file contents.
+`kubb studio start` connects a project to [Kubb Studio](https://kubb.studio), and pairs the machine first when it has no pairing. The CLI generates on the local machine and sends progress and file paths to Studio. [Permissions](#permissions) share more, such as `--allow-read` for file contents.
 
 ```shell [Terminal]
-kubb studio
+kubb studio start             # in the background
+kubb studio start --attach    # in this terminal, for CI and containers
+kubb studio stop
 ```
+
+`start` runs in the background, like `docker start`. `--attach`, or `-a`, keeps it in the terminal. `kubb studio` alone runs `start --attach`.
 
 ## Pair the machine
 
-On the first run, the CLI pairs the machine:
+When the project has no pairing, `start` pairs the machine first. `kubb studio pair` does only this step:
 
 ```mermaid
 sequenceDiagram
-  participant CLI as kubb studio
+  participant CLI as kubb studio start
   participant You
   participant Studio
   CLI->>You: Show pairing code and page
@@ -39,23 +43,23 @@ sequenceDiagram
 - Approve the code before it expires. The CLI copies it with `pbcopy`, `clip.exe`, `xclip`, or `wl-copy` when one is available.
 - The permission list starts unchecked. The CLI saves the answers per project folder.
 - Each run logs one line: time, command, requester, and result. Steps and diagnostics stay in Studio.
-- Press `b` to move the session to the background worker, like `kubb studio start`.
+- In an attached session, press `b` to move it to the background worker.
 
 ## Pair with a code {#pair-with-a-code}
 
 An agent that an MCP client starts pairs without a person approving it. The `kubb_pair_agent` MCP tool returns a one-time code and the command to run:
 
 ```shell [Terminal]
-KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio connect --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
+KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
 ```
 
-- `connect`, `start`, and `pair` redeem the code from `KUBB_STUDIO_PAIRING_CODE` instead of showing one. The environment keeps it out of the process list, and the CLI never logs it.
+- `start` and `pair` redeem the code from `KUBB_STUDIO_PAIRING_CODE` instead of showing one. The environment keeps it out of the process list, and the CLI never logs it.
 - A code works once and lasts 5 minutes. The CLI never resends it, even after a refusal.
 - Only flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough to generate. The rest let the MCP client read the output and edit `kubb.config.ts` and its extensions. An install or update runs the package manager, install scripts included.
 - No browser opens, with or without `--no-open`.
 - The token lasts an hour. The CLI refreshes it at a random point between 70 and 85 percent of that time.
 - Pairing again from the same person, MCP client, and project folder gets the same agent and a new token.
-- Once connected, the CLI prints the agent ID. The MCP client passes it to `kubb_generate`.
+- Once the worker starts, the CLI prints the agent ID. The MCP client passes it to `kubb_generate`.
 
 When Studio refuses the code, the CLI prints why as [`KUBB_STUDIO_REFUSED`](/docs/5.x/reference/diagnostics#kubb-studio-refused) and exits with code `1`:
 
@@ -69,12 +73,11 @@ When Studio later rejects the token of an agent paired with a code, the CLI forg
 
 ## Actions
 
-The first argument picks the action, `connect` by default.
+The first argument picks the action. Without one, `kubb studio` runs `start --attach`.
 
 | Action        | What it does                                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `connect`     | Holds a foreground session open and generates on request                                                          |
-| `start`       | Resolves pairing and permissions, then connects in the background                                                 |
+| `start`       | Pairs when needed, resolves permissions, then connects in the background. `--attach` stays in the terminal.       |
 | `stop`        | Stops the background worker and keeps its pairing                                                                 |
 | `pair`        | Pairs this machine again without a session. Saved permissions reset.                                              |
 | `unpair`      | Stops the worker and forgets this project's token                                                                 |
@@ -82,7 +85,9 @@ The first argument picks the action, `connect` by default.
 | `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
 | `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
 
-`login` and `logout` still work as older names for `pair` and `unpair`.
+`connect`, `login`, and `logout` still work as older names for `start --attach`, `pair`, and `unpair`.
+
+Studio can stop an agent too, from the agent page, the `kubb_stop_agent` MCP tool, or `POST /api/agents/{id}/stop`. The agent exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
 ## Background connection
 
@@ -101,7 +106,7 @@ stateDiagram-v2
   stopped --> [*]
 ```
 
-- One worker owns a project. Stop it before a foreground `connect`.
+- One worker owns a project. Stop it before `start --attach`.
 - The worker survives a closed terminal and retries temporary failures. Start it again after a crash or reboot.
 - When its token is rejected, run `kubb studio pair`, then `kubb studio start`.
 - To change the URL or config, stop the worker and start it with the new flags.
@@ -112,12 +117,13 @@ stateDiagram-v2
 
 ## Options
 
-`connect`, `start`, and `pair` take the connection and permission flags. `status` takes `--url` only, and `snapshot` has its own set.
+`start` and `pair` take the connection and permission flags. `status` takes `--url` only, and `snapshot` has its own set.
 
 ### Connection
 
 | Flag                  | Alias | Default                                                        | What it does                                                                          |
 | --------------------- | ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `--attach`            | `-a`  |                                                                | `start` only. Stays in this terminal instead of starting the background worker.       |
 | `--config <path>`     | `-c`  |                                                                | Config file path, such as `./kubb.staging.ts`                                         |
 | `--url <url>`         |       | The Studio the project paired with, else `https://kubb.studio` | Studio URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.      |
 | `--no-open`           |       |                                                                | Skips opening the approval page. A [pairing code](#pair-with-a-code) never opens one. |

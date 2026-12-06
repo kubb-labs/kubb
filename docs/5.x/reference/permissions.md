@@ -34,7 +34,7 @@ Each permission is off by default. The CLI asks once per project for each one no
 | `--allow-exec`        | Run the formatter, the linter, and `output.postGenerate`                                                     |
 
 ```shell
-npx kubb studio connect --allow-read --allow-write
+npx kubb studio start --allow-read --allow-write
 ```
 
 ## What each one changes {#details}

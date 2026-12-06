@@ -84,6 +84,8 @@ export type StudioValues = {
   config?: string
   url?: string
   open?: boolean
+  /** `kubb studio start --attach`: stay in this terminal instead of starting the background worker. */
+  attach?: boolean
   logLevel?: CLIOptions['logLevel']
 } & Partial<Record<AgentPermission, boolean>>
 

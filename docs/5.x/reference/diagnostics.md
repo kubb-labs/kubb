@@ -331,7 +331,7 @@ Kubb Studio refused a pairing code or an agent token. A code works once, for 5 m
 
 The [`kubb studio start`](/docs/5.x/reference/commands/studio#background-connection) worker could not start, stop, or be verified, or it already runs for this project.
 
-**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before a foreground `kubb studio`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
+**Fix:** Read `worker.log`, whose path `kubb studio status` prints. Run `kubb studio stop` before `kubb studio start --attach`. Set `KUBB_STUDIO_CONTROL_PORT` when another program holds the port.
 
 ### KUBB_UNKNOWN {#kubb-unknown}
 

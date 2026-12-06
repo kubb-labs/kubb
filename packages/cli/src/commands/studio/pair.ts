@@ -1,11 +1,11 @@
-import { command as connectCommand } from './connect.ts'
+import { command as startCommand } from './start.ts'
 import { studioCommand } from './studioCommand.ts'
 
 export const command = studioCommand({
   name: 'pair',
   description: 'Pair this machine with Kubb Studio without connecting.',
   examples: ['kubb studio pair', 'kubb studio pair --url http://localhost:3000'].join('\n'),
-  args: connectCommand.args,
+  args: startCommand.args,
   async action(options) {
     const { login, redeemPairing, takePairingCode } = await import('../../runners/studio/run.ts')
     const pairingCode = takePairingCode()

@@ -50,7 +50,7 @@ export function formatStatus({ studioUrl, credentials, worker, project, logPath,
     ...permissions.map((value, index) => ({
       label: index === 0 ? 'Permissions' : '',
       value,
-      command: index === 0 ? (remembered ? 'kubb studio permissions' : 'kubb studio connect') : undefined,
+      command: index === 0 ? (remembered ? 'kubb studio permissions' : 'kubb studio start') : undefined,
     })),
     { label: 'Logs', value: tilde(logPath) },
   ]
