@@ -3,7 +3,7 @@ import { createCliReporter, type Diagnostic, Diagnostics, Hookable, Kubb, type K
 import { findConfigFile, loadConfigFile } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
-import { generateModule, resolveInput, selectConfig } from './generateModule.ts'
+import { generateModule, resolveInput, selectConfig, toRealPath } from './generateModule.ts'
 import { stripTypes } from './stripTypes.ts'
 
 export type UnpluginKubbOptions = {
@@ -116,12 +116,12 @@ export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, t
         async resolveId(source, importer) {
           if (!source.endsWith('.json')) return null
           const resolved = await this.resolve(source, importer, { skipSelf: true })
-          return resolved && inputs.has(resolved.id) ? `\0${resolved.id}${jsonModuleSuffix}` : null
+          return resolved && inputs.has(toRealPath(resolved.id)) ? `\0${resolved.id}${jsonModuleSuffix}` : null
         },
       },
       loadInclude: (moduleId) => {
         const id = toSpecFile(moduleId)
-        return inputs.has(path.resolve(id)) || specFilePattern.test(id)
+        return inputs.has(toRealPath(id)) || specFilePattern.test(id)
       },
       // The loaded module is JavaScript whatever the spec extension, so esbuild must not pick a `.json` loader.
       esbuild: { loader: 'js' },

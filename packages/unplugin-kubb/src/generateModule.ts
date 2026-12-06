@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { adapterOas } from '@kubb/adapter-oas'
 import {
@@ -28,11 +29,24 @@ const toModulePlugin = (plugin: Plugin): Plugin => ({
 })
 
 /**
- * The absolute path of a config's `input` file, or `undefined` when `input` is not a path. A
+ * The absolute path of `file` with symlinks resolved, or the plain absolute path when it does not exist.
+ * Bundlers differ in whether a module id keeps a symlink, such as macOS's `/var` to `/private/var`.
+ */
+export function toRealPath(file: string): string {
+  const resolved = path.resolve(file)
+  try {
+    return realpathSync(resolved)
+  } catch {
+    return resolved
+  }
+}
+
+/**
+ * The real path of a config's `input` file, or `undefined` when `input` is not a path. A
  * relative `root` resolves from `cwd`, and `input` from `root`.
  */
 export function resolveInput(config: UserConfig, cwd: string): string | undefined {
-  return typeof config.input === 'string' ? path.resolve(cwd, config.root || '.', config.input) : undefined
+  return typeof config.input === 'string' ? toRealPath(path.resolve(cwd, config.root || '.', config.input)) : undefined
 }
 
 /**
@@ -41,7 +55,7 @@ export function resolveInput(config: UserConfig, cwd: string): string | undefine
  * resolves from `cwd`, and `input` from `root`.
  */
 export function selectConfig({ configs, fileName, cwd }: { configs: Array<UserConfig>; fileName: string; cwd: string }): UserConfig | undefined {
-  const matches = (config: UserConfig) => resolveInput(config, cwd) === path.resolve(fileName)
+  const matches = (config: UserConfig) => resolveInput(config, cwd) === toRealPath(fileName)
 
   return configs.find(matches) ?? configs.find((config) => config.input === undefined)
 }
