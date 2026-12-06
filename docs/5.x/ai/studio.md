@@ -73,13 +73,14 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 | `kubb_search_extensions`   | Searches the registry for plugins, adapters, and parsers by words, like [`kubb search`](/docs/5.x/reference/commands/search). Needs a `query`.                                                                                                      | No           |
 | `kubb_list_extensions`     | Lists an agent's installed extensions and the update the registry offers for each, like [`kubb list`](/docs/5.x/reference/commands/list).                                                                                                           | No           |
 | `kubb_list_agents`         | Lists the agents the client may run, and whether each is online. Also lists the organization's projects, with their agents and newest run.                                                                                                          | No           |
-| `kubb_list_runs`           | Lists past runs, with who started each and through which client. Also lists the organization's unexpired [snapshot packages](/docs/5.x/integrations/ci) with their install line.                                                                    | No           |
+| `kubb_list_runs` | Lists past runs, with who started each and through which client. | No |
+| `kubb_list_snapshots` | Lists the organization's unexpired [snapshot packages](/docs/5.x/integrations/ci) with their install line. Filters by project, agent, or pull request. | No |
 | `kubb_get_run`             | Waits for a run and returns its status, changed files, diagnostics, and snapshot.                                                                                                                                                                   | No           |
 | `kubb_pair_agent`          | Returns a one-time pairing code, valid 5 minutes, and a `kubb studio start` command. Run the command in the client's sandbox or on your machine: it pairs the agent, then connects in the background.                                                | Yes          |
 | `kubb_start_agent` | Starts an agent. A Docker agent starts in Studio. For one on your machine it returns the `kubb studio start` command, with a pairing code when the folder has no agent yet. | Yes |
 | `kubb_stop_agent` | Stops an online agent. It exits and keeps its pairing, so `kubb_start_agent` starts it again. Needs Kubb 5.34.0 or later on the agent. | Yes |
 | `kubb_generate`            | Starts a run on an agent. `dryRun` previews the changes and writes nothing.                                                                                                                                                                         | Yes          |
-| `kubb_set_options`         | Changes an option in `kubb.config.ts` with `set`, and regenerates. `input` points the config at another public spec URL.                                                                                                                            | Yes          |
+| `kubb_save_config`         | Changes an option in `kubb.config.ts` with `set`, and regenerates. `input` points the config at another public spec URL.                                                                                                                            | Yes          |
 | `kubb_add_extensions`      | Installs the registry extensions in `ids`, such as `plugin-zod` or a community `owner/slug`, adds them to `kubb.config.ts`, and regenerates. Adds the HTTP client you pick, or `plugin-fetch`, when a plugin such as `plugin-react-query` has none. | Yes          |
 | `kubb_update_extensions`   | Updates the extensions in `ids`, or the ones you pick, to the registry's pinned version, and regenerates.                                                                                                                                           | Yes          |
 | `kubb_remove_extensions`   | Removes the extensions in `ids` from `kubb.config.ts`, uninstalls them, and regenerates. Extensions that ship with `kubb` stay.                                                                                                                     | Yes          |
@@ -88,7 +89,7 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 
 `kubb_generate` overwrites the generated files in the agent's checkout. When a call names no agent, Claude asks you to pick one and approve the run. The tool waits up to 50 seconds, so the answer usually holds the changed files.
 
-`kubb_set_options`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on an agent the client paired itself with `kubb_pair_agent`. For an agent you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
+`kubb_save_config`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on an agent the client paired itself with `kubb_pair_agent`. For an agent you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
 
 ### Pick what a call leaves open {#pick}
 
@@ -97,9 +98,9 @@ A tool asks you to choose when the call leaves a choice open:
 - `kubb_add_extensions` or `kubb_remove_extensions` without `ids`: you pick as many as you like. `kubb_add_extensions` offers the official and community extensions you have not installed. `kubb_remove_extensions` offers the installed ones except adapters. Neither lists the extensions that ship with `kubb`.
 - `kubb_update_extensions` without `ids`: you pick from the extensions that have a newer version. A major version starts unselected, as in `kubb update`, since it can break the generated code. A client without the picker applies every update except majors, without asking which.
 - `kubb_add_extensions` with a plugin that needs an HTTP client, such as `plugin-react-query`: you pick the client, `plugin-fetch` by default.
-- `kubb_set_options` with an option but no value: you pick one of the option's choices.
-- A `kubb.config.ts` with several entries, when the call names none: `kubb_set_options` and the extension tools ask which entry to use.
-- Several agents the client paired online: `kubb_search_options`, `kubb_set_options`, `kubb_list_extensions`, and the extension tools ask which agent to use.
+- `kubb_save_config` with an option but no value: you pick one of the option's choices.
+- A `kubb.config.ts` with several entries, when the call names none: `kubb_save_config` and the extension tools ask which entry to use.
+- Several agents the client paired online: `kubb_search_options`, `kubb_save_config`, `kubb_list_extensions`, and the extension tools ask which agent to use.
 
 A client that supports MCP form elicitation shows a picker. It lists each extension as `kubb add`, `kubb remove`, and `kubb update` do, sorted by id, such as `plugin-zod · Zod schemas from your spec` or `plugin-zod · 1.0.0 → 2.0.0 · major`. Other clients get the choices as text, and Claude asks you in the chat.
 
@@ -188,7 +189,7 @@ Studio does not store your spec or the content of your generated files. Your age
 
 A run writes only to the output folders of the agent's `kubb.config.ts`, and only with `--allow-write`. The exception is `--allow-exec`: the agent then also runs your `output.postGenerate` commands, which can change other files. A dry run shows the generated changes first.
 
-`kubb_set_options` edits `kubb.config.ts`. The extension tools also change `package.json` and the lockfile and run your package manager, whose install scripts can change any file. These tools work only on an agent the client paired with `kubb_pair_agent`.
+`kubb_save_config` edits `kubb.config.ts`. The extension tools also change `package.json` and the lockfile and run your package manager, whose install scripts can change any file. These tools work only on an agent the client paired with `kubb_pair_agent`.
 
 :::
 
