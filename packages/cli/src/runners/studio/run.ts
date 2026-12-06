@@ -86,6 +86,8 @@ export type StudioValues = {
   open?: boolean
   /** `kubb studio start --attach`: stay in this terminal instead of starting the background worker. */
   attach?: boolean
+  /** `kubb studio run --detach`: start the background worker instead of staying in this terminal. */
+  detach?: boolean
   logLevel?: CLIOptions['logLevel']
 } & Partial<Record<AgentPermission, boolean>>
 

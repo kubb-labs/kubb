@@ -373,7 +373,7 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
       code: Diagnostics.code.studioWorkerFailed,
       severity: 'error',
       message: 'Background worker failed to start',
-      help: 'Run `kubb studio start --attach` to see why it fails.',
+      help: 'Run `kubb studio run` to see why it fails.',
     })
   try {
     const started = new Promise<void>((resolve, reject) => {
