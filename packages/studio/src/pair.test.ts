@@ -174,13 +174,13 @@ describe('startPairing', () => {
     expect(body).not.toContain('PRIVATE KEY')
   })
 
-  it('asks at /api/agent/pair/code, and polls /api/agent/pair/token', async () => {
+  it('asks at /api/device/code, and polls /api/device/token', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
 
     const started = await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
 
-    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://studio.test/api/agent/pair/code')
-    expect(started.tokenPath).toBe('/api/agent/pair/token')
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://studio.test/api/device/code')
+    expect(started.tokenPath).toBe('/api/device/token')
   })
 
   it('falls back to the old paths on a Studio that answers 404, and polls the old token path', async () => {
@@ -188,10 +188,7 @@ describe('startPairing', () => {
 
     const started = await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
 
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual([
-      'https://studio.test/api/agent/pair/code',
-      'https://studio.test/api/auth/device/code',
-    ])
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual(['https://studio.test/api/device/code', 'https://studio.test/api/auth/device/code'])
     expect(started.tokenPath).toBe('/api/agent/token')
   })
 
@@ -343,7 +340,7 @@ describe('redeemPairingCode', () => {
     await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'agent-token', expiresIn: 3600, agent })
     expect(fetchMock).toHaveBeenCalledOnce()
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(String(url)).toBe('https://studio.test/api/agent/pair/token')
+    expect(String(url)).toBe('https://studio.test/api/device/token')
     expect(init.method).toBe('POST')
     expect(init.redirect).toBe('error')
     const body = JSON.parse(String(init.body)) as { public_key: string }
@@ -365,13 +362,13 @@ describe('redeemPairingCode', () => {
     await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'agent-token', expiresIn: 3600, agent, ...expected })
   })
 
-  it('sends the code to the old path when Studio has no /api/agent/pair/token yet', async () => {
+  it('sends the code to the old path when Studio has no /api/device/token yet', async () => {
     fetchMock
       .mockResolvedValueOnce(createMockResponse({ statusMessage: 'Not Found' }, 404))
       .mockResolvedValueOnce(createMockResponse({ token: 'agent-token', expires_in: 3600, agent }))
 
     await expect(redeemPairingCode(options)).resolves.toMatchObject({ token: 'agent-token' })
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual(['https://studio.test/api/agent/pair/token', 'https://studio.test/api/agent/token'])
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toStrictEqual(['https://studio.test/api/device/token', 'https://studio.test/api/agent/token'])
   })
 
   it('rejects an answer without expires_in', async () => {

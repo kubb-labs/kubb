@@ -8,14 +8,14 @@ import { InvalidAgentTokenError } from './connect.ts'
 import { AgentSignatureContext, type TokenRefreshProof } from './protocol.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
-// A Studio from before `/api/agent/pair` answers 404 on the new paths, so the client falls back to the old ones.
+// A Studio from before `/api/device` answers 404 on the new paths, so the client falls back to the old ones.
 const PAIR_PATHS = {
-  current: { code: '/api/agent/pair/code', token: '/api/agent/pair/token' },
+  current: { code: '/api/device/code', token: '/api/device/token' },
   old: { code: '/api/auth/device/code', token: '/api/agent/token' },
 } as const
 
 /**
- * RFC 8628 device-authorization response from Studio's `POST /api/agent/pair/code`.
+ * RFC 8628 device-authorization response from Studio's `POST /api/device/code`.
  * Field names match the RFC; the CLI polls with `device_code` and shows `user_code` to the user.
  */
 export type PairingSession = {
@@ -516,7 +516,7 @@ export async function redeemPairingCode({
       // A second attempt would send a code the first may have spent.
       retry: 0,
     })
-  // A 404 means a Studio from before `/api/agent/pair/token`, which never saw the code, so the old path gets it.
+  // A 404 means a Studio from before `/api/device/token`, which never saw the code, so the old path gets it.
   const { status, _data } = await send(PAIR_PATHS.current.token)
     .then((response) => (response.status === 404 ? send(PAIR_PATHS.old.token) : response))
     .catch((error: unknown) => {
