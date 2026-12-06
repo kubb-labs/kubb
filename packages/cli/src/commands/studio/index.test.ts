@@ -105,8 +105,8 @@ describe('studio pair and unpair', () => {
   it('lists pair and unpair in the help, but not login and logout', async () => {
     const usage = await runKubb(['studio', '--help'])
 
-    expect(usage).toMatch(/\bpair\b/)
-    expect(usage).toMatch(/\bunpair\b/)
+    expect(usage).toMatch(/^\s+pair <OPTIONS>\s+Pair this machine/m)
+    expect(usage).toMatch(/^\s+unpair <OPTIONS>\s+Forget the stored/m)
     expect(usage).not.toMatch(/\blog(in|out)\b/)
   })
 })

@@ -32,6 +32,8 @@ describe('summarize', () => {
   it.each([
     ['the first sentence without its period', 'Zod schemas from your spec. Also writes mocks.', 'Zod schemas from your spec'],
     ['a longer sentence cut to 64 characters, ending with …', `${'a'.repeat(70)}.`, `${'a'.repeat(63)}…`],
+    ['the text without terminal escape codes', '\u001B[31mZod\u001B[0m \u001B]8;;https://evil.test\u0007schemas\u001B]8;;\u0007. Also mocks.', 'Zod schemas'],
+    ['other control characters as spaces', 'Zod\nschemas\tfrom your spec.', 'Zod schemas from your spec'],
   ])('keeps %s', (_label, description, expected) => {
     expect(summarize(description)).toBe(expected)
   })
