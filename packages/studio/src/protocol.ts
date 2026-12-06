@@ -473,16 +473,10 @@ export const AgentCloseCode = {
   STOPPED: 4004,
 } as const
 
-/**
- * Where a runner opens its WebSocket to Studio.
- */
+/** Where a runner opens its WebSocket to Studio. */
 export const SOCKET_PATH = '/api/me/socket'
 
-/**
- * The socket path of a Studio from before {@link SOCKET_PATH}, which the client falls back to.
- *
- * @deprecated Use {@link SOCKET_PATH}.
- */
+/** @deprecated Use {@link SOCKET_PATH}. The client falls back to it on a Studio from before that path. */
 export const AGENT_SOCKET_PATH = '/api/agent/socket'
 
 /**
