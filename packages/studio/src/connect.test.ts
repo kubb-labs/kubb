@@ -201,8 +201,40 @@ describe('connectAgent', () => {
         }),
       ).rejects.toBeInstanceOf(InvalidAgentTokenError)
       expect(seen).toStrictEqual([
-        { url: '/api/agent/socket', headers: expect.objectContaining({ authorization: 'Bearer good', [AGENT_INSTANCE_HEADER]: expect.any(String) }) },
+        { url: '/api/me/socket', headers: expect.objectContaining({ authorization: 'Bearer good', [AGENT_INSTANCE_HEADER]: expect.any(String) }) },
       ])
+    } finally {
+      server.close()
+    }
+  })
+
+  it('opens the old socket path on the next attempt when a Studio without /api/me/socket refuses the upgrade', async () => {
+    const seen: Array<string | undefined> = []
+    const server = createServer()
+    // Answers 404 on the new path, as a Studio from before it does, and accepts the old one, then closes with 4001.
+    server.on('upgrade', (req, socket) => {
+      seen.push(req.url)
+      if (req.url !== '/api/agent/socket') return socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n')
+      const accept = createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64')
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
+      socket.end(Buffer.from([0x88, 0x02, 0x0f, 0xa1]))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as AddressInfo
+
+    try {
+      await expect(
+        connectAgent({
+          token: 'good',
+          studioUrl: `http://127.0.0.1:${port}`,
+          configPath: 'kubb.config.ts',
+          version: '2.0.0',
+          root,
+          maxRetryDelay: 1,
+          loadConfigs: async () => [projectConfig()],
+        }),
+      ).rejects.toBeInstanceOf(InvalidAgentTokenError)
+      expect(seen).toStrictEqual(['/api/me/socket', '/api/agent/socket'])
     } finally {
       server.close()
     }

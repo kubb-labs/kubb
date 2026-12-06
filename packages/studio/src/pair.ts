@@ -337,6 +337,10 @@ export async function pairAgent({ onCode, onRetry, maxAttempts = 1, ...options }
 
 const REFRESH_TIMEOUT_MS = 15_000
 
+// The `refresh_token` grant on the token route. A Studio from before it answers 404, or 400 without an OAuth `error`
+// code, and the client falls back to the old route.
+const REFRESH_PATHS = { current: '/api/device/token', old: '/api/agent/token/refresh' } as const
+
 export type RefreshAgentTokenOptions = {
   studioUrl?: string
   token: string
@@ -384,27 +388,37 @@ export async function renewAgentToken({
         signature: signAgentPayload({ privateKey, context: AgentSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) }),
       }
     : undefined
-  const { status, _data } = await ofetch
-    .raw<{ token?: unknown; expires_in?: unknown }>(secureUrl({ studioUrl, path: '/api/agent/token/refresh' }).href, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: { machine_id: machineId, ...proof },
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-      ignoreResponseError: true,
-      // A second attempt would send a token the first may have retired.
-      retry: 0,
-    })
-    .catch((error: unknown) => {
-      if (deadline.aborted && !signal?.aborted)
-        throw new Diagnostics.Error({
-          code: Diagnostics.code.inputRequestFailed,
-          severity: 'error',
-          message: `Kubb Studio did not answer the token refresh within ${timeout} ms`,
-          help: 'The token is unchanged. Try again later.',
-        })
-      throw error
-    })
+  const post = (path: string, init: { headers?: Record<string, string>; body: Record<string, unknown> }) =>
+    ofetch
+      .raw<{ token?: unknown; expires_in?: unknown; error?: unknown }>(secureUrl({ studioUrl, path }).href, {
+        method: 'POST',
+        ...init,
+        redirect: 'error',
+        signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+        ignoreResponseError: true,
+        // A second attempt would send a token the first may have retired.
+        retry: 0,
+      })
+      .catch((error: unknown) => {
+        if (deadline.aborted && !signal?.aborted)
+          throw new Diagnostics.Error({
+            code: Diagnostics.code.inputRequestFailed,
+            severity: 'error',
+            message: `Kubb Studio did not answer the token refresh within ${timeout} ms`,
+            help: 'The token is unchanged. Try again later.',
+          })
+        throw error
+      })
+
+  const grant = await post(REFRESH_PATHS.current, { body: { grant_type: 'refresh_token', refresh_token: token, machine_id: machineId, ...proof } })
+  const grantError = grant.status === 400 ? grant._data?.error : undefined
+  if (grantError === 'invalid_grant') throw new InvalidAgentTokenError(studioUrl)
+  if (grantError === 'unauthorized_client') return null
+  // Refused before the token was read, so the old route still renews the same token.
+  const { status, _data } =
+    grant.status === 404 || grant.status === 400
+      ? await post(REFRESH_PATHS.old, { headers: { Authorization: `Bearer ${token}` }, body: { machine_id: machineId, ...proof } })
+      : grant
 
   if (status === 404 || status === 409) return null
   if (status === 401) throw new InvalidAgentTokenError(studioUrl)

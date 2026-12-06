@@ -16,6 +16,7 @@ import { type GenerationMode, GenerationRunTarget, runGeneration } from './gener
 import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
   AGENT_SOCKET_PATH,
+  SOCKET_PATH,
   type AgentApi,
   AgentPermission,
   AgentCloseCode,
@@ -531,14 +532,16 @@ class Agent extends RpcTarget implements AgentApi {
 async function runSession({ options, openRpc, url, instanceId }: { options: ResolvedConnectAgentOptions; openRpc: OpenRpc; url: URL; instanceId: string }) {
   const { hooks, signal, heartbeatInterval, studioUrl, version } = options
   const token = typeof options.token === 'function' ? await options.token() : options.token
-  if (signal?.aborted) return { code: 1000, reason: '', connected: false }
+  if (signal?.aborted) return { code: 1000, reason: '', connected: false, opened: false }
   const session: Session = { connected: Promise.withResolvers(), closed: false }
   const agent = new Agent({ options, session })
   const rpc = openRpc({ url, token, instanceId, agent })
+  let opened = false
   signal?.addEventListener('abort', rpc.close, { once: true })
   // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
   let timer: ReturnType<typeof setTimeout> | undefined
   void rpc.opened.then(() => {
+    opened = true
     if (session.closed || session.info) return
     timer = setTimeout(() => {
       if (session.info) session.closeIfFailed = rpc.close
@@ -578,7 +581,7 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   signal?.removeEventListener('abort', rpc.close)
   await endSession({ session, hooks })
 
-  return { ...close, connected: session.info !== undefined }
+  return { ...close, connected: session.info !== undefined, opened }
 }
 
 async function endSession({ session, hooks }: { session: Session; hooks: Hookable<KubbHooks> }): Promise<void> {
@@ -626,13 +629,17 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     debug: options.debug ?? false,
   }
   const { studioUrl, hooks, signal, maxRetryDelay } = resolved
-  const url = secureUrl({ studioUrl, path: AGENT_SOCKET_PATH, socket: true })
+  // A Studio from before `SOCKET_PATH` refuses the upgrade there, which a WebSocket cannot tell apart from a network
+  // error. So a socket that never opens switches path for the next attempt, and an open one keeps its path.
+  const urls = [SOCKET_PATH, AGENT_SOCKET_PATH].map((path) => secureUrl({ studioUrl, path, socket: true }))
+  let current = 0
   // One per call, so a reconnect is the same process to Studio and a restart is a new one.
   const instanceId = randomUUID()
   let attempt = 0
 
   while (!signal?.aborted) {
-    const { code, reason, connected } = await runSession({ options: resolved, openRpc, url, instanceId })
+    const { code, reason, connected, opened } = await runSession({ options: resolved, openRpc, url: urls[current]!, instanceId })
+    if (!opened) current = 1 - current
     if (signal?.aborted) return
     await emit(hooks, 'studio:disconnected', { code, reason })
 
