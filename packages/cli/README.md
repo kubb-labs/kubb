@@ -47,6 +47,7 @@ npm install -D @kubb/cli
 - [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update): update installed extensions
 - [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove): remove an extension
 - [`kubb list`](https://kubb.dev/docs/5.x/reference/commands/list): show the installed extensions
+- [`kubb search`](https://kubb.dev/docs/5.x/reference/commands/search): search the registry for extensions
 
 The [command reference](https://kubb.dev/docs/5.x/reference/commands) on kubb.dev has every flag of every command.
 
@@ -160,8 +161,12 @@ on your machine, reads your config and spec from disk, and streams progress and 
 Studio over a WebSocket.
 
 ```bash
-npx kubb studio
+npx kubb studio start
 ```
+
+`start` runs the connection in the background, like `docker start`, and `kubb studio stop` ends it.
+Add `--attach` (`-a`) to keep it in the terminal, as CI and containers need. `kubb studio` alone
+runs `start --attach`.
 
 The first run pairs the project. The CLI prints a short code, and you approve it in Studio. The
 CLI then stores the token per project, under `~/.kubb/projects/`. The project is the folder that
@@ -178,9 +183,9 @@ in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. 
 
 #### Arguments
 
-| Argument   | Required | Description                                                                                     |
-| ---------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `[action]` | No       | `connect` (default), `start`, `stop`, `login`, `logout`, `status`, `permissions`, or `snapshot` |
+| Argument   | Required | Description                                                                                        |
+| ---------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `[action]` | No       | `start`, `stop`, `pair`, `unpair`, `status`, `permissions`, or `snapshot`. Alone: `start --attach` |
 
 #### Options
 
@@ -207,23 +212,26 @@ prints a deprecation warning on stderr. Support for it will be removed in a futu
 #### Examples
 
 ```bash
-# Pair on first run, then connect read-only
-npx kubb studio
+# Pair on first run, then connect read-only in the background
+npx kubb studio start
 
-# Let Studio write generated files to disk
-npx kubb studio --allow-write
+# Stay in the terminal, and let Studio write generated files to disk
+npx kubb studio start --attach --allow-write
+
+# Stop the background connection
+npx kubb studio stop
 
 # Pair without connecting
-npx kubb studio login
+npx kubb studio pair
 
 # Show which machine is paired, and with which Studio
 npx kubb studio status
 
 # Forget the stored token
-npx kubb studio logout
+npx kubb studio unpair
 
 # Point at a self-hosted Studio
-npx kubb studio --url http://localhost:3000
+npx kubb studio start --url http://localhost:3000
 ```
 
 ---

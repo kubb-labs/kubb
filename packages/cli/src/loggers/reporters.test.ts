@@ -653,6 +653,7 @@ describe('studio session events', () => {
       await hooks.callHook('studio:reconnecting', { delayMs: 30_000 })
       await hooks.callHook('studio:warn', { message: 'Ignored save: editing kubb.config.ts was not granted', permission: 'allowConfigEdit' })
       await hooks.callHook('studio:disconnected', { code: 4002, reason: '' })
+      await hooks.callHook('studio:disconnected', { code: 4004, reason: '' })
     })
 
     expect(lines).toStrictEqual([
@@ -661,6 +662,7 @@ describe('studio session events', () => {
       'Retrying connection to Kubb Studio in 30.00s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
       '⚠ Another process connected to Kubb Studio as this agent, so this one stopped',
+      '⚠ Stopped from Kubb Studio. The pairing stays, so `kubb studio start` connects again',
     ])
     vi.useRealTimers()
   })

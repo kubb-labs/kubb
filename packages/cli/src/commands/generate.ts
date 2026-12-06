@@ -53,7 +53,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb generate --reporter html     # write an HTML run report',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
-    'kubb studio login                 # pair this machine with Studio without connecting',
+    'kubb studio pair                  # pair this machine with Studio without connecting',
   ].join('\n'),
   toKebab: true,
   args: {

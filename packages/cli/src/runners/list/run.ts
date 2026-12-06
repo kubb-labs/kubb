@@ -1,10 +1,9 @@
 import process from 'node:process'
-import { styleText } from 'node:util'
 import { getErrorMessage } from '@internals/utils'
 import { readInstalledPackages, type RegistryEntry } from '@kubb/core'
 import { logOutro } from '../../ui/intro.ts'
-import { logBlock, logError, logWarn } from '../../ui/log.ts'
-import { formatTable } from '../../ui/table.ts'
+import { logError, logWarn } from '../../ui/log.ts'
+import { logTable } from '../../ui/table.ts'
 import { fetchRegistryIndex, isOutdated, registryUrl } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 
@@ -47,10 +46,10 @@ export async function run(): Promise<void> {
       return
     }
 
-    const header = ['ID', 'PACKAGE', 'INSTALLED', 'REGISTRY', 'UPDATE']
-    const cells = rows.map((row) => [row.id ?? '-', row.package, row.installed ?? '-', row.registry ?? '-', row.update ? 'yes' : 'no'])
-    const [head, ...body] = formatTable([header, ...cells])
-    logBlock([styleText('dim', head!), ...body])
+    logTable({
+      header: ['ID', 'PACKAGE', 'INSTALLED', 'REGISTRY', 'UPDATE'],
+      rows: rows.map((row) => [row.id ?? '-', row.package, row.installed ?? '-', row.registry ?? '-', row.update ? 'yes' : 'no']),
+    })
   } catch (error) {
     logError(getErrorMessage(error))
     process.exitCode = exitCodeOf(error)

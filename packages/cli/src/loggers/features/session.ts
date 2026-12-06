@@ -31,9 +31,13 @@ class Session {
       }
 
       spinner.stop()
-      // 4002 is `AgentCloseCode.SUPERSEDED`, spelled out because `@kubb/studio` is an optional peer.
+      // 4002 and 4004 are `AgentCloseCode.SUPERSEDED` and `STOPPED`, spelled out because `@kubb/studio` is an optional peer.
       if (code === 4002) {
         writer.warn(text('⚠ Another process connected to Kubb Studio as this agent, so this one stopped'))
+        return
+      }
+      if (code === 4004) {
+        writer.warn(text('⚠ Stopped from Kubb Studio. The pairing stays, so `kubb studio start` connects again'))
         return
       }
       writer.warn(text(`⚠ Kubb Studio ended the session (${reason || `code ${code}`})`))

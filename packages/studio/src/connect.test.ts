@@ -325,7 +325,7 @@ describe('the handshake', () => {
 
 describe('close codes', () => {
   it('reports a rejected token as KUBB_STUDIO_REFUSED with the way to pair again', () => {
-    expect(new InvalidAgentTokenError(studioUrl).diagnostic).toMatchObject({ code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio login`.' })
+    expect(new InvalidAgentTokenError(studioUrl).diagnostic).toMatchObject({ code: 'KUBB_STUDIO_REFUSED', help: 'Pair again with `kubb studio pair`.' })
   })
 
   it('rejects with IncompatibleAgentError when the agent is too old', async () => {
@@ -337,9 +337,12 @@ describe('close codes', () => {
     await expect(done).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_INCOMPATIBLE', help: 'Upgrade kubb or the Kubb agent image.' } })
   })
 
-  it('stops quietly when another process took over', async () => {
+  it.each([
+    ['another process took over', AgentCloseCode.SUPERSEDED],
+    ['someone stopped it from Studio', AgentCloseCode.STOPPED],
+  ])('stops quietly when %s', async (_label, code) => {
     const { socket, done, sockets } = await connectStudio()
-    socket.close(AgentCloseCode.SUPERSEDED)
+    socket.close(code)
 
     await expect(done).resolves.toBeUndefined()
     expect(sockets).toHaveLength(1)

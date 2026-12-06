@@ -244,7 +244,7 @@ function nextPollInterval({ response, intervalMs }: { response: PollResponse; in
     code: Diagnostics.code.studioRefused,
     severity: 'error',
     message: response.error_description ?? `Pairing failed (${response.error})`,
-    help: 'Pair again with `kubb studio login`.',
+    help: 'Pair again with `kubb studio pair`.',
   })
 }
 
@@ -406,7 +406,7 @@ function toExpiresIn(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
 
-/** Prefix of a one-time pairing code from the `kubb_studio_connect` MCP tool. */
+/** Prefix of a one-time pairing code from the `kubb_pair_agent` MCP tool. */
 export const PAIRING_CODE_PREFIX = 'kubb_pair_'
 
 /**

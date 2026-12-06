@@ -6,7 +6,7 @@ description: The remove command deletes plugins or parsers from kubb.config.ts
 outline:
   - 2
   - 3
-order: 7
+order: 8
 navigation:
   title: kubb remove
   icon: i-iconoir-trash

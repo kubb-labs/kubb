@@ -25,14 +25,15 @@ function canDrawMascot(version: string, command: string): boolean {
 export function wantsMascot({ commandPath, values }: { commandPath: ReadonlyArray<string>; values: Record<string, unknown> }): boolean {
   const [command, subCommand] = commandPath
   if (values.help || values.version) return false
-  if (command === 'studio') return subCommand === undefined || subCommand === 'connect' || subCommand === 'login'
+  if (command === 'studio')
+    return subCommand === undefined || subCommand === 'start' || subCommand === 'connect' || subCommand === 'pair' || subCommand === 'login'
   if (command === 'add' || command === 'update' || command === 'init') return isInteractiveRun({ yes: values.yes, dryRun: values.dryRun ?? values['dry-run'] })
 
   return command === undefined || command === 'generate'
 }
 
 /**
- * The still Kubb mascot with the version and the running command, such as `studio connect`, or a
+ * The still Kubb mascot with the version and the running command, such as `studio start`, or a
  * single version line where the terminal cannot draw it. Commands print it as their header; it
  * draws at once, with no wake-up frames.
  */

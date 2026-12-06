@@ -1,4 +1,5 @@
 import process from 'node:process'
+import { stripVTControlCharacters } from 'node:util'
 import { REGISTRY_ID_PATTERN } from '@internals/shared'
 import { getErrorMessage, isSecureUrl, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
@@ -67,11 +68,25 @@ export function byShortId(a: { id: string }, b: { id: string }): number {
   return toShortId(a.id).localeCompare(toShortId(b.id))
 }
 
+/** Whether every one of `words`, in lower case, appears in the entry's id, package, display name, or description. */
+export function isRegistryMatch({ entry, words }: { entry: RegistryEntry; words: Array<string> }): boolean {
+  const fields = [entry.id, entry.artifact.package, entry.manifest.displayName, entry.manifest.description].map((field) => field.toLowerCase())
+
+  return words.length > 0 && words.every((word) => fields.some((field) => field.includes(word)))
+}
+
+/** Splits a search into lower-case words. */
+export function searchWords(query: string): Array<string> {
+  return query.toLowerCase().split(/\s+/).filter(Boolean)
+}
+
 /**
- * The first sentence of a registry description, cut to 64 characters with `…`.
+ * The first sentence of a registry description, cut to 64 characters with `…`. Community authors write it, so terminal
+ * escape codes and other control characters are dropped before it is printed.
  */
 export function summarize(description: string): string {
-  const sentence = description.split(/\.\s/)[0]!.replace(/\.$/, '')
+  const clean = stripVTControlCharacters(description).replace(/\p{Cc}/gu, ' ')
+  const sentence = clean.split(/\.\s/)[0]!.replace(/\.$/, '')
 
   return sentence.length > SUMMARY_MAX_LENGTH ? `${sentence.slice(0, SUMMARY_MAX_LENGTH - 1).trimEnd()}…` : sentence
 }
