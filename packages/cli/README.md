@@ -47,6 +47,7 @@ npm install -D @kubb/cli
 - [`kubb update`](https://kubb.dev/docs/5.x/reference/commands/update): update installed extensions
 - [`kubb remove`](https://kubb.dev/docs/5.x/reference/commands/remove): remove an extension
 - [`kubb list`](https://kubb.dev/docs/5.x/reference/commands/list): show the installed extensions
+- [`kubb search`](https://kubb.dev/docs/5.x/reference/commands/search): search the registry for extensions
 
 The [command reference](https://kubb.dev/docs/5.x/reference/commands) on kubb.dev has every flag of every command.
 
