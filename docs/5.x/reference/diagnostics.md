@@ -419,7 +419,7 @@ A plugin reported a message through `ctx.info`. The summary and the JSON report 
 
 npm has a newer Kubb than the one running. See [Update check](#update-check).
 
-**Fix:** Update Kubb and the plugins.
+**Fix:** Run [`kubb self-update`](/docs/5.x/reference/commands/self-update), then [`kubb update`](/docs/5.x/reference/commands/update) for the extensions.
 
 ## Machine-readable output
 
@@ -485,9 +485,9 @@ Any error still exits with code 1, or with code 2 under `--check`. See [`--repor
 
 ### Update check {#update-check}
 
-At most once every 24 hours, `kubb generate` checks npm for a newer version and reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available) when it finds one. It keeps the answer in `KUBB_HOME` (default `~/.kubb`), so the notice also shows on runs that make no request.
+At most once every 24 hours, Kubb checks npm for a newer version. `kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available) when it finds one. The other commands, `kubb --version`, and `kubb --help` print `Update available: v5.14.2 → v5.34.0. Run kubb self-update to update.` to stderr. Kubb keeps the answer in `KUBB_HOME` (default `~/.kubb`), so the notice also shows on runs that make no request.
 
-CI skips the check, detected from variables such as `CI` or `GITHUB_ACTIONS`.
+CI skips the check, detected from variables such as `CI` or `GITHUB_ACTIONS`. The notice also stays off when stderr is not a terminal, when an AI coding agent runs Kubb, and with `--json`.
 
 ### Diagnostic details {#diagnostic-details}
 

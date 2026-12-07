@@ -111,10 +111,7 @@ export class Printer {
           return
         }
         writer.update(
-          [
-            `\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``,
-            'Run `npm install -D kubb@latest` to update, or `npm install -g @kubb/cli@latest` for a global install',
-          ],
+          [`\`v${diagnostic.currentVersion}\` → \`v${diagnostic.latestVersion}\``, 'Run `kubb self-update` to update'],
           'Update available for `Kubb`',
         )
         return

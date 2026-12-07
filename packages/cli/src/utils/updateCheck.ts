@@ -43,12 +43,12 @@ async function fetchLatestVersion(signal: AbortSignal): Promise<string | undefin
 }
 
 /**
- * The latest published `@kubb/cli` version for the update notice. Skipped in CI. Asks npm at most once per
- * {@link UPDATE_CHECK_INTERVAL_MS} and keeps the answer in `~/.kubb/cache` (or `KUBB_HOME`).
- * Resolves `undefined` when there is nothing to show. Never rejects.
+ * The latest published `@kubb/cli` version for the update notice. Skipped in CI unless `fresh` is set. Asks npm at most
+ * once per {@link UPDATE_CHECK_INTERVAL_MS} and keeps the answer in `~/.kubb/cache` (or `KUBB_HOME`). `fresh` skips the
+ * stored answer, for `kubb self-update`. Resolves `undefined` when there is nothing to show. Never rejects.
  */
-export async function getLatestVersion(signal: AbortSignal): Promise<string | undefined> {
-  if (isCIEnvironment()) return undefined
+export async function getLatestVersion(signal: AbortSignal, { fresh = false }: { fresh?: boolean } = {}): Promise<string | undefined> {
+  if (isCIEnvironment() && !fresh) return undefined
 
   const storage = (() => {
     try {
@@ -57,7 +57,7 @@ export async function getLatestVersion(signal: AbortSignal): Promise<string | un
       return undefined
     }
   })()
-  const stored = await storage?.getItem(STORE_KEY).catch(() => null)
+  const stored = fresh ? null : await storage?.getItem(STORE_KEY).catch(() => null)
   if (isStoredCheck(stored) && isFresh(stored.checkedAt)) return stored.version
 
   // The caller may abort while the cache is read, and a request after that is wasted.

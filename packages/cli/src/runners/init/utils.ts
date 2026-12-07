@@ -60,7 +60,7 @@ function saveProd({ agent }: PackageManagerInfo): Array<string> {
 }
 
 type RunPackageManagerOptions = {
-  command: 'add' | 'uninstall'
+  command: 'add' | 'uninstall' | 'global'
   args: Array<string>
   packageManager: PackageManagerInfo
   cwd: string
@@ -116,6 +116,23 @@ export function installPackages({
     cwd,
     onLine,
   })
+}
+
+/**
+ * Installs `packages` globally with `packageManager`'s global add command, such as `pnpm add -g`, like {@link installPackages}.
+ */
+export function installGlobalPackages({
+  packages,
+  packageManager,
+  cwd = process.cwd(),
+  onLine,
+}: {
+  packages: Array<string>
+  packageManager: PackageManagerInfo
+  cwd?: string
+  onLine?: (line: string) => void
+}): Promise<void> {
+  return runPackageManager({ command: 'global', args: packages, packageManager, cwd, onLine })
 }
 
 /**
