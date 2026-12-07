@@ -15,6 +15,71 @@ export type PickerGroup = { title: string; options: Array<PickerOption> }
 
 type GroupedOption = PickerOption & { group: string }
 
+// What `render` reads of the prompt, as clack hands it over.
+type Prompt = Omit<AutocompletePrompt<GroupedOption>, 'prompt'>
+
+// The guide bar that starts a line, in `color`, or nothing when clack draws no guide.
+function bar(color: 'gray' | 'yellow' | 'cyan', symbol = S_BAR): string {
+  return settings.withGuide ? styleText(color, symbol) : ''
+}
+
+// The prompt once it ends: the message, then how many were picked, or the search struck through.
+function renderClosed({ prompt, title }: { prompt: Prompt; title: string }): string {
+  const result =
+    prompt.state === 'submit' ? styleText('dim', `${prompt.selectedValues.length} items selected`) : styleText(['strikethrough', 'dim'], prompt.userInput)
+
+  return `${title}${settings.withGuide ? `${bar('gray')}  ` : ''}${result}`
+}
+
+// The search line, then a line for no matches or for a validation error.
+function searchLines({ prompt, total, prefix }: { prompt: Prompt; total: number; prefix: string }): Array<string> {
+  const shown = prompt.filteredOptions.length
+  const matches = shown !== total ? styleText('dim', ` (${shown} matches)`) : ''
+  const search = prompt.isNavigating ? styleText('dim', prompt.userInput) : prompt.userInputWithCursor
+  const notes = [...(shown === 0 && prompt.userInput ? ['No matches found'] : []), ...(prompt.state === 'error' ? [prompt.error] : [])]
+
+  return [`${prefix}${styleText('dim', 'Search:')} ${search}${matches}`, ...notes.map((note) => `${prefix}${styleText('yellow', note)}`)]
+}
+
+function keyHints(prompt: Prompt): string {
+  return [
+    `${styleText('dim', '↑/↓')} to navigate`,
+    `${styleText('dim', prompt.isNavigating ? 'Space/Tab:' : 'Tab:')} select`,
+    `${styleText('dim', 'Enter:')} confirm`,
+    `${styleText('dim', 'Type:')} to search`,
+  ].join(' • ')
+}
+
+// A row, with the title of its group on the line above when it is the first visible row of that group.
+function renderRow({ prompt, option, active }: { prompt: Prompt; option: GroupedOption; active: boolean }): string {
+  const index = prompt.filteredOptions.indexOf(option)
+  const first = index === 0 || prompt.filteredOptions[index - 1]!.group !== option.group
+  const checkbox = prompt.selectedValues.includes(option.value) ? styleText('green', S_CHECKBOX_SELECTED) : styleText('dim', S_CHECKBOX_INACTIVE)
+  const row = `${checkbox} ${active ? option.label : styleText('dim', option.label)}`
+  if (!first) return row
+
+  return `${index === 0 ? '' : '\n'}${styleText('bold', option.group)}\n${row}`
+}
+
+function render({ prompt, message, total, output }: { prompt: Prompt; message: string; total: number; output: Writable | undefined }): string {
+  const title = `${settings.withGuide ? `${bar('gray')}\n` : ''}${symbol(prompt.state)}  ${message}\n`
+  if (prompt.state === 'submit' || prompt.state === 'cancel') return renderClosed({ prompt, title })
+
+  const color = prompt.state === 'error' ? 'yellow' : 'cyan'
+  const prefix = settings.withGuide ? `${bar(color)}  ` : ''
+  const header = [...`${title}${bar(color)}`.split('\n'), ...searchLines({ prompt, total, prefix })]
+  const footer = [`${prefix}${keyHints(prompt)}`, bar(color, S_BAR_END)]
+  const rows = limitOptions({
+    cursor: prompt.cursor,
+    options: prompt.filteredOptions,
+    output,
+    rowPadding: header.length + footer.length,
+    style: (option, active) => renderRow({ prompt, option, active }),
+  })
+
+  return [...header, ...rows.map((row) => `${prefix}${row}`), ...footer].join('\n')
+}
+
 /**
  * A multi-select with a search line, like `clack.autocompleteMultiselect`, that shows each group under its title, in the
  * order given. A title shows above the first row of its group that matches the search. Returns the picked values, or
@@ -45,46 +110,7 @@ export function groupedPicker({
     input,
     output,
     render() {
-      const guide = settings.withGuide
-      const title = `${guide ? `${styleText('gray', S_BAR)}\n` : ''}${symbol(this.state)}  ${message}\n`
-      if (this.state === 'submit')
-        return `${title}${guide ? `${styleText('gray', S_BAR)}  ` : ''}${styleText('dim', `${this.selectedValues.length} items selected`)}`
-      if (this.state === 'cancel') return `${title}${guide ? `${styleText('gray', S_BAR)}  ` : ''}${styleText(['strikethrough', 'dim'], this.userInput)}`
-
-      const color = this.state === 'error' ? 'yellow' : 'cyan'
-      const bar = guide ? `${styleText(color, S_BAR)}  ` : ''
-      const matches = this.filteredOptions.length !== options.length ? styleText('dim', ` (${this.filteredOptions.length} matches)`) : ''
-      const search = this.isNavigating ? styleText('dim', this.userInput) : this.userInputWithCursor
-      const header = [
-        ...`${title}${guide ? styleText(color, S_BAR) : ''}`.split('\n'),
-        `${bar}${styleText('dim', 'Search:')} ${search}${matches}`,
-        ...(this.filteredOptions.length === 0 && this.userInput ? [`${bar}${styleText('yellow', 'No matches found')}`] : []),
-        ...(this.state === 'error' ? [`${bar}${styleText('yellow', this.error)}`] : []),
-      ]
-      const keys = [
-        `${styleText('dim', '↑/↓')} to navigate`,
-        `${styleText('dim', this.isNavigating ? 'Space/Tab:' : 'Tab:')} select`,
-        `${styleText('dim', 'Enter:')} confirm`,
-        `${styleText('dim', 'Type:')} to search`,
-      ]
-      const footer = [`${bar}${keys.join(' • ')}`, guide ? styleText(color, S_BAR_END) : '']
-      const rows = limitOptions({
-        cursor: this.cursor,
-        options: this.filteredOptions,
-        output,
-        rowPadding: header.length + footer.length,
-        // A row that starts a group carries the group's title on the line above it.
-        style: (option, active) => {
-          const index = this.filteredOptions.indexOf(option)
-          const first = index === 0 || this.filteredOptions[index - 1]!.group !== option.group
-          const checkbox = this.selectedValues.includes(option.value) ? styleText('green', S_CHECKBOX_SELECTED) : styleText('dim', S_CHECKBOX_INACTIVE)
-          const row = `${checkbox} ${active ? option.label : styleText('dim', option.label)}`
-
-          return first ? `${index === 0 ? '' : '\n'}${styleText('bold', option.group)}\n${row}` : row
-        },
-      })
-
-      return [...header, ...rows.map((row) => `${bar}${row}`), ...footer].join('\n')
+      return render({ prompt: this, message, total: options.length, output })
     },
   })
 
