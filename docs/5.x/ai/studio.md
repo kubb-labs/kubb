@@ -102,7 +102,7 @@ A tool asks you to choose when the call leaves a choice open:
 - A `kubb.config.ts` with several entries, when the call names none: `kubb_save_config` and the extension tools ask which entry to use.
 - Several runners the client paired online: `kubb_search_options`, `kubb_save_config`, `kubb_list_extensions`, and the extension tools ask which runner to use.
 
-A client that supports MCP form elicitation shows a picker. It lists each extension as `kubb add`, `kubb remove`, and `kubb update` do, sorted by id, such as `plugin-zod · Zod schemas from your spec` or `plugin-zod · 1.0.0 → 2.0.0 · major`. Other clients get the choices as text, and Claude asks you in the chat.
+A client that supports MCP form elicitation shows a picker with a section for the official extensions and one for the community ones, each sorted by id. It shows each extension as `kubb add`, `kubb remove`, and `kubb update` do, such as `plugin-zod · Zod schemas from your spec` or `plugin-zod · 1.0.0 → 2.0.0 · major`. Other clients get the choices as text, and Claude asks you in the chat.
 
 An extension tool changes up to three extensions per call, so Claude calls it again for the rest.
 

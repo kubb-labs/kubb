@@ -47,22 +47,25 @@ With several ids, `kubb add` adds them in turn, each after the plugins it needs.
 
 ## Pick extensions {#add-search}
 
-Without ids, `kubb add` lists the registry extensions the project has not installed, sorted by id:
+Without ids, `kubb add` lists the registry extensions the project has not installed. The official extensions come first, then the community ones, each section sorted by id:
 
 ```text [Output]
 ◆  Pick the extensions to add · 4 not installed
 │
 │  Search:
-│  ◻ acme/plugin-graphql (community) · GraphQL operations
+│  Official
 │  ◻ plugin-faker · Faker data from your spec
 │  ◻ plugin-ts · TypeScript types from your spec
 │  ◻ plugin-zod · Zod schemas from your spec
+│
+│  Community
+│  ◻ acme/plugin-graphql (community) · GraphQL operations
 │  ↑/↓ to navigate • Tab: select • Enter: confirm • Type: to search
 ```
 
 - Each row shows the id, `(community)` for an extension outside `kubb-labs`, and the first sentence of its description.
 - Installed extensions and the ones that ship with `kubb` are left out. When every extension is installed, the summary says `No extensions to add`, and the CLI asks nothing.
-- Typing filters on the id, display name, and description.
+- Typing filters on the id, display name, and description. A section title shows only while one of its extensions matches.
 - Tab picks an extension, and Enter adds the picked ones in turn.
 - When you pick nothing, the command ends with `Add canceled` and changes nothing.
 - The list needs a terminal. Without ids, a run with `--yes` or outside a terminal, such as in CI, exits with code 2.

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import * as clack from '@clack/prompts'
 import { registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../utils/registryFixture.ts'
 import { PackageManager } from '../../packageManager/PackageManager.ts'
+import { groupedPicker } from '../../ui/groupedPicker.ts'
 import { run } from './run.ts'
 import { extensionKinds } from '@internals/shared'
 
@@ -14,9 +15,9 @@ vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
 })
+vi.mock('../../ui/groupedPicker.ts', () => ({ groupedPicker: vi.fn(async () => ['acme/plugin-x']) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
-  autocompleteMultiselect: vi.fn(async () => ['acme/plugin-x']),
   confirm: vi.fn(async () => true),
   select: vi.fn(async () => true),
 }))
@@ -45,7 +46,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.mocked(clack.select).mockClear()
   vi.mocked(clack.confirm).mockClear()
-  vi.mocked(clack.autocompleteMultiselect).mockClear()
+  vi.mocked(groupedPicker).mockClear()
   process.exitCode = undefined
   await rm(cwd, { recursive: true, force: true })
 })
@@ -147,7 +148,7 @@ describe('kubb add', () => {
   it('offers the extensions the project has not installed, sorted by short id and searchable, and adds the picked ones', async () => {
     using _stdin = stubStdinTTY(true)
     const adapterX = registryEntry({ name: 'adapter-x', version: '2.0.0', kind: extensionKinds.adapter })
-    // Sorted by full id, kubb-labs/plugin-zod would come before lorem/plugin-w.
+    // A community extension, listed after the official ones.
     const pluginW = {
       ...registryEntry({ name: 'plugin-w', version: '1.0.0', manifest: { displayName: 'Plugin W', description: 'Reads W files.' } }),
       id: 'lorem/plugin-w',
@@ -162,12 +163,17 @@ describe('kubb add', () => {
 
     await run({ ids: [], yes: false, install: false })
 
-    const prompt = vi.mocked(clack.autocompleteMultiselect).mock.calls[0]![0]
+    const prompt = vi.mocked(groupedPicker).mock.calls[0]![0]
     expect(prompt.message).toBe('Pick the extensions to add · 3 not installed')
-    expect(prompt.options).toStrictEqual([
-      { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
-      { value: 'lorem/plugin-w', label: 'lorem/plugin-w (community) · Reads W files' },
-      { value: 'kubb-labs/plugin-zod', label: 'plugin-zod · Zod schemas from your spec' },
+    expect(prompt.groups).toStrictEqual([
+      { title: 'Official', options: [{ value: 'kubb-labs/plugin-zod', label: 'plugin-zod · Zod schemas from your spec' }] },
+      {
+        title: 'Community',
+        options: [
+          { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
+          { value: 'lorem/plugin-w', label: 'lorem/plugin-w (community) · Reads W files' },
+        ],
+      },
     ])
     const option = { value: 'lorem/plugin-w', label: '' }
     expect(['lorem/plugin-w', 'plugin w', 'w files', 'plugin-zod'].map((search) => prompt.filter!(search, option))).toStrictEqual([true, true, true, false])
@@ -178,7 +184,7 @@ describe('kubb add', () => {
   it('ends with Add canceled when nothing is picked', async () => {
     using _stdin = stubStdinTTY(true)
     stubFetch({ body: registryIndex([pluginX]) })
-    vi.mocked(clack.autocompleteMultiselect).mockResolvedValueOnce([])
+    vi.mocked(groupedPicker).mockResolvedValueOnce([])
 
     await run({ ids: [], yes: false, install: true })
 
@@ -195,7 +201,7 @@ describe('kubb add', () => {
     await run({ ids: [], yes: false, install: true })
 
     expect(output.join('\n')).toContain('✓ No extensions to add')
-    expect(clack.autocompleteMultiselect).not.toHaveBeenCalled()
+    expect(groupedPicker).not.toHaveBeenCalled()
   })
 
   it('adds named ids in turn, each after the plugins it needs and in its own block', async () => {

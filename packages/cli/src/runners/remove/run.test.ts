@@ -5,6 +5,7 @@ import * as clack from '@clack/prompts'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../utils/registryFixture.ts'
 import { PackageManager } from '../../packageManager/PackageManager.ts'
+import { groupedPicker } from '../../ui/groupedPicker.ts'
 import { run } from './run.ts'
 import { extensionKinds } from '@internals/shared'
 
@@ -12,9 +13,9 @@ vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
 })
+vi.mock('../../ui/groupedPicker.ts', () => ({ groupedPicker: vi.fn(async () => []) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
-  autocompleteMultiselect: vi.fn(async () => []),
   confirm: vi.fn(async () => true),
 }))
 
@@ -51,7 +52,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.mocked(clack.confirm).mockClear()
-  vi.mocked(clack.autocompleteMultiselect).mockClear()
+  vi.mocked(groupedPicker).mockClear()
   process.exitCode = undefined
   await rm(cwd, { recursive: true, force: true })
 })
@@ -103,15 +104,21 @@ describe('kubb remove', () => {
       'left-pad': '^1.0.0',
     }
     await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies }))
-    vi.mocked(clack.autocompleteMultiselect).mockResolvedValueOnce(['acme/plugin-x'])
+    vi.mocked(groupedPicker).mockResolvedValueOnce(['acme/plugin-x'])
 
     await run({ ids: [], yes: false, uninstall: true })
 
-    const prompt = vi.mocked(clack.autocompleteMultiselect).mock.calls[0]![0]
+    const prompt = vi.mocked(groupedPicker).mock.calls[0]![0]
     expect(prompt.message).toBe('Pick the extensions to remove')
-    expect(prompt.options).toStrictEqual([
-      { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
-      { value: 'acme/plugin-y', label: 'acme/plugin-y (community) · An extension' },
+    expect(prompt.groups).toStrictEqual([
+      { title: 'Official', options: [] },
+      {
+        title: 'Community',
+        options: [
+          { value: 'acme/plugin-x', label: 'acme/plugin-x (community) · An extension' },
+          { value: 'acme/plugin-y', label: 'acme/plugin-y (community) · An extension' },
+        ],
+      },
     ])
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
   })
@@ -123,7 +130,7 @@ describe('kubb remove', () => {
     await run({ ids: [], yes: false, uninstall: true })
 
     expect(output.join('\n')).toContain('  Adapters and extensions that ship with kubb are not listed.\n\n✓ No installed extensions to remove')
-    expect(clack.autocompleteMultiselect).not.toHaveBeenCalled()
+    expect(groupedPicker).not.toHaveBeenCalled()
   })
 
   it('removes a plugin before the plugin it needs', async () => {

@@ -45,14 +45,17 @@ With several ids, `kubb remove` removes them in turn, each before the plugins it
 
 ## Pick extensions {#remove-pick}
 
-Without ids, `kubb remove` lists the installed extensions that the registry has, sorted by id. The rows look like the ones in [`kubb add`](/docs/5.x/reference/commands/add#add-search):
+Without ids, `kubb remove` lists the installed extensions that the registry has, the official ones first, then the community ones, each section sorted by id. The rows look like the ones in [`kubb add`](/docs/5.x/reference/commands/add#add-search):
 
 ```text [Output]
 ◆  Pick the extensions to remove
 │
 │  Search:
-│  ◻ acme/plugin-graphql (community) · GraphQL operations
+│  Official
 │  ◻ plugin-zod · Zod schemas from your spec
+│
+│  Community
+│  ◻ acme/plugin-graphql (community) · GraphQL operations
 │  ↑/↓ to navigate • Tab: select • Enter: confirm • Type: to search
 ```
 

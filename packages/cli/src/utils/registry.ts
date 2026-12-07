@@ -53,13 +53,18 @@ export function toShortId(id: string): string {
   return id.startsWith('kubb-labs/') ? id.slice('kubb-labs/'.length) : id
 }
 
+/** Whether `id` names a community extension: one whose owner is not `kubb-labs`. */
+export function isCommunityId(id: string): boolean {
+  return toShortId(id).includes('/')
+}
+
 /**
  * The picker row for an extension: the short id, `(community)` for an id that keeps its owner, then `text`, such as a
  * description or a version change, when it is not empty.
  */
 export function extensionOption({ id, text }: { id: string; text: string }): { value: string; label: string } {
   const shortId = toShortId(id)
-  const community = shortId.includes('/') ? ' (community)' : ''
+  const community = isCommunityId(id) ? ' (community)' : ''
 
   return { value: id, label: `${shortId}${community}${text ? ` · ${text}` : ''}` }
 }

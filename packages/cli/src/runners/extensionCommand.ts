@@ -9,7 +9,8 @@ import { logError } from '../ui/log.ts'
 import { createSummary } from '../ui/summary.ts'
 import type { Summary } from '../ui/summary.ts'
 import { exitCode, exitCodeOf } from '../utils/exitCode.ts'
-import { byShortId, closestIds, extensionOption, isRegistryMatch, searchWords, summarize, toRegistryId, toShortId } from '../utils/registry.ts'
+import { groupedPicker } from '../ui/groupedPicker.ts'
+import { byShortId, closestIds, extensionOption, isCommunityId, isRegistryMatch, searchWords, summarize, toRegistryId, toShortId } from '../utils/registry.ts'
 
 /**
  * How one id ended: `canceled` stops the run, and a dry run hands on the config source it planned, since it wrote
@@ -40,8 +41,9 @@ export function toRegistryIds({ command, ids, yes }: { command: string; ids: Arr
 }
 
 /**
- * Asks which of `entries` to pick, sorted by short id. Typing filters, word by word, on the id, package, display name,
- * and description in memory, so it never waits on the network. Picking nothing ends the run with a canceled summary.
+ * Asks which of `entries` to pick: the official extensions first, then the community ones, each sorted by short id.
+ * Typing filters, word by word, on the id, package, display name, and description in memory, so it never waits on the
+ * network. Picking nothing ends the run with a canceled summary.
  */
 export async function pickExtensions({
   command,
@@ -55,15 +57,20 @@ export async function pickExtensions({
   summary: Summary
 }): Promise<Array<string>> {
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
-  const ids = await clack.autocompleteMultiselect({
+  const toOption = (entry: RegistryEntry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })
+  const { official = [], community = [] } = Object.groupBy(entries.toSorted(byShortId), (entry) => (isCommunityId(entry.id) ? 'community' : 'official'))
+  const ids = await groupedPicker({
     message,
-    options: entries.toSorted(byShortId).map((entry) => extensionOption({ id: entry.id, text: summarize(entry.manifest.description) })),
+    groups: [
+      { title: 'Official', options: official.map(toOption) },
+      { title: 'Community', options: community.map(toOption) },
+    ],
     filter: (search, option) => {
       const entry = byId.get(option.value)
       return !!entry && isRegistryMatch({ entry, words: searchWords(search) })
     },
   })
-  if (!clack.isCancel(ids) && ids.length) return ids
+  if (ids?.length) return ids
   summary(`${pascalCase(command)} canceled`, 'canceled', ['  No changes made'])
 
   return []
