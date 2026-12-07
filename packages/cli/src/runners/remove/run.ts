@@ -15,7 +15,8 @@ import { fetchRegistryIndex, inDependencyOrder, registryUrl } from '../../utils/
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
-import { detectPackageManager, uninstallPackages } from '../init/utils.ts'
+import { createInstaller } from '../../packageManager/Installer.ts'
+import { createPackageManager } from '../../packageManager/PackageManager.ts'
 
 export type RemoveOptions = {
   /**
@@ -194,15 +195,11 @@ async function applyRemove({
     if (reason !== undefined) return fail({ summary, title: `Could not edit ${configName}`, lines: [`  ${reason}`] })
     logStep(`${manifest.export}() removed from ${configName}`)
   }
-  const packageManager = await detectPackageManager(cwd)
-  if (uninstalls)
-    await withSpinner({
-      message: `Uninstalling ${artifact.package} with ${packageManager.name}`,
-      promise: uninstallPackages({ packages: [artifact.package], packageManager, cwd }),
-    })
+  const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
+  if (uninstalls) await installer.uninstall({ packages: [artifact.package], names: artifact.package })
 
   summary(`${kind} removed`, 'success', [
-    `  Packages  ${uninstalls ? `${artifact.package} uninstalled with ${packageManager.name}` : 'none uninstalled'}`,
+    `  Packages  ${uninstalls ? `${artifact.package} uninstalled with ${installer.packageManager.name}` : 'none uninstalled'}`,
     '',
     'Next     kubb generate',
   ])

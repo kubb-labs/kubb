@@ -4,16 +4,16 @@ import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
 import type { FileNode } from '@kubb/ast'
 import { fsStorage, Harness } from '@kubb/core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
 import { generate } from '../generate/run.ts'
-import { installPackages } from '../init/utils.ts'
+import { PackageManager } from '../../packageManager/PackageManager.ts'
 import { run } from './run.ts'
 
-vi.mock('../init/utils.ts', () => ({
-  detectPackageManager: vi.fn(async () => ({ name: 'npm', agent: 'npm' })),
-  installPackages: vi.fn(async () => {}),
-}))
+vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
+  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'npm', cwd }) }
+})
 vi.mock('../generate/run.ts', () => ({ generate: vi.fn(async () => true) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
@@ -26,9 +26,11 @@ const pluginY = registryEntry({ name: 'plugin-y', version: '2.0.0' })
 const pluginZ = registryEntry({ name: 'plugin-z', version: '2.0.0' })
 
 let cwd: string
+let install: MockInstance<PackageManager['install']>
 let output: Array<string>
 
 beforeEach(async () => {
+  install = vi.spyOn(PackageManager.prototype, 'install').mockResolvedValue()
   cwd = await createProject({
     '@acme/kubb-plugin-x': { version: '1.0.0' },
     '@acme/kubb-plugin-y': { version: '2.0.0' },
@@ -46,7 +48,6 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  vi.mocked(installPackages).mockClear()
   vi.mocked(clack.multiselect).mockClear()
   vi.mocked(generate).mockClear()
   process.exitCode = undefined
@@ -63,7 +64,7 @@ describe('kubb update', () => {
     expect(printed).toMatch(/@acme\/kubb-plugin-z +1\.0\.0 +2\.0\.0 +major · breaking/)
     expect(printed).toContain('Dry run: nothing was installed. Run kubb update to install them.')
     expect(clack.multiselect).not.toHaveBeenCalled()
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
     expect(process.exitCode).toBeUndefined()
   })
@@ -81,10 +82,8 @@ describe('kubb update', () => {
         initialValues: ['acme/plugin-x'],
       }),
     )
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-plugin-x@1.1.0'],
-      packageManager: expect.objectContaining({ name: 'npm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -97,10 +96,8 @@ describe('kubb update', () => {
     expect(clack.multiselect).not.toHaveBeenCalled()
     expect(clack.confirm).not.toHaveBeenCalled()
     expect(generate).not.toHaveBeenCalled()
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-plugin-x@1.1.0'],
-      packageManager: expect.anything(),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -154,11 +151,9 @@ describe('kubb update', () => {
 
     await run({ ids: [], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledTimes(2)
-    expect(installPackages).toHaveBeenLastCalledWith({
+    expect(install).toHaveBeenCalledTimes(2)
+    expect(install).toHaveBeenLastCalledWith({
       packages: ['zod@^4.0.0'],
-      packageManager: expect.objectContaining({ name: 'npm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'prod',
     })
@@ -167,7 +162,7 @@ describe('kubb update', () => {
 
   it('keeps the update and names the runtime libraries when their install fails', async () => {
     stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies: { zod: '^4.0.0' } } })]) })
-    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+    install.mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
 
     await run({ ids: [], dryRun: false, yes: true })
 
@@ -181,7 +176,7 @@ describe('kubb update', () => {
 
   it('names the skipped id instead of the runtime libraries when both fail, so Studio reports a failed update', async () => {
     stubFetch({ body: registryIndex([registryEntry({ name: 'plugin-x', version: '1.1.0', manifest: { runtimeDependencies: { zod: '^4.0.0' } } })]) })
-    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+    install.mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
 
     await run({ ids: ['acme/plugin-x', 'acme/plugin-nope'], dryRun: false, yes: true })
 
@@ -199,10 +194,8 @@ describe('kubb update', () => {
 
     await run({ ids: [], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: [`github:acme/kubb-plugin-x#${commit}`],
-      packageManager: expect.objectContaining({ name: 'npm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -211,10 +204,8 @@ describe('kubb update', () => {
   it('installs a major with --yes when its id is named', async () => {
     await run({ ids: ['acme/plugin-z'], dryRun: false, yes: true })
 
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-plugin-z@2.0.0'],
-      packageManager: expect.anything(),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -223,7 +214,7 @@ describe('kubb update', () => {
   it('only updates the ids it is given', async () => {
     await run({ ids: ['acme/plugin-y'], dryRun: false, yes: true })
 
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(output.join('\n')).toContain('1 of 1 up to date')
     expect(output.join('\n')).toContain('No updates for acme/plugin-y.')
   })
@@ -231,7 +222,7 @@ describe('kubb update', () => {
   it('exits with code 2 when an id is not owner/slug', async () => {
     await run({ ids: ['acme/plugin/x'], dryRun: false, yes: true })
 
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(2)
   })
 
@@ -239,7 +230,7 @@ describe('kubb update', () => {
     await run({ ids: ['acme/plugin-missing'], dryRun: false, yes: true })
 
     expect(output.join('\n')).toContain('acme/plugin-missing is not installed, or not in the registry.')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
 
@@ -249,7 +240,7 @@ describe('kubb update', () => {
     await run({ ids: ['acme/plugin-x'], dryRun: false, yes: true })
 
     expect(output.join('\n')).toContain('Skipped acme/plugin-x: "plugin-x" requires Kubb >=999.0.0')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
 })

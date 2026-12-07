@@ -3,7 +3,6 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
-import { resolveCommand } from 'package-manager-detector'
 import { ConfigEditOperation, editConfig, generateConfigFile, initDefaults, KUBB_CONFIG_FILENAME, KUBB_PACKAGE_NAME } from '@internals/shared'
 import { exists, formatMs, getElapsedMs, write } from '@internals/utils'
 import { createKubb, Diagnostics, readInstalledPackages, type RegistryEntry } from '@kubb/core'
@@ -14,22 +13,10 @@ import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { fetchRegistryIndex, incompatibility, installSpec, registryUrl } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
-import { installWithSpinner } from '../installWithSpinner.ts'
+import { createInstaller } from '../../packageManager/Installer.ts'
+import { createPackageManager, type PackageManager } from '../../packageManager/PackageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
-import {
-  addGenerateScript,
-  detectPackageManager,
-  findPlugin,
-  findSpecFiles,
-  generateScript,
-  initPackageJson,
-  type InstallMode,
-  installPackages,
-  missingPluginDependencies,
-  type PackageManagerInfo,
-  parsePluginsFlag,
-  readSpecInfo,
-} from './utils.ts'
+import { addGenerateScript, findPlugin, findSpecFiles, generateScript, missingPluginDependencies, parsePluginsFlag, readSpecInfo } from './utils.ts'
 import { version } from '../../../package.json'
 
 function cancelAndExit(message = 'Operation canceled.'): never {
@@ -111,51 +98,9 @@ async function firstRun(configPath: string): Promise<number> {
 }
 
 /** The command that runs `kubb generate`: the `generate` script when it runs Kubb, otherwise `npx kubb generate`. */
-function generateCommand({ packageManager, script, watch }: { packageManager: PackageManagerInfo; script: string | undefined; watch: boolean }): string {
+function generateCommand({ packageManager, script, watch }: { packageManager: PackageManager; script: string | undefined; watch: boolean }): string {
   if (script !== 'kubb generate') return `npx kubb generate${watch ? ' --watch' : ''}`
-  const { command, args } = resolveCommand(packageManager.agent, 'run', watch ? ['generate', '--watch'] : ['generate'])!
-  return [command, ...args].join(' ')
-}
-
-/**
- * Installs `packages` into `mode`'s dependency list: one `Installed` line with `yes`, the install log otherwise.
- * A dry run installs nothing.
- */
-async function install({
-  packages,
-  names,
-  mode,
-  packageManager,
-  cwd,
-  yes,
-  dryRun,
-}: {
-  packages: Array<string>
-  names: string
-  mode?: InstallMode
-  packageManager: PackageManagerInfo
-  cwd: string
-  yes: boolean
-  dryRun: DryRunExtension
-}): Promise<void> {
-  const dry = { message: `install ${pluralize(packages.length, 'package')} with ${packageManager.name}` }
-  if (yes) {
-    await withSpinner({
-      message: '',
-      promise: dryRun.run(() => installPackages({ packages, packageManager, cwd, mode }), dry),
-      done: () => `Installed ${names} with ${packageManager.name}`,
-      plain: true,
-    })
-    return
-  }
-  await installWithSpinner({
-    packages,
-    names,
-    packageManager,
-    cwd,
-    mode,
-    install: async (options) => void (await dryRun.run(() => installPackages(options), dry)),
-  })
+  return packageManager.command('run', watch ? ['generate', '--watch'] : ['generate'])
 }
 
 /**
@@ -184,17 +129,17 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
         if (!shouldInit) cancelAndExit()
       }
 
-      const packageManager = await detectPackageManager(cwd)
+      const packageManager = await createPackageManager({ cwd })
       await withSpinner({
         message: `Initializing package.json with ${packageManager.name}`,
-        promise: initPackageJson(cwd, packageManager),
+        promise: packageManager.init(),
         done: () => `Created package.json with ${packageManager.name}`,
         failed: 'Could not create package.json',
         plain: yes,
       })
     }
 
-    const packageManager = await detectPackageManager(cwd)
+    const packageManager = await createPackageManager({ cwd })
     const specs = await findSpecFiles(cwd)
     const versions = new Map((await readInstalledPackages({ root: cwd })).map((item) => [item.package, item.version]))
     const runtimeOf = (plugins: Array<RegistryEntry>) =>
@@ -345,14 +290,13 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     // Install `kubb` at the running CLI's version and each plugin at the version the registry pins
     const packagesToInstall = [`${KUBB_PACKAGE_NAME}@${version}`, ...choices.plugins.map((entry) => installSpec(entry.artifact))]
     const packageNames = [KUBB_PACKAGE_NAME, ...choices.plugins.map((entry) => entry.artifact.package)]
-    const step = { packageManager, cwd, yes, dryRun }
-    await install({ ...step, packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
+    const installer = createInstaller({ packageManager, dryRun, plain: yes })
+    await installer.install({ packages: packagesToInstall, names: yes ? packageNames.join(' ') : pluralize(packagesToInstall.length, 'package') })
     const runtimeLibraries = runtime ?? runtimeOf(choices.plugins)
     const runtimeFailed = !(await installRuntimeDependencies({
       runtime: runtimeLibraries,
-      packageManager,
-      cwd,
-      install: (packages) => install({ ...step, packages, names: [...runtimeLibraries.keys()].join(' '), mode: 'prod' }),
+      installer,
+      install: (packages) => installer.install({ packages, names: [...runtimeLibraries.keys()].join(' '), mode: 'prod' }),
     }))
     if (runtimeFailed) logWarn(`Add ${toRuntimeSpecs(runtimeLibraries).join(' ')} to your app's dependencies.`)
 

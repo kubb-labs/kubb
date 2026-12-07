@@ -4,8 +4,7 @@ import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
 import { logWarn } from '../ui/log.ts'
 import { exitCode } from '../utils/exitCode.ts'
-import type { PackageManagerInfo } from './init/utils.ts'
-import { installWithSpinner } from './installWithSpinner.ts'
+import type { Installer } from '../packageManager/Installer.ts'
 
 /**
  * The versions both `a` and `b` allow, as one range: each `||` part of `a` joined with each part of `b` it
@@ -74,13 +73,11 @@ export function toRuntimeSpecs(runtime: Map<string, string>): Array<string> {
  */
 export async function installRuntimeDependencies({
   runtime,
-  packageManager,
-  cwd,
-  install = (packages) => installWithSpinner({ packages, names: [...runtime.keys()].join(', '), packageManager, cwd, mode: 'prod' }),
+  installer,
+  install = (packages) => installer.install({ packages, names: [...runtime.keys()].join(', '), mode: 'prod' }),
 }: {
   runtime: Map<string, string>
-  packageManager: PackageManagerInfo
-  cwd: string
+  installer: Installer
   /** Runs the install of `packages`, which must save them to `dependencies`. Defaults to the install log. */
   install?: (packages: Array<string>) => Promise<unknown>
 }): Promise<boolean> {
