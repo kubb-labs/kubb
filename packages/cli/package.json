@@ -1,6 +1,6 @@
 {
   "name": "@kubb/cli",
-  "version": "5.33.1",
+  "version": "5.34.0",
   "description": "Official CLI for Kubb. Run kubb generate, kubb init, kubb validate, and kubb studio to manage the full code generation lifecycle.",
   "keywords": [
     "cli",

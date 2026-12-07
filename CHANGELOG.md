@@ -1,5 +1,175 @@
 # Changelog
 
+## v5.34.0 — Dec 7, 2026
+
+### @kubb/cli
+
+#### Features
+
+- Remove the old camelCase flag spellings, which only printed a deprecation warning.
+  
+  ```diff
+  - kubb studio run --allowWrite --logLevel verbose
+  + kubb studio run --allow-write --log-level verbose
+  - kubb update --check
+  + kubb update --dry-run
+  ``` ([#4921](https://github.com/kubb-labs/kubb/pull/4921), [`93a09f0`](https://github.com/kubb-labs/kubb/commit/93a09f081c7c5fa6be26528cab0b7c0b9b81f670))
+- `kubb search <query>` finds plugins, adapters, and parsers in the Kubb registry. Each word must appear in the id, package, name, or description.
+  
+  ```shell
+  kubb search zod
+  kubb search react query
+  ``` ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+- Kubb Studio now calls an agent a runner, so `@kubb/studio`, `kubb studio`, and the docs use runner too.
+  
+  ```diff
+  - connectAgent, serveAgent, pairAgent, renewAgentToken, generateAgentKey
+  + connectRunner, serveRunner, pairRunner, renewRunnerToken, generateRunnerKey
+  - InvalidAgentTokenError, IncompatibleAgentError, AgentPermission, AgentConnectInfo, AgentApi
+  + InvalidRunnerTokenError, IncompatibleRunnerError, RunnerPermission, RunnerConnectInfo, RunnerApi
+  - KUBB_AGENT_MAX_GENERATIONS, KUBB_AGENT_MAX_GENERATIONS_MB
+  + KUBB_RUNNER_MAX_GENERATIONS, KUBB_RUNNER_MAX_GENERATIONS_MB
+  ```
+  
+  - Every other `Agent*` export of `@kubb/studio` and `@kubb/studio/protocol` is now `Runner*`, such as `RunnerMessage`, `RunnerCloseCode`, and `RUNNER_INSTANCE_HEADER`.
+  - The client reads and sends `runner` where it used `agent`: the pairing response, the connect info, the reported versions, and the snapshot response. The `studio:connected` hook reports `versions.runner`.
+  - `kubb studio snapshot --json` prints `runnerUrl` instead of `agentUrl`.
+  - The MCP tools are `kubb_pair_runner`, `kubb_list_runners`, `kubb_start_runner`, and `kubb_stop_runner`.
+  - To upgrade, use a Kubb Studio that speaks the runner protocol, rename the environment variables, and run `kubb studio pair` again in each project. ([#4918](https://github.com/kubb-labs/kubb/pull/4918), [`b09dcc6`](https://github.com/kubb-labs/kubb/commit/b09dcc6fdb4949e4205adca03313eef83a2a8604))
+- `kubb studio login` is now `kubb studio pair`, and `kubb studio logout` is now `kubb studio unpair`, so the CLI uses the same word as the `kubb_pair_runner` MCP tool and the Studio approval page.
+  
+  ```diff
+  - kubb studio login
+  + kubb studio pair
+  - kubb studio logout
+  + kubb studio unpair
+  ```
+  
+  - `login` and `logout` are removed, so update scripts that call them. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+- Remove the deprecated `--token` flag from `kubb studio snapshot`, which now reads the CI API key from `KUBB_TOKEN` only.
+  
+  ```diff
+  - kubb studio snapshot --token $KEY
+  + KUBB_TOKEN=$KEY kubb studio snapshot
+  ``` ([#4921](https://github.com/kubb-labs/kubb/pull/4921), [`93a09f0`](https://github.com/kubb-labs/kubb/commit/93a09f081c7c5fa6be26528cab0b7c0b9b81f670))
+- `kubb studio start` and `kubb studio run` connect like `docker start` and `docker run`, pairing first when needed, and Studio can stop a runner.
+  
+  ```diff
+  - kubb studio connect
+  + kubb studio run           # in this terminal; --detach for the background
+  + kubb studio start         # in the background; --attach for this terminal
+  ```
+  
+  - `kubb studio start` prints the runner ID, so an MCP client can run it and pass the ID to `kubb_generate`.
+  - A runner that Studio stops exits and keeps its pairing. `RunnerCloseCode.STOPPED` (4004) tells it so.
+  - `kubb studio connect` is removed, and `kubb studio` alone runs `run`. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+
+### @kubb/core
+
+#### Features
+
+- `kubb studio login` is now `kubb studio pair`, and `kubb studio logout` is now `kubb studio unpair`, so the CLI uses the same word as the `kubb_pair_runner` MCP tool and the Studio approval page.
+  
+  ```diff
+  - kubb studio login
+  + kubb studio pair
+  - kubb studio logout
+  + kubb studio unpair
+  ```
+  
+  - `login` and `logout` are removed, so update scripts that call them. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+
+#### Bug Fixes
+
+- Kubb Studio now calls an agent a runner, so `@kubb/studio`, `kubb studio`, and the docs use runner too.
+  
+  ```diff
+  - connectAgent, serveAgent, pairAgent, renewAgentToken, generateAgentKey
+  + connectRunner, serveRunner, pairRunner, renewRunnerToken, generateRunnerKey
+  - InvalidAgentTokenError, IncompatibleAgentError, AgentPermission, AgentConnectInfo, AgentApi
+  + InvalidRunnerTokenError, IncompatibleRunnerError, RunnerPermission, RunnerConnectInfo, RunnerApi
+  - KUBB_AGENT_MAX_GENERATIONS, KUBB_AGENT_MAX_GENERATIONS_MB
+  + KUBB_RUNNER_MAX_GENERATIONS, KUBB_RUNNER_MAX_GENERATIONS_MB
+  ```
+  
+  - Every other `Agent*` export of `@kubb/studio` and `@kubb/studio/protocol` is now `Runner*`, such as `RunnerMessage`, `RunnerCloseCode`, and `RUNNER_INSTANCE_HEADER`.
+  - The client reads and sends `runner` where it used `agent`: the pairing response, the connect info, the reported versions, and the snapshot response. The `studio:connected` hook reports `versions.runner`.
+  - `kubb studio snapshot --json` prints `runnerUrl` instead of `agentUrl`.
+  - The MCP tools are `kubb_pair_runner`, `kubb_list_runners`, `kubb_start_runner`, and `kubb_stop_runner`.
+  - To upgrade, use a Kubb Studio that speaks the runner protocol, rename the environment variables, and run `kubb studio pair` again in each project. ([#4918](https://github.com/kubb-labs/kubb/pull/4918), [`b09dcc6`](https://github.com/kubb-labs/kubb/commit/b09dcc6fdb4949e4205adca03313eef83a2a8604))
+
+### @kubb/studio
+
+#### Features
+
+- Kubb Studio now calls an agent a runner, so `@kubb/studio`, `kubb studio`, and the docs use runner too.
+  
+  ```diff
+  - connectAgent, serveAgent, pairAgent, renewAgentToken, generateAgentKey
+  + connectRunner, serveRunner, pairRunner, renewRunnerToken, generateRunnerKey
+  - InvalidAgentTokenError, IncompatibleAgentError, AgentPermission, AgentConnectInfo, AgentApi
+  + InvalidRunnerTokenError, IncompatibleRunnerError, RunnerPermission, RunnerConnectInfo, RunnerApi
+  - KUBB_AGENT_MAX_GENERATIONS, KUBB_AGENT_MAX_GENERATIONS_MB
+  + KUBB_RUNNER_MAX_GENERATIONS, KUBB_RUNNER_MAX_GENERATIONS_MB
+  ```
+  
+  - Every other `Agent*` export of `@kubb/studio` and `@kubb/studio/protocol` is now `Runner*`, such as `RunnerMessage`, `RunnerCloseCode`, and `RUNNER_INSTANCE_HEADER`.
+  - The client reads and sends `runner` where it used `agent`: the pairing response, the connect info, the reported versions, and the snapshot response. The `studio:connected` hook reports `versions.runner`.
+  - `kubb studio snapshot --json` prints `runnerUrl` instead of `agentUrl`.
+  - The MCP tools are `kubb_pair_runner`, `kubb_list_runners`, `kubb_start_runner`, and `kubb_stop_runner`.
+  - To upgrade, use a Kubb Studio that speaks the runner protocol, rename the environment variables, and run `kubb studio pair` again in each project. ([#4918](https://github.com/kubb-labs/kubb/pull/4918), [`b09dcc6`](https://github.com/kubb-labs/kubb/commit/b09dcc6fdb4949e4205adca03313eef83a2a8604))
+- Pair, connect and renew tokens only on Kubb Studio's current API, so the client never calls a deprecated path.
+  
+  ```diff
+  - POST /api/auth/device/code, POST /api/agent/token, POST /api/agent/token/refresh, GET /api/agent/socket
+  + POST /api/device/code,      POST /api/device/token (grant_type=refresh_token for renewals), GET /api/me/socket
+  ```
+  
+  - Replaces `AGENT_SOCKET_PATH` with `SOCKET_PATH` and drops `PairingSession.tokenPath`.
+  - To upgrade, use a Kubb Studio that serves these paths. kubb.studio keeps the old ones for older clients. ([#4917](https://github.com/kubb-labs/kubb/pull/4917), [`6750c41`](https://github.com/kubb-labs/kubb/commit/6750c41d9852538947ce2ea5650d230f8893fe05))
+- `kubb studio login` is now `kubb studio pair`, and `kubb studio logout` is now `kubb studio unpair`, so the CLI uses the same word as the `kubb_pair_runner` MCP tool and the Studio approval page.
+  
+  ```diff
+  - kubb studio login
+  + kubb studio pair
+  - kubb studio logout
+  + kubb studio unpair
+  ```
+  
+  - `login` and `logout` are removed, so update scripts that call them. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+- `kubb studio start` and `kubb studio run` connect like `docker start` and `docker run`, pairing first when needed, and Studio can stop a runner.
+  
+  ```diff
+  - kubb studio connect
+  + kubb studio run           # in this terminal; --detach for the background
+  + kubb studio start         # in the background; --attach for this terminal
+  ```
+  
+  - `kubb studio start` prints the runner ID, so an MCP client can run it and pass the ID to `kubb_generate`.
+  - A runner that Studio stops exits and keeps its pairing. `RunnerCloseCode.STOPPED` (4004) tells it so.
+  - `kubb studio connect` is removed, and `kubb studio` alone runs `run`. ([#4912](https://github.com/kubb-labs/kubb/pull/4912), [`fc94bc0`](https://github.com/kubb-labs/kubb/commit/fc94bc0808402945d2102ce7889d82a1dd8f99ca))
+
+#### Bug Fixes
+
+- Pair through Kubb Studio's `/api/device` routes, and fall back to the old paths on a Studio that does not have them yet.
+  
+  ```diff
+  - POST /api/auth/device/code, POST /api/agent/token
+  + POST /api/device/code,      POST /api/device/token
+  ``` ([#4913](https://github.com/kubb-labs/kubb/pull/4913), [`99756b3`](https://github.com/kubb-labs/kubb/commit/99756b3125535aca978a83f08290f1a9e6d49382))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- An import of a config's `input` file now loads as a spec module when the project path goes through a symlink, such as macOS's `/var` to `/private/var`. Vite, Rolldown, esbuild, and Rspack hand the plugin the real path, so the file used to load as plain JSON. ([#4916](https://github.com/kubb-labs/kubb/pull/4916), [`1a460a2`](https://github.com/kubb-labs/kubb/commit/1a460a24177664ae4b88dabc9095eccda050f8dd))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.33.1 — Dec 5, 2026
 
 ### @kubb/cli
