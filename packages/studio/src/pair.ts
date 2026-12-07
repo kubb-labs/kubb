@@ -56,7 +56,7 @@ export type PairingResult = {
 export type PairingRunnerType = 'local' | 'user'
 
 /** Labels, not secrets: a person approving the code in the browser is what authorizes a pairing. */
-const CLIENT_IDS = { cli: 'kubb-cli', runner: 'kubb-agent' } as const
+const CLIENT_IDS = { cli: 'kubb-cli', runner: 'kubb-runner' } as const
 
 /**
  * Thrown when a caller aborts `startPairing` or `pollForPairingToken` through their `signal`, such

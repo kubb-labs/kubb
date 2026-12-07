@@ -506,7 +506,7 @@ export type ConnectMessagePayload = {
      */
     kubb: string
     /**
-     * The version of the host itself (the `kubb.agent` package or the `kubb` CLI).
+     * The version of the host itself (the Docker runner or the `kubb` CLI).
      */
     runner: string
   }

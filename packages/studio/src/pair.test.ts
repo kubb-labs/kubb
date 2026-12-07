@@ -149,7 +149,7 @@ describe('pollForPairingToken', () => {
 describe('startPairing', () => {
   it.each([
     ['local', { client_id: 'kubb-cli' }],
-    ['user', { client_id: 'kubb-agent', runner_kind: 'user' }],
+    ['user', { client_id: 'kubb-runner', runner_kind: 'user' }],
   ] as const)('sends the client id, the runner kind and the hashed machine id for a %s machine', async (type, client) => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
 
