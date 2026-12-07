@@ -24,8 +24,8 @@ import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, re
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
-import { detectPackageManager } from '../init/utils.ts'
-import { installWithSpinner } from '../installWithSpinner.ts'
+import { createInstaller } from '../../packageManager/Installer.ts'
+import { createPackageManager } from '../../packageManager/PackageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
 export type AddOptions = {
@@ -348,12 +348,12 @@ function finishDryRun({ plan, configSource, summary }: { plan: AddPlan; configSo
 async function installTargets({ plan, install, cwd }: { plan: AddPlan; install: boolean; cwd: string }): Promise<{ packages: string; runtimeFailed: boolean }> {
   if (!install) return { packages: 'installation skipped (--no-install)', runtimeFailed: false }
   const { targets, specs, bundled, runtime } = plan
-  const packageManager = await detectPackageManager(cwd)
+  const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
   const names = [...targets.filter((target) => specs.includes(installSpec(target.artifact))).map((target) => target.artifact.package), ...bundled]
-  await installWithSpinner({ packages: specs, names: names.join(', '), packageManager, cwd })
-  const runtimeFailed = !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
+  await installer.install({ packages: specs, names: names.join(', ') })
+  const runtimeFailed = !(await installRuntimeDependencies({ runtime, installer }))
 
-  return { packages: `${names.length + (runtimeFailed ? 0 : runtime.size)} installed with ${packageManager.name}`, runtimeFailed }
+  return { packages: `${names.length + (runtimeFailed ? 0 : runtime.size)} installed with ${installer.packageManager.name}`, runtimeFailed }
 }
 
 /** The targets the config edit changed, and the ones to add by hand. An adapter is always added by hand. */

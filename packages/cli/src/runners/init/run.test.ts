@@ -4,15 +4,11 @@ import path from 'node:path'
 import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import * as clack from '@clack/prompts'
 import { Diagnostics } from '@kubb/core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
-import { installPackages } from './utils.ts'
+import { PackageManager } from '../../packageManager/PackageManager.ts'
 import { run } from './run.ts'
 
-vi.mock('./utils.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./utils.ts')>()),
-  installPackages: vi.fn(async () => {}),
-}))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
   select: vi.fn(),
@@ -40,9 +36,11 @@ const on: DryRunExtension = {
 }
 
 let cwd: string
+let install: MockInstance<PackageManager['install']>
 let output: Array<string>
 
 beforeEach(async () => {
+  install = vi.spyOn(PackageManager.prototype, 'install').mockResolvedValue()
   cwd = await mkdtemp(path.join(tmpdir(), 'kubb-init-run-'))
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ name: 'app' }))
   await writeFile(path.join(cwd, 'openapi.yaml'), 'openapi: 3.1.0\npaths: {}\n')
@@ -56,7 +54,6 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  vi.mocked(installPackages).mockClear()
   vi.mocked(clack.confirm).mockClear()
   process.exitCode = undefined
   await rm(cwd, { recursive: true, force: true })
@@ -69,24 +66,18 @@ describe('kubb init', () => {
     await run({ yes: false, input: './openapi.yaml', output: './gen', plugins: 'ts', dryRun: off })
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs()]')
-    expect(installPackages).toHaveBeenCalledOnce()
+    expect(install).toHaveBeenCalledOnce()
     expect(clack.confirm).toHaveBeenCalledWith(expect.objectContaining({ initialValue: false }))
   })
 
   it('asks nothing with --yes and flags, and keeps the setup when the first run fails', async () => {
     await run({ yes: true, input: './openapi.yaml', plugins: 'ts,zod', output: 'src/api', dryRun: off })
 
-    expect(installPackages).toHaveBeenNthCalledWith(1, {
-      packages: [expect.stringMatching(/^kubb@/), '@acme/kubb-plugin-ts@1.0.0', '@acme/kubb-plugin-zod@1.0.0'],
-      packageManager: expect.objectContaining({ name: 'npm' }),
-      cwd,
-    })
-    expect(installPackages).toHaveBeenNthCalledWith(2, {
-      packages: ['zod@^4.0.0'],
-      packageManager: expect.objectContaining({ name: 'npm' }),
-      cwd,
-      mode: 'prod',
-    })
+    expect(install).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ packages: [expect.stringMatching(/^kubb@/), '@acme/kubb-plugin-ts@1.0.0', '@acme/kubb-plugin-zod@1.0.0'], mode: 'dev' }),
+    )
+    expect(install).toHaveBeenNthCalledWith(2, expect.objectContaining({ packages: ['zod@^4.0.0'], mode: 'prod' }))
     const config = await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')
     expect(config).toContain(`path: 'src/api'`)
     expect(config).toContain('plugins: [pluginTs(), pluginZod()]')
@@ -106,11 +97,11 @@ describe('kubb init', () => {
 
     await run({ yes: true, input: './openapi.yaml', plugins: 'zod', output: 'src/api', dryRun: off })
 
-    expect(installPackages).toHaveBeenCalledOnce()
+    expect(install).toHaveBeenCalledOnce()
   })
 
   it('keeps the setup and names the runtime libraries when their install fails', async () => {
-    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+    install.mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
 
     await run({ yes: true, input: './openapi.yaml', plugins: 'zod', output: 'src/api', dryRun: off })
 
@@ -122,7 +113,7 @@ describe('kubb init', () => {
   })
 
   it('prints the help of a failure during setup', async () => {
-    vi.mocked(installPackages).mockRejectedValueOnce(
+    install.mockRejectedValueOnce(
       new Diagnostics.Error({ code: Diagnostics.code.missingDependency, severity: 'error', message: 'npm is missing.', help: 'Install npm.' }),
     )
     vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
@@ -137,7 +128,7 @@ describe('kubb init', () => {
   it('uses the found spec and writes nothing in a dry run', async () => {
     await run({ yes: true, dryRun: on })
 
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     await expect(readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).rejects.toThrow()
     expect(output.at(-1)).toBe('Kubb is set up. Run npm run generate after changing the spec.')
     expect(process.exitCode).toBeUndefined()

@@ -25,8 +25,8 @@ import {
   toShortId,
 } from '../../utils/registry.ts'
 import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
-import { detectPackageManager } from '../init/utils.ts'
-import { installWithSpinner } from '../installWithSpinner.ts'
+import { createInstaller } from '../../packageManager/Installer.ts'
+import { createPackageManager } from '../../packageManager/PackageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
 export type UpdateOptions = {
@@ -196,18 +196,13 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
       return
     }
 
-    const packageManager = await detectPackageManager(cwd)
+    const installer = createInstaller({ packageManager: await createPackageManager({ cwd }) })
     const names = selected.map(({ artifact }) => artifact.package).join(', ')
-    await installWithSpinner({
-      packages: selected.map(({ artifact }) => installSpec(artifact)),
-      names,
-      packageManager,
-      cwd,
-    })
+    await installer.install({ packages: selected.map(({ artifact }) => installSpec(artifact)), names })
     installedPackages.push(...selected.map((entry) => entry.artifact.package))
     // A new version can list a library the old one did not, such as `zod` for a plugin that now generates schemas
     const runtime = missingRuntimeDependencies({ targets: selected, versions })
-    const runtimeFailed = !(await installRuntimeDependencies({ runtime, packageManager, cwd }))
+    const runtimeFailed = !(await installRuntimeDependencies({ runtime, installer }))
     if (!runtimeFailed) installedPackages.push(...runtime.keys())
 
     // Regenerating rewrites output files, so it is asked for. `--yes` only accepts the install.
@@ -220,7 +215,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const generationFailed = Boolean(configPath && !changed)
     const namedFailed = notUpdated.length > 0
     summary(summaryTitle({ generationFailed, namedFailed, runtimeFailed }), generationFailed || namedFailed || runtimeFailed ? 'warning' : 'success', [
-      `  Packages  ${installedPackages.length} installed with ${packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,
+      `  Packages  ${installedPackages.length} installed with ${installer.packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,
       ...skipped,
       ...(changed ? [`  Files     ${changed.changes.added} added · ${changed.changes.modified} modified · ${changed.changes.deleted} deleted`] : []),
       ...(!configPath ? ['  Regeneration not run'] : []),

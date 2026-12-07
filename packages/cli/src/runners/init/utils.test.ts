@@ -4,40 +4,7 @@ import { join } from 'node:path'
 import type { RegistryEntry } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { registryEntry } from '../../utils/registryFixture.ts'
-import { addGenerateScript, detectPackageManager, findSpecFiles, missingPluginDependencies, parsePluginsFlag, readSpecInfo } from './utils.ts'
-
-describe('detectPackageManager', () => {
-  let cwd: string
-
-  beforeEach(() => {
-    cwd = mkdtempSync(join(tmpdir(), 'kubb-pm-'))
-  })
-
-  afterEach(() => {
-    rmSync(cwd, { recursive: true, force: true })
-  })
-
-  it('prefers the packageManager field over lock files', async () => {
-    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ packageManager: 'yarn@4.0.0' }))
-    writeFileSync(join(cwd, 'pnpm-lock.yaml'), '')
-
-    expect(await detectPackageManager(cwd)).toMatchObject({ name: 'yarn', agent: 'yarn@berry' })
-  })
-
-  it('detects bun from its lock file', async () => {
-    writeFileSync(join(cwd, 'bun.lockb'), '')
-
-    expect((await detectPackageManager(cwd)).name).toBe('bun')
-  })
-
-  it('ignores a lock file in a parent folder', async () => {
-    writeFileSync(join(cwd, 'pnpm-lock.yaml'), '')
-    const project = join(cwd, 'app')
-    mkdirSync(project)
-
-    expect((await detectPackageManager(project)).name).toBe('npm')
-  })
-})
+import { addGenerateScript, findSpecFiles, missingPluginDependencies, parsePluginsFlag, readSpecInfo } from './utils.ts'
 
 describe('missingPluginDependencies', () => {
   const manifest = (name: string, extra: object = {}) => ({ kind: 'plugin' as const, name, export: 'plugin', displayName: name, description: '', ...extra })

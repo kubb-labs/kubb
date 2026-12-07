@@ -2,16 +2,16 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../utils/registryFixture.ts'
-import { uninstallPackages } from '../init/utils.ts'
+import { PackageManager } from '../../packageManager/PackageManager.ts'
 import { run } from './run.ts'
 import { extensionKinds } from '@internals/shared'
 
-vi.mock('../init/utils.ts', () => ({
-  detectPackageManager: vi.fn(async () => ({ name: 'pnpm', agent: 'pnpm' })),
-  uninstallPackages: vi.fn(async () => {}),
-}))
+vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
+  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
+})
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
   autocompleteMultiselect: vi.fn(async () => []),
@@ -32,9 +32,11 @@ const config = (plugins: string, imports = `import { pluginX } from '@acme/kubb-
 const configWithBoth = config('pluginX(), pluginY()', `import { pluginX } from '@acme/kubb-plugin-x'\nimport { pluginY } from '@acme/kubb-plugin-y'\n`)
 
 let cwd: string
+let uninstall: MockInstance<PackageManager['uninstall']>
 let output: Array<string>
 
 beforeEach(async () => {
+  uninstall = vi.spyOn(PackageManager.prototype, 'uninstall').mockResolvedValue()
   cwd = await createProject({ '@acme/kubb-plugin-x': { version: '1.2.0' } })
   await writeFile(path.join(cwd, 'kubb.config.ts'), config('pluginX()'))
   vi.spyOn(process, 'cwd').mockReturnValue(cwd)
@@ -48,7 +50,6 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  vi.mocked(uninstallPackages).mockClear()
   vi.mocked(clack.confirm).mockClear()
   vi.mocked(clack.autocompleteMultiselect).mockClear()
   process.exitCode = undefined
@@ -63,7 +64,7 @@ describe('kubb remove', () => {
     expect(printed).toContain('  - plugins: [pluginX()],')
     expect(printed).toContain('Uninstalls @acme/kubb-plugin-x')
     expect(printed).toContain('Dry run: nothing was uninstalled or written. Run the same command without --dry-run to remove it.')
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
     expect(clack.confirm).not.toHaveBeenCalled()
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('pluginX()'))
     expect(process.exitCode).toBeUndefined()
@@ -73,7 +74,8 @@ describe('kubb remove', () => {
     await run({ ids: ['acme/plugin-x'], yes: true, uninstall: true })
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
-    expect(uninstallPackages).toHaveBeenCalledWith({ packages: ['@acme/kubb-plugin-x'], packageManager: expect.objectContaining({ name: 'pnpm' }), cwd })
+    expect(uninstall).toHaveBeenCalledWith({ packages: ['@acme/kubb-plugin-x'] })
+    expect(uninstall.mock.contexts[0]).toMatchObject({ name: 'pnpm', cwd })
     expect(output.join('\n')).toContain('Plugin removed')
     expect(process.exitCode).toBeUndefined()
   })
@@ -88,7 +90,7 @@ describe('kubb remove', () => {
     expect(printed).toContain('Uninstalls @acme/kubb-plugin-x')
     expect(printed).toContain('Remove canceled')
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('pluginX()'))
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
   })
 
   it('offers the installed extensions the registry lists, except adapters and the extensions that ship with kubb', async () => {
@@ -141,7 +143,7 @@ describe('kubb remove', () => {
 
     expect(clack.confirm).toHaveBeenCalledOnce()
     expect(output.join('\n')).toContain('You kept plugin-y, which needs it.')
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(configWithBoth)
     expect(process.exitCode).toBeUndefined()
   })
@@ -150,7 +152,7 @@ describe('kubb remove', () => {
     const pluginW = registryEntry({ name: 'plugin-w', version: '1.0.0', manifest: { export: 'pluginW' } })
     const pluginV = registryEntry({ name: 'plugin-v', version: '1.0.0', manifest: { export: 'pluginV' } })
     stubFetch({ body: registryIndex([pluginX, pluginW, pluginV]) })
-    vi.mocked(uninstallPackages).mockImplementationOnce(async () => rm(path.join(cwd, 'kubb.config.ts')))
+    uninstall.mockImplementationOnce(async () => rm(path.join(cwd, 'kubb.config.ts')))
 
     await run({ ids: ['acme/plugin-x', 'acme/plugin-w', 'acme/plugin-v'], yes: true, uninstall: true })
 
@@ -163,7 +165,7 @@ describe('kubb remove', () => {
     await run({ ids: ['acme/plugin-x'], yes: true, uninstall: false })
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(config('', ''))
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
   })
 
   it('refuses a plugin another plugin in the config needs', async () => {
@@ -172,7 +174,7 @@ describe('kubb remove', () => {
     await run({ ids: ['acme/plugin-x'], yes: true, uninstall: true })
 
     expect(output.join('\n')).toContain('plugin-y needs plugin-x')
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
 
@@ -212,7 +214,7 @@ describe('kubb remove', () => {
 
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('{ plugins: [] },\n  { plugins: [pluginX()] },')
     expect(output.join('\n')).toContain('which another config entry still imports')
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
   })
 
   it('refuses the adapter', async () => {
@@ -233,7 +235,7 @@ describe('kubb remove', () => {
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(
       `import { parserMd } from '@kubb/parser-md'\n\nexport default defineConfig({\n  parsers: [parserMd()],\n})\n`,
     )
-    expect(uninstallPackages).not.toHaveBeenCalled()
+    expect(uninstall).not.toHaveBeenCalled()
   })
 
   it('exits with code 1 when the config cannot be edited', async () => {

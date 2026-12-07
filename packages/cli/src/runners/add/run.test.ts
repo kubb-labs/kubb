@@ -3,17 +3,17 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Harness } from '@kubb/core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import * as clack from '@clack/prompts'
 import { registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../utils/registryFixture.ts'
-import { installPackages } from '../init/utils.ts'
+import { PackageManager } from '../../packageManager/PackageManager.ts'
 import { run } from './run.ts'
 import { extensionKinds } from '@internals/shared'
 
-vi.mock('../init/utils.ts', () => ({
-  detectPackageManager: vi.fn(async () => ({ name: 'pnpm', agent: 'pnpm' })),
-  installPackages: vi.fn(async () => {}),
-}))
+vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
+  return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
+})
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
   autocompleteMultiselect: vi.fn(async () => ['acme/plugin-x']),
@@ -26,9 +26,11 @@ const configSource = `import { defineConfig } from 'kubb/config'\n\nexport defau
 const pluginX = registryEntry({ name: 'plugin-x', version: '1.2.0', manifest: { export: 'pluginX' } })
 
 let cwd: string
+let install: MockInstance<PackageManager['install']>
 let output: Array<string>
 
 beforeEach(async () => {
+  install = vi.spyOn(PackageManager.prototype, 'install').mockResolvedValue()
   cwd = await mkdtemp(path.join(tmpdir(), 'kubb-add-'))
   await writeFile(path.join(cwd, 'kubb.config.ts'), configSource)
   vi.spyOn(process, 'cwd').mockReturnValue(cwd)
@@ -41,7 +43,6 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  vi.mocked(installPackages).mockClear()
   vi.mocked(clack.select).mockClear()
   vi.mocked(clack.confirm).mockClear()
   vi.mocked(clack.autocompleteMultiselect).mockClear()
@@ -77,11 +78,9 @@ describe('kubb add', () => {
 
     expect(vi.mocked(Harness.prototype.fetch).mock.calls.map(([url]) => url)).toStrictEqual(['https://kubb.dev/registry/index.json'])
     // A manifest without runtimeDependencies, like most community plugins, gets one install.
-    expect(installPackages).toHaveBeenCalledOnce()
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledOnce()
+    expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-plugin-x@1.2.0'],
-      packageManager: expect.objectContaining({ name: 'pnpm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -122,7 +121,7 @@ describe('kubb add', () => {
     expect(printed).toContain('Installs  @acme/kubb-plugin-x@1.2.0')
     expect(printed).toContain('  + plugins: [pluginX()],')
     expect(printed).toContain('Dry run: nothing was installed or written. Run the same command without --dry-run to add it.')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(clack.confirm).not.toHaveBeenCalled()
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(configSource)
     expect(process.exitCode).toBeUndefined()
@@ -132,7 +131,7 @@ describe('kubb add', () => {
 
     expect(clack.select).not.toHaveBeenCalled()
     expect(output.join('\n')).toContain('Installs  @acme/kubb-plugin-ts@5.0.0  @acme/kubb-plugin-zod@5.2.0')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
   })
 
   it('fails a dry run when the config passed with --config cannot be read', async () => {
@@ -141,7 +140,7 @@ describe('kubb add', () => {
     await run({ ids: ['acme/plugin-x'], configPath: './missing.ts', yes: false, install: true, dryRun: true })
 
     expect(output.join('\n')).toContain('Could not read missing.ts. Check the path passed with --config.')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
 
@@ -184,7 +183,7 @@ describe('kubb add', () => {
     await run({ ids: [], yes: false, install: true })
 
     expect(output.join('\n')).toContain('No changes made\n\n○ Add canceled')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBeUndefined()
   })
 
@@ -205,10 +204,7 @@ describe('kubb add', () => {
     await run({ ids: ['plugin-zod', 'plugin-ts'], yes: true, install: true })
 
     // plugin-zod runs second and sees the pluginTs() call plugin-ts just wrote, so it does not install plugin-ts again.
-    expect(vi.mocked(installPackages).mock.calls.map(([options]) => options.packages)).toStrictEqual([
-      ['@acme/kubb-plugin-ts@5.0.0'],
-      ['@acme/kubb-plugin-zod@5.2.0'],
-    ])
+    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-ts@5.0.0'], ['@acme/kubb-plugin-zod@5.2.0']])
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs(), pluginZod()]')
     expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
     expect(output.filter((line) => line.includes('Kubb Add'))).toHaveLength(1)
@@ -233,7 +229,7 @@ describe('kubb add', () => {
     await run({ ids: ['plugin-zod', 'plugin-ts'], yes: false, install: true })
 
     expect(clack.select).not.toHaveBeenCalled()
-    expect(vi.mocked(installPackages).mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-zod@5.2.0']])
+    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-zod@5.2.0']])
     expect(output.join('\n')).toContain('Missing plugins  plugin-ts')
   })
 
@@ -245,7 +241,7 @@ describe('kubb add', () => {
 
     expect(clack.confirm).toHaveBeenCalledOnce()
     expect(output.join('\n')).not.toContain('plugin-ts v5.0.0')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
   })
 
   it('previews each id in a dry run from the config the id before planned', async () => {
@@ -275,7 +271,7 @@ describe('kubb add', () => {
     await run({ ids: ['plugin-zod'], yes, install: true })
 
     expect(vi.mocked(clack.select).mock.calls.length).toBe(yes ? 0 : 1)
-    expect(installPackages).toHaveBeenCalledWith({ packages: installs, packageManager: expect.anything(), cwd, onLine: expect.any(Function), mode: 'dev' })
+    expect(install).toHaveBeenCalledWith({ packages: installs, onLine: expect.any(Function), mode: 'dev' })
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain(plugins)
     if (!answer) expect(output.join('\n')).toContain('Plugin configured; dependencies missing')
   })
@@ -285,7 +281,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['plugin-zod'], yes: true, install: true })
 
-    expect(vi.mocked(installPackages).mock.calls.map(([options]) => [options.packages, options.mode])).toStrictEqual([
+    expect(install.mock.calls.map(([options]) => [options.packages, options.mode])).toStrictEqual([
       [['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-zod@5.2.0'], 'dev'],
       [['zod@^4.0.0'], 'prod'],
     ])
@@ -302,7 +298,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
+    expect(install.mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
   })
 
   it('shows the runtime dependencies on a Runtime line in a dry run, and installs nothing', async () => {
@@ -311,7 +307,7 @@ describe('kubb add', () => {
     await run({ ids: ['acme/plugin-x'], yes: true, install: true, dryRun: true })
 
     expect(output.join('\n')).toContain('Runtime   zod@^4.0.0')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
   })
 
   it('tells what to install by hand with --no-install, runtime dependencies included', async () => {
@@ -320,7 +316,7 @@ describe('kubb add', () => {
     await run({ ids: ['acme/plugin-x'], yes: true, install: false })
 
     const printed = output.join('\n')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(printed).not.toContain('Runtime   ')
     expect(printed).toContain('Install @acme/kubb-plugin-x@1.2.0 to use it.')
     expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
@@ -341,7 +337,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['plugin-zod'], yes: true, install: true })
 
-    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: [`zod@${installed}`], mode: 'prod' })
+    expect(install.mock.calls.at(-1)?.[0]).toMatchObject({ packages: [`zod@${installed}`], mode: 'prod' })
   })
 
   it("installs the requested plugin's range and warns when two ranges do not overlap", async () => {
@@ -354,7 +350,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['plugin-zod'], yes: true, install: true })
 
-    expect(vi.mocked(installPackages).mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
+    expect(install.mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
     expect(output.join('\n')).toContain('zod@^3.0.0 and zod@^4.0.0 do not overlap. Installing zod@^4.0.0 for plugin-zod.')
   })
 
@@ -366,13 +362,13 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledOnce()
+    expect(install).toHaveBeenCalledOnce()
     expect(output.join('\n')).toContain('plugin-x needs zod@^4.0.0, and 3.23.8 is installed.')
   })
 
   it('configures the plugin and warns when the runtime dependencies fail to install', async () => {
     stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
-    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+    install.mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
@@ -393,7 +389,7 @@ describe('kubb add', () => {
     expect(printed).toContain('✗ No extension named zod-plugin')
     expect(printed).toContain('  kubb add plugin-zod')
     expect(printed).toContain('Browse all  kubb.dev/extensions')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
 
@@ -405,10 +401,8 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: [`github:acme/kubb-plugin-x#${commit}`],
-      packageManager: expect.objectContaining({ name: 'pnpm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -432,7 +426,7 @@ describe('kubb add', () => {
     await run({ ids: ['acme/adapter-x'], yes: true, install: false })
 
     const printed = output.join('\n')
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(configSource)
     expect(printed).toContain(`import { adapterX } from '@acme/kubb-adapter-x'\n\nadapter: adapterX(),`)
     expect(printed).not.toContain('export default defineConfig(')
@@ -444,7 +438,7 @@ describe('kubb add', () => {
   it('names the runtime libraries that failed for an adapter next to its manual configuration', async () => {
     const adapterX = registryEntry({ name: 'adapter-x', version: '1.2.0', kind: extensionKinds.adapter, manifest: { export: 'adapterX' } })
     stubFetch({ body: registryIndex([withRuntime({ entry: adapterX, runtimeDependencies: { zod: '^4.0.0' } })]) })
-    vi.mocked(installPackages).mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
+    install.mockResolvedValueOnce().mockRejectedValueOnce(new Error('ERESOLVE could not resolve'))
 
     await run({ ids: ['acme/adapter-x'], yes: true, install: true })
 
@@ -462,7 +456,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
 
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
   })
 
@@ -476,10 +470,8 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-parser-yaml@1.2.0', '@kubb/parser-ts@5.13.0', '@kubb/parser-md@5.13.0'],
-      packageManager: expect.objectContaining({ name: 'pnpm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -500,10 +492,8 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/parser-yaml'], yes: true, install: true })
 
-    expect(installPackages).toHaveBeenCalledWith({
+    expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-parser-yaml@1.2.0'],
-      packageManager: expect.objectContaining({ name: 'pnpm' }),
-      cwd,
       onLine: expect.any(Function),
       mode: 'dev',
     })
@@ -515,7 +505,7 @@ describe('kubb add', () => {
 
     await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(output.join('\n')).toMatch(/"plugin-x" requires Kubb >=99\.0\.0/)
     expect(process.exitCode).toBe(1)
   })
@@ -537,7 +527,7 @@ describe('kubb add', () => {
 
     await run({ ids, yes, install: true })
 
-    expect(installPackages).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
     expect(output.join('\n')).toContain(message)
     expect(process.exitCode).toBe(code)
   })
