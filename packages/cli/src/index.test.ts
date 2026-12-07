@@ -1,6 +1,7 @@
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from './index.ts'
+import * as updateCheck from './utils/updateCheck.ts'
 import * as updateNotice from './utils/updateNotice.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
@@ -69,10 +70,20 @@ describe('run', () => {
     [['generate', '--nope'], false],
     [['--nope'], false],
     [['--version', '--json'], false],
-  ])('starts the update notice for %j: %s', async (argv, expected) => {
+  ])('prints the update notice for %j: %s', async (argv, expected) => {
+    vi.mocked(updateNotice.startUpdateNotice).mockRestore()
+    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    const isTTY = process.stderr.isTTY
+    Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    await run(argv)
 
-    expect(updateNotice.startUpdateNotice).toHaveBeenCalledTimes(expected ? 1 : 0)
+    try {
+      await run(argv)
+    } finally {
+      Object.defineProperty(process.stderr, 'isTTY', { value: isTTY, configurable: true })
+    }
+
+    const notice = stderr.join('\n').includes('Run kubb self-update to update.')
+    expect(notice).toBe(expected)
   })
 })

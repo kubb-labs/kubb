@@ -20,18 +20,19 @@ import { installWithSpinner } from '../installWithSpinner.ts'
 export type Installation = { kind: 'global'; packageManager: PackageManagerName } | { kind: 'volta' } | { kind: 'temporary' } | { kind: 'local' }
 
 // Checked in order on the lowercased path with forward slashes. Volta comes before npm, since its folders also hold `lib/node_modules`.
-const MARKERS: ReadonlyArray<[marker: string, installation: Installation]> = [
-  ['/_npx/', { kind: 'temporary' }],
-  ['/pnpm/dlx/', { kind: 'temporary' }],
-  ['/bunx-', { kind: 'temporary' }],
-  ['/xfs-', { kind: 'temporary' }],
-  ['/.volta/', { kind: 'volta' }],
-  ['/pnpm/global/', { kind: 'global', packageManager: 'pnpm' }],
-  ['/yarn/global/', { kind: 'global', packageManager: 'yarn' }],
-  ['/yarn/data/global/', { kind: 'global', packageManager: 'yarn' }],
-  ['/.bun/install/global/', { kind: 'global', packageManager: 'bun' }],
-  ['/lib/node_modules/', { kind: 'global', packageManager: 'npm' }],
-  ['/npm/node_modules/', { kind: 'global', packageManager: 'npm' }],
+// The global ones are anchored to the folder layout of each package manager, so a project at `/work/pnpm/global/app` is not
+// taken for a global install. npm prefixes vary too much for that, and `confirmInstallation` checks them on disk.
+const MARKERS: ReadonlyArray<[marker: RegExp, installation: Installation]> = [
+  [/\/_npx\//, { kind: 'temporary' }],
+  [/\/pnpm\/dlx\//, { kind: 'temporary' }],
+  [/\/bunx-/, { kind: 'temporary' }],
+  [/\/xfs-/, { kind: 'temporary' }],
+  [/\/\.volta\//, { kind: 'volta' }],
+  [/\/pnpm\/global\/v?\d+\/(node_modules|\.pnpm)\//, { kind: 'global', packageManager: 'pnpm' }],
+  [/\/yarn\/(data\/)?global\/node_modules\//, { kind: 'global', packageManager: 'yarn' }],
+  [/\/\.bun\/install\/global\/node_modules\//, { kind: 'global', packageManager: 'bun' }],
+  [/\/lib\/node_modules\//, { kind: 'global', packageManager: 'npm' }],
+  [/\/npm\/node_modules\//, { kind: 'global', packageManager: 'npm' }],
 ]
 
 /**
@@ -46,7 +47,7 @@ const MARKERS: ReadonlyArray<[marker: string, installation: Installation]> = [
  */
 export function detectInstallation(binPath: string): Installation {
   const normalized = binPath.replaceAll('\\', '/').toLowerCase()
-  return MARKERS.find(([marker]) => normalized.includes(marker))?.[1] ?? { kind: 'local' }
+  return MARKERS.find(([marker]) => marker.test(normalized))?.[1] ?? { kind: 'local' }
 }
 
 /**

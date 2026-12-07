@@ -32,6 +32,9 @@ describe('detectInstallation', () => {
     ['/home/me/code/dlx/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
     ['/home/me/project/node_modules/.pnpm/kubb@5.14.2/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
     ['/home/me/project/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
+    ['/work/pnpm/global/app/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
+    ['/work/yarn/global/app/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
+    ['/home/me/.local/share/pnpm/global/v11/node_modules/kubb/bin/kubb.js', { kind: 'global', packageManager: 'pnpm' }],
     ['C:\\Users\\me\\AppData\\Roaming\\nvm\\v22\\node_modules\\kubb\\bin\\kubb.js', { kind: 'local' }],
   ])('reads %s', (binPath, expected) => {
     expect(detectInstallation(binPath)).toStrictEqual(expected)
