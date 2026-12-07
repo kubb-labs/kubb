@@ -21,9 +21,9 @@ import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
 import { generate, type GenerationStore, hashOf } from './generations.ts'
 import {
-  AgentMessage,
-  type AgentPermissions,
-  type AgentType,
+  RunnerMessage,
+  type RunnerPermissions,
+  type RunnerType,
   type ConfigRef,
   type DryRunChange,
   type GenerateInput,
@@ -31,10 +31,10 @@ import {
   type GenerationEvent,
   type GenerationRun,
 } from './protocol.ts'
-import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, agentHarness } from './resolveConfig.ts'
+import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, runnerHarness } from './resolveConfig.ts'
 import { emit, type Session } from './session.ts'
 
-// What Studio may send a managed agent as its spec. Not `file` or `object`: a path would read the container's disk.
+// What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
 export const MANAGED_INPUT_KINDS = new Set<InputKind>(['inline', 'url', 'git'])
 
 /**
@@ -44,7 +44,7 @@ export function isFileInput(input: string, kind = getInputKind(input)): boolean 
   return kind === 'file' || (kind === 'url' && !/^https?:/i.test(input))
 }
 
-export type GenerationMode = { managed: boolean; agentType: AgentType; permissions: AgentPermissions; generations: GenerationStore }
+export type GenerationMode = { managed: boolean; runnerType: RunnerType; permissions: RunnerPermissions; generations: GenerationStore }
 
 export type GenerationContext = {
   options: { root: string; configFile: string; loadConfigs: () => Promise<Array<Config>>; hooks: Hookable<KubbHooks> }
@@ -148,10 +148,10 @@ type RunOptions = {
   context: GenerationContext
 }
 
-// A managed agent refuses a file path, which would read the container's disk.
-function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studioInput?: string }): AgentMessage | undefined {
+// A managed runner refuses a file path, which would read the container's disk.
+function refusedStudioInput({ mode, studioInput }: { mode: GenerationMode; studioInput?: string }): RunnerMessage | undefined {
   if (mode.managed && studioInput !== undefined && (!MANAGED_INPUT_KINDS.has(getInputKind(studioInput)) || isFileInput(studioInput))) {
-    return AgentMessage.MANAGED_INPUT_KIND
+    return RunnerMessage.MANAGED_INPUT_KIND
   }
   return undefined
 }
@@ -183,7 +183,7 @@ function mergeStudioExtensions({
   })
 }
 
-// A managed agent checks out any git input itself, the config's too, so the fetch stays on public addresses.
+// A managed runner checks out any git input itself, the config's too, so the fetch stays on public addresses.
 async function checkoutManagedInput({ run, studioInput, config }: { run: RunOptions; studioInput?: string; config: Config }): Promise<Checkout | undefined> {
   const { input, mode, signal, context } = run
   const managedInput = mode.managed ? (studioInput ?? config.input) : undefined
@@ -269,7 +269,7 @@ async function diffWithDisk({
 async function warnIgnoredSpec({ input, mode, context }: RunOptions): Promise<void> {
   if (!input.config?.input || mode.managed) return
   await emit(context.options.hooks, 'kubb:warn', {
-    message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed agent',
+    message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner',
   })
 }
 
@@ -314,7 +314,7 @@ function build({
   checkout?: Checkout
 }) {
   const { input, mode, root, signal, context } = run
-  // Sharing parses the other entries' specs, which a managed agent must not read from its own disk.
+  // Sharing parses the other entries' specs, which a managed runner must not read from its own disk.
   const buildConfigs = mode.managed ? [buildConfig] : configs.map((entry) => (entry === config ? buildConfig : { ...entry, root }))
   return generate({
     configs: buildConfigs,
@@ -325,8 +325,8 @@ function build({
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
     codeIndex: mode.permissions.allowReadAst,
     // Built from the config on disk, so a spec Studio sent gains no trust from it.
-    harness: agentHarness({
-      agentType: mode.agentType,
+    harness: runnerHarness({
+      runnerType: mode.runnerType,
       root: context.options.root,
       input: config.input,
       security: config.security,
@@ -349,11 +349,11 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const refused = refusedStudioInput({ mode, studioInput })
   if (refused) return context.refuse({ message: refused })
   // `changes` describes the generated files on disk, which only `allowRead` shares.
-  if (input.dryRun && !mode.permissions.allowRead) return context.refuse({ message: AgentMessage.READ_NOT_ALLOWED })
+  if (input.dryRun && !mode.permissions.allowRead) return context.refuse({ message: RunnerMessage.READ_NOT_ALLOWED })
 
   const [configs, extensions] = await Promise.all([options.loadConfigs(), readInstalledExtensions({ root: options.root, source: read(options.configFile) })])
   const config = pickConfig(configs, patch?.config)
-  if (!config) return context.refuse({ message: AgentMessage.CONFIG_ENTRY_NOT_FOUND })
+  if (!config) return context.refuse({ message: RunnerMessage.CONFIG_ENTRY_NOT_FOUND })
   const merged = await mergeStudioExtensions({ config, patch, extensions, root, options })
   await warnIgnoredSpec(run)
 
@@ -361,7 +361,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const buildConfig = toBuildConfig({ run, config, studioInput, checkout, merged })
   const files = await build({ run, configs, config, buildConfig, checkout })
   const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined
-  // A dry run stays out of the history, so the next run still diffs against what was written.
+  // A dry run stays out of the kept generations, so the next run still diffs against what was written.
   const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, files })
   await context.logCommand('generate', describeRun({ run, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
 

@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Connect a project to Kubb Studio
-description: Pair a local Kubb project with Kubb Studio, choose what Studio may read and write, review generated code in the browser, and keep an agent running.
+description: Pair a local Kubb project with Kubb Studio, choose what Studio may read and write, review generated code in the browser, and keep a runner connected.
 outline: [2, 3]
 order: 1
 navigation:
@@ -11,18 +11,18 @@ navigation:
 
 # Connect a project to Kubb Studio
 
-[Kubb Studio](https://kubb.studio) lets you generate and review your project's code from the browser. `kubb studio start` connects your project as an agent, and pairs it first when needed: Studio sends the job, and Kubb runs on your machine.
+[Kubb Studio](https://kubb.studio) lets you generate and review your project's code from the browser. `kubb studio start` connects your project as a runner, and pairs it first when needed: Studio sends the job, and Kubb runs on your machine.
 
-`kubb studio` needs Kubb 5.30.1 or later, and Studio refuses older agents. Pick the agent that fits:
+`kubb studio` needs Kubb 5.30.1 or later, and Studio refuses older runners. Pick the runner that fits:
 
-| Agent                                                        | Runs on             | Use it for                                                                        |
-| ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------- |
-| `kubb studio start`                                          | Your machine        | Your own project                                                                  |
-| [Docker agent](https://hub.docker.com/r/kubblabs/kubb-agent) | Your infrastructure | A team connection that stays up. An organization admin approves its pairing code. |
-| Browser sandbox                                              | Your browser        | A quick trial without an account. The spec stays on your device.                  |
-| `kubb studio snapshot`                                       | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
+| Runner                                                         | Runs on             | Use it for                                                                        |
+| -------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
+| `kubb studio start`                                            | Your machine        | Your own project                                                                  |
+| [Docker runner](https://hub.docker.com/r/kubblabs/kubb-runner) | Your infrastructure | A team connection that stays up. An organization admin approves its pairing code. |
+| Browser sandbox                                                | Your browser        | A quick trial without an account. The spec stays on your device.                  |
+| `kubb studio snapshot`                                         | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
 
-To run Kubb on a paired agent from Claude or another MCP client, see [Connect Claude to Kubb Studio](/docs/5.x/ai/studio).
+To run Kubb on a paired runner from Claude or another MCP client, see [Connect Claude to Kubb Studio](/docs/5.x/ai/studio).
 
 ## Connect your project
 
@@ -32,11 +32,11 @@ Run this in your project folder:
 kubb studio start
 ```
 
-Approve the pairing code in Studio and answer the permission prompts. The connection then runs in the background, so select the agent in Studio and generate. Each project folder pairs as its own agent. `kubb studio stop` ends the connection, and `kubb studio run` keeps it in the terminal instead.
+Approve the pairing code in Studio and answer the permission prompts. The connection then runs in the background, so select the runner in Studio and generate. Each project folder pairs as its own runner. `kubb studio stop` ends the connection, and `kubb studio run` keeps it in the terminal instead.
 
 ## Choose permissions {#permissions}
 
-Every permission is off by default. Without any, Studio sees file paths, progress, and a hash of each generated file, and the agent never uploads a local spec. The CLI remembers your answers per project.
+Every permission is off by default. Without any, Studio sees file paths, progress, and a hash of each generated file, and the runner never uploads a local spec. The CLI remembers your answers per project.
 
 | Flag               | Lets Studio                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------ |
@@ -57,9 +57,9 @@ kubb studio --allow-read --allow-write
 
 - Without `--allow-write`, Kubb stages the files in a temporary folder and leaves your output folder unchanged.
 - With `--allow-read`, Studio opens your existing output before you generate, so line comments and HTML previews work at once. Each later generation compares with the previous one.
-- The agent keeps recent generations in `node_modules/.cache/kubb`. See [Environment variables](/docs/5.x/reference/commands#environment-variables) for the limits.
+- The runner keeps recent generations in `node_modules/.cache/kubb`. See [Environment variables](/docs/5.x/reference/commands#environment-variables) for the limits.
 
-## Keep an agent running in the background
+## Keep a runner connected in the background
 
 ```shell [Terminal]
 kubb studio start --allow-read   # pair if needed, then connect in the background

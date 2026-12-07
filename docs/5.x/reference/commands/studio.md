@@ -47,7 +47,7 @@ sequenceDiagram
 
 ## Pair with a code {#pair-with-a-code}
 
-An agent that an MCP client starts pairs without a person approving it. The `kubb_pair_agent` MCP tool returns a one-time code and the command to run:
+A runner that an MCP client starts pairs without a person approving it. The `kubb_pair_runner` MCP tool returns a one-time code and the command to run:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
@@ -58,18 +58,18 @@ KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --all
 - Only flags grant permissions, and the CLI asks no questions. `--allow-write` alone is enough to generate. The rest let the MCP client read the output and edit `kubb.config.ts` and its extensions. An install or update runs the package manager, install scripts included.
 - No browser opens, with or without `--no-open`.
 - The token lasts an hour. The CLI refreshes it at a random point between 70 and 85 percent of that time.
-- Pairing again from the same person, MCP client, and project folder gets the same agent and a new token.
-- Once the worker starts, the CLI prints the agent ID. The MCP client passes it to `kubb_generate`.
+- Pairing again from the same person, MCP client, and project folder gets the same runner and a new token.
+- Once the worker starts, the CLI prints the runner ID. The MCP client passes it to `kubb_generate`.
 
 When Studio refuses the code, the CLI prints why as [`KUBB_STUDIO_REFUSED`](/docs/5.x/reference/diagnostics#kubb-studio-refused) and exits with code `1`:
 
-| Studio answers  | Why                                                        | What to do                                         |
-| --------------- | ---------------------------------------------------------- | -------------------------------------------------- |
-| `invalid_grant` | The code is unknown or used, or its connection was revoked | Ask the MCP client for a new code                  |
-| `expired_token` | The code is older than 5 minutes                           | Ask the MCP client for a new code                  |
-| `access_denied` | The plan reached its MCP agent limit                       | Remove an MCP agent in Studio, or upgrade the plan |
+| Studio answers  | Why                                                        | What to do                                          |
+| --------------- | ---------------------------------------------------------- | --------------------------------------------------- |
+| `invalid_grant` | The code is unknown or used, or its connection was revoked | Ask the MCP client for a new code                   |
+| `expired_token` | The code is older than 5 minutes                           | Ask the MCP client for a new code                   |
+| `access_denied` | The plan reached its MCP runner limit                      | Remove an MCP runner in Studio, or upgrade the plan |
 
-When Studio later rejects the token of an agent paired with a code, the CLI forgets the token and exits with `KUBB_STUDIO_REFUSED`. Ask the MCP client for a new code.
+When Studio later rejects the token of a runner paired with a code, the CLI forgets the token and exits with `KUBB_STUDIO_REFUSED`. Ask the MCP client for a new code.
 
 ## Actions
 
@@ -88,7 +88,7 @@ The first argument picks the action. Without one, `kubb studio` runs `run`.
 
 `connect`, `login`, and `logout` still work as older names for `run`, `pair`, and `unpair`.
 
-Studio can stop an agent too, from the agent page, the `kubb_stop_agent` MCP tool, or `POST /api/agents/{id}/stop`. The agent exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
+Studio can stop a runner too, from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
 ## Background connection
 
@@ -141,8 +141,8 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 | Flag                          | Default             | What it does                                                                                                                    |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `--token <key>`               | `KUBB_TOKEN`        | Deprecated. Organization CI API key. Set `KUBB_TOKEN` instead, since a flag shows the key in the process list and shell history |
-| `--id <id>`                   | Detected            | Stable CI agent identity. See [CI agent identity](#ci-agent-identity)                                                           |
-| `--base-id <id>`              | Detected            | Another CI agent's `--id` to also compare with, such as the base branch's                                                       |
+| `--id <id>`                   | Detected            | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)                                                        |
+| `--base-id <id>`              | Detected            | Another CI runner's `--id` to also compare with, such as the base branch's                                                      |
 | `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version                                                   |
 | `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                                                                           |
 | `--json`                      | `false`             | Prints the result as one JSON object                                                                                            |
@@ -154,20 +154,20 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 ## Snapshot output
 
-`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `agentUrl`.
+`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `runnerUrl`.
 
 - It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
 - It adds `changes` and `branchChanges` when a comparison exists.
 - Installing a snapshot needs a separate `registry` API key.
 
-| Field           | Compared with                                                                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `changes`       | The previous snapshot on the same pull request or branch.                                                                                                                                                                                                       |
-| `branchChanges` | The latest snapshot of the `--base-id` agent, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that agent. `baseFound` is `false` when that agent does not exist yet, and `true` when it has no snapshot of this package. |
+| Field           | Compared with                                                                                                                                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `changes`       | The previous snapshot on the same pull request or branch.                                                                                                                                                                                                          |
+| `branchChanges` | The latest snapshot of the `--base-id` runner, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that runner. `baseFound` is `false` when that runner does not exist yet, and `true` when it has no snapshot of this package. |
 
 A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
 
-## CI agent identity
+## CI runner identity
 
 - `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id` per branch or pull request. On a pull request run, also pass the base branch's `--id` as `--base-id`.
 - `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
@@ -177,9 +177,9 @@ A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with
 Studio builds its plugin list and option forms from [extension manifests](/docs/5.x/reference/kit/manifest). A third-party plugin works without a registry entry once it is installed and ships a manifest with `kind: "plugin"`. Install it with the package manager or [`kubb add`](/docs/5.x/reference/commands/add), then reconnect.
 
 > [!NOTE]
-> The agent imports only `@kubb/plugin-*` packages and installed packages whose manifest has `kind: "plugin"`. It refuses any other package name before importing anything.
+> The runner imports only `@kubb/plugin-*` packages and installed packages whose manifest has `kind: "plugin"`. It refuses any other package name before importing anything.
 
-See [Studio agent](#studio-agent) for where the agent finds extensions.
+See [Studio runner](#studio-runner) for where the runner finds extensions.
 
 ## Exit codes
 
@@ -195,22 +195,22 @@ See [Studio agent](#studio-agent) for where the agent finds extensions.
 
 ### CI snapshots {#studio-ci-snapshots}
 
-In CI, `kubb studio snapshot` identifies the CI agent and compares the new snapshot with earlier ones. It uploads with `POST /v1/snapshots` to the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio`. A Studio on `localhost` takes it on its own origin. On GitHub Actions, the upload also names the repository and the pull request of the run.
+In CI, `kubb studio snapshot` identifies the CI runner and compares the new snapshot with earlier ones. It uploads with `POST /v1/snapshots` to the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio`. A Studio on `localhost` takes it on its own origin. On GitHub Actions, the upload also names the repository and the pull request of the run.
 
 The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
 
 #### GitLab CI
 
-| Pipeline      | CI agent                                          | Compared with                                                                                           |
-| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Merge request | One agent per merge request                       | `branchChanges`: the target branch's latest snapshot. `changes`: the merge request's previous pipeline. |
-| Branch        | One agent per branch, the default branch included | `changes`: the branch's previous pipeline.                                                              |
+| Pipeline      | CI runner                                          | Compared with                                                                                           |
+| ------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Merge request | One runner per merge request                       | `branchChanges`: the target branch's latest snapshot. `changes`: the merge request's previous pipeline. |
+| Branch        | One runner per branch, the default branch included | `changes`: the branch's previous pipeline.                                                              |
 
 A merge request snapshot records the head commit of the source branch. Pass `--id` to group runs another way.
 
-### Studio agent {#studio-agent}
+### Studio runner {#studio-runner}
 
-When Studio lists a plugin as not installed, check where the agent looks. On connect, it reports each extension with a valid `kubb-extension.json` from:
+When Studio lists a plugin as not installed, check where the runner looks. On connect, it reports each extension with a valid `kubb-extension.json` from:
 
 - The `dependencies` and `devDependencies` in `package.json`.
 - The packages `kubb.config.ts` imports.
@@ -219,20 +219,20 @@ When Studio lists a plugin as not installed, check where the agent looks. On con
 #### Settings forms
 
 - The config's adapter and parsers get a settings form from the `options` in their manifest.
-- The agent sends a JSON copy of their options on connect. On generate, Studio's edits merge over the options in `kubb.config.ts`.
+- The runner sends a JSON copy of their options on connect. On generate, Studio's edits merge over the options in `kubb.config.ts`.
 - A `null` value unsets an option for that run, so its default applies.
 - An extension without a manifest, such as `parserTsx`, is listed without fields.
 
-#### Plugins the agent runs
+#### Plugins the runner runs
 
-| Agent                            | Plugins it can run                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------- |
-| `kubb studio` on a local machine | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
-| Docker agent and browser sandbox | Only the packages in their image, with no runtime installs                            |
+| Runner                            | Plugins it can run                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------- |
+| `kubb studio` on a local machine  | `@kubb/plugin-*` packages, and installed packages whose manifest has `kind: "plugin"` |
+| Docker runner and browser sandbox | Only the packages in their image, with no runtime installs                            |
 
-The agent calls the factory the manifest names in `export`. Config edits follow the same package rule as imports.
+The runner calls the factory the manifest names in `export`. Config edits follow the same package rule as imports.
 
-Studio also lists [extension registry](/extensions) plugins. A plugin the agent cannot run shows as not installed, with a `kubb add <id>` hint.
+Studio also lists [extension registry](/extensions) plugins. A plugin the runner cannot run shows as not installed, with a `kubb add <id>` hint.
 
 ### Studio credentials {#studio-credentials}
 

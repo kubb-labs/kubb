@@ -25,7 +25,7 @@ export {
 export type JSONKubbConfig = {
   /**
    * Plugins with their serialized options. `name` is the package name (e.g. `@kubb/plugin-ts`)
-   * and `options` is an opaque blob the agent forwards to the plugin factory, without unsafe keys
+   * and `options` is an opaque blob the runner forwards to the plugin factory, without unsafe keys
    * such as `__proto__`. An entry with `disabled: true` is dropped even when the disk config's
    * `plugins` array still lists it.
    */
@@ -35,9 +35,9 @@ export type JSONKubbConfig = {
     disabled?: boolean
   }>
   /**
-   * The spec a 'managed' agent generates from: raw OpenAPI / Swagger content (YAML or JSON string), a URL, or a
+   * The spec a 'managed' runner generates from: raw OpenAPI / Swagger content (YAML or JSON string), a URL, or a
    * `git+<repo>#<ref>:<path>` input, never a file path. Without one it falls back to its disk config.
-   * Any other agent always reads its spec from disk, so this is ignored with a `kubb:warn`.
+   * Any other runner always reads its spec from disk, so this is ignored with a `kubb:warn`.
    */
   input?: string
   /**
@@ -170,7 +170,7 @@ export type GenerationEventPayloads = {
 }
 
 /**
- * Versioned envelope around one lifecycle event. Cap'n Web streams preserve the order the agent
+ * Versioned envelope around one lifecycle event. Cap'n Web streams preserve the order the runner
  * emitted them in, so the receiver replays a run by reading the stream straight through.
  */
 export type GenerationEvent = {
@@ -182,22 +182,22 @@ export type GenerationEvent = {
 }
 
 /**
- * Asks the agent to run one generation. `run.id` tags every event the run emits so a caller
- * watching several runs can tell them apart. `requestedBy` names the Studio user in the agent's
+ * Asks the runner to run one generation. `run.id` tags every event the run emits so a caller
+ * watching several runs can tell them apart. `requestedBy` names the Studio user in the runner's
  * command log.
  */
 export type GenerateInput = {
   run: { id: string }
   config: JSONKubbConfig
   /**
-   * Display name of the Studio user who asked for the run, shown in the agent's run log.
+   * Display name of the Studio user who asked for the run, shown in the runner's run log.
    */
   requestedBy?: string
   /**
-   * A short-lived `Authorization` header value that a managed agent sends with the git fetch of a `git+` input, to its origin only.
+   * A short-lived `Authorization` header value that a managed runner sends with the git fetch of a `git+` input, to its origin only.
    */
   gitAuth?: { authorization: string }
-  /** Generates into memory and writes no generated file, even with `allowWrite`. Needs `allowRead`, since the result holds `changes`. An agent before 5.31.0 ignores it. */
+  /** Generates into memory and writes no generated file, even with `allowWrite`. Needs `allowRead`, since the result holds `changes`. A runner before 5.31.0 ignores it. */
   dryRun?: boolean
 }
 
@@ -227,7 +227,7 @@ export type GenerateResult = {
   codeIndex?: CodeIndex
   /** Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk. */
   changes?: Array<DryRunChange>
-  /** The Kubb release of the agent, and the version of each installed Kubb extension, as in `config.extensions`. */
+  /** The Kubb release of the runner, and the version of each installed Kubb extension, as in `config.extensions`. */
   versions?: { kubb: string; packages: Record<string, string> }
 }
 
@@ -257,12 +257,12 @@ export type CodeIndex = {
 export type InputPositions = { path: string; positions: Record<string, { line: number; column: number }> }
 
 /**
- * Asks the agent to apply a batch of edits to the config file on disk. `requestedBy` as for {@link GenerateInput}.
+ * Asks the runner to apply a batch of edits to the config file on disk. `requestedBy` as for {@link GenerateInput}.
  */
 export type SaveConfigInput = {
   edits: Array<ConfigEdit>
   /**
-   * Display name of the Studio user who asked for the save, shown in the agent's run log.
+   * Display name of the Studio user who asked for the save, shown in the runner's run log.
    */
   requestedBy?: string
 }
@@ -272,33 +272,33 @@ export type SaveConfigInput = {
  */
 export type SaveResult = { outcomes: Array<ConfigEditOutcome>; changed: boolean }
 
-/** Asks the agent to run `kubb add <id>`: `owner/slug`, or a bare `slug` for an official extension. `requestedBy` as for {@link GenerateInput}. */
+/** Asks the runner to run `kubb add <id>`: `owner/slug`, or a bare `slug` for an official extension. `requestedBy` as for {@link GenerateInput}. */
 export type InstallExtensionInput = { id: string; requestedBy?: string }
 
 /**
- * `installed` is false when the agent refused or `kubb add` failed, with `reason` saying why. A refusal's
- * `reason` is an {@link AgentMessage}, and `permission` names the permission that was missing. When only
+ * `installed` is false when the runner refused or `kubb add` failed, with `reason` saying why. A refusal's
+ * `reason` is a {@link RunnerMessage}, and `permission` names the permission that was missing. When only
  * the extension's runtime libraries failed to install, `installed` is true and `reason` holds the output
  * that names them.
  */
-export type InstallExtensionResult = { installed: boolean; reason?: string; permission?: AgentPermission }
+export type InstallExtensionResult = { installed: boolean; reason?: string; permission?: RunnerPermission }
 
-/** Asks the agent to run `kubb update [ids] --yes`. Empty `ids` updates every installed extension the registry lists. */
+/** Asks the runner to run `kubb update [ids] --yes`. Empty `ids` updates every installed extension the registry lists. */
 export type UpdateExtensionsInput = { ids?: Array<string>; requestedBy?: string }
 
 /**
- * `updated` is false when the agent refused or `kubb update` failed. It stays true when only the runtime libraries
+ * `updated` is false when the runner refused or `kubb update` failed. It stays true when only the runtime libraries
  * failed to install, with the output as `reason`. `reason` and `permission` as for {@link InstallExtensionResult}.
  */
-export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: AgentPermission }
+export type UpdateExtensionsResult = { updated: boolean; reason?: string; permission?: RunnerPermission }
 
-/** Asks the agent to run `kubb remove <id> --yes`. `requestedBy` as for {@link GenerateInput}. */
+/** Asks the runner to run `kubb remove <id> --yes`. `requestedBy` as for {@link GenerateInput}. */
 export type RemoveExtensionInput = { id: string; requestedBy?: string }
 
 /**
- * `removed` is false when the agent refused or `kubb remove` failed. `reason` and `permission` as for {@link InstallExtensionResult}.
+ * `removed` is false when the runner refused or `kubb remove` failed. `reason` and `permission` as for {@link InstallExtensionResult}.
  */
-export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: AgentPermission }
+export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: RunnerPermission }
 
 /**
  * Reads an immutable output set kept on disk, from a generation or the initial connection.
@@ -321,7 +321,7 @@ export type FilePage = { nextCursor: number | null; totalLines: number }
 export type ReadFilesResult = { files: Record<string, string>; pages?: Record<string, FilePage> }
 
 /**
- * Asks for the Kubb AST one run parsed its spec into. A run the agent no longer keeps fails with {@link AgentMessage.GENERATION_GONE}.
+ * Asks for the Kubb AST one run parsed its spec into. A run the runner no longer keeps fails with {@link RunnerMessage.GENERATION_GONE}.
  */
 export type ReadInputInput = { run: { id: string } }
 
@@ -331,13 +331,13 @@ export type ReadInputInput = { run: { id: string } }
 export type ReadInputResult = { input: InputNode }
 
 /**
- * Why the agent refuses a request. Studio matches on these to answer with the right status.
+ * Why the runner refuses a request. Studio matches on these to answer with the right status.
  */
-export const AgentMessage = {
+export const RunnerMessage = {
   GENERATION_IN_PROGRESS: 'A generation is already in progress, please wait for it to finish',
   INSTALL_IN_PROGRESS: 'An extension install or update is running, please wait for it to finish',
   SAVE_IN_PROGRESS: 'The config is being saved, please wait for it to finish',
-  MANAGED_INPUT_KIND: 'A managed agent generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
+  MANAGED_INPUT_KIND: 'A managed runner generates from the OpenAPI document content, a URL, or a git file that Studio sends, not from a file path',
   CONFIG_ENTRY_NOT_FOUND: 'The config file has no entry at that position or with that name',
   RUN_REQUIRED: 'The request must name a run',
   CONFIG_PATCH_INVALID: 'The config from Studio must be an object, with plugins and parsers as lists of named entries and the adapter as an object',
@@ -345,29 +345,29 @@ export const AgentMessage = {
   TOO_MANY_FILES: 'Too many paths were requested at once',
   INVALID_PAGE: 'The requested file page is invalid',
   /**
-   * A read for a run whose files the agent no longer keeps.
+   * A read for a run whose files the runner no longer keeps.
    */
-  GENERATION_GONE: 'The files of this generation are no longer kept on the agent, run the generation again',
-  READ_NOT_ALLOWED: 'The agent was not granted permission to read generated files',
+  GENERATION_GONE: 'The files of this generation are no longer kept on the runner, run the generation again',
+  READ_NOT_ALLOWED: 'The runner was not granted permission to read generated files',
   /**
    * Reading the parsed spec is its own permission.
    */
-  READ_AST_NOT_ALLOWED: 'The agent was not granted permission to read the parsed spec',
+  READ_AST_NOT_ALLOWED: 'The runner was not granted permission to read the parsed spec',
   NO_INPUT: 'This run kept no API input',
   /**
-   * A config save, install, or remove without `allowConfigEdit`. The result names {@link AgentPermission.CONFIG_EDIT}.
+   * A config save, install, or remove without `allowConfigEdit`. The result names {@link RunnerPermission.CONFIG_EDIT}.
    */
-  CONFIG_EDIT_NOT_ALLOWED: 'The agent was not granted permission to edit kubb.config.ts',
-  SAVE_INPUT_NOT_ALLOWED: 'The agent was not granted permission to save the input',
+  CONFIG_EDIT_NOT_ALLOWED: 'The runner was not granted permission to edit kubb.config.ts',
+  SAVE_INPUT_NOT_ALLOWED: 'The runner was not granted permission to save the input',
   INPUT_OUTSIDE_PROJECT: 'The input is a file outside the project',
   INPUT_PRIVATE_HOST: 'The input is a URL on a host that is not public',
-  INSTALL_NOT_ALLOWED: 'The agent was not granted permission to install extensions',
-  UPDATE_NOT_ALLOWED: 'The agent was not granted permission to update extensions',
-  REMOVE_NOT_ALLOWED: 'The agent was not granted permission to remove extensions',
+  INSTALL_NOT_ALLOWED: 'The runner was not granted permission to install extensions',
+  UPDATE_NOT_ALLOWED: 'The runner was not granted permission to update extensions',
+  REMOVE_NOT_ALLOWED: 'The runner was not granted permission to remove extensions',
   REGISTRY_ID_INVALID: 'The request must carry a valid registry id',
   KUBB_NOT_INSTALLED: 'Kubb is not installed in the project',
 } as const
-export type AgentMessage = ValueOf<typeof AgentMessage>
+export type RunnerMessage = ValueOf<typeof RunnerMessage>
 
 /**
  * A generation in flight. Cap'n Web keeps the three calls pointed at the same run, so a caller can
@@ -380,27 +380,27 @@ export type GenerationRun = {
 }
 
 /**
- * Every kind of agent Studio knows. A host passes its own kind to `connectAgent`.
+ * Every kind of runner Studio knows. A host passes its own kind to `connectRunner`.
  */
-export type AgentType = 'user' | 'local' | 'ci' | 'managed'
+export type RunnerType = 'user' | 'local' | 'ci' | 'managed'
 
 /**
- * What Studio knows about the agent on the other end of a socket. Studio passes it with every
- * {@link AgentApi.connect} call. Its `managed` flag lets Studio send the spec, as content, a URL or a git file,
- * which the agent fetches or checks out. The host decides the rest.
+ * What Studio knows about the runner on the other end of a socket. Studio passes it with every
+ * {@link RunnerApi.connect} call. Its `managed` flag lets Studio send the spec, as content, a URL or a git file,
+ * which the runner fetches or checks out. The host decides the rest.
  */
-export type AgentConnectInfo = {
+export type RunnerConnectInfo = {
   /**
-   * A `managed` agent Studio hosts for the organization. It has no project spec on disk, so it
+   * A `managed` runner Studio hosts for the organization. It has no project spec on disk, so it
    * may generate from a spec Studio sends: the content, a URL, or a git file.
    */
   managed?: boolean
-  agent: { slug: string }
-  /** The organization that owns the agent. Absent when Studio sends none. */
+  runner: { slug: string }
+  /** The organization that owns the runner. Absent when Studio sends none. */
   organization?: { slug: string }
   studioVersion: string
   /**
-   * A challenge that an agent with a key signs in {@link ConnectMessagePayload.signature}.
+   * A challenge that a runner with a key signs in {@link ConnectMessagePayload.signature}.
    */
   challenge?: string
 }
@@ -410,14 +410,14 @@ export const MAX_CONNECT_CHALLENGE_LENGTH = 1024
 /**
  * What a signature is for. A signature made for one context never verifies for another.
  */
-export const AgentSignatureContext = {
-  CONNECT: 'kubb-studio/agent-connect/v1',
-  TOKEN_REFRESH: 'kubb-studio/agent-token-refresh/v1',
+export const RunnerSignatureContext = {
+  CONNECT: 'kubb-studio/runner-connect/v1',
+  TOKEN_REFRESH: 'kubb-studio/runner-token-refresh/v1',
 } as const
-export type AgentSignatureContext = ValueOf<typeof AgentSignatureContext>
+export type RunnerSignatureContext = ValueOf<typeof RunnerSignatureContext>
 
 /**
- * The proof an agent with a key adds to a token refresh.
+ * The proof a runner with a key adds to a token refresh.
  */
 export type TokenRefreshProof = {
   /**
@@ -428,45 +428,45 @@ export type TokenRefreshProof = {
 }
 
 /**
- * Operations Studio invokes on an agent over its socket.
+ * Operations Studio invokes on a runner over its socket.
  */
-export type AgentApi = {
+export type RunnerApi = {
   /**
    * The first call on every socket, and again whenever Studio needs the current config.
    */
-  connect: (info: AgentConnectInfo) => Promise<ConnectMessagePayload>
+  connect: (info: RunnerConnectInfo) => Promise<ConnectMessagePayload>
   startGeneration: (input: GenerateInput) => GenerationRun
   saveConfig: (input: SaveConfigInput) => Promise<SaveResult>
-  /** Refused without `allowInstall` and `allowConfigEdit`. An agent from before `installExtension` rejects the call. */
+  /** Refused without `allowInstall` and `allowConfigEdit`. A runner from before `installExtension` rejects the call. */
   installExtension: (input: InstallExtensionInput) => Promise<InstallExtensionResult>
   /** Refused without `allowUpdate`. Installs packages only, so `kubb.config.ts` stays as it is. */
   updateExtensions: (input: UpdateExtensionsInput) => Promise<UpdateExtensionsResult>
-  /** Refused without `allowRemove` and `allowConfigEdit`. An agent from before `removeExtension` rejects the call. */
+  /** Refused without `allowRemove` and `allowConfigEdit`. A runner from before `removeExtension` rejects the call. */
   removeExtension: (input: RemoveExtensionInput) => Promise<RemoveExtensionResult>
   readFiles: (input: ReadFilesInput) => Promise<ReadFilesResult>
   /**
-   * Refused unless the agent was granted `allowRead`, like {@link AgentApi.readFiles}.
+   * Refused unless the runner was granted `allowRead`, like {@link RunnerApi.readFiles}.
    */
   readInput: (input: ReadInputInput) => Promise<ReadInputResult>
 }
 
 /**
- * Operations an agent invokes on Studio over its socket.
+ * Operations a runner invokes on Studio over its socket.
  */
 export type StudioApi = {
   /**
-   * Keeps the connection alive. A ping that does not settle in time makes the agent reconnect.
+   * Keeps the connection alive. A ping that does not settle in time makes the runner reconnect.
    */
   ping: () => Promise<void>
 }
 
 /**
- * Close codes Studio sends when it ends an agent socket on purpose. `UNAUTHORIZED` means the token
+ * Close codes Studio sends when it ends a runner socket on purpose. `UNAUTHORIZED` means the token
  * was refused, so pair again. `SUPERSEDED`, `INCOMPATIBLE` and `STOPPED` mean stop. `STOPPED` is a person asking
- * Studio to stop the agent, and the pairing stays. Any other code, `1011` included, is an ordinary drop and the agent
+ * Studio to stop the runner, and the pairing stays. Any other code, `1011` included, is an ordinary drop and the runner
  * reconnects.
  */
-export const AgentCloseCode = {
+export const RunnerCloseCode = {
   UNAUTHORIZED: 4001,
   SUPERSEDED: 4002,
   INCOMPATIBLE: 4003,
@@ -477,9 +477,9 @@ export const AgentCloseCode = {
 export const SOCKET_PATH = '/api/me/socket'
 
 /**
- * Optional header naming the process a socket belongs to, for agents that run several processes.
+ * Optional header naming the process a socket belongs to, for runners that run several processes.
  */
-export const AGENT_INSTANCE_HEADER = 'x-kubb-instance-id'
+export const RUNNER_INSTANCE_HEADER = 'x-kubb-instance-id'
 
 /**
  * How many files a single `readFiles` request may ask for at once.
@@ -492,7 +492,7 @@ export const MAX_PAGE_LINES = 2000
 export const MAX_SNAPSHOT_BYTES = 50 * 1024 * 1024
 
 /**
- * Connection payload returned by {@link AgentApi.connect}. Carries only what Studio renders, with
+ * Connection payload returned by {@link RunnerApi.connect}. Carries only what Studio renders, with
  * everything about the config under one key.
  */
 export type ConnectMessagePayload = {
@@ -502,16 +502,16 @@ export type ConnectMessagePayload = {
    */
   versions: {
     /**
-     * The version of the `@kubb/studio` runtime the agent runs.
+     * The version of the `@kubb/studio` runtime the runner uses.
      */
     kubb: string
     /**
-     * The version of the host itself (the `kubb.agent` package or the `kubb` CLI).
+     * The version of the host itself (the Docker runner or the `kubb` CLI).
      */
-    agent: string
+    runner: string
   }
   /**
-   * The agent's project root. This is the workspace that generation runs against.
+   * The runner's project root. This is the workspace that generation runs against.
    */
   root: string
   /**
@@ -523,8 +523,8 @@ export type ConnectMessagePayload = {
      */
     path: string
     /**
-     * What the agent read out of the config file itself, so Studio can render the plugin editor
-     * against the real file. Absent when the agent could not read it, or was not granted
+     * What the runner read out of the config file itself, so Studio can render the plugin editor
+     * against the real file. Absent when the runner could not read it, or was not granted
      * `allowConfigEdit`.
      */
     file?: ConfigFileView
@@ -533,9 +533,9 @@ export type ConnectMessagePayload = {
     /** Every entry the config exports, in source order. */
     configs: Array<ConfigEntryView>
   }
-  permissions: AgentPermissions
+  permissions: RunnerPermissions
   /**
-   * The signed {@link AgentConnectInfo.challenge}, from an agent that holds a key.
+   * The signed {@link RunnerConnectInfo.challenge}, from a runner that holds a key.
    */
   signature?: string
 }
@@ -547,7 +547,7 @@ export type DiskOutput = {
 }
 
 /**
- * One `defineConfig(...)` entry as the agent runs it. Every option is a JSON copy: anything JSON cannot
+ * One `defineConfig(...)` entry as the runner uses it. Every option is a JSON copy: anything JSON cannot
  * hold, such as a function, is left out. A plugin defined in the project keeps its own `name`.
  */
 export type ConfigEntryView = {
@@ -578,47 +578,47 @@ export type ConfigEntryView = {
 }
 
 /**
- * What an agent may do in the project it serves. Every one is off unless the host granted it.
+ * What a runner may do in the project it serves. Every one is off unless the host granted it.
  */
-export type AgentPermissions = {
+export type RunnerPermissions = {
   /**
-   * Whether the agent writes generated files to disk.
+   * Whether the runner writes generated files to disk.
    */
   allowWrite: boolean
   /**
-   * Whether the agent runs the formatter, the linter, and `output.postGenerate` as child
+   * Whether the runner runs the formatter, the linter, and `output.postGenerate` as child
    * processes after a generation.
    */
   allowExec: boolean
   /**
-   * Whether the agent may change plugin options in the user's `kubb.config.ts`. Separate from
+   * Whether the runner may change plugin options in the user's `kubb.config.ts`. Separate from
    * `allowWrite`, which covers generated output: this one edits a hand-authored source file.
    */
   allowConfigEdit: boolean
-  /** Whether the agent may run `kubb add` in the project, which also edits `kubb.config.ts`. Needs `allowConfigEdit` as well. */
+  /** Whether the runner may run `kubb add` in the project, which also edits `kubb.config.ts`. Needs `allowConfigEdit` as well. */
   allowInstall: boolean
-  /** Whether the agent may run `kubb update` in the project, which installs newer extension versions and leaves `kubb.config.ts` alone. */
+  /** Whether the runner may run `kubb update` in the project, which installs newer extension versions and leaves `kubb.config.ts` alone. */
   allowUpdate: boolean
-  /** Whether the agent may run `kubb remove` in the project, which edits `kubb.config.ts` and uninstalls packages. Needs `allowConfigEdit` as well. */
+  /** Whether the runner may run `kubb remove` in the project, which edits `kubb.config.ts` and uninstalls packages. Needs `allowConfigEdit` as well. */
   allowRemove: boolean
-  /** Whether the agent may keep the spec Studio sends: a document in `openapi.yaml` and `input` in `kubb.config.ts`. Needs `allowConfigEdit` as well. */
+  /** Whether the runner may keep the spec Studio sends: a document in `openapi.yaml` and `input` in `kubb.config.ts`. Needs `allowConfigEdit` as well. */
   allowSaveInput: boolean
   /**
-   * Whether the agent shares existing output on connect and hands back file source through
+   * Whether the runner shares existing output on connect and hands back file source through
    * `readFiles`.
    */
   allowRead: boolean
   /**
-   * Whether the agent hands back the parsed spec (the Kubb AST) in response to `readInput`.
+   * Whether the runner hands back the parsed spec (the Kubb AST) in response to `readInput`.
    * Separate from `allowRead`, which covers generated files.
    */
   allowReadAst: boolean
 }
 
 /**
- * The keys of {@link AgentPermissions}, such as the permission a refused request names.
+ * The keys of {@link RunnerPermissions}, such as the permission a refused request names.
  */
-export const AgentPermission = {
+export const RunnerPermission = {
   READ: 'allowRead',
   READ_AST: 'allowReadAst',
   WRITE: 'allowWrite',
@@ -628,15 +628,15 @@ export const AgentPermission = {
   REMOVE: 'allowRemove',
   SAVE_INPUT: 'allowSaveInput',
   EXEC: 'allowExec',
-} as const satisfies Record<string, keyof AgentPermissions>
-export type AgentPermission = ValueOf<typeof AgentPermission>
+} as const satisfies Record<string, keyof RunnerPermissions>
+export type RunnerPermission = ValueOf<typeof RunnerPermission>
 
 /**
  * Metadata part of `POST /v1/snapshots` (or `POST /api/snapshots`). The `tarball` part carries the packed package.
  */
 export type SnapshotUploadMetadata = {
   /**
-   * Stable CI identity, such as `gh:<repoId>:<pr>`. Snapshots with the same `id` share one CI agent.
+   * Stable CI identity, such as `gh:<repoId>:<pr>`. Snapshots with the same `id` share one CI runner.
    */
   id: string
   name: string
@@ -647,7 +647,7 @@ export type SnapshotUploadMetadata = {
    */
   commit?: string
   /**
-   * The `id` of another CI agent, such as the base branch's, to also compare with.
+   * The `id` of another CI runner, such as the base branch's, to also compare with.
    */
   baseId?: string
   /**
@@ -679,8 +679,8 @@ export type SnapshotChanges = {
 }
 
 /**
- * {@link SnapshotChanges} against another CI agent. `baseFound` is `false` when Studio has no CI
- * agent with that id yet, and `true` when it has one without a snapshot of this package.
+ * {@link SnapshotChanges} against another CI runner. `baseFound` is `false` when Studio has no CI
+ * runner with that id yet, and `true` when it has one without a snapshot of this package.
  */
 export type BranchSnapshotChanges = SnapshotChanges & { baseFound: boolean }
 
@@ -692,9 +692,9 @@ export type PublishedSnapshot = {
   name: string | null
   version: string | null
   integrity: string | null
-  agent: { id: string; name: string; slug: string | null }
+  runner: { id: string; name: string; slug: string | null }
   /**
-   * Readable download path, often `/packages/{agentSlug}/{name}.tgz`.
+   * Readable download path, often `/packages/{runnerSlug}/{name}.tgz`.
    */
   url: string
   snapshotIdUrl: string
@@ -703,17 +703,17 @@ export type PublishedSnapshot = {
    */
   webUrl?: string
   /**
-   * The snapshot's sequence number on its CI agent, shown as `#182`. Absent from a Studio that does not send it.
+   * The snapshot's sequence number on its CI runner, shown as `#182`. Absent from a Studio that does not send it.
    */
   number?: number
   createdAt: string
   expiresAt: string
   /**
-   * What changed since the previous snapshot of this package on the same CI agent.
+   * What changed since the previous snapshot of this package on the same CI runner.
    */
   changes?: SnapshotChanges
   /**
-   * What differs from the latest snapshot of the CI agent `baseId` names. Absent without a base.
+   * What differs from the latest snapshot of the CI runner `baseId` names. Absent without a base.
    */
   branchChanges?: BranchSnapshotChanges
 }

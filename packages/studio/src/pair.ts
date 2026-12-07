@@ -3,9 +3,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
-import { getAgentPublicKey, getTokenRefreshPayload, signAgentPayload } from './agentKey.ts'
-import { InvalidAgentTokenError } from './connect.ts'
-import { AgentSignatureContext, type TokenRefreshProof } from './protocol.ts'
+import { getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload } from './runnerKey.ts'
+import { InvalidRunnerTokenError } from './connect.ts'
+import { RunnerSignatureContext, type TokenRefreshProof } from './protocol.ts'
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
 const DEVICE_CODE_PATH = '/api/device/code'
@@ -29,9 +29,9 @@ export type PairingResult = {
    * Bearer token for this machine. Write credentials with mode 0600 and never log the value.
    */
   token: string
-  agent: {
+  runner: {
     /**
-     * Stable agent id in Studio.
+     * Stable runner id in Studio.
      */
     id: string
     /**
@@ -51,12 +51,12 @@ export type PairingResult = {
 
 /**
  * What this machine registers as. Any member may approve `local` (`kubb studio`); only an admin may
- * approve `user` (the Docker image). A `ci` agent never pairs.
+ * approve `user` (the Docker image). A `ci` runner never pairs.
  */
-export type PairingAgentType = 'local' | 'user'
+export type PairingRunnerType = 'local' | 'user'
 
 /** Labels, not secrets: a person approving the code in the browser is what authorizes a pairing. */
-const CLIENT_IDS = { cli: 'kubb-cli', agent: 'kubb-agent' } as const
+const CLIENT_IDS = { cli: 'kubb-cli', runner: 'kubb-runner' } as const
 
 /**
  * Thrown when a caller aborts `startPairing` or `pollForPairingToken` through their `signal`, such
@@ -89,14 +89,14 @@ export class PairingExpiredError extends Diagnostics.Error {
   }
 }
 
-/** Thrown when the pairing was denied in the browser, including by the organization's agent limit. */
+/** Thrown when the pairing was denied in the browser, including by the organization's runner limit. */
 export class PairingDeniedError extends Diagnostics.Error {
   constructor(message?: unknown) {
     super({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
       message: typeof message === 'string' && message.trim() ? withPeriod(message) : 'Pairing was denied in the browser.',
-      help: 'Pair again and approve the code in Kubb Studio. When the plan reached its agent limit, remove an agent first.',
+      help: 'Pair again and approve the code in Kubb Studio. When the plan reached its runner limit, remove a runner first.',
     })
     this.name = 'PairingDeniedError'
   }
@@ -104,19 +104,19 @@ export class PairingDeniedError extends Diagnostics.Error {
 
 export type StartPairingOptions = {
   studioUrl?: string
-  type: PairingAgentType
+  type: PairingRunnerType
   /**
-   * Display name for the agent, usually the project or machine name.
+   * Display name for the runner, usually the project or machine name.
    */
   name: string
   hostname: string
   /**
-   * A stable secret the host keeps for this machine. Studio stores its hash against the agent, so
-   * the same machine pairing again rotates one agent's token instead of creating a second agent.
+   * A stable secret the host keeps for this machine. Studio stores its hash against the runner, so
+   * the same machine pairing again rotates one runner's token instead of creating a second runner.
    */
   machineId: string
   /**
-   * The agent key from `generateAgentKey`. Only its public half is sent.
+   * The runner key from `generateRunnerKey`. Only its public half is sent.
    */
   privateKey?: string
   /**
@@ -141,12 +141,12 @@ export async function startPairing({
     ofetch<PairingSession>(secureUrl({ studioUrl, path }).href, {
       method: 'POST',
       body: {
-        client_id: type === 'local' ? CLIENT_IDS.cli : CLIENT_IDS.agent,
+        client_id: type === 'local' ? CLIENT_IDS.cli : CLIENT_IDS.runner,
         name,
         hostname,
         machine_token: hash('sha256', machineId),
-        agent_kind: type === 'local' ? undefined : type,
-        public_key: privateKey ? getAgentPublicKey(privateKey) : undefined,
+        runner_kind: type === 'local' ? undefined : type,
+        public_key: privateKey ? getRunnerPublicKey(privateKey) : undefined,
       },
       // A redirect would send this machine's pairing request, and later its tokens, to wherever it points.
       redirect: 'error',
@@ -193,7 +193,7 @@ type PollResponse =
       error: PollError | string
       /**
        * Why, when Studio has something more useful to say than the RFC code. An approval that hits
-       * the organization's agent limit comes back as `access_denied` with the limit spelled out.
+       * the organization's runner limit comes back as `access_denied` with the limit spelled out.
        */
       error_description?: string
     }
@@ -255,14 +255,14 @@ function nextPollInterval({ response, intervalMs }: { response: PollResponse; in
 }
 
 function isPairingResult(response: PollResponse): response is PairingResult {
-  return 'token' in response && typeof response.token === 'string' && 'agent' in response && isAgent(response.agent)
+  return 'token' in response && typeof response.token === 'string' && 'runner' in response && isRunner(response.runner)
 }
 
 /**
  * Polls until the user approves or denies, honoring the server's `slow_down` back-off.
  *
  * Studio's own endpoint is used rather than the auth layer's `/device/token`, because an approved
- * Kubb pairing is worth an agent bearer token, not a user session.
+ * Kubb pairing is worth a runner bearer token, not a user session.
  *
  * @throws {PairingExpiredError} when the code expires before anyone approves it.
  * @throws {PairingDeniedError} when the pairing is denied in the browser.
@@ -291,7 +291,7 @@ export async function pollForPairingToken({ studioUrl = defaultStudioUrl, sessio
   throw new PairingExpiredError()
 }
 
-export type PairAgentOptions = StartPairingOptions & {
+export type PairRunnerOptions = StartPairingOptions & {
   /** Shows the code to whoever approves it. Called again for each fresh code. */
   onCode: (session: PairingSession, attempt: number) => void | Promise<void>
   /** Called when a poll could not reach Studio. Polling carries on. */
@@ -306,7 +306,7 @@ export type PairAgentOptions = StartPairingOptions & {
 /**
  * Pairs this machine with Studio: asks for a code, hands it to the host to show, and waits for approval.
  */
-export async function pairAgent({ onCode, onRetry, maxAttempts = 1, ...options }: PairAgentOptions): Promise<PairingResult> {
+export async function pairRunner({ onCode, onRetry, maxAttempts = 1, ...options }: PairRunnerOptions): Promise<PairingResult> {
   for (let attempt = 1; ; attempt++) {
     const session = await startPairing(options)
     await onCode(session, attempt)
@@ -323,7 +323,7 @@ export async function pairAgent({ onCode, onRetry, maxAttempts = 1, ...options }
 
 const REFRESH_TIMEOUT_MS = 15_000
 
-export type RefreshAgentTokenOptions = {
+export type RefreshRunnerTokenOptions = {
   studioUrl?: string
   token: string
   /**
@@ -331,7 +331,7 @@ export type RefreshAgentTokenOptions = {
    */
   machineId: string
   /**
-   * The stored agent key, which signs the request.
+   * The stored runner key, which signs the request.
    */
   privateKey?: string
   signal?: AbortSignal
@@ -343,31 +343,31 @@ export type RefreshAgentTokenOptions = {
   timeout?: number
 }
 
-export type RenewedAgentToken = {
+export type RenewedRunnerToken = {
   token: string
-  /** Seconds until `token` expires. Only an `mcp` agent's token has one, an hour. */
+  /** Seconds until `token` expires. Only an `mcp` runner's token has one, an hour. */
   expiresIn?: number
 }
 
 /**
- * Trades the agent's token for a new one and resolves how long it lasts. The old token stops working
+ * Trades the runner's token for a new one and resolves how long it lasts. The old token stops working
  * at once, so store the new one first. Resolves `null` when there is nothing to refresh, and rejects
- * with {@link InvalidAgentTokenError} when the token is refused.
+ * with {@link InvalidRunnerTokenError} when the token is refused.
  */
-export async function renewAgentToken({
+export async function renewRunnerToken({
   studioUrl = defaultStudioUrl,
   token,
   machineId,
   privateKey,
   signal,
   timeout = REFRESH_TIMEOUT_MS,
-}: RefreshAgentTokenOptions): Promise<RenewedAgentToken | null> {
+}: RefreshRunnerTokenOptions): Promise<RenewedRunnerToken | null> {
   const deadline = AbortSignal.timeout(timeout)
   const signedAt = Date.now()
   const proof: TokenRefreshProof | undefined = privateKey
     ? {
         signed_at: signedAt,
-        signature: signAgentPayload({ privateKey, context: AgentSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) }),
+        signature: signRunnerPayload({ privateKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload: getTokenRefreshPayload({ token, signedAt }) }),
       }
     : undefined
   const { status, _data } = await ofetch
@@ -393,7 +393,7 @@ export async function renewAgentToken({
 
   // A kind that does not renew its own token (managed or CI) answers `unauthorized_client`, and a dead token `invalid_grant`.
   if (status === 400 && _data?.error === 'unauthorized_client') return null
-  if (status === 400 && _data?.error === 'invalid_grant') throw new InvalidAgentTokenError(studioUrl)
+  if (status === 400 && _data?.error === 'invalid_grant') throw new InvalidRunnerTokenError(studioUrl)
   if (status < 200 || status >= 300)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
@@ -412,21 +412,21 @@ function toExpiresIn(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
 
-/** Prefix of a one-time pairing code from the `kubb_pair_agent` MCP tool. */
+/** Prefix of a one-time pairing code from the `kubb_pair_runner` MCP tool. */
 export const PAIRING_CODE_PREFIX = 'kubb_pair_'
 
 /**
  * Why Studio refused a pairing code:
  * - `invalid_grant`: the code is unknown, already used, or its connection was revoked.
  * - `expired_token`: the code is older than its 5 minutes.
- * - `access_denied`: the plan's MCP agent limit is reached.
+ * - `access_denied`: the plan's MCP runner limit is reached.
  */
 export type PairingCodeErrorCode = 'invalid_grant' | 'expired_token' | 'access_denied'
 
 const PAIRING_CODE_MESSAGES: Record<PairingCodeErrorCode, string> = {
   invalid_grant: 'Kubb Studio did not accept the pairing code. It is unknown, already used, or its connection was revoked.',
   expired_token: 'The pairing code expired. Codes last 5 minutes.',
-  access_denied: 'Kubb Studio refused the pairing: the plan reached its MCP agent limit.',
+  access_denied: 'Kubb Studio refused the pairing: the plan reached its MCP runner limit.',
 }
 
 /** Thrown when Studio refuses a pairing code. Never send that code again. */
@@ -438,7 +438,7 @@ export class PairingCodeError extends Diagnostics.Error {
       code: Diagnostics.code.studioRefused,
       severity: 'error',
       message: description?.trim() ? withPeriod(description) : PAIRING_CODE_MESSAGES[code],
-      help: code === 'access_denied' ? 'Remove an MCP agent in Studio, or upgrade the plan.' : 'Ask the MCP client for a new code.',
+      help: code === 'access_denied' ? 'Remove an MCP runner in Studio, or upgrade the plan.' : 'Ask the MCP client for a new code.',
     })
     this.name = 'PairingCodeError'
     this.code = code
@@ -446,7 +446,7 @@ export class PairingCodeError extends Diagnostics.Error {
 }
 
 export type RedeemedPairing = PairingResult & {
-  /** Seconds until `token` expires: 3600 for an `mcp` agent. */
+  /** Seconds until `token` expires: 3600 for an `mcp` runner. */
   expiresIn: number
 }
 
@@ -455,9 +455,9 @@ export type RedeemPairingCodeOptions = {
   /** The one-time `kubb_pair_` code. Never log it. */
   pairingCode: string
   name: string
-  /** A stable machine secret. Only its SHA-256 is sent, so pairing again finds the same agent. */
+  /** A stable machine secret. Only its SHA-256 is sent, so pairing again finds the same runner. */
   machineId: string
-  /** The agent key from `generateAgentKey`, which signs every handshake and refresh. Only its public half is sent. */
+  /** The runner key from `generateRunnerKey`, which signs every handshake and refresh. Only its public half is sent. */
   privateKey: string
   signal?: AbortSignal
 }
@@ -465,14 +465,14 @@ export type RedeemPairingCodeOptions = {
 type RedeemResponse = {
   token?: unknown
   expires_in?: unknown
-  agent?: unknown
+  runner?: unknown
   organization?: unknown
   error?: unknown
   error_description?: unknown
 }
 
 /**
- * Redeems a one-time pairing code for an agent token, with no person approving it. Studio answers
+ * Redeems a one-time pairing code for a runner token, with no person approving it. Studio answers
  * at once, so nothing polls, and a refused code is never sent again.
  *
  * @throws {PairingCodeError} when Studio refuses the code.
@@ -493,7 +493,7 @@ export async function redeemPairingCode({
         pairing_code: pairingCode,
         machine_token: hash('sha256', machineId),
         name,
-        public_key: getAgentPublicKey(privateKey),
+        public_key: getRunnerPublicKey(privateKey),
       },
       // A redirect would send the code, and later the token, to wherever it points.
       redirect: 'error',
@@ -520,7 +520,7 @@ export async function redeemPairingCode({
     throw new PairingCodeError({ code: data.error as PairingCodeErrorCode, description })
   }
   const expiresIn = toExpiresIn(data.expires_in)
-  if (status < 200 || status >= 300 || typeof data.token !== 'string' || !data.token || !isAgent(data.agent) || expiresIn === undefined) {
+  if (status < 200 || status >= 300 || typeof data.token !== 'string' || !data.token || !isRunner(data.runner) || expiresIn === undefined) {
     const reason = redact(data.error)
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
@@ -533,11 +533,11 @@ export async function redeemPairingCode({
   // Crosses the network, so only an organization with a slug counts.
   const slug = (data.organization as { slug?: unknown } | null | undefined)?.slug
 
-  return { token: data.token, agent: data.agent, ...(typeof slug === 'string' && slug && { organization: { slug } }), expiresIn }
+  return { token: data.token, runner: data.runner, ...(typeof slug === 'string' && slug && { organization: { slug } }), expiresIn }
 }
 
-function isAgent(agent: unknown): agent is PairingResult['agent'] {
-  if (!agent || typeof agent !== 'object') return false
-  const { id, slug, name } = agent as Record<string, unknown>
+function isRunner(runner: unknown): runner is PairingResult['runner'] {
+  if (!runner || typeof runner !== 'object') return false
+  const { id, slug, name } = runner as Record<string, unknown>
   return typeof id === 'string' && typeof slug === 'string' && typeof name === 'string'
 }

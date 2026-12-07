@@ -645,8 +645,8 @@ describe('studio session events', () => {
     const lines = await render(async (hooks) => {
       await hooks.callHook('studio:connected', {
         url: 'http://localhost:3000',
-        versions: { studio: '5.1.0', kubb: '5.0.6', agent: '5.0.6' },
-        agent: { slug: 'brave-otter' },
+        versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
+        runner: { slug: 'brave-otter' },
         studioVersion: '5.1.0',
       })
       await hooks.callHook('studio:command', { command: 'saveConfig', info: 'applied 2/3 edits to kubb.config.ts' })
@@ -661,7 +661,7 @@ describe('studio session events', () => {
       '14:05:02  saveConfig ✓ (applied 2/3 edits to kubb.config.ts)',
       'Retrying connection to Kubb Studio in 30.00s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
-      '⚠ Another process connected to Kubb Studio as this agent, so this one stopped',
+      '⚠ Another process connected to Kubb Studio as this runner, so this one stopped',
       '⚠ Stopped from Kubb Studio. The pairing stays, so `kubb studio start` connects again',
     ])
     vi.useRealTimers()
@@ -672,8 +672,8 @@ describe('studio session events', () => {
     const lines = await render(async (hooks) => {
       await hooks.callHook('studio:connected', {
         url: 'http://localhost:3000',
-        versions: { studio: '5.1.0', kubb: '5.0.6', agent: '5.0.6' },
-        agent: { slug: 'brave-otter' },
+        versions: { studio: '5.1.0', kubb: '5.0.6', runner: '5.0.6' },
+        runner: { slug: 'brave-otter' },
         studioVersion: '5.1.0',
       })
       const generation = {

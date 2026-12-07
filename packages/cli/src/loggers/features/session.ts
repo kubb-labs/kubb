@@ -31,9 +31,9 @@ class Session {
       }
 
       spinner.stop()
-      // 4002 and 4004 are `AgentCloseCode.SUPERSEDED` and `STOPPED`, spelled out because `@kubb/studio` is an optional peer.
+      // 4002 and 4004 are `RunnerCloseCode.SUPERSEDED` and `STOPPED`, spelled out because `@kubb/studio` is an optional peer.
       if (code === 4002) {
-        writer.warn(text('⚠ Another process connected to Kubb Studio as this agent, so this one stopped'))
+        writer.warn(text('⚠ Another process connected to Kubb Studio as this runner, so this one stopped'))
         return
       }
       if (code === 4004) {
@@ -68,11 +68,11 @@ class Session {
       return
     }
 
-    hooks.hook('studio:connected', ({ url, versions: { studio, kubb, agent } }) => {
+    hooks.hook('studio:connected', ({ url, versions: { studio, kubb, runner } }) => {
       ctx.session = human
       spinner.stop()
       // The runtime version shows only when it differs from the host's.
-      const versions = [`v${agent}`, kubb !== agent ? `runtime v${kubb}` : undefined, `Studio v${studio}`].filter(Boolean).join(' · ')
+      const versions = [`v${runner}`, kubb !== runner ? `runtime v${kubb}` : undefined, `Studio v${studio}`].filter(Boolean).join(' · ')
       writer.success(text(`✓ Connected to ${styleText('cyan', url)} ${styleText('dim', `· ${versions}`)}`))
       spinner.start('Ready for runs')
     })

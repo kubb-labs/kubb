@@ -272,7 +272,7 @@ export default defineConfig({
 })
 ```
 
-Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The rules are the same on your machine, in CI, and on a Kubb Studio agent you host.
+Once `security` is set, a `$ref` reads files inside your project and public hosts, and never a secret file such as `.env` or a key. The rules are the same on your machine, in CI, and on a Kubb Studio runner you host.
 
 | To                                              | Set `security` to                                                                         | Effect                                                                                                                                                           |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

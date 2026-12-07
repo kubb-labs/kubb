@@ -8,7 +8,7 @@ import type { FormatStatusOptions } from './status.ts'
 
 const studioUrl = 'https://studio.kubb.dev'
 const project = path.join(homedir(), 'code', 'petstore')
-const credentials: Credentials = { studioUrl, token: 'test-token', agentId: 'agent-1', agentSlug: 'laptop', organizationSlug: 'acme' }
+const credentials: Credentials = { studioUrl, token: 'test-token', runnerId: 'runner-1', runnerSlug: 'laptop', organizationSlug: 'acme' }
 
 function rows(input: Partial<FormatStatusOptions>): Array<string> {
   return formatStatus({
@@ -50,7 +50,7 @@ describe('formatStatus', () => {
       now: 1_000 + 90 * 60_000,
     })
 
-    expect(lines[0]).toMatch(/✓ agent agent-1 · org acme +kubb studio unpair$/)
+    expect(lines[0]).toMatch(/✓ runner runner-1 · org acme +kubb studio unpair$/)
     expect(lines[1]).toMatch(/● connected · PID 42 · up 1h 30m +kubb studio stop$/)
     expect(lines[3]).toMatch(/^ {2}Permissions {2}✓ .+kubb studio permissions$/)
   })

@@ -5,7 +5,7 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findConfigFile, getConfigFolder } from '@internals/shared'
 import { kubbStorage, resolveKubbDir } from '@kubb/core'
-import type { AgentPermission } from '@kubb/studio/protocol'
+import type { RunnerPermission } from '@kubb/studio/protocol'
 
 /**
  * The folder that identifies a Studio project: the folder of the Kubb config that `findConfigFile`
@@ -22,7 +22,7 @@ const projectBase = (project = getProjectRoot()) => path.join('projects', hash('
 /**
  * Root for the credential and machine identity of the current project, inside `KUBB_HOME`.
  *
- * Studio agents are project connections, so two projects on one machine must not share the same
+ * Studio runners are project connections, so two projects on one machine must not share the same
  * persisted token or machine secret.
  */
 export function getProjectKubbHome(project = getProjectRoot()): string {
@@ -58,12 +58,12 @@ export type Credentials = {
   /** `code` when a one-time pairing code from an MCP client paired this machine, absent for a browser approval. */
   pairedWith?: 'code'
   /**
-   * The agent key as a PKCS #8 PEM string, absent for an agent paired without one. Kept in the
+   * The runner key as a PKCS #8 PEM string, absent for a runner paired without one. Kept in the
    * system keychain where there is one, and in the credential file otherwise.
    */
   privateKey?: string
-  agentId: string
-  agentSlug: string
+  runnerId: string
+  runnerSlug: string
   /**
    * The organization that approved the pairing, absent when Studio sends none.
    */
@@ -72,7 +72,7 @@ export type Credentials = {
    * Permissions the user has already granted, keyed by the absolute {@link getProjectRoot} path, so
    * the CLI asks once per project instead of on every run.
    */
-  projects?: Record<string, Partial<Record<AgentPermission, boolean>>>
+  projects?: Record<string, Partial<Record<RunnerPermission, boolean>>>
 }
 
 /**
@@ -84,7 +84,8 @@ export async function readCredentials(): Promise<Credentials | null> {
   const stored = await projectStorage()
     .getItem<Credentials>(CREDENTIALS_FILENAME)
     .catch(() => null)
-  if (typeof stored?.token !== 'string' || stored.token === '') return null
+  // A credential saved before the runner rename has no `runnerId`, so the project pairs again.
+  if (typeof stored?.token !== 'string' || stored.token === '' || typeof stored.runnerId !== 'string') return null
   if (stored.privateKey) return stored
 
   const privateKey = await keychainEntry()
@@ -105,7 +106,7 @@ export async function readPairedStudioUrl(): Promise<string | undefined> {
 }
 
 /**
- * Writes the credential into the project folder, which only its owner can open. The agent key goes
+ * Writes the credential into the project folder, which only its owner can open. The runner key goes
  * to the system keychain instead when one accepts it, so a copy of the folder does not carry it.
  */
 export async function writeCredentials(credentials: Credentials): Promise<void> {
@@ -113,7 +114,7 @@ export async function writeCredentials(credentials: Credentials): Promise<void> 
 }
 
 /**
- * Saves the agent key in the keychain. Resolves `false` when there is no key or no keychain takes it,
+ * Saves the runner key in the keychain. Resolves `false` when there is no key or no keychain takes it,
  * so the key has to go into the credential file.
  */
 function storeKey(privateKey: string | undefined): Promise<boolean> {
@@ -247,7 +248,7 @@ export function clearCredentials(token?: string): Promise<void> {
 
 /**
  * Reads this project's machine secret, creating it on first use. Pairing sends its hash, so pairing
- * the same project again rotates one agent's token instead of creating a second agent. It lives
+ * the same project again rotates one runner's token instead of creating a second runner. It lives
  * apart from the credential, which {@link clearCredentials} deletes.
  */
 export async function getMachineId(): Promise<string> {

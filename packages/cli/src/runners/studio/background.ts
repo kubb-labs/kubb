@@ -404,8 +404,8 @@ export async function startWorker(options: StudioOptions, prepare: () => Promise
     if (child.connected) child.disconnect()
     child.unref()
     const status = await getWorkerStatus()
-    // An MCP client reads the agent ID from here and passes it to `kubb_generate`.
-    console.log(`Background worker ${status.state} (PID ${status.pid ?? child.pid}). Agent ID ${prepared.credentials.agentId}. Logs: ${getWorkerLogPath()}`)
+    // An MCP client reads the runner ID from here and passes it to `kubb_generate`.
+    console.log(`Background worker ${status.state} (PID ${status.pid ?? child.pid}). Runner ID ${prepared.credentials.runnerId}. Logs: ${getWorkerLogPath()}`)
   } catch (error) {
     // This is the child we just spawned, not a PID recovered from disk.
     child.kill('SIGTERM')

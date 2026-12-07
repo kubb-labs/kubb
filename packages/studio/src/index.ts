@@ -1,28 +1,28 @@
-export { generateAgentKey, getAgentPublicKey, getTokenRefreshPayload, signAgentPayload, verifyAgentSignature } from './agentKey.ts'
+export { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, signRunnerPayload, verifyRunnerSignature } from './runnerKey.ts'
 export {
-  connectAgent,
-  IncompatibleAgentError,
-  InvalidAgentTokenError,
-  serveAgent,
-  type ConnectAgentOptions,
-  type ServeAgentOptions,
+  connectRunner,
+  IncompatibleRunnerError,
+  InvalidRunnerTokenError,
+  serveRunner,
+  type ConnectRunnerOptions,
+  type ServeRunnerOptions,
   type StudioConnectedContext,
 } from './connect.ts'
 export { lineTransport } from './lineTransport.ts'
 export {
-  pairAgent,
+  pairRunner,
   PAIRING_CODE_PREFIX,
   PairingCanceledError,
   PairingCodeError,
   PairingDeniedError,
   PairingExpiredError,
   redeemPairingCode,
-  renewAgentToken,
+  renewRunnerToken,
   type PairingCodeErrorCode,
   type PairingResult,
   type RedeemedPairing,
   type RedeemPairingCodeOptions,
-  type RenewedAgentToken,
+  type RenewedRunnerToken,
 } from './pair.ts'
 export { createSnapshot } from './snapshot.ts'
 export { defaultStudioUrl } from './url.ts'

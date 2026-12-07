@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Security - Which files and hosts Kubb may read
-description: Reference for the security option in kubb.config.ts. The read and net rules, the files Kubb always refuses, the trusted input, the proxy, and what a Kubb Studio agent allows.
+description: Reference for the security option in kubb.config.ts. The read and net rules, the files Kubb always refuses, the trusted input, the proxy, and what a Kubb Studio runner allows.
 outline:
   - 2
   - 3
@@ -26,7 +26,7 @@ export default defineConfig({
 })
 ```
 
-The rules apply wherever Kubb runs, including CI runners and Kubb Studio agents. Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. A Kubb Studio agent always applies the [built-in rules](#built-in).
+The rules apply wherever Kubb runs, including CI and Kubb Studio runners. Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. A Kubb Studio runner always applies the [built-in rules](#built-in).
 
 [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case. [Permissions](/docs/5.x/reference/permissions) covers what Kubb Studio may do on the machine, such as writing files.
 
@@ -110,9 +110,9 @@ A host on NO_PROXY gets a direct connection, with the address check. An entry is
 
 ## Kubb Studio {#studio-and-mcp}
 
-| Run                             | Files it reads                     | What the `security` option can do |
-| ------------------------------- | ---------------------------------- | --------------------------------- |
-| A self-hosted Kubb Studio agent | The built-in rules                 | Open and close                    |
-| A hosted Kubb Studio agent      | Only the repository of a git input | Only close                        |
+| Run                              | Files it reads                     | What the `security` option can do |
+| -------------------------------- | ---------------------------------- | --------------------------------- |
+| A self-hosted Kubb Studio runner | The built-in rules                 | Open and close                    |
+| A hosted Kubb Studio runner      | Only the repository of a git input | Only close                        |
 
 - "Only close" means a deny list, `false`, and `net.public: false` apply. An `allow` list and `true` do not.

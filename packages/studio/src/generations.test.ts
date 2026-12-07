@@ -48,7 +48,7 @@ describe('createGenerationStore', () => {
     await expect(store.readInput('run-1')).resolves.toBeUndefined()
   })
 
-  it('removes the files of an entry an older agent indexed by jobId, and keeps the entries around a malformed one', async () => {
+  it('removes the files of an entry an older runner indexed by jobId, and keeps the entries around a malformed one', async () => {
     const storage = memoryStorage()
     const older = createGenerationStore({ storage, maxCount: 4, maxMb: 10 })
     await addRun({ store: older, runId: 'old-1', files: { 'a.ts': 'one' } })
