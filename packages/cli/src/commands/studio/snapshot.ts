@@ -1,5 +1,5 @@
 import { define } from 'gunshi'
-import { configArg, logLevelArg, studioConnectionArgs, studioTokenArg } from '../shared.ts'
+import { configArg, logLevelArg, studioConnectionArgs } from '../shared.ts'
 
 export const command = define({
   name: 'snapshot',
@@ -9,7 +9,6 @@ export const command = define({
   args: {
     ...configArg,
     ...studioConnectionArgs,
-    ...studioTokenArg,
     id: {
       type: 'string',
       description: 'Stable identity for the CI runner, such as a pull request. Auto-detected on GitHub Actions, GitLab CI, Bitbucket Pipelines and CircleCI',

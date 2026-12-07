@@ -44,16 +44,6 @@ export const studioConnectionArgs = {
   },
 } as const
 
-/**
- * The `--token` flag, which only `kubb studio snapshot` reads. Deprecated in favor of `KUBB_TOKEN`.
- */
-export const studioTokenArg = {
-  token: {
-    type: 'string',
-    description: 'Deprecated: set KUBB_TOKEN instead, since a flag shows the key in the process list and the shell history. Organization CI API key',
-  },
-} as const
-
 const studioPermissionDescriptions: Record<RunnerPermission, string> = {
   allowRead: 'Read the source of files a generation produced. Asked for once per project when omitted',
   allowReadAst: 'Read the parsed spec (the Kubb AST). Asked for once per project when omitted',

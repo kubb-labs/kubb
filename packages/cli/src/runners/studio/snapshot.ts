@@ -184,21 +184,15 @@ function createSnapshotProblems(hooks: Hookable<KubbHooks>): SnapshotProblems {
   return new SnapshotProblems(hooks)
 }
 
-/** The CI key, from `KUBB_TOKEN` or the deprecated `--token`. */
-function resolveToken(options: SnapshotOptions): string {
-  const token = options.token || process.env.KUBB_TOKEN
+/** The organization CI API key, from `KUBB_TOKEN`. */
+function resolveToken(): string {
+  const token = process.env.KUBB_TOKEN
   if (!token) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: 'An organization CI API key is required. Set KUBB_TOKEN.',
     })
-  }
-  if (options.token) {
-    // On stderr, so a `--json` run keeps stdout to its one JSON line.
-    console.error(
-      `${styleText('yellow', 'Warning:')} --token is deprecated: it shows the CI API key in the process list and the shell history. Set KUBB_TOKEN instead.`,
-    )
   }
   return token
 }
@@ -236,7 +230,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
   })
 
   try {
-    const token = resolveToken(options)
+    const token = resolveToken()
     const { configs } = await loadProjectConfigs(options)
     const ci = resolveCiIdentity(options)
     const pkg = await resolvePackage(options)
@@ -274,7 +268,6 @@ export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }
     (options) =>
       snapshot({
         ...options,
-        token: values.token,
         id: values.id,
         baseId: values.baseId,
         name: values.name,

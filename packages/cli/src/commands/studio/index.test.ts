@@ -83,9 +83,9 @@ describe('studio start flags', () => {
     expect(resolveArgs(startCommand.args!, parseArgs(['-a']), { toKebab: true }).values).toMatchObject({ attach: true })
   })
 
-  it('offers --token on snapshot only, the one command that reads the CI API key', () => {
+  it('offers no --token flag, since the CI API key comes from KUBB_TOKEN only', () => {
     expect(startCommand.args).not.toHaveProperty('token')
-    expect(snapshotCommand.args).toHaveProperty('token')
+    expect(snapshotCommand.args).not.toHaveProperty('token')
   })
 })
 
@@ -102,15 +102,15 @@ describe('studio subcommands', () => {
     vi.restoreAllMocks()
   })
 
-  it.each([['pair'], ['login']])('runs the pairing for kubb studio %s', async (name) => {
-    await runKubb(['studio', name])
+  it('runs the pairing for kubb studio pair', async () => {
+    await runKubb(['studio', 'pair'])
 
     expect(login).toHaveBeenCalledOnce()
     expect(clearCredentials).not.toHaveBeenCalled()
   })
 
-  it.each([['unpair'], ['logout']])('clears the credentials for kubb studio %s', async (name) => {
-    await runKubb(['studio', name])
+  it('clears the credentials for kubb studio unpair', async () => {
+    await runKubb(['studio', 'unpair'])
 
     expect(clearCredentials).toHaveBeenCalledOnce()
     expect(login).not.toHaveBeenCalled()
@@ -123,14 +123,14 @@ describe('studio subcommands', () => {
     expect(connect).not.toHaveBeenCalled()
   })
 
-  it.each([[['run']], [['start', '--attach']], [['start', '-a']], [['connect']]])('stays in the terminal for kubb studio %j', async (args) => {
+  it.each([[['run']], [['start', '--attach']], [['start', '-a']]])('stays in the terminal for kubb studio %j', async (args) => {
     await runKubb(['studio', ...args])
 
     expect(connect).toHaveBeenCalledOnce()
     expect(startWorker).not.toHaveBeenCalled()
   })
 
-  it('lists start, run, stop, pair and unpair in the help, but not connect, login and logout', async () => {
+  it('lists start, run, stop, pair and unpair in the help', async () => {
     const usage = await runKubb(['studio', '--help'])
 
     expect(usage).toMatch(/^\s+start <OPTIONS>\s+Connect this project/m)
@@ -139,5 +139,13 @@ describe('studio subcommands', () => {
     expect(usage).toMatch(/^\s+pair <OPTIONS>\s+Pair this machine/m)
     expect(usage).toMatch(/^\s+unpair <OPTIONS>\s+Forget the stored/m)
     expect(usage).not.toMatch(/^\s+(connect|login|logout)\b/m)
+  })
+
+  it.each([['connect'], ['login'], ['logout']])('no longer runs the removed kubb studio %s', async (name) => {
+    await runKubb(['studio', name]).catch(() => {})
+
+    expect(connect).not.toHaveBeenCalled()
+    expect(login).not.toHaveBeenCalled()
+    expect(clearCredentials).not.toHaveBeenCalled()
   })
 })

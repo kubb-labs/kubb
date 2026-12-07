@@ -86,8 +86,6 @@ The first argument picks the action. Without one, `kubb studio` runs `run`.
 | `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
 | `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
 
-`connect`, `login`, and `logout` still work as older names for `run`, `pair`, and `unpair`.
-
 Studio can stop a runner too, from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
 ## Background connection
@@ -140,7 +138,6 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 | Flag                          | Default             | What it does                                                                                                                    |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `--token <key>`               | `KUBB_TOKEN`        | Deprecated. Organization CI API key. Set `KUBB_TOKEN` instead, since a flag shows the key in the process list and shell history |
 | `--id <id>`                   | Detected            | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)                                                        |
 | `--base-id <id>`              | Detected            | Another CI runner's `--id` to also compare with, such as the base branch's                                                      |
 | `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version                                                   |
