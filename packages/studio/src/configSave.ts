@@ -8,9 +8,9 @@ import { editConfig } from '@internals/shared'
 import { readInstalledExtensions } from './extensions.ts'
 import { isFileInput, MANAGED_INPUT_KINDS } from './generationRun.ts'
 import {
-  AgentMessage,
-  AgentPermission,
-  type AgentPermissions,
+  RunnerMessage,
+  RunnerPermission,
+  type RunnerPermissions,
   type ConfigEdit,
   ConfigEditOperation,
   type SaveConfigInput,
@@ -21,7 +21,7 @@ import { emit, type Session } from './session.ts'
 type KeptEdit = (ConfigEdit & { document?: { fileName: string; text: string } }) | { reason: string }
 
 /**
- * What `saveConfig` reads from the agent. Permissions and mode are functions, since the session can change during a save.
+ * What `saveConfig` reads from the runner. Permissions and mode are functions, since the session can change during a save.
  */
 export type ConfigSaveContext = {
   root: string
@@ -29,13 +29,13 @@ export type ConfigSaveContext = {
   configPath: string
   hooks: Hookable<KubbHooks>
   session: Session
-  permissions: () => AgentPermissions
+  permissions: () => RunnerPermissions
   managed: () => boolean
   /**
    * Why a command that touches the project cannot start right now.
    */
-  busy: () => AgentMessage | undefined
-  warn: (warning: { message: string; permission?: AgentPermission }) => Promise<void>
+  busy: () => RunnerMessage | undefined
+  warn: (warning: { message: string; permission?: RunnerPermission }) => Promise<void>
   logCommand: (command: 'saveConfig', info: string, requestedBy?: string) => Promise<void>
 }
 
@@ -57,7 +57,7 @@ function isSetInputEdit(edit: ConfigEdit): edit is SetInputEdit {
 
 /**
  * Whether `input` is an http(s) URL or git repository on a host that is not public. A generation trusts the host
- * of its input, so Studio must not set one that reaches the agent's own network.
+ * of its input, so Studio must not set one that reaches the runner's own network.
  */
 async function isPrivateUrlInput(input: string): Promise<boolean> {
   const target = input.replace(/^git\+/i, '')
@@ -74,14 +74,14 @@ async function isPrivateUrlInput(input: string): Promise<boolean> {
   return !addresses.length || addresses.some((address) => !isPublicAddress(address))
 }
 
-async function refusedInput({ input, kind, context }: { input: string; kind: InputKind; context: ConfigSaveContext }): Promise<AgentMessage | undefined> {
+async function refusedInput({ input, kind, context }: { input: string; kind: InputKind; context: ConfigSaveContext }): Promise<RunnerMessage | undefined> {
   const isFilePath = isFileInput(input, kind)
-  if (context.managed() && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return AgentMessage.MANAGED_INPUT_KIND
+  if (context.managed() && (!MANAGED_INPUT_KINDS.has(kind) || isFilePath)) return RunnerMessage.MANAGED_INPUT_KIND
   // The next generation reads the file itself, outside the `$ref` limit, so a symlink must not lead outside the project.
   if (isFilePath && !(await isRealPathInside({ target: path.resolve(context.root, input), base: context.root }))) {
-    return AgentMessage.INPUT_OUTSIDE_PROJECT
+    return RunnerMessage.INPUT_OUTSIDE_PROJECT
   }
-  if (await isPrivateUrlInput(input)) return AgentMessage.INPUT_PRIVATE_HOST
+  if (await isPrivateUrlInput(input)) return RunnerMessage.INPUT_PRIVATE_HOST
   return undefined
 }
 
@@ -95,8 +95,8 @@ function toDocumentEdit(edit: SetInputEdit): KeptEdit {
 async function keepInput({ edit, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {
   if (!isSetInputEdit(edit)) return edit
   if (!context.permissions().allowSaveInput) {
-    await context.warn({ message: `Ignored the spec to save: ${AgentMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: AgentPermission.SAVE_INPUT })
-    return { reason: AgentMessage.SAVE_INPUT_NOT_ALLOWED }
+    await context.warn({ message: `Ignored the spec to save: ${RunnerMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: RunnerPermission.SAVE_INPUT })
+    return { reason: RunnerMessage.SAVE_INPUT_NOT_ALLOWED }
   }
   const kind = getInputKind(edit.input)
   const reason = await refusedInput({ input: edit.input, kind, context })
@@ -175,8 +175,8 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
   const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
   if (!context.permissions().allowConfigEdit) {
-    await context.warn({ message: `Ignored save: ${AgentMessage.CONFIG_EDIT_NOT_ALLOWED}`, permission: AgentPermission.CONFIG_EDIT })
-    return refuse(AgentMessage.CONFIG_EDIT_NOT_ALLOWED)
+    await context.warn({ message: `Ignored save: ${RunnerMessage.CONFIG_EDIT_NOT_ALLOWED}`, permission: RunnerPermission.CONFIG_EDIT })
+    return refuse(RunnerMessage.CONFIG_EDIT_NOT_ALLOWED)
   }
 
   // A running generation reloads the config, so it would see half the change.

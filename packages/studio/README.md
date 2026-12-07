@@ -26,7 +26,7 @@ Kubb Studio client runtime.
 
 Connects a Kubb project to [Kubb Studio](https://kubb.studio) through typed Cap'n Web RPC over one
 authenticated WebSocket, and publishes snapshots from CI in one HTTP request. It backs the `kubb studio`
-CLI command and the `kubblabs/kubb-agent` Docker image. `serveAgent` serves the same commands to one
+CLI command and the `kubblabs/kubb-runner` Docker image. `serveRunner` serves the same commands to one
 local peer over a pipe, which is how Studio's sandbox runs Kubb in the browser.
 
 Most people never install this directly. Reach for `kubb studio` instead, which pairs your machine
@@ -42,32 +42,32 @@ npm install @kubb/studio
 
 Every permission is off by default, and each covers one trust boundary:
 
-| Option            | What it grants                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `allowWrite`      | Generated files are written to the project. Off means the agent writes them to a temporary folder and deletes it after the run. |
-| `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes. They run only when `allowWrite` is on too.         |
-| `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                                                           |
-| `allowInstall`    | Studio may install extensions with `kubb add`. Needs `allowConfigEdit` too.                                                     |
-| `allowUpdate`     | Studio may update installed extensions with `kubb update`. `kubb.config.ts` stays as it is.                                     |
-| `allowRemove`     | Studio may remove extensions with `kubb remove`. Needs `allowConfigEdit` too.                                                   |
-| `allowSaveInput`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it. Needs `allowConfigEdit` too.                     |
-| `allowRead`       | Studio may read existing output files and the files a generation produced.                                                      |
-| `allowReadAst`    | Studio may read back the parsed spec (the Kubb AST).                                                                            |
+| Option            | What it grants                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `allowWrite`      | Generated files are written to the project. Off means the runner writes them to a temporary folder and deletes it after the run. |
+| `allowExec`       | The formatter, the linter, and `output.postGenerate` run as child processes. They run only when `allowWrite` is on too.          |
+| `allowConfigEdit` | Studio may change plugin options in `kubb.config.ts`.                                                                            |
+| `allowInstall`    | Studio may install extensions with `kubb add`. Needs `allowConfigEdit` too.                                                      |
+| `allowUpdate`     | Studio may update installed extensions with `kubb update`. `kubb.config.ts` stays as it is.                                      |
+| `allowRemove`     | Studio may remove extensions with `kubb remove`. Needs `allowConfigEdit` too.                                                    |
+| `allowSaveInput`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it. Needs `allowConfigEdit` too.                      |
+| `allowRead`       | Studio may read existing output files and the files a generation produced.                                                       |
+| `allowReadAst`    | Studio may read back the parsed spec (the Kubb AST).                                                                             |
 
 ## Serve a local peer
 
-`serveAgent` needs no pairing or token. `lineTransport` sends one JSON message per line, here over stdin and stdout,
+`serveRunner` needs no pairing or token. `lineTransport` sends one JSON message per line, here over stdin and stdout,
 and ends `output` when the session ends:
 
 ```ts
-import { lineTransport, serveAgent } from '@kubb/studio'
+import { lineTransport, serveRunner } from '@kubb/studio'
 
-await serveAgent({
+await serveRunner({
   transport: lineTransport({ input: process.stdin, output: process.stdout }),
   configPath: 'kubb.config.ts',
   loadConfigs,
   version: '1.0.0',
-  agentType: 'managed',
+  runnerType: 'managed',
 })
 ```
 

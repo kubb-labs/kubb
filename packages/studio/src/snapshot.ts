@@ -424,8 +424,8 @@ function isOptionalChanges(value: unknown): boolean {
 
 // Checks the fields `kubb studio snapshot` prints, so a malformed answer fails here and not while printing.
 function isPublishedSnapshot(value: unknown): value is PublishedSnapshot {
-  if (!isPlainObject(value) || !isPlainObject(value.agent)) return false
-  if (!isStringArray([value.id, value.url, value.snapshotIdUrl, value.expiresAt, value.agent.id])) return false
+  if (!isPlainObject(value) || !isPlainObject(value.runner)) return false
+  if (!isStringArray([value.id, value.url, value.snapshotIdUrl, value.expiresAt, value.runner.id])) return false
   if (value.webUrl !== undefined && typeof value.webUrl !== 'string') return false
   return isOptionalChanges(value.changes) && isOptionalChanges(value.branchChanges)
 }

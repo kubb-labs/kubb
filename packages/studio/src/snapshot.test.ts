@@ -184,10 +184,10 @@ describe('createSnapshot', () => {
     url: '/packages/ci/acme-api.tgz',
     snapshotIdUrl: '/snapshots/snap-1.tgz',
     expiresAt: '2026-12-28T00:00:00.000Z',
-    agent: { id: 'agent-1', name: 'ci', slug: 'ci' },
+    runner: { id: 'runner-1', name: 'ci', slug: 'ci' },
   }
 
-  it('sends one multipart request with the metadata, the agent-compatible hashes and the tarball', async () => {
+  it('sends one multipart request with the metadata, the runner-compatible hashes and the tarball', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot: published }, { status: 201 }))
 
     await expect(createSnapshot({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(published)
@@ -294,7 +294,7 @@ describe('createSnapshot', () => {
   it.each([
     ['no snapshot', {}],
     ['a snapshot without a url', { snapshot: { ...published, url: undefined } }],
-    ['a snapshot without an agent', { snapshot: { ...published, agent: undefined } }],
+    ['a snapshot without a runner', { snapshot: { ...published, runner: undefined } }],
     ['changes without file lists', { snapshot: { ...published, changes: { base: null } } }],
     ['a webUrl that is not a string', { snapshot: { ...published, webUrl: 42 } }],
     ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], changed: [], removed: [] } } }],

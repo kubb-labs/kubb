@@ -47,7 +47,7 @@ describe('routeStudioFlags', () => {
 })
 
 describe('studio start flags', () => {
-  it('parses the command kubb_pair_agent hands out: no exec, no browser', () => {
+  it('parses the command kubb_pair_runner hands out: no exec, no browser', () => {
     const tokens = parseArgs([
       '--allow-write',
       '--allow-read',

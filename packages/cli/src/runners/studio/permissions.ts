@@ -2,7 +2,7 @@ import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { isCIEnvironment } from '@internals/utils'
-import { AgentPermission } from '@kubb/studio/protocol'
+import { RunnerPermission } from '@kubb/studio/protocol'
 import { toPermissionFlag } from '../../ui/text.ts'
 import { canUseTTY } from '../../utils/env.ts'
 import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
@@ -12,7 +12,7 @@ import type { StudioOptions } from './run.ts'
  * What each permission is asked as, in the order the list shows them.
  */
 const PERMISSION_PROMPTS: Record<
-  AgentPermission,
+  RunnerPermission,
   {
     /**
      * Short label for status output and the connect summary.
@@ -22,25 +22,25 @@ const PERMISSION_PROMPTS: Record<
     hint: string
   }
 > = {
-  [AgentPermission.READ]: { label: 'read source', title: () => 'Read generated files', hint: 'show code in the browser' },
-  [AgentPermission.READ_AST]: { label: 'read spec', title: () => 'Read the parsed spec', hint: 'browse schemas and operations' },
-  [AgentPermission.WRITE]: { label: 'write files', title: () => 'Write files to disk', hint: 'generate from the browser' },
-  [AgentPermission.CONFIG_EDIT]: { label: 'edit config', title: (configPath) => `Change ${configPath}`, hint: 'edit plugin options' },
-  [AgentPermission.INSTALL]: { label: 'add plugins', title: () => 'Install extensions from the registry', hint: 'kubb add from the browser' },
-  [AgentPermission.UPDATE]: { label: 'update plugins', title: () => 'Update installed extensions', hint: 'kubb update from the browser' },
-  [AgentPermission.REMOVE]: { label: 'remove plugins', title: () => 'Remove extensions', hint: 'kubb remove from the browser' },
-  [AgentPermission.SAVE_INPUT]: {
+  [RunnerPermission.READ]: { label: 'read source', title: () => 'Read generated files', hint: 'show code in the browser' },
+  [RunnerPermission.READ_AST]: { label: 'read spec', title: () => 'Read the parsed spec', hint: 'browse schemas and operations' },
+  [RunnerPermission.WRITE]: { label: 'write files', title: () => 'Write files to disk', hint: 'generate from the browser' },
+  [RunnerPermission.CONFIG_EDIT]: { label: 'edit config', title: (configPath) => `Change ${configPath}`, hint: 'edit plugin options' },
+  [RunnerPermission.INSTALL]: { label: 'add plugins', title: () => 'Install extensions from the registry', hint: 'kubb add from the browser' },
+  [RunnerPermission.UPDATE]: { label: 'update plugins', title: () => 'Update installed extensions', hint: 'kubb update from the browser' },
+  [RunnerPermission.REMOVE]: { label: 'remove plugins', title: () => 'Remove extensions', hint: 'kubb remove from the browser' },
+  [RunnerPermission.SAVE_INPUT]: {
     label: 'save input',
     title: (configPath) => `Save the spec from Studio as the input in ${configPath}`,
     hint: 'keep a pasted spec, URL, or git file',
   },
-  [AgentPermission.EXEC]: { label: 'run tools', title: () => 'Run the formatter, linter, and postGenerate', hint: 'after each generation' },
+  [RunnerPermission.EXEC]: { label: 'run tools', title: () => 'Run the formatter, linter, and postGenerate', hint: 'after each generation' },
 }
 
-const PERMISSIONS = Object.entries(PERMISSION_PROMPTS).map(([key, prompt]) => ({ key: key as AgentPermission, ...prompt }))
+const PERMISSIONS = Object.entries(PERMISSION_PROMPTS).map(([key, prompt]) => ({ key: key as RunnerPermission, ...prompt }))
 
 /** The labels of the granted permissions, for the connect summary. */
-export function formatPermissionSummary(granted: Record<AgentPermission, boolean>): string {
+export function formatPermissionSummary(granted: Record<RunnerPermission, boolean>): string {
   return (
     PERMISSIONS.filter(({ key }) => granted[key])
       .map(({ label }) => label)
@@ -52,7 +52,7 @@ export function formatPermissionSummary(granted: Record<AgentPermission, boolean
  * Two permissions per row, each marked granted or not, with the flags that grant the missing ones
  * after the last row. For `kubb studio status`.
  */
-export function formatPermissionRows(granted: Partial<Record<AgentPermission, boolean>>): Array<string> {
+export function formatPermissionRows(granted: Partial<Record<RunnerPermission, boolean>>): Array<string> {
   const width = Math.max(...PERMISSIONS.map(({ label }) => label.length))
   const cells = PERMISSIONS.map(({ key, label }) => `${granted[key] ? styleText('green', '✓') : styleText('red', '✖')} ${label.padEnd(width)}`)
   const rows = Array.from({ length: Math.ceil(cells.length / 2) }, (_, index) => cells.slice(index * 2, index * 2 + 2).join('  '))
@@ -73,11 +73,11 @@ export async function resolvePermissions(
   credentials: Credentials,
   configPath: string = KUBB_CONFIG_FILENAME,
   { edit = false }: { edit?: boolean } = {},
-): Promise<Record<AgentPermission, boolean>> {
+): Promise<Record<RunnerPermission, boolean>> {
   const project = getProjectRoot()
   const remembered = credentials.projects?.[project]
   const granted = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, options.permission[key] || remembered?.[key] === true])) as Record<
-    AgentPermission,
+    RunnerPermission,
     boolean
   >
   // `edit` asks again for every permission no flag grants, with the saved ones checked.

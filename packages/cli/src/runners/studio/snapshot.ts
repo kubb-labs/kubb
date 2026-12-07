@@ -65,7 +65,7 @@ function absoluteUrl(studioUrl: string, path: string): string {
 
 type SnapshotResult = {
   id: string
-  /** Sequence number on the CI agent, when Studio sends one. */
+  /** Sequence number on the CI runner, when Studio sends one. */
   number?: number
   name: string | null
   version: string | null
@@ -75,8 +75,8 @@ type SnapshotResult = {
   /** Studio page of the snapshot, when Studio sends one. */
   webUrl?: string
   expiresAt: string
-  agentUrl: string
-  /** What changed since the previous snapshot of this package on this agent. */
+  runnerUrl: string
+  /** What changed since the previous snapshot of this package on this runner. */
   changes?: SnapshotChanges
   /** What differs from the latest snapshot of the base branch, named by `branch`. */
   branchChanges?: BranchSnapshotChanges & { branch: string }
@@ -93,7 +93,7 @@ function toResult({ studioUrl, snapshot, ci }: { studioUrl: string; snapshot: Pu
     snapshotIdUrl: absoluteUrl(studioUrl, snapshot.snapshotIdUrl),
     webUrl: snapshot.webUrl ? absoluteUrl(studioUrl, snapshot.webUrl) : undefined,
     expiresAt: snapshot.expiresAt,
-    agentUrl: absoluteUrl(studioUrl, `/agents/${snapshot.agent.slug ?? snapshot.agent.id}`),
+    runnerUrl: absoluteUrl(studioUrl, `/runners/${snapshot.runner.slug ?? snapshot.runner.id}`),
     changes: snapshot.changes,
     branchChanges: snapshot.branchChanges && ci.base ? { ...snapshot.branchChanges, branch: ci.base.branch } : undefined,
   }
@@ -213,7 +213,7 @@ async function resolvePackage(options: SnapshotOptions): Promise<{ name: string;
 
 /**
  * Generates the project, packs it, and publishes it to Kubb Studio in one request, under the CI
- * agent the run's identity names. A `--json` run that fails at any step prints the failure as JSON.
+ * runner the run's identity names. A `--json` run that fails at any step prints the failure as JSON.
  */
 export async function snapshot(options: SnapshotOptions): Promise<void> {
   const logLevel = logLevelMap[options.logLevel ?? 'info']

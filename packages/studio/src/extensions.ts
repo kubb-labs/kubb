@@ -5,9 +5,9 @@ import path from 'node:path'
 import { readInstalledPackages } from '@kubb/core'
 import { BUNDLED_PACKAGES, readImports, RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import {
-  AgentMessage,
-  AgentPermission,
-  type AgentPermissions,
+  RunnerMessage,
+  RunnerPermission,
+  type RunnerPermissions,
   type InstallExtensionInput,
   type InstallExtensionResult,
   type InstalledExtensions,
@@ -21,17 +21,17 @@ import type { RunToolResult } from './runTool.ts'
 /** `owner/slug` or `slug`, as `kubb add` takes it. Checked before it becomes an argument. */
 const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/
 
-/** What the extension commands read from the agent. */
+/** What the extension commands read from the runner. */
 export type ExtensionCommandContext = {
   root: string
   configFile: string
   kubbBin?: string
-  permissions: AgentPermissions
+  permissions: RunnerPermissions
   /**
-   * Why a command that touches the project cannot start right now, as an {@link AgentMessage}.
+   * Why a command that touches the project cannot start right now, as a {@link RunnerMessage}.
    */
-  busy: () => AgentMessage | undefined
-  warn: (warning: { message: string; permission?: AgentPermission }) => Promise<void>
+  busy: () => RunnerMessage | undefined
+  warn: (warning: { message: string; permission?: RunnerPermission }) => Promise<void>
   logCommand: (command: 'installExtension' | 'updateExtensions' | 'removeExtension', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
   runKubb: (input: { bin: string; args: Array<string> }) => Promise<RunToolResult>
 }
@@ -46,7 +46,7 @@ function findKubbBin(root: string): string | undefined {
     .find((bin) => existsSync(bin))
 }
 
-// Not cached: the user can install a plugin while the agent runs. Keeps each project
+// Not cached: the user can install a plugin while the runner is up. Keeps each project
 // dependency, config import and built-in that resolves and ships a valid `kubb-extension.json`.
 export async function readInstalledExtensions({ root, source }: { root: string; source: Promise<string> }): Promise<InstalledExtensions> {
   // A config that cannot be read or parsed adds no imports, and the built-ins are still listed.
@@ -110,7 +110,7 @@ async function readDependencies(root: string): Promise<Array<string>> {
   return [...Object.keys(packageJSON?.dependencies ?? {}), ...Object.keys(packageJSON?.devDependencies ?? {})]
 }
 
-type Refusal = { reason: AgentMessage; permission?: AgentPermission }
+type Refusal = { reason: RunnerMessage; permission?: RunnerPermission }
 
 /**
  * Checks, in order, the registry ids, each grant, a running command, and the `kubb` bin. Returns the
@@ -124,7 +124,7 @@ async function checkCommand({
 }: {
   label: string
   validIds: boolean
-  grants: Array<[granted: boolean, reason: AgentMessage, permission: AgentPermission]>
+  grants: Array<[granted: boolean, reason: RunnerMessage, permission: RunnerPermission]>
   context: ExtensionCommandContext
 }): Promise<{ refusal: Refusal } | { bin: string }> {
   const { root, kubbBin = findKubbBin(root) } = context
@@ -141,15 +141,15 @@ function firstRefusal({
   kubbBin,
 }: {
   validIds: boolean
-  grants: Array<[granted: boolean, reason: AgentMessage, permission: AgentPermission]>
-  busy: AgentMessage | undefined
+  grants: Array<[granted: boolean, reason: RunnerMessage, permission: RunnerPermission]>
+  busy: RunnerMessage | undefined
   kubbBin: string | undefined
 }): Refusal | { bin: string } {
-  if (!validIds) return { reason: AgentMessage.REGISTRY_ID_INVALID }
+  if (!validIds) return { reason: RunnerMessage.REGISTRY_ID_INVALID }
   const missing = grants.find(([granted]) => !granted)
   if (missing) return { reason: missing[1], permission: missing[2] }
   if (busy) return { reason: busy }
-  return kubbBin ? { bin: kubbBin } : { reason: AgentMessage.KUBB_NOT_INSTALLED }
+  return kubbBin ? { bin: kubbBin } : { reason: RunnerMessage.KUBB_NOT_INSTALLED }
 }
 
 const isRegistryId = (id: unknown): id is string => typeof id === 'string' && REGISTRY_ID.test(id)
@@ -182,8 +182,8 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
     label: 'install',
     validIds: isRegistryId(input?.id),
     grants: [
-      [permissions.allowInstall, AgentMessage.INSTALL_NOT_ALLOWED, AgentPermission.INSTALL],
-      [permissions.allowConfigEdit, AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT],
+      [permissions.allowInstall, RunnerMessage.INSTALL_NOT_ALLOWED, RunnerPermission.INSTALL],
+      [permissions.allowConfigEdit, RunnerMessage.CONFIG_EDIT_NOT_ALLOWED, RunnerPermission.CONFIG_EDIT],
     ],
     context,
   })
@@ -207,7 +207,7 @@ export async function updateExtensions(input: UpdateExtensionsInput, context: Ex
   const checked = await checkCommand({
     label: 'update',
     validIds: Array.isArray(ids) && ids.every(isRegistryId),
-    grants: [[context.permissions.allowUpdate, AgentMessage.UPDATE_NOT_ALLOWED, AgentPermission.UPDATE]],
+    grants: [[context.permissions.allowUpdate, RunnerMessage.UPDATE_NOT_ALLOWED, RunnerPermission.UPDATE]],
     context,
   })
   if ('refusal' in checked) return { updated: false, ...checked.refusal }
@@ -231,8 +231,8 @@ export async function removeExtension(input: RemoveExtensionInput, context: Exte
     label: 'remove',
     validIds: isRegistryId(input?.id),
     grants: [
-      [permissions.allowRemove, AgentMessage.REMOVE_NOT_ALLOWED, AgentPermission.REMOVE],
-      [permissions.allowConfigEdit, AgentMessage.CONFIG_EDIT_NOT_ALLOWED, AgentPermission.CONFIG_EDIT],
+      [permissions.allowRemove, RunnerMessage.REMOVE_NOT_ALLOWED, RunnerPermission.REMOVE],
+      [permissions.allowConfigEdit, RunnerMessage.CONFIG_EDIT_NOT_ALLOWED, RunnerPermission.CONFIG_EDIT],
     ],
     context,
   })

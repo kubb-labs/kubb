@@ -273,10 +273,10 @@ const diagnosticCatalog = {
   },
   studioRefused: {
     code: 'KUBB_STUDIO_REFUSED',
-    title: 'Kubb Studio refused the agent',
+    title: 'Kubb Studio refused the runner',
     cause:
-      'Kubb Studio did not accept the pairing code or the agent token. A code works once and for 5 minutes, and a token stops working once it expires or is revoked.',
-    fix: 'An agent an MCP client paired needs a new code from the `kubb_pair_agent` tool. Any other agent pairs again with `kubb studio pair`.',
+      'Kubb Studio did not accept the pairing code or the runner token. A code works once and for 5 minutes, and a token stops working once it expires or is revoked.',
+    fix: 'A runner an MCP client paired needs a new code from the `kubb_pair_runner` tool. Any other runner pairs again with `kubb studio pair`.',
   },
   configNotFound: {
     code: 'KUBB_CONFIG_NOT_FOUND',
@@ -339,7 +339,7 @@ const diagnosticCatalog = {
   studioNotPaired: {
     code: 'KUBB_STUDIO_NOT_PAIRED',
     title: 'Not paired with Kubb Studio',
-    cause: 'This machine holds no agent token for the Kubb Studio URL, and it cannot pair here, for example in CI.',
+    cause: 'This machine holds no runner token for the Kubb Studio URL, and it cannot pair here, for example in CI.',
     fix: 'Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio snapshot` or set `KUBB_STUDIO_PAIRING_CODE`.',
   },
   studioWorkerFailed: {
@@ -351,19 +351,19 @@ const diagnosticCatalog = {
   studioProtocol: {
     code: 'KUBB_STUDIO_PROTOCOL',
     title: 'Unexpected Kubb Studio response',
-    cause: 'Kubb Studio answered a pairing or token request without the fields the agent needs.',
+    cause: 'Kubb Studio answered a pairing or token request without the fields the runner needs.',
     fix: 'Try again later. If it keeps failing, check the Kubb Studio status and update `@kubb/cli`.',
   },
   studioIncompatible: {
     code: 'KUBB_STUDIO_INCOMPATIBLE',
-    title: 'Agent too old for Kubb Studio',
-    cause: 'Kubb Studio closed the connection because it needs a newer agent protocol than this Kubb version speaks.',
-    fix: 'Upgrade `kubb` in the project, or pull the latest Kubb agent image, then connect again.',
+    title: 'Runner too old for Kubb Studio',
+    cause: 'Kubb Studio closed the connection because it needs a newer runner protocol than this Kubb version speaks.',
+    fix: 'Upgrade `kubb` in the project, or pull the latest `kubblabs/kubb-runner` image, then connect again.',
   },
   studioCommandRefused: {
     code: 'KUBB_STUDIO_COMMAND_REFUSED',
     title: 'Studio command refused',
-    cause: 'The agent refused a command from Kubb Studio: a permission is missing, another command is running, or the request is invalid.',
+    cause: 'The runner refused a command from Kubb Studio: a permission is missing, another command is running, or the request is invalid.',
     fix: 'Read the message. Grant a missing permission with `kubb studio permissions`, or wait for the running command to finish.',
   },
   performance: {

@@ -7,14 +7,14 @@ import * as prompts from '@clack/prompts'
 import * as utils from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
 import {
-  type ConnectAgentOptions,
-  connectAgent,
-  InvalidAgentTokenError,
+  type ConnectRunnerOptions,
+  connectRunner,
+  InvalidRunnerTokenError,
   PairingCanceledError,
   PairingCodeError,
-  pairAgent,
+  pairRunner,
   redeemPairingCode,
-  renewAgentToken,
+  renewRunnerToken,
 } from '@kubb/studio'
 import * as env from '../../utils/env.ts'
 import * as config from '../../config.ts'
@@ -36,10 +36,10 @@ vi.mock('@clack/prompts', () => ({
 }))
 vi.mock('@kubb/studio', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kubb/studio')>()),
-  connectAgent: vi.fn(),
-  pairAgent: vi.fn(),
+  connectRunner: vi.fn(),
+  pairRunner: vi.fn(),
   redeemPairingCode: vi.fn(),
-  renewAgentToken: vi.fn(),
+  renewRunnerToken: vi.fn(),
 }))
 
 const multiselect = vi.mocked(prompts.multiselect)
@@ -61,7 +61,7 @@ const options: StudioOptions = {
   autoOpen: false,
 }
 
-const credentials: Credentials = { studioUrl: options.studioUrl, token: 'token', issuedAt: new Date().toISOString(), agentId: 'id', agentSlug: 'slug' }
+const credentials: Credentials = { studioUrl: options.studioUrl, token: 'token', issuedAt: new Date().toISOString(), runnerId: 'id', runnerSlug: 'slug' }
 
 type ProjectOptions = {
   /**
@@ -95,7 +95,7 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
   const copy = vi.spyOn(utils, 'copyToClipboard').mockResolvedValue(true)
   multiselect.mockResolvedValue([])
   // A Studio without the refresh route, unless a test says otherwise.
-  vi.mocked(renewAgentToken).mockResolvedValue(null)
+  vi.mocked(renewRunnerToken).mockResolvedValue(null)
 
   return {
     write,
@@ -123,11 +123,11 @@ afterEach(async () => {
 })
 
 /**
- * Mocks a browser pairing the user approves. `agentId` is what decides whether the reauthenticated
- * agent keeps the stored credential's identity, and so its saved project permissions.
+ * Mocks a browser pairing the user approves. `runnerId` is what decides whether the reauthenticated
+ * runner keeps the stored credential's identity, and so its saved project permissions.
  */
-function mockPairing(agentId: string = credentials.agentId, organizationSlug?: string) {
-  vi.mocked(pairAgent).mockImplementation(async ({ onCode }) => {
+function mockPairing(runnerId: string = credentials.runnerId, organizationSlug?: string) {
+  vi.mocked(pairRunner).mockImplementation(async ({ onCode }) => {
     await onCode(
       {
         device_code: 'device',
@@ -140,7 +140,7 @@ function mockPairing(agentId: string = credentials.agentId, organizationSlug?: s
       1,
     )
 
-    return { token: 'new-token', agent: { id: agentId, slug: 'slug', name: 'demo' }, ...(organizationSlug && { organization: { slug: organizationSlug } }) }
+    return { token: 'new-token', runner: { id: runnerId, slug: 'slug', name: 'demo' }, ...(organizationSlug && { organization: { slug: organizationSlug } }) }
   })
 }
 
@@ -192,13 +192,13 @@ describe('runStudio', () => {
 })
 
 describe('login', () => {
-  it('pairs this machine as a cli agent and stores the approved token', async () => {
+  it('pairs this machine as a cli runner and stores the approved token', async () => {
     using project = stubProject()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     mockPairing()
 
-    await expect(login(options)).resolves.toMatchObject({ token: 'new-token', agentId: credentials.agentId })
-    expect(pairAgent).toHaveBeenCalledWith(expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret' }))
+    await expect(login(options)).resolves.toMatchObject({ token: 'new-token', runnerId: credentials.runnerId })
+    expect(pairRunner).toHaveBeenCalledWith(expect.objectContaining({ type: 'local', studioUrl: options.studioUrl, machineId: 'machine-secret' }))
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', issuedAt: expect.any(String) }))
   })
 
@@ -213,7 +213,7 @@ describe('login', () => {
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: saved.projects }))
   })
 
-  it('pairs with a new agent key and stores it with the token', async () => {
+  it('pairs with a new runner key and stores it with the token', async () => {
     using project = stubProject()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     mockPairing()
@@ -221,7 +221,7 @@ describe('login', () => {
     const stored = await login(options)
 
     expect(stored.privateKey).toMatch(/^-----BEGIN PRIVATE KEY-----/)
-    expect(pairAgent).toHaveBeenCalledWith(expect.objectContaining({ privateKey: stored.privateKey }))
+    expect(pairRunner).toHaveBeenCalledWith(expect.objectContaining({ privateKey: stored.privateKey }))
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'new-token', privateKey: stored.privateKey }))
   })
 
@@ -229,7 +229,7 @@ describe('login', () => {
     using project = stubProject()
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
-    mockPairing(credentials.agentId, 'kubb-labs')
+    mockPairing(credentials.runnerId, 'kubb-labs')
 
     await login(options)
 
@@ -353,26 +353,26 @@ function fakeTty() {
 
 const connected = {
   url: options.studioUrl,
-  versions: { studio: '1.0.0', kubb: '5.0.0', agent: '0.0.0' },
-  agent: { slug: 'slug' },
+  versions: { studio: '1.0.0', kubb: '5.0.0', runner: '0.0.0' },
+  runner: { slug: 'slug' },
   studioVersion: '1.0.0',
 }
 
 /**
- * A `connectAgent` stand-in. Each call runs the next queued attempt: `rejected` throws what the
+ * A `connectRunner` stand-in. Each call runs the next queued attempt: `rejected` throws what the
  * runtime throws when Studio turns the token down, `connected then rejected` announces the
  * session before it throws, and a call past the queue returns like a shutdown.
  */
 function mockConnection(...attempts: Array<'rejected' | 'connected then rejected'>) {
-  const calls: Array<ConnectAgentOptions> = []
+  const calls: Array<ConnectRunnerOptions> = []
 
-  vi.mocked(connectAgent).mockImplementation(async (connectOptions) => {
+  vi.mocked(connectRunner).mockImplementation(async (connectOptions) => {
     // The token as the socket would read it when it opens.
     calls.push({ ...connectOptions, token: typeof connectOptions.token === 'function' ? await connectOptions.token() : connectOptions.token })
     const attempt = attempts[calls.length - 1]
     if (!attempt) return
     if (attempt === 'connected then rejected') await connectOptions.hooks?.callHook('studio:connected', connected)
-    throw new InvalidAgentTokenError(options.studioUrl)
+    throw new InvalidRunnerTokenError(options.studioUrl)
   })
 
   return calls
@@ -397,7 +397,7 @@ describe('connect', () => {
     await expect(connect(hosted)).rejects.toMatchObject({ diagnostic: { help: 'Run `kubb studio pair` to pair again.' } })
   })
 
-  it('pairs again interactively and carries saved permissions forward for the same agent identity', async () => {
+  it('pairs again interactively and carries saved permissions forward for the same runner identity', async () => {
     using project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowWrite: true } } } })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     mockPairing()
@@ -409,17 +409,17 @@ describe('connect', () => {
     expect(calls.map(({ token }) => token)).toStrictEqual(['token', 'new-token'])
   })
 
-  it('does not carry saved permissions forward when the new agent identity differs', async () => {
+  it('does not carry saved permissions forward when the new runner identity differs', async () => {
     using project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowWrite: true } } } })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    mockPairing('a-different-agent')
+    mockPairing('a-different-runner')
     const calls = mockConnection('rejected')
 
     await connect(options)
 
     const written = project.write.mock.calls.map(([call]) => call).find((call) => call.token === 'new-token')
     expect(written?.projects).toBeUndefined()
-    // The permissions were granted to the previous agent, so the new one is asked again rather
+    // The permissions were granted to the previous runner, so the new one is asked again rather
     // than inheriting them.
     expect(calls[1]?.permissions).toMatchObject({ allowWrite: false })
   })
@@ -427,11 +427,11 @@ describe('connect', () => {
   it('exits cleanly when the user cancels pairing again', async () => {
     using _project = stubProject({ stored: credentials })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(pairAgent).mockRejectedValue(new PairingCanceledError())
+    vi.mocked(pairRunner).mockRejectedValue(new PairingCanceledError())
     mockConnection('rejected')
 
     await expect(connect(options)).resolves.toBeUndefined()
-    expect(connectAgent).toHaveBeenCalledOnce()
+    expect(connectRunner).toHaveBeenCalledOnce()
   })
 
   it('stops instead of pairing forever when the newly approved token is rejected before it connects', async () => {
@@ -441,7 +441,7 @@ describe('connect', () => {
     mockConnection('rejected', 'rejected')
 
     await expect(connect(options)).rejects.toThrow(/rejected the newly approved token/)
-    expect(pairAgent).toHaveBeenCalledTimes(1)
+    expect(pairRunner).toHaveBeenCalledTimes(1)
   })
 
   it('pairs again for a later rejection once the new token has connected', async () => {
@@ -452,7 +452,7 @@ describe('connect', () => {
 
     await connect(options)
 
-    expect(pairAgent).toHaveBeenCalledTimes(2)
+    expect(pairRunner).toHaveBeenCalledTimes(2)
   })
 
   it.each([
@@ -460,13 +460,13 @@ describe('connect', () => {
     ['stored by a release without token refresh', { issuedAt: undefined }],
   ])('refreshes a token %s before it connects, and stores the new one', async (_case, issued) => {
     using project = stubProject({ stored: { ...credentials, ...issued } })
-    vi.mocked(renewAgentToken).mockResolvedValueOnce({ token: 'refreshed-token' })
+    vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     const calls = mockConnection()
     const onCredentials = vi.fn()
 
     await connect(options, { onCredentials })
 
-    expect(renewAgentToken).toHaveBeenCalledWith(expect.objectContaining({ studioUrl: options.studioUrl, token: 'token', machineId: 'machine-secret' }))
+    expect(renewRunnerToken).toHaveBeenCalledWith(expect.objectContaining({ studioUrl: options.studioUrl, token: 'token', machineId: 'machine-secret' }))
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token', issuedAt: expect.any(String) }))
     expect(calls.map(({ token }) => token)).toStrictEqual(['refreshed-token'])
     expect(onCredentials).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token' }))
@@ -478,7 +478,7 @@ describe('connect', () => {
     vi.mocked(credentialsStore.readCredentials)
       .mockResolvedValueOnce(stale)
       .mockResolvedValue({ ...stale, token: 'paired-elsewhere' })
-    vi.mocked(renewAgentToken).mockResolvedValueOnce({ token: 'refreshed-token' })
+    vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     mockConnection()
 
     await connect(options)
@@ -486,14 +486,14 @@ describe('connect', () => {
     expect(project.write).not.toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token' }))
   })
 
-  it('hands the stored agent key to the connection and the refresh, and connects without one when it has none', async () => {
+  it('hands the stored runner key to the connection and the refresh, and connects without one when it has none', async () => {
     using _project = stubProject({ stored: { ...credentials, issuedAt: undefined, privateKey: 'pem' } })
     const calls = mockConnection()
 
     await connect(options)
 
     expect(calls[0]?.privateKey).toBe('pem')
-    expect(renewAgentToken).toHaveBeenCalledWith(expect.objectContaining({ privateKey: 'pem' }))
+    expect(renewRunnerToken).toHaveBeenCalledWith(expect.objectContaining({ privateKey: 'pem' }))
 
     using _old = stubProject({ stored: credentials })
     const old = mockConnection()
@@ -504,11 +504,11 @@ describe('connect', () => {
   it('keeps a token issued within the day, and refreshes it once a day while connected', async () => {
     using project = stubProject({ stored: credentials })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vi.mocked(renewAgentToken).mockResolvedValueOnce({ token: 'refreshed-token' })
+    vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     let readToken: (() => string | Promise<string>) | undefined
-    vi.mocked(connectAgent).mockImplementation(async ({ token }) => {
+    vi.mocked(connectRunner).mockImplementation(async ({ token }) => {
       readToken = token as () => string
-      expect(renewAgentToken).not.toHaveBeenCalled()
+      expect(renewRunnerToken).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
     })
 
@@ -518,7 +518,7 @@ describe('connect', () => {
       vi.useRealTimers()
     }
 
-    expect(renewAgentToken).toHaveBeenCalledOnce()
+    expect(renewRunnerToken).toHaveBeenCalledOnce()
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ token: 'refreshed-token' }))
     // The next socket opens with the refreshed token.
     expect(await readToken?.()).toBe('refreshed-token')
@@ -526,13 +526,13 @@ describe('connect', () => {
 
   it('trades a rejected token in once before it asks for a new pairing', async () => {
     using project = stubProject({ stored: credentials })
-    vi.mocked(renewAgentToken).mockResolvedValueOnce({ token: 'refreshed-token' })
+    vi.mocked(renewRunnerToken).mockResolvedValueOnce({ token: 'refreshed-token' })
     const calls = mockConnection('rejected')
 
     await connect(options)
 
-    expect(renewAgentToken).toHaveBeenCalledOnce()
-    expect(pairAgent).not.toHaveBeenCalled()
+    expect(renewRunnerToken).toHaveBeenCalledOnce()
+    expect(pairRunner).not.toHaveBeenCalled()
     expect(project.clear).not.toHaveBeenCalled()
     expect(calls.map(({ token }) => token)).toStrictEqual(['token', 'refreshed-token'])
   })
@@ -543,7 +543,7 @@ describe('connect', () => {
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
     const states: Array<string> = []
 
-    vi.mocked(connectAgent).mockImplementation(async ({ hooks }) => {
+    vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
       await hooks?.callHook('studio:connected', connected)
       await hooks?.callHook('studio:warn', { message: 'Ignored the spec from Studio' })
       await hooks?.callHook('studio:command', { command: 'generate', info: '1 plugin, in memory' })
@@ -558,18 +558,18 @@ describe('connect', () => {
     expect(output).toContain('1 plugin, in memory')
   })
 
-  it('prints the agent ID, the project, and its permissions once connected', async () => {
+  it('prints the runner ID, the project, and its permissions once connected', async () => {
     using _project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowRead: true, allowReadAst: true } } } })
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
-    vi.mocked(connectAgent).mockImplementation(async ({ hooks }) => {
+    vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
       await hooks?.callHook('studio:connected', connected)
     })
 
     await connect(options)
 
     const printed = lines.map((line) => stripVTControlCharacters(line)).join('\n')
-    expect(printed).toContain(`Agent ID  ${credentials.agentId}`)
+    expect(printed).toContain(`Runner ID  ${credentials.runnerId}`)
     expect(printed).toContain(`Project  ${path.basename(process.cwd())}   read source · read spec`)
   })
 
@@ -578,7 +578,7 @@ describe('connect', () => {
     using _tty = fakeTty()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     using startWorker = vi.spyOn(background, 'startWorker').mockResolvedValue(undefined)
-    vi.mocked(connectAgent).mockImplementation(async ({ hooks, signal }) => {
+    vi.mocked(connectRunner).mockImplementation(async ({ hooks, signal }) => {
       await hooks?.callHook('studio:connected', connected)
       process.stdin.emit('data', Buffer.from('b'))
       expect(signal?.aborted).toBe(true)
@@ -594,7 +594,7 @@ describe('connect', () => {
     using _project = stubProject({ stored: credentials })
     using _tty = fakeTty()
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(connectAgent).mockImplementation(async ({ hooks, signal }) => {
+    vi.mocked(connectRunner).mockImplementation(async ({ hooks, signal }) => {
       await hooks?.callHook('studio:connected', connected)
       process.stdin.emit('data', Buffer.from('\u0003'))
       expect(signal?.aborted).toBe(true)
@@ -612,7 +612,7 @@ describe('connect', () => {
   ] as const)('exits with code $code on $signal', async ({ signal: name, code }) => {
     using _project = stubProject({ stored: credentials })
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.mocked(connectAgent).mockImplementation(async ({ signal }) => {
+    vi.mocked(connectRunner).mockImplementation(async ({ signal }) => {
       process.emit(name)
       expect(signal?.aborted).toBe(true)
     })
@@ -627,7 +627,7 @@ describe('connect', () => {
 describe('pairing code', () => {
   const pairingCode = `kubb_pair_${'x'.repeat(43)}`
   const writeOnly = { ...options, permission: { ...options.permission, allowWrite: true } }
-  const agent = { id: 'mcp-agent', slug: 'brave-otter', name: 'demo' }
+  const runner = { id: 'mcp-runner', slug: 'brave-otter', name: 'demo' }
 
   function captureOutput() {
     const lines: Array<string> = []
@@ -651,7 +651,7 @@ describe('pairing code', () => {
     using project = stubProject({ stored: credentials, tty: true })
     using output = captureOutput()
     using open = vi.spyOn(utils, 'openInBrowser').mockImplementation(() => {})
-    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, agent })
+    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, runner })
     const calls = mockConnection()
 
     await connect({ ...writeOnly, autoOpen: true })
@@ -659,12 +659,12 @@ describe('pairing code', () => {
     expect(redeemPairingCode).toHaveBeenCalledWith(
       expect.objectContaining({ studioUrl: options.studioUrl, pairingCode, machineId: 'machine-secret', privateKey: expect.stringMatching(/PRIVATE KEY/) }),
     )
-    expect(pairAgent).not.toHaveBeenCalled()
+    expect(pairRunner).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
     // No person is there to answer, so the permission list is never shown.
     expect(multiselect).not.toHaveBeenCalled()
     expect(project.write).toHaveBeenCalledWith(
-      expect.objectContaining({ token: 'mcp-token', agentId: 'mcp-agent', pairedWith: 'code', issuedAt: expect.any(String), expiresAt: expect.any(String) }),
+      expect.objectContaining({ token: 'mcp-token', runnerId: 'mcp-runner', pairedWith: 'code', issuedAt: expect.any(String), expiresAt: expect.any(String) }),
     )
     const stored = vi.mocked(project.write).mock.calls[0]![0]
     expect(Date.parse(stored.expiresAt!) - Date.parse(stored.issuedAt!)).toBe(3600 * 1000)
@@ -679,7 +679,7 @@ describe('pairing code', () => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     using _project = stubProject()
     using _output = captureOutput()
-    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, agent })
+    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, runner })
 
     await prepareConnection(writeOnly)
     vi.mocked(credentialsStore.readCredentials).mockResolvedValue({ ...credentials, token: 'mcp-token', pairedWith: 'code' })
@@ -692,7 +692,7 @@ describe('pairing code', () => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     using _project = stubProject({ ci: true, tty: false })
     using _output = captureOutput()
-    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, agent })
+    vi.mocked(redeemPairingCode).mockResolvedValueOnce({ token: 'mcp-token', expiresIn: 3600, runner })
 
     await expect(prepareConnection(writeOnly)).resolves.toMatchObject({ credentials: { token: 'mcp-token' } })
   })
@@ -700,7 +700,7 @@ describe('pairing code', () => {
   it.each([
     ['invalid_grant', 'already used'],
     ['expired_token', 'expired'],
-    ['access_denied', 'MCP agent limit'],
+    ['access_denied', 'MCP runner limit'],
   ] as const)('prints a clear message for %s, exits non-zero, and keeps the code out of the output', async (code, message) => {
     vi.stubEnv(PAIRING_CODE_ENV, pairingCode)
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
@@ -715,7 +715,7 @@ describe('pairing code', () => {
     expect(output.text()).toContain(message)
     expect(output.text()).not.toContain(pairingCode)
     expect(redeemPairingCode).toHaveBeenCalledOnce()
-    expect(pairAgent).not.toHaveBeenCalled()
+    expect(pairRunner).not.toHaveBeenCalled()
     expect(project.write).not.toHaveBeenCalled()
   })
 
@@ -738,7 +738,7 @@ describe('pairing code', () => {
     await expect(connect(writeOnly)).rejects.toMatchObject({
       diagnostic: { code: 'KUBB_STUDIO_REFUSED', help: 'Ask the MCP client for a new pairing code.' },
     })
-    expect(pairAgent).not.toHaveBeenCalled()
+    expect(pairRunner).not.toHaveBeenCalled()
     expect(project.clear).toHaveBeenCalledWith('token')
   })
 })

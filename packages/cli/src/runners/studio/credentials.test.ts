@@ -64,7 +64,7 @@ afterEach(async () => {
 describe('getMachineId', () => {
   it('keeps one id per project, even after the credential is cleared', async () => {
     const id = await getMachineId()
-    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' })
+    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
     await clearCredentials()
 
     expect(id).toMatch(/^[0-9a-f]{64}$/)
@@ -81,7 +81,7 @@ describe('getMachineId', () => {
 
 describe('clearCredentials', () => {
   it('keeps a credential stored since under another token, and forgets the one it was given', async () => {
-    const stored = { studioUrl: 'https://kubb.studio', token: 'new-token', agentId: '1', agentSlug: 'brave-otter' }
+    const stored = { studioUrl: 'https://kubb.studio', token: 'new-token', runnerId: '1', runnerSlug: 'brave-otter' }
     await writeCredentials(stored)
 
     await clearCredentials('rejected-token')
@@ -93,15 +93,21 @@ describe('clearCredentials', () => {
 })
 
 describe('readCredentials', () => {
-  const released = { studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' }
+  const released = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' }
 
-  it('reads credentials written before token refresh and agent keys', async () => {
+  it('reads credentials written before token refresh and runner keys', async () => {
     await writeCredentials(released)
 
     await expect(readCredentials()).resolves.toStrictEqual(released)
   })
 
-  it('keeps the agent key in the keychain and out of the credential file, and forgets it on clear', async () => {
+  it('treats a credential without a runner ID as not paired', async () => {
+    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' } as never)
+
+    await expect(readCredentials()).resolves.toBeNull()
+  })
+
+  it('keeps the runner key in the keychain and out of the credential file, and forgets it on clear', async () => {
     await writeCredentials({ ...released, privateKey: 'pem' })
 
     expect(JSON.parse(await readFile(getCredentialsPath(), 'utf8'))).not.toHaveProperty('privateKey')
@@ -111,7 +117,7 @@ describe('readCredentials', () => {
     expect(keychain.items.size).toBe(0)
   })
 
-  it('keeps the agent key in the credential file when the keychain refuses it', async () => {
+  it('keeps the runner key in the credential file when the keychain refuses it', async () => {
     keychain.available = false
     await writeCredentials({ ...released, privateKey: 'pem' })
 
@@ -160,7 +166,7 @@ describe('updateCredentials', () => {
   it('keeps its lock fresh while a slow keychain call holds it past the stale age', async () => {
     let answer = (_key: string | null) => {}
     keychain.pending = new Promise<string | null>((resolve) => (answer = resolve))
-    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' })
+    await writeCredentials({ studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' })
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     const lock = path.join(getProjectKubbHome(), 'credentials.lock')
 
@@ -174,7 +180,7 @@ describe('updateCredentials', () => {
     vi.useRealTimers()
   })
 
-  const stored = { studioUrl: 'https://kubb.studio', token: 'token', agentId: '1', agentSlug: 'brave-otter' }
+  const stored = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' }
 
   it('keeps both changes when a token refresh and a permission change overlap', async () => {
     await writeCredentials(stored)

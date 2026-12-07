@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { type Adapter, type Config, createHarness, Diagnostics, type Harness, type ExtensionKind, type Parser, type Plugin, resolveMeta } from '@kubb/core'
 import { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, toExportName, toPluginName } from '@internals/shared'
 import { getErrorMessage, isPathInside, toError } from '@internals/utils'
-import type { AgentType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
+import type { RunnerType, InstalledExtensions, JSONKubbConfig } from './protocol.ts'
 
 /**
  * Turns the JSON config Studio sends back into live Kubb objects.
@@ -211,7 +211,7 @@ const isNamedEntry = (entry: unknown): boolean =>
   (entry.disabled === undefined || typeof entry.disabled === 'boolean')
 
 /**
- * Whether the config Studio sends has the shape the agent merges: an object whose `plugins` and
+ * Whether the config Studio sends has the shape the runner merges: an object whose `plugins` and
  * `parsers` are lists of `{ name, options?, disabled? }`, whose `adapter` is an object, and whose
  * `input` is a string. It arrives over the socket, so the shape is checked before anything reads it.
  */
@@ -364,7 +364,7 @@ export async function mergePlugins({
 /**
  * Throws `KUBB_PATH_TRAVERSAL` when a plugin would write outside the config's output folder to a path
  * the disk config does not set. Studio can change `output.path`, also inside `override`, and add
- * plugins, so without this check any member of the Studio organization could write any file the agent
+ * plugins, so without this check any member of the Studio organization could write any file the runner
  * can reach, including `node_modules` code the next run imports. A path from the config file stays
  * allowed, since a monorepo may write outside its root.
  */
@@ -403,25 +403,25 @@ export function assertOutputPaths({
 }
 
 /**
- * The harness for a generation on each kind of agent. Studio may have sent the spec, so a managed agent reads no
- * local file but the git checkout it made itself. A project agent reads its `root` and the
+ * The harness for a generation on each kind of runner. Studio may have sent the spec, so a managed runner reads no
+ * local file but the git checkout it made itself. A project runner reads its `root` and the
  * folder of the file `input` in its own config, and what the `security` of that config opens. It trusts the
  * host of a URL `input`, as the CLI does.
  */
-export function agentHarness({
-  agentType,
+export function runnerHarness({
+  runnerType,
   root,
   input,
   security,
   checkoutDir,
 }: {
-  agentType: AgentType
+  runnerType: RunnerType
   root: string
   input?: Config['input']
   security?: Config['security']
   checkoutDir?: string
 }): Harness {
-  if (agentType === 'managed') {
+  if (runnerType === 'managed') {
     const harness = createHarness({ root, security: { ...security, read: false }, locked: true })
     return checkoutDir ? harness.withFolder(checkoutDir) : harness
   }

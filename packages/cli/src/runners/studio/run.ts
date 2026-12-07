@@ -6,16 +6,16 @@ import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/util
 import type { CLIOptions, Config } from '@kubb/core'
 import { cliReporter, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import {
-  connectAgent,
+  connectRunner,
   defaultStudioUrl,
-  generateAgentKey,
-  InvalidAgentTokenError,
+  generateRunnerKey,
+  InvalidRunnerTokenError,
   PAIRING_CODE_PREFIX,
-  pairAgent,
+  pairRunner,
   PairingCanceledError,
   redeemPairingCode,
 } from '@kubb/studio'
-import { AgentPermission } from '@kubb/studio/protocol'
+import { RunnerPermission } from '@kubb/studio/protocol'
 import { trackRun } from '../../telemetry.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
@@ -46,7 +46,7 @@ export type StudioOptions = {
    * What Studio may do in this project. Each flag grants outright; the rest are asked once per
    * project through {@link resolvePermissions}.
    */
-  permission: Record<AgentPermission, boolean>
+  permission: Record<RunnerPermission, boolean>
   /**
    * Whether to open the approval page in a browser during pairing.
    */
@@ -60,10 +60,10 @@ export type SnapshotOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | '
    */
   token?: string
   /**
-   * Stable identity for the CI agent. Falls back to CI auto-detection.
+   * Stable identity for the CI runner. Falls back to CI auto-detection.
    */
   id?: string
-  /** Identity of another CI agent to also compare with. Falls back to CI auto-detection. */
+  /** Identity of another CI runner to also compare with. Falls back to CI auto-detection. */
   baseId?: string
   /**
    * Package name for the generated tarball. Falls back to the nearest package.json.
@@ -89,7 +89,7 @@ export type StudioValues = {
   /** `kubb studio run --detach`: start the background worker instead of staying in this terminal. */
   detach?: boolean
   logLevel?: CLIOptions['logLevel']
-} & Partial<Record<AgentPermission, boolean>>
+} & Partial<Record<RunnerPermission, boolean>>
 
 export type LoginOptions = {
   /**
@@ -99,7 +99,7 @@ export type LoginOptions = {
    */
   signal?: AbortSignal
   /**
-   * Credentials from before this login. When the fresh pairing resolves to the same agent on the
+   * Credentials from before this login. When the fresh pairing resolves to the same runner on the
    * same Studio, its saved project permissions carry forward instead of being asked again.
    * Left out for an explicitly requested `kubb studio pair`, which always starts clean.
    */
@@ -122,8 +122,8 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
   let countdown: NodeJS.Timeout | undefined
 
   try {
-    const privateKey = generateAgentKey()
-    const { token, agent, organization } = await pairAgent({
+    const privateKey = generateRunnerKey()
+    const { token, runner, organization } = await pairRunner({
       studioUrl,
       type: 'local',
       name: path.basename(process.cwd()),
@@ -165,21 +165,21 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
       },
     })
     clearInterval(countdown)
-    spinner.stop(`Paired as ${agent.name}${organization?.slug ? ` · org ${organization.slug}` : ''}`)
+    spinner.stop(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''}`)
 
     const paired: Credentials = {
       studioUrl,
       token,
       issuedAt: new Date().toISOString(),
       privateKey,
-      agentId: agent.id,
-      agentSlug: agent.slug,
+      runnerId: runner.id,
+      runnerSlug: runner.slug,
       ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
     }
     const credentials = await updateCredentials((stored) => {
       // Read under the lock, so permissions saved while the pairing waited are kept.
       const previous = stored ?? previousCredentials
-      const keepsIdentity = previous?.studioUrl === studioUrl && previous.agentId === agent.id
+      const keepsIdentity = previous?.studioUrl === studioUrl && previous.runnerId === runner.id
       return { ...paired, ...(keepsIdentity && previous.projects ? { projects: previous.projects } : {}) }
     })
 
@@ -196,7 +196,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
 }
 
 /**
- * The environment variable an MCP client sets to a one-time pairing code from `kubb_pair_agent`.
+ * The environment variable an MCP client sets to a one-time pairing code from `kubb_pair_runner`.
  * It is read from the environment, so the code never shows in the process list.
  */
 export const PAIRING_CODE_ENV = 'KUBB_STUDIO_PAIRING_CODE'
@@ -215,7 +215,7 @@ export function takePairingCode(): string | undefined {
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
-      help: 'Ask the MCP client for a new code with the kubb_pair_agent tool.',
+      help: 'Ask the MCP client for a new code with the kubb_pair_runner tool.',
     })
   }
   return code
@@ -229,8 +229,8 @@ export async function redeemPairing(
   { studioUrl }: Pick<StudioOptions, 'studioUrl'>,
   { pairingCode, signal }: { pairingCode: string; signal?: AbortSignal },
 ): Promise<Credentials> {
-  const privateKey = generateAgentKey()
-  const { token, agent, organization, expiresIn } = await redeemPairingCode({
+  const privateKey = generateRunnerKey()
+  const { token, runner, organization, expiresIn } = await redeemPairingCode({
     studioUrl,
     pairingCode,
     name: path.basename(process.cwd()),
@@ -246,17 +246,17 @@ export async function redeemPairing(
     expiresAt: new Date(issuedAt + expiresIn * 1000).toISOString(),
     pairedWith: 'code',
     privateKey,
-    agentId: agent.id,
-    agentSlug: agent.slug,
+    runnerId: runner.id,
+    runnerSlug: runner.slug,
     ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
   }
-  // Pairing again from the same client and machine finds the same agent, so its saved permissions carry forward.
+  // Pairing again from the same client and machine finds the same runner, so its saved permissions carry forward.
   const credentials = await updateCredentials((stored) => {
-    const keepsIdentity = stored?.studioUrl === studioUrl && stored.agentId === agent.id
+    const keepsIdentity = stored?.studioUrl === studioUrl && stored.runnerId === runner.id
     return { ...paired, ...(keepsIdentity && stored.projects ? { projects: stored.projects } : {}) }
   })
 
-  logStep(`Paired as ${agent.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
+  logStep(`Paired as ${runner.name}${organization?.slug ? ` · org ${organization.slug}` : ''} with a pairing code`)
   console.log(`Credentials stored in ${getCredentialsPath()}`)
 
   return credentials
@@ -318,8 +318,8 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
 }
 
 /**
- * An agent paired with a code runs with no person to answer, so only the flags grant permissions,
- * such as `--allow-write` alone for a factory. Any other agent asks once per project.
+ * A runner paired with a code runs with no person to answer, so only the flags grant permissions,
+ * such as `--allow-write` alone for a factory. Any other runner asks once per project.
  */
 function resolveConnectionPermissions(options: StudioOptions, credentials: Credentials, configPath: string): Promise<StudioOptions['permission']> {
   if (credentials.pairedWith === 'code') return Promise.resolve({ ...options.permission })
@@ -406,20 +406,20 @@ export async function connect(
       }
       if (hinted || context.onState || options.logLevel === 'silent') return
       hinted = true
-      logConnected({ agentId: credentials.agentId, permissions, listens })
+      logConnected({ runnerId: credentials.runnerId, permissions, listens })
     })
     hooks.hook('studio:reconnecting', () => context.onState?.('reconnecting'))
 
     while (true) {
       try {
-        await connectAgent({
+        await connectRunner({
           token: () => credentials.token,
           privateKey: credentials.privateKey,
           studioUrl: options.studioUrl,
           configPath,
           version: options.version,
           root: process.cwd(),
-          agentType: 'local',
+          runnerType: 'local',
           permissions,
           debug: options.logLevel === 'verbose',
           loadConfigs: async () => (await loadProjectConfigs(options)).configs,
@@ -428,7 +428,7 @@ export async function connect(
         })
         break
       } catch (error) {
-        if (!(error instanceof InvalidAgentTokenError)) throw error
+        if (!(error instanceof InvalidRunnerTokenError)) throw error
         // The answer to an earlier refresh may have been lost, so the token is traded in once more.
         if (!recovered && !pairedAgain) {
           recovered = true
@@ -497,11 +497,11 @@ function refused(message: string, help: string): Error {
   return new Diagnostics.Error({ code: Diagnostics.code.studioRefused, severity: 'error', message, help })
 }
 
-/** Prints the agent ID, the project, and its permissions once, after the first connect. */
-function logConnected({ agentId, permissions, listens }: { agentId: string; permissions: StudioOptions['permission']; listens: boolean }): void {
+/** Prints the runner ID, the project, and its permissions once, after the first connect. */
+function logConnected({ runnerId, permissions, listens }: { runnerId: string; permissions: StudioOptions['permission']; listens: boolean }): void {
   logBlock([
     // An MCP client passes this ID to `kubb_generate`.
-    `${styleText('dim', 'Agent ID')}  ${agentId}`,
+    `${styleText('dim', 'Runner ID')}  ${runnerId}`,
     `${styleText('dim', 'Project')}  ${path.basename(process.cwd())}   ${styleText('dim', formatPermissionSummary(permissions))}`,
     styleText('dim', listens ? 'Press b to keep running in the background, Ctrl+C to disconnect' : 'Press Ctrl+C to disconnect'),
   ])
@@ -523,7 +523,7 @@ export async function runStudio(
     configPath: values.config,
     // Without `--url`, a project keeps talking to the Studio it paired with.
     studioUrl: values.url ?? (await readPairedStudioUrl()) ?? defaultStudioUrl,
-    permission: Object.fromEntries(Object.values(AgentPermission).map((key) => [key, values[key] ?? false])) as Record<AgentPermission, boolean>,
+    permission: Object.fromEntries(Object.values(RunnerPermission).map((key) => [key, values[key] ?? false])) as Record<RunnerPermission, boolean>,
     autoOpen: values.open ?? true,
     logLevel: values.logLevel,
   }

@@ -34,17 +34,17 @@ declare global {
        */
       KUBB_TOKEN?: string
       /**
-       * One-time pairing code from the `kubb_pair_agent` MCP tool.
+       * One-time pairing code from the `kubb_pair_runner` MCP tool.
        */
       KUBB_STUDIO_PAIRING_CODE?: string
       /**
-       * How many recent generations the Studio agent keeps. Defaults to 8.
+       * How many recent generations the Studio runner keeps. Defaults to 8.
        */
-      KUBB_AGENT_MAX_GENERATIONS?: string
+      KUBB_RUNNER_MAX_GENERATIONS?: string
       /**
-       * Size cap in MB for the generations the Studio agent keeps. Defaults to 100.
+       * Size cap in MB for the generations the Studio runner keeps. Defaults to 100.
        */
-      KUBB_AGENT_MAX_GENERATIONS_MB?: string
+      KUBB_RUNNER_MAX_GENERATIONS_MB?: string
 
       /**
        * Enables CI-specific behavior, such as plain output and no update check.

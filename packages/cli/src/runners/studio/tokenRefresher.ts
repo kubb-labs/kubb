@@ -1,10 +1,10 @@
 import { toError } from '@internals/utils'
-import { InvalidAgentTokenError, renewAgentToken, type RenewedAgentToken } from '@kubb/studio'
+import { InvalidRunnerTokenError, renewRunnerToken, type RenewedRunnerToken } from '@kubb/studio'
 import { type Credentials, getMachineId, updateCredentials } from './credentials.ts'
 
 const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000
 
-/** Share of an expiring token's lifetime after which it is refreshed, picked at random per token so agents spread out. */
+/** Share of an expiring token's lifetime after which it is refreshed, picked at random per token so runners spread out. */
 export const REFRESH_WINDOW = { min: 0.7, max: 0.85 } as const
 
 /** Bounds for the wait before another try after a failed refresh of an expiring token. */
@@ -100,7 +100,7 @@ export class TokenRefresher {
     this.#timer.unref()
   }
 
-  #store({ replaced, renewed }: { replaced: string; renewed: RenewedAgentToken }): void {
+  #store({ replaced, renewed }: { replaced: string; renewed: RenewedRunnerToken }): void {
     const { warn, credentials } = this.#options
     const issuedAt = Date.now()
     const refreshed = {
@@ -128,7 +128,7 @@ export class TokenRefresher {
     if (!force && Date.now() < this.#dueAt()) return false
     const replaced = credentials.get().token
     try {
-      const renewed = await renewAgentToken({
+      const renewed = await renewRunnerToken({
         studioUrl,
         token: replaced,
         machineId: await getMachineId(),
@@ -140,7 +140,7 @@ export class TokenRefresher {
       this.#store({ replaced, renewed })
       return true
     } catch (error) {
-      if (!signal.aborted && !(error instanceof InvalidAgentTokenError)) warn(`Could not refresh the agent token: ${toError(error).message}`)
+      if (!signal.aborted && !(error instanceof InvalidRunnerTokenError)) warn(`Could not refresh the runner token: ${toError(error).message}`)
       return false
     }
   }

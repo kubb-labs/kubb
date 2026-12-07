@@ -23,7 +23,7 @@ type Spec = { adapter: Adapter; source: string; file: string }
 
 /**
  * The local spec file of `config`, with its path relative to `config.root`. `undefined` for a URL, inline data, an
- * adapter that cannot locate, or a file outside the root, whose path stays on the agent.
+ * adapter that cannot locate, or a file outside the root, whose path stays on the runner.
  */
 async function readSpec(config: Config): Promise<Spec | undefined> {
   const input = getInputPath(config)

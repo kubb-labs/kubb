@@ -9,21 +9,21 @@ import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readConfigFileView, toEntryView } from './configView.ts'
 import { saveConfig } from './configSave.ts'
-import { signAgentPayload } from './agentKey.ts'
+import { signRunnerPayload } from './runnerKey.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
 import { createGenerationStream } from './generationStream.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
 import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
 import {
   SOCKET_PATH,
-  type AgentApi,
-  AgentPermission,
-  AgentCloseCode,
-  AgentMessage,
-  type AgentConnectInfo,
-  type AgentPermissions,
-  AgentSignatureContext,
-  type AgentType,
+  type RunnerApi,
+  RunnerPermission,
+  RunnerCloseCode,
+  RunnerMessage,
+  type RunnerConnectInfo,
+  type RunnerPermissions,
+  RunnerSignatureContext,
+  type RunnerType,
   type ConfigEntryView,
   type ConnectMessagePayload,
   type DiskOutput,
@@ -52,7 +52,7 @@ import { createWebSocketRpc, emit, type OpenRpc, type Session } from './session.
 import { defaultStudioUrl, secureUrl } from './url.ts'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
-// Studio marks an agent offline after its liveness window, so a slower cadence would look dead.
+// Studio marks a runner offline after its liveness window, so a slower cadence would look dead.
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000
 // A shorter cadence sends pings back to back, each racing its own timeout.
 const MIN_HEARTBEAT_INTERVAL_MS = 1_000
@@ -64,41 +64,41 @@ const DISK_SNAPSHOT_MAX_FILES = 10_000
 const MAX_REQUESTED_BY_LENGTH = 64
 
 /**
- * Studio closed with {@link AgentCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
+ * Studio closed with {@link RunnerCloseCode.UNAUTHORIZED}. Hosts forget the token and pair again.
  */
-export class InvalidAgentTokenError extends Diagnostics.Error {
+export class InvalidRunnerTokenError extends Diagnostics.Error {
   constructor(studioUrl: string) {
     super({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
-      message: `Kubb Studio rejected this agent's token. It expired or was revoked, or the agent was deleted in ${studioUrl}.`,
+      message: `Kubb Studio rejected this runner's token. It expired or was revoked, or the runner was deleted in ${studioUrl}.`,
       help: 'Pair again with `kubb studio pair`.',
     })
-    this.name = 'InvalidAgentTokenError'
+    this.name = 'InvalidRunnerTokenError'
   }
 }
 
 /**
- * Studio closed with {@link AgentCloseCode.INCOMPATIBLE}. Only an upgrade helps.
+ * Studio closed with {@link RunnerCloseCode.INCOMPATIBLE}. Only an upgrade helps.
  */
-export class IncompatibleAgentError extends Diagnostics.Error {
+export class IncompatibleRunnerError extends Diagnostics.Error {
   constructor({ studioUrl, detail }: { studioUrl: string; detail?: string }) {
     super({
       code: Diagnostics.code.studioIncompatible,
       severity: 'error',
-      message: `Kubb Studio at ${studioUrl} requires a newer agent${detail ? `: ${detail}` : ''}.`,
-      help: 'Upgrade kubb or the Kubb agent image.',
+      message: `Kubb Studio at ${studioUrl} requires a newer runner${detail ? `: ${detail}` : ''}.`,
+      help: 'Upgrade kubb or the Kubb runner image.',
     })
-    this.name = 'IncompatibleAgentError'
+    this.name = 'IncompatibleRunnerError'
   }
 }
 
-export type StudioConnectedContext = AgentConnectInfo & {
+export type StudioConnectedContext = RunnerConnectInfo & {
   url: string
   /**
    * The Studio, runtime, and host versions, so a host can show a mismatch.
    */
-  versions: { studio: string; kubb: string; agent: string }
+  versions: { studio: string; kubb: string; runner: string }
 }
 
 declare global {
@@ -130,19 +130,19 @@ declare global {
       /**
        * A refused or ignored request, with the missing permission so the host can add a remedy.
        */
-      'studio:warn': [ctx: { message: string; permission?: AgentPermission }]
+      'studio:warn': [ctx: { message: string; permission?: RunnerPermission }]
       'studio:error': [ctx: { error: Error }]
     }
   }
 }
 
-export type ConnectAgentOptions = {
+export type ConnectRunnerOptions = {
   /**
-   * The agent's bearer token, from {@link pairAgent}. A function is read before every socket opens.
+   * The runner's bearer token, from {@link pairRunner}. A function is read before every socket opens.
    */
   token: string | (() => string | Promise<string>)
   /**
-   * The agent key from `generateAgentKey`, which signs the connect challenge.
+   * The runner key from `generateRunnerKey`, which signs the connect challenge.
    */
   privateKey?: string
   studioUrl?: string
@@ -167,13 +167,13 @@ export type ConnectAgentOptions = {
   /**
    * What Studio may do in this project. Every permission is off unless granted.
    */
-  permissions?: Partial<AgentPermissions>
+  permissions?: Partial<RunnerPermissions>
   /**
-   * The kind of agent the host runs. Studio's `managed` flag also lets Studio send the spec to generate from, as
-   * content, a URL or a git file, which this agent then fetches or checks out.
+   * The kind of runner the host runs. Studio's `managed` flag also lets Studio send the spec to generate from, as
+   * content, a URL or a git file, which this runner then fetches or checks out.
    * @default 'user'
    */
-  agentType?: AgentType
+  runnerType?: RunnerType
   /** The CLI entry `installExtension` runs `kubb add` with. Found through the project's `kubb` or `@kubb/cli` dependency when omitted. */
   kubbBin?: string
   /**
@@ -198,21 +198,21 @@ export type ConnectAgentOptions = {
   debug?: boolean
 }
 
-type ResolvedConnectAgentOptions = Required<Omit<ConnectAgentOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
+type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
   signal?: AbortSignal
   kubbBin?: string
   privateKey?: string
-  permissions: AgentPermissions
+  permissions: RunnerPermissions
   configFile: string
 }
 
-type HostOptions = Omit<ResolvedConnectAgentOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'>
+type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'>
 
-export type ServeAgentOptions = Pick<
-  ConnectAgentOptions,
-  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'agentType' | 'kubbBin' | 'hooks' | 'signal' | 'debug'
+export type ServeRunnerOptions = Pick<
+  ConnectRunnerOptions,
+  'configPath' | 'loadConfigs' | 'version' | 'root' | 'permissions' | 'runnerType' | 'kubbBin' | 'hooks' | 'signal' | 'debug'
 > & {
-  /** Carries the commands of the one peer this agent serves, such as {@link lineTransport} over a pipe. */
+  /** Carries the commands of the one peer this runner serves, such as {@link lineTransport} over a pipe. */
   transport: RpcTransport
 }
 
@@ -222,10 +222,10 @@ function runIdOf(input: { run?: { id?: unknown } | null } | null | undefined): s
   return typeof id === 'string' && id ? id : undefined
 }
 
-function fileRequestProblem(input: ReadFilesInput | null | undefined): AgentMessage | undefined {
-  if (!Array.isArray(input?.paths)) return AgentMessage.FILE_REQUEST_INVALID
-  if (input.paths.length > MAX_FILES_PER_REQUEST) return AgentMessage.TOO_MANY_FILES
-  return isValidPage(input) ? undefined : AgentMessage.INVALID_PAGE
+function fileRequestProblem(input: ReadFilesInput | null | undefined): RunnerMessage | undefined {
+  if (!Array.isArray(input?.paths)) return RunnerMessage.FILE_REQUEST_INVALID
+  if (input.paths.length > MAX_FILES_PER_REQUEST) return RunnerMessage.TOO_MANY_FILES
+  return isValidPage(input) ? undefined : RunnerMessage.INVALID_PAGE
 }
 
 function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>): boolean {
@@ -234,31 +234,31 @@ function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>
   return Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_PAGE_LINES
 }
 
-type AgentOptions = { options: HostOptions; session: Session }
+type RunnerOptions = { options: HostOptions; session: Session }
 
-// Cap'n Web exposes only prototype methods, so the public methods are exactly `AgentApi`.
-class Agent extends RpcTarget implements AgentApi {
+// Cap'n Web exposes only prototype methods, so the public methods are exactly `RunnerApi`.
+class Runner extends RpcTarget implements RunnerApi {
   readonly #options: HostOptions
   readonly #session: Session
   readonly #limits = resolveGenerationLimits()
   #store: GenerationStore | undefined
 
-  constructor({ options, session }: AgentOptions) {
+  constructor({ options, session }: RunnerOptions) {
     super()
     this.#options = options
     this.#session = session
   }
 
   get #managed(): boolean {
-    return this.#options.agentType === 'managed' || this.#session.info?.managed === true
+    return this.#options.runnerType === 'managed' || this.#session.info?.managed === true
   }
 
-  // The host's kind, unless Studio's flag narrows it to a managed agent.
-  get #agentType(): AgentType {
-    return this.#managed ? 'managed' : this.#options.agentType
+  // The host's kind, unless Studio's flag narrows it to a managed runner.
+  get #runnerType(): RunnerType {
+    return this.#managed ? 'managed' : this.#options.runnerType
   }
 
-  get #permissions(): AgentPermissions {
+  get #permissions(): RunnerPermissions {
     return this.#options.permissions
   }
 
@@ -272,7 +272,7 @@ class Agent extends RpcTarget implements AgentApi {
     return this.#store
   }
 
-  #warn({ message, permission }: { message: string; permission?: AgentPermission }): Promise<void> {
+  #warn({ message, permission }: { message: string; permission?: RunnerPermission }): Promise<void> {
     return emit(this.#options.hooks, 'studio:warn', { message, permission })
   }
 
@@ -283,7 +283,7 @@ class Agent extends RpcTarget implements AgentApi {
     code = Diagnostics.code.studioCommandRefused,
   }: {
     message: string
-    permission?: AgentPermission
+    permission?: RunnerPermission
     code?: ProblemCode
   }): Promise<never> {
     await this.#warn({ message, permission })
@@ -306,7 +306,7 @@ class Agent extends RpcTarget implements AgentApi {
     return emit(this.#options.hooks, 'studio:command', { command, info, requestedBy: name, failed })
   }
 
-  connect(info: AgentConnectInfo): Promise<ConnectMessagePayload> {
+  connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
     return this.#connect(info).catch((error: unknown) => {
       this.#session.info = undefined
       this.#session.closeIfFailed?.()
@@ -314,7 +314,7 @@ class Agent extends RpcTarget implements AgentApi {
     })
   }
 
-  async #connect(info: AgentConnectInfo): Promise<ConnectMessagePayload> {
+  async #connect(info: RunnerConnectInfo): Promise<ConnectMessagePayload> {
     this.#session.info = info
     const { configPath, root, version, loadConfigs, configFile } = this.#options
     const source = read(configFile)
@@ -338,11 +338,11 @@ class Agent extends RpcTarget implements AgentApi {
     const { challenge } = info
     const signature =
       privateKey && typeof challenge === 'string' && challenge && challenge.length <= MAX_CONNECT_CHALLENGE_LENGTH
-        ? signAgentPayload({ privateKey, context: AgentSignatureContext.CONNECT, payload: challenge })
+        ? signRunnerPayload({ privateKey, context: RunnerSignatureContext.CONNECT, payload: challenge })
         : undefined
 
     return {
-      versions: { kubb: kubbVersion, agent: version },
+      versions: { kubb: kubbVersion, runner: version },
       root,
       config: { path: configPath, file, extensions: [...extensions.values()], configs: entries },
       permissions: this.#permissions,
@@ -389,15 +389,15 @@ class Agent extends RpcTarget implements AgentApi {
     // Checked before the first `await`, so two calls in the same tick can't both pass.
     if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
     // The run id becomes a key for the kept output, so a malformed one is refused before any work.
-    if (!input.run.id) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
-    if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: AgentMessage.CONFIG_PATCH_INVALID })
-    if (this.#session.active) return this.#refuse({ message: AgentMessage.GENERATION_IN_PROGRESS })
-    if (this.#session.install) return this.#refuse({ message: AgentMessage.INSTALL_IN_PROGRESS })
-    if (this.#session.saving) return this.#refuse({ message: AgentMessage.SAVE_IN_PROGRESS })
+    if (!input.run.id) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
+    if (input.config !== undefined && !isStudioConfigPatch(input.config)) return this.#refuse({ message: RunnerMessage.CONFIG_PATCH_INVALID })
+    if (this.#session.active) return this.#refuse({ message: RunnerMessage.GENERATION_IN_PROGRESS })
+    if (this.#session.install) return this.#refuse({ message: RunnerMessage.INSTALL_IN_PROGRESS })
+    if (this.#session.saving) return this.#refuse({ message: RunnerMessage.SAVE_IN_PROGRESS })
     // Read once, so a `connect()` during the run cannot change its mode.
     const mode: GenerationMode = {
       managed: this.#managed,
-      agentType: this.#agentType,
+      runnerType: this.#runnerType,
       permissions: this.#permissions,
       generations: this.#generations,
     }
@@ -466,10 +466,10 @@ class Agent extends RpcTarget implements AgentApi {
   }
 
   // Gives the same message for every command, so Studio matches one refusal per condition.
-  #busy(): AgentMessage | undefined {
-    if (this.#session.active) return AgentMessage.GENERATION_IN_PROGRESS
-    if (this.#session.install) return AgentMessage.INSTALL_IN_PROGRESS
-    if (this.#session.saving) return AgentMessage.SAVE_IN_PROGRESS
+  #busy(): RunnerMessage | undefined {
+    if (this.#session.active) return RunnerMessage.GENERATION_IN_PROGRESS
+    if (this.#session.install) return RunnerMessage.INSTALL_IN_PROGRESS
+    if (this.#session.saving) return RunnerMessage.SAVE_IN_PROGRESS
     return undefined
   }
 
@@ -491,15 +491,15 @@ class Agent extends RpcTarget implements AgentApi {
    */
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
-    if (!this.#permissions.allowReadAst) return this.#refuse({ message: AgentMessage.READ_AST_NOT_ALLOWED, permission: AgentPermission.READ_AST })
+    if (!this.#permissions.allowReadAst) return this.#refuse({ message: RunnerMessage.READ_AST_NOT_ALLOWED, permission: RunnerPermission.READ_AST })
     const runId = runIdOf(input)
-    if (!runId) return this.#refuse({ message: AgentMessage.RUN_REQUIRED })
+    if (!runId) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
 
     const generation = await this.#generations.get(runId)
-    if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
+    if (!generation) return this.#refuse({ message: RunnerMessage.GENERATION_GONE })
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
     const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
-    if (!kept) return this.#refuse({ message: AgentMessage.NO_INPUT })
+    if (!kept) return this.#refuse({ message: RunnerMessage.NO_INPUT })
     await this.#logCommand('readInput', 'read the API input')
 
     return { input: kept }
@@ -510,15 +510,15 @@ class Agent extends RpcTarget implements AgentApi {
    */
   async readFiles(input: ReadFilesInput): Promise<ReadFilesResult> {
     this.#assertConnected()
-    if (!this.#permissions.allowRead) return this.#refuse({ message: AgentMessage.READ_NOT_ALLOWED, permission: AgentPermission.READ })
+    if (!this.#permissions.allowRead) return this.#refuse({ message: RunnerMessage.READ_NOT_ALLOWED, permission: RunnerPermission.READ })
     const runId = runIdOf(input)
-    if (!runId) return this.#refuse({ message: AgentMessage.FILE_REQUEST_INVALID })
+    if (!runId) return this.#refuse({ message: RunnerMessage.FILE_REQUEST_INVALID })
     const problem = fileRequestProblem(input)
     if (problem) return this.#refuse({ message: problem })
     const { paths } = input
 
     const generation = await this.#generations.get(runId)
-    if (!generation) return this.#refuse({ message: AgentMessage.GENERATION_GONE })
+    if (!generation) return this.#refuse({ message: RunnerMessage.GENERATION_GONE })
 
     // Only paths the set holds are read, never an arbitrary path.
     const result = await this.#generations.read({ generation, paths, cursor: input.cursor, limit: input.limit })
@@ -528,13 +528,13 @@ class Agent extends RpcTarget implements AgentApi {
   }
 }
 
-async function runSession({ options, openRpc, url, instanceId }: { options: ResolvedConnectAgentOptions; openRpc: OpenRpc; url: URL; instanceId: string }) {
+async function runSession({ options, openRpc, url, instanceId }: { options: ResolvedConnectRunnerOptions; openRpc: OpenRpc; url: URL; instanceId: string }) {
   const { hooks, signal, heartbeatInterval, studioUrl, version } = options
   const token = typeof options.token === 'function' ? await options.token() : options.token
   if (signal?.aborted) return { code: 1000, reason: '', connected: false }
   const session: Session = { connected: Promise.withResolvers(), closed: false }
-  const agent = new Agent({ options, session })
-  const rpc = openRpc({ url, token, instanceId, agent })
+  const runner = new Runner({ options, session })
+  const rpc = openRpc({ url, token, instanceId, runner })
   signal?.addEventListener('abort', rpc.close, { once: true })
   // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -567,7 +567,7 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
       clearTimeout(timer)
       // Connected, so a later failed connect() is Studio's retry, not a missed deadline.
       session.closeIfFailed = undefined
-      await emit(hooks, 'studio:connected', { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, agent: version } })
+      await emit(hooks, 'studio:connected', { ...info, url: studioUrl, versions: { studio: info.studioVersion, kubb: kubbVersion, runner: version } })
       if (!session.closed) timer = setTimeout(heartbeat, heartbeatInterval)
     },
     () => {},
@@ -596,7 +596,7 @@ async function endSession({ session, hooks }: { session: Session; hooks: Hookabl
   await session.install?.settled
 }
 
-const NO_PERMISSIONS: AgentPermissions = {
+const NO_PERMISSIONS: RunnerPermissions = {
   allowWrite: false,
   allowConfigEdit: false,
   allowInstall: false,
@@ -609,15 +609,15 @@ const NO_PERMISSIONS: AgentPermissions = {
 }
 
 /**
- * The connection loop with a swappable transport. {@link connectAgent} passes a real WebSocket.
+ * The connection loop with a swappable transport. {@link connectRunner} passes a real WebSocket.
  */
-export async function runAgent({ options, openRpc }: { options: ConnectAgentOptions; openRpc: OpenRpc }): Promise<void> {
+export async function runConnection({ options, openRpc }: { options: ConnectRunnerOptions; openRpc: OpenRpc }): Promise<void> {
   const root = options.root ?? process.cwd()
-  const resolved: ResolvedConnectAgentOptions = {
+  const resolved: ResolvedConnectRunnerOptions = {
     ...options,
     studioUrl: options.studioUrl ?? defaultStudioUrl,
     root,
-    agentType: options.agentType ?? 'user',
+    runnerType: options.runnerType ?? 'user',
     configFile: path.resolve(root, options.configPath),
     permissions: { ...NO_PERMISSIONS, ...options.permissions },
     hooks: options.hooks ?? new Hookable<KubbHooks>(),
@@ -636,9 +636,9 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
     if (signal?.aborted) return
     await emit(hooks, 'studio:disconnected', { code, reason })
 
-    if (code === AgentCloseCode.UNAUTHORIZED) throw new InvalidAgentTokenError(studioUrl)
-    if (code === AgentCloseCode.INCOMPATIBLE) throw new IncompatibleAgentError({ studioUrl, detail: reason })
-    if (code === AgentCloseCode.SUPERSEDED || code === AgentCloseCode.STOPPED) return
+    if (code === RunnerCloseCode.UNAUTHORIZED) throw new InvalidRunnerTokenError(studioUrl)
+    if (code === RunnerCloseCode.INCOMPATIBLE) throw new IncompatibleRunnerError({ studioUrl, detail: reason })
+    if (code === RunnerCloseCode.SUPERSEDED || code === RunnerCloseCode.STOPPED) return
 
     // Reset only once Studio called connect(), so a socket that opens and closes again backs off.
     if (connected) attempt = 0
@@ -650,45 +650,45 @@ export async function runAgent({ options, openRpc }: { options: ConnectAgentOpti
 
 /**
  * Connects this project to Kubb Studio and serves its commands until `signal` aborts. Reconnects
- * with jittered backoff, and resolves when another process of the agent takes over or someone stops it from Studio. Rejects with
- * {@link InvalidAgentTokenError} so the host can pair again, or {@link IncompatibleAgentError}.
+ * with jittered backoff, and resolves when another process of the runner takes over or someone stops it from Studio. Rejects with
+ * {@link InvalidRunnerTokenError} so the host can pair again, or {@link IncompatibleRunnerError}.
  *
  * @example
  * ```ts
  * const hooks = new Hookable<KubbHooks>()
- * hooks.hook('studio:connected', ({ agent }) => console.log(`Connected as ${agent.slug}`))
+ * hooks.hook('studio:connected', ({ runner }) => console.log(`Connected as ${runner.slug}`))
  *
- * await connectAgent({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', hooks, signal })
+ * await connectRunner({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', hooks, signal })
  * ```
  */
-export function connectAgent(options: ConnectAgentOptions): Promise<void> {
-  return runAgent({ options, openRpc: createWebSocketRpc })
+export function connectRunner(options: ConnectRunnerOptions): Promise<void> {
+  return runConnection({ options, openRpc: createWebSocketRpc })
 }
 
 /**
- * Serves this project's agent commands to one peer over `transport` until it closes or `signal` aborts, with no
+ * Serves this project's runner commands to one peer over `transport` until it closes or `signal` aborts, with no
  * pairing, token, heartbeat or reconnect. The peer calls `connect()` first, as Studio does.
  */
-export async function serveAgent({ transport, signal, ...options }: ServeAgentOptions): Promise<void> {
+export async function serveRunner({ transport, signal, ...options }: ServeRunnerOptions): Promise<void> {
   if (signal?.aborted) return
   const root = options.root ?? process.cwd()
   const hooks = options.hooks ?? new Hookable<KubbHooks>()
   const session: Session = { connected: Promise.withResolvers(), closed: false }
   // Nothing here waits for the handshake, so its rejection when the peer leaves first is expected.
   session.connected.promise.catch(() => {})
-  const agent = new Agent({
+  const runner = new Runner({
     session,
     options: {
       ...options,
       root,
       hooks,
-      agentType: options.agentType ?? 'user',
+      runnerType: options.runnerType ?? 'user',
       configFile: path.resolve(root, options.configPath),
       permissions: { ...NO_PERMISSIONS, ...options.permissions },
       debug: options.debug ?? false,
     },
   })
-  const peer = new RpcSession(transport, agent).getRemoteMain()
+  const peer = new RpcSession(transport, runner).getRemoteMain()
   const closed = Promise.withResolvers<void>()
   // Disposing the main stub shuts the session down, which aborts the transport.
   const stop = () => peer[Symbol.dispose]()

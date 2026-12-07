@@ -1,18 +1,18 @@
 import { hash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTimeout as delay } from 'node:timers/promises'
-import { generateAgentKey, getAgentPublicKey, getTokenRefreshPayload, verifyAgentSignature } from './agentKey.ts'
-import { InvalidAgentTokenError } from './connect.ts'
-import { AgentSignatureContext } from './protocol.ts'
+import { generateRunnerKey, getRunnerPublicKey, getTokenRefreshPayload, verifyRunnerSignature } from './runnerKey.ts'
+import { InvalidRunnerTokenError } from './connect.ts'
+import { RunnerSignatureContext } from './protocol.ts'
 import {
-  pairAgent,
+  pairRunner,
   PairingCanceledError,
   PairingDeniedError,
   PairingCodeError,
   PairingExpiredError,
   pollForPairingToken,
   redeemPairingCode,
-  renewAgentToken,
+  renewRunnerToken,
   startPairing,
   type PairingSession,
 } from './pair.ts'
@@ -50,8 +50,8 @@ afterEach(() => {
 describe('pollForPairingToken', () => {
   it('returns the token once Studio approves', async () => {
     const result = {
-      token: 'agent-token',
-      agent: { id: '1', slug: 'brave-otter', name: 'demo' },
+      token: 'runner-token',
+      runner: { id: '1', slug: 'brave-otter', name: 'demo' },
     }
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'authorization_pending' }, 400)).mockResolvedValueOnce(createMockResponse(result))
 
@@ -62,8 +62,8 @@ describe('pollForPairingToken', () => {
   })
 
   it.each([
-    ['no agent', { token: 'agent-token' }],
-    ['an agent without a slug', { token: 'agent-token', agent: { id: '1', name: 'demo' } }],
+    ['no runner', { token: 'runner-token' }],
+    ['a runner without a slug', { token: 'runner-token', runner: { id: '1', name: 'demo' } }],
   ])('throws the empty pairing response error on an approval with %s', async (_label, response) => {
     fetchMock.mockResolvedValueOnce(createMockResponse(response))
 
@@ -75,13 +75,13 @@ describe('pollForPairingToken', () => {
   })
 
   it("surfaces Studio's error_description on access_denied", async () => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'access_denied', error_description: 'agent limit reached' }, 403))
+    fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'access_denied', error_description: 'runner limit reached' }, 403))
 
     const promise = pollForPairingToken({ studioUrl: 'https://studio.test', session })
     promise.catch(() => {})
     await vi.runAllTimersAsync()
 
-    await expect(promise).rejects.toThrow('agent limit reached.')
+    await expect(promise).rejects.toThrow('runner limit reached.')
     await expect(promise).rejects.toBeInstanceOf(PairingDeniedError)
     await expect(promise).rejects.toMatchObject({ diagnostic: { code: 'KUBB_STUDIO_REFUSED', severity: 'error' } })
   })
@@ -119,7 +119,7 @@ describe('pollForPairingToken', () => {
     ['Studio answers with a null JSON body', createMockResponse(null, 400), 'Kubb Studio answered with status 400'],
   ])('keeps polling when %s, and reports the miss through onRetry', async (_case, first, message) => {
     const onRetry = vi.fn()
-    const result = { token: 'agent-token', agent: { id: '1', slug: 'brave-otter', name: 'demo' } }
+    const result = { token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }
     fetchMock
       .mockImplementationOnce(() => (first instanceof Error ? Promise.reject(first) : Promise.resolve(first)))
       .mockResolvedValueOnce(createMockResponse(result))
@@ -149,8 +149,8 @@ describe('pollForPairingToken', () => {
 describe('startPairing', () => {
   it.each([
     ['local', { client_id: 'kubb-cli' }],
-    ['user', { client_id: 'kubb-agent', agent_kind: 'user' }],
-  ] as const)('sends the client id, the agent kind and the hashed machine id for a %s machine', async (type, client) => {
+    ['user', { client_id: 'kubb-agent', runner_kind: 'user' }],
+  ] as const)('sends the client id, the runner kind and the hashed machine id for a %s machine', async (type, client) => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
 
     await startPairing({ studioUrl: 'https://studio.test', type, name: 'my-project', hostname: 'my-host', machineId: 'secret' })
@@ -163,14 +163,14 @@ describe('startPairing', () => {
     })
   })
 
-  it('sends the public half of the agent key, and never the key itself', async () => {
+  it('sends the public half of the runner key, and never the key itself', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session))
-    const privateKey = generateAgentKey()
+    const privateKey = generateRunnerKey()
 
     await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret', privateKey })
 
     const body = String(fetchMock.mock.calls[0]![1].body)
-    expect(JSON.parse(body)).toMatchObject({ public_key: getAgentPublicKey(privateKey) })
+    expect(JSON.parse(body)).toMatchObject({ public_key: getRunnerPublicKey(privateKey) })
     expect(body).not.toContain('PRIVATE KEY')
   })
 
@@ -191,15 +191,15 @@ describe('startPairing', () => {
   })
 })
 
-describe('pairAgent', () => {
-  const result = { token: 'agent-token', agent: { id: '1', slug: 'brave-otter', name: 'demo' } }
-  const options = { studioUrl: 'https://studio.test', type: 'user', name: 'kubb-agent on box', hostname: 'box', machineId: 'secret' } as const
+describe('pairRunner', () => {
+  const result = { token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }
+  const options = { studioUrl: 'https://studio.test', type: 'user', name: 'kubb-runner on box', hostname: 'box', machineId: 'secret' } as const
 
   it('hands the code to the host, then returns the approved token', async () => {
     const onCode = vi.fn()
     fetchMock.mockResolvedValueOnce(createMockResponse(session)).mockResolvedValueOnce(createMockResponse(result))
 
-    const promise = pairAgent({ ...options, onCode })
+    const promise = pairRunner({ ...options, onCode })
     await vi.runAllTimersAsync()
 
     await expect(promise).resolves.toEqual(result)
@@ -214,7 +214,7 @@ describe('pairAgent', () => {
       .mockResolvedValueOnce(createMockResponse({ ...session, user_code: 'WXYZ-1234' }))
       .mockResolvedValueOnce(createMockResponse(result))
 
-    const promise = pairAgent({ ...options, onCode, maxAttempts: 2 })
+    const promise = pairRunner({ ...options, onCode, maxAttempts: 2 })
     await vi.runAllTimersAsync()
 
     await expect(promise).resolves.toEqual(result)
@@ -224,7 +224,7 @@ describe('pairAgent', () => {
   it('never asks for a new code after a denial', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse(session)).mockResolvedValueOnce(createMockResponse({ error: 'access_denied' }, 403))
 
-    const promise = pairAgent({ ...options, onCode: vi.fn(), maxAttempts: 5 })
+    const promise = pairRunner({ ...options, onCode: vi.fn(), maxAttempts: 5 })
     promise.catch(() => {})
     await vi.runAllTimersAsync()
 
@@ -233,24 +233,24 @@ describe('pairAgent', () => {
   })
 })
 
-describe('renewAgentToken', () => {
+describe('renewRunnerToken', () => {
   const options = { studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' }
 
   it('trades the token and the machine secret for a new token with the refresh_token grant', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
 
-    await expect(renewAgentToken(options)).resolves.toEqual({ token: 'new-token' })
+    await expect(renewRunnerToken(options)).resolves.toEqual({ token: 'new-token' })
     const [url, init] = fetchMock.mock.calls[0]!
     expect(String(url)).toBe('https://studio.test/api/device/token')
     expect(new Headers(init.headers).get('authorization')).toBeNull()
     expect(JSON.parse(String(init.body))).toStrictEqual({ grant_type: 'refresh_token', refresh_token: 'old-token', machine_id: 'secret' })
   })
 
-  it('adds a signature over the time and the token when the agent holds a key', async () => {
+  it('adds a signature over the time and the token when the runner holds a key', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
-    const privateKey = generateAgentKey()
+    const privateKey = generateRunnerKey()
 
-    await renewAgentToken({ ...options, privateKey })
+    await renewRunnerToken({ ...options, privateKey })
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { signed_at: number; signature: string }
     expect(body).toStrictEqual({
@@ -261,21 +261,21 @@ describe('renewAgentToken', () => {
       signature: expect.any(String),
     })
     const payload = getTokenRefreshPayload({ token: 'old-token', signedAt: body.signed_at })
-    const publicKey = getAgentPublicKey(privateKey)
-    expect(verifyAgentSignature({ publicKey, context: AgentSignatureContext.TOKEN_REFRESH, payload, signature: body.signature })).toBe(true)
+    const publicKey = getRunnerPublicKey(privateKey)
+    expect(verifyRunnerSignature({ publicKey, context: RunnerSignatureContext.TOKEN_REFRESH, payload, signature: body.signature })).toBe(true)
   })
 
-  it('returns null for an agent kind that does not refresh, so the host keeps its token', async () => {
+  it('returns null for a runner kind that does not refresh, so the host keeps its token', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'unauthorized_client' }, 400))
 
-    await expect(renewAgentToken(options)).resolves.toBeNull()
+    await expect(renewRunnerToken(options)).resolves.toBeNull()
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
-  it('rejects with InvalidAgentTokenError when Studio refuses the grant', async () => {
+  it('rejects with InvalidRunnerTokenError when Studio refuses the grant', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ error: 'invalid_grant' }, 400))
 
-    await expect(renewAgentToken(options)).rejects.toBeInstanceOf(InvalidAgentTokenError)
+    await expect(renewRunnerToken(options)).rejects.toBeInstanceOf(InvalidRunnerTokenError)
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
@@ -286,7 +286,7 @@ describe('renewAgentToken', () => {
   ])('rejects on %s', async (_case, response, message) => {
     fetchMock.mockResolvedValueOnce(response)
 
-    await expect(renewAgentToken(options)).rejects.toThrow(message)
+    await expect(renewRunnerToken(options)).rejects.toThrow(message)
   })
 
   it('gives up once the timeout passes', async () => {
@@ -295,36 +295,36 @@ describe('renewAgentToken', () => {
       (_url, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
     )
 
-    await expect(renewAgentToken({ ...options, timeout: 20 })).rejects.toThrow('did not answer the token refresh within 20 ms')
+    await expect(renewRunnerToken({ ...options, timeout: 20 })).rejects.toThrow('did not answer the token refresh within 20 ms')
   })
 })
 
-describe('renewAgentToken expires_in', () => {
+describe('renewRunnerToken expires_in', () => {
   const options = { studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' }
 
   it('resolves the lifetime of an expiring token', async () => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token', expires_in: 3600 }))
 
-    await expect(renewAgentToken(options)).resolves.toStrictEqual({ token: 'new-token', expiresIn: 3600 })
+    await expect(renewRunnerToken(options)).resolves.toStrictEqual({ token: 'new-token', expiresIn: 3600 })
   })
 
   it.each([undefined, 0, -5, 'soon'])('leaves out an expires_in of %j', async (expiresIn) => {
     fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'new-token', expires_in: expiresIn }))
 
-    await expect(renewAgentToken(options)).resolves.toEqual({ token: 'new-token' })
+    await expect(renewRunnerToken(options)).resolves.toEqual({ token: 'new-token' })
   })
 })
 
 describe('redeemPairingCode', () => {
   const pairingCode = `kubb_pair_${'a'.repeat(43)}`
-  const privateKey = generateAgentKey()
+  const privateKey = generateRunnerKey()
   const options = { studioUrl: 'https://studio.test', pairingCode, name: 'my-project', machineId: 'secret', privateKey }
-  const agent = { id: 'agent-1', slug: 'brave-otter', name: 'my-project' }
+  const runner = { id: 'runner-1', slug: 'brave-otter', name: 'my-project' }
 
   it('sends the code, the hashed machine secret, the name and the raw public key, and resolves the token at once', async () => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'agent-token', expires_in: 3600, agent }))
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', expires_in: 3600, runner }))
 
-    await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'agent-token', expiresIn: 3600, agent })
+    await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'runner-token', expiresIn: 3600, runner })
     expect(fetchMock).toHaveBeenCalledOnce()
     const [url, init] = fetchMock.mock.calls[0]!
     expect(String(url)).toBe('https://studio.test/api/device/token')
@@ -335,7 +335,7 @@ describe('redeemPairingCode', () => {
       pairing_code: pairingCode,
       machine_token: hash('sha256', 'secret'),
       name: 'my-project',
-      public_key: getAgentPublicKey(privateKey),
+      public_key: getRunnerPublicKey(privateKey),
     })
     expect(body.public_key).toMatch(/^[A-Za-z0-9_-]{43}$/)
   })
@@ -344,27 +344,27 @@ describe('redeemPairingCode', () => {
     ['the organization Studio names', { slug: 'kubb-labs' }, { organization: { slug: 'kubb-labs' } }],
     ['no organization when Studio sends one without a slug', { name: 'Kubb' }, {}],
   ])('resolves %s', async (_name, organization, expected) => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'agent-token', expires_in: 3600, agent, organization }))
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', expires_in: 3600, runner, organization }))
 
-    await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'agent-token', expiresIn: 3600, agent, ...expected })
+    await expect(redeemPairingCode(options)).resolves.toStrictEqual({ token: 'runner-token', expiresIn: 3600, runner, ...expected })
   })
 
   it('rejects an answer without expires_in', async () => {
-    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'agent-token', agent }))
+    fetchMock.mockResolvedValueOnce(createMockResponse({ token: 'runner-token', runner }))
 
     await expect(redeemPairingCode(options)).rejects.toThrow('status 200')
   })
 
   const newCode = 'Ask the MCP client for a new code.'
-  const limit = 'Remove an MCP agent in Studio, or upgrade the plan.'
+  const limit = 'Remove an MCP runner in Studio, or upgrade the plan.'
 
   it.each([
     ['invalid_grant', 400, undefined, 'unknown, already used, or its connection was revoked', newCode],
     ['invalid_grant', 400, 'The connection was revoked', 'The connection was revoked.', newCode],
     ['invalid_grant', 400, '   ', 'unknown, already used, or its connection was revoked', newCode],
     ['expired_token', 400, undefined, 'The pairing code expired', newCode],
-    ['access_denied', 403, 'The Free plan allows 5 MCP agents.', 'The Free plan allows 5 MCP agents.', limit],
-    ['access_denied', 403, undefined, 'MCP agent limit', limit],
+    ['access_denied', 403, 'The Free plan allows 5 MCP runners.', 'The Free plan allows 5 MCP runners.', limit],
+    ['access_denied', 403, undefined, 'MCP runner limit', limit],
   ])('throws PairingCodeError on %s (%i, %j) and does not send the code again', async (error, status, description, message, help) => {
     fetchMock.mockResolvedValue(createMockResponse({ error, error_description: description }, status))
 
@@ -379,8 +379,8 @@ describe('redeemPairingCode', () => {
 
   it.each([
     ['a server error', createMockResponse({}, 502), 'status 502'],
-    ['an answer without a token', createMockResponse({ agent }), 'status 200'],
-    ['an answer without an agent', createMockResponse({ token: 'agent-token' }), 'status 200'],
+    ['an answer without a token', createMockResponse({ runner }), 'status 200'],
+    ['an answer without a runner', createMockResponse({ token: 'runner-token' }), 'status 200'],
   ])('rejects on %s without retrying', async (_case, response, message) => {
     fetchMock.mockResolvedValue(response)
 
@@ -424,14 +424,14 @@ describe('redirects', () => {
   it('refuses a redirect on the pairing requests and the token refresh, which carry secrets', async () => {
     fetchMock
       .mockResolvedValueOnce(createMockResponse(session))
-      .mockResolvedValueOnce(createMockResponse({ token: 'agent-token', agent: { id: '1', slug: 'brave-otter', name: 'demo' } }))
+      .mockResolvedValueOnce(createMockResponse({ token: 'runner-token', runner: { id: '1', slug: 'brave-otter', name: 'demo' } }))
       .mockResolvedValueOnce(createMockResponse({ token: 'new-token' }))
 
     await startPairing({ studioUrl: 'https://studio.test', type: 'local', name: 'my-project', hostname: 'my-host', machineId: 'secret' })
     const poll = pollForPairingToken({ studioUrl: 'https://studio.test', session })
     await vi.runAllTimersAsync()
     await poll
-    await renewAgentToken({ studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' })
+    await renewRunnerToken({ studioUrl: 'https://studio.test', token: 'old-token', machineId: 'secret' })
 
     expect(fetchMock.mock.calls.map(([, init]) => init.redirect)).toStrictEqual(['error', 'error', 'error'])
   })
