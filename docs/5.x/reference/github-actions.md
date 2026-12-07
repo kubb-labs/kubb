@@ -23,7 +23,7 @@ flowchart TD
   closed -- yes --> release[Delete its CI runner]
   closed -- no --> cfg{Config file exists?}
   cfg -- no --> init[Open a kubb/init-* pull request, then stop]
-  cfg -- yes --> deps{Kubb in package.json and no node_modules?}
+  cfg -- yes --> deps{install input is true, Kubb in package.json, and no node_modules?}
   deps -- yes --> install[Install from the lockfile]
   deps -- no --> snap[kubb studio snapshot]:::core
   install --> snap
@@ -69,20 +69,20 @@ When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` f
 
 ## Dependency install
 
-When `package.json` in `working-directory`, or the one next to the lockfile, lists `kubb` or an `@kubb/*` package and `node_modules` is missing, the action installs from the closest lockfile, up to the repository root. In a monorepo, that installs from the workspace root.
+When `install` is `true` and `dependencies` or `devDependencies` in `package.json` in `working-directory`, or in the one next to the lockfile, lists `kubb` or an `@kubb/*` package and `node_modules` is missing, the action installs from the closest lockfile, up to the repository root. In a monorepo, that installs from the workspace root.
 
-| Lockfile                                   | Command                                                                      |
-| ------------------------------------------ | ---------------------------------------------------------------------------- |
-| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --no-audit --no-fund`                                                |
-| `pnpm-lock.yaml`                           | `pnpm install --frozen-lockfile`                                             |
-| `yarn.lock`                                | `yarn install --frozen-lockfile` on Yarn 1, `yarn install --immutable` later |
-| `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`                                              |
+| Lockfile                                   | Command                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --no-audit --no-fund`                                                                                                               |
+| `pnpm-lock.yaml`                           | `pnpm install --frozen-lockfile`                                                                                                            |
+| `yarn.lock`                                | `yarn install --immutable` when `yarn.lock` has a `__metadata` entry, as Yarn 2 and later write, otherwise `yarn install --frozen-lockfile` |
+| `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`                                                                                                             |
 
 - When one folder holds several lockfiles, the action uses the one `packageManager` names.
 - The action then runs the `kubb` the lockfile installed, also when a workspace hoists it to the root.
 - pnpm, Yarn, and Bun come from `PATH`. When `packageManager` names pnpm or Yarn and it isn't on `PATH`, the action runs `corepack enable` for that manager, and its shim stays for later steps.
 - Yarn 2 and later need `nodeLinker: node-modules`, because Kubb does not load plugins through Plug'n'Play.
-- The action does not pass its inputs, such as `token`, to install scripts. The scripts still run as the same user as the action, so install in an earlier step if you don't trust them.
+- Install scripts don't get `INPUT_*` variables, such as `token` and `github-token`, or `ACTIONS_*` token and URL variables. They do get the rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, and they run as the same user as the action. Install in an earlier step if you don't trust them, and keep secrets out of the job's `env:`.
 - Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check the packages they install. The pnpm or Yarn release corepack downloads is not checked.
 - When the install fails, the pull request comment shows the error, as for a failed snapshot.
 - Without a lockfile, the step fails and asks you to commit one or install dependencies in an earlier step.
