@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.34.2 — Dec 7, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb add` and `kubb remove` list the official extensions under an `Official` title, then the community extensions under a `Community` title. While you search, a title shows only when one of its extensions matches. ([#4927](https://github.com/kubb-labs/kubb/pull/4927), [`830c4e5`](https://github.com/kubb-labs/kubb/commit/830c4e5f4cfd5a840215b1991286f0ee008a6a7e))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.34.1 — Dec 7, 2026
 
 ### @kubb/cli
