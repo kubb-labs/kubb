@@ -247,27 +247,11 @@ describe('snapshot', () => {
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Snapshot failed')
   })
 
-  it('rejects before generating when no token comes from --token or KUBB_TOKEN', async () => {
+  it('rejects before generating when KUBB_TOKEN is not set', async () => {
     delete process.env.KUBB_TOKEN
 
     await expect(snapshot(baseOptions())).rejects.toThrow('KUBB_TOKEN')
     expect(createSnapshot).not.toHaveBeenCalled()
-  })
-
-  it('falls back to KUBB_TOKEN when --token is empty', async () => {
-    await snapshot(baseOptions({ token: '' }))
-
-    expect(vi.mocked(createSnapshot)).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'ci-token' }))
-  })
-
-  it('warns on stderr that --token is deprecated, and still publishes with it', async () => {
-    delete process.env.KUBB_TOKEN
-
-    await snapshot(baseOptions({ token: 'flag-token', json: true }))
-
-    expect(vi.mocked(createSnapshot)).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'flag-token' }))
-    expect(vi.mocked(console.error)).toHaveBeenCalledWith(expect.stringContaining('--token is deprecated'))
-    expect(vi.mocked(console.log).mock.calls).toHaveLength(1)
   })
 
   it('falls back to package.json when only one of --name or --package-version is given, and fails when none exists', async () => {

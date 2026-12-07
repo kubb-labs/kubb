@@ -30,10 +30,6 @@ export const command = define({
     status: statusCommand,
     permissions: permissionsCommand,
     snapshot: snapshotCommand,
-    // Older names, kept so existing scripts still run. `internal` leaves them out of the help.
-    connect: { ...runCommand, name: 'connect', internal: true },
-    login: { ...pairCommand, internal: true },
-    logout: { ...unpairCommand, internal: true },
   },
 })
 

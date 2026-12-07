@@ -13,4 +13,4 @@
 
 - `kubb studio start` prints the runner ID, so an MCP client can run it and pass the ID to `kubb_generate`.
 - A runner that Studio stops exits and keeps its pairing. `RunnerCloseCode.STOPPED` (4004) tells it so.
-- `kubb studio connect` still works as a hidden alias, and `kubb studio` alone runs `run`.
+- `kubb studio connect` is removed, and `kubb studio` alone runs `run`.

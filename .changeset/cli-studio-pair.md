@@ -13,4 +13,4 @@
 + kubb studio unpair
 ```
 
-`login` and `logout` still work, so existing scripts keep running. Help output and docs show only `pair` and `unpair`.
+- `login` and `logout` are removed, so update scripts that call them.

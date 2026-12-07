@@ -7,7 +7,6 @@ import { exitCode, exitCodeOf } from './utils/exitCode.ts'
 import { version } from '../package.json'
 import { getBanner, wantsMascot } from './ui/mascot.ts'
 import { command as generateCommand } from './commands/generate.ts'
-import { resolveDeprecatedFlags } from './deprecatedFlags.ts'
 
 /** The subcommands besides `generate`, imported only when the run needs them, so `kubb generate` never loads their code. */
 const commandLoaders = {
@@ -34,16 +33,15 @@ const QUIET_FLAGS = new Set<string>(['--help', '-h', '--version', '-v', '--json'
  * flag is passed, or an AI coding agent runs it, then runs the given command, or `generate` when none is given.
  */
 export async function run(argv: Array<string> = process.argv.slice(2)): Promise<void> {
-  const resolvedArgs = resolveDeprecatedFlags(argv)
   // gunshi reads the command from the first argument that is not a flag, so `kubb -s list` runs `list`.
-  const name = resolvedArgs.find((arg) => !arg.startsWith('-')) ?? ''
+  const name = argv.find((arg) => !arg.startsWith('-')) ?? ''
   // The named subcommand alone; every one for the root help; none otherwise, since an unknown first argument falls back to `generate`.
   let names: Array<CommandName> = []
   if (Object.hasOwn(commandLoaders, name)) names = [name as CommandName]
-  if (!names.length && resolvedArgs.some((arg) => HELP_FLAGS.has(arg))) names = Object.keys(commandLoaders) as Array<CommandName>
+  if (!names.length && argv.some((arg) => HELP_FLAGS.has(arg))) names = Object.keys(commandLoaders) as Array<CommandName>
   const modules = Object.fromEntries(await Promise.all(names.map(async (key) => [key, await commandLoaders[key]()] as const)))
   // Already loaded above, so this import only reads the module cache.
-  const args = name === 'studio' ? (await import('./commands/studio/index.ts')).routeStudioFlags(resolvedArgs) : resolvedArgs
+  const args = name === 'studio' ? (await import('./commands/studio/index.ts')).routeStudioFlags(argv) : argv
   const isQuietFlag = args.some((arg) => QUIET_FLAGS.has(arg))
   // `--reporter json` and `--json` own stdout, so the header must not land there.
   const isJsonOutput =

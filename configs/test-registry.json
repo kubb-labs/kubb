@@ -64,7 +64,6 @@
   "packages/cli/src/commands/reporterFlags.test.ts": "The --reporter parsers of generate and validate reject unknown names with the list of valid ones; no runner test reaches the parse step.",
   "packages/cli/src/commands/studio/index.test.ts": "Only test of kubb studio flag routing to connect; no other test runs that argv shape.",
   "packages/cli/src/config.test.ts": "Golden path: config discovery, precedence, root resolution and load errors with real files.",
-  "packages/cli/src/deprecatedFlags.test.ts": "Pins the deprecated camelCase flag rewrite from kubb-labs/kubb#4046 that scripts depend on.",
   "packages/cli/src/loggers/reporters.test.ts": "Golden path: what kubb generate and kubb studio print, json reporter output, plain vs rich logger.",
   "packages/cli/src/loggers/specFrame.test.ts": "Branchy line, column and frame locator: CRLF, first and last line, cache reset, no match.",
   "packages/cli/src/loggers/versions.test.ts": "Pins that json and agent reports list the Kubb version and only the installed packages that ship a kubb-extension.json, the same list Kubb Studio sends.",
