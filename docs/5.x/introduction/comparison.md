@@ -136,9 +136,9 @@ openapi-typescript ships no generated client, so this table and the next leave i
 
 ## Kubb Studio
 
-[Kubb Studio](https://kubb.studio) is the web IDE for Kubb. An agent on your machine runs Kubb, and it shares your parsed spec only when you allow it with [`--allow-read-ast`](/docs/5.x/integrations/studio#permissions). The other three tools have no equivalent for:
+[Kubb Studio](https://kubb.studio) is the web IDE for Kubb. A runner on your machine runs Kubb, and it shares your parsed spec only when you allow it with [`--allow-read-ast`](/docs/5.x/integrations/studio#permissions). The other three tools have no equivalent for:
 
-- Shared agents for the team.
+- Shared runners for the team.
 - [Review added, changed, and removed files](/docs/5.x/integrations/studio#review-and-save-generated-files) before you save them.
 - Edit `kubb.config.ts` from the browser.
 - [An installable snapshot for every pull request](/docs/5.x/integrations/github-actions).

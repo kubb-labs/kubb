@@ -21,7 +21,7 @@ name: Kubb snapshot
 
 on:
   pull_request:
-    # `closed` deletes the pull request's Studio agent. GitHub leaves it out by default.
+    # `closed` deletes the pull request's Studio runner. GitHub leaves it out by default.
     types: [opened, synchronize, reopened, closed]
   # Each pull request compares with a snapshot of its base branch, so list every branch pull requests target.
   push:

@@ -13,7 +13,7 @@ navigation:
 
 # Extension manifest
 
-`kubb-extension.json` describes an extension to the [extension registry](/extensions), [`kubb add`](/docs/5.x/reference/commands/add), [`kubb init`](/docs/5.x/reference/commands/init), [`kubb list`](/docs/5.x/reference/commands/list), [`kubb search`](/docs/5.x/reference/commands/search), and the [Studio](/docs/5.x/reference/commands/studio#plugins-in-studio) agent. It sits at the package root and ships on npm. Generation reads the extension's [`meta`](/docs/5.x/reference/kit/extensions#meta) instead.
+`kubb-extension.json` describes an extension to the [extension registry](/extensions), [`kubb add`](/docs/5.x/reference/commands/add), [`kubb init`](/docs/5.x/reference/commands/init), [`kubb list`](/docs/5.x/reference/commands/list), [`kubb search`](/docs/5.x/reference/commands/search), and the [Studio](/docs/5.x/reference/commands/studio#plugins-in-studio) runner. It sits at the package root and ships on npm. Generation reads the extension's [`meta`](/docs/5.x/reference/kit/extensions#meta) instead.
 
 Set `$schema` to [`https://kubb.dev/schemas/kubb-extension.json`](https://kubb.dev/schemas/kubb-extension.json) for editor validation and completion.
 
@@ -222,10 +222,10 @@ Keep `name` as a typed constant, because a JSON import widens it to `string`.
 
 Each reader checks the manifest differently:
 
-| Reader                                                                | Checks                                                                                                                                                                                                                                                                                    | On failure                                                                             |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `kubb add`, `kubb init`, `kubb update`, `kubb list`, `kubb search`, the Studio agent | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
-| The registry                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, and a semver range for each `runtimeDependencies` value.                                                                                                                                                                  | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| Reader                                                                                | Checks                                                                                                                                                                                                                                                                                    | On failure                                                                             |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `kubb add`, `kubb init`, `kubb update`, `kubb list`, `kubb search`, the Studio runner | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
+| The registry                                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, and a semver range for each `runtimeDependencies` value.                                                                                                             | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
 
 ### Manifest readers {#manifest-readers}
 
@@ -234,7 +234,7 @@ Studio, `kubb add`, `kubb init`, `kubb update`, and kubb.dev also read these fie
 | Field                 | Who reads it                                                                   |
 | --------------------- | ------------------------------------------------------------------------------ |
 | `kind`                | Studio builds a form for every kind and lets users switch plugins on and off.  |
-| `export`              | `kubb add` imports it, and the Studio agent calls it.                          |
+| `export`              | `kubb add` imports it, and the Studio runner calls it.                         |
 | `icon`                | Studio shows a generic icon when the manifest has none.                        |
 | `dependencies`        | kubb.dev lists them.                                                           |
 | `runtimeDependencies` | `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks. |

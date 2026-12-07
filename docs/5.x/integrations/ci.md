@@ -41,12 +41,12 @@ When the config exports an [array](/docs/5.x/reference/configuration#multiple-co
 
 ## Supported providers
 
-| Provider                      | Agent identity | Compares with the base branch | Setup                                                   |
-| ----------------------------- | -------------- | ----------------------------- | ------------------------------------------------------- |
-| GitHub Actions                | Detected       | Detected                      | [GitHub Actions](/docs/5.x/integrations/github-actions) |
-| GitLab CI                     | Detected       | Detected                      | [GitLab CI](/docs/5.x/integrations/gitlab)              |
-| Bitbucket Pipelines, CircleCI | Detected       | Pass `--base-id`              | Run `kubb studio snapshot` with `KUBB_TOKEN` set        |
-| Other                         | Pass `--id`    | Pass `--base-id`              | [Other providers](#other-ci-providers)                  |
+| Provider                      | Runner identity | Compares with the base branch | Setup                                                   |
+| ----------------------------- | --------------- | ----------------------------- | ------------------------------------------------------- |
+| GitHub Actions                | Detected        | Detected                      | [GitHub Actions](/docs/5.x/integrations/github-actions) |
+| GitLab CI                     | Detected        | Detected                      | [GitLab CI](/docs/5.x/integrations/gitlab)              |
+| Bitbucket Pipelines, CircleCI | Detected        | Pass `--base-id`              | Run `kubb studio snapshot` with `KUBB_TOKEN` set        |
+| Other                         | Pass `--id`     | Pass `--base-id`              | [Other providers](#other-ci-providers)                  |
 
 ### Other CI providers
 
@@ -57,13 +57,13 @@ kubb studio snapshot --id jenkins:api:main                              # on mai
 kubb studio snapshot --id jenkins:api:pr-12 --base-id jenkins:api:main  # on a pull request
 ```
 
-To pass the tarball URL to another step, run `kubb studio snapshot --json | jq -r '.url'`. [CI agent identity](/docs/5.x/reference/commands/studio#ci-agent-identity) and [Snapshot output](/docs/5.x/reference/commands/studio#snapshot-output) list every field.
+To pass the tarball URL to another step, run `kubb studio snapshot --json | jq -r '.url'`. [CI runner identity](/docs/5.x/reference/commands/studio#ci-runner-identity) and [Snapshot output](/docs/5.x/reference/commands/studio#snapshot-output) list every field.
 
 ## Review the snapshot
 
 Studio has no diff view for snapshots. The GitHub Action lists the changed files in its comment, and `--json` reports them in `changes` and `branchChanges` on any provider.
 
-Open the CI agent's editor in Studio to read its latest unexpired package, comment on source lines, or preview generated HTML. Run the pipeline again to publish new output.
+Open the CI runner's editor in Studio to read its latest unexpired package, comment on source lines, or preview generated HTML. Run the pipeline again to publish new output.
 
 > [!NOTE]
 > Snapshots expire after seven days. If the default branch can go a week without a push, schedule a run.
@@ -77,7 +77,7 @@ Add the registry key to `.npmrc`, then run the install command from the snapshot
 ```
 
 ```shell [Terminal]
-npm i https://kubb.studio/packages/<agent>/<package>.tgz
+npm i https://kubb.studio/packages/<runner>/<package>.tgz
 ```
 
 Yarn 1 also needs the registry for the package's scope, or the install fails with HTTP 403:

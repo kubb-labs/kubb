@@ -304,7 +304,7 @@ export default defineConfig([
 When `animals.json` and `fruits.json` both define `Name`, Kubb writes `src/gen/common/types/Name.ts` once, and `src/gen/animals/types/Animal.ts` imports it.
 
 - When configs define a schema differently, the largest matching group shares it, the others keep their own copy, and Kubb warns with its name.
-- A plugin with `output.mode: 'file'` or a custom `file.path` shares nothing. Neither does a managed Studio agent.
+- A plugin with `output.mode: 'file'` or a custom `file.path` shares nothing. Neither does a managed Studio runner.
 - Barrels re-export the shared schemas a config defines. The shared directory gets no barrels.
 - [`output.format`](#outputformat), [`output.lint`](#outputlint) and [`output.clean`](#outputclean) apply to the shared directory too.
 - Keep `path` outside every `output.path`, and give the configs the same plugin options. When two configs write a shared file differently, Kubb warns and the last one wins.
@@ -459,17 +459,17 @@ Without `kubb generate`, fewer [defaults](#defaults) apply:
 
 What a `$ref` may read depends on where Kubb runs:
 
-| Run                                                | Local `$ref` files                              | `$ref` URLs          |
-| -------------------------------------------------- | ----------------------------------------------- | -------------------- |
-| `kubb generate` without [`security`](#security)    | Any file                                        | Any host             |
-| `kubb generate` with `security`                    | What the rules allow                            | What the rules allow |
-| A URL input                                        | None, so a fetched spec cannot read local files | As above             |
-| A self-hosted Kubb Studio agent without `security` | Files inside the project or the input's folder  | Public hosts only    |
-| A hosted (managed) Kubb Studio agent               | Files in the repository of a git input          | Public hosts only    |
+| Run                                                 | Local `$ref` files                              | `$ref` URLs          |
+| --------------------------------------------------- | ----------------------------------------------- | -------------------- |
+| `kubb generate` without [`security`](#security)     | Any file                                        | Any host             |
+| `kubb generate` with `security`                     | What the rules allow                            | What the rules allow |
+| A URL input                                         | None, so a fetched spec cannot read local files | As above             |
+| A self-hosted Kubb Studio runner without `security` | Files inside the project or the input's folder  | Public hosts only    |
+| A hosted (managed) Kubb Studio runner               | Files in the repository of a git input          | Public hosts only    |
 
 [Security](/docs/5.x/reference/security#net) defines a public host. Kubb checks each redirect against the same rules.
 
-To fix a refused `$ref`, move the file into the project, inline the schema, or, except on a hosted agent, allow its folder with `read` or its host with `net.allow` in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
+To fix a refused `$ref`, move the file into the project, inline the schema, or, except on a hosted runner, allow its folder with `read` or its host with `net.allow` in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
 
 ### Security rules {#security-rules}
 

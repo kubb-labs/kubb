@@ -18,11 +18,11 @@ flowchart LR
   config[kubb.config.ts]:::core
   ai[AI assistants] --> cli
   config --> cli[kubb generate]
-  config --> agent[kubb studio]
+  config --> runner[kubb studio]
   config --> ci[CI snapshot]
   config --> build[Build tools]
   config --> ts[openapi-import]
-  agent --> studio[Kubb Studio]
+  runner --> studio[Kubb Studio]
   ci --> studio
 ```
 

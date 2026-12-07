@@ -20,7 +20,7 @@ flowchart TD
   event[Workflow run] --> fork{Pull request from a fork?}
   fork -- yes --> skip[Skip: GitHub hides secrets from forks]
   fork -- no --> closed{Pull request closed?}
-  closed -- yes --> release[Delete its CI agent]
+  closed -- yes --> release[Delete its CI runner]
   closed -- no --> cfg{Config file exists?}
   cfg -- no --> init[Open a kubb/init-* pull request, then stop]
   cfg -- yes --> snap[kubb studio snapshot]:::core
@@ -28,7 +28,7 @@ flowchart TD
   outputs --> comment[Write the pull request comment]
 ```
 
-- Each pull request reuses one CI agent and one comment. Each branch push reuses one CI agent and writes no comment.
+- Each pull request reuses one CI runner and one comment. Each branch push reuses one CI runner and writes no comment.
 - When the snapshot fails, the comment shows the error and links the workflow run, and the step fails.
 
 See [GitHub Action runs](#github-action-runs).
@@ -53,7 +53,7 @@ See [GitHub Action runs](#github-action-runs).
 | `package-version`                               | The package version                                                                                                  |
 | `tarball-url`                                   | The URL of the package tarball                                                                                       |
 | `integrity`                                     | The SHA-512 integrity of the tarball                                                                                 |
-| `agent-url`                                     | The Studio URL of the CI agent that holds the snapshot                                                               |
+| `agent-url`                                     | The Studio URL of the CI runner that holds the snapshot                                                              |
 | `editor-url`                                    | The read-only Studio editor for the output                                                                           |
 | `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous snapshot on the pull request. `0` when there is none. |
 
@@ -84,7 +84,7 @@ See [Pull request comment details](#pull-request-comment-details).
 
 These cases apply when the action runs on a pull request.
 
-- Deleting a closed pull request's agent is best effort. When it fails, the action logs a warning, and Studio's idle cleanup removes the agent later.
+- Deleting a closed pull request's runner is best effort. When it fails, the action logs a warning, and Studio's idle cleanup removes the runner later.
 - When a `kubb/init-*` pull request is already open, the action stops without opening another.
 
 #### Pull request comment details
