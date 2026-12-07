@@ -608,12 +608,11 @@ const NO_PERMISSIONS: RunnerPermissions = {
   allowReadAst: false,
 }
 
-/**
- * The connection loop with a swappable transport. {@link connectRunner} passes a real WebSocket.
- */
-export async function runConnection({ options, openRpc }: { options: ConnectRunnerOptions; openRpc: OpenRpc }): Promise<void> {
+// Fills in the defaults of `options` for one connection.
+function resolveConnectOptions(options: ConnectRunnerOptions): ResolvedConnectRunnerOptions {
   const root = options.root ?? process.cwd()
-  const resolved: ResolvedConnectRunnerOptions = {
+
+  return {
     ...options,
     studioUrl: options.studioUrl ?? defaultStudioUrl,
     root,
@@ -625,6 +624,13 @@ export async function runConnection({ options, openRpc }: { options: ConnectRunn
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
     debug: options.debug ?? false,
   }
+}
+
+/**
+ * The connection loop with a swappable transport. {@link connectRunner} passes a real WebSocket.
+ */
+export async function runConnection({ options, openRpc }: { options: ConnectRunnerOptions; openRpc: OpenRpc }): Promise<void> {
+  const resolved = resolveConnectOptions(options)
   const { studioUrl, hooks, signal, maxRetryDelay } = resolved
   const url = secureUrl({ studioUrl, path: SOCKET_PATH, socket: true })
   // One per call, so a reconnect is the same process to Studio and a restart is a new one.
