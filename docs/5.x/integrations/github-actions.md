@@ -80,7 +80,7 @@ To install with a cache, which makes runs faster, add the steps before the actio
 
 The action runs `npm`, `npx`, `pnpm`, `yarn`, and `bun` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks the packages they install. The pnpm or Yarn release that corepack downloads is not checked. To check it too, install pnpm or Yarn with a setup step instead.
 
-Install Safe Chain in a step before the action, then verify the shim of each package manager the action runs: npm, plus the one your lockfile uses. Safe Chain shims each manager separately, so a working npm shim does not mean the pnpm one works. With pnpm or Yarn, install it with a setup step before this check.
+Install Safe Chain in a step before the action, then verify the shim of each package manager the action runs: npm, npx for the fallback when there is no local `kubb`, and the one your lockfile uses. Safe Chain shims each manager separately, so a working npm shim does not mean the pnpm one works. With pnpm or Yarn, install it with a setup step before this check.
 
 ```yaml
 - uses: actions/checkout@v5
@@ -95,6 +95,9 @@ Install Safe Chain in a step before the action, then verify the shim of each pac
   # lockfile uses, such as pnpm.
   run: |
     npm safe-chain-verify | grep -F 'OK: Safe-chain works!'
+    # Check that npx is the shim before running it, or npx would fetch a registry package.
+    test "$(command -v npx)" = "$(dirname "$(command -v npm)")/npx"
+    npx safe-chain-verify | grep -F 'OK: Safe-chain works!'
     pnpm safe-chain-verify | grep -F 'OK: Safe-chain works!'
 - uses: kubb-labs/action@v0
   with:
