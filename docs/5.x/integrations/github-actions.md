@@ -51,7 +51,7 @@ jobs:
 
 ## Dependencies
 
-The action installs the project's dependencies when `package.json` lists Kubb and `node_modules` is missing, so `kubb.config.ts` can import its plugins. It installs from the lockfile, such as `npm ci` for `package-lock.json` or `pnpm install --frozen-lockfile` for `pnpm-lock.yaml`. If a step before the action installs them, the action skips the install. Set `install: false` to turn it off.
+The action installs the project's dependencies when `package.json` lists Kubb and `node_modules` is missing, so `kubb.config.ts` can import its plugins. It installs from the lockfile, such as `npm ci --no-audit --no-fund` for `package-lock.json` or `pnpm install --frozen-lockfile` for `pnpm-lock.yaml`. If a step before the action installs them, the action skips the install. Set `install: false` to turn it off. Install scripts don't get the action's inputs, such as `token`, but they run as the same user as the action, so install in an earlier step if you don't trust them.
 
 To install with a cache, which makes runs faster, add the steps before the action:
 
@@ -69,7 +69,7 @@ To install with a cache, which makes runs faster, add the steps before the actio
 
 ### Supply-chain protection
 
-The action runs `npm`, `pnpm`, `yarn`, and `npx` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks every package the action installs. Install Safe Chain in a step before the action:
+The action runs `npm`, `npx`, `pnpm`, `yarn`, and `bun` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks the packages they install. The pnpm or Yarn release that corepack downloads is not checked. Install Safe Chain in a step before the action:
 
 ```yaml
 - uses: actions/checkout@v5
