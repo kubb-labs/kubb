@@ -44,7 +44,7 @@ async function fetchLatestVersion(signal: AbortSignal, timeoutMs: number): Promi
   }
 }
 
-type LatestVersionOptions = {
+export type LatestVersionOptions = {
   /**
    * Skip the stored answer and the CI check, for `kubb self-update`.
    * @default false
