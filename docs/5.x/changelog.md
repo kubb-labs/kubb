@@ -9,6 +9,46 @@ outline: 2
 
 # Changelog
 
+## v5.34.0 — Dec 7, 2026
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- `kubb studio login` and `kubb studio logout` are now `kubb studio pair` and `kubb studio unpair`. ([#4912](https://github.com/kubb-labs/kubb/pull/4912))
+- `kubb studio connect` is replaced by `kubb studio run`, which runs in the terminal, and `kubb studio start`, which runs in the background and prints the runner ID. `kubb studio` alone runs `run`. ([#4912](https://github.com/kubb-labs/kubb/pull/4912))
+- The camelCase flags are removed. Use the kebab-case spelling, such as `--allow-write` and `--log-level`, and `kubb update --dry-run` instead of `--check`. ([#4921](https://github.com/kubb-labs/kubb/pull/4921))
+- `kubb studio snapshot` no longer takes `--token`. Set the CI API key in `KUBB_TOKEN`. ([#4921](https://github.com/kubb-labs/kubb/pull/4921))
+
+#### Features
+
+- `kubb search <query>` finds plugins, adapters, and parsers in the Kubb registry, such as `kubb search zod`. ([#4912](https://github.com/kubb-labs/kubb/pull/4912))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- Kubb Studio calls an agent a runner. Every `Agent*` export is now `Runner*`, such as `connectRunner` and `RunnerMessage`, and `KUBB_AGENT_MAX_GENERATIONS` is now `KUBB_RUNNER_MAX_GENERATIONS`. To upgrade, rename the environment variables and run `kubb studio pair` again in each project. ([#4918](https://github.com/kubb-labs/kubb/pull/4918))
+- The client pairs, connects, and renews tokens only on Kubb Studio's current `/api/device` and `/api/me/socket` routes. `AGENT_SOCKET_PATH` is now `SOCKET_PATH`. ([#4913](https://github.com/kubb-labs/kubb/pull/4913), [#4917](https://github.com/kubb-labs/kubb/pull/4917))
+
+#### Features
+
+- Kubb Studio can stop a runner. The runner exits and keeps its pairing. ([#4912](https://github.com/kubb-labs/kubb/pull/4912))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Importing a config's `input` file loads it as a spec when the project path goes through a symlink, such as `/var` on macOS. ([#4916](https://github.com/kubb-labs/kubb/pull/4916))
+
+## v5.33.1 — Dec 5, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb add` and `kubb remove` take several ids. Without ids, they open a searchable list to pick several extensions. ([#4909](https://github.com/kubb-labs/kubb/pull/4909))
+
 ## v5.33.0 — Dec 5, 2026
 
 ### @kubb/cli
