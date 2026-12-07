@@ -49,11 +49,20 @@ jobs:
 | `pull-requests: write` | Post and update the snapshot comment.                                                                                                                                                         |
 | `contents: write`      | Open an initialization pull request when the repository has no Kubb config. Also turn on **Allow GitHub Actions to create and approve pull requests** under **Settings › Actions › General**. |
 
+The [GitHub Action reference](/docs/5.x/reference/github-actions) lists inputs, outputs such as `tarball-url`, and runtime behavior.
+
+To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/integrations/ci#review-the-snapshot) and [Install the snapshot](/docs/5.x/integrations/ci#install-the-snapshot).
+
 ## Dependencies
 
-The action installs the project's dependencies when `dependencies` or `devDependencies` in `package.json` lists Kubb and `node_modules` is missing, so `kubb.config.ts` can import its plugins. It installs from the lockfile, such as `npm ci --no-audit --no-fund` for `package-lock.json` or `pnpm install --frozen-lockfile` for `pnpm-lock.yaml`. If a step before the action installs them, the action skips the install. Set `install: false` to turn it off. Install scripts don't get the action's inputs, such as `token`, or its runtime tokens. They do get the rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, and they run as the same user as the action. Install in an earlier step if you don't trust them, and keep secrets out of the job's `env:`.
+`kubb.config.ts` imports its plugins, so the action installs the project's dependencies before the snapshot. It installs when `dependencies` or `devDependencies` in `package.json` lists Kubb and `node_modules` is missing. The [GitHub Action reference](/docs/5.x/reference/github-actions#dependency-install) lists the command for each lockfile.
 
-To install with a cache, which makes runs faster, add the steps before the action. This example is for npm. With pnpm, Yarn, or Bun, use that manager's setup step and install command instead:
+If a step before the action installs dependencies, the action skips its own install. Set `install: false` to turn the install off.
+
+> [!WARNING]
+> Install scripts run as the same user as the action. The action keeps its inputs, such as `token`, and its runtime tokens out of their environment, but they get the rest, such as a `GITHUB_TOKEN` set in `env:`. Keep secrets out of the job's `env:`, and install in an earlier step if you don't trust your dependencies' install scripts.
+
+To install with a cache, which makes runs faster, add the steps before the action. This example uses npm. For pnpm, Yarn, or Bun, use that manager's setup step and install command:
 
 ```yaml
 - uses: actions/checkout@v5
@@ -69,7 +78,9 @@ To install with a cache, which makes runs faster, add the steps before the actio
 
 ### Supply-chain protection
 
-The action runs `npm`, `npx`, `pnpm`, `yarn`, and `bun` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks the packages they install. The pnpm or Yarn release that corepack downloads is not checked. Install Safe Chain in a step before the action, then verify it:
+The action runs `npm`, `npx`, `pnpm`, `yarn`, and `bun` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks the packages they install. The pnpm or Yarn release that corepack downloads is not checked. To check it too, install pnpm or Yarn with a setup step instead.
+
+Install Safe Chain in a step before the action, then verify it:
 
 ```yaml
 - uses: actions/checkout@v5
@@ -85,7 +96,3 @@ The action runs `npm`, `npx`, `pnpm`, `yarn`, and `bun` by name from `PATH`, so 
   with:
     token: ${{ secrets.KUBB_TOKEN }}
 ```
-
-The [GitHub Action reference](/docs/5.x/reference/github-actions) lists inputs, outputs such as `tarball-url`, and runtime behavior.
-
-To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/integrations/ci#review-the-snapshot) and [Install the snapshot](/docs/5.x/integrations/ci#install-the-snapshot).

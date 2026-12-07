@@ -63,29 +63,35 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Kubb version
 
-The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it, so the snapshot uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.30.1` and `@kubb/studio@^5.30.1`.
+The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The snapshot then uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.34.0` and `@kubb/studio@^5.34.0`.
 
 When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` for the snapshot.
 
 ## Dependency install
 
-When `install` is `true` and `dependencies` or `devDependencies` in `package.json` in `working-directory`, or in the one next to the lockfile, lists `kubb` or an `@kubb/*` package and `node_modules` is missing, the action installs from the closest lockfile, up to the repository root. In a monorepo, that installs from the workspace root.
+When `install` is `true`, the action installs dependencies from the closest lockfile, up to the repository root. It installs only when both are true:
 
-| Lockfile                                   | Command                                                                                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --no-audit --no-fund`                                                                                                               |
-| `pnpm-lock.yaml`                           | `pnpm install --frozen-lockfile`                                                                                                            |
-| `yarn.lock`                                | `yarn install --immutable` when `yarn.lock` has a `__metadata` entry, as Yarn 2 and later write, otherwise `yarn install --frozen-lockfile` |
-| `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`                                                                                                             |
+- `dependencies` or `devDependencies` lists `kubb` or an `@kubb/*` package, in the `package.json` of `working-directory` or the one next to the lockfile.
+- `node_modules` is missing.
 
-- When one folder holds several lockfiles, the action uses the one `packageManager` names.
-- The action then runs the `kubb` the lockfile installed, also when a workspace hoists it to the root.
-- pnpm, Yarn, and Bun come from `PATH`. When `packageManager` names pnpm or Yarn and it isn't on `PATH`, the action runs `corepack enable` for that manager, and its shim stays for later steps.
+| Lockfile                                   | Command                                       |
+| ------------------------------------------ | --------------------------------------------- |
+| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --no-audit --no-fund`                 |
+| `pnpm-lock.yaml`                           | `pnpm install --frozen-lockfile`              |
+| `yarn.lock` with a `__metadata` entry      | `yarn install --immutable` (Yarn 2 and later) |
+| `yarn.lock` without one                    | `yarn install --frozen-lockfile` (Yarn 1)     |
+| `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`               |
+
+- When a folder holds several lockfiles, the action picks the one for the manager that `packageManager` names.
+- After the install, the action runs the `kubb` the lockfile pins, including one a workspace hoists to its root.
+- pnpm, Yarn, and Bun come from `PATH`. When `packageManager` names pnpm or Yarn and it isn't on `PATH`, the action runs `corepack enable` for that manager. The shim stays for later steps.
 - Yarn 2 and later need `nodeLinker: node-modules`, because Kubb does not load plugins through Plug'n'Play.
-- Install scripts don't get `INPUT_*` variables, such as `token` and `github-token`, or `ACTIONS_*` token and URL variables. They do get the rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, and they run as the same user as the action. Install in an earlier step if you don't trust them, and keep secrets out of the job's `env:`.
-- Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check the packages they install. The pnpm or Yarn release corepack downloads is not checked.
-- When the install fails, the pull request comment shows the error, as for a failed snapshot.
-- Without a lockfile, the step fails and asks you to commit one or install dependencies in an earlier step.
+- Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check the packages they install. The pnpm or Yarn release that corepack downloads is not checked.
+- When the install fails, the pull request comment shows the error, as it does for a failed snapshot.
+- Without a lockfile, the step fails with a message to commit one or to install dependencies in an earlier step.
+
+> [!WARNING]
+> Install scripts run as the same user as the action. The action removes `INPUT_*` variables, such as `token` and `github-token`, and the `ACTIONS_*` token and URL variables from their environment. The rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, still reaches them. Keep secrets out of the job's `env:`, or install in an earlier step when the install scripts are not trusted.
 
 ## Pull request comment
 
