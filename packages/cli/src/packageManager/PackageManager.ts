@@ -33,7 +33,7 @@ export type InstallOptions = {
 
 export type PackageManagerOptions = {
   name: PackageManagerName
-  /** The agent `package-manager-detector` resolves commands for, such as `yarn@berry`. Defaults to `name`. */
+  /** The agent to resolve commands for, such as `yarn@berry`. Defaults to `name`. */
   agent?: Agent
   /** The folder the commands run in. Defaults to `process.cwd()`. */
   cwd?: string
@@ -44,7 +44,6 @@ export type PackageManagerOptions = {
  */
 const initCommands: Record<PackageManagerName, ReadonlyArray<string>> = { npm: ['init', '-y'], pnpm: ['init'], yarn: ['init', '-y'], bun: ['init', '-y'] }
 
-/** How many trailing lines of a failed run's output the error keeps. */
 const OUTPUT_LINES = 20
 const RUN_TIMEOUT_MS = 5 * 60_000
 
@@ -98,7 +97,6 @@ export class PackageManager {
     return undefined
   }
 
-  /** The command {@link install} runs, for a dry run. */
   async installCommand(options: Omit<InstallOptions, 'onLine'>): Promise<string> {
     return this.command('add', await this.#addArgs(options))
   }
@@ -111,17 +109,14 @@ export class PackageManager {
     await this.#run('add', await this.#addArgs(options), options.onLine)
   }
 
-  /** Installs `packages` globally with the global add command, such as `pnpm add -g`, like {@link install}. */
   installGlobal({ packages, onLine }: { packages: Array<string>; onLine?: (line: string) => void }): Promise<void> {
     return this.#run('global', packages, onLine)
   }
 
-  /** Removes `packages` at `cwd` with the remove command, like {@link install}. */
   uninstall({ packages, onLine }: { packages: Array<string>; onLine?: (line: string) => void }): Promise<void> {
     return this.#run('uninstall', packages, onLine)
   }
 
-  /** Creates a `package.json` at `cwd`, printing the package manager's own output. */
   async init(): Promise<void> {
     await x(this.name, [...initCommands[this.name]], {
       nodeOptions: { cwd: this.cwd, stdio: 'inherit' },
@@ -140,7 +135,6 @@ export class PackageManager {
     return [...(mode === 'dev' ? ['-D'] : this.#saveProd()), ...(flag ? [flag] : []), ...packages]
   }
 
-  /** Runs `command` with `args` at `cwd` and sends each output line to `onLine`. A failed run keeps the end of the output in the error. */
   async #run(command: PackageManagerCommand, args: Array<string>, onLine?: (line: string) => void): Promise<void> {
     const { command: bin, args: resolved } = resolveCommand(this.agent, command, args)!
     // No stdin, so a package manager that wants input fails instead of waiting. The timeout ends a stalled run.

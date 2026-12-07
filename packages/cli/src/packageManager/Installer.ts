@@ -7,7 +7,6 @@ import { pluralize } from '../ui/text.ts'
 import { isRichOutput } from '../utils/env.ts'
 import type { InstallMode, PackageManager } from './PackageManager.ts'
 
-/** How many package manager lines stay visible under the install title while it runs. */
 const LOG_LINES = 6
 
 export type InstallerOptions = {
@@ -70,7 +69,6 @@ export class Installer {
     this.#plain = plain
   }
 
-  /** Installs `packages` into the dependency list of `mode`. */
   install({ packages, names, mode = 'dev', workspaceRoot }: InstallRequest): Promise<void> {
     return this.#track({
       names,
@@ -79,12 +77,10 @@ export class Installer {
     })
   }
 
-  /** Installs `packages` globally, such as `pnpm add -g`. */
   installGlobal({ packages, names }: Pick<InstallRequest, 'packages' | 'names'>): Promise<void> {
     return this.#track({ names, packages, run: (onLine) => this.packageManager.installGlobal({ packages, onLine }) })
   }
 
-  /** Removes `packages` behind a spinner. */
   async uninstall({ packages, names }: Pick<InstallRequest, 'packages' | 'names'>): Promise<void> {
     await withSpinner({
       message: `Uninstalling ${names} with ${this.packageManager.name}`,
@@ -117,7 +113,6 @@ export class Installer {
   }
 }
 
-/** Makes an {@link Installer} for `packageManager`. */
 export function createInstaller(options: InstallerOptions): Installer {
   return new Installer(options)
 }
