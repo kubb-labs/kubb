@@ -376,7 +376,7 @@ const diagnosticCatalog = {
     code: 'KUBB_UPDATE_AVAILABLE',
     title: 'Update available',
     cause: 'A newer Kubb version is published on npm than the one running.',
-    fix: 'Update `kubb` and the `@kubb/*` packages in the project, for example `npm install -D kubb@latest`, to get the latest fixes.',
+    fix: 'Run `kubb self-update` to update Kubb with the package manager that installed it, then `kubb update` for the extensions.',
   },
 } as const satisfies Record<string, { code: `KUBB_${string}`; title: string; cause: string; fix: string }>
 

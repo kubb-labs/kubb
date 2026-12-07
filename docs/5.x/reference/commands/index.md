@@ -31,6 +31,7 @@ kubb <command> [options]
 | [`kubb search <query>`](/docs/5.x/reference/commands/search)     | Find plugins, adapters, or parsers in the registry by words.    |
 | [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)    | Remove plugins or parsers from the config and uninstall them.   |
 | [`kubb studio [action]`](/docs/5.x/reference/commands/studio)    | Connect the project to Kubb Studio.                             |
+| [`kubb self-update`](/docs/5.x/reference/commands/self-update)   | Update the Kubb CLI to the latest version.                      |
 
 ## Extension commands {#extension-commands}
 
@@ -75,7 +76,7 @@ kubb <command> [options]
 | `DO_NOT_TRACK`                   | every command                                       | Same as `KUBB_DISABLE_TELEMETRY`.                                                                                                                                                                                                     |
 | `KUBB_DEBUG`                     | every command                                       | `1` or `true` turns on source maps in stack traces. Slows startup.                                                                                                                                                                    |
 | `CI`                             | every command                                       | Any value except `false` or `0` marks a CI run: plain output, no update check, and no Studio browser pairing, though a `KUBB_STUDIO_PAIRING_CODE` still pairs. `GITHUB_ACTIONS`, `GITLAB_CI`, and other provider variables count too. |
-| `KUBB_HOME`                      | `generate`, `studio`                                | Folder for the update check and Studio credentials, worker state, and log. Default: `~/.kubb`.                                                                                                                                        |
+| `KUBB_HOME`                      | every command                                       | Folder for the update check and Studio credentials, worker state, and log. Default: `~/.kubb`.                                                                                                                                        |
 | `KUBB_REGISTRY`                  | `init`, `add`, `update`, `list`, `search`, `remove` | Registry base URL. Use `https://`, or `http://` only for `localhost`, `127.0.0.1` or `[::1]`. Default: `https://kubb.dev/registry`.                                                                                                   |
 | `KUBB_TOKEN`                     | `studio snapshot`                                   | Organization CI API key.                                                                                                                                                                                                              |
 | `KUBB_STUDIO_PAIRING_CODE`       | `studio start`, `studio pair`                       | One-time pairing code from the `kubb_pair_runner` MCP tool. Pairs without a browser. See [Pair with a code](/docs/5.x/reference/commands/studio#pair-with-a-code).                                                                    |

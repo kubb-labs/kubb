@@ -395,7 +395,7 @@ export class Diagnostics {
       kind: 'update',
       code: diagnosticCode.updateAvailable,
       severity: 'info',
-      message: `Update available: v${currentVersion} → v${latestVersion}. Run \`npm install -D kubb@latest\` to update, or \`npm install -g @kubb/cli@latest\` for a global install.`,
+      message: `Update available: v${currentVersion} → v${latestVersion}. Run \`kubb self-update\` to update.`,
       currentVersion,
       latestVersion,
     }

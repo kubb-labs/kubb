@@ -18,6 +18,7 @@ const commandLoaders = {
   remove: () => import('./commands/remove.ts'),
   list: () => import('./commands/list.ts'),
   search: () => import('./commands/search.ts'),
+  'self-update': () => import('./commands/selfUpdate.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders
@@ -25,8 +26,11 @@ type CommandName = keyof typeof commandLoaders
 /** Flags that print the root help, which lists every subcommand. */
 const HELP_FLAGS = new Set<string>(['--help', '-h'])
 
+/** Flags that print the help or the version and run no command. */
+const PRINT_FLAGS = new Set<string>([...HELP_FLAGS, '--version', '-v'])
+
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
-const QUIET_FLAGS = new Set<string>(['--help', '-h', '--version', '-v', '--json'])
+const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, '--json'])
 
 /**
  * Entry point for the `kubb` CLI. Prints the telemetry notice unless telemetry is disabled, a quiet
@@ -53,6 +57,11 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
       `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )
   }
+
+  // `generate` prints its own update notice, and `self-update` is the answer to it.
+  const printsOnly = args.some((arg) => PRINT_FLAGS.has(arg))
+  const wantsUpdateNotice = !isJsonOutput && name !== 'self-update' && (printsOnly || Object.hasOwn(commandLoaders, name))
+  const updateNotice = wantsUpdateNotice ? (await import('./utils/updateNotice.ts')).startUpdateNotice({ current: version }) : undefined
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.
   let printedError: unknown
@@ -91,7 +100,9 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
       process.exitCode = exitCodeOf(error)
       console.error(error)
     },
-  }).catch((error: unknown) => {
-    if (error !== printedError) throw error
   })
+    .catch((error: unknown) => {
+      if (error !== printedError) throw error
+    })
+    .finally(() => updateNotice?.print())
 }
