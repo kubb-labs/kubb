@@ -1,6 +1,7 @@
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from './index.ts'
+import * as updateNotice from './utils/updateNotice.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
 
@@ -56,5 +57,21 @@ describe('run', () => {
     await run(['--nope'])
 
     expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')
+  })
+
+  it.each([
+    [['--version'], true],
+    [['list', '--help'], true],
+    [['self-update', '--nope'], false],
+    [['generate', '--nope'], false],
+    [['--nope'], false],
+    [['--version', '--json'], false],
+  ])('starts the update notice for %j: %s', async (argv, expected) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const start = vi.spyOn(updateNotice, 'startUpdateNotice').mockReturnValue({ print: async () => {} })
+
+    await run(argv)
+
+    expect(start).toHaveBeenCalledTimes(expected ? 1 : 0)
   })
 })

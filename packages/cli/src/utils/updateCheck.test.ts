@@ -92,11 +92,22 @@ describe('getLatestVersion', () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 
-  it('stores nothing when the registry does not answer', async () => {
-    vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
+  it('stores the attempt when the registry does not answer, so the next run does not wait again', async () => {
+    const fetch = vi.spyOn(Harness.prototype, 'fetch').mockRejectedValue(new Error('offline'))
 
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
-    expect(() => readFileSync(storePath())).toThrow()
+    expect(JSON.parse(readFileSync(storePath(), 'utf8'))).toStrictEqual({ checkedAt: NOW })
+    expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('skips a stored answer and the CI check when fresh is set', async () => {
+    vi.stubEnv('CI', '1')
+    store({ version: '8.1.0', checkedAt: NOW })
+    const fetch = mockRegistry('9.0.0')
+
+    expect(await getLatestVersion(new AbortController().signal, { fresh: true })).toBe('9.0.0')
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it('asks the registry again when the stored version is not valid semver', async () => {
@@ -112,7 +123,7 @@ describe('getLatestVersion', () => {
 
     expect(await getLatestVersion(new AbortController().signal)).toBeUndefined()
     expect(fetch).toHaveBeenCalledOnce()
-    expect(() => readFileSync(storePath())).toThrow()
+    expect(JSON.parse(readFileSync(storePath(), 'utf8'))).toStrictEqual({ checkedAt: NOW })
   })
 
   it('ignores an error answer from the registry', async () => {

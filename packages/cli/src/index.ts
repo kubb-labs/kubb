@@ -30,7 +30,7 @@ const HELP_FLAGS = new Set<string>(['--help', '-h'])
 const PRINT_FLAGS = new Set<string>(['--help', '-h', '--version', '-v'])
 
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
-const QUIET_FLAGS = new Set<string>(['--help', '-h', '--version', '-v', '--json'])
+const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, '--json'])
 
 /**
  * Entry point for the `kubb` CLI. Prints the telemetry notice unless telemetry is disabled, a quiet

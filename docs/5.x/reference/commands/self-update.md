@@ -52,6 +52,8 @@ Kubb reads the path of the running `kubb` and updates the same package, `kubb` o
 | Volta                                    | Nothing. Prints `volta install kubb@latest` to run.                                                     |
 | `npx`, `pnpm dlx`, `yarn dlx`, or `bunx` | Nothing. Prints `npx kubb@latest` to run.                                                               |
 
+For a project dependency, Kubb reads the package manager from the `packageManager` field or the lock file at or above that `package.json`, so a package in a monorepo uses the repository's package manager. At a pnpm or yarn workspace root, it adds `-w` or `-W`.
+
 After a project update, run [`kubb update`](/docs/5.x/reference/commands/update) to update the installed extensions too.
 
 ## Exit codes {#exit-codes}

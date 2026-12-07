@@ -9,7 +9,7 @@ import { getLatestVersion } from './updateCheck.ts'
 const NOTICE_WAIT_MS = 1_000
 
 /** The line printed when a newer Kubb is on npm. */
-export function updateNotice({ current, latest }: { current: string; latest: string }): string {
+function updateNotice({ current, latest }: { current: string; latest: string }): string {
   return `${styleText('yellow', 'Update available:')} v${current} → ${styleText('green', `v${latest}`)}. Run ${styleText('cyan', 'kubb self-update')} to update.`
 }
 
