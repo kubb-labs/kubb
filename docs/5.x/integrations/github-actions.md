@@ -52,3 +52,54 @@ jobs:
 The [GitHub Action reference](/docs/5.x/reference/github-actions) lists inputs, outputs such as `tarball-url`, and runtime behavior.
 
 To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/integrations/ci#review-the-snapshot) and [Install the snapshot](/docs/5.x/integrations/ci#install-the-snapshot).
+
+## Dependencies
+
+`kubb.config.ts` imports its plugins, so the action installs the project's dependencies before the snapshot. It installs when `dependencies` or `devDependencies` in `package.json` lists Kubb and `node_modules` is missing. The [GitHub Action reference](/docs/5.x/reference/github-actions#dependency-install) lists the command for each lockfile.
+
+If a step before the action installs dependencies, the action skips its own install. Set `install: false` to turn the install off.
+
+> [!WARNING]
+> Install scripts run as the same user as the action. The action keeps its inputs, such as `token`, and its runtime tokens out of their environment, but they get the rest, such as a `GITHUB_TOKEN` set in `env:`. Keep secrets out of the job's `env:`, and install in an earlier step if you don't trust your dependencies' install scripts.
+
+To install with a cache, which makes runs faster, add the steps before the action. This example uses npm. For pnpm, Yarn, or Bun, use that manager's setup step and install command:
+
+```yaml
+- uses: actions/checkout@v5
+- uses: actions/setup-node@v5
+  with:
+    node-version: 24
+    cache: npm
+- run: npm ci
+- uses: kubb-labs/action@v0
+  with:
+    token: ${{ secrets.KUBB_TOKEN }}
+```
+
+### Supply-chain protection
+
+The action runs `npm`, `npx`, `pnpm`, `yarn`, and `bun` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks the packages they install. The pnpm or Yarn release that corepack downloads is not checked. To check it too, install pnpm or Yarn with a setup step instead.
+
+Install Safe Chain in a step before the action, then verify the shim of each package manager the action runs: npm, npx for the fallback when there is no local `kubb`, and the one your lockfile uses. Safe Chain shims each manager separately, so a working npm shim does not mean the pnpm one works. With pnpm or Yarn, install it with a setup step before this check.
+
+```yaml
+- uses: actions/checkout@v5
+- uses: pnpm/action-setup@v4
+- name: Install Safe Chain
+  run: |
+    curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.20/install-safe-chain.sh -o /tmp/install-safe-chain.sh
+    echo "0ad25efe15d1fa56105157a454d647223e78eb0c53d1f85e3d10afcd722e7bfd  /tmp/install-safe-chain.sh" | sha256sum -c -
+    sh /tmp/install-safe-chain.sh --ci
+- name: Verify Safe Chain
+  # Each line fails unless that manager's shim reports success. Keep npm, and add the manager your
+  # lockfile uses, such as pnpm.
+  run: |
+    npm safe-chain-verify | grep -F 'OK: Safe-chain works!'
+    # Check that npx is the shim before running it, or npx would fetch a registry package.
+    test "$(command -v npx)" = "$(dirname "$(command -v npm)")/npx"
+    npx safe-chain-verify | grep -F 'OK: Safe-chain works!'
+    pnpm safe-chain-verify | grep -F 'OK: Safe-chain works!'
+- uses: kubb-labs/action@v0
+  with:
+    token: ${{ secrets.KUBB_TOKEN }}
+```

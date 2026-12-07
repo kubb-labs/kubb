@@ -23,7 +23,10 @@ flowchart TD
   closed -- yes --> release[Delete its CI runner]
   closed -- no --> cfg{Config file exists?}
   cfg -- no --> init[Open a kubb/init-* pull request, then stop]
-  cfg -- yes --> snap[kubb studio snapshot]:::core
+  cfg -- yes --> deps{install input is true, Kubb in package.json, and no node_modules?}
+  deps -- yes --> install[Install from the lockfile]
+  deps -- no --> snap[kubb studio snapshot]:::core
+  install --> snap
   snap --> outputs[Set the outputs]
   outputs --> comment[Write the pull request comment]
 ```
@@ -35,14 +38,15 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Inputs
 
-| Input               | Default                                | What it does                                                                                                  |
-| ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `token`             |                                        | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`.  |
-| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                |
-| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                         |
-| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                            |
-| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                 |
-| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>. |
+| Input               | Default                                | What it does                                                                                                                |
+| ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `token`             |                                        | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`.                |
+| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                              |
+| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                       |
+| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                          |
+| `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off. |
+| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                               |
+| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.               |
 
 ## Outputs
 
@@ -59,9 +63,35 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Kubb version
 
-The action runs `node_modules/.bin/kubb` from `working-directory`, so the snapshot uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.30.1` and `@kubb/studio@^5.30.1`.
+The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The snapshot then uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.34.0` and `@kubb/studio@^5.34.0`.
 
 When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` for the snapshot.
+
+## Dependency install
+
+When `install` is `true`, the action installs dependencies from the closest lockfile, up to the repository root. It installs only when both are true:
+
+- `dependencies` or `devDependencies` lists `kubb` or an `@kubb/*` package, in the `package.json` of `working-directory` or the one next to the lockfile.
+- `node_modules` is missing.
+
+| Lockfile                                   | Command                                       |
+| ------------------------------------------ | --------------------------------------------- |
+| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci --no-audit --no-fund`                 |
+| `pnpm-lock.yaml`                           | `pnpm install --frozen-lockfile`              |
+| `yarn.lock` with a `__metadata` entry      | `yarn install --immutable` (Yarn 2 and later) |
+| `yarn.lock` without one                    | `yarn install --frozen-lockfile` (Yarn 1)     |
+| `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`               |
+
+- When a folder holds several lockfiles, the action picks the one for the manager that `packageManager` names.
+- After the install, the action runs the `kubb` the lockfile pins, including one a workspace hoists to its root.
+- pnpm, Yarn, and Bun come from `PATH`. When `packageManager` names pnpm or Yarn and it isn't on `PATH`, the action runs `corepack enable` for that manager. The shim stays for later steps.
+- Yarn 2 and later need `nodeLinker: node-modules`, because Kubb does not load plugins through Plug'n'Play.
+- Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check the packages they install. The pnpm or Yarn release that corepack downloads is not checked.
+- When the install fails, the pull request comment shows the error, as it does for a failed snapshot.
+- Without a lockfile, the step fails with a message to commit one or to install dependencies in an earlier step.
+
+> [!WARNING]
+> Install scripts run as the same user as the action. The action removes `INPUT_*` variables, such as `token` and `github-token`, and the `ACTIONS_*` token and URL variables from their environment. The rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, still reaches them. Keep secrets out of the job's `env:`, or install in an earlier step when the install scripts are not trusted.
 
 ## Pull request comment
 
