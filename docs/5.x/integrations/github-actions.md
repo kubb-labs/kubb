@@ -49,6 +49,40 @@ jobs:
 | `pull-requests: write` | Post and update the snapshot comment.                                                                                                                                                         |
 | `contents: write`      | Open an initialization pull request when the repository has no Kubb config. Also turn on **Allow GitHub Actions to create and approve pull requests** under **Settings › Actions › General**. |
 
+## Dependencies
+
+The action installs the project's dependencies when `package.json` lists Kubb and `node_modules` is missing, so `kubb.config.ts` can import its plugins. It installs from the lockfile, such as `npm ci` for `package-lock.json` or `pnpm install --frozen-lockfile` for `pnpm-lock.yaml`. If a step before the action installs them, the action skips the install. Set `install: false` to turn it off.
+
+To install with a cache, which makes runs faster, add the steps before the action:
+
+```yaml
+- uses: actions/checkout@v5
+- uses: actions/setup-node@v5
+  with:
+    node-version: 24
+    cache: npm
+- run: npm ci
+- uses: kubb-labs/action@v0
+  with:
+    token: ${{ secrets.KUBB_TOKEN }}
+```
+
+### Supply-chain protection
+
+The action runs `npm`, `pnpm`, `yarn`, and `npx` by name from `PATH`, so a scanner that shims them, such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain), checks every package the action installs. Install Safe Chain in a step before the action:
+
+```yaml
+- uses: actions/checkout@v5
+- name: Install Safe Chain
+  run: |
+    curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.20/install-safe-chain.sh -o /tmp/install-safe-chain.sh
+    echo "0ad25efe15d1fa56105157a454d647223e78eb0c53d1f85e3d10afcd722e7bfd  /tmp/install-safe-chain.sh" | sha256sum -c -
+    sh /tmp/install-safe-chain.sh --ci
+- uses: kubb-labs/action@v0
+  with:
+    token: ${{ secrets.KUBB_TOKEN }}
+```
+
 The [GitHub Action reference](/docs/5.x/reference/github-actions) lists inputs, outputs such as `tarball-url`, and runtime behavior.
 
 To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/integrations/ci#review-the-snapshot) and [Install the snapshot](/docs/5.x/integrations/ci#install-the-snapshot).

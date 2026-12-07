@@ -23,7 +23,10 @@ flowchart TD
   closed -- yes --> release[Delete its CI runner]
   closed -- no --> cfg{Config file exists?}
   cfg -- no --> init[Open a kubb/init-* pull request, then stop]
-  cfg -- yes --> snap[kubb studio snapshot]:::core
+  cfg -- yes --> deps{Kubb in package.json and no node_modules?}
+  deps -- yes --> install[Install from the lockfile]
+  deps -- no --> snap[kubb studio snapshot]:::core
+  install --> snap
   snap --> outputs[Set the outputs]
   outputs --> comment[Write the pull request comment]
 ```
@@ -35,14 +38,15 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Inputs
 
-| Input               | Default                                | What it does                                                                                                  |
-| ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `token`             |                                        | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`.  |
-| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                |
-| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                         |
-| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                            |
-| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                 |
-| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>. |
+| Input               | Default                                | What it does                                                                                                                |
+| ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `token`             |                                        | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`.                |
+| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                              |
+| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                       |
+| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                          |
+| `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off. |
+| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                               |
+| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.               |
 
 ## Outputs
 
@@ -62,6 +66,22 @@ See [GitHub Action runs](#github-action-runs).
 The action runs `node_modules/.bin/kubb` from `working-directory`, so the snapshot uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.30.1` and `@kubb/studio@^5.30.1`.
 
 When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` for the snapshot.
+
+## Dependency install
+
+When `package.json` in `working-directory` lists `kubb` or an `@kubb/*` package and `node_modules` is missing, the action installs from the closest lockfile, up to the repository root. In a monorepo, that installs from the workspace root.
+
+| Lockfile                                   | Command                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `package-lock.json`, `npm-shrinkwrap.json` | `npm ci`                                                                     |
+| `pnpm-lock.yaml`                           | `pnpm install --frozen-lockfile`                                             |
+| `yarn.lock`                                | `yarn install --frozen-lockfile` on Yarn 1, `yarn install --immutable` later |
+| `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`                                              |
+
+- For pnpm and Yarn, the action runs `corepack enable` first.
+- Install scripts run without the action's inputs and runtime tokens, so they never see `token` or `github-token`.
+- Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check each package.
+- Without a lockfile, the step fails and asks you to commit one or install dependencies in an earlier step.
 
 ## Pull request comment
 
