@@ -129,7 +129,7 @@
     "@rspack/core": "^2.3.6",
     "esbuild": "^0.28.2",
     "rolldown": "^1.4.0",
-    "rollup": "^4.69.3",
+    "rollup": "^4.70.0",
     "vite": "^8.4.1",
     "webpack": "^5.113.0"
   },
