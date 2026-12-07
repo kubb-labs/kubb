@@ -101,6 +101,18 @@ describe('getLatestVersion', () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 
+  it('keeps the last known version when a request is cut off', async () => {
+    store({ version: '8.1.0', checkedAt: NOW - UPDATE_CHECK_INTERVAL_MS })
+    const controller = new AbortController()
+    vi.spyOn(Harness.prototype, 'fetch').mockImplementation(async () => {
+      controller.abort()
+      throw new Error('aborted')
+    })
+
+    expect(await getLatestVersion(controller.signal)).toBeUndefined()
+    expect(await getLatestVersion(new AbortController().signal)).toBe('8.1.0')
+  })
+
   it('skips a stored answer and the CI check when fresh is set', async () => {
     vi.stubEnv('CI', '1')
     store({ version: '8.1.0', checkedAt: NOW })

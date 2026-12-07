@@ -27,7 +27,7 @@ type CommandName = keyof typeof commandLoaders
 const HELP_FLAGS = new Set<string>(['--help', '-h'])
 
 /** Flags that print the help or the version and run no command. */
-const PRINT_FLAGS = new Set<string>(['--help', '-h', '--version', '-v'])
+const PRINT_FLAGS = new Set<string>([...HELP_FLAGS, '--version', '-v'])
 
 /** Flags that short-circuit execution (help and version). The telemetry notice is suppressed for these. */
 const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, '--json'])
@@ -60,7 +60,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
 
   // `generate` prints its own update notice, and `self-update` is the answer to it.
   const printsOnly = args.some((arg) => PRINT_FLAGS.has(arg))
-  const wantsUpdateNotice = !isJsonOutput && (printsOnly || (Object.hasOwn(commandLoaders, name) && name !== 'self-update'))
+  const wantsUpdateNotice = !isJsonOutput && name !== 'self-update' && (printsOnly || Object.hasOwn(commandLoaders, name))
   const updateNotice = wantsUpdateNotice ? (await import('./utils/updateNotice.ts')).startUpdateNotice({ current: version }) : undefined
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.

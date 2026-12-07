@@ -32,6 +32,7 @@ describe('detectInstallation', () => {
     ['/home/me/code/dlx/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
     ['/home/me/project/node_modules/.pnpm/kubb@5.14.2/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
     ['/home/me/project/node_modules/kubb/bin/kubb.js', { kind: 'local' }],
+    ['C:\\Users\\me\\AppData\\Roaming\\nvm\\v22\\node_modules\\kubb\\bin\\kubb.js', { kind: 'local' }],
   ])('reads %s', (binPath, expected) => {
     expect(detectInstallation(binPath)).toStrictEqual(expected)
   })
@@ -162,10 +163,67 @@ describe('kubb self-update', () => {
   it('fails when no package.json lists kubb for a project install', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    const global = vi.spyOn(utils, 'installGlobalPackages').mockResolvedValue()
     cwd = await mkdtemp(path.join(tmpdir(), 'kubb-self-update-'))
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { other: '^1.0.0' } }))
 
     await run({ dryRun: false, binPath: path.join(cwd, 'node_modules/kubb/bin/kubb.js'), cwd })
 
+    expect(global).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
+  })
+
+  it('treats a node_modules with no package.json above it as a global npm install', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    const install = vi.spyOn(utils, 'installGlobalPackages').mockResolvedValue()
+    cwd = await mkdtemp(path.join(tmpdir(), 'kubb-self-update-'))
+
+    // Like nvm-windows or a custom npm prefix: `<prefix>/node_modules/kubb`, with no `lib` or `npm` folder.
+    await run({ dryRun: false, binPath: path.join(cwd, 'nvm/v22/node_modules/kubb/bin/kubb.js'), cwd })
+
+    expect(install).toHaveBeenCalledWith(expect.objectContaining({ packages: ['kubb@latest'], packageManager: { name: 'npm', agent: 'npm' } }))
+  })
+
+  it('adds -W at a Yarn 1 workspace root', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    const install = vi.spyOn(utils, 'installPackages').mockResolvedValue()
+    cwd = await mkdtemp(path.join(tmpdir(), 'kubb-self-update-'))
+    await writeFile(path.join(cwd, 'yarn.lock'), '')
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ workspaces: ['packages/*'], devDependencies: { kubb: '^5.0.0' } }))
+
+    await run({ dryRun: false, binPath: path.join(cwd, 'node_modules/kubb/bin/kubb.js'), cwd })
+
+    expect(install).toHaveBeenCalledWith(
+      expect.objectContaining({ packages: ['-W', 'kubb@latest'], packageManager: expect.objectContaining({ name: 'yarn' }) }),
+    )
+  })
+
+  it('keeps kubb in dependencies when the project lists it there', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    const install = vi.spyOn(utils, 'installPackages').mockResolvedValue()
+    cwd = await mkdtemp(path.join(tmpdir(), 'kubb-self-update-'))
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ dependencies: { kubb: '^5.0.0' } }))
+
+    await run({ dryRun: false, binPath: path.join(cwd, 'node_modules/kubb/bin/kubb.js'), cwd })
+
+    expect(install).toHaveBeenCalledWith(expect.objectContaining({ mode: 'prod' }))
+  })
+
+  it('prints the project install command on a dry run', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('999.0.0')
+    const install = vi.spyOn(utils, 'installPackages').mockResolvedValue()
+    cwd = await mkdtemp(path.join(tmpdir(), 'kubb-self-update-'))
+    await writeFile(path.join(cwd, 'pnpm-lock.yaml'), '')
+    await writeFile(path.join(cwd, 'pnpm-workspace.yaml'), 'packages: [packages/*]')
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { kubb: '^5.0.0' } }))
+
+    await run({ dryRun: true, binPath: path.join(cwd, 'node_modules/kubb/bin/kubb.js'), cwd })
+
+    expect(install).not.toHaveBeenCalled()
+    expect(log.mock.calls.flat().join('\n')).toContain('pnpm add -D -w kubb@latest')
   })
 })

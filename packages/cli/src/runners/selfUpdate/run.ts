@@ -2,7 +2,7 @@ import { access, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { getErrorMessage } from '@internals/utils'
-import { detect, resolveCommand } from 'package-manager-detector'
+import { resolveCommand } from 'package-manager-detector'
 import { version } from '../../../package.json'
 import { logOutro } from '../../ui/intro.ts'
 import { logError, logInfo } from '../../ui/log.ts'
@@ -10,7 +10,7 @@ import { withSpinner } from '../../ui/spinner.ts'
 import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
-import { installGlobalPackages, installPackages, type PackageManagerInfo, type PackageManagerName } from '../init/utils.ts'
+import { addArgs, detectPackageManager, installGlobalPackages, installPackages, type PackageManagerInfo, type PackageManagerName } from '../init/utils.ts'
 import { installWithSpinner } from '../installWithSpinner.ts'
 
 /**
@@ -62,6 +62,18 @@ async function isInsideProject(binPath: string): Promise<boolean> {
   )
 }
 
+/**
+ * Checks an npm or unmatched result of {@link detectInstallation} against the folders on disk. A `lib` or `npm` folder that is
+ * a project is a project dependency. A path no marker matches, such as an nvm-windows or custom npm prefix, is a global npm
+ * install when no `package.json` sits above its first `node_modules`.
+ */
+async function confirmInstallation({ detected, binPath }: { detected: Installation; binPath: string }): Promise<Installation> {
+  const isNpm = detected.kind === 'global' && detected.packageManager === 'npm'
+  if (!isNpm && detected.kind !== 'local') return detected
+  if (!binPath.replaceAll('\\', '/').includes('/node_modules/')) return detected
+  return (await isInsideProject(binPath)) ? { kind: 'local' } : { kind: 'global', packageManager: 'npm' }
+}
+
 /** The name of the package that owns the bin file, `kubb` or `@kubb/cli`, so the update installs the same one. */
 async function readPackageName(binPath: string): Promise<string> {
   const manifest = path.join(path.dirname(path.dirname(binPath)), 'package.json')
@@ -69,34 +81,32 @@ async function readPackageName(binPath: string): Promise<string> {
   return typeof name === 'string' ? name : 'kubb'
 }
 
-type ProjectDependency = { root: string; mode: 'dev' | 'prod' }
-
-/**
- * The package manager of the project at `root`: the `packageManager` field or a lock file at `root` or above, so a
- * workspace package finds the lock file at the repository root. Falls back to `npm`.
- */
-async function detectProjectPackageManager(root: string): Promise<PackageManagerInfo> {
-  const found = await detect({ cwd: root, strategies: ['packageManager-field', 'lockfile'] })
-  return found && ['npm', 'pnpm', 'yarn', 'bun'].includes(found.name) ? (found as PackageManagerInfo) : { name: 'npm', agent: 'npm' }
+type ProjectDependency = {
+  root: string
+  mode: 'dev' | 'prod'
+  /** Whether the `package.json` at `root` declares `workspaces`, which makes it a yarn workspace root. */
+  workspaces: boolean
 }
 
 /**
  * The flag pnpm and yarn need to add a dependency to a workspace root, where they refuse it otherwise.
  * `undefined` for a folder that is not a workspace root or a package manager that needs none.
  */
-async function workspaceRootFlag({ root, packageManager }: { root: string; packageManager: PackageManagerInfo }): Promise<string | undefined> {
+async function workspaceRootFlag({
+  dependency,
+  packageManager,
+}: {
+  dependency: ProjectDependency
+  packageManager: PackageManagerInfo
+}): Promise<string | undefined> {
   if (packageManager.name === 'pnpm') {
-    return access(path.join(root, 'pnpm-workspace.yaml')).then(
+    return access(path.join(dependency.root, 'pnpm-workspace.yaml')).then(
       () => '-w',
       () => undefined,
     )
   }
-  if (packageManager.agent === 'yarn') {
-    const manifest = await readFile(path.join(root, 'package.json'), 'utf8')
-      .then((text) => JSON.parse(text) as { workspaces?: unknown })
-      .catch(() => undefined)
-    return manifest?.workspaces ? '-W' : undefined
-  }
+  // `yarn` is Yarn 1; Yarn 2 and later add to a workspace root without a flag.
+  if (packageManager.agent === 'yarn' && dependency.workspaces) return '-W'
   return undefined
 }
 
@@ -104,18 +114,19 @@ async function workspaceRootFlag({ root, packageManager }: { root: string; packa
 async function findProjectDependency({ cwd, name }: { cwd: string; name: string }): Promise<ProjectDependency | undefined> {
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const manifest = await readFile(path.join(dir, 'package.json'), 'utf8')
-      .then((text) => JSON.parse(text) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> })
+      .then((text) => JSON.parse(text) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; workspaces?: unknown })
       .catch(() => undefined)
-    if (manifest?.devDependencies?.[name]) return { root: dir, mode: 'dev' }
-    if (manifest?.dependencies?.[name]) return { root: dir, mode: 'prod' }
+    const workspaces = !!manifest?.workspaces
+    if (manifest?.devDependencies?.[name]) return { root: dir, mode: 'dev', workspaces }
+    if (manifest?.dependencies?.[name]) return { root: dir, mode: 'prod', workspaces }
     if (path.dirname(dir) === dir) return undefined
   }
 }
 
-/** The command a person would type for `packageManager`'s global install of `spec`, such as `pnpm add -g kubb@latest`. */
-function globalCommand({ packageManager, spec }: { packageManager: PackageManagerInfo; spec: string }): string {
-  const { command, args } = resolveCommand(packageManager.agent, 'global', [spec])!
-  return [command, ...args].join(' ')
+/** The command a person would type for `packageManager`'s `command` with `args`, such as `pnpm add -g kubb@latest`. */
+function formatCommand({ packageManager, command, args }: { packageManager: PackageManagerInfo; command: 'add' | 'global'; args: Array<string> }): string {
+  const resolved = resolveCommand(packageManager.agent, command, args)!
+  return [resolved.command, ...resolved.args].join(' ')
 }
 
 export type SelfUpdateOptions = {
@@ -151,8 +162,7 @@ export async function run({ dryRun, binPath = process.argv[1] ?? '', cwd = proce
     const name = await readPackageName(realBin).catch(() => 'kubb')
     const spec = `${name}@latest`
     const detected = detectInstallation(realBin)
-    const installation: Installation =
-      detected.kind === 'global' && detected.packageManager === 'npm' && (await isInsideProject(realBin)) ? { kind: 'local' } : detected
+    const installation = await confirmInstallation({ detected, binPath: realBin })
 
     if (installation.kind === 'temporary') {
       logOutro(`This run comes from a temporary download. Run \`npx ${spec}\` to use v${latest}.`)
@@ -166,7 +176,7 @@ export async function run({ dryRun, binPath = process.argv[1] ?? '', cwd = proce
     if (installation.kind === 'global') {
       const packageManager: PackageManagerInfo = { name: installation.packageManager, agent: installation.packageManager }
       if (dryRun) {
-        logOutro(`Would run \`${globalCommand({ packageManager, spec })}\` to update v${version} → v${latest}`)
+        logOutro(`Would run \`${formatCommand({ packageManager, command: 'global', args: [spec] })}\` to update v${version} → v${latest}`)
         return
       }
       await installWithSpinner({ packages: [spec], names: `${name} v${latest}`, packageManager, cwd, install: installGlobalPackages })
@@ -180,15 +190,17 @@ export async function run({ dryRun, binPath = process.argv[1] ?? '', cwd = proce
       process.exitCode = exitCode.failure
       return
     }
-    const packageManager = await detectProjectPackageManager(dependency.root)
-    const rootFlag = await workspaceRootFlag({ root: dependency.root, packageManager })
+    const packageManager = await detectPackageManager(dependency.root, { searchParents: true })
+    const rootFlag = await workspaceRootFlag({ dependency, packageManager })
+    // The flag goes through as a package, since the add command passes every entry on to the package manager.
+    const packages = rootFlag ? [rootFlag, spec] : [spec]
     if (dryRun) {
-      logOutro(`Would install ${spec} in ${dependency.root} with ${packageManager.name} to update v${version} → v${latest}`)
+      const args = addArgs({ packages, packageManager, mode: dependency.mode })
+      logOutro(`Would run \`${formatCommand({ packageManager, command: 'add', args })}\` in ${dependency.root} to update v${version} → v${latest}`)
       return
     }
     await installWithSpinner({
-      // The flag goes through as a package, since the add command passes every entry on to the package manager.
-      packages: rootFlag ? [rootFlag, spec] : [spec],
+      packages,
       names: `${name} v${latest}`,
       packageManager,
       cwd: dependency.root,

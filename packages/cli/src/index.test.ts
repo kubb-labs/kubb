@@ -16,6 +16,8 @@ describe('run', () => {
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
     vi.stubEnv('CI', '')
+    // Keeps every run away from the real update check, which reads ~/.kubb and calls npm.
+    vi.spyOn(updateNotice, 'startUpdateNotice').mockReturnValue({ print: async () => {} })
   })
 
   afterEach(() => {
@@ -63,15 +65,14 @@ describe('run', () => {
     [['--version'], true],
     [['list', '--help'], true],
     [['self-update', '--nope'], false],
+    [['self-update', '--help'], false],
     [['generate', '--nope'], false],
     [['--nope'], false],
     [['--version', '--json'], false],
   ])('starts the update notice for %j: %s', async (argv, expected) => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    const start = vi.spyOn(updateNotice, 'startUpdateNotice').mockReturnValue({ print: async () => {} })
-
     await run(argv)
 
-    expect(start).toHaveBeenCalledTimes(expected ? 1 : 0)
+    expect(updateNotice.startUpdateNotice).toHaveBeenCalledTimes(expected ? 1 : 0)
   })
 })

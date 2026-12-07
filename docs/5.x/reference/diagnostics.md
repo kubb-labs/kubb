@@ -485,7 +485,7 @@ Any error still exits with code 1, or with code 2 under `--check`. See [`--repor
 
 ### Update check {#update-check}
 
-At most once every 24 hours, Kubb checks npm for a newer version. `kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available) when it finds one. The other commands, `kubb --version`, and `kubb --help` print `Update available: v5.14.2 → v5.34.0. Run kubb self-update to update.` to stderr. Kubb keeps the answer in `KUBB_HOME` (default `~/.kubb`), so the notice also shows on runs that make no request.
+At most once every 24 hours, Kubb checks npm for a newer version. `kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available) when it finds one. Every command except `generate` and `self-update`, plus `kubb --version` and `kubb --help`, prints `Update available: v5.14.2 → v5.34.0. Run kubb self-update to update.` to stderr. Kubb keeps the answer in `KUBB_HOME` (default `~/.kubb`), so the notice also shows on runs that make no request.
 
 CI skips the check, detected from variables such as `CI` or `GITHUB_ACTIONS`. The stderr line also stays off when stderr is not a terminal, when an AI coding agent runs Kubb, and with `--json` or `--reporter json`. When npm does not answer, Kubb waits until the next interval before it asks again.
 

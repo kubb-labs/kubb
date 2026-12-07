@@ -27,10 +27,14 @@ type PackageJson = {
 }
 
 /**
- * Detects the package manager in `cwd`: the `packageManager` field in `package.json`, then a lock file, then `npm`. Parent folders are not searched.
+ * Detects the package manager in `cwd`: the `packageManager` field in `package.json`, then a lock file, then `npm`.
+ * Parent folders are searched only with `searchParents`, so a workspace package finds the lock file at the repository root.
  */
-export async function detectPackageManager(cwd: string = process.cwd()): Promise<PackageManagerInfo> {
-  const found = await detect({ cwd, stopDir: cwd, strategies: ['packageManager-field', 'lockfile'] })
+export async function detectPackageManager(
+  cwd: string = process.cwd(),
+  { searchParents = false }: { searchParents?: boolean } = {},
+): Promise<PackageManagerInfo> {
+  const found = await detect({ cwd, stopDir: searchParents ? undefined : cwd, strategies: ['packageManager-field', 'lockfile'] })
   return found && found.name in initCommands ? (found as PackageManagerInfo) : { name: 'npm', agent: 'npm' }
 }
 
@@ -57,6 +61,11 @@ export type InstallMode = 'dev' | 'prod'
 // save to `dependencies` by default.
 function saveProd({ agent }: PackageManagerInfo): Array<string> {
   return agent.startsWith('npm') || agent.startsWith('pnpm') ? ['--save-prod'] : []
+}
+
+/** The arguments {@link installPackages} passes to the add command: `-D` for `dev`, the save-to-dependencies flag for `prod`. */
+export function addArgs({ packages, packageManager, mode }: { packages: Array<string>; packageManager: PackageManagerInfo; mode: InstallMode }): Array<string> {
+  return mode === 'dev' ? ['-D', ...packages] : [...saveProd(packageManager), ...packages]
 }
 
 type RunPackageManagerOptions = {
@@ -111,7 +120,7 @@ export function installPackages({
 }): Promise<void> {
   return runPackageManager({
     command: 'add',
-    args: mode === 'dev' ? ['-D', ...packages] : [...saveProd(packageManager), ...packages],
+    args: addArgs({ packages, packageManager, mode }),
     packageManager,
     cwd,
     onLine,

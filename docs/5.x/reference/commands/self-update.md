@@ -24,7 +24,7 @@ kubb self-update
 └  Updated Kubb v5.14.2 → v5.34.0
 ```
 
-When a newer version is out, other commands end with this line on stderr:
+When a newer version is out, commands other than `generate` and `self-update` end with this line on stderr:
 
 ```text [Output]
 Update available: v5.14.2 → v5.34.0. Run kubb self-update to update.
@@ -52,7 +52,7 @@ Kubb reads the path of the running `kubb` and updates the same package, `kubb` o
 | Volta                                    | Nothing. Prints `volta install kubb@latest` to run.                                                     |
 | `npx`, `pnpm dlx`, `yarn dlx`, or `bunx` | Nothing. Prints `npx kubb@latest` to run.                                                               |
 
-For a project dependency, Kubb reads the package manager from the `packageManager` field or the lock file at or above that `package.json`, so a package in a monorepo uses the repository's package manager. At a pnpm or yarn workspace root, it adds `-w` or `-W`.
+For a project dependency, Kubb reads the package manager from the `packageManager` field or the lock file at or above that `package.json`, so a package in a monorepo uses the repository's package manager. At a pnpm workspace root it adds `-w`, and at a Yarn 1 workspace root `-W`.
 
 After a project update, run [`kubb update`](/docs/5.x/reference/commands/update) to update the installed extensions too.
 

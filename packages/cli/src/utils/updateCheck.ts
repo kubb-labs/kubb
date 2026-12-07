@@ -52,7 +52,7 @@ export type LatestVersionOptions = {
   fresh?: boolean
   /**
    * How long the registry may take to answer.
-   * @default 3000
+   * @default {@link UPDATE_CHECK_TIMEOUT_MS}
    */
   timeoutMs?: number
 }
@@ -81,7 +81,8 @@ export async function getLatestVersion(
   // The caller may abort while the cache is read, and a request after that is wasted.
   if (signal.aborted) return undefined
   // Recorded before the request, since a caller that stops waiting aborts it and a write after that may never happen.
-  if (!fresh) await storage?.setItem(STORE_KEY, { checkedAt: Date.now() }).catch(() => undefined)
+  // The last known version stays, so a cut-off request does not hide a known update.
+  if (!fresh) await storage?.setItem(STORE_KEY, { version: isStoredCheck(stored) ? stored.version : undefined, checkedAt: Date.now() }).catch(() => undefined)
   const latest = await fetchLatestVersion(signal, timeoutMs)
   if (latest) await storage?.setItem(STORE_KEY, { version: latest, checkedAt: Date.now() }).catch(() => undefined)
   return latest
