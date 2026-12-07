@@ -53,7 +53,7 @@ See [GitHub Action runs](#github-action-runs).
 | `package-version`                               | The package version                                                                                                  |
 | `tarball-url`                                   | The URL of the package tarball                                                                                       |
 | `integrity`                                     | The SHA-512 integrity of the tarball                                                                                 |
-| `agent-url`                                     | The Studio URL of the CI runner that holds the snapshot                                                              |
+| `runner-url`                                    | The Studio URL of the CI runner that holds the snapshot                                                              |
 | `editor-url`                                    | The read-only Studio editor for the output                                                                           |
 | `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous snapshot on the pull request. `0` when there is none. |
 
