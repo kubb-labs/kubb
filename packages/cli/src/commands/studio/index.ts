@@ -21,7 +21,7 @@ export const command = define({
     'kubb studio permissions',
     'kubb studio unpair',
     'kubb studio snapshot',
-    'kubb studio push ./openapi.yaml --runner <runner-id>',
+    'kubb studio push --id <runner>',
   ].join('\n'),
   subCommands: {
     start: startCommand,
