@@ -43,8 +43,12 @@ The spec file name must match `input` in `kubb.config.ts`. The shipped config us
 Two of these mounts keep data that `--rm` would otherwise delete with the container:
 
 - `runner_data` keeps the project folder, with the plugins you install from Studio.
-- `./src` puts the generated files on your machine. The shipped config writes to `./src/gen`. Create `./src`
-  before the first run, and mount it, not `./src/gen`: `output.clean` replaces the `gen` folder on every run.
+- `./src` puts the generated files on your machine. The shipped config writes to `./src/gen`. Mount `./src`,
+  not `./src/gen`: `output.clean` replaces the `gen` folder on every run.
+
+The runner writes as user ID 1000. Create `./src` before the first run, and on Linux give that user write
+access, for example with `mkdir -p src && sudo chown 1000:1000 src`. Docker creates a missing folder as
+`root`, and the runner then cannot write to it.
 
 The image starts with an empty plugin list. A config that imports a plugin the image does not have fails to
 load, so install the plugins first:
@@ -53,7 +57,8 @@ load, so install the plugins first:
   `KUBB_RUNNER_ALLOW_INSTALL=true` and `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`, and add the plugins in Studio.
   The `runner_data` volume keeps them, so you can mount your config on the next start.
 - To install in your own image, build an image from `kubblabs/kubb-runner` that installs the plugins in
-  `/kubb/runner/data`, then mount your config.
+  `/kubb/runner/data`, then mount your config. Run that image with a new volume name instead of
+  `runner_data`: a volume that already holds a project hides the plugins in the image.
 
 ## Docker Compose
 
@@ -114,6 +119,8 @@ Every permission is off by default. Set a variable to `true` to grant it.
 | `KUBB_RUNNER_MAX_CONCURRENT`     | `1`                 | Number of runner processes to start.                                              |
 | `KUBB_RUNNER_RETRY_TIMEOUT`      | `30000`             | Longest wait between reconnect attempts, in milliseconds.                         |
 | `KUBB_RUNNER_HEARTBEAT_INTERVAL` | `30000`             | Time between heartbeats to Studio, in milliseconds.                               |
+| `KUBB_RUNNER_MAX_GENERATIONS`    | `8`                 | Number of past generations the runner keeps.                                      |
+| `KUBB_RUNNER_MAX_GENERATIONS_MB` | `100`               | Total size the kept generations may reach, in megabytes.                          |
 | `KUBB_RUNNER_HEARTBEAT_URL`      | _(unset)_           | URL the runner pings every 5 minutes, for an uptime monitor.                      |
 | `KUBB_RUNNER_TOKEN`              | _(unset)_           | Token Studio issued ahead of time. The runner skips pairing and connects with it. |
 | `KUBB_RUNNER_SLUG`               | _(unset)_           | Slug of the runner that `KUBB_RUNNER_TOKEN` belongs to, shown in the logs.        |
