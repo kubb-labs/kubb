@@ -54,7 +54,7 @@ The image starts with an empty plugin list. A config that imports a plugin the i
 load, so install the plugins first:
 
 - To install from Studio, run the command above without the `kubb.config.ts` mount, set
-  `KUBB_RUNNER_ALLOW_INSTALL=true` and `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`, and add the plugins in Studio.
+  `KUBB_RUNNER_ALLOW_ADD=true`, and add the plugins in Studio.
   The `runner_data` volume keeps them, so you can mount your config on the next start.
 - To install in your own image, build an image from `kubblabs/kubb-runner` that installs the plugins in
   `/kubb/runner/data`, then mount your config. Run that image with a new volume name instead of
@@ -98,17 +98,20 @@ Set a variable with `-e NAME=value`, with `--env-file .env`, or under `environme
 
 Every permission is off by default. Set a variable to `true` to grant it.
 
-| Variable                        | Lets Studio                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------ |
-| `KUBB_RUNNER_ALLOW_WRITE`       | Write generated files to disk.                                                 |
-| `KUBB_RUNNER_ALLOW_READ`        | Read generated files.                                                          |
-| `KUBB_RUNNER_ALLOW_READ_AST`    | Read the parsed spec.                                                          |
-| `KUBB_RUNNER_ALLOW_CONFIG_EDIT` | Change plugin options in your config.                                          |
-| `KUBB_RUNNER_ALLOW_SAVE_INPUT`  | Save the spec it sends as `input`. Also needs `KUBB_RUNNER_ALLOW_CONFIG_EDIT`. |
-| `KUBB_RUNNER_ALLOW_INSTALL`     | Install plugins with `kubb add`.                                               |
-| `KUBB_RUNNER_ALLOW_UPDATE`      | Update installed plugins with `kubb update`.                                   |
-| `KUBB_RUNNER_ALLOW_REMOVE`      | Remove plugins with `kubb remove`.                                             |
-| `KUBB_RUNNER_ALLOW_EXEC`        | Run the formatter, linter, and `output.postGenerate`.                          |
+| Variable                        | Lets Studio                                           |
+| ------------------------------- | ----------------------------------------------------- |
+| `KUBB_RUNNER_ALLOW_WRITE`       | Write generated files to disk.                        |
+| `KUBB_RUNNER_ALLOW_READ`        | Read generated files.                                 |
+| `KUBB_RUNNER_ALLOW_READ_INPUT`  | Read the parsed input spec.                           |
+| `KUBB_RUNNER_ALLOW_CONFIG_EDIT` | Change plugin options in your config.                 |
+| `KUBB_RUNNER_ALLOW_INPUT_EDIT`  | Save the input spec it sends and point `input` at it. |
+| `KUBB_RUNNER_ALLOW_ADD`         | Add plugins with `kubb add`.                          |
+| `KUBB_RUNNER_ALLOW_UPDATE`      | Update installed plugins with `kubb update`.          |
+| `KUBB_RUNNER_ALLOW_REMOVE`      | Remove plugins with `kubb remove`.                    |
+| `KUBB_RUNNER_ALLOW_EXEC`        | Run the formatter, linter, and `output.postGenerate`. |
+
+The old names `KUBB_RUNNER_ALLOW_INSTALL`, `KUBB_RUNNER_ALLOW_SAVE_INPUT`, and `KUBB_RUNNER_ALLOW_READ_AST` still
+work, but the runner logs a deprecation warning for each one.
 
 ### Advanced
 

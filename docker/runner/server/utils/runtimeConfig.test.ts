@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveStudioRuntimeConfig } from './runtimeConfig.ts'
+import { findDeprecatedEnv, resolveStudioRuntimeConfig } from './runtimeConfig.ts'
 
 describe('resolveStudioRuntimeConfig', () => {
   it('defaults the config path to the bundled data/kubb.config.ts', () => {
@@ -26,29 +26,42 @@ describe('resolveStudioRuntimeConfig', () => {
   })
 
   // Installing a package runs the package manager, so it is a grant of its own.
-  it('does not let allowConfigEdit imply allowInstall', () => {
+  it('does not let allowConfigEdit imply allowAdd', () => {
     const config = resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_CONFIG_EDIT: 'true' } as NodeJS.ProcessEnv)
 
-    expect(config.allowInstall).toBe(false)
+    expect(config.allowAdd).toBe(false)
   })
 
-  it('keeps allowUpdate apart from allowInstall', () => {
-    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_INSTALL: 'true' } as NodeJS.ProcessEnv).allowUpdate).toBe(false)
+  it('keeps allowUpdate apart from allowAdd', () => {
+    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_ADD: 'true' } as NodeJS.ProcessEnv).allowUpdate).toBe(false)
     expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_UPDATE: 'true' } as NodeJS.ProcessEnv).allowUpdate).toBe(true)
   })
 
-  it('keeps allowSaveInput off unless KUBB_RUNNER_ALLOW_SAVE_INPUT is true', () => {
-    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_CONFIG_EDIT: 'true' } as NodeJS.ProcessEnv).allowSaveInput).toBe(false)
-    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_SAVE_INPUT: 'true' } as NodeJS.ProcessEnv).allowSaveInput).toBe(true)
+  it('keeps allowInputEdit off unless KUBB_RUNNER_ALLOW_INPUT_EDIT is true', () => {
+    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_CONFIG_EDIT: 'true' } as NodeJS.ProcessEnv).allowInputEdit).toBe(false)
+    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_INPUT_EDIT: 'true' } as NodeJS.ProcessEnv).allowInputEdit).toBe(true)
   })
 
   // Reading the parsed spec is its own grant, apart from reading the generated files.
-  it('does not let allowRead imply allowReadAst', () => {
+  it('does not let allowRead imply allowReadInput', () => {
     const config = resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_READ: 'true' } as NodeJS.ProcessEnv)
 
     expect(config.allowRead).toBe(true)
-    expect(config.allowReadAst).toBe(false)
-    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_READ_AST: 'true' } as NodeJS.ProcessEnv).allowReadAst).toBe(true)
+    expect(config.allowReadInput).toBe(false)
+    expect(resolveStudioRuntimeConfig({ KUBB_RUNNER_ALLOW_READ_INPUT: 'true' } as NodeJS.ProcessEnv).allowReadInput).toBe(true)
+  })
+
+  it('still grants the old variable names, with one deprecation message each', () => {
+    const env = { KUBB_RUNNER_ALLOW_INSTALL: 'true', KUBB_RUNNER_ALLOW_SAVE_INPUT: 'true', KUBB_RUNNER_ALLOW_READ_AST: 'true' } as NodeJS.ProcessEnv
+    const config = resolveStudioRuntimeConfig(env)
+
+    expect([config.allowAdd, config.allowInputEdit, config.allowReadInput, config.allowConfigEdit]).toStrictEqual([true, true, true, false])
+    expect(findDeprecatedEnv(env)).toStrictEqual([
+      'KUBB_RUNNER_ALLOW_INSTALL is deprecated and will be removed in a future version. Use KUBB_RUNNER_ALLOW_ADD instead.',
+      'KUBB_RUNNER_ALLOW_SAVE_INPUT is deprecated and will be removed in a future version. Use KUBB_RUNNER_ALLOW_INPUT_EDIT instead.',
+      'KUBB_RUNNER_ALLOW_READ_AST is deprecated and will be removed in a future version. Use KUBB_RUNNER_ALLOW_READ_INPUT instead.',
+    ])
+    expect(findDeprecatedEnv({ KUBB_RUNNER_ALLOW_ADD: 'true' } as NodeJS.ProcessEnv)).toStrictEqual([])
   })
 
   it.each(['', 'not-a-number', '0', '-5'])('uses client timing defaults and one replica for an unusable number (%s)', (value) => {

@@ -193,12 +193,12 @@ async function checkoutManagedInput({ run, studioInput, config }: { run: RunOpti
   )
 }
 
-// The parsed input is kept only for `readInput`, which needs `allowReadAst`.
+// The parsed input is kept only for `readInput`, which needs `allowReadInput`.
 async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnType<typeof generate>> }) {
   const { input, mode, context } = run
   const runId = input.run.id
   const output = await mode.generations.keep({ runId, files, maxSetMb: context.maxSetMb })
-  const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadAst ? files.input : null, maxSetMb: context.maxSetMb })
+  const inputBytes = await mode.generations.keepInput({ runId, input: mode.permissions.allowReadInput ? files.input : null, maxSetMb: context.maxSetMb })
   if (!output.paths.length && Object.keys(output.hashes).length) {
     await context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
   }
@@ -323,7 +323,7 @@ function build({
     signal,
     // A dry run must not run a command in the project, so it skips the formatter, linter and post-generate commands.
     allowExec: mode.permissions.allowWrite && mode.permissions.allowExec && !input.dryRun,
-    codeIndex: mode.permissions.allowReadAst,
+    codeIndex: mode.permissions.allowReadInput,
     // Built from the config on disk, so a spec Studio sent gains no trust from it.
     harness: runnerHarness({
       runnerType: mode.runnerType,

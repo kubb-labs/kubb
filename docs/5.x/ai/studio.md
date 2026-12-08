@@ -141,11 +141,11 @@ The client works in one organization and runs only your own runners and the runn
 A runner's own [permissions](/docs/5.x/integrations/studio#permissions) decide what leaves your machine, whatever the client was granted:
 
 - Without `--allow-read`, Studio gets file paths and hashes and no file content. A run has no diff, and a dry run is refused.
-- With `--allow-read-ast`, Studio reads the spec as Kubb parsed it, even without `--allow-read`. Without it, the runner sends no code index, and `kubb_find_generated_code` answers how to turn it on.
+- With `--allow-read-input`, Studio reads the input spec as Kubb parsed it, even without `--allow-read`. Without it, the runner sends no code index, and `kubb_find_generated_code` answers how to turn it on.
 - Without `--allow-write`, a run leaves your output folder unchanged.
 - With `--allow-exec` and `--allow-write`, a run without errors also runs the formatter, the linter, and the commands in [`output.postGenerate`](/docs/5.x/reference/configuration#outputpostgenerate).
 
-A runner the client pairs with `kubb_pair_runner` starts with `--allow-write`, `--allow-read`, `--allow-read-ast`, `--allow-config-edit`, `--allow-install`, `--allow-remove`, `--allow-update`, and `--allow-save-input`, but not `--allow-exec`. An install or update runs your package manager, install scripts included.
+A runner the client pairs with `kubb_pair_runner` starts with `--allow-write`, `--allow-read`, `--allow-read-input`, `--allow-config-edit`, `--allow-add`, `--allow-remove`, `--allow-update`, and `--allow-input-edit`, but not `--allow-exec`. An add or update runs your package manager, install scripts included.
 
 > [!WARNING]
 > A community extension comes from its author, not from Kubb. Its install scripts and its code run on your runner with the same access as Kubb. Add one only from an author you trust.

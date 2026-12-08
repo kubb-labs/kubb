@@ -2,7 +2,7 @@
 # Build with --pull (or `pull: true` in CI) so a cached node:22-slim does not pin an old minor.
 ARG NODE_VERSION=22
 # The baked-in packages are listed in data/package.json, pinned by data/package-lock.json, and installed with
-# `npm ci` installs the locked runtime. Studio can install extensions with `kubb add` (KUBB_RUNNER_ALLOW_INSTALL).
+# `npm ci` installs the locked runtime. Studio can install extensions with `kubb add` (KUBB_RUNNER_ALLOW_ADD).
 
 # Stage 1: same base as the runtime, so native dependencies match its libc.
 # The runner and the user's project share one npm project in data/, with a lockfile, so `kubb add`
@@ -35,12 +35,12 @@ ENV NODE_ENV=production \
     KUBB_RUNNER_CONFIG=kubb.config.ts \
     KUBB_RUNNER_ALLOW_WRITE=false \
     KUBB_RUNNER_ALLOW_CONFIG_EDIT=false \
-    KUBB_RUNNER_ALLOW_INSTALL=false \
+    KUBB_RUNNER_ALLOW_ADD=false \
     KUBB_RUNNER_ALLOW_UPDATE=false \
     KUBB_RUNNER_ALLOW_REMOVE=false \
-    KUBB_RUNNER_ALLOW_SAVE_INPUT=false \
+    KUBB_RUNNER_ALLOW_INPUT_EDIT=false \
     KUBB_RUNNER_ALLOW_READ=false \
-    KUBB_RUNNER_ALLOW_READ_AST=false \
+    KUBB_RUNNER_ALLOW_READ_INPUT=false \
     KUBB_STUDIO_URL=https://kubb.studio \
     KUBB_RUNNER_RETRY_TIMEOUT=30000 \
     KUBB_RUNNER_HEARTBEAT_INTERVAL=30000 \

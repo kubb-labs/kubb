@@ -49,13 +49,13 @@ const options: StudioOptions = {
   studioUrl: 'http://localhost:3000',
   permission: {
     allowRead: false,
-    allowReadAst: false,
+    allowReadInput: false,
     allowWrite: false,
     allowConfigEdit: false,
-    allowInstall: false,
+    allowAdd: false,
     allowUpdate: false,
     allowRemove: false,
-    allowSaveInput: false,
+    allowInputEdit: false,
     allowExec: false,
   },
   autoOpen: false,
@@ -247,17 +247,17 @@ describe('login', () => {
 describe('resolvePermissions', () => {
   it('asks once in one list, with nothing checked, and writes every answer', async () => {
     using project = stubProject()
-    multiselect.mockResolvedValueOnce(['allowReadAst', 'allowWrite', 'allowExec'])
+    multiselect.mockResolvedValueOnce(['allowReadInput', 'allowWrite', 'allowExec'])
 
     const answers = {
       allowRead: false,
-      allowReadAst: true,
+      allowReadInput: true,
       allowWrite: true,
       allowConfigEdit: false,
-      allowInstall: false,
+      allowAdd: false,
       allowUpdate: false,
       allowRemove: false,
-      allowSaveInput: false,
+      allowInputEdit: false,
       allowExec: true,
     }
 
@@ -281,13 +281,13 @@ describe('resolvePermissions', () => {
     using project = stubProject()
     const remembered = {
       allowRead: false,
-      allowReadAst: false,
+      allowReadInput: false,
       allowWrite: false,
       allowConfigEdit: false,
-      allowInstall: false,
+      allowAdd: false,
       allowUpdate: false,
       allowRemove: false,
-      allowSaveInput: false,
+      allowInputEdit: false,
       allowExec: false,
     }
     const stored: Credentials = { ...credentials, projects: { [process.cwd()]: remembered } }
@@ -306,6 +306,25 @@ describe('resolvePermissions', () => {
     multiselect.mockResolvedValueOnce(['allowRead'])
     await resolvePermissions(options, credentials)
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': expect.objectContaining({ allowRead: true }) } }))
+  })
+
+  it('reads answers saved under the old permission names', async () => {
+    using _project = stubProject()
+    const remembered = {
+      allowRead: true,
+      allowReadAst: true,
+      allowWrite: false,
+      allowConfigEdit: false,
+      allowInstall: true,
+      allowUpdate: false,
+      allowRemove: false,
+      allowSaveInput: false,
+      allowExec: false,
+    }
+    const stored = { ...credentials, projects: { [process.cwd()]: remembered } } as Credentials
+
+    await expect(resolvePermissions(options, stored)).resolves.toMatchObject({ allowReadInput: true, allowAdd: true, allowInputEdit: false })
+    expect(multiselect).not.toHaveBeenCalled()
   })
 
   it('asks every permission again on edit, with the saved ones checked, and replaces them', async () => {
@@ -559,7 +578,7 @@ describe('connect', () => {
   })
 
   it('prints the runner ID, the project, and its permissions once connected', async () => {
-    using _project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowRead: true, allowReadAst: true } } } })
+    using _project = stubProject({ stored: { ...credentials, projects: { [process.cwd()]: { allowRead: true, allowReadInput: true } } } })
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')))
     vi.mocked(connectRunner).mockImplementation(async ({ hooks }) => {
@@ -570,7 +589,7 @@ describe('connect', () => {
 
     const printed = lines.map((line) => stripVTControlCharacters(line)).join('\n')
     expect(printed).toContain(`Runner ID  ${credentials.runnerId}`)
-    expect(printed).toContain(`Project  ${path.basename(process.cwd())}   read source · read spec`)
+    expect(printed).toContain(`Project  ${path.basename(process.cwd())}   read source · read input`)
   })
 
   it('hands the session to the background worker when b is pressed', async () => {

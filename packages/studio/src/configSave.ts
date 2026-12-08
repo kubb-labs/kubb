@@ -92,12 +92,38 @@ function toDocumentEdit(edit: SetInputEdit): KeptEdit {
   return { ...edit, input: `./${fileName}`, document: { fileName, text: edit.input } }
 }
 
-async function keepInput({ edit, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {
-  if (!isSetInputEdit(edit)) return edit
-  if (!context.permissions().allowSaveInput) {
-    await context.warn({ message: `Ignored the spec to save: ${RunnerMessage.SAVE_INPUT_NOT_ALLOWED}`, permission: RunnerPermission.SAVE_INPUT })
-    return { reason: RunnerMessage.SAVE_INPUT_NOT_ALLOWED }
+type EditGrant = { permission: RunnerPermission; message: RunnerMessage; label: string }
+
+const INPUT_EDIT_GRANT: EditGrant = { permission: RunnerPermission.INPUT_EDIT, message: RunnerMessage.INPUT_EDIT_NOT_ALLOWED, label: 'the spec to save' }
+const CONFIG_EDIT_GRANT: EditGrant = { permission: RunnerPermission.CONFIG_EDIT, message: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED, label: 'the edit' }
+
+// Each edit needs its own permission: `set-input` needs `allowInputEdit`, any other edit `allowConfigEdit`.
+function grantOf(edit: ConfigEdit): EditGrant {
+  return edit?.operation === ConfigEditOperation.SET_INPUT ? INPUT_EDIT_GRANT : CONFIG_EDIT_GRANT
+}
+
+// The whole save is refused only when no edit in it holds its permission.
+function refusedSave(edits: Array<ConfigEdit>, permissions: RunnerPermissions): EditGrant | undefined {
+  const grants = edits.map(grantOf)
+  if (permissions.allowConfigEdit || grants.some(({ permission }) => permissions[permission])) return undefined
+  return grants.length && grants.every((grant) => grant === INPUT_EDIT_GRANT) ? INPUT_EDIT_GRANT : CONFIG_EDIT_GRANT
+}
+
+// Only `toDocumentEdit` names a spec file. A `document` the peer sent could point outside the project.
+function withoutDocument(edit: ConfigEdit): ConfigEdit {
+  if (!edit || typeof edit !== 'object' || !('document' in edit)) return edit
+  const { document: _document, ...rest } = edit as ConfigEdit & { document?: unknown }
+  return rest as ConfigEdit
+}
+
+async function keepEdit({ edit: sent, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {
+  const edit = withoutDocument(sent)
+  const { permission, message, label } = grantOf(edit)
+  if (!context.permissions()[permission]) {
+    await context.warn({ message: `Ignored ${label}: ${message}`, permission })
+    return { reason: message }
   }
+  if (!isSetInputEdit(edit)) return edit
   const kind = getInputKind(edit.input)
   const reason = await refusedInput({ input: edit.input, kind, context })
   if (reason) return { reason }
@@ -174,9 +200,10 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
 
   const refuse = (reason: string): SaveResult => ({ outcomes: edits.map((edit) => ({ edit, applied: false, reason })), changed: false })
 
-  if (!context.permissions().allowConfigEdit) {
-    await context.warn({ message: `Ignored save: ${RunnerMessage.CONFIG_EDIT_NOT_ALLOWED}`, permission: RunnerPermission.CONFIG_EDIT })
-    return refuse(RunnerMessage.CONFIG_EDIT_NOT_ALLOWED)
+  const refused = refusedSave(edits, context.permissions())
+  if (refused) {
+    await context.warn({ message: `Ignored save: ${refused.message}`, permission: refused.permission })
+    return refuse(refused.message)
   }
 
   // A running generation reloads the config, so it would see half the change.
@@ -187,7 +214,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
   session.saving = true
   try {
     const kept: Array<KeptEdit> = []
-    for (const edit of edits) kept.push(await keepInput({ edit, context }))
+    for (const edit of edits) kept.push(await keepEdit({ edit, context }))
     const configSource = read(configFile)
     const [source, extensions] = await Promise.all([configSource, readInstalledExtensions({ root: context.root, source: configSource })])
     const applyEdits = (failed: Map<number, string>) => {

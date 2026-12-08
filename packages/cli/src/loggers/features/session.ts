@@ -2,7 +2,8 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs, getElapsedMs } from '@internals/utils'
 import { Diagnostics, logLevel as logLevelMap } from '@kubb/core'
-import { pluralize, toPermissionFlag } from '../../ui/text.ts'
+import { toFlag } from '../../commands/shared.ts'
+import { pluralize } from '../../ui/text.ts'
 import { clock, type LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
@@ -47,7 +48,7 @@ class Session {
       if (logLevel < logLevelMap.warn) {
         return
       }
-      const remedy = permission ? `; pass ${toPermissionFlag(permission)} to allow it` : ''
+      const remedy = permission ? `; pass ${toFlag(permission)} to allow it` : ''
       // A warning drawn under a running spinner leaves a stale spinner frame above it, so it pauses the spinner like a run line does.
       const paused = spinner.active
       spinner.stop()

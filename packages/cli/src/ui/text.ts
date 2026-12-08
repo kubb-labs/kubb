@@ -3,11 +3,6 @@ export function pluralize(count: number, noun: string): string {
   return `${count} ${count === 1 ? noun : `${noun}s`}`
 }
 
-/** The flag that grants a permission, such as `--allow-read-ast`. */
-export function toPermissionFlag(key: string): string {
-  return `--${key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)}`
-}
-
 export function isHttpUrl(value: string): boolean {
   return /^https?:\/\//.test(value)
 }

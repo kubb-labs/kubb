@@ -181,10 +181,7 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   const checked = await checkCommand({
     label: 'install',
     validIds: isRegistryId(input?.id),
-    grants: [
-      [permissions.allowInstall, RunnerMessage.INSTALL_NOT_ALLOWED, RunnerPermission.INSTALL],
-      [permissions.allowConfigEdit, RunnerMessage.CONFIG_EDIT_NOT_ALLOWED, RunnerPermission.CONFIG_EDIT],
-    ],
+    grants: [[permissions.allowAdd, RunnerMessage.ADD_NOT_ALLOWED, RunnerPermission.ADD]],
     context,
   })
   if ('refusal' in checked) return { installed: false, ...checked.refusal }
@@ -230,10 +227,7 @@ export async function removeExtension(input: RemoveExtensionInput, context: Exte
   const checked = await checkCommand({
     label: 'remove',
     validIds: isRegistryId(input?.id),
-    grants: [
-      [permissions.allowRemove, RunnerMessage.REMOVE_NOT_ALLOWED, RunnerPermission.REMOVE],
-      [permissions.allowConfigEdit, RunnerMessage.CONFIG_EDIT_NOT_ALLOWED, RunnerPermission.CONFIG_EDIT],
-    ],
+    grants: [[permissions.allowRemove, RunnerMessage.REMOVE_NOT_ALLOWED, RunnerPermission.REMOVE]],
     context,
   })
   if ('refusal' in checked) return { removed: false, ...checked.refusal }

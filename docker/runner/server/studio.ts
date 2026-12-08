@@ -8,7 +8,7 @@ import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
 import { loadConfigs } from './utils/loadConfigs.ts'
 import { logger, maskToken } from './utils/logger.ts'
-import { resolveStudioRuntimeConfig } from './utils/runtimeConfig.ts'
+import { findDeprecatedEnv, resolveStudioRuntimeConfig } from './utils/runtimeConfig.ts'
 import { type CredentialStore, type Credentials, createCredentialStore } from './utils/storage.ts'
 
 const version = runnerPackage.version
@@ -105,9 +105,9 @@ class Runner {
   }
 
   get #permissions() {
-    const { allowWrite, allowConfigEdit, allowInstall, allowUpdate, allowRemove, allowSaveInput, allowExec, allowRead, allowReadAst } = this.#config
+    const { allowWrite, allowConfigEdit, allowAdd, allowUpdate, allowRemove, allowInputEdit, allowExec, allowRead, allowReadInput } = this.#config
 
-    return { allowWrite, allowConfigEdit, allowInstall, allowUpdate, allowRemove, allowSaveInput, allowExec, allowRead, allowReadAst }
+    return { allowWrite, allowConfigEdit, allowAdd, allowUpdate, allowRemove, allowInputEdit, allowExec, allowRead, allowReadInput }
   }
 
   get #current(): Credentials {
@@ -167,6 +167,7 @@ class Runner {
     if (!hasSecret && !token) {
       logger.warn('runner:boot', 'KUBB_RUNNER_SECRET not set, so this runner pairs as a new runner after losing its storage volume')
     }
+    for (const message of findDeprecatedEnv(process.env)) logger.warn('runner:boot', message)
   }
 
   #registerHooks(): void {

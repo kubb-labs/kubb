@@ -50,7 +50,7 @@ sequenceDiagram
 A runner that an MCP client starts pairs without a person approving it. The `kubb_pair_runner` MCP tool returns a one-time code and the command to run:
 
 ```shell [Terminal]
-KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-ast --allow-config-edit --allow-install --allow-remove --allow-update --allow-save-input --no-open --url https://kubb.studio
+KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-input --allow-config-edit --allow-add --allow-remove --allow-update --allow-input-edit --no-open --url https://kubb.studio
 ```
 
 - `start` and `pair` redeem the code from `KUBB_STUDIO_PAIRING_CODE` instead of showing one. The environment keeps it out of the process list, and the CLI never logs it.
@@ -181,7 +181,7 @@ Without a path, `push` sends the file set as `input` in `kubb.config.ts`. To sen
 | `--entry <name>`    | The runner's first | The `defineConfig` entry on the runner to change and run, by name or index   |
 | `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object   |
 
-- Start a CLI runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true` and `KUBB_RUNNER_ALLOW_SAVE_INPUT=true` on a Docker runner. A managed runner allows a push already. Any other runner fails the push with status 409.
+- Start a CLI runner with `--allow-input-edit`, or set `KUBB_RUNNER_ALLOW_INPUT_EDIT=true` on a Docker runner. A managed runner allows a push already. Any other runner fails the push with status 409.
 - Studio accepts a file only, not a URL or a git repository.
 - `push` exits once the run is queued. It does not wait for the generation.
 - A busy managed runner queues the run. A busy Docker or CLI runner saves the spec, and `push` retries the run for up to 5 minutes.
