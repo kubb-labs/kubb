@@ -42,11 +42,22 @@ function headline(report: Report): string {
   return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
 }
 
+/**
+ * One changed file as the plain summary prints it: the status, the path, and the line counts. Kubb Studio prints the
+ * same rows.
+ *
+ * @example
+ * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
+ */
+export function formatFileRow(file: FileChange): string {
+  return `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`
+}
+
 function fileLines(report: Report): Array<string> {
   const files: ReadonlyArray<FileChange> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
   const shown = files.slice(0, PLAIN_MAX_FILES)
-  const lines = shown.map((file) => `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`)
+  const lines = shown.map(formatFileRow)
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)
   return ['', ...lines]
 }

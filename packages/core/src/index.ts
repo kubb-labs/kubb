@@ -67,6 +67,7 @@ export type {
   UserReporter,
   Versions,
 } from './createReporter.ts'
+export { formatFileRow } from './reporters/plainSummary.ts'
 export type { SummaryRenderer } from './reporters/summary.ts'
 export { buildFailedReport, type Report } from './reporters/report.ts'
 export type { Renderer, RendererFactory } from './createRenderer.ts'

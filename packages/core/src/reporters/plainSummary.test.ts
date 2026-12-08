@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GenerationResult } from '../createReporter.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
-import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatPlainSummary } from './plainSummary.ts'
+import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatFileRow, formatPlainSummary } from './plainSummary.ts'
 
 const config = { name: '', root: process.cwd(), output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config
 
@@ -145,5 +145,14 @@ describe('formatPlainSummary', () => {
     )
 
     expect(lines.slice(-2)).toStrictEqual([note, 'next: run `kubb generate` to update them'])
+  })
+})
+
+describe('formatFileRow', () => {
+  it.each([
+    [{ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }, 'modified  src/gen/pet.ts  +2 -1'],
+    [{ path: 'src/gen/tag.ts', status: 'added', additions: 4, deletions: 0 }, 'added     src/gen/tag.ts  +4 -0'],
+  ] as const)('pads the status so the paths line up: %j', (file, row) => {
+    expect(formatFileRow(file)).toBe(row)
   })
 })
