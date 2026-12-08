@@ -299,7 +299,7 @@ export async function createSnapshot({
 /**
  * The wait a `Retry-After` header in seconds asks for, kept between one and 30 seconds. Two seconds without one.
  */
-export function pollDelay(headers: Headers): number {
+function pollDelay(headers: Headers): number {
   const retryAfter = headers.get('retry-after')?.trim()
   if (!retryAfter || !/^\d+$/.test(retryAfter)) return POLL_INTERVAL_MS
 

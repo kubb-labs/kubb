@@ -1,12 +1,13 @@
 import { isPlainObject } from '@internals/shared'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
-import { pollDelay, wait } from './snapshot.ts'
+import { wait } from './snapshot.ts'
 import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const PUSH_TIMEOUT_MS = 60_000
 /** How long a push keeps retrying a busy runner. */
 const BUSY_TIMEOUT_MS = 5 * 60_000
+const DEFAULT_RETRY_MS = 2_000
 
 /**
  * The run Studio queued for a push. `queuePosition` is set while a managed runner has it waiting.
@@ -112,7 +113,15 @@ async function sendPush({
   const refusal = pushRefusal({ status, message: _data?.message, upgradeUrl: _data?.data?.upgradeUrl })
   if (status !== 429) throw refusal
 
-  return { retryAfterMs: pollDelay(headers), refusal }
+  return { retryAfterMs: retryDelay(headers), refusal }
+}
+
+/** The wait `Retry-After` asks for, at least a second. A push resends the whole document, so it never retries sooner than asked. */
+function retryDelay(headers: Headers): number {
+  const retryAfter = headers.get('retry-after')?.trim()
+  if (!retryAfter || !/^\d+$/.test(retryAfter)) return DEFAULT_RETRY_MS
+
+  return Math.max(Number(retryAfter) * 1000, 1_000)
 }
 
 function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string; upgradeUrl?: string }): Error {

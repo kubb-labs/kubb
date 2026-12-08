@@ -164,6 +164,9 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 `push` hands a connected runner a new spec, for example from a pipeline after a merge to `main`. The runner saves the document as `openapi.yaml` or `openapi.json` in its project, points its `kubb.config.ts` at it, and generates right away. Studio relays the document and stores nothing.
 
+> [!CAUTION]
+> A push overwrites the spec file in the runner's project and changes the `input` line of its `kubb.config.ts`. The file is `openapi.yaml`, or `openapi.json` for a JSON document. With `--entry`, a named entry or an index above 0 gets `openapi-<entry>.yaml` or `openapi-<entry>.json`.
+
 ```shell [Terminal]
 KUBB_TOKEN=<api-key> kubb studio push ./openapi.yaml --runner <runner>
 ```
@@ -177,7 +180,6 @@ KUBB_TOKEN=<api-key> kubb studio push ./openapi.yaml --runner <runner>
 | `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object        |
 
 - The runner must allow it. Start a CLI runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true` and `KUBB_RUNNER_ALLOW_SAVE_INPUT=true` on a Docker runner. A managed runner allows it already. A runner that does not allow it fails the push with status 409.
-- A push to a CLI runner overwrites `openapi.yaml` in that project and changes the `input` line of its config.
 - Only a file is pushed. Studio refuses a URL or a git repository.
 - A managed runner that is busy queues the run. A busy Docker or CLI runner keeps the spec, and `push` sends the call again for up to 5 minutes.
 - `push` exits once the run is queued. It does not wait for the generation to finish.

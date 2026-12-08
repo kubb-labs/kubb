@@ -45,6 +45,30 @@ describe('pushInput', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('waits the whole Retry-After, also past 30 seconds', async () => {
+    vi.useFakeTimers()
+    using fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ message: 'Runner is busy' }, { status: 429, headers: { 'retry-after': '60' } }))
+      .mockResolvedValueOnce(Response.json({ run }, { status: 202 }))
+
+    const pushed = pushInput(options)
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(pushed).resolves.toStrictEqual(run)
+  })
+
+  it('gives up at once when Retry-After is longer than five minutes', async () => {
+    using fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ message: 'Runner is busy' }, { status: 429, headers: { 'retry-after': '600' } }))
+
+    await expect(pushInput(options)).rejects.toThrow('Kubb Studio refused the push (status 429): Runner is busy.')
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
   it('gives up on a runner that stays busy for five minutes', async () => {
     vi.useFakeTimers()
     using _ = vi
