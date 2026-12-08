@@ -2,6 +2,7 @@ import { define } from 'gunshi'
 import { command as listCommand } from './list.ts'
 import { command as pairCommand } from './pair.ts'
 import { command as permissionsCommand } from './permissions.ts'
+import { command as pushCommand } from './push.ts'
 import { command as snapshotCommand } from './snapshot.ts'
 import { command as startCommand, runCommand } from './start.ts'
 import { command as stopCommand } from './stop.ts'
@@ -20,6 +21,7 @@ export const command = define({
     'kubb studio permissions',
     'kubb studio unpair',
     'kubb studio snapshot',
+    'kubb studio push --runner <runner>',
   ].join('\n'),
   subCommands: {
     start: startCommand,
@@ -30,6 +32,7 @@ export const command = define({
     list: listCommand,
     permissions: permissionsCommand,
     snapshot: snapshotCommand,
+    push: pushCommand,
   },
 })
 

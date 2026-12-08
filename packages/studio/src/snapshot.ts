@@ -306,7 +306,7 @@ function pollDelay(headers: Headers): number {
   return Math.min(Math.max(Number(retryAfter) * 1000, MIN_POLL_INTERVAL_MS), MAX_POLL_INTERVAL_MS)
 }
 
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
+export function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const abort = () => {
       clearTimeout(timer)

@@ -85,6 +85,7 @@ The first argument picks the action. Without one, `kubb studio` runs `run`.
 | `list`        | Lists every project on this machine paired with Studio, with its runner, Studio URL, and background worker        |
 | `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
 | `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
+| `push`        | Pushes an OpenAPI spec to a connected runner, which saves it and generates from it. See [Push](#push).            |
 
 Studio can stop a runner too, from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
@@ -126,7 +127,7 @@ A `-` marks a value Kubb does not know, such as the folder of a project paired b
 
 ## Options
 
-`start` and `pair` take the connection and permission flags. `list` takes none, and `snapshot` has its own set.
+`start` and `pair` take the connection and permission flags. `list` takes none, and `snapshot` and `push` each have their own set.
 
 ### Connection
 
@@ -146,18 +147,45 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 `snapshot` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It reads the organization CI API key from `KUBB_TOKEN`.
 
-| Flag                          | Default             | What it does                                                                                                                    |
-| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `--id <id>`                   | Detected            | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)                                                        |
-| `--base-id <id>`              | Detected            | Another CI runner's `--id` to also compare with, such as the base branch's                                                      |
-| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version                                                   |
-| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                                                                           |
-| `--json`                      | `false`             | Prints the result as one JSON object                                                                                            |
+| Flag                          | Default             | What it does                                                                  |
+| ----------------------------- | ------------------- | ----------------------------------------------------------------------------- |
+| `--id <id>`                   | Detected            | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)      |
+| `--base-id <id>`              | Detected            | Another CI runner's `--id` to also compare with, such as the base branch's    |
+| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version |
+| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                         |
+| `--json`                      | `false`             | Prints the result as one JSON object                                          |
 
 `snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
 
 > [!IMPORTANT]
 > `snapshot` builds the package's `dist` files with tsdown, the project's own or the one on `PATH`. Install it with `npm i -D tsdown --legacy-peer-deps`, or with `npm i -g tsdown` in CI. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it. See [Prerequisites](/docs/5.x/integrations/ci#prerequisites).
+
+### Push {#push}
+
+`push` sends a new spec to a connected runner, for example from a pipeline after a merge to `main`. The runner saves it, points its `kubb.config.ts` at it, and generates. Studio passes the document on and stores nothing.
+
+> [!CAUTION]
+> A push overwrites the spec file in the runner's project and the `input` line of its `kubb.config.ts`. The file is `openapi.yaml`, or `openapi.json` for a JSON document. A named entry, or an index above 0, writes `openapi-<entry>.yaml` or `openapi-<entry>.json`.
+
+```shell [Terminal]
+KUBB_TOKEN=<api-key> kubb studio push --runner <runner>
+```
+
+Without a path, `push` sends the file set as `input` in `kubb.config.ts`. To send another file, pass its path: `kubb studio push ./openapi.yaml --runner <runner>`. `KUBB_TOKEN` must hold an organization `api` key with `runner:push`. A CI key does not work.
+
+`push` takes `--config`, `--url`, `--log-level`, and these flags:
+
+| Flag                | Default            | What it does                                                                 |
+| ------------------- | ------------------ | ---------------------------------------------------------------------------- |
+| `--runner <runner>` | `KUBB_RUNNER_ID`   | The runner that takes the spec, by ID or by slug such as `perky-rules-tease` |
+| `--entry <name>`    | The runner's first | The `defineConfig` entry on the runner to change and run, by name or index   |
+| `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object   |
+
+- Start a CLI runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true` and `KUBB_RUNNER_ALLOW_SAVE_INPUT=true` on a Docker runner. A managed runner allows a push already. Any other runner fails the push with status 409.
+- Studio accepts a file only, not a URL or a git repository.
+- `push` exits once the run is queued. It does not wait for the generation.
+- A busy managed runner queues the run. A busy Docker or CLI runner saves the spec, and `push` retries the run for up to 5 minutes.
+- An offline runner fails the push with status 503.
 
 ## Snapshot output
 
