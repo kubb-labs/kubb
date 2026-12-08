@@ -364,6 +364,7 @@ export const RunnerMessage = {
   READ_INPUT_NOT_ALLOWED: 'The runner was not granted permission to read the parsed spec',
   NO_INPUT: 'This run kept no API input',
   NO_DOCUMENT: 'This run kept no API document',
+  DOCUMENT_TOO_LARGE: 'The API document is too large to send',
   /**
    * A config edit other than `set-input` without `allowConfigEdit`. The result names {@link RunnerPermission.CONFIG_EDIT}.
    */
@@ -505,6 +506,9 @@ export const MAX_FILES_PER_REQUEST = 50
 export const MAX_PAGE_LINES = 2000
 
 export const MAX_SNAPSHOT_BYTES = 50 * 1024 * 1024
+
+/** Largest document `readDocument` sends. Above it the reply would not fit in one message to Studio, which takes 32 MB. */
+export const MAX_DOCUMENT_BYTES = 24 * 1024 * 1024
 
 /**
  * Connection payload returned by {@link RunnerApi.connect}. Carries only what Studio renders, with
