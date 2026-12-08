@@ -31,6 +31,7 @@ import {
   type GenerateResult,
   type GenerationRun,
   MAX_CONNECT_CHALLENGE_LENGTH,
+  MAX_DOCUMENT_BYTES,
   MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
   type ReadFilesInput,
@@ -516,6 +517,7 @@ class Runner extends RpcTarget implements RunnerApi {
   /** Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadInput`. */
   async readDocument(input: ReadDocumentInput): Promise<ReadDocumentResult> {
     const { runId, generation } = await this.#keptRun(input)
+    if ((generation.documentBytes ?? 0) > MAX_DOCUMENT_BYTES) return this.#refuse({ message: RunnerMessage.DOCUMENT_TOO_LARGE })
     const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
     await this.#logCommand('readDocument', 'read the API document')

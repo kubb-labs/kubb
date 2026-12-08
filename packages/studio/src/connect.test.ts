@@ -38,6 +38,7 @@ import {
   ConfigEditOperation,
   type ConfigRef,
   type GenerateInput,
+  MAX_DOCUMENT_BYTES,
   MAX_FILES_PER_REQUEST,
   MAX_PAGE_LINES,
 } from './protocol.ts'
@@ -1083,6 +1084,19 @@ describe('readDocument', () => {
     await run({ runner, runId: 'run-1' })
 
     await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
+  })
+
+  it('refuses a document over MAX_DOCUMENT_BYTES', async () => {
+    const large = { ...document, info: { ...document.info, description: 'x'.repeat(MAX_DOCUMENT_BYTES) } }
+    const { runner } = await connectStudio({
+      permissions: { allowReadInput: true },
+      loadConfigs: async () => [
+        { ...projectConfig(), adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document: large, sources: [] }) }) },
+      ],
+    })
+    await run({ runner, runId: 'run-1' })
+
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.DOCUMENT_TOO_LARGE)
   })
 })
 
