@@ -8,6 +8,8 @@ on:
       - beta
     paths: &paths
       - 'docker/runner/Dockerfile'
+      - 'docker/runner/package.json'
+      - 'docker/runner/.dockerignore'
       - 'docker/runner/data/**'
       - 'docker/runner/server/**'
       - 'configs/base.json'
