@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.36.1 — Dec 8, 2026
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Add `readDocument` to the Kubb Studio runner. It returns the OpenAPI document a kept run generated from, whatever the input was: a file, a URL, a git file, or content Studio sent. Kubb Studio renders it as API docs. A runner keeps the document only with `--allow-read-input`, and refuses the call without it. `BuildOutput` and the result of `generate` gain `document`, the source document the adapter parsed. ([#4944](https://github.com/kubb-labs/kubb/pull/4944), [`3bac02e`](https://github.com/kubb-labs/kubb/commit/3bac02ea299f5688261be5507a313bf172198c13))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Add `readDocument` to the Kubb Studio runner. It returns the OpenAPI document a kept run generated from, whatever the input was: a file, a URL, a git file, or content Studio sent. Kubb Studio renders it as API docs. A runner keeps the document only with `--allow-read-input`, and refuses the call without it. `BuildOutput` and the result of `generate` gain `document`, the source document the adapter parsed. ([#4944](https://github.com/kubb-labs/kubb/pull/4944), [`3bac02e`](https://github.com/kubb-labs/kubb/commit/3bac02ea299f5688261be5507a313bf172198c13))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.36.0 — Dec 8, 2026
 
 ### @kubb/cli
