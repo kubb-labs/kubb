@@ -101,11 +101,11 @@ function toResult({ studioUrl, snapshot, ci }: { studioUrl: string; snapshot: Pu
 
 /** How many files differ, `against` what, in the words and colors `kubb generate` uses: `2 added · 1 modified`. */
 function describeChanges(changes: SnapshotChanges, against: string): string {
-  const { added, changed, removed } = changes
+  const { added, modified, deleted } = changes
   const parts = [
     added.length && styleText('green', `${added.length} added`),
-    changed.length && styleText('yellow', `${changed.length} modified`),
-    removed.length && styleText('red', `${removed.length} deleted`),
+    modified.length && styleText('yellow', `${modified.length} modified`),
+    deleted.length && styleText('red', `${deleted.length} deleted`),
   ].filter(Boolean)
 
   return parts.length ? `${parts.join(styleText('dim', ' · '))}  ${against}` : `No changes ${against}`

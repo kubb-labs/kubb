@@ -297,7 +297,7 @@ describe('createSnapshot', () => {
     ['a snapshot without a runner', { snapshot: { ...published, runner: undefined } }],
     ['changes without file lists', { snapshot: { ...published, changes: { base: null } } }],
     ['a webUrl that is not a string', { snapshot: { ...published, webUrl: 42 } }],
-    ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], changed: [], removed: [] } } }],
+    ['branchChanges with a base that is not an object', { snapshot: { ...published, branchChanges: { base: 'main', added: [], modified: [], deleted: [] } } }],
   ])('throws when Studio answers with %s', async (_label, body) => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status: 201 }))
 
@@ -307,7 +307,7 @@ describe('createSnapshot', () => {
   })
 
   it('returns a snapshot whose optional fields are well formed', async () => {
-    const changes = { base: null, added: ['src/gen/pet.ts'], changed: [], removed: [] }
+    const changes = { base: null, added: ['src/gen/pet.ts'], modified: [], deleted: [] }
     const snapshot = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ snapshot }, { status: 201 }))
 

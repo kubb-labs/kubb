@@ -1138,7 +1138,7 @@ describe('a dry run', () => {
 
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true, requestedBy: 'Stijn' }).result()
 
-    expect(result.changes).toStrictEqual([{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }])
+    expect(result.changes).toStrictEqual([{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }])
     await expect(fsStorage().readItem(`${root}/src/gen/pet.ts`)).resolves.toBe('export const pet = 0\n')
     expect(vi.mocked(mkdtemp)).not.toHaveBeenCalled()
     expect(command).toHaveBeenCalledWith({ command: 'generate', info: '1 plugin, dry run, nothing written', requestedBy: 'Stijn' })
@@ -1187,9 +1187,9 @@ describe('a dry run', () => {
     const result = await runner.startGeneration({ run: { id: 'run-1' }, config: {}, dryRun: true }).result()
 
     expect(result.changes).toStrictEqual([
-      { path: 'src/gen/node_modules/pkg/index.js', status: 'deleted', linesAdded: 0, linesRemoved: 1 },
-      { path: 'src/gen/old.ts', status: 'deleted', linesAdded: 0, linesRemoved: 2 },
-      { path: 'src/gen/pet.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+      { path: 'src/gen/node_modules/pkg/index.js', status: 'deleted', additions: 0, deletions: 1 },
+      { path: 'src/gen/old.ts', status: 'deleted', additions: 0, deletions: 2 },
+      { path: 'src/gen/pet.ts', status: 'added', additions: 1, deletions: 0 },
     ])
     await expect(fsStorage().readItem(`${root}/src/gen/old.ts`)).resolves.toBe('export const old = 1\nexport const older = 2\n')
   })

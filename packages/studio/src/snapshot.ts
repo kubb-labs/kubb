@@ -417,8 +417,8 @@ function isOptionalChanges(value: unknown): boolean {
     isPlainObject(value) &&
     (value.base === null || isPlainObject(value.base)) &&
     isStringArray(value.added) &&
-    isStringArray(value.changed) &&
-    isStringArray(value.removed)
+    isStringArray(value.modified) &&
+    isStringArray(value.deleted)
   )
 }
 
