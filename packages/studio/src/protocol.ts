@@ -1,6 +1,6 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
-import type { KubbHooks } from '@kubb/core'
+import type { FileChange, KubbHooks } from '@kubb/core'
 import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry } from '@internals/shared'
 
 export {
@@ -201,14 +201,6 @@ export type GenerateInput = {
   dryRun?: boolean
 }
 
-/** A file a dry run would change on disk, relative to the project root, with line counts as `kubb generate --dry-run` prints them. */
-export type DryRunChange = {
-  path: string
-  status: 'added' | 'modified' | 'deleted'
-  linesAdded: number
-  linesRemoved: number
-}
-
 /**
  * What a finished run produced.
  */
@@ -225,8 +217,11 @@ export type GenerateResult = {
   hashes: Record<string, string>
   /** Where each schema and operation of the input was generated. Sent only with `allowReadInput`. */
   codeIndex?: CodeIndex
-  /** Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk. */
-  changes?: Array<DryRunChange>
+  /**
+   * Sent only for a {@link GenerateInput.dryRun}: the files the run would add, modify or delete on disk, relative to the
+   * project root, with line counts as `kubb generate --dry-run` prints them.
+   */
+  changes?: Array<FileChange>
   /** The Kubb release of the runner, and the version of each installed Kubb extension, as in `config.extensions`. */
   versions?: { kubb: string; packages: Record<string, string> }
 }
@@ -694,8 +689,8 @@ export type SnapshotChanges = {
    */
   base: { id: string; version: string | null; commit?: string; createdAt: string; number?: number } | null
   added: Array<string>
-  changed: Array<string>
-  removed: Array<string>
+  modified: Array<string>
+  deleted: Array<string>
 }
 
 /**

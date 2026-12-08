@@ -192,7 +192,7 @@ Without a path, `push` sends the file set as `input` in `kubb.config.ts`. To sen
 `--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `runnerUrl`.
 
 - It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
-- It adds `changes` and `branchChanges` when a comparison exists.
+- It adds `changes` and `branchChanges` when a comparison exists. Each holds the `base` snapshot and the file paths in `added`, `modified`, and `deleted`.
 - Installing a snapshot needs a separate `registry` API key.
 
 | Field           | Compared with                                                                                                                                                                                                                                                      |

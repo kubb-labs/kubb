@@ -41,11 +41,11 @@ const published: PublishedSnapshot = {
   changes: {
     base: { id: 'snap-0', version: '1.0.0', commit: '9f3e2a1bb', createdAt: '2026-01-01T00:00:00.000Z' },
     added: ['models/PetStatus.ts'],
-    changed: ['models/Pet.ts'],
-    removed: [],
+    modified: ['models/Pet.ts'],
+    deleted: [],
   },
 }
-const branchChanges = { base: null, added: [], changed: [], removed: [], baseFound: true }
+const branchChanges = { base: null, added: [], modified: [], deleted: [], baseFound: true }
 
 function baseOptions(overrides: Partial<SnapshotOptions> = {}): SnapshotOptions {
   return {
@@ -267,16 +267,16 @@ describe('formatChanges', () => {
 
   it.each([
     {
-      changes: { base, added: ['a.ts', 'b.ts'], changed: ['c.ts'], removed: ['d.ts'] },
+      changes: { base, added: ['a.ts', 'b.ts'], modified: ['c.ts'], deleted: ['d.ts'] },
       expected: '2 added · 1 modified · 1 deleted  vs 9f3e2a1',
       label: 'counts each kind since the short commit of the previous snapshot',
     },
     {
-      changes: { base: { ...base, commit: undefined }, added: [], changed: ['c.ts'], removed: [] },
+      changes: { base: { ...base, commit: undefined }, added: [], modified: ['c.ts'], deleted: [] },
       expected: '1 modified  vs 2026-01-01T00:00:00.000Z',
       label: 'falls back to the date when the previous snapshot has no commit',
     },
-    { changes: { base: null, added: ['a.ts'], changed: [], removed: [] }, expected: 'First snapshot', label: 'names a first snapshot' },
+    { changes: { base: null, added: ['a.ts'], modified: [], deleted: [] }, expected: 'First snapshot', label: 'names a first snapshot' },
   ])('$label', ({ changes, expected }) => {
     expect(formatChanges(changes)).toBe(expected)
   })
@@ -287,17 +287,17 @@ describe('formatBranchChanges', () => {
 
   it.each([
     {
-      changes: { branch: 'main', base, added: ['a.ts'], changed: [], removed: ['b.ts'], baseFound: true },
+      changes: { branch: 'main', base, added: ['a.ts'], modified: [], deleted: ['b.ts'], baseFound: true },
       expected: '1 added · 1 deleted  vs main',
       label: 'counts each kind against the branch',
     },
     {
-      changes: { branch: 'main', base: null, added: [], changed: [], removed: [], baseFound: false },
+      changes: { branch: 'main', base: null, added: [], modified: [], deleted: [], baseFound: false },
       expected: 'No snapshot of main to compare with',
       label: 'says so when no CI runner is registered for the branch yet',
     },
     {
-      changes: { branch: 'main', base: null, added: [], changed: [], removed: [], baseFound: true },
+      changes: { branch: 'main', base: null, added: [], modified: [], deleted: [], baseFound: true },
       expected: 'No snapshot of main for this package yet',
       label: 'says so when the branch has a runner but no snapshot of this package yet',
     },

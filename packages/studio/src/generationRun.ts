@@ -7,6 +7,7 @@ import {
   checkoutGitInput,
   type Config,
   createLockfile,
+  type FileChange,
   fsStorage,
   getInputKind,
   memoryStorage,
@@ -25,7 +26,6 @@ import {
   type RunnerPermissions,
   type RunnerType,
   type ConfigRef,
-  type DryRunChange,
   type GenerateInput,
   type GenerateResult,
   type GenerationEvent,
@@ -243,17 +243,17 @@ async function diffWithDisk({
   config: Config
   files: Awaited<ReturnType<typeof generate>>
   signal: AbortSignal
-}): Promise<Array<DryRunChange>> {
+}): Promise<Array<FileChange>> {
   const disk = fsStorage()
   const lockfile = await createLockfile({ storage: disk, root })
-  const changes: Array<DryRunChange> = []
+  const changes: Array<FileChange> = []
   await forEachChangedFile({
     paths: files.paths,
     readAfter: (relative) => files.storage.readItem(path.resolve(root, relative)),
     readBefore: (relative) => disk.readItem(path.resolve(root, relative)),
     lockfile,
     onChange: ({ change }) => {
-      changes.push({ path: change.path, status: change.status, linesAdded: change.additions, linesRemoved: change.deletions })
+      changes.push(change)
     },
   })
   const outputDir = path.resolve(root, config.output.path)
@@ -264,7 +264,7 @@ async function diffWithDisk({
       // `output.clean` empties the whole folder, `node_modules` included, so each file left there counts as deleted.
       if (files.paths.has(relative)) continue
       const lines = (await disk.readItem(path.resolve(outputDir, key)))?.trimEnd()
-      changes.push({ path: relative, status: 'deleted', linesAdded: 0, linesRemoved: lines ? lines.split('\n').length : 0 })
+      changes.push({ path: relative, status: 'deleted', additions: 0, deletions: lines ? lines.split('\n').length : 0 })
     }
   }
   return changes.sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path))
