@@ -570,7 +570,7 @@ describe('connect', () => {
 
     const printed = lines.map((line) => stripVTControlCharacters(line)).join('\n')
     expect(printed).toContain(`Runner ID  ${credentials.runnerId}`)
-    expect(printed).toContain(`Project  ${path.basename(process.cwd())}   read source · read spec`)
+    expect(printed).toContain(`Project  ${path.basename(process.cwd())}   read source · read input`)
   })
 
   it('hands the session to the background worker when b is pressed', async () => {

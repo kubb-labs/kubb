@@ -138,8 +138,7 @@ function pushRefusal({ status, message, upgradeUrl }: { status: number; message?
 
 function pushHelp(status: number): string {
   if (status === 401) return 'Use an organization API key that holds `runner:push`. A key created before that permission existed does not hold it.'
-  if (status === 409)
-    return 'Start the runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT` and `KUBB_RUNNER_ALLOW_SAVE_INPUT` on a Docker runner.'
+  if (status === 409) return 'Start the runner with `--allow-input-edit`, or set `KUBB_RUNNER_ALLOW_INPUT_EDIT=true` on a Docker runner.'
   if (status === 429) return 'The runner stayed busy. The spec is saved on it, so push again to generate.'
   if (status === 503) return 'Start the runner, then push again.'
 

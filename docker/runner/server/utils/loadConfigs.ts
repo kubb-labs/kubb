@@ -67,7 +67,7 @@ export async function loadConfigs(configPath: string): Promise<Array<Config>> {
       message = `No Kubb config found at "${absolutePath}". By default the runner loads "data/kubb.config.ts" relative to KUBB_RUNNER_ROOT (the working directory when unset), which resolves to the sample config shipped in this repo. Set KUBB_RUNNER_CONFIG (and KUBB_RUNNER_ROOT if the path is relative) to point at a kubb.config.ts that exists in this deployment.`
     }
     if (missingModule && missingModule !== absolutePath) {
-      message = `Kubb config at "${absolutePath}" imports "${missingModule}", which is not installed in this deployment. Install it (e.g. \`npm install ${missingModule}\`), or let Studio add it with \`kubb add\` (KUBB_RUNNER_ALLOW_INSTALL).`
+      message = `Kubb config at "${absolutePath}" imports "${missingModule}", which is not installed in this deployment. Install it (e.g. \`npm install ${missingModule}\`), or let Studio add it with \`kubb add\` (KUBB_RUNNER_ALLOW_ADD).`
     }
 
     // Only the message crosses the RPC to Studio, so the reason goes in it rather than in `cause`.

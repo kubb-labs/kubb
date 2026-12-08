@@ -21,15 +21,15 @@ const PERMISSION_PROMPTS: Record<
   }
 > = {
   [RunnerPermission.READ]: { label: 'read source', title: () => 'Read generated files', hint: 'show code in the browser' },
-  [RunnerPermission.READ_AST]: { label: 'read spec', title: () => 'Read the parsed spec', hint: 'browse schemas and operations' },
+  [RunnerPermission.READ_AST]: { label: 'read input', title: () => 'Read the parsed input spec', hint: 'browse schemas and operations' },
   [RunnerPermission.WRITE]: { label: 'write files', title: () => 'Write files to disk', hint: 'generate from the browser' },
   [RunnerPermission.CONFIG_EDIT]: { label: 'edit config', title: (configPath) => `Change ${configPath}`, hint: 'edit plugin options' },
-  [RunnerPermission.INSTALL]: { label: 'add plugins', title: () => 'Install extensions from the registry', hint: 'kubb add from the browser' },
+  [RunnerPermission.INSTALL]: { label: 'add plugins', title: () => 'Add extensions from the registry', hint: 'kubb add from the browser' },
   [RunnerPermission.UPDATE]: { label: 'update plugins', title: () => 'Update installed extensions', hint: 'kubb update from the browser' },
   [RunnerPermission.REMOVE]: { label: 'remove plugins', title: () => 'Remove extensions', hint: 'kubb remove from the browser' },
   [RunnerPermission.SAVE_INPUT]: {
-    label: 'save input',
-    title: (configPath) => `Save the spec from Studio as the input in ${configPath}`,
+    label: 'edit input',
+    title: (configPath) => `Save the input spec from Studio and point input in ${configPath} at it`,
     hint: 'keep a pasted spec, URL, or git file',
   },
   [RunnerPermission.EXEC]: { label: 'run tools', title: () => 'Run the formatter, linter, and postGenerate', hint: 'after each generation' },

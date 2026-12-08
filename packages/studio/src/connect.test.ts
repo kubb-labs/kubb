@@ -796,7 +796,7 @@ describe('installExtension', () => {
     expect(command).toHaveBeenCalledWith(expect.objectContaining({ command: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada' }))
   })
 
-  it('refuses a remove without allowRemove, without allowConfigEdit, or with an id that is not a registry id', async () => {
+  it('refuses a remove without allowRemove, or with an id that is not a registry id', async () => {
     const { runner: noRemove } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     await expect(noRemove.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
       removed: false,
@@ -804,16 +804,16 @@ describe('installExtension', () => {
       permission: RunnerPermission.REMOVE,
     })
 
-    const { runner: noEdit } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
-    await expect(noEdit.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
-      removed: false,
-      reason: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED,
-      permission: RunnerPermission.CONFIG_EDIT,
-    })
-
-    const { runner: allowed } = await connectStudio({ permissions: { allowRemove: true, allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
+    const { runner: allowed } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
     await expect(allowed.removeExtension({ id: '--yes' })).resolves.toMatchObject({ removed: false, reason: RunnerMessage.REGISTRY_ID_INVALID })
     expect(x).not.toHaveBeenCalled()
+  })
+
+  it('removes with allowRemove alone, without allowConfigEdit', async () => {
+    const { runner } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
+    exec(0, 'Removed plugin-zod')
+
+    await expect(runner.removeExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ removed: true })
   })
 
   it('reports a kubb add that could not run instead of throwing', async () => {
@@ -858,14 +858,11 @@ describe('installExtension', () => {
     expect(x).not.toHaveBeenCalled()
   })
 
-  it('refuses without allowConfigEdit, since kubb add edits the config', async () => {
+  it('installs with allowInstall alone, without allowConfigEdit', async () => {
     const { runner } = await connectStudio({ permissions: { allowInstall: true }, kubbBin: '/bin/kubb.js' })
+    exec(0, 'added 1 package')
 
-    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
-      reason: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED,
-      permission: RunnerPermission.CONFIG_EDIT,
-    })
-    expect(x).not.toHaveBeenCalled()
+    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true })
   })
 
   it('refuses an id that is not a registry id before it can become an argument', async () => {
@@ -1431,6 +1428,35 @@ describe('saveConfig', () => {
       changed: false,
     })
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
+  })
+
+  it('keeps a spec with allowSaveInput alone, and refuses a plugin edit in the same save', async () => {
+    const project = await projectWithConfig()
+    const { runner } = await connectStudio({ root: project, permissions: { allowSaveInput: true }, connectInfo: { ...info, managed: true } })
+    const setInput: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+    const disable: ConfigEdit = { operation: ConfigEditOperation.DISABLE_PLUGIN, config: 0, plugin: '@kubb/plugin-ts' }
+
+    await expect(runner.saveConfig({ edits: [setInput, disable] })).resolves.toStrictEqual({
+      outcomes: [
+        { edit: setInput, applied: true },
+        { edit: disable, applied: false, reason: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED },
+      ],
+      changed: true,
+    })
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
+  })
+
+  it('names allowSaveInput when a save of only a spec holds no permission', async () => {
+    const { hooks, heard } = withHooks()
+    const warn = heard('studio:warn')
+    const { runner } = await connectStudio({ hooks })
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
+      outcomes: [{ edit, applied: false, reason: RunnerMessage.SAVE_INPUT_NOT_ALLOWED }],
+      changed: false,
+    })
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: RunnerPermission.SAVE_INPUT }))
   })
 })
 

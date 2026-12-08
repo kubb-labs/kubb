@@ -355,7 +355,7 @@ export const RunnerMessage = {
   READ_AST_NOT_ALLOWED: 'The runner was not granted permission to read the parsed spec',
   NO_INPUT: 'This run kept no API input',
   /**
-   * A config save, install, or remove without `allowConfigEdit`. The result names {@link RunnerPermission.CONFIG_EDIT}.
+   * A config edit other than `set-input` without `allowConfigEdit`. The result names {@link RunnerPermission.CONFIG_EDIT}.
    */
   CONFIG_EDIT_NOT_ALLOWED: 'The runner was not granted permission to edit kubb.config.ts',
   SAVE_INPUT_NOT_ALLOWED: 'The runner was not granted permission to save the input',
@@ -437,11 +437,11 @@ export type RunnerApi = {
   connect: (info: RunnerConnectInfo) => Promise<ConnectMessagePayload>
   startGeneration: (input: GenerateInput) => GenerationRun
   saveConfig: (input: SaveConfigInput) => Promise<SaveResult>
-  /** Refused without `allowInstall` and `allowConfigEdit`. A runner from before `installExtension` rejects the call. */
+  /** Refused without `allowInstall`. A runner from before `installExtension` rejects the call. */
   installExtension: (input: InstallExtensionInput) => Promise<InstallExtensionResult>
   /** Refused without `allowUpdate`. Installs packages only, so `kubb.config.ts` stays as it is. */
   updateExtensions: (input: UpdateExtensionsInput) => Promise<UpdateExtensionsResult>
-  /** Refused without `allowRemove` and `allowConfigEdit`. A runner from before `removeExtension` rejects the call. */
+  /** Refused without `allowRemove`. A runner from before `removeExtension` rejects the call. */
   removeExtension: (input: RemoveExtensionInput) => Promise<RemoveExtensionResult>
   readFiles: (input: ReadFilesInput) => Promise<ReadFilesResult>
   /**
@@ -595,13 +595,13 @@ export type RunnerPermissions = {
    * `allowWrite`, which covers generated output: this one edits a hand-authored source file.
    */
   allowConfigEdit: boolean
-  /** Whether the runner may run `kubb add` in the project, which also edits `kubb.config.ts`. Needs `allowConfigEdit` as well. */
+  /** Whether the runner may run `kubb add` in the project, which also edits `kubb.config.ts`. The CLI flag is `--allow-add`. */
   allowInstall: boolean
   /** Whether the runner may run `kubb update` in the project, which installs newer extension versions and leaves `kubb.config.ts` alone. */
   allowUpdate: boolean
-  /** Whether the runner may run `kubb remove` in the project, which edits `kubb.config.ts` and uninstalls packages. Needs `allowConfigEdit` as well. */
+  /** Whether the runner may run `kubb remove` in the project, which edits `kubb.config.ts` and uninstalls packages. */
   allowRemove: boolean
-  /** Whether the runner may keep the spec Studio sends: a document in `openapi.yaml` and `input` in `kubb.config.ts`. Needs `allowConfigEdit` as well. */
+  /** Whether the runner may keep the spec Studio sends: a document in `openapi.yaml` and `input` in `kubb.config.ts`. The CLI flag is `--allow-input-edit`. */
   allowSaveInput: boolean
   /**
    * Whether the runner shares existing output on connect and hands back file source through
@@ -610,7 +610,7 @@ export type RunnerPermissions = {
   allowRead: boolean
   /**
    * Whether the runner hands back the parsed spec (the Kubb AST) in response to `readInput`.
-   * Separate from `allowRead`, which covers generated files.
+   * Separate from `allowRead`, which covers generated files. The CLI flag is `--allow-read-input`.
    */
   allowReadAst: boolean
 }

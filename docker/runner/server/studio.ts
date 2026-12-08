@@ -8,7 +8,7 @@ import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
 import { loadConfigs } from './utils/loadConfigs.ts'
 import { logger, maskToken } from './utils/logger.ts'
-import { resolveStudioRuntimeConfig } from './utils/runtimeConfig.ts'
+import { findDeprecatedEnv, resolveStudioRuntimeConfig } from './utils/runtimeConfig.ts'
 import { type CredentialStore, type Credentials, createCredentialStore } from './utils/storage.ts'
 
 const version = runnerPackage.version
@@ -56,11 +56,18 @@ type RejectedCredentials = {
   error: InvalidRunnerTokenError
 }
 
+// Permissions whose variable has a different name than the protocol key.
+const renamedPermissionEnv: Record<string, string> = {
+  allowInstall: 'KUBB_RUNNER_ALLOW_ADD',
+  allowSaveInput: 'KUBB_RUNNER_ALLOW_INPUT_EDIT',
+  allowReadAst: 'KUBB_RUNNER_ALLOW_READ_INPUT',
+}
+
 /**
  * The environment variable that grants `permission`, e.g. `allowConfigEdit` → `KUBB_RUNNER_ALLOW_CONFIG_EDIT`.
  */
 function permissionEnv(permission: string): string {
-  return `KUBB_RUNNER_${permission.replace(/[A-Z]/g, (char) => `_${char}`).toUpperCase()}`
+  return renamedPermissionEnv[permission] ?? `KUBB_RUNNER_${permission.replace(/[A-Z]/g, (char) => `_${char}`).toUpperCase()}`
 }
 
 /**
@@ -167,6 +174,7 @@ class Runner {
     if (!hasSecret && !token) {
       logger.warn('runner:boot', 'KUBB_RUNNER_SECRET not set, so this runner pairs as a new runner after losing its storage volume')
     }
+    for (const message of findDeprecatedEnv(process.env)) logger.warn('runner:boot', message)
   }
 
   #registerHooks(): void {

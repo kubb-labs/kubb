@@ -26,9 +26,9 @@ services:
       PORT: 80
     #      KUBB_RUNNER_ALLOW_WRITE: 'false'
     #      KUBB_RUNNER_ALLOW_CONFIG_EDIT: 'false'
-    #      KUBB_RUNNER_ALLOW_INSTALL: 'false'
+    #      KUBB_RUNNER_ALLOW_ADD: 'false'
     #      KUBB_RUNNER_ALLOW_UPDATE: 'false'
-    #      KUBB_RUNNER_ALLOW_SAVE_INPUT: 'false'
+    #      KUBB_RUNNER_ALLOW_INPUT_EDIT: 'false'
     #      KUBB_RUNNER_RETRY_TIMEOUT: '30000'
     #      KUBB_STUDIO_URL: https://kubb.studio
     # The paired credentials live here. Keep the volume and a restart reconnects, drop it and the
