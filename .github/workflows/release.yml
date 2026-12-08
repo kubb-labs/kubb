@@ -103,7 +103,7 @@ jobs:
       # the same version number across a dozen separate pages.
       - name: Promote
         id: promote
-        uses: kubb-labs/config/.github/actions/promote@529a68e58c8348c787f88461593f3d16fe60bb22 # main
+        uses: kubb-labs/config/.github/actions/promote@17fdde935b533ce890c6f43d83b22bb4bef2cdb9 # create tags through GitHub API
         with:
           staged-packages: ${{ needs.release.outputs.staged_packages }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
