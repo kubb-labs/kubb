@@ -38,7 +38,6 @@ kubb generate ./petStore.yaml  # this spec instead
 | `--watch`             | `-w`  | `false` | Generate again when the local `input` file changes.                                                           |
 | `--dry-run`           |       | `false` | Preview the run. Writes no files and skips formatting, linting, and `output.postGenerate`.                    |
 | `--check`             |       | `false` | Write nothing, and exit with `1` when a generated file on disk is out of date. See [Check mode](#check-mode). |
-| `--diff`              |       | `false` | Print a diff for each out-of-date file. Turns `--check` on.                                                   |
 | `--force`             |       | `false` | Generate, format, and lint even when the run is [up to date](#up-to-date-runs).                               |
 | `--no-lockfile`       |       | `false` | Generate without reading or writing [`kubb-lock.json`](#no-lockfile).                                         |
 
@@ -51,8 +50,7 @@ kubb generate ./petStore.yaml  # this spec instead
 In CI, `--check` fails the pipeline when a spec or config change lands without its regenerated output.
 
 ```shell [Terminal]
-kubb generate --check          # exit 1 when a file is out of date
-kubb generate --check --diff   # also print what would change
+kubb generate --check   # exit 1 when a file is out of date
 ```
 
 [Check generated code in CI](/docs/5.x/how-to/recipes#check-generated-code-in-ci) has the workflows, and [Check mode details](#check-mode-details) has the rules.
@@ -100,7 +98,7 @@ An AI agent gets plain output even in a terminal. Kubb detects one from environm
 
 ## Exit codes
 
-| Code | Without `--check`                                          | With `--check` or `--diff`                                                                |
+| Code | Without `--check`                                          | With `--check`                                                                            |
 | ---- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `0`  | The run succeeds.                                          | The files on disk are up to date.                                                         |
 | `1`  | The config fails to load, or any config fails to generate. | A file would be added, modified, or deleted.                                              |
@@ -149,11 +147,11 @@ Without `output.format`, `output.lint`, and `output.postGenerate`, the check nee
 
 ✗ 3 files out of date · 70 up to date (68 via kubb-lock.json)
   1 added · 1 modified · 1 deleted · +16 −4
-  Run `kubb generate` to update them, or `kubb generate --diff` to see the changes.
+  Run `kubb generate` to update them.
   Finished in 412ms · ./src/gen · 4 plugins
 ```
 
-Paths are relative to `root`. `--diff` prints each file's hunks below its row. Warnings, such as a missing `kubb-lock.json`, come before the verdict. When every file is up to date:
+Paths are relative to `root`. Warnings, such as a missing `kubb-lock.json`, come before the verdict. When every file is up to date:
 
 ```text [Up to date]
 ✓ 71 files up to date · 68 via kubb-lock.json
@@ -164,7 +162,7 @@ The examples above show an interactive terminal. In [plain output](#plain-output
 
 A `deleted` file is one Kubb no longer generates. It appears only with [`output.clean`](/docs/5.x/reference/configuration#outputclean).
 
-With `--reporter json`, each report holds `check.changed`, `check.files`, and `check.lockfile`, and `--diff` prints the diffs to stderr. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output).
+With `--reporter json`, each report holds `check.changed`, `check.files`, and `check.lockfile`. See [Machine-readable output](/docs/5.x/reference/diagnostics#machine-readable-output).
 
 `--check` differs from `--dry-run` in what it reports:
 
@@ -172,13 +170,12 @@ With `--reporter json`, each report holds `check.changed`, `check.files`, and `c
 | ----------------------------------------- | ----------- | --------- |
 | Exit code when files would change         | `0`         | `1`       |
 | Lists each out-of-date file with its path | No          | Yes       |
-| Prints a diff with `--diff`               | No          | Yes       |
 
 `--check` has these limits:
 
 - It cannot run with `--watch`. With `--dry-run`, it behaves like `--check` alone.
 - The config must use the default `fs` storage.
-- With `output.format`, `output.lint`, or `output.postGenerate`, the line counts and `--diff` compare the disk with the code before those steps, so they can show more changed lines than a run would write.
+- With `output.format`, `output.lint`, or `output.postGenerate`, the line counts compare the disk with the code before those steps, so they can show more changed lines than a run would write.
 - A new formatter version or formatter config does not fail the check. Run `kubb generate --force` after changing one.
 
 ### Up-to-date runs {#up-to-date-runs}

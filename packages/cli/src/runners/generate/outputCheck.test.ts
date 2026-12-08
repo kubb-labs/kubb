@@ -1,9 +1,9 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Config } from '@kubb/core'
+import type { Config, FileChange } from '@kubb/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { addDeletedFiles, type StaleFile } from './outputCheck.ts'
+import { addDeletedFiles } from './outputCheck.ts'
 
 describe('addDeletedFiles', () => {
   let root: string
@@ -20,10 +20,10 @@ describe('addDeletedFiles', () => {
     const origin = { config: { output: { path: '.' } } as Config, root }
     // The barrel plugin records POSIX paths, other plugins the native form.
     const generated = new Set([join(root, 'index.ts').replaceAll('\\', '/'), join(root, 'pet.ts').replaceAll('/', '\\')])
-    const stale: Array<StaleFile> = []
+    const stale: Array<FileChange> = []
 
-    await addDeletedFiles({ origin, generated, diff: false, stale })
+    await addDeletedFiles({ origin, generated, stale })
 
-    expect(stale.map(({ file }) => file.path)).toEqual(['extra.ts'])
+    expect(stale.map((file) => file.path)).toEqual(['extra.ts'])
   })
 })

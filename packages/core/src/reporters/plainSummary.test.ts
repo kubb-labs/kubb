@@ -70,7 +70,7 @@ describe('formatPlainSummary', () => {
 
     expect(lines[0]).toMatch(/^✗ kubb generate --check: 1 file out of date · /)
     expect(lines).toContain('modified  src/gen/pet.ts  +1 -1')
-    expect(lines.at(-1)).toBe('next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes')
+    expect(lines.at(-1)).toBe('next: run `kubb generate` to update them')
   })
 
   it(`lists at most ${PLAIN_MAX_FILES} files and counts the rest`, () => {
@@ -124,17 +124,6 @@ describe('formatPlainSummary', () => {
     expect(lines.some((line) => line.includes('at e (kubb.config.ts:1:1)'))).toBe(verbose)
   })
 
-  it('prints the hunks of a --diff patch under their file, without the header lines', () => {
-    const patch = ['Index: src/gen/pet.ts', '===', '--- src/gen/pet.ts', '+++ src/gen/pet.ts', '@@ -1 +1 @@', '-a', '+b'].join('\n')
-    const lines = formatPlainSummary(
-      result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1, patch }] } }),
-    )
-
-    const row = lines.indexOf('modified  src/gen/pet.ts  +1 -1')
-    expect(lines.slice(row + 1, row + 4)).toStrictEqual(['  @@ -1 +1 @@', '  -a', '  +b'])
-    expect(lines.some((line) => line.includes('+++'))).toBe(false)
-  })
-
   it('ends an up-to-date check without a next step', () => {
     const lines = formatPlainSummary(result({ check: { changed: false, files: [] }, dryRun: true }))
 
@@ -155,6 +144,6 @@ describe('formatPlainSummary', () => {
       result({ check: { changed: true, lockfile, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } }),
     )
 
-    expect(lines.slice(-2)).toStrictEqual([note, 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'])
+    expect(lines.slice(-2)).toStrictEqual([note, 'next: run `kubb generate` to update them'])
   })
 })

@@ -54,20 +54,18 @@ describe('formatSummary', () => {
     expect(lines.at(-1)).toContain('1 of 2 plugins failed')
   })
 
-  it('puts each diff under its file and the lockfile warning before the verdict', () => {
-    const patch = '===\n--- a/src/gen/pet.ts\n+++ b/src/gen/pet.ts\n@@ -1,1 +1,1 @@\n-old\n+new'
-    const lines = summary({ check: { changed: true, files: [{ ...staleFile, patch }], lockfile: 'missing' } })
+  it('lists each out-of-date file and puts the lockfile warning before the verdict', () => {
+    const lines = summary({ check: { changed: true, files: [staleFile], lockfile: 'missing' } })
 
-    expect(lines.slice(1, 6)).toStrictEqual(['  modified  src/gen/pet.ts  +1 −1', '    @@ -1,1 +1,1 @@', '    -old', '    +new', ''])
-    expect(lines[6]).toMatch(/^⚠ No readable kubb-lock.json/)
-    expect(lines[8]).toBe('✗ 1 file out of date')
-    expect(lines[9]).toBe('  Run `kubb generate` to update them.')
+    expect(lines.slice(1, 3)).toStrictEqual(['  modified  src/gen/pet.ts  +1 −1', ''])
+    expect(lines[3]).toMatch(/^⚠ No readable kubb-lock.json/)
+    expect(lines[5]).toBe('✗ 1 file out of date')
+    expect(lines[6]).toBe('  Run `kubb generate` to update them.')
   })
 
-  it('points to --diff when a check has no diffs, and to --no-lockfile when it is set', () => {
+  it('points to --no-lockfile when it is set', () => {
     const lines = summary({ check: { changed: true, files: [staleFile], lockfile: 'disabled' } })
 
-    expect(lines).toContain('  Run `kubb generate` to update them, or `kubb generate --diff` to see the changes.')
     expect(lines.some((line) => line.startsWith('⚠ --no-lockfile is set'))).toBe(true)
   })
 

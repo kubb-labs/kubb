@@ -42,21 +42,11 @@ function headline(report: Report): string {
   return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
 }
 
-// Drops the `=====`, `---`, and `+++` header lines, since the file line above already names the file.
-function patchLines(patch: string): Array<string> {
-  const lines = patch.split('\n')
-  const start = lines.findIndex((line) => line.startsWith('@@'))
-  return start === -1 ? [] : lines.slice(start).map((line) => `  ${line}`)
-}
-
 function fileLines(report: Report): Array<string> {
-  const files: ReadonlyArray<FileChange & { patch?: string }> = report.check?.files ?? report.files ?? []
+  const files: ReadonlyArray<FileChange> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
   const shown = files.slice(0, PLAIN_MAX_FILES)
-  const lines = shown.flatMap((file) => [
-    `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`,
-    ...(file.patch ? patchLines(file.patch) : []),
-  ])
+  const lines = shown.map((file) => `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`)
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)
   return ['', ...lines]
 }
@@ -81,7 +71,7 @@ function shownProblems(diagnostics: GenerationResult['diagnostics']) {
 
 function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
-  if (report.check?.changed) return 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'
+  if (report.check?.changed) return 'next: run `kubb generate` to update them'
   if (report.dryRun && !report.check) return 'next: run `kubb generate` to write the files'
   return undefined
 }

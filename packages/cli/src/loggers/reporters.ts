@@ -28,7 +28,7 @@ function tallyCheck({
     tally[file.status]++
     tally.additions += file.additions
     tally.deletions += file.deletions
-    tally.files.push({ path: file.path, status: file.status, additions: file.additions, deletions: file.deletions })
+    tally.files.push(file)
   }
   return tally
 }

@@ -107,12 +107,12 @@ export type GenerationResult = {
   dryRun?: boolean
   /**
    * Set by `kubb generate --check`. `changed` is `true` when the output on disk is out of date, and
-   * `files` lists what a run would change, with `path` relative to `config.root` and `patch` with `--diff`.
+   * `files` lists what a run would change, with `path` relative to `config.root`.
    * `lockfile` says why formatted files cannot be compared: `missing`, or `disabled` by `--no-lockfile`.
    */
   check?: {
     changed: boolean
-    files: Array<FileChange & { patch?: string }>
+    files: Array<FileChange>
     lockfile?: 'missing' | 'disabled'
   }
   status: 'success' | 'failed'

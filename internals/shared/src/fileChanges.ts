@@ -173,7 +173,7 @@ export async function forEachChangedFile({
   readAfter: (path: string) => Promise<string | null>
   readBefore: (path: string) => Promise<string | null>
   lockfile?: Pick<Lockfile, 'matches'>
-  onChange: (changed: { change: FileChange; before: string | null; after: string; index: number }) => void
+  onChange: (changed: { change: FileChange; index: number }) => void
 }): Promise<{ unchanged: number; fromLockfile: number }> {
   const counts = { unchanged: 0, fromLockfile: 0 }
   await inParallel({
@@ -188,7 +188,7 @@ export async function forEachChangedFile({
         if (change === 'lockfile') counts.fromLockfile++
         return
       }
-      onChange({ change, before, after, index })
+      onChange({ change, index })
     },
   })
   return counts
