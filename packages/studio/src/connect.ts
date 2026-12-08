@@ -35,6 +35,8 @@ import {
   MAX_PAGE_LINES,
   type ReadFilesInput,
   type ReadFilesResult,
+  type ReadDocumentInput,
+  type ReadDocumentResult,
   type ReadInputInput,
   type ReadInputResult,
   type InstallExtensionInput,
@@ -115,7 +117,7 @@ declare global {
        */
       'studio:command': [
         ctx: {
-          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput'
+          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
           info: string
           /**
            * The Studio user who asked for the command, when Studio names one.
@@ -486,10 +488,8 @@ class Runner extends RpcTarget implements RunnerApi {
     }
   }
 
-  /**
-   * Returns the Kubb AST a kept run parsed its spec into. Refused without `allowReadInput`.
-   */
-  async readInput(input: ReadInputInput): Promise<ReadInputResult> {
+  /** Resolves the kept run a read of the parsed spec asks for. Refused without `allowReadInput`. */
+  async #keptRun(input: ReadInputInput | ReadDocumentInput) {
     this.#assertConnected()
     if (!this.#permissions.allowReadInput) return this.#refuse({ message: RunnerMessage.READ_INPUT_NOT_ALLOWED, permission: RunnerPermission.READ_INPUT })
     const runId = runIdOf(input)
@@ -497,12 +497,30 @@ class Runner extends RpcTarget implements RunnerApi {
 
     const generation = await this.#generations.get(runId)
     if (!generation) return this.#refuse({ message: RunnerMessage.GENERATION_GONE })
+    return { runId, generation }
+  }
+
+  /**
+   * Returns the Kubb AST a kept run parsed its spec into. Refused without `allowReadInput`.
+   */
+  async readInput(input: ReadInputInput): Promise<ReadInputResult> {
+    const { runId, generation } = await this.#keptRun(input)
     // A rerun can leave an earlier run's input on disk, so trust only what this run kept.
     const kept = generation.inputBytes ? await this.#generations.readInput(runId) : undefined
     if (!kept) return this.#refuse({ message: RunnerMessage.NO_INPUT })
     await this.#logCommand('readInput', 'read the API input')
 
     return { input: kept }
+  }
+
+  /** Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadInput`. */
+  async readDocument(input: ReadDocumentInput): Promise<ReadDocumentResult> {
+    const { runId, generation } = await this.#keptRun(input)
+    const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
+    if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
+    await this.#logCommand('readDocument', 'read the API document')
+
+    return { document: kept }
   }
 
   /**

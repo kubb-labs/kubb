@@ -41,6 +41,7 @@ export type KeptGeneration = {
   initial?: boolean
   output: KeptSet
   inputBytes?: number
+  documentBytes?: number
 }
 
 /**
@@ -49,9 +50,10 @@ export type KeptGeneration = {
 export const hashOf = (content: string) => createHash('sha1').update(content).digest('hex').slice(0, 16)
 
 /**
- * The bytes `entries` keep on disk: output, written files, and kept input.
+ * The bytes `entries` keep on disk: output, written files, and the kept input and document.
  */
-const totalBytes = (entries: Array<KeptGeneration>) => entries.reduce((sum, { output, inputBytes }) => sum + output.bytes + (inputBytes ?? 0), 0)
+const totalBytes = (entries: Array<KeptGeneration>) =>
+  entries.reduce((sum, { output, inputBytes, documentBytes }) => sum + output.bytes + (inputBytes ?? 0) + (documentBytes ?? 0), 0)
 
 function positiveNumber(value: string | undefined): number | undefined {
   const parsed = Number(value)
@@ -106,7 +108,7 @@ export async function generate({
   harness?: Harness
   /** Also build the {@link CodeIndex}. Off by default, so a generation that does not send it does no extra work. */
   codeIndex?: boolean
-}): Promise<SourceFiles & { input: InputNode | null; codeIndex?: CodeIndex }> {
+}): Promise<SourceFiles & { input: InputNode | null; document: unknown; codeIndex?: CodeIndex }> {
   const config = configs[only]!
   const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
@@ -131,6 +133,7 @@ export async function generate({
     root,
     paths: new Set(result.files.map((file) => relativeStoragePath({ root, filePath: file.path }))),
     input: result.input,
+    document: result.document,
     ...(indexer && {
       codeIndex: indexer.build({
         input: result.input,
@@ -177,6 +180,15 @@ function serializeInput(input: InputNode): string | null {
     return JSON.stringify(ast.node.transform(input, { schema: (node) => (node.type === 'ref' && node.schema ? { ...node, schema: undefined } : undefined) }))
   } catch {
     // An adapter can return what JSON cannot hold, which must not fail a finished generation.
+    return null
+  }
+}
+
+function serializeDocument(document: object): string | null {
+  try {
+    return JSON.stringify(document)
+  } catch {
+    // A document with a circular reference must not fail a finished generation.
     return null
   }
 }
@@ -353,6 +365,28 @@ export class GenerationStore {
   async readInput(runId: string): Promise<InputNode | undefined> {
     const stored = await this.#storage.readItem(`${dirOf(runId)}input.json`)
     return stored === null ? undefined : (JSON.parse(stored) as InputNode)
+  }
+
+  /**
+   * Keeps the source document of `runId`, such as the bundled OpenAPI document, and returns its size in bytes. Returns 0
+   * and keeps none when there is no document, JSON cannot hold it, or it is larger than `maxSetMb`.
+   */
+  async keepDocument({ runId, document, maxSetMb }: { runId: string; document: unknown; maxSetMb: number }): Promise<number> {
+    if (!document || typeof document !== 'object') return 0
+    const json = serializeDocument(document)
+    if (json === null) return 0
+    const bytes = Buffer.byteLength(json)
+    if (bytes > maxSetMb * MB) return 0
+    await this.#storage.writeItem(`${dirOf(runId)}document.json`, json)
+    return bytes
+  }
+
+  /**
+   * The document `keepDocument` kept for `runId`, or `undefined` when there is none.
+   */
+  async readDocument(runId: string): Promise<Record<string, unknown> | undefined> {
+    const stored = await this.#storage.readItem(`${dirOf(runId)}document.json`)
+    return stored === null ? undefined : (JSON.parse(stored) as Record<string, unknown>)
   }
 
   async get(runId: string): Promise<KeptGeneration | undefined> {

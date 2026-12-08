@@ -24,7 +24,7 @@ Each permission is off by default. The CLI asks once per project for each one no
 | Flag                  | Lets Studio                                                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `--allow-read`        | Read generated file contents                                                                                   |
-| `--allow-read-input`  | Read the parsed input spec (the Kubb AST)                                                                      |
+| `--allow-read-input`  | Read the parsed input spec (the Kubb AST) and the OpenAPI document a run generated from                        |
 | `--allow-write`       | Write generated files to disk                                                                                  |
 | `--allow-config-edit` | Change plugin options in `kubb.config.ts`                                                                      |
 | `--allow-add`         | Add extensions, and the runtime libraries they list, with `kubb add`, which also adds them to `kubb.config.ts` |

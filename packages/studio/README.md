@@ -52,7 +52,7 @@ Every permission is off by default, and each covers one trust boundary:
 | `allowRemove`     | Studio may remove extensions with `kubb remove`, which removes them from `kubb.config.ts`.                                       |
 | `allowInputEdit`  | Studio may save the spec it sends and point `input` in `kubb.config.ts` at it.                                                   |
 | `allowRead`       | Studio may read existing output files and the files a generation produced.                                                       |
-| `allowReadInput`  | Studio may read back the parsed spec (the Kubb AST).                                                                             |
+| `allowReadInput`  | Studio may read back the parsed spec (the Kubb AST) and the OpenAPI document a run generated from.                               |
 
 ## Serve a local peer
 

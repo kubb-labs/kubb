@@ -193,7 +193,7 @@ async function checkoutManagedInput({ run, studioInput, config }: { run: RunOpti
   )
 }
 
-// The parsed input is kept only for `readInput`, which needs `allowReadInput`.
+// The parsed input and its document are kept only for `readInput` and `readDocument`, which need `allowReadInput`.
 async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnType<typeof generate>> }) {
   const { input, mode, context } = run
   const runId = input.run.id
@@ -202,7 +202,12 @@ async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnT
   if (!output.paths.length && Object.keys(output.hashes).length) {
     await context.warn({ message: 'Kept only the hashes of this generation: its output is too large to keep' })
   }
-  await mode.generations.add({ runId, output, inputBytes })
+  const documentBytes = await mode.generations.keepDocument({
+    runId,
+    document: mode.permissions.allowReadInput ? files.document : null,
+    maxSetMb: context.maxSetMb,
+  })
+  await mode.generations.add({ runId, output, inputBytes, documentBytes })
   return output
 }
 

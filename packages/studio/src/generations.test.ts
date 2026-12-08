@@ -33,6 +33,20 @@ describe('createGenerationStore', () => {
     expect(JSON.stringify(kept)).not.toContain('"schema":')
   })
 
+  it('keeps a document, and none when it is missing, circular, or over the size limit', async () => {
+    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    const document = { openapi: '3.1.0', info: { title: 'Pet store' } }
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+
+    await expect(store.keepDocument({ runId: 'run-1', maxSetMb: 1, document })).resolves.toBe(Buffer.byteLength(JSON.stringify(document)))
+    await expect(store.readDocument('run-1')).resolves.toStrictEqual(document)
+    await expect(store.keepDocument({ runId: 'run-2', maxSetMb: 1, document: null })).resolves.toBe(0)
+    await expect(store.keepDocument({ runId: 'run-2', maxSetMb: 1, document: circular })).resolves.toBe(0)
+    await expect(store.keepDocument({ runId: 'run-2', maxSetMb: 10 / (1024 * 1024), document })).resolves.toBe(0)
+    await expect(store.readDocument('run-2')).resolves.toBeUndefined()
+  })
+
   it('counts a kept input toward the size limit and drops it with its run', async () => {
     const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 100 / (1024 * 1024) })
     const inputBytes = await store.keepInput({

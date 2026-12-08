@@ -194,7 +194,7 @@ in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. 
 | `--config <path>`     | `-c`  | string  |                       | Path to the Kubb config file                                                                                                       |
 | `--url <url>`         |       | string  | `https://kubb.studio` | Base URL of the Kubb Studio instance. Defaults to the one this project paired with                                                 |
 | `--allow-read`        |       | boolean | `false`               | Read the source of generated files. Asked for once per project when omitted                                                        |
-| `--allow-read-input`  |       | boolean | `false`               | Read the parsed input spec (the Kubb AST). Asked for once per project when omitted                                                 |
+| `--allow-read-input`  |       | boolean | `false`               | Read the parsed input spec (the Kubb AST) and the OpenAPI document a run generated from. Asked for once per project when omitted   |
 | `--allow-write`       |       | boolean | `false`               | Write generated files to disk. Asked for once per project when omitted                                                             |
 | `--allow-config-edit` |       | boolean | `false`               | Edit plugin options in `kubb.config.ts`. Asked for once per project when omitted                                                   |
 | `--allow-add`         |       | boolean | `false`               | Let Studio add extensions with `kubb add`. Asked once                                                                              |

@@ -557,6 +557,15 @@ describe('Kubb#generate', () => {
     expect(sources).toStrictEqual(['/petStore.yaml'])
   })
 
+  it('returns the document its parse read', async () => {
+    const document = { openapi: '3.1.0', info: { title: 'Pet store', version: '1.0.0' }, paths: {} }
+    const adapter = createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document, sources: [] }) })
+
+    const output = await createKubb(makeConfig({ adapter }), { hooks: new Hookable<KubbHooks>() }).safeBuild()
+
+    expect(output.document).toBe(document)
+  })
+
   const roots: Array<string> = []
 
   afterEach(() => {
