@@ -299,14 +299,14 @@ export async function createSnapshot({
 /**
  * The wait a `Retry-After` header in seconds asks for, kept between one and 30 seconds. Two seconds without one.
  */
-function pollDelay(headers: Headers): number {
+export function pollDelay(headers: Headers): number {
   const retryAfter = headers.get('retry-after')?.trim()
   if (!retryAfter || !/^\d+$/.test(retryAfter)) return POLL_INTERVAL_MS
 
   return Math.min(Math.max(Number(retryAfter) * 1000, MIN_POLL_INTERVAL_MS), MAX_POLL_INTERVAL_MS)
 }
 
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
+export function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const abort = () => {
       clearTimeout(timer)

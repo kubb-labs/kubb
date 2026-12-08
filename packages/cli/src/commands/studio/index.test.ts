@@ -1,6 +1,7 @@
 import { cli, define, parseArgs, resolveArgs } from 'gunshi'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { command as startCommand } from './start.ts'
+import { command as pushCommand } from './push.ts'
 import { command as snapshotCommand } from './snapshot.ts'
 import { command, routeStudioFlags } from './index.ts'
 
@@ -86,6 +87,7 @@ describe('studio start flags', () => {
   it('offers no --token flag, since the CI API key comes from KUBB_TOKEN only', () => {
     expect(startCommand.args).not.toHaveProperty('token')
     expect(snapshotCommand.args).not.toHaveProperty('token')
+    expect(pushCommand.args).not.toHaveProperty('token')
   })
 })
 
