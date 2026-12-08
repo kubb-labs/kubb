@@ -10,4 +10,8 @@
 ### Added
 
 - GitHub Actions now smoke-tests the runner image and publishes multi-architecture images to Docker Hub.
-- Stable Kubb releases can open a pull request to update the runner's pinned Kubb packages.
+- Stable Kubb releases build the runner image with its Kubb packages pinned to the released version.
+
+### Fixed
+
+- The image pins Kubb 5.36.1, so Studio can save the spec, add extensions, and read the input again with the renamed permissions.

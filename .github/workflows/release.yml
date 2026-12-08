@@ -113,6 +113,7 @@ jobs:
 
       # The npm publish above makes this version available for the runner image.
       # Keep the runtime pin update, image smoke test, and publish in this approved release job.
+      # The pin is not committed: main requires a pull request, so the image is built from the updated working tree.
       - name: Resolve runner Kubb version
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         id: runner-version
@@ -143,17 +144,6 @@ jobs:
         run: |
           npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
             "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION"
-
-      - name: Commit runner runtime pins
-        if: ${{ steps.runner-version.outputs.changed == 'true' }}
-        env:
-          VERSION: ${{ steps.runner-version.outputs.version }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docker/runner/data/package.json docker/runner/data/package-lock.json
-          git commit -m "chore(runner): pin runtime to Kubb $VERSION"
-          git push origin HEAD:main
 
       - name: Set up QEMU
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
