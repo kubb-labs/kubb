@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@529a68e58c8348c787f88461593f3d16fe60bb22 # main
+        uses: kubb-labs/config/.github/setup@19ebdb87eb7cca04341d007fa37561f4b5176b0b # main
 
       - name: Build
         run: pnpm run build
