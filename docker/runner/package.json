@@ -35,11 +35,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@kubb/core": "5.35.0",
-    "@kubb/renderer-jsx": "5.35.0",
-    "@kubb/studio": "5.35.0",
+    "@kubb/core": "workspace:*",
+    "@kubb/renderer-jsx": "workspace:*",
+    "@kubb/studio": "workspace:*",
     "jiti": "2.7.0",
-    "kubb": "5.35.0",
+    "kubb": "workspace:*",
     "tinyexec": "1.4.0"
   },
   "devDependencies": {
