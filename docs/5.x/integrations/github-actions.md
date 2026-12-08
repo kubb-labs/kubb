@@ -98,7 +98,9 @@ To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/
 If a step before the action installs dependencies, the action skips its own install. Set `install: false` to turn the install off.
 
 > [!WARNING]
-> Install scripts run as the same user as the action. The action keeps its inputs, such as `token`, and its runtime tokens out of their environment, but they get the rest, such as a `GITHUB_TOKEN` set in `env:`. Keep secrets out of the job's `env:`, and install in an earlier step if you don't trust your dependencies' install scripts.
+> Install scripts run as the same user as the action. The action keeps its inputs, such as `token`, and its runtime tokens out of their environment, but they get the rest, such as a `GITHUB_TOKEN` set in `env:`. Keep secrets out of the job's `env:`.
+>
+> An earlier install step does not protect the ID token. With `id-token: write` on the job, every `run` step can ask GitHub for an ID token and swap it for the repository's key. If you don't trust your dependencies' install scripts, let the action install, or install in a separate job without `id-token: write`.
 
 To install with a cache, which makes runs faster, add the steps before the action. This example uses npm. For pnpm, Yarn, or Bun, use that manager's setup step and install command:
 
