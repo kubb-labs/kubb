@@ -9,6 +9,7 @@ on:
     paths: &paths
       - 'docker/runner/Dockerfile'
       - 'docker/runner/package.json'
+      - 'docker/runner/README.md'
       - 'docker/runner/.dockerignore'
       - 'docker/runner/data/**'
       - 'docker/runner/server/**'
@@ -181,3 +182,4 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: kubblabs/${{ env.IMAGE_NAME }}
           readme-filepath: ./docker/runner/README.md
+          short-description: Runs Kubb on your own machine and connects it to Kubb Studio.

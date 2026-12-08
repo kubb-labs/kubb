@@ -5,7 +5,7 @@
   <a href="https://github.com/kubb-labs/kubb/issues">Request a Feature</a>
 </p>
 <p align="center">
-  <a href="./LICENSE"><img alt="license" src="https://shieldcn.dev/badge/license-MIT-blue.svg?variant=secondary&size=xs&theme=zinc&mode=dark"></a>
+  <a href="https://github.com/kubb-labs/kubb/blob/main/docker/runner/LICENSE"><img alt="license" src="https://shieldcn.dev/badge/license-MIT-blue.svg?variant=secondary&size=xs&theme=zinc&mode=dark"></a>
 </p>
 
 ---
@@ -72,7 +72,7 @@ volumes:
 | `KUBB_RUNNER_ALLOW_READ_AST`    | `false`               | Set to `true` to let Studio read the parsed spec.                                  |
 | `KUBB_RUNNER_ALLOW_EXEC`        | `false`               | Set to `true` to run the formatter, linter, and `output.postGenerate`.             |
 
-The Kubb Studio docs list all variables and the full setup guide.
+The [Kubb Studio docs](https://kubb.dev/docs/5.x/integrations/studio) list all variables and the full setup guide.
 
 ## Build from source
 
@@ -83,10 +83,10 @@ pnpm --filter kubb.runner build
 docker build --pull --tag kubb-runner:local docker/runner
 ```
 
-The [publishing workflow](../../.github/workflows/docker-runner.yml) smoke-tests the image and publishes it
+The [publishing workflow](https://github.com/kubb-labs/kubb/blob/main/.github/workflows/docker-runner.yml) smoke-tests the image and publishes it
 for Linux amd64 and arm64. Publishing uses the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` Actions secrets
 with write access to `kubblabs/kubb-runner`.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/kubb-labs/kubb/blob/main/docker/runner/LICENSE)

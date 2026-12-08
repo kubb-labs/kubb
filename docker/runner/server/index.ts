@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import runnerPackage from '../package.json' with { type: 'json' }
-import { runRunner } from './studio.ts'
+import { createRunner } from './studio.ts'
 import { logger } from './utils/logger.ts'
 
 try {
@@ -54,7 +54,7 @@ shutdown.signal.addEventListener(
 )
 
 try {
-  await runRunner(shutdown.signal)
+  await createRunner({ signal: shutdown.signal }).run()
 } catch (error) {
   logger.error('runner:connect', 'Runner stopped', { message: error instanceof Error ? error.message : String(error) })
   process.exitCode = 1

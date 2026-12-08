@@ -15,18 +15,38 @@ function formatContext(ctx?: LogContext): string {
     .join(' ')
 }
 
-function log(level: LogLevel, tag: string, message?: string, ctx?: LogContext) {
-  const context = formatContext(ctx)
-  consoleMethod[level](`${message !== undefined ? `[${tag}] ${message}` : `[${tag}]`}${context ? ` ${context}` : ''}`)
+/** Renders `[tag] message key="value"`, matching Kubb Studio's own server logger. */
+class Logger {
+  info(tag: string, message?: string, ctx?: LogContext): void {
+    this.#log('info', tag, message, ctx)
+  }
+
+  success(tag: string, message?: string, ctx?: LogContext): void {
+    this.#log('success', tag, message, ctx)
+  }
+
+  warn(tag: string, message?: string, ctx?: LogContext): void {
+    this.#log('warn', tag, message, ctx)
+  }
+
+  error(tag: string, message?: string, ctx?: LogContext): void {
+    this.#log('error', tag, message, ctx)
+  }
+
+  #log(level: LogLevel, tag: string, message?: string, ctx?: LogContext): void {
+    const context = formatContext(ctx)
+
+    consoleMethod[level](`${message !== undefined ? `[${tag}] ${message}` : `[${tag}]`}${context ? ` ${context}` : ''}`)
+  }
 }
 
-/** Renders `[tag] message key="value"`, matching Kubb Studio's own server logger. */
-export const logger = {
-  info: (tag: string, message?: string, ctx?: LogContext) => log('info', tag, message, ctx),
-  success: (tag: string, message?: string, ctx?: LogContext) => log('success', tag, message, ctx),
-  warn: (tag: string, message?: string, ctx?: LogContext) => log('warn', tag, message, ctx),
-  error: (tag: string, message?: string, ctx?: LogContext) => log('error', tag, message, ctx),
+export type { Logger }
+
+export function createLogger(): Logger {
+  return new Logger()
 }
+
+export const logger = createLogger()
 
 /**
  * Keeps an error message whole for the log, and masks `token` wherever the message contains it.
@@ -35,5 +55,6 @@ export const logger = {
  */
 export function maskToken({ message, token }: { message: string; token: string | undefined }): string {
   if (!token || token.length <= 12) return message
+
   return message.replaceAll(token, `${token.slice(0, 8)}…${token.slice(-4)}`)
 }

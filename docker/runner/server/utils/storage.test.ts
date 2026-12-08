@@ -19,28 +19,30 @@ afterEach(async () => {
 
 describe('runner storage', () => {
   it('keeps credentials in an owner-only folder, and only for the Studio that issued them', async () => {
-    const { clearCredentials, readCredentials, writeCredentials } = await import('./storage.ts')
+    const { createCredentialStore } = await import('./storage.ts')
+    const store = createCredentialStore()
 
-    await writeCredentials({ studioUrl: 'https://studio.test', token: 'token' })
+    await store.write({ studioUrl: 'https://studio.test', token: 'token' })
 
-    await expect(readCredentials('https://studio.test')).resolves.toStrictEqual({ studioUrl: 'https://studio.test', token: 'token' })
-    await expect(readCredentials('https://elsewhere.test')).resolves.toBeNull()
+    await expect(store.read('https://studio.test')).resolves.toStrictEqual({ studioUrl: 'https://studio.test', token: 'token' })
+    await expect(store.read('https://elsewhere.test')).resolves.toBeNull()
     expect((await stat(path.join(home, '.kubb', 'cache'))).mode & 0o777).toBe(0o700)
 
-    await writeCredentials({ studioUrl: 'https://studio.test', token: '' })
-    await expect(readCredentials('https://studio.test')).resolves.toBeNull()
+    await store.write({ studioUrl: 'https://studio.test', token: '' })
+    await expect(store.read('https://studio.test')).resolves.toBeNull()
 
-    await clearCredentials()
-    await expect(readCredentials('https://studio.test')).resolves.toBeNull()
+    await store.clear()
+    await expect(store.read('https://studio.test')).resolves.toBeNull()
   })
 
   it('uses KUBB_RUNNER_SECRET as the machine id, or keeps a generated one on the volume', async () => {
-    const { getMachineId } = await import('./storage.ts')
+    const { createCredentialStore } = await import('./storage.ts')
+    const store = createCredentialStore()
 
-    const generated = await getMachineId()
-    await expect(getMachineId()).resolves.toBe(generated)
+    const generated = await store.getMachineId()
+    await expect(store.getMachineId()).resolves.toBe(generated)
 
     vi.stubEnv('KUBB_RUNNER_SECRET', 'fixed')
-    await expect(getMachineId()).resolves.toBe('fixed')
+    await expect(store.getMachineId()).resolves.toBe('fixed')
   })
 })
