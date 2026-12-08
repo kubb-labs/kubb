@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@19ebdb87eb7cca04341d007fa37561f4b5176b0b # main
+        uses: kubb-labs/config/.github/setup@b8c038fe821ddf423bb6752dc0b35a3044091aad # main
         with:
           cache: 'false'
           force-install: 'true'
@@ -48,7 +48,7 @@ jobs:
 
       - name: Release
         id: release
-        uses: kubb-labs/config/.github/actions/release@19ebdb87eb7cca04341d007fa37561f4b5176b0b # main
+        uses: kubb-labs/config/.github/actions/release@b8c038fe821ddf423bb6752dc0b35a3044091aad # main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version-script: pnpm run release:version
@@ -95,7 +95,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@19ebdb87eb7cca04341d007fa37561f4b5176b0b # main
+        uses: kubb-labs/config/.github/setup@b8c038fe821ddf423bb6752dc0b35a3044091aad # main
         with:
           cache: 'false'
 
