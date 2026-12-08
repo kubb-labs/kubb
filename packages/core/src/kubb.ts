@@ -200,10 +200,7 @@ export type GenerateResult = {
    * The parsed spec the build generated from, `null` when the build failed before parsing.
    */
   input: InputNode | null
-  /**
-   * The source document the adapter parsed `input` from, such as the bundled OpenAPI document. `null` when the build
-   * failed before parsing or the adapter keeps none.
-   */
+  /** The source document the adapter parsed `input` from, such as the bundled OpenAPI document, or `null` without one. */
   document: unknown
 }
 

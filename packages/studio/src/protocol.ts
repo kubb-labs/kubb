@@ -330,9 +330,7 @@ export type ReadInputInput = { run: { id: string } }
  */
 export type ReadInputResult = { input: InputNode }
 
-/**
- * Asks for the source document one run generated from. A run the runner no longer keeps fails with {@link RunnerMessage.GENERATION_GONE}.
- */
+/** Asks for the source document one run generated from. A run the runner no longer keeps fails with {@link RunnerMessage.GENERATION_GONE}. */
 export type ReadDocumentInput = { run: { id: string } }
 
 /**

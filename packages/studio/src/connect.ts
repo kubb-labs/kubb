@@ -507,9 +507,7 @@ class Runner extends RpcTarget implements RunnerApi {
     return { input: kept }
   }
 
-  /**
-   * Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadInput`.
-   */
+  /** Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadInput`. */
   async readDocument(input: ReadDocumentInput): Promise<ReadDocumentResult> {
     this.#assertConnected()
     if (!this.#permissions.allowReadInput) return this.#refuse({ message: RunnerMessage.READ_INPUT_NOT_ALLOWED, permission: RunnerPermission.READ_INPUT })
