@@ -91,6 +91,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      # GITHUB_TOKEN cannot push tags that make workflow-file changes reachable.
+      # KUBB_RELEASE_TOKEN must be a fine-grained PAT with Contents, Workflows,
+      # Issues, and Pull requests write access to this repository.
+      - name: Configure release tag credentials
+        env:
+          RELEASE_TOKEN: ${{ secrets.KUBB_RELEASE_TOKEN }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
 
       - name: Setup Tools
         uses: kubb-labs/config/.github/setup@529a68e58c8348c787f88461593f3d16fe60bb22 # main
@@ -106,8 +117,16 @@ jobs:
         uses: kubb-labs/config/.github/actions/promote@529a68e58c8348c787f88461593f3d16fe60bb22 # main
         with:
           staged-packages: ${{ needs.release.outputs.staged_packages }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.KUBB_RELEASE_TOKEN }}
           release-mode: combined
+
+      - name: Restore GitHub Actions credentials
+        if: ${{ steps.promote.outputs.approved == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
 
       # The npm publish above makes this version available for the runner image.
       # Keep the runtime pin update, image smoke test, and publish in this approved release job.
