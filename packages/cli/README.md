@@ -182,9 +182,9 @@ in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. 
 
 #### Arguments
 
-| Argument   | Required | Description                                                                                        |
-| ---------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `[action]` | No       | `start`, `stop`, `pair`, `unpair`, `status`, `permissions`, or `snapshot`. Alone: `start --attach` |
+| Argument   | Required | Description                                                                                     |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `[action]` | No       | `start`, `stop`, `pair`, `unpair`, `status`, `permissions`, or `build`. Alone: `start --attach` |
 
 #### Options
 

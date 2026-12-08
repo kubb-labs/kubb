@@ -1,16 +1,16 @@
 ---
 layout: doc
-title: Publish Kubb snapshots with GitHub Actions
-description: Add the kubb-labs/action workflow to publish a Kubb Studio snapshot on each pull request and compare generated files with the base branch and the previous run.
+title: Publish Kubb builds with GitHub Actions
+description: Add the kubb-labs/action workflow to publish a Kubb Studio build on each pull request and compare generated files with the base branch and the previous run.
 order: 3
 navigation:
   title: GitHub Actions
   icon: i-simple-icons-githubactions
 ---
 
-# Publish Kubb snapshots with GitHub Actions
+# Publish Kubb builds with GitHub Actions
 
-The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio snapshot on each pull request. Its comment lists the generated files that changed against the base branch and the previous run. It needs Kubb 5.6.2 or later. It needs no `KUBB_TOKEN` secret once you add the repository in Kubb Studio.
+The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio build on each pull request. Its comment lists the generated files that changed against the base branch and the previous run. It needs Kubb 5.6.2 or later. It needs no `KUBB_TOKEN` secret once you add the repository in Kubb Studio.
 
 ## Add the repository in Studio
 
@@ -28,13 +28,13 @@ You create and store no token. Each run asks GitHub for an ID token and swaps it
 To write the workflow yourself, still add the repository in Studio first: tie a project to it under **Projects › Edit**. Then add this workflow:
 
 ```yaml [.github/workflows/kubb.yml]
-name: Kubb snapshot
+name: Kubb build
 
 on:
   pull_request:
     # `closed` deletes the pull request's Studio runner. GitHub leaves it out by default.
     types: [opened, synchronize, reopened, closed]
-  # Each pull request compares with a snapshot of its base branch, so list every branch pull requests target.
+  # Each pull request compares with a build of its base branch, so list every branch pull requests target.
   push:
     branches: [main, 'release/**']
 
@@ -45,7 +45,7 @@ permissions:
   id-token: write
 
 jobs:
-  snapshot:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -53,11 +53,11 @@ jobs:
 ```
 
 > [!NOTE]
-> GitHub gives workflows from fork pull requests neither secrets nor an ID token, so the action skips their snapshot and logs why.
+> GitHub gives workflows from fork pull requests neither secrets nor an ID token, so the action skips their build and logs why.
 
 | Permission             | Lets the action                                                                                                                                                                               |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pull-requests: write` | Post and update the snapshot comment.                                                                                                                                                         |
+| `pull-requests: write` | Post and update the build comment.                                                                                                                                                            |
 | `id-token: write`      | Ask GitHub for the ID token that Studio swaps for a one-hour key. Leave it out when you pass `token`.                                                                                         |
 | `contents: write`      | Open an initialization pull request when the repository has no Kubb config. Also turn on **Allow GitHub Actions to create and approve pull requests** under **Settings › Actions › General**. |
 
@@ -83,17 +83,17 @@ A repository that publishes with `KUBB_TOKEN` can drop it:
 
 1. Add the repository in Studio: tie a project to it under **Projects › Edit**. Its row on the GitHub page shows **Uses KUBB_TOKEN**.
 2. In the workflow, add `id-token: write` under `permissions` and remove the `token` input of `kubb-labs/action`.
-3. Merge the change. After the next snapshot the row shows **Connected**.
+3. Merge the change. After the next build the row shows **Connected**.
 4. Choose **Pin workflow** on the row and enter the path of the workflow file.
 5. Delete the `KUBB_TOKEN` secret on GitHub and revoke the key in Studio, under **Settings › Organization › Integrations › CI**.
 
 The [GitHub Action reference](/docs/5.x/reference/github-actions) lists inputs, outputs such as `tarball-url`, and runtime behavior.
 
-To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/integrations/ci#review-the-snapshot) and [Install the snapshot](/docs/5.x/integrations/ci#install-the-snapshot).
+To install a build or read it in Studio, see [Review the build](/docs/5.x/integrations/ci#review-the-build) and [Install the build](/docs/5.x/integrations/ci#install-the-build).
 
 ## Dependencies
 
-`kubb.config.ts` imports its plugins, so the action installs the project's dependencies before the snapshot. It installs when `dependencies` or `devDependencies` in `package.json` lists Kubb and `node_modules` is missing. The [GitHub Action reference](/docs/5.x/reference/github-actions#dependency-install) lists the command for each lockfile.
+`kubb.config.ts` imports its plugins, so the action installs the project's dependencies before the build. It installs when `dependencies` or `devDependencies` in `package.json` lists Kubb and `node_modules` is missing. The [GitHub Action reference](/docs/5.x/reference/github-actions#dependency-install) lists the command for each lockfile.
 
 If a step before the action installs dependencies, the action skips its own install. Set `install: false` to turn the install off.
 

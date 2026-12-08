@@ -1,7 +1,7 @@
 import { isPlainObject } from '@internals/shared'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
-import { wait } from './snapshot.ts'
+import { wait } from './build.ts'
 import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const PUSH_TIMEOUT_MS = 60_000

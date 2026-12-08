@@ -20,7 +20,7 @@ navigation:
 | `kubb studio start`                                            | Your machine        | Your own project                                                                  |
 | [Docker runner](https://hub.docker.com/r/kubblabs/kubb-runner) | Your infrastructure | A team connection that stays up. An organization admin approves its pairing code. |
 | Browser sandbox                                                | Your browser        | A quick trial without an account. The spec stays on your device.                  |
-| `kubb studio snapshot`                                         | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
+| `kubb studio build`                                            | CI                  | A package per pull request: [CI builds](/docs/5.x/integrations/ci)                |
 
 The Docker image starts with an empty plugin list. Install the extensions your project needs before generating.
 See the [Docker runner setup](https://github.com/kubb-labs/kubb/tree/main/docker/runner).
@@ -73,4 +73,4 @@ kubb studio stop                 # end the background connection
 See [Background connection](/docs/5.x/reference/commands/studio#background-connection) for worker states, logs, and restarts.
 
 > [!IMPORTANT]
-> Without a TTY, the CLI skips the permission prompts, so pass the flags the run needs. In CI it does not pair either, so use [`kubb studio snapshot`](/docs/5.x/integrations/ci) with a CI API key.
+> Without a TTY, the CLI skips the permission prompts, so pass the flags the run needs. In CI it does not pair either, so use [`kubb studio build`](/docs/5.x/integrations/ci) with a CI API key.

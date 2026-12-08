@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Integrate Kubb with Studio, CI, and build tools
-description: See where Kubb runs besides the CLI, from Kubb Studio and CI snapshots to build tool plugins, openapi-import, and AI assistants, all from one kubb.config.ts.
+description: See where Kubb runs besides the CLI, from Kubb Studio and CI builds to build tool plugins, openapi-import, and AI assistants, all from one kubb.config.ts.
 outline: [2, 3]
 order: 0
 navigation:
@@ -19,7 +19,7 @@ flowchart LR
   ai[AI assistants] --> cli
   config --> cli[kubb generate]
   config --> runner[kubb studio]
-  config --> ci[CI snapshot]
+  config --> ci[CI build]
   config --> build[Build tools]
   config --> ts[openapi-import]
   runner --> studio[Kubb Studio]
@@ -34,7 +34,7 @@ flowchart LR
 Connect a local project and review generated files in the browser.
 :::
 
-:::card{title="CI snapshots" icon="i-iconoir-git-merge" to="/docs/5.x/integrations/ci"}
+:::card{title="CI builds" icon="i-iconoir-git-merge" to="/docs/5.x/integrations/ci"}
 Publish an installable package per pull request from GitHub Actions, GitLab CI, or any CI.
 :::
 

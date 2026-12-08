@@ -7,13 +7,13 @@ import { detectTool, getErrorMessage, mkdir, mkdtemp, read, rm, writeRaw } from 
 import { type Config, Diagnostics, fsStorage, type Hookable, Kubb, type KubbHooks, readInstalledPackages, resolveMeta } from '@kubb/core'
 import { ofetch } from 'ofetch'
 import { generationFailure, hashOf, relativeStoragePath } from './generations.ts'
-import { MAX_SNAPSHOT_BYTES, type PublishedSnapshot, type SnapshotUploadMetadata } from './protocol.ts'
+import { type BuildUploadMetadata, MAX_BUILD_BYTES, type PublishedBuild } from './protocol.ts'
 import { toPackageName } from './resolveConfig.ts'
 import { runTool } from './runTool.ts'
 import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const UPLOAD_TIMEOUT_MS = 120_000
-// How long Studio gets to store a snapshot it accepted with a 202, so a CI job never waits on it forever.
+// How long Studio gets to store a build it accepted with a 202, so a CI job never waits on it forever.
 const STORE_TIMEOUT_MS = 5 * 60_000
 const POLL_TIMEOUT_MS = 30_000
 const POLL_INTERVAL_MS = 2_000
@@ -23,11 +23,11 @@ const MAX_POLL_INTERVAL_MS = 30_000
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
 const BUILD_OPTIONS = { format: ['esm', 'cjs'], dts: false, sourcemap: false, unbundle: true, report: false, logLevel: 'silent', fixedExtension: true }
 
-// Plugins whose output a snapshot carries without depending on the plugin package.
+// Plugins whose output a build carries without depending on the plugin package.
 const BUNDLED_DEPENDENCIES = ['@kubb/plugin-barrel']
 
-export type SnapshotFiles = Record<string, string>
-export type SnapshotPackage = { name: string; version: string; peerDependencies: Record<string, string> }
+export type BuildFiles = Record<string, string>
+export type BuildPackage = { name: string; version: string; peerDependencies: Record<string, string> }
 
 /**
  * Maps a generated file to its path in the package, from its `src`/`dist` segment on, without `..` parts that could escape it.
@@ -52,9 +52,9 @@ function splitEntryPath(path: string): { name: string; prefix: string } {
     if (Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) return { name, prefix }
   }
   throw new Diagnostics.Error({
-    code: Diagnostics.code.snapshotFailed,
+    code: Diagnostics.code.studioBuildFailed,
     severity: 'error',
-    message: `Snapshot path is too long for a tar entry: ${path}`,
+    message: `Build file path is too long for a tar entry: ${path}`,
     help: 'Shorten the output path or the generated file names.',
   })
 }
@@ -78,18 +78,18 @@ function header(path: string, size: number): Buffer {
   return value
 }
 
-/** Builds a snapshot's `dist` from the tsdown config file at `configFile`. */
+/** Compiles a build's `dist` from the tsdown config file at `configFile`. */
 export type BuildDist = (input: { configFile: string }) => Promise<void>
 
 /** Runs the `tsdown` on PATH, such as the one kubb-labs/action installs. */
 async function buildWithPath({ configFile }: { configFile: string }): Promise<void> {
   const { failed, output } = await runTool({ label: 'tsdown', command: 'tsdown', args: ['--config', configFile, '--logLevel', 'error'], cwd: process.cwd() })
   if (failed)
-    throw new Diagnostics.Error({ code: Diagnostics.code.snapshotFailed, severity: 'error', message: `Could not build the snapshot's dist files: ${output}` })
+    throw new Diagnostics.Error({ code: Diagnostics.code.studioBuildFailed, severity: 'error', message: `Could not compile the build's dist files: ${output}` })
 }
 
 /**
- * Returns the build for a snapshot's `dist`: the project's tsdown when it has one, else the `tsdown` on PATH. Throws when there is neither.
+ * Returns the compiler for a build's `dist`: the project's tsdown when it has one, else the `tsdown` on PATH. Throws when there is neither.
  */
 export async function loadTsdown({ load = () => import('tsdown'), detect = () => detectTool(['tsdown']) } = {}): Promise<BuildDist> {
   try {
@@ -104,7 +104,7 @@ export async function loadTsdown({ load = () => import('tsdown'), detect = () =>
   throw new Diagnostics.Error({
     code: Diagnostics.code.missingDependency,
     severity: 'error',
-    message: "Missing dependency: tsdown. A snapshot builds its dist files with the project's tsdown or the one on PATH.",
+    message: "Missing dependency: tsdown. A build compiles its dist files with the project's tsdown or the one on PATH.",
     help: 'Run `npm i -D tsdown --legacy-peer-deps` in the project, or `npm i -g tsdown` in CI. kubb-labs/action installs it for you.',
   })
 }
@@ -113,21 +113,21 @@ export async function loadTsdown({ load = () => import('tsdown'), detect = () =>
  * Packs a generation's files into a gzipped, npm-installable tarball: a `package/` root with the
  * generated sources, a `tsdown`-built `dist/` (esm + cjs), and a `package.json` manifest.
  */
-export async function createSnapshotPackage({ files, packageInfo }: { files: SnapshotFiles; packageInfo: SnapshotPackage }): Promise<Buffer> {
+export async function createBuildPackage({ files, packageInfo }: { files: BuildFiles; packageInfo: BuildPackage }): Promise<Buffer> {
   const sources = new Map<string, { name: string; content: string }>()
   for (const [name, content] of Object.entries(files)) {
     const path = packagePath(name)
     const owner = sources.get(path)?.name
     if (owner)
       throw new Diagnostics.Error({
-        code: Diagnostics.code.snapshotFailed,
+        code: Diagnostics.code.studioBuildFailed,
         severity: 'error',
-        message: `Snapshot has two generated files that sanitize to the same path "package/${path}": "${owner}" and "${name}"`,
+        message: `Build has two generated files that sanitize to the same path "package/${path}": "${owner}" and "${name}"`,
         help: 'Rename one of the generated files, for example with a plugin resolver.',
       })
     sources.set(path, { name, content })
   }
-  const workDir = await mkdtemp(join(tmpdir(), 'kubb-snapshot-'))
+  const workDir = await mkdtemp(join(tmpdir(), 'kubb-build-'))
   const root = join(workDir, 'package')
   const dist = join(root, 'dist')
 
@@ -174,7 +174,7 @@ export async function createSnapshotPackage({ files, packageInfo }: { files: Sna
   }
 }
 
-export type CreateSnapshotOptions = Omit<SnapshotUploadMetadata, 'hashes' | 'peerDependencies'> & {
+export type CreateBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & {
   studioUrl?: string
   /**
    * Organization CI API key, sent as `x-api-key`.
@@ -190,24 +190,17 @@ export type CreateSnapshotOptions = Omit<SnapshotUploadMetadata, 'hashes' | 'pee
 }
 
 /**
- * Generates the project, packs it as an npm tarball, and publishes it to Studio's snapshots route in one request.
- * When Studio stores the snapshot in the background, this also waits until it is stored, for five minutes at most.
+ * Generates the project, packs it as an npm tarball, and publishes it to Studio's builds route in one request.
+ * When Studio stores the build in the background, this also waits until it is stored, for five minutes at most.
  *
  * @example
  * ```ts
- * const { url } = await createSnapshot({ apiKey: process.env.KUBB_TOKEN!, configs, id: 'gh:123:pr-4', name: 'acme/api#4', packageName: '@acme/api', version: '1.0.0' })
+ * const { url } = await createBuild({ apiKey: process.env.KUBB_TOKEN!, configs, id: 'gh:123:pr-4', name: 'acme/api#4', packageName: '@acme/api', version: '1.0.0' })
  * ```
  */
-export async function createSnapshot({
-  studioUrl = defaultStudioUrl,
-  apiKey,
-  configs,
-  hooks,
-  signal,
-  ...metadata
-}: CreateSnapshotOptions): Promise<PublishedSnapshot> {
+export async function createBuild({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, ...metadata }: CreateBuildOptions): Promise<PublishedBuild> {
   // Resolved first, so a plaintext Studio URL is refused before anything is generated.
-  const url = publicApiUrl({ studioUrl, path: '/snapshots' })
+  const url = publicApiUrl({ studioUrl, path: '/builds' })
   const buildConfigs = configs.map((config) => ({ ...config, storage: fsStorage() }))
   const failures: Array<unknown> = []
   // Each package path with the file on disk it comes from.
@@ -225,9 +218,9 @@ export async function createSnapshot({
       const owner = sources.get(path)
       if (owner && owner !== source)
         throw new Diagnostics.Error({
-          code: Diagnostics.code.snapshotFailed,
+          code: Diagnostics.code.studioBuildFailed,
           severity: 'error',
-          message: `Snapshot has two generated files at "${path}": "${owner}" and "${source}"`,
+          message: `Build has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',
         })
       sources.set(path, source)
@@ -271,26 +264,26 @@ export async function createSnapshot({
       help: 'Install the listed plugin packages in the project.',
     })
 
-  const bytes = await createSnapshotPackage({ files, packageInfo: { name: metadata.packageName, version: metadata.version, peerDependencies } })
-  if (bytes.length > MAX_SNAPSHOT_BYTES) {
+  const bytes = await createBuildPackage({ files, packageInfo: { name: metadata.packageName, version: metadata.version, peerDependencies } })
+  if (bytes.length > MAX_BUILD_BYTES) {
     throw new Diagnostics.Error({
-      code: Diagnostics.code.snapshotFailed,
+      code: Diagnostics.code.studioBuildFailed,
       severity: 'error',
-      message: `The snapshot is ${Math.ceil(bytes.length / 1024 / 1024)} MB, over the ${MAX_SNAPSHOT_BYTES / 1024 / 1024} MB limit`,
+      message: `The build is ${Math.ceil(bytes.length / 1024 / 1024)} MB, over the ${MAX_BUILD_BYTES / 1024 / 1024} MB limit`,
       help: 'Generate fewer files, for example with `include` or `exclude` on the plugins.',
     })
   }
 
   const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
   const body = new FormData()
-  body.set('metadata', JSON.stringify({ ...metadata, hashes, peerDependencies } satisfies SnapshotUploadMetadata))
-  body.set('tarball', new Blob([new Uint8Array(bytes)], { type: 'application/gzip' }), 'snapshot.tgz')
+  body.set('metadata', JSON.stringify({ ...metadata, hashes, peerDependencies } satisfies BuildUploadMetadata))
+  body.set('tarball', new Blob([new Uint8Array(bytes)], { type: 'application/gzip' }), 'build.tgz')
 
-  const { published, status, headers } = await uploadSnapshot({ url, apiKey, body, signal })
-  // A Studio that stores the snapshot in the request answers 201.
+  const { published, status, headers } = await uploadBuild({ url, apiKey, body, signal })
+  // A Studio that stores the build in the request answers 201.
   if (status === 202) {
-    const statusUrl = publicApiUrl({ studioUrl, path: `/snapshots/${encodeURIComponent(published.id)}` })
-    await waitForStoredSnapshot({ url: statusUrl, apiKey, delay: pollDelay(headers), signal })
+    const statusUrl = publicApiUrl({ studioUrl, path: `/builds/${encodeURIComponent(published.id)}` })
+    await waitForStoredBuild({ url: statusUrl, apiKey, delay: pollDelay(headers), signal })
   }
 
   return published
@@ -321,13 +314,13 @@ export function wait(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Polls `GET /v1/snapshots/{id}` for a snapshot Studio accepted with a 202 until Studio has stored it. Throws when Studio
- * answers anything but 200 or 202, such as 409 for a failed run, and when the snapshot is not stored within five minutes.
+ * Polls `GET /v1/builds/{id}` for a build Studio accepted with a 202 until Studio has stored it. Throws when Studio
+ * answers anything but 200 or 202, such as 409 for a failed run, and when the build is not stored within five minutes.
  */
-async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
+async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; apiKey: string; delay: number; signal?: AbortSignal }): Promise<void> {
   const deadline = Date.now() + STORE_TIMEOUT_MS
 
-  // The last poll starts a second before the deadline, so a snapshot stored just before it still counts.
+  // The last poll starts a second before the deadline, so a build stored just before it still counts.
   for (let next = delay, left = STORE_TIMEOUT_MS; left > MIN_POLL_INTERVAL_MS; left = deadline - Date.now()) {
     signal?.throwIfAborted()
     await wait(Math.min(next, left - MIN_POLL_INTERVAL_MS), signal)
@@ -347,7 +340,7 @@ async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL;
       throw new Diagnostics.Error({
         code: Diagnostics.code.inputRequestFailed,
         severity: 'error',
-        message: `Kubb Studio did not store the snapshot (status ${response.status})${message}`,
+        message: `Kubb Studio did not store the build (status ${response.status})${message}`,
         help: 'Try again later.',
       })
     }
@@ -358,15 +351,15 @@ async function waitForStoredSnapshot({ url, apiKey, delay, signal }: { url: URL;
   throw new Diagnostics.Error({
     code: Diagnostics.code.inputRequestFailed,
     severity: 'error',
-    message: `Kubb Studio did not store the snapshot within ${STORE_TIMEOUT_MS / 60_000} minutes`,
+    message: `Kubb Studio did not store the build within ${STORE_TIMEOUT_MS / 60_000} minutes`,
     help: 'Try again later.',
   })
 }
 
 /**
- * Sends the snapshot and asks Studio to store it in the background, which Studio confirms with a 202.
+ * Sends the build and asks Studio to store it in the background, which Studio confirms with a 202.
  */
-async function uploadSnapshot({
+async function uploadBuild({
   url,
   apiKey,
   body,
@@ -376,10 +369,10 @@ async function uploadSnapshot({
   apiKey: string
   body: FormData
   signal?: AbortSignal
-}): Promise<{ published: PublishedSnapshot; status: number; headers: Headers }> {
+}): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
   // A redirect would forward the CI key and tarball to wherever it points.
-  const { ok, status, headers, _data } = await ofetch.raw<{ snapshot?: PublishedSnapshot; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
+  const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
     method: 'POST',
     headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
     body,
@@ -392,19 +385,19 @@ async function uploadSnapshot({
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Kubb Studio refused the snapshot (status ${status})${_data?.message ? `: ${_data.message}` : ''}.${upgrade}`,
+      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message}` : ''}.${upgrade}`,
       help: 'Check the API key and your plan, then try again.',
     })
   }
-  const snapshot: unknown = _data?.snapshot
-  if (!isPublishedSnapshot(snapshot))
+  const build: unknown = _data?.build
+  if (!isPublishedBuild(build))
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Kubb Studio returned no snapshot (status ${status})`,
+      message: `Kubb Studio returned no build (status ${status})`,
       help: 'Try again later.',
     })
-  return { published: snapshot, status, headers }
+  return { published: build, status, headers }
 }
 
 function isStringArray(value: unknown): value is Array<string> {
@@ -422,10 +415,10 @@ function isOptionalChanges(value: unknown): boolean {
   )
 }
 
-// Checks the fields `kubb studio snapshot` prints, so a malformed answer fails here and not while printing.
-function isPublishedSnapshot(value: unknown): value is PublishedSnapshot {
+// Checks the fields `kubb studio build` prints, so a malformed answer fails here and not while printing.
+function isPublishedBuild(value: unknown): value is PublishedBuild {
   if (!isPlainObject(value) || !isPlainObject(value.runner)) return false
-  if (!isStringArray([value.id, value.url, value.snapshotIdUrl, value.expiresAt, value.runner.id])) return false
+  if (!isStringArray([value.id, value.url, value.buildIdUrl, value.expiresAt, value.runner.id])) return false
   if (value.webUrl !== undefined && typeof value.webUrl !== 'string') return false
   return isOptionalChanges(value.changes) && isOptionalChanges(value.branchChanges)
 }

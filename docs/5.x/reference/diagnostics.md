@@ -291,9 +291,9 @@ A JSX template returned something the renderer cannot use: text outside `<Code>`
 
 **Fix:** Keep components synchronous, set `jsxImportSource` to `@kubb/renderer-jsx`, and wrap text in `<Code>` or `<Raw>`.
 
-### KUBB_SNAPSHOT_FAILED {#kubb-snapshot-failed}
+### KUBB_STUDIO_BUILD_FAILED {#kubb-studio-build-failed}
 
-[`kubb studio snapshot`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, or the `dist` build failed.
+[`kubb studio build`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, or the `dist` build failed.
 
 **Fix:** Follow the fix in the message, such as generating fewer files with `include` or `exclude`.
 
@@ -313,7 +313,7 @@ Kubb Studio needs a newer runner than this Kubb version.
 
 This machine has no runner token for the Studio URL and cannot pair here, as in CI.
 
-**Fix:** Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio snapshot` or `KUBB_STUDIO_PAIRING_CODE`.
+**Fix:** Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio build` or `KUBB_STUDIO_PAIRING_CODE`.
 
 ### KUBB_STUDIO_PROTOCOL {#kubb-studio-protocol}
 
@@ -461,23 +461,23 @@ npm has a newer Kubb than the one running. See [Update check](#update-check).
 
 ::
 
-| Field                             | Holds                                                                                                                                                                                    |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                            | The config `name`, or `""`                                                                                                                                                               |
-| `counts`                          | Diagnostics by severity, without timings                                                                                                                                                 |
-| `versions`                        | The Kubb version, and the installed version of each package that ships a `kubb-extension.json`. Kubb Studio returns the same list for a run.                                             |
-| `timings`                         | Per-plugin durations, slowest first                                                                                                                                                      |
-| `fileChanges`                     | File and line changes, when collected                                                                                                                                                    |
-| `files`                           | When collected, each added, modified, or deleted file as `{ path, status, additions, deletions }`, sorted by path, with `path` relative to `root`. With `--check`, see `check.files`     |
-| `check.changed`                   | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): `true` when the output on disk is out of date                                                                        |
-| `check.files`                     | With `--check`: each out-of-date file in the `files` shape. `status` is `added`, `modified`, or `deleted`.                                                                               |
-| `check.lockfile`                  | With `--check`: why formatted files cannot be compared, `missing` or `disabled` by `--no-lockfile`                                                                                       |
-| `diagnostics[].title`, `.cause`   | The code's catalog entry                                                                                                                                                                 |
-| `diagnostics[].position`          | `{ file, line, column }` of the problem in a local spec file, when the adapter can place it                                                                                              |
-| `diagnostics[].help`              | Its own fix, or the catalog fix                                                                                                                                                          |
-| `diagnostics[].plugin`, `.issues` | The reporting plugin, and a crashed extension's issue tracker                                                                                                                            |
-| `diagnostics[].causes`, `.stack`  | Wrapped error messages, and a [crash](#crashes) stack                                                                                                                                    |
-| `diagnostics[].docsUrl`           | This page's entry. `KUBB_UNKNOWN` has none.                                                                                                                                              |
+| Field                             | Holds                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                            | The config `name`, or `""`                                                                                                                                                           |
+| `counts`                          | Diagnostics by severity, without timings                                                                                                                                             |
+| `versions`                        | The Kubb version, and the installed version of each package that ships a `kubb-extension.json`. Kubb Studio returns the same list for a run.                                         |
+| `timings`                         | Per-plugin durations, slowest first                                                                                                                                                  |
+| `fileChanges`                     | File and line changes, when collected                                                                                                                                                |
+| `files`                           | When collected, each added, modified, or deleted file as `{ path, status, additions, deletions }`, sorted by path, with `path` relative to `root`. With `--check`, see `check.files` |
+| `check.changed`                   | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): `true` when the output on disk is out of date                                                                    |
+| `check.files`                     | With `--check`: each out-of-date file in the `files` shape. `status` is `added`, `modified`, or `deleted`.                                                                           |
+| `check.lockfile`                  | With `--check`: why formatted files cannot be compared, `missing` or `disabled` by `--no-lockfile`                                                                                   |
+| `diagnostics[].title`, `.cause`   | The code's catalog entry                                                                                                                                                             |
+| `diagnostics[].position`          | `{ file, line, column }` of the problem in a local spec file, when the adapter can place it                                                                                          |
+| `diagnostics[].help`              | Its own fix, or the catalog fix                                                                                                                                                      |
+| `diagnostics[].plugin`, `.issues` | The reporting plugin, and a crashed extension's issue tracker                                                                                                                        |
+| `diagnostics[].causes`, `.stack`  | Wrapped error messages, and a [crash](#crashes) stack                                                                                                                                |
+| `diagnostics[].docsUrl`           | This page's entry. `KUBB_UNKNOWN` has none.                                                                                                                                          |
 
 Any error still exits with code 1, or with code 2 under `--check`. See [`--reporter`](/docs/5.x/reference/commands/generate#reporters) for other reporters.
 

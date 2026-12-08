@@ -41,7 +41,7 @@ export type ReportersOptions = {
   /** Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. */
   logLevel: number
   reporters: ReadonlyArray<Reporter>
-  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio snapshot` or the `json` run log on stderr. */
+  /** Overrides the terminal-based pick, e.g. the plain writer for `kubb studio build` or the `json` run log on stderr. */
   writer?: LoggerWriter
   /**
    * Labels the memory-backed generation as a preview rather than a completed write.

@@ -74,8 +74,8 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 | `kubb_list_extensions`     | Lists a runner's installed extensions and the update the registry offers for each, like [`kubb list`](/docs/5.x/reference/commands/list).                                                                                                           | No           |
 | `kubb_list_runners`        | Lists the runners the client may use, and whether each is online. Also lists the organization's projects, with their runners and newest run.                                                                                                        | No           |
 | `kubb_list_runs`           | Lists past runs, with who started each and through which client.                                                                                                                                                                                    | No           |
-| `kubb_list_snapshots`      | Lists the organization's unexpired [snapshot packages](/docs/5.x/integrations/ci) with their install line. Filters by project, runner, or pull request.                                                                                             | No           |
-| `kubb_get_run`             | Waits for a run and returns its status, changed files, diagnostics, and snapshot.                                                                                                                                                                   | No           |
+| `kubb_list_builds`         | Lists the organization's unexpired [build packages](/docs/5.x/integrations/ci) with their install line. Filters by project, runner, or pull request.                                                                                                | No           |
+| `kubb_get_run`             | Waits for a run and returns its status, changed files, diagnostics, and build.                                                                                                                                                                      | No           |
 | `kubb_pair_runner`         | Returns a one-time pairing code, valid 5 minutes, and a `kubb studio start` command. Run the command in the client's sandbox or on your machine: it pairs the runner, then connects in the background.                                              | Yes          |
 | `kubb_start_runner`        | Starts a runner. A Docker runner starts in Studio. For one on your machine it returns the `kubb studio start` command, with a pairing code when the folder has no runner yet.                                                                       | Yes          |
 | `kubb_stop_runner`         | Stops an online runner. It exits and keeps its pairing, so `kubb_start_runner` starts it again. Needs Kubb 5.34.0 or later on the runner.                                                                                                           | Yes          |
@@ -118,7 +118,7 @@ Add a Kubb plugin to my project.
 Make int64 fields a number instead of a bigint.
 ```
 
-Claude and Claude Desktop show each result in a card: a run with its log and diff, a lookup with links to the Studio editor, or a list of runners, runs, or snapshots.
+Claude and Claude Desktop show each result in a card: a run with its log and diff, a lookup with links to the Studio editor, or a list of runners, runs, or builds.
 
 ## Permissions {#permissions}
 
@@ -129,7 +129,7 @@ The approval page lists the permissions the client asks for. Before you approve,
 | `runner:generate` | Run generations on your runners.                                                                                                  | On, required |
 | `runner:create`   | Pair its own Kubb runners, then change their `kubb.config.ts` and add or remove plugins on them. They run only for that client.   | On           |
 | `runner:read`     | List your runners, projects, and runs, see which runners are connected, and read run results and the index of the generated code. | On           |
-| `snapshot:read`   | List the organization's snapshot packages.                                                                                        | On           |
+| `build:read`      | List the organization's build packages.                                                                                           | On           |
 | `offline_access`  | Stay connected until you disconnect it.                                                                                           | On           |
 
 A tool whose permission is off returns an error that names the permission. To grant it later, connect the client again.
