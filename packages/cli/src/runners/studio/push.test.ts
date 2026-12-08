@@ -47,7 +47,7 @@ describe('push', () => {
     expect(vi.mocked(pushInput)).toHaveBeenCalledWith({
       studioUrl: 'http://localhost:3000',
       apiKey: 'api-token',
-      runnerId: 'runner-1',
+      runner: 'runner-1',
       input: SPEC,
       config: 'pets',
     })
@@ -58,7 +58,7 @@ describe('push', () => {
 
     await push(baseOptions({ runner: undefined, entry: '1' }))
 
-    expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ runnerId: 'runner-2', config: 1 }))
+    expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ runner: 'runner-2', config: 1 }))
   })
 
   it('prints one JSON line with the run and the runner page', async () => {

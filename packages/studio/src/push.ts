@@ -2,7 +2,7 @@ import { isPlainObject } from '@internals/shared'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
 import { pollDelay, wait } from './snapshot.ts'
-import { defaultStudioUrl, secureUrl } from './url.ts'
+import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const PUSH_TIMEOUT_MS = 60_000
 /** How long a push keeps retrying a busy runner. */
@@ -30,9 +30,9 @@ export type PushInputOptions = {
    */
   apiKey: string
   /**
-   * ID of the connected runner that saves the spec and generates from it.
+   * The connected runner that saves the spec and generates from it, by its ID or its slug such as `perky-rules-tease`.
    */
-  runnerId: string
+  runner: string
   /**
    * The OpenAPI document, as JSON or YAML text.
    */
@@ -57,11 +57,11 @@ function isPushedRun(value: unknown): value is PushedRun {
  *
  * @example
  * ```ts
- * const run = await pushInput({ apiKey: process.env.KUBB_TOKEN!, runnerId, input: await readFile('openapi.yaml', 'utf8') })
+ * const run = await pushInput({ apiKey: process.env.KUBB_TOKEN!, runner: 'perky-rules-tease', input: await readFile('openapi.yaml', 'utf8') })
  * ```
  */
-export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runnerId, input, config, signal }: PushInputOptions): Promise<PushedRun> {
-  const url = secureUrl({ studioUrl, path: `/api/runners/${encodeURIComponent(runnerId)}/input` })
+export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runner, input, config, signal }: PushInputOptions): Promise<PushedRun> {
+  const url = publicApiUrl({ studioUrl, path: `/runners/${encodeURIComponent(runner)}/input` })
   const body = { input, ...(config !== undefined && { config }) }
   const deadline = Date.now() + BUSY_TIMEOUT_MS
 

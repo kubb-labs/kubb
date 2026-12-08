@@ -10,7 +10,7 @@ import type { CommandRunner } from 'gunshi'
 export type PushOptions = Pick<StudioOptions, 'studioUrl' | 'logLevel'> & {
   /** Path to the OpenAPI document to push. */
   input: string
-  /** ID of the runner that takes the spec. Falls back to `KUBB_RUNNER_ID`. */
+  /** The runner that takes the spec, by its ID or its slug. Falls back to `KUBB_RUNNER_ID`. */
   runner?: string
   /** The config entry on the runner to change and run, by its name or its index. */
   entry?: string
@@ -54,21 +54,21 @@ export async function push(options: PushOptions): Promise<void> {
         'An organization API key is required. Set KUBB_TOKEN.',
         'Create one in Kubb Studio under Settings > Organization > Integrations > API.',
       )
-    const runnerId = options.runner ?? process.env.KUBB_RUNNER_ID
-    if (!runnerId) throw invalidArgument('A runner is required. Pass --runner or set KUBB_RUNNER_ID.')
+    const runner = options.runner ?? process.env.KUBB_RUNNER_ID
+    if (!runner) throw invalidArgument('A runner is required. Pass --runner or set KUBB_RUNNER_ID.')
     const input = await read(options.input).catch(() => {
       throw invalidArgument(`Could not read the spec at ${options.input}`)
     })
 
-    const run = await pushInput({ studioUrl: options.studioUrl, apiKey, runnerId, input, config: toConfigRef(options.entry) })
+    const run = await pushInput({ studioUrl: options.studioUrl, apiKey, runner, input, config: toConfigRef(options.entry) })
     const result: PushResult = {
       id: run.id,
       status: run.status,
       queuePosition: run.queuePosition,
-      runnerUrl: new URL(`/runners/${run.runner?.slug ?? runnerId}`, `${options.studioUrl}/`).toString(),
+      runnerUrl: new URL(`/runners/${run.runner?.slug ?? runner}`, `${options.studioUrl}/`).toString(),
     }
 
-    step(`✓ Pushed ${options.input} to ${run.runner?.slug ?? runnerId}`)
+    step(`✓ Pushed ${options.input} to ${run.runner?.slug ?? runner}`)
     step(result.queuePosition ? `✓ Queued run ${result.id} at position ${result.queuePosition}` : `✓ Started run ${result.id}`)
 
     if (options.json) console.log(JSON.stringify(result))

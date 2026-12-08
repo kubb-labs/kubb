@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pushInput } from './push.ts'
 
-const options = { apiKey: 'kubb_api_key', runnerId: 'runner-1', input: 'openapi: 3.0.3\n', studioUrl: 'https://studio.test' }
+const options = { apiKey: 'kubb_api_key', runner: 'runner-1', input: 'openapi: 3.0.3\n', studioUrl: 'https://studio.test' }
 const run = { id: 'run-1', status: 'queued', runner: { id: 'runner-1', slug: 'petstore', type: 'managed' } }
 
 afterEach(() => {
@@ -15,7 +15,7 @@ describe('pushInput', () => {
     await expect(pushInput({ ...options, config: 'pets' })).resolves.toStrictEqual(run)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('https://studio.test/api/runners/runner-1/input')
+    expect(url).toBe('https://api.studio.test/v1/runners/runner-1/input')
     expect(init.method).toBe('PUT')
     expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_api_key')
     expect(init.redirect).toBe('error')

@@ -165,16 +165,16 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 `push` hands a connected runner a new spec, for example from a pipeline after a merge to `main`. The runner saves the document as `openapi.yaml` or `openapi.json` in its project, points its `kubb.config.ts` at it, and generates right away. Studio relays the document and stores nothing.
 
 ```shell [Terminal]
-KUBB_TOKEN=<api-key> kubb studio push ./openapi.yaml --runner <runner-id>
+KUBB_TOKEN=<api-key> kubb studio push ./openapi.yaml --runner <runner>
 ```
 
-`push` takes the path of the spec file, `--url`, `--log-level`, and these flags. It reads an organization `api` key that holds `runner:input` from `KUBB_TOKEN`. A CI key does not work here.
+`push` takes the path of the spec file, `--url`, `--log-level`, and these flags. It reads an organization `api` key that holds `runner:input` from `KUBB_TOKEN`. A CI key does not work here. Like `snapshot`, `push` calls the Studio's public API, the Studio host with `api.` in front.
 
-| Flag             | Default            | What it does                                                               |
-| ---------------- | ------------------ | -------------------------------------------------------------------------- |
-| `--runner <id>`  | `KUBB_RUNNER_ID`   | ID of the runner that takes the spec                                       |
-| `--entry <name>` | The runner's first | The `defineConfig` entry on the runner to change and run, by name or index |
-| `--json`         | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object |
+| Flag                | Default            | What it does                                                                      |
+| ------------------- | ------------------ | --------------------------------------------------------------------------------- |
+| `--runner <runner>` | `KUBB_RUNNER_ID`   | The runner that takes the spec, by its ID or its slug such as `perky-rules-tease` |
+| `--entry <name>`    | The runner's first | The `defineConfig` entry on the runner to change and run, by name or index        |
+| `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object        |
 
 - The runner must allow it. Start a CLI runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true` and `KUBB_RUNNER_ALLOW_SAVE_INPUT=true` on a Docker runner. A managed runner allows it already. A runner that does not allow it fails the push with status 409.
 - A push to a CLI runner overwrites `openapi.yaml` in that project and changes the `input` line of its config.
