@@ -73,7 +73,7 @@ const studioPermissionFlags = {
   allowExec: { permission: 'allowExec', description: 'Run the formatter, the linter, and output.postGenerate after a generation' },
 } as const satisfies Record<string, { permission: RunnerPermission; description: string }>
 
-type StudioPermissionFlag = keyof typeof studioPermissionFlags
+export type StudioPermissionFlag = keyof typeof studioPermissionFlags
 
 /** Old flag names that still work, hidden from help, with the flag that replaced each. */
 const deprecatedStudioPermissionFlags = {
@@ -82,7 +82,7 @@ const deprecatedStudioPermissionFlags = {
   allowReadAst: 'allowReadInput',
 } as const satisfies Record<string, StudioPermissionFlag>
 
-type BooleanFlag = { type: 'boolean'; description: string; default: false; toKebab: true; hidden?: true }
+export type BooleanFlag = { type: 'boolean'; description: string; default: false; toKebab: true; hidden?: true }
 
 /**
  * One `--allow-*` boolean flag per {@link RunnerPermission}, off by default, plus the hidden old names.
