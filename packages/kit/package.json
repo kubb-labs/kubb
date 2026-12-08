@@ -1,6 +1,6 @@
 {
   "name": "@kubb/kit",
-  "version": "5.36.2",
+  "version": "5.37.0",
   "description": "Authoring toolkit for Kubb plugins, generators, adapters, resolvers, and renderers.",
   "keywords": [
     "codegen",
