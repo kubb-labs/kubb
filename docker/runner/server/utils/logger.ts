@@ -1,4 +1,4 @@
-type LogContext = Record<string, string | number | boolean | null | undefined>
+export type LogContext = Record<string, string | number | boolean | null | undefined>
 type LogLevel = 'info' | 'success' | 'warn' | 'error'
 
 const consoleMethod: Record<LogLevel, (message: string) => void> = {

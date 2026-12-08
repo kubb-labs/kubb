@@ -6,8 +6,8 @@
     // A pull request that adds an import cycle fails.
     "circular-dependencies": "error"
   },
-  // Changesets loads this by path from .changeset/config.json.
-  "entry": ["internals/changelog/index.mjs"],
+  // The runner loads its config at runtime, and Changesets loads the changelog by path.
+  "entry": ["docker/runner/data/kubb.config.ts", "internals/changelog/index.mjs"],
   // Published packages: other repositories import their exports and class members.
   "publicPackages": ["@kubb/*", "kubb", "unplugin-kubb"],
   // Made-up package names that tests pass to the config resolver.

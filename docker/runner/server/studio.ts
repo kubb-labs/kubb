@@ -57,6 +57,34 @@ async function refreshCredentials(credentials: Credentials, signal: AbortSignal,
   return refreshed
 }
 
+async function recoverCredentials({
+  studioUrl,
+  token,
+  currentCredentials,
+  isReplica,
+  canRefresh,
+  signal,
+}: {
+  studioUrl: string
+  token: string
+  currentCredentials: () => Credentials
+  isReplica: boolean
+  canRefresh: boolean
+  signal: AbortSignal
+}): Promise<{ credentials: Credentials; refreshed: boolean } | null> {
+  // A replica gives the primary time to save its new token before checking storage.
+  if (isReplica) await delay(REFRESH_SETTLE_MS, undefined, { signal }).catch(() => undefined)
+
+  const stored = await readCredentials(studioUrl)
+  if (stored && stored.token !== token) return { credentials: stored, refreshed: false }
+  if (!canRefresh) return null
+
+  // Studio accepts one more refresh on the replaced token if the first response was lost.
+  const refreshed = await refreshCredentials(currentCredentials(), signal, { force: true }).catch(currentCredentials)
+
+  return refreshed.token === token ? null : { credentials: refreshed, refreshed: true }
+}
+
 /**
  * Set on every process this host spawns, to the process's 1-based index among its siblings.
  * Its own presence is also the recursion guard: a spawned process always inherits
@@ -95,6 +123,18 @@ async function spawnReplica(index: number, { entry, port, signal }: { entry: str
     if (Date.now() - startedAt >= REPLICA_STABLE_UPTIME_MS) restartDelay = REPLICA_RESTART_DELAY_MS
     await delay(restartDelay, undefined, { signal }).catch(() => undefined)
     restartDelay = Math.min(restartDelay * 2, MAX_REPLICA_RESTART_DELAY_MS)
+  }
+}
+
+function startReplicas({ replicas, signal }: { replicas: number; signal: AbortSignal }): void {
+  if (replicas < 2) return
+
+  const entry = process.argv[1]
+  if (!entry) throw new Error('Cannot spawn replica processes: no entrypoint script on process.argv')
+
+  const basePort = Number.parseInt(process.env.PORT ?? '3000', 10)
+  for (let index = 1; index < replicas; index += 1) {
+    void spawnReplica(index, { entry, port: basePort + index, signal })
   }
 }
 
@@ -169,13 +209,10 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
   } = resolveStudioRuntimeConfig(process.env)
 
   const replicaIndex = Number.parseInt(process.env[REPLICA_INDEX_ENV] ?? '0', 10)
+  const isPrimary = replicaIndex === 0
+  const canRefresh = !envToken && isPrimary
   const studioUrl = configuredStudioUrl ?? defaultStudioUrl
-
-  logger.info('runner:boot', 'Resolved configuration', {
-    studioUrl,
-    root,
-    replicas,
-    replicaIndex: replicaIndex || undefined,
+  const permissions = {
     allowWrite,
     allowConfigEdit,
     allowInstall,
@@ -185,6 +222,14 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
     allowExec,
     allowRead,
     allowReadAst,
+  }
+
+  logger.info('runner:boot', 'Resolved configuration', {
+    studioUrl,
+    root,
+    replicas,
+    replicaIndex: replicaIndex || undefined,
+    ...permissions,
   })
 
   if (!hasSecret && !envToken) {
@@ -249,7 +294,7 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
 
     // Only the first process refreshes: its replicas share the stored token, and two refreshes of
     // one token cannot both succeed. A pre-issued token is Studio's to rotate.
-    if (!envToken && replicaIndex === 0) {
+    if (canRefresh) {
       const refresh = async () => {
         credentials = await refreshCredentials(credentials, signal).catch((error: Error) => {
           if (!signal.aborted) {
@@ -270,88 +315,80 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
     // Credentials are on storage now, so every replica below reconnects with them straight away
     // instead of racing this process to pair. Only the first process spawns: each one it starts
     // inherits KUBB_RUNNER_MAX_CONCURRENT=1, so replicas resolve 1 and spawn nothing further.
-    if (replicas > 1 && replicaIndex === 0) {
-      const entry = process.argv[1]
-      if (!entry) {
-        throw new Error('Cannot spawn replica processes: no entrypoint script on process.argv')
-      }
-      const basePort = Number.parseInt(process.env.PORT ?? '3000', 10)
-      for (let index = 1; index < replicas; index += 1) {
-        void spawnReplica(index, { entry, port: basePort + index, signal })
-      }
+    if (isPrimary) {
+      startReplicas({ replicas, signal })
     }
 
-    while (true) {
-      const { token } = credentials
-      try {
-        await connectRunner({
-          token,
-          privateKey: credentials.privateKey,
+    async function connectWithCredentials(): Promise<void> {
+      while (true) {
+        const { token } = credentials
+        let connectionError: unknown
+
+        try {
+          await connectRunner({
+            token,
+            privateKey: credentials.privateKey,
+            studioUrl,
+            configPath,
+            // Studio sees only a 503 for a failed connect(), so the reason goes in this log.
+            loadConfigs: () =>
+              loadConfigs(resolvedConfigPath).catch((error: Error) => {
+                logger.error('runner:config', error.message, { configPath })
+                throw error
+              }),
+            version,
+            root,
+            permissions,
+            maxRetryDelay,
+            heartbeatInterval,
+            hooks,
+            signal,
+          })
+          return
+        } catch (error) {
+          connectionError = error
+        }
+
+        if (!(connectionError instanceof InvalidRunnerTokenError) || freshlyPaired) throw connectionError
+        // A refresh in this process may already have replaced the token.
+        if (credentials.token !== token) continue
+
+        const replacement = await recoverCredentials({
           studioUrl,
-          configPath,
-          // Studio sees only a 503 for a failed connect(), so the reason goes in this log.
-          loadConfigs: () =>
-            loadConfigs(resolvedConfigPath).catch((error: Error) => {
-              logger.error('runner:config', error.message, { configPath })
-              throw error
-            }),
-          version,
-          root,
-          permissions: {
-            allowWrite,
-            allowConfigEdit,
-            allowInstall,
-            allowUpdate,
-            allowRemove,
-            allowSaveInput,
-            allowExec,
-            allowRead,
-            allowReadAst,
-          },
-          maxRetryDelay,
-          heartbeatInterval,
-          hooks,
+          token,
+          currentCredentials: () => credentials,
+          isReplica: replicaIndex > 0,
+          canRefresh: canRefresh && !recovered,
           signal,
         })
-        return
-      } catch (error) {
-        if (!(error instanceof InvalidRunnerTokenError) || freshlyPaired) throw error
-        // A refresh, here or in the first process, replaced the token this connection started with.
-        // A replica gives the first process a moment to store it before it reads.
-        if (credentials.token !== token) continue
-        if (replicaIndex > 0) await delay(REFRESH_SETTLE_MS, undefined, { signal }).catch(() => undefined)
-        const stored = await readCredentials(studioUrl)
-        if (stored && stored.token !== token) {
-          credentials = stored
+        if (replacement) {
+          recovered ||= replacement.refreshed
+          credentials = replacement.credentials
           continue
         }
-        // The answer to an earlier refresh may have been lost. Studio lets the replaced token
-        // refresh once more, which saves an approval.
-        if (!envToken && replicaIndex === 0 && !recovered) {
-          recovered = true
-          const refreshed = await refreshCredentials(credentials, signal, { force: true }).catch(() => credentials)
-          if (refreshed.token !== token) {
-            credentials = refreshed
-            continue
-          }
-        }
+
         if (envToken) {
           // Nobody can approve a pairing code for this container. Exit and let the host restart it
           // once Studio has issued a new token.
-          logger.error('runner:reauth', 'Studio rejected the pre-issued token, exiting', { runnerSlug, message: maskToken({ message: error.message, token }) })
+          logger.error('runner:reauth', 'Studio rejected the pre-issued token, exiting', {
+            runnerSlug,
+            message: maskToken({ message: connectionError.message, token }),
+          })
           await clearCredentials()
-          throw error
+          throw connectionError
         }
 
         // The runner was deleted in Studio, or its token was revoked. Keeping it only produces 4001s.
         logger.warn('runner:reauth', 'Studio rejected the token, requesting a new pairing code', {
           runnerSlug,
-          message: maskToken({ message: error.message, token }),
+          message: maskToken({ message: connectionError.message, token }),
         })
         await clearCredentials()
         credentials = await pairAgain()
       }
     }
+
+    await connectWithCredentials()
   } catch (error: unknown) {
     // Shutdown mid-pairing is a shutdown, not a failure.
     if (error instanceof PairingCanceledError) {
