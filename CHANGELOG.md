@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.36.2 — Dec 8, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- `readDocument` refuses a document over 24 MB with `The API document is too large to send`. Kubb Studio takes 32 MB per message, and a larger reply failed the runner's connection. ([#4946](https://github.com/kubb-labs/kubb/pull/4946), [`0ec0d83`](https://github.com/kubb-labs/kubb/commit/0ec0d83924e56051e169fd942a9898270042345e))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.36.1 — Dec 8, 2026
 
 ### @kubb/core
