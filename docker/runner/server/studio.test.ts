@@ -165,6 +165,22 @@ describe('studio host', () => {
     expect(store.credentials).toMatchObject({ token: 'paired-token' })
   })
 
+  it('leaves a rejected shared token for the primary process to replace', async () => {
+    vi.stubEnv('KUBB_RUNNER_REPLICA_INDEX', '1')
+    store.credentials = { studioUrl: STUDIO_URL, token: 'revoked-token' }
+    mockConnection('rejected')
+    const credentials = { ...store.credentials }
+    const { run } = await runHost()
+
+    await expect(run).rejects.toBeInstanceOf(InvalidRunnerTokenError)
+    expect(store.credentials).toStrictEqual(credentials)
+    expect(pairRunner).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith('runner:reauth', 'Replica token rejected; will retry stored credentials', {
+      runnerSlug: undefined,
+      message: 'Runner token was revoked.',
+    })
+  })
+
   it('refreshes a token issued over a day ago, proving the machine, and connects with the new one', async () => {
     store.credentials = {
       studioUrl: STUDIO_URL,

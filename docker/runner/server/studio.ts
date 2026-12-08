@@ -367,6 +367,15 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
           continue
         }
 
+        if (replicaIndex > 0) {
+          // Replicas cannot refresh or pair; the supervisor restarts them with backoff to reload storage.
+          logger.warn('runner:reauth', 'Replica token rejected; will retry stored credentials', {
+            runnerSlug,
+            message: maskToken({ message: connectionError.message, token }),
+          })
+          throw connectionError
+        }
+
         if (envToken) {
           // Nobody can approve a pairing code for this container. Exit and let the host restart it
           // once Studio has issued a new token.
