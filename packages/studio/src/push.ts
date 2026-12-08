@@ -62,43 +62,69 @@ function isPushedRun(value: unknown): value is PushedRun {
  */
 export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runnerId, input, config, signal }: PushInputOptions): Promise<PushedRun> {
   const url = secureUrl({ studioUrl, path: `/api/runners/${encodeURIComponent(runnerId)}/input` })
+  const body = { input, ...(config !== undefined && { config }) }
   const deadline = Date.now() + BUSY_TIMEOUT_MS
 
   while (true) {
     signal?.throwIfAborted()
-    const timeout = AbortSignal.timeout(PUSH_TIMEOUT_MS)
-    // A redirect would forward the API key and the spec to wherever it points.
-    const { ok, status, headers, _data } = await ofetch.raw<{ run?: unknown; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
-      method: 'PUT',
-      headers: { 'x-api-key': apiKey },
-      body: { input, ...(config !== undefined && { config }) },
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      ignoreResponseError: true,
-    })
-    if (ok) {
-      if (!isPushedRun(_data?.run))
-        throw new Diagnostics.Error({
-          code: Diagnostics.code.inputRequestFailed,
-          severity: 'error',
-          message: `Kubb Studio returned no run (status ${status})`,
-          help: 'Try again later.',
-        })
-      return _data.run
-    }
-
-    const delay = pollDelay(headers)
-    if (status !== 429 || Date.now() + delay > deadline) {
-      const upgrade = _data?.data?.upgradeUrl ? ` Upgrade at ${_data.data.upgradeUrl}.` : ''
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: `Kubb Studio refused the push (status ${status})${_data?.message ? `: ${_data.message}` : ''}.${upgrade}`,
-        help: pushHelp(status),
-      })
-    }
-    await wait(delay, signal)
+    const answer = await sendPush({ url, apiKey, body, signal })
+    if ('run' in answer) return answer.run
+    if (Date.now() + answer.retryAfterMs > deadline) throw answer.refusal
+    await wait(answer.retryAfterMs, signal)
   }
+}
+
+/**
+ * Sends the push once. Answers with the run, or for a busy runner with how long to wait and the error to give up
+ * with. Throws for any other refusal.
+ */
+async function sendPush({
+  url,
+  apiKey,
+  body,
+  signal,
+}: {
+  url: URL
+  apiKey: string
+  body: { input: string; config?: string | number }
+  signal?: AbortSignal
+}): Promise<{ run: PushedRun } | { retryAfterMs: number; refusal: Error }> {
+  const timeout = AbortSignal.timeout(PUSH_TIMEOUT_MS)
+  // A redirect would forward the API key and the spec to wherever it points.
+  const { ok, status, headers, _data } = await ofetch.raw<{ run?: unknown; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
+    method: 'PUT',
+    headers: { 'x-api-key': apiKey },
+    body,
+    redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    ignoreResponseError: true,
+  })
+  if (ok) {
+    if (isPushedRun(_data?.run)) return { run: _data.run }
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.inputRequestFailed,
+      severity: 'error',
+      message: `Kubb Studio returned no run (status ${status})`,
+      help: 'Try again later.',
+    })
+  }
+
+  const refusal = pushRefusal({ status, message: _data?.message, upgradeUrl: _data?.data?.upgradeUrl })
+  if (status !== 429) throw refusal
+
+  return { retryAfterMs: pollDelay(headers), refusal }
+}
+
+function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string; upgradeUrl?: string }): Error {
+  const reason = message ? `: ${message}` : ''
+  const upgrade = upgradeUrl ? ` Upgrade at ${upgradeUrl}.` : ''
+
+  return new Diagnostics.Error({
+    code: Diagnostics.code.inputRequestFailed,
+    severity: 'error',
+    message: `Kubb Studio refused the push (status ${status})${reason}.${upgrade}`,
+    help: pushHelp(status),
+  })
 }
 
 function pushHelp(status: number): string {
