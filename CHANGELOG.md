@@ -1,5 +1,88 @@
 # Changelog
 
+## v5.37.0 — Dec 8, 2026
+
+### @kubb/cli
+
+#### Features
+
+- Name line counts `additions` and `deletions` in the `json` report and the `@kubb/core` reporter types.
+  
+  - Rename `ChangedFile` to `FileChange`, and export its status union as `FileStatus`.
+  - Rename the counts in `files`, `check.files`, and `fileChanges` of `kubb generate --reporter json`.
+  
+  ```diff
+  - { "path": "src/gen/pet.ts", "status": "modified", "linesAdded": 2, "linesRemoved": 1 }
+  + { "path": "src/gen/pet.ts", "status": "modified", "additions": 2, "deletions": 1 }
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+- Remove `--diff` from `kubb generate`, so `--check` only lists the out-of-date files with their line counts.
+  
+  - Drop `patch` from the `check.files` a custom reporter receives.
+  - To see the changed lines, run `kubb generate` and then `git diff`.
+  
+  ```diff
+  - npx kubb generate --check --diff
+  + npx kubb generate --check
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+- Use the `FileChange` names from `@kubb/core` in the Kubb Studio protocol and in `kubb studio snapshot --json`.
+  
+  - Type a dry run's `changes` as `FileChange`, with `additions` and `deletions`. `DryRunChange` is removed.
+  - Rename the snapshot lists `changed` and `removed` to `modified` and `deleted`. Update Kubb Studio together with this release.
+  
+  ```diff
+  - { "added": [], "changed": ["src/gen/pet.ts"], "removed": [] }
+  + { "added": [], "modified": ["src/gen/pet.ts"], "deleted": [] }
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+
+### @kubb/core
+
+#### Features
+
+- Export `formatFileRow`, which prints one changed file the way the plain summary does.
+  
+  ```ts
+  formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 })
+  // 'modified  src/gen/pet.ts  +2 -1'
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+- Name line counts `additions` and `deletions` in the `json` report and the `@kubb/core` reporter types.
+  
+  - Rename `ChangedFile` to `FileChange`, and export its status union as `FileStatus`.
+  - Rename the counts in `files`, `check.files`, and `fileChanges` of `kubb generate --reporter json`.
+  
+  ```diff
+  - { "path": "src/gen/pet.ts", "status": "modified", "linesAdded": 2, "linesRemoved": 1 }
+  + { "path": "src/gen/pet.ts", "status": "modified", "additions": 2, "deletions": 1 }
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+- Remove `--diff` from `kubb generate`, so `--check` only lists the out-of-date files with their line counts.
+  
+  - Drop `patch` from the `check.files` a custom reporter receives.
+  - To see the changed lines, run `kubb generate` and then `git diff`.
+  
+  ```diff
+  - npx kubb generate --check --diff
+  + npx kubb generate --check
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+
+### @kubb/studio
+
+#### Features
+
+- Use the `FileChange` names from `@kubb/core` in the Kubb Studio protocol and in `kubb studio snapshot --json`.
+  
+  - Type a dry run's `changes` as `FileChange`, with `additions` and `deletions`. `DryRunChange` is removed.
+  - Rename the snapshot lists `changed` and `removed` to `modified` and `deleted`. Update Kubb Studio together with this release.
+  
+  ```diff
+  - { "added": [], "changed": ["src/gen/pet.ts"], "removed": [] }
+  + { "added": [], "modified": ["src/gen/pet.ts"], "deleted": [] }
+  ``` ([#4948](https://github.com/kubb-labs/kubb/pull/4948), [`31a3b31`](https://github.com/kubb-labs/kubb/commit/31a3b31b241a50f5ccfc4a69299548961a6e8833))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.36.2 — Dec 8, 2026
 
 ### @kubb/studio
