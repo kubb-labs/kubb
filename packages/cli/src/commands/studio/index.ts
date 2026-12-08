@@ -21,7 +21,7 @@ export const command = define({
     'kubb studio permissions',
     'kubb studio unpair',
     'kubb studio snapshot',
-    'kubb studio push --id <runner>',
+    'kubb studio push --runner <runner>',
   ].join('\n'),
   subCommands: {
     start: startCommand,

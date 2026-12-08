@@ -4,7 +4,7 @@ import { configArg, logLevelArg, studioConnectionArgs } from '../shared.ts'
 export const command = define({
   name: 'push',
   description: 'Push an OpenAPI spec to a Kubb Studio runner, which saves it and generates from it.',
-  examples: ['kubb studio push --id <runner>', 'kubb studio push ./openapi.yaml --id <runner> --entry pets --json'].join('\n'),
+  examples: ['kubb studio push --runner <runner>', 'kubb studio push ./openapi.yaml --runner <runner> --entry pets --json'].join('\n'),
   toKebab: true,
   args: {
     input: {
@@ -14,7 +14,7 @@ export const command = define({
     },
     ...configArg,
     ...studioConnectionArgs,
-    id: {
+    runner: {
       type: 'string',
       description: 'ID or slug of the connected runner that takes the spec. Defaults to KUBB_RUNNER_ID',
     },

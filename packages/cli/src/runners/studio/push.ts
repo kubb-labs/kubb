@@ -12,7 +12,7 @@ export type PushOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logL
   /** Path to the OpenAPI document to push. Falls back to the `input` of the project's Kubb config. */
   input?: string
   /** The runner that takes the spec, by its ID or its slug. Falls back to `KUBB_RUNNER_ID`. */
-  id?: string
+  runner?: string
   /** The config entry on the runner to change and run, by its name or its index. */
   entry?: string
   /** Print the result as one JSON object. */
@@ -73,8 +73,8 @@ export async function push(options: PushOptions): Promise<void> {
         'An organization API key is required. Set KUBB_TOKEN.',
         'Create one in Kubb Studio under Settings > Organization > Integrations > API.',
       )
-    const runner = options.id ?? process.env.KUBB_RUNNER_ID
-    if (!runner) throw invalidArgument('A runner is required. Pass --id or set KUBB_RUNNER_ID.')
+    const runner = options.runner ?? process.env.KUBB_RUNNER_ID
+    if (!runner) throw invalidArgument('A runner is required. Pass --runner or set KUBB_RUNNER_ID.')
     const specPath = await resolveSpecPath(options)
     const input = await read(specPath).catch(() => {
       throw invalidArgument(`Could not read the spec at ${specPath}`)
@@ -101,6 +101,6 @@ export async function push(options: PushOptions): Promise<void> {
 }
 
 export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }> = ({ values }) =>
-  runStudio(values, (options) => push({ ...options, input: values.input, id: values.id, entry: values.entry, json: values.json }), {
+  runStudio(values, (options) => push({ ...options, input: values.input, runner: values.runner, entry: values.entry, json: values.json }), {
     json: values.json,
   })

@@ -26,7 +26,7 @@ const { push } = await import('./push.ts')
 const SPEC = 'openapi: 3.0.3\n'
 
 function baseOptions(overrides: Partial<PushOptions> = {}): PushOptions {
-  return { studioUrl: 'http://localhost:3000', input: './openapi.yaml', id: 'runner-1', ...overrides }
+  return { studioUrl: 'http://localhost:3000', input: './openapi.yaml', runner: 'runner-1', ...overrides }
 }
 
 function printedJson() {
@@ -65,7 +65,7 @@ describe('push', () => {
   it('reads the runner from KUBB_RUNNER_ID and a numeric --entry as an index', async () => {
     process.env.KUBB_RUNNER_ID = 'runner-2'
 
-    await push(baseOptions({ id: undefined, entry: '1' }))
+    await push(baseOptions({ runner: undefined, entry: '1' }))
 
     expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ runner: 'runner-2', entry: 1 }))
   })
@@ -93,7 +93,7 @@ describe('push', () => {
 
   it.each([
     ['KUBB_TOKEN is not set', () => delete process.env.KUBB_TOKEN, {}, 'An organization API key is required. Set KUBB_TOKEN.'],
-    ['no runner is named', () => {}, { id: undefined }, 'A runner is required. Pass --id or set KUBB_RUNNER_ID.'],
+    ['no runner is named', () => {}, { runner: undefined }, 'A runner is required. Pass --runner or set KUBB_RUNNER_ID.'],
     ['the spec file cannot be read', () => vi.mocked(read).mockRejectedValue(new Error('ENOENT')), {}, 'Could not read the spec at ./openapi.yaml'],
   ])('fails before it reaches Studio when %s', async (_name, arrange, overrides, message) => {
     arrange()
