@@ -221,8 +221,8 @@ npx kubb studio stop
 # Pair without connecting
 npx kubb studio pair
 
-# Show which machine is paired, and with which Studio
-npx kubb studio status
+# List the paired projects on this machine and their workers
+npx kubb studio list
 
 # Forget the stored token
 npx kubb studio unpair

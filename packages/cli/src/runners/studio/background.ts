@@ -23,7 +23,7 @@ export type WorkerRecord = {
 }
 const states: Array<WorkerState> = ['starting', 'connected', 'reconnecting', 'authentication required', 'stopped']
 export const getWorkerLogPath = () => path.join(getProjectKubbHome(), 'worker.log')
-const statePath = () => path.join(getProjectKubbHome(), 'worker.json')
+const statePath = (home = getProjectKubbHome()) => path.join(home, 'worker.json')
 
 // The worker log, written through one stream so logging never blocks the worker. A full log moves to `<path>.1`.
 class WorkerLog {
@@ -108,9 +108,9 @@ export function createWorkerLog(options: { path: string; maxBytes?: number }) {
   return new WorkerLog(options)
 }
 
-async function readWorker(): Promise<WorkerRecord | null> {
+async function readWorker(home?: string): Promise<WorkerRecord | null> {
   try {
-    const value: unknown = JSON.parse(await readFile(statePath(), 'utf8'))
+    const value: unknown = JSON.parse(await readFile(statePath(home), 'utf8'))
     if (!value || typeof value !== 'object') return null
     const record = value as Partial<WorkerRecord>
     return typeof record.id === 'string' &&
@@ -162,8 +162,13 @@ function requestWorker(record: WorkerRecord, command: 'status' | 'stop'): Promis
   })
 }
 
-export async function getWorkerStatus(): Promise<{ running: boolean; state: WorkerState; pid?: number; startedAt?: number }> {
-  const record = await readWorker()
+export type WorkerStatus = { running: boolean; state: WorkerState; pid?: number; startedAt?: number }
+
+/**
+ * Asks the worker of the project whose Kubb home is `home`, the current project by default, for its state.
+ */
+export async function getWorkerStatus(home?: string): Promise<WorkerStatus> {
+  const record = await readWorker(home)
   if (!record) return { running: false, state: 'stopped' }
   try {
     const response = await requestWorker(record, 'status')

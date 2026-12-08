@@ -82,7 +82,7 @@ The first argument picks the action. Without one, `kubb studio` runs `run`.
 | `stop`        | Stops the background worker and keeps its pairing                                                                 |
 | `pair`        | Pairs this machine again without a session. Saved permissions reset.                                              |
 | `unpair`      | Stops the worker and forgets this project's token                                                                 |
-| `status`      | Shows pairing, worker state, permissions, and the log path, each with the command that changes it                 |
+| `list`        | Lists every project on this machine paired with Studio, with its runner, Studio URL, and background worker        |
 | `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
 | `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
 
@@ -90,7 +90,7 @@ Studio can stop a runner too, from the runner page, the `kubb_stop_runner` MCP t
 
 ## Background connection
 
-Run `start`, `status`, and `stop` from the project folder or any folder inside it. `start` asks its questions, then returns while the worker connects. `status` reports its state:
+Run `start` and `stop` from the project folder or any folder inside it. `start` asks its questions, then returns while the worker connects and prints the worker log path. `list` reports the state of every project's worker:
 
 ```mermaid
 stateDiagram-v2
@@ -111,12 +111,22 @@ stateDiagram-v2
 - To change the URL or config, stop the worker and start it with the new flags.
 - The worker listens on a loopback port derived from the project folder. When `start` reports the port is taken, set [`KUBB_STUDIO_CONTROL_PORT`](/docs/5.x/reference/commands#environment-variables) to a free port.
 
+`kubb studio list` shows one row per paired project, from any folder:
+
+```text [Output]
+PROJECT          RUNNER    ORG   STUDIO                   WORKER     PID    UPTIME
+~/code/petstore  runner-1  acme  https://studio.kubb.dev  connected  48213  2h 14m
+~/code/shop      runner-2  -     http://localhost:3000    stopped    -      -
+```
+
+A `-` marks a value Kubb does not know, such as the folder of a project paired before Kubb 5.35.0 that has no saved permissions. When no project is paired, it prints `No projects are paired with Kubb Studio.`
+
 > [!WARNING]
 > Flags only add permissions. To turn one off, run `kubb studio permissions`, then restart without that `--allow-*` flag. A running connection keeps the old permissions until it restarts.
 
 ## Options
 
-`start` and `pair` take the connection and permission flags. `status` takes `--url` only, and `snapshot` has its own set.
+`start` and `pair` take the connection and permission flags. `list` takes none, and `snapshot` has its own set.
 
 ### Connection
 
@@ -233,7 +243,7 @@ Studio also lists [extension registry](/extensions) plugins. A plugin the runner
 
 ### Studio credentials {#studio-credentials}
 
-Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `status` prints the worker log path. A log that reaches 1 MiB moves to `worker.log.1`.
+Credentials, worker state, and the worker log live in [`KUBB_HOME`](/docs/5.x/reference/commands#environment-variables), `~/.kubb` by default. `start` prints the worker log path. A log that reaches 1 MiB moves to `worker.log.1`.
 
 - The CLI keeps one pairing per project: the folder of the Kubb config found by walking up from the current folder, like `kubb generate`, or else the current folder.
 - A connected CLI renews its token daily, so it does not pair again. A token from a [pairing code](#pair-with-a-code) renews before it expires.

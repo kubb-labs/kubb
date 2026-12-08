@@ -63,7 +63,7 @@ kubb studio --allow-read --allow-write
 
 ```shell [Terminal]
 kubb studio start --allow-read   # pair if needed, then connect in the background
-kubb studio status               # check that the worker is connected
+kubb studio list                 # check that the worker is connected
 kubb studio stop                 # end the background connection
 ```
 
