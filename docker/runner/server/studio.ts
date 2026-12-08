@@ -58,9 +58,9 @@ type RejectedCredentials = {
 
 // Permissions whose variable has a different name than the protocol key.
 const renamedPermissionEnv: Record<string, string> = {
-  allowInstall: 'KUBB_RUNNER_ALLOW_ADD',
-  allowSaveInput: 'KUBB_RUNNER_ALLOW_INPUT_EDIT',
-  allowReadAst: 'KUBB_RUNNER_ALLOW_READ_INPUT',
+  allowAdd: 'KUBB_RUNNER_ALLOW_ADD',
+  allowInputEdit: 'KUBB_RUNNER_ALLOW_INPUT_EDIT',
+  allowReadInput: 'KUBB_RUNNER_ALLOW_READ_INPUT',
 }
 
 /**
@@ -112,9 +112,9 @@ class Runner {
   }
 
   get #permissions() {
-    const { allowWrite, allowConfigEdit, allowInstall, allowUpdate, allowRemove, allowSaveInput, allowExec, allowRead, allowReadAst } = this.#config
+    const { allowWrite, allowConfigEdit, allowAdd, allowUpdate, allowRemove, allowInputEdit, allowExec, allowRead, allowReadInput } = this.#config
 
-    return { allowWrite, allowConfigEdit, allowInstall, allowUpdate, allowRemove, allowSaveInput, allowExec, allowRead, allowReadAst }
+    return { allowWrite, allowConfigEdit, allowAdd, allowUpdate, allowRemove, allowInputEdit, allowExec, allowRead, allowReadInput }
   }
 
   get #current(): Credentials {

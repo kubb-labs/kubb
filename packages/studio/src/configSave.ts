@@ -94,19 +94,19 @@ function toDocumentEdit(edit: SetInputEdit): KeptEdit {
 
 type EditGrant = { permission: RunnerPermission; message: RunnerMessage; label: string }
 
-const SAVE_INPUT_GRANT: EditGrant = { permission: RunnerPermission.SAVE_INPUT, message: RunnerMessage.SAVE_INPUT_NOT_ALLOWED, label: 'the spec to save' }
+const INPUT_EDIT_GRANT: EditGrant = { permission: RunnerPermission.INPUT_EDIT, message: RunnerMessage.INPUT_EDIT_NOT_ALLOWED, label: 'the spec to save' }
 const CONFIG_EDIT_GRANT: EditGrant = { permission: RunnerPermission.CONFIG_EDIT, message: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED, label: 'the edit' }
 
-// Each edit needs its own permission: `set-input` needs `allowSaveInput`, any other edit `allowConfigEdit`.
+// Each edit needs its own permission: `set-input` needs `allowInputEdit`, any other edit `allowConfigEdit`.
 function grantOf(edit: ConfigEdit): EditGrant {
-  return edit?.operation === ConfigEditOperation.SET_INPUT ? SAVE_INPUT_GRANT : CONFIG_EDIT_GRANT
+  return edit?.operation === ConfigEditOperation.SET_INPUT ? INPUT_EDIT_GRANT : CONFIG_EDIT_GRANT
 }
 
 // The whole save is refused only when no edit in it holds its permission.
 function refusedSave(edits: Array<ConfigEdit>, permissions: RunnerPermissions): EditGrant | undefined {
   const grants = edits.map(grantOf)
   if (permissions.allowConfigEdit || grants.some(({ permission }) => permissions[permission])) return undefined
-  return grants.length && grants.every((grant) => grant === SAVE_INPUT_GRANT) ? SAVE_INPUT_GRANT : CONFIG_EDIT_GRANT
+  return grants.length && grants.every((grant) => grant === INPUT_EDIT_GRANT) ? INPUT_EDIT_GRANT : CONFIG_EDIT_GRANT
 }
 
 async function keepEdit({ edit, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {

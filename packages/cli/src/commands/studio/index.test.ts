@@ -4,7 +4,7 @@ import { command as startCommand } from './start.ts'
 import { command as pushCommand } from './push.ts'
 import { command as snapshotCommand } from './snapshot.ts'
 import { command, routeStudioFlags } from './index.ts'
-import { toPermissionFlag, toRunnerPermissions } from '../shared.ts'
+import { toFlag, toRunnerPermissions } from '../shared.ts'
 
 const runStudio = vi.hoisted(() => vi.fn((_values: unknown, action: (options: unknown) => Promise<unknown>) => action({})))
 const login = vi.hoisted(() => vi.fn())
@@ -58,13 +58,13 @@ describe('studio start flags', () => {
     expect(values).toMatchObject({ allowReadInput: true, allowAdd: true, allowInputEdit: true, open: false, attach: false, url: 'https://kubb.studio' })
     expect(toRunnerPermissions(values, warn)).toStrictEqual({
       allowRead: false,
-      allowReadAst: true,
+      allowReadInput: true,
       allowWrite: false,
       allowConfigEdit: false,
-      allowInstall: true,
+      allowAdd: true,
       allowUpdate: false,
       allowRemove: false,
-      allowSaveInput: true,
+      allowInputEdit: true,
       allowExec: false,
     })
     expect(warn).not.toHaveBeenCalled()
@@ -85,13 +85,13 @@ describe('studio start flags', () => {
 
     expect(toRunnerPermissions(values, warn)).toStrictEqual({
       allowRead: true,
-      allowReadAst: true,
+      allowReadInput: true,
       allowWrite: true,
       allowConfigEdit: true,
-      allowInstall: true,
+      allowAdd: true,
       allowUpdate: true,
       allowRemove: true,
-      allowSaveInput: true,
+      allowInputEdit: true,
       allowExec: false,
     })
     expect(warn.mock.calls.map(([message]) => message)).toStrictEqual([
@@ -108,8 +108,8 @@ describe('studio start flags', () => {
     expect([args.allowAdd?.hidden, args.allowInputEdit?.hidden, args.allowReadInput?.hidden]).toStrictEqual([undefined, undefined, undefined])
   })
 
-  it('names the new flag for a refused permission', () => {
-    expect(['allowInstall', 'allowSaveInput', 'allowReadAst', 'allowConfigEdit'].map(toPermissionFlag)).toStrictEqual([
+  it('names the flag for a refused permission', () => {
+    expect(['allowAdd', 'allowInputEdit', 'allowReadInput', 'allowConfigEdit'].map(toFlag)).toStrictEqual([
       '--allow-add',
       '--allow-input-edit',
       '--allow-read-input',

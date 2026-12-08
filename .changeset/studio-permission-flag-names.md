@@ -11,4 +11,6 @@ Rename three `kubb studio` permission flags so they match what they allow:
 
 The old flags still work, but they no longer show in the help and print a deprecation warning. Saved project permissions keep working.
 
+The permission keys in `@kubb/studio/protocol` follow the new names: `allowInstall` is now `allowAdd`, `allowSaveInput` is now `allowInputEdit`, and `allowReadAst` is now `allowReadInput`. The `RunnerPermission` constants and refusal messages are renamed to match: `ADD`, `INPUT_EDIT`, `READ_INPUT`, `ADD_NOT_ALLOWED`, `INPUT_EDIT_NOT_ALLOWED`, and `READ_INPUT_NOT_ALLOWED`. Kubb Studio reads the new keys, so update the runner and Studio together.
+
 `--allow-add`, `--allow-remove`, and `--allow-input-edit` no longer need `--allow-config-edit`. Each one now covers the `kubb.config.ts` change its own action makes. `--allow-config-edit` is only for plugin options.

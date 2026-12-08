@@ -181,7 +181,7 @@ export async function installExtension(input: InstallExtensionInput, context: Ex
   const checked = await checkCommand({
     label: 'install',
     validIds: isRegistryId(input?.id),
-    grants: [[permissions.allowInstall, RunnerMessage.INSTALL_NOT_ALLOWED, RunnerPermission.INSTALL]],
+    grants: [[permissions.allowAdd, RunnerMessage.ADD_NOT_ALLOWED, RunnerPermission.ADD]],
     context,
   })
   if ('refusal' in checked) return { installed: false, ...checked.refusal }

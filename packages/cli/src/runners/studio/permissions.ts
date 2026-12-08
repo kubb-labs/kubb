@@ -2,6 +2,7 @@ import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { isCIEnvironment } from '@internals/utils'
 import { RunnerPermission } from '@kubb/studio/protocol'
+import { renamedStudioPermissions } from '../../commands/shared.ts'
 import { canUseTTY } from '../../utils/env.ts'
 import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
 import type { StudioOptions } from './run.ts'
@@ -21,13 +22,13 @@ const PERMISSION_PROMPTS: Record<
   }
 > = {
   [RunnerPermission.READ]: { label: 'read source', title: () => 'Read generated files', hint: 'show code in the browser' },
-  [RunnerPermission.READ_AST]: { label: 'read input', title: () => 'Read the parsed input spec', hint: 'browse schemas and operations' },
+  [RunnerPermission.READ_INPUT]: { label: 'read input', title: () => 'Read the parsed input spec', hint: 'browse schemas and operations' },
   [RunnerPermission.WRITE]: { label: 'write files', title: () => 'Write files to disk', hint: 'generate from the browser' },
   [RunnerPermission.CONFIG_EDIT]: { label: 'edit config', title: (configPath) => `Change ${configPath}`, hint: 'edit plugin options' },
-  [RunnerPermission.INSTALL]: { label: 'add plugins', title: () => 'Add extensions from the registry', hint: 'kubb add from the browser' },
+  [RunnerPermission.ADD]: { label: 'add plugins', title: () => 'Add extensions from the registry', hint: 'kubb add from the browser' },
   [RunnerPermission.UPDATE]: { label: 'update plugins', title: () => 'Update installed extensions', hint: 'kubb update from the browser' },
   [RunnerPermission.REMOVE]: { label: 'remove plugins', title: () => 'Remove extensions', hint: 'kubb remove from the browser' },
-  [RunnerPermission.SAVE_INPUT]: {
+  [RunnerPermission.INPUT_EDIT]: {
     label: 'edit input',
     title: (configPath) => `Save the input spec from Studio and point input in ${configPath} at it`,
     hint: 'keep a pasted spec, URL, or git file',
@@ -58,7 +59,7 @@ export async function resolvePermissions(
   { edit = false }: { edit?: boolean } = {},
 ): Promise<Record<RunnerPermission, boolean>> {
   const project = getProjectRoot()
-  const remembered = credentials.projects?.[project]
+  const remembered = withRenamedPermissions(credentials.projects?.[project])
   const granted = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, options.permission[key] || remembered?.[key] === true])) as Record<
     RunnerPermission,
     boolean
@@ -85,8 +86,20 @@ export async function resolvePermissions(
   // Merged into the stored record, so a token refreshed by a running connection is kept.
   await updateCredentials((stored) => {
     const current = stored ?? credentials
-    return { ...current, projects: { ...current.projects, [project]: { ...current.projects?.[project], ...answers } } }
+    return { ...current, projects: { ...current.projects, [project]: { ...withRenamedPermissions(current.projects?.[project]), ...answers } } }
   })
 
   return { ...granted, ...answers }
+}
+
+/** Moves answers saved under an old permission name, such as `allowInstall`, to the current name. */
+function withRenamedPermissions(saved: Partial<Record<string, boolean>> | undefined): Partial<Record<RunnerPermission, boolean>> | undefined {
+  if (!saved) return saved
+  const current: Partial<Record<string, boolean>> = { ...saved }
+  for (const [old, name] of Object.entries(renamedStudioPermissions)) {
+    if (!(old in current)) continue
+    current[name] ??= current[old]
+    delete current[old]
+  }
+  return current as Partial<Record<RunnerPermission, boolean>>
 }
