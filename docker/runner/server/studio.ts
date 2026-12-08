@@ -319,10 +319,56 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
       startReplicas({ replicas, signal })
     }
 
+    async function useReplacementCredentials(token: string): Promise<boolean> {
+      // A refresh in this process may already have replaced the token.
+      if (credentials.token !== token) return true
+
+      const replacement = await recoverCredentials({
+        studioUrl,
+        token,
+        currentCredentials: () => credentials,
+        isReplica: replicaIndex > 0,
+        canRefresh: canRefresh && !recovered,
+        signal,
+      })
+      if (!replacement) return false
+
+      recovered ||= replacement.refreshed
+      credentials = replacement.credentials
+      return true
+    }
+
+    async function handleRejectedCredentials(token: string, error: InvalidRunnerTokenError): Promise<void> {
+      const message = maskToken({ message: error.message, token })
+
+      if (replicaIndex > 0) {
+        // Replicas cannot refresh or pair; the supervisor restarts them with backoff to reload storage.
+        logger.warn('runner:reauth', 'Replica token rejected; will retry stored credentials', { runnerSlug, message })
+        throw error
+      }
+
+      if (envToken) {
+        // Nobody can approve a pairing code for this container. Exit and let the host restart it
+        // once Studio has issued a new token.
+        logger.error('runner:reauth', 'Studio rejected the pre-issued token, exiting', { runnerSlug, message })
+        await clearCredentials()
+        throw error
+      }
+
+      // The runner was deleted in Studio, or its token was revoked. Keeping it only produces 4001s.
+      logger.warn('runner:reauth', 'Studio rejected the token, requesting a new pairing code', { runnerSlug, message })
+      await clearCredentials()
+      credentials = await pairAgain()
+    }
+
+    async function recoverRejectedCredentials(token: string, error: InvalidRunnerTokenError): Promise<void> {
+      if (await useReplacementCredentials(token)) return
+      await handleRejectedCredentials(token, error)
+    }
+
     async function connectWithCredentials(): Promise<void> {
       while (true) {
         const { token } = credentials
-        let connectionError: unknown
 
         try {
           await connectRunner({
@@ -346,54 +392,9 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
           })
           return
         } catch (error) {
-          connectionError = error
+          if (!(error instanceof InvalidRunnerTokenError) || freshlyPaired) throw error
+          await recoverRejectedCredentials(token, error)
         }
-
-        if (!(connectionError instanceof InvalidRunnerTokenError) || freshlyPaired) throw connectionError
-        // A refresh in this process may already have replaced the token.
-        if (credentials.token !== token) continue
-
-        const replacement = await recoverCredentials({
-          studioUrl,
-          token,
-          currentCredentials: () => credentials,
-          isReplica: replicaIndex > 0,
-          canRefresh: canRefresh && !recovered,
-          signal,
-        })
-        if (replacement) {
-          recovered ||= replacement.refreshed
-          credentials = replacement.credentials
-          continue
-        }
-
-        if (replicaIndex > 0) {
-          // Replicas cannot refresh or pair; the supervisor restarts them with backoff to reload storage.
-          logger.warn('runner:reauth', 'Replica token rejected; will retry stored credentials', {
-            runnerSlug,
-            message: maskToken({ message: connectionError.message, token }),
-          })
-          throw connectionError
-        }
-
-        if (envToken) {
-          // Nobody can approve a pairing code for this container. Exit and let the host restart it
-          // once Studio has issued a new token.
-          logger.error('runner:reauth', 'Studio rejected the pre-issued token, exiting', {
-            runnerSlug,
-            message: maskToken({ message: connectionError.message, token }),
-          })
-          await clearCredentials()
-          throw connectionError
-        }
-
-        // The runner was deleted in Studio, or its token was revoked. Keeping it only produces 4001s.
-        logger.warn('runner:reauth', 'Studio rejected the token, requesting a new pairing code', {
-          runnerSlug,
-          message: maskToken({ message: connectionError.message, token }),
-        })
-        await clearCredentials()
-        credentials = await pairAgain()
       }
     }
 
