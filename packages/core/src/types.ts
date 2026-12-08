@@ -818,6 +818,11 @@ export type BuildOutput = {
    */
   input: InputNode | null
   /**
+   * The source document the adapter parsed `input` from, such as the bundled OpenAPI document. `null` when there was
+   * none to parse or the adapter keeps none.
+   */
+  document: unknown
+  /**
    * The files and URLs the adapter read for this build's spec, such as the ones external `$ref`s point at.
    * `undefined` when the adapter does not track them or nothing was parsed.
    */

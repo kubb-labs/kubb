@@ -1046,6 +1046,49 @@ describe('readInput', () => {
   })
 })
 
+describe('readDocument', () => {
+  const document = { openapi: '3.1.0', info: { title: 'Pet store', version: '1.0.0' }, paths: {} }
+  /** A project config whose adapter parses `document`. */
+  const withDocument = async () => [
+    { ...projectConfig(), adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document, sources: [] }) }) },
+  ]
+
+  it('refuses to read when the host did not grant allowReadAst, and names the permission for the host', async () => {
+    const { hooks, heard } = withHooks()
+    const warn = heard('studio:warn')
+    const { runner } = await connectStudio({ hooks })
+
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_AST_NOT_ALLOWED)
+    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadAst' })
+  })
+
+  it('returns the document the run generated from, also after the runner restarts, and refuses a run it does not keep', async () => {
+    const first = await connectStudio({ permissions: { allowReadAst: true }, loadConfigs: withDocument })
+    await run({ runner: first.runner, runId: 'run-1' })
+
+    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).resolves.toStrictEqual({ document })
+    await expect(runner.readDocument({ run: { id: 'run-unknown' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
+  })
+
+  it('keeps no document for a run without allowReadAst, so a later grant finds none', async () => {
+    const first = await connectStudio({ loadConfigs: withDocument })
+    await run({ runner: first.runner, runId: 'run-1' })
+
+    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
+  })
+
+  it('refuses a run whose adapter kept no document', async () => {
+    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+    await run({ runner, runId: 'run-1' })
+
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
+  })
+})
+
 describe('kept generations', () => {
   it('fingerprints every file in the run result, run on the project root', async () => {
     const { hooks, heard } = withHooks()

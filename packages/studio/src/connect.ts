@@ -35,6 +35,8 @@ import {
   MAX_PAGE_LINES,
   type ReadFilesInput,
   type ReadFilesResult,
+  type ReadDocumentInput,
+  type ReadDocumentResult,
   type ReadInputInput,
   type ReadInputResult,
   type InstallExtensionInput,
@@ -115,7 +117,7 @@ declare global {
        */
       'studio:command': [
         ctx: {
-          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput'
+          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
           info: string
           /**
            * The Studio user who asked for the command, when Studio names one.
@@ -503,6 +505,25 @@ class Runner extends RpcTarget implements RunnerApi {
     await this.#logCommand('readInput', 'read the API input')
 
     return { input: kept }
+  }
+
+  /**
+   * Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadAst`.
+   */
+  async readDocument(input: ReadDocumentInput): Promise<ReadDocumentResult> {
+    this.#assertConnected()
+    if (!this.#permissions.allowReadAst) return this.#refuse({ message: RunnerMessage.READ_AST_NOT_ALLOWED, permission: RunnerPermission.READ_AST })
+    const runId = runIdOf(input)
+    if (!runId) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
+
+    const generation = await this.#generations.get(runId)
+    if (!generation) return this.#refuse({ message: RunnerMessage.GENERATION_GONE })
+    // A rerun can leave an earlier run's document on disk, so trust only what this run kept.
+    const kept = generation.documentBytes ? await this.#generations.readDocument(runId) : undefined
+    if (!kept) return this.#refuse({ message: RunnerMessage.NO_DOCUMENT })
+    await this.#logCommand('readDocument', 'read the API document')
+
+    return { document: kept }
   }
 
   /**

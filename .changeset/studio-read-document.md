@@ -1,0 +1,6 @@
+---
+'@kubb/core': minor
+'@kubb/studio': minor
+---
+
+Add `readDocument` to the Kubb Studio runner. It returns the OpenAPI document a kept run generated from, whatever the input was: a file, a URL, a git file, or content Studio sent. Kubb Studio renders it as API docs. A runner keeps the document only with `--allow-read-ast`, and refuses the call without it. `BuildOutput` and the result of `generate` gain `document`, the source document the adapter parsed.

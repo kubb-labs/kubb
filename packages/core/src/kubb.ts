@@ -200,6 +200,11 @@ export type GenerateResult = {
    * The parsed spec the build generated from, `null` when the build failed before parsing.
    */
   input: InputNode | null
+  /**
+   * The source document the adapter parsed `input` from, such as the bundled OpenAPI document. `null` when the build
+   * failed before parsing or the adapter keeps none.
+   */
+  document: unknown
 }
 
 /**
@@ -277,7 +282,7 @@ export class Kubb {
         yield { ...(await kubb.generate({ processOutput, force, lockfile })), kubb }
       } catch (error) {
         if (signal?.aborted) throw error
-        yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, kubb, error }
+        yield { success: false, files: [], diagnostics: [Diagnostics.from(error)], input: null, document: null, kubb, error }
       }
     }
   }
@@ -353,13 +358,21 @@ export class Kubb {
     const storage = self.storage
     const { diagnostics } = await driver.run()
 
-    return { diagnostics, files: driver.fileManager.files, driver, storage, input: driver.input?.node ?? null, sources: driver.input?.sources }
+    return {
+      diagnostics,
+      files: driver.fileManager.files,
+      driver,
+      storage,
+      input: driver.input?.node ?? null,
+      document: driver.input?.document ?? null,
+      sources: driver.input?.sources,
+    }
   }
 
   // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
   // start can close it. Every error becomes a diagnostic, so a listener's failure never hides the
   // setup's, and reporters still get a failed `kubb:generation:end` for this config.
-  async #setupAndBuild({ lockfile }: { lockfile?: boolean }): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'sources'>> {
+  async #setupAndBuild({ lockfile }: { lockfile?: boolean }): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'document' | 'sources'>> {
     const signal = this.#signal
     try {
       await this.hooks.callHook('kubb:setup:start')
@@ -368,10 +381,10 @@ export class Kubb {
       await Promise.resolve(this.hooks.callHook('kubb:setup:end')).catch((error: unknown) => void failures.push(error))
       if (!failures.length) return await this.safeBuild()
       if (signal?.aborted) throw failures[0]
-      return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null }
+      return { files: [], diagnostics: failures.map((failure) => Diagnostics.from(failure)), input: null, document: null }
     } catch (caughtError) {
       if (signal?.aborted) throw caughtError
-      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null }
+      return { files: [], diagnostics: [Diagnostics.from(caughtError)], input: null, document: null }
     }
   }
 
@@ -398,7 +411,7 @@ export class Kubb {
     if (problem) {
       const { diagnostic } = invalidConfigError(problem)
       await Diagnostics.emit(hooks, diagnostic)
-      return { success: false, files: [], diagnostics: [diagnostic], input: null }
+      return { success: false, files: [], diagnostics: [diagnostic], input: null, document: null }
     }
 
     await hooks.callHook('kubb:generation:start', { config })
@@ -406,7 +419,7 @@ export class Kubb {
     // Serialized before the build, so the text equals what `isUpToDate` serializes on the next run.
     const configText = serializeConfig(config)
 
-    const { files, diagnostics, input, sources } = await this.#setupAndBuild({ lockfile: options.lockfile })
+    const { files, diagnostics, input, document, sources } = await this.#setupAndBuild({ lockfile: options.lockfile })
     const storage = this.storage
     signal?.throwIfAborted()
 
@@ -414,7 +427,7 @@ export class Kubb {
 
     if (Diagnostics.hasError(diagnostics)) {
       await this.#end({ config, storage, diagnostics, filesCreated: files.length, status: 'failed', hrStart })
-      return { success: false, files, diagnostics, input }
+      return { success: false, files, diagnostics, input, document }
     }
 
     const inputs = await this.#hashInputs({ configText, since: startedAt, sources })
@@ -437,7 +450,7 @@ export class Kubb {
       hrStart,
     })
 
-    return { success: !failed, files, diagnostics: finalDiagnostics, input }
+    return { success: !failed, files, diagnostics: finalDiagnostics, input, document }
   }
 
   // Surface every problem on the hooks. `performance` diagnostics feed the summary, not the

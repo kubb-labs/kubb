@@ -331,6 +331,17 @@ export type ReadInputInput = { run: { id: string } }
 export type ReadInputResult = { input: InputNode }
 
 /**
+ * Asks for the source document one run generated from. A run the runner no longer keeps fails with {@link RunnerMessage.GENERATION_GONE}.
+ */
+export type ReadDocumentInput = { run: { id: string } }
+
+/**
+ * The run's document as the adapter read it, as JSON: for `@kubb/adapter-oas` the bundled OpenAPI document, whatever
+ * the input was (a file, a URL, a git file, or content Studio sent).
+ */
+export type ReadDocumentResult = { document: Record<string, unknown> }
+
+/**
  * Why the runner refuses a request. Studio matches on these to answer with the right status.
  */
 export const RunnerMessage = {
@@ -354,6 +365,7 @@ export const RunnerMessage = {
    */
   READ_AST_NOT_ALLOWED: 'The runner was not granted permission to read the parsed spec',
   NO_INPUT: 'This run kept no API input',
+  NO_DOCUMENT: 'This run kept no API document',
   /**
    * A config save, install, or remove without `allowConfigEdit`. The result names {@link RunnerPermission.CONFIG_EDIT}.
    */
@@ -448,6 +460,11 @@ export type RunnerApi = {
    * Refused unless the runner was granted `allowRead`, like {@link RunnerApi.readFiles}.
    */
   readInput: (input: ReadInputInput) => Promise<ReadInputResult>
+  /**
+   * Refused unless the runner was granted `allowReadAst`, like {@link RunnerApi.readInput}. A runner from before
+   * `readDocument` rejects the call.
+   */
+  readDocument: (input: ReadDocumentInput) => Promise<ReadDocumentResult>
 }
 
 /**
@@ -609,7 +626,8 @@ export type RunnerPermissions = {
    */
   allowRead: boolean
   /**
-   * Whether the runner hands back the parsed spec (the Kubb AST) in response to `readInput`.
+   * Whether the runner hands back the parsed spec: the Kubb AST in response to `readInput`, and the document it was
+   * parsed from in response to `readDocument`.
    * Separate from `allowRead`, which covers generated files.
    */
   allowReadAst: boolean

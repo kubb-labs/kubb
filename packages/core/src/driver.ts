@@ -157,10 +157,10 @@ export class Driver {
   readonly options: DriverOptions
 
   /**
-   * What the adapter parsed for this run: the `InputNode`, and the files and URLs that parse read. `null` before
-   * parsing. `sources` is `undefined` when the adapter does not track them.
+   * What the adapter parsed for this run: the `InputNode`, the source document it came from, and the files and URLs
+   * that parse read. `null` before parsing. `sources` is `undefined` when the adapter does not track them.
    */
-  input: { node: InputNode; sources: Array<string> | undefined } | null = null
+  input: { node: InputNode; document: unknown; sources: Array<string> | undefined } | null = null
 
   /**
    * The `InputNode` produced by the adapter. Set after adapter setup.
@@ -325,13 +325,13 @@ export class Driver {
     if (this.input || !this.adapter || !this.#adapterSource) return
 
     this.options.signal?.throwIfAborted()
-    const { node, sources } = await parseAdapterSource({
+    const { node, document, sources } = await parseAdapterSource({
       adapter: this.adapter,
       source: this.#adapterSource,
       signal: this.options.signal,
       harness: resolveHarness({ config: this.config, harness: this.options.harness }),
     })
-    this.input = { node, sources }
+    this.input = { node, document, sources }
   }
 
   /**
