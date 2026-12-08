@@ -19,8 +19,8 @@ spec and generated files stay on your infrastructure.
 3. Open the URL as a Studio admin and approve the code.
 
 The runner is now listed in Studio. The `runner_kv` volume keeps the pairing, so a restart reconnects
-without a new code. Press `Ctrl+C` to stop the runner; `--rm` removes the container so you can start it again
-under the same name.
+without a new code. Press `Ctrl+C` to stop the runner. `--rm` removes the container, so you can start it
+again under the same name.
 
 ## Use your own project
 
@@ -40,9 +40,9 @@ The spec file name must match `input` in `kubb.config.ts`. The shipped config us
 The image starts with an empty plugin list. A config that imports a plugin the image does not have fails to
 load, so install the plugins first:
 
-- From Studio: start with the shipped config, set `KUBB_RUNNER_ALLOW_INSTALL=true` and
+- To install from Studio, start with the shipped config, set `KUBB_RUNNER_ALLOW_INSTALL=true` and
   `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`, and add the plugins in Studio.
-- In your own image: build an image from `kubblabs/kubb-runner` that installs the plugins in
+- To install in your own image, build an image from `kubblabs/kubb-runner` that installs the plugins in
   `/kubb/runner/data`, then mount your config.
 
 ## Docker Compose
@@ -72,6 +72,7 @@ Set a variable with `-e NAME=value`, with `--env-file .env`, or under `environme
 | Variable             | Default               | Description                                                                 |
 | -------------------- | --------------------- | --------------------------------------------------------------------------- |
 | `PORT`               | `3000`                | Port the health endpoint listens on inside the container.                   |
+| `HOST`               | `0.0.0.0`             | Address the health endpoint binds to.                                       |
 | `KUBB_STUDIO_URL`    | `https://kubb.studio` | Kubb Studio instance to connect to.                                         |
 | `KUBB_RUNNER_SECRET` | _(generated)_         | Fixed machine id. Pairing again after losing the volume reuses this runner. |
 
@@ -93,17 +94,19 @@ Every permission is off by default. Set a variable to `true` to grant it.
 
 ### Advanced
 
-| Variable                         | Default             | Description                                                                |
-| -------------------------------- | ------------------- | -------------------------------------------------------------------------- |
-| `KUBB_RUNNER_ROOT`               | `/kubb/runner/data` | Project folder the runner generates in.                                    |
-| `KUBB_RUNNER_CONFIG`             | `kubb.config.ts`    | Path of the Kubb config. A relative path resolves from `KUBB_RUNNER_ROOT`. |
-| `KUBB_RUNNER_MAX_CONCURRENT`     | `1`                 | Number of runner processes to start.                                       |
-| `KUBB_RUNNER_RETRY_TIMEOUT`      | `30000`             | Longest wait between reconnect attempts, in milliseconds.                  |
-| `KUBB_RUNNER_HEARTBEAT_INTERVAL` | `30000`             | Time between heartbeats to Studio, in milliseconds.                        |
-| `KUBB_RUNNER_HEARTBEAT_URL`      | _(unset)_           | URL the runner pings every 5 minutes, for an uptime monitor.               |
+| Variable                         | Default             | Description                                                                       |
+| -------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
+| `KUBB_RUNNER_ROOT`               | `/kubb/runner/data` | Project folder the runner generates in.                                           |
+| `KUBB_RUNNER_CONFIG`             | `kubb.config.ts`    | Path of the Kubb config. A relative path resolves from `KUBB_RUNNER_ROOT`.        |
+| `KUBB_RUNNER_MAX_CONCURRENT`     | `1`                 | Number of runner processes to start.                                              |
+| `KUBB_RUNNER_RETRY_TIMEOUT`      | `30000`             | Longest wait between reconnect attempts, in milliseconds.                         |
+| `KUBB_RUNNER_HEARTBEAT_INTERVAL` | `30000`             | Time between heartbeats to Studio, in milliseconds.                               |
+| `KUBB_RUNNER_HEARTBEAT_URL`      | _(unset)_           | URL the runner pings every 5 minutes, for an uptime monitor.                      |
+| `KUBB_RUNNER_TOKEN`              | _(unset)_           | Token Studio issued ahead of time. The runner skips pairing and connects with it. |
+| `KUBB_RUNNER_SLUG`               | _(unset)_           | Slug of the runner that `KUBB_RUNNER_TOKEN` belongs to, shown in the logs.        |
 
-Treat `KUBB_RUNNER_SECRET` as a password: keep it in a `.env` file or a secret store, never in a committed
-file.
+Treat `KUBB_RUNNER_SECRET` and `KUBB_RUNNER_TOKEN` as passwords. Keep them in a `.env` file or a secret
+store, never in a committed file.
 
 ## Health check
 
@@ -111,8 +114,9 @@ file.
 
 ## Tags
 
-- `latest`: the newest image built from the `main` branch.
-- A Kubb version, such as `5.30.1`: the image released with that version.
+- `latest` is the newest image built from the `main` branch.
+- A Kubb version, such as `5.30.1`, is the image released with that version.
+- `main`, `alpha`, and `beta` follow those branches, and `<branch>-<sha>` pins one commit.
 
 The same image is on GitHub Container Registry as `ghcr.io/kubb-labs/kubb-runner`.
 
