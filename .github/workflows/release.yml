@@ -258,6 +258,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: kubblabs/kubb-runner
           readme-filepath: ./docker/runner/README.md
+          short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
 
   # Platform tracks the release in its own pnpm catalog.
   dispatch-platform:

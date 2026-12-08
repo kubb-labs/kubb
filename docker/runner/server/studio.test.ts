@@ -41,10 +41,12 @@ vi.mock('@kubb/studio', () => ({
 vi.mock('./utils/loadConfigs.ts', () => ({ loadConfigs: vi.fn() }))
 vi.mock('./utils/logger.ts', async (importOriginal) => ({ ...(await importOriginal<typeof loggerModule>()), logger }))
 vi.mock('./utils/storage.ts', () => ({
-  readCredentials: async (studioUrl: string) => (store.credentials?.studioUrl === studioUrl ? store.credentials : null),
-  writeCredentials: async (credentials: typeof store.credentials) => void (store.credentials = credentials),
-  clearCredentials: async () => void (store.credentials = undefined),
-  getMachineId: async () => 'machine-id',
+  createCredentialStore: () => ({
+    read: async (studioUrl: string) => (store.credentials?.studioUrl === studioUrl ? store.credentials : null),
+    write: async (credentials: typeof store.credentials) => void (store.credentials = credentials),
+    clear: async () => void (store.credentials = undefined),
+    getMachineId: async () => 'machine-id',
+  }),
 }))
 
 const STUDIO_URL = 'https://studio.test'
@@ -73,9 +75,9 @@ function mockConnection(...attempts: Array<'rejected' | 'connected then rejected
 
 async function runHost(): Promise<{ close: () => void; run: Promise<void> }> {
   vi.resetModules()
-  const { runRunner } = await import('./studio.ts')
+  const { createRunner } = await import('./studio.ts')
   const shutdown = new AbortController()
-  const run = runRunner(shutdown.signal)
+  const run = createRunner({ signal: shutdown.signal }).run()
   await run.catch(() => {})
   return { close: () => shutdown.abort(), run }
 }

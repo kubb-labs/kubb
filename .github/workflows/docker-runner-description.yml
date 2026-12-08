@@ -1,0 +1,35 @@
+name: Update Runner Docker Hub Description
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docker/runner/README.md'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  description:
+    name: Update Docker Hub description
+    if: github.repository == 'kubb-labs/kubb'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # DOCKERHUB_TOKEN needs the Read, Write, Delete scope, or Docker Hub answers Forbidden.
+      - name: Update Docker Hub description
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: kubblabs/kubb-runner
+          readme-filepath: ./docker/runner/README.md
+          short-description: Runs Kubb on your own machine and connects it to Kubb Studio.

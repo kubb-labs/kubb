@@ -185,3 +185,4 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: kubblabs/${{ env.IMAGE_NAME }}
           readme-filepath: ./docker/runner/README.md
+          short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
