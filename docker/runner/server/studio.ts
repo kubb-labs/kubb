@@ -39,9 +39,7 @@ const REPLICA_STABLE_UPTIME_MS = 30_000
 type RuntimeConfig = ReturnType<typeof resolveStudioRuntimeConfig>
 
 export type RunnerOptions = {
-  /**
-   * Aborting it ends pairing, the connection, and every replica.
-   */
+  /** Aborting it ends pairing, the connection, and every replica. */
   signal: AbortSignal
 }
 
@@ -435,15 +433,7 @@ class Runner {
 
 export type { Runner }
 
-/**
- * Creates the runner for this process. Call `run()` to pair with Kubb Studio and hold the connection.
- *
- * @example
- * ```ts
- * const shutdown = new AbortController()
- * await createRunner({ signal: shutdown.signal }).run()
- * ```
- */
+/** Creates the runner for this process. Call `run()` to pair with Kubb Studio and hold the connection. */
 export function createRunner(options: RunnerOptions): Runner {
   return new Runner(options)
 }
