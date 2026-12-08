@@ -1,5 +1,47 @@
 # Changelog
 
+## v5.36.0 — Dec 8, 2026
+
+### @kubb/cli
+
+#### Features
+
+- Rename three `kubb studio` permission flags so they match what they allow:
+  
+  - `--allow-install` is now `--allow-add`, since it lets Studio run `kubb add`.
+  - `--allow-save-input` is now `--allow-input-edit`, since it lets Studio save the `input` spec it sends.
+  - `--allow-read-ast` is now `--allow-read-input`, since it lets Studio read the parsed `input` spec.
+  
+  The old flags still work, but they no longer show in the help and print a deprecation warning. Saved project permissions keep working.
+  
+  The permission keys in `@kubb/studio/protocol` follow the new names: `allowInstall` is now `allowAdd`, `allowSaveInput` is now `allowInputEdit`, and `allowReadAst` is now `allowReadInput`. The `RunnerPermission` constants and refusal messages are renamed to match: `ADD`, `INPUT_EDIT`, `READ_INPUT`, `ADD_NOT_ALLOWED`, `INPUT_EDIT_NOT_ALLOWED`, and `READ_INPUT_NOT_ALLOWED`. Kubb Studio reads the new keys, so update the runner and Studio together.
+  
+  `--allow-add`, `--allow-remove`, and `--allow-input-edit` no longer need `--allow-config-edit`. Each one now covers the `kubb.config.ts` change its own action makes. `--allow-config-edit` covers every other config edit from the Studio editor, such as plugin options or adding a plugin to the list. ([#4943](https://github.com/kubb-labs/kubb/pull/4943), [`a3d602c`](https://github.com/kubb-labs/kubb/commit/a3d602c3adf8c409fbc6882e03c737fd37c39485))
+- Add `kubb studio push [spec] --runner <runner>`. It sends an OpenAPI document to a connected Kubb Studio runner, which saves it as its input and generates. `--runner` takes the runner ID or slug. Without a spec path, the command sends the `input` of `kubb.config.ts`. It needs an organization `api` key with `runner:push` in `KUBB_TOKEN`, and a runner started with `--allow-input-edit`. `@kubb/studio` exports `pushInput` for the same call. ([#4940](https://github.com/kubb-labs/kubb/pull/4940), [`716c9dc`](https://github.com/kubb-labs/kubb/commit/716c9dcfd7ca8b2252dcbcb347827622aa515f1e))
+
+### @kubb/studio
+
+#### Features
+
+- Rename three `kubb studio` permission flags so they match what they allow:
+  
+  - `--allow-install` is now `--allow-add`, since it lets Studio run `kubb add`.
+  - `--allow-save-input` is now `--allow-input-edit`, since it lets Studio save the `input` spec it sends.
+  - `--allow-read-ast` is now `--allow-read-input`, since it lets Studio read the parsed `input` spec.
+  
+  The old flags still work, but they no longer show in the help and print a deprecation warning. Saved project permissions keep working.
+  
+  The permission keys in `@kubb/studio/protocol` follow the new names: `allowInstall` is now `allowAdd`, `allowSaveInput` is now `allowInputEdit`, and `allowReadAst` is now `allowReadInput`. The `RunnerPermission` constants and refusal messages are renamed to match: `ADD`, `INPUT_EDIT`, `READ_INPUT`, `ADD_NOT_ALLOWED`, `INPUT_EDIT_NOT_ALLOWED`, and `READ_INPUT_NOT_ALLOWED`. Kubb Studio reads the new keys, so update the runner and Studio together.
+  
+  `--allow-add`, `--allow-remove`, and `--allow-input-edit` no longer need `--allow-config-edit`. Each one now covers the `kubb.config.ts` change its own action makes. `--allow-config-edit` covers every other config edit from the Studio editor, such as plugin options or adding a plugin to the list. ([#4943](https://github.com/kubb-labs/kubb/pull/4943), [`a3d602c`](https://github.com/kubb-labs/kubb/commit/a3d602c3adf8c409fbc6882e03c737fd37c39485))
+- Add `kubb studio push [spec] --runner <runner>`. It sends an OpenAPI document to a connected Kubb Studio runner, which saves it as its input and generates. `--runner` takes the runner ID or slug. Without a spec path, the command sends the `input` of `kubb.config.ts`. It needs an organization `api` key with `runner:push` in `KUBB_TOKEN`, and a runner started with `--allow-input-edit`. `@kubb/studio` exports `pushInput` for the same call. ([#4940](https://github.com/kubb-labs/kubb/pull/4940), [`716c9dc`](https://github.com/kubb-labs/kubb/commit/716c9dcfd7ca8b2252dcbcb347827622aa515f1e))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.35.0 — Dec 8, 2026
 
 ### @kubb/cli
