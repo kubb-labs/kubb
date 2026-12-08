@@ -9,7 +9,7 @@ spec and generated files stay on your infrastructure.
 1. Start the runner:
 
    ```bash
-   docker run --name kubb-runner \
+   docker run --rm --name kubb-runner \
      -p 3000:3000 \
      -v runner_kv:/home/kubb/.kubb/cache \
      kubblabs/kubb-runner
@@ -19,14 +19,15 @@ spec and generated files stay on your infrastructure.
 3. Open the URL as a Studio admin and approve the code.
 
 The runner is now listed in Studio. The `runner_kv` volume keeps the pairing, so a restart reconnects
-without a new code.
+without a new code. Press `Ctrl+C` to stop the runner; `--rm` removes the container so you can start it again
+under the same name.
 
 ## Use your own project
 
 The image ships a sample config and spec in `/kubb/runner/data`. Mount your own files over them:
 
 ```bash
-docker run --name kubb-runner \
+docker run --rm --name kubb-runner \
   -p 3000:3000 \
   -v runner_kv:/home/kubb/.kubb/cache \
   -v ./kubb.config.ts:/kubb/runner/data/kubb.config.ts \
@@ -36,8 +37,13 @@ docker run --name kubb-runner \
 
 The spec file name must match `input` in `kubb.config.ts`. The shipped config uses `./openapi.yaml`.
 
-The image starts with an empty plugin list, so install the plugins your project needs before you generate.
-To install them from Studio, set `KUBB_RUNNER_ALLOW_INSTALL=true` and `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`.
+The image starts with an empty plugin list. A config that imports a plugin the image does not have fails to
+load, so install the plugins first:
+
+- From Studio: start with the shipped config, set `KUBB_RUNNER_ALLOW_INSTALL=true` and
+  `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`, and add the plugins in Studio.
+- In your own image: build an image from `kubblabs/kubb-runner` that installs the plugins in
+  `/kubb/runner/data`, then mount your config.
 
 ## Docker Compose
 
@@ -73,17 +79,17 @@ Set a variable with `-e NAME=value`, with `--env-file .env`, or under `environme
 
 Every permission is off by default. Set a variable to `true` to grant it.
 
-| Variable                        | Lets Studio                                           |
-| ------------------------------- | ----------------------------------------------------- |
-| `KUBB_RUNNER_ALLOW_WRITE`       | Write generated files to disk.                        |
-| `KUBB_RUNNER_ALLOW_READ`        | Read generated files.                                 |
-| `KUBB_RUNNER_ALLOW_READ_AST`    | Read the parsed spec.                                 |
-| `KUBB_RUNNER_ALLOW_CONFIG_EDIT` | Change plugin options in your config.                 |
-| `KUBB_RUNNER_ALLOW_SAVE_INPUT`  | Save the spec it sends as `input` in your config.     |
-| `KUBB_RUNNER_ALLOW_INSTALL`     | Install plugins with `kubb add`.                      |
-| `KUBB_RUNNER_ALLOW_UPDATE`      | Update installed plugins with `kubb update`.          |
-| `KUBB_RUNNER_ALLOW_REMOVE`      | Remove plugins with `kubb remove`.                    |
-| `KUBB_RUNNER_ALLOW_EXEC`        | Run the formatter, linter, and `output.postGenerate`. |
+| Variable                        | Lets Studio                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------ |
+| `KUBB_RUNNER_ALLOW_WRITE`       | Write generated files to disk.                                                 |
+| `KUBB_RUNNER_ALLOW_READ`        | Read generated files.                                                          |
+| `KUBB_RUNNER_ALLOW_READ_AST`    | Read the parsed spec.                                                          |
+| `KUBB_RUNNER_ALLOW_CONFIG_EDIT` | Change plugin options in your config.                                          |
+| `KUBB_RUNNER_ALLOW_SAVE_INPUT`  | Save the spec it sends as `input`. Also needs `KUBB_RUNNER_ALLOW_CONFIG_EDIT`. |
+| `KUBB_RUNNER_ALLOW_INSTALL`     | Install plugins with `kubb add`.                                               |
+| `KUBB_RUNNER_ALLOW_UPDATE`      | Update installed plugins with `kubb update`.                                   |
+| `KUBB_RUNNER_ALLOW_REMOVE`      | Remove plugins with `kubb remove`.                                             |
+| `KUBB_RUNNER_ALLOW_EXEC`        | Run the formatter, linter, and `output.postGenerate`.                          |
 
 ### Advanced
 
