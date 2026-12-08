@@ -12,14 +12,14 @@ describe('pushInput', () => {
   it('sends the document to the runner input route with the API key and returns the run', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ run }, { status: 202 }))
 
-    await expect(pushInput({ ...options, config: 'pets' })).resolves.toStrictEqual(run)
+    await expect(pushInput({ ...options, entry: 'pets' })).resolves.toStrictEqual(run)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('https://api.studio.test/v1/runners/runner-1/input')
-    expect(init.method).toBe('PUT')
+    expect(url).toBe('https://api.studio.test/v1/runners/runner-1/push')
+    expect(init.method).toBe('POST')
     expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_api_key')
     expect(init.redirect).toBe('error')
-    expect(JSON.parse(String(init.body))).toStrictEqual({ input: 'openapi: 3.0.3\n', config: 'pets' })
+    expect(JSON.parse(String(init.body))).toStrictEqual({ input: 'openapi: 3.0.3\n', entry: 'pets' })
   })
 
   it('refuses a plaintext Studio URL before it sends the key', async () => {

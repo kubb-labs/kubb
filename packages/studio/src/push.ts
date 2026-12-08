@@ -27,7 +27,7 @@ export type PushInputOptions = {
    */
   studioUrl?: string
   /**
-   * Organization `api` key that holds `runner:input`.
+   * Organization `api` key that holds `runner:push`.
    */
   apiKey: string
   /**
@@ -41,7 +41,7 @@ export type PushInputOptions = {
   /**
    * The `defineConfig(...)` entry to change and run, by its `name` or its index. The first one when omitted.
    */
-  config?: string | number
+  entry?: string | number
   signal?: AbortSignal
 }
 
@@ -61,9 +61,9 @@ function isPushedRun(value: unknown): value is PushedRun {
  * const run = await pushInput({ apiKey: process.env.KUBB_TOKEN!, runner: 'perky-rules-tease', input: await readFile('openapi.yaml', 'utf8') })
  * ```
  */
-export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runner, input, config, signal }: PushInputOptions): Promise<PushedRun> {
-  const url = publicApiUrl({ studioUrl, path: `/runners/${encodeURIComponent(runner)}/input` })
-  const body = { input, ...(config !== undefined && { config }) }
+export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runner, input, entry, signal }: PushInputOptions): Promise<PushedRun> {
+  const url = publicApiUrl({ studioUrl, path: `/runners/${encodeURIComponent(runner)}/push` })
+  const body = { input, ...(entry !== undefined && { entry }) }
   const deadline = Date.now() + BUSY_TIMEOUT_MS
 
   while (true) {
@@ -87,13 +87,13 @@ async function sendPush({
 }: {
   url: URL
   apiKey: string
-  body: { input: string; config?: string | number }
+  body: { input: string; entry?: string | number }
   signal?: AbortSignal
 }): Promise<{ run: PushedRun } | { retryAfterMs: number; refusal: Error }> {
   const timeout = AbortSignal.timeout(PUSH_TIMEOUT_MS)
   // A redirect would forward the API key and the spec to wherever it points.
   const { ok, status, headers, _data } = await ofetch.raw<{ run?: unknown; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
-    method: 'PUT',
+    method: 'POST',
     headers: { 'x-api-key': apiKey },
     body,
     redirect: 'error',
@@ -137,7 +137,7 @@ function pushRefusal({ status, message, upgradeUrl }: { status: number; message?
 }
 
 function pushHelp(status: number): string {
-  if (status === 401) return 'Use an organization API key that holds `runner:input`. A key created before that permission existed does not hold it.'
+  if (status === 401) return 'Use an organization API key that holds `runner:push`. A key created before that permission existed does not hold it.'
   if (status === 409)
     return 'Start the runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT` and `KUBB_RUNNER_ALLOW_SAVE_INPUT` on a Docker runner.'
   if (status === 429) return 'The runner stayed busy. The spec is saved on it, so push again to generate.'

@@ -80,7 +80,7 @@ export async function push(options: PushOptions): Promise<void> {
       throw invalidArgument(`Could not read the spec at ${specPath}`)
     })
 
-    const run = await pushInput({ studioUrl: options.studioUrl, apiKey, runner, input, config: toConfigRef(options.entry) })
+    const run = await pushInput({ studioUrl: options.studioUrl, apiKey, runner, input, entry: toConfigRef(options.entry) })
     const result: PushResult = {
       id: run.id,
       status: run.status,

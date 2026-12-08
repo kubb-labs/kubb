@@ -58,7 +58,7 @@ describe('push', () => {
       apiKey: 'api-token',
       runner: 'runner-1',
       input: SPEC,
-      config: 'pets',
+      entry: 'pets',
     })
   })
 
@@ -67,7 +67,7 @@ describe('push', () => {
 
     await push(baseOptions({ id: undefined, entry: '1' }))
 
-    expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ runner: 'runner-2', config: 1 }))
+    expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ runner: 'runner-2', entry: 1 }))
   })
 
   it('pushes the input of the Kubb config when no spec path is given', async () => {

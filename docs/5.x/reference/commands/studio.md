@@ -171,7 +171,7 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 KUBB_TOKEN=<api-key> kubb studio push --id <runner>
 ```
 
-`push` takes `--config`, `--url`, `--log-level`, and these flags, like `snapshot`. Without a spec path it sends the file set as `input` in `kubb.config.ts`. Pass a path to send another file: `kubb studio push ./openapi.yaml --id <runner>`. It reads an organization `api` key that holds `runner:input` from `KUBB_TOKEN`. A CI key does not work here. Like `snapshot`, `push` calls the Studio's public API, the Studio host with `api.` in front.
+`push` takes `--config`, `--url`, `--log-level`, and these flags, like `snapshot`. Without a spec path it sends the file set as `input` in `kubb.config.ts`. Pass a path to send another file: `kubb studio push ./openapi.yaml --id <runner>`. It reads an organization `api` key that holds `runner:push` from `KUBB_TOKEN`. A CI key does not work here. Like `snapshot`, `push` calls the Studio's public API, the Studio host with `api.` in front.
 
 | Flag             | Default            | What it does                                                                      |
 | ---------------- | ------------------ | --------------------------------------------------------------------------------- |
