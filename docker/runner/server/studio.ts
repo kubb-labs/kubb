@@ -338,7 +338,7 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
       return true
     }
 
-    async function handleRejectedCredentials(token: string, error: InvalidRunnerTokenError): Promise<void> {
+    async function handleRejectedCredentials({ token, error }: { token: string; error: InvalidRunnerTokenError }): Promise<void> {
       const message = maskToken({ message: error.message, token })
 
       if (replicaIndex > 0) {
@@ -359,11 +359,6 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
       logger.warn('runner:reauth', 'Studio rejected the token, requesting a new pairing code', { runnerSlug, message })
       await clearCredentials()
       credentials = await pairAgain()
-    }
-
-    async function recoverRejectedCredentials(token: string, error: InvalidRunnerTokenError): Promise<void> {
-      if (await useReplacementCredentials(token)) return
-      await handleRejectedCredentials(token, error)
     }
 
     async function connectWithCredentials(): Promise<void> {
@@ -393,7 +388,9 @@ export async function runRunner(signal: AbortSignal): Promise<void> {
           return
         } catch (error) {
           if (!(error instanceof InvalidRunnerTokenError) || freshlyPaired) throw error
-          await recoverRejectedCredentials(token, error)
+          if (!(await useReplacementCredentials(token))) {
+            await handleRejectedCredentials({ token, error })
+          }
         }
       }
     }
