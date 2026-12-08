@@ -168,16 +168,16 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 > A push overwrites the spec file in the runner's project and changes the `input` line of its `kubb.config.ts`. The file is `openapi.yaml`, or `openapi.json` for a JSON document. With `--entry`, a named entry or an index above 0 gets `openapi-<entry>.yaml` or `openapi-<entry>.json`.
 
 ```shell [Terminal]
-KUBB_TOKEN=<api-key> kubb studio push ./openapi.yaml --runner <runner>
+KUBB_TOKEN=<api-key> kubb studio push --id <runner>
 ```
 
-`push` takes the path of the spec file, `--url`, `--log-level`, and these flags. It reads an organization `api` key that holds `runner:input` from `KUBB_TOKEN`. A CI key does not work here. Like `snapshot`, `push` calls the Studio's public API, the Studio host with `api.` in front.
+`push` takes `--config`, `--url`, `--log-level`, and these flags, like `snapshot`. Without a spec path it sends the file set as `input` in `kubb.config.ts`. Pass a path to send another file: `kubb studio push ./openapi.yaml --id <runner>`. It reads an organization `api` key that holds `runner:input` from `KUBB_TOKEN`. A CI key does not work here. Like `snapshot`, `push` calls the Studio's public API, the Studio host with `api.` in front.
 
-| Flag                | Default            | What it does                                                                      |
-| ------------------- | ------------------ | --------------------------------------------------------------------------------- |
-| `--runner <runner>` | `KUBB_RUNNER_ID`   | The runner that takes the spec, by its ID or its slug such as `perky-rules-tease` |
-| `--entry <name>`    | The runner's first | The `defineConfig` entry on the runner to change and run, by name or index        |
-| `--json`            | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object        |
+| Flag             | Default            | What it does                                                                      |
+| ---------------- | ------------------ | --------------------------------------------------------------------------------- |
+| `--id <runner>`  | `KUBB_RUNNER_ID`   | The runner that takes the spec, by its ID or its slug such as `perky-rules-tease` |
+| `--entry <name>` | The runner's first | The `defineConfig` entry on the runner to change and run, by name or index        |
+| `--json`         | `false`            | Prints `id`, `status`, `queuePosition`, and `runnerUrl` as one JSON object        |
 
 - The runner must allow it. Start a CLI runner with `--allow-config-edit --allow-save-input`, or set `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true` and `KUBB_RUNNER_ALLOW_SAVE_INPUT=true` on a Docker runner. A managed runner allows it already. A runner that does not allow it fails the push with status 409.
 - Only a file is pushed. Studio refuses a URL or a git repository.

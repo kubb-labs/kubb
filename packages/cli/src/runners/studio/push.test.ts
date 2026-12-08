@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PushOptions } from './push.ts'
 
+vi.mock('../../config.ts', () => ({
+  loadConfigs: vi.fn().mockResolvedValue({
+    configPath: '/project/kubb.config.ts',
+    configs: [
+      { name: 'pets', root: '/project', input: './specs/pets.yaml' },
+      { name: 'remote', root: '/project', input: 'https://example.com/openapi.json' },
+    ],
+  }),
+}))
 vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn(),
@@ -17,7 +26,7 @@ const { push } = await import('./push.ts')
 const SPEC = 'openapi: 3.0.3\n'
 
 function baseOptions(overrides: Partial<PushOptions> = {}): PushOptions {
-  return { studioUrl: 'http://localhost:3000', input: './openapi.yaml', runner: 'runner-1', ...overrides }
+  return { studioUrl: 'http://localhost:3000', input: './openapi.yaml', id: 'runner-1', ...overrides }
 }
 
 function printedJson() {
@@ -56,9 +65,21 @@ describe('push', () => {
   it('reads the runner from KUBB_RUNNER_ID and a numeric --entry as an index', async () => {
     process.env.KUBB_RUNNER_ID = 'runner-2'
 
-    await push(baseOptions({ runner: undefined, entry: '1' }))
+    await push(baseOptions({ id: undefined, entry: '1' }))
 
     expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ runner: 'runner-2', config: 1 }))
+  })
+
+  it('pushes the input of the Kubb config when no spec path is given', async () => {
+    await push(baseOptions({ input: undefined }))
+
+    expect(vi.mocked(read)).toHaveBeenCalledWith('/project/specs/pets.yaml')
+    expect(vi.mocked(pushInput)).toHaveBeenCalledWith(expect.objectContaining({ input: SPEC }))
+  })
+
+  it('refuses a Kubb config input that is not a local file and asks for the path', async () => {
+    await expect(push(baseOptions({ input: undefined, entry: 'remote' }))).rejects.toThrow('The `input` of the Kubb config is not a local file.')
+    expect(vi.mocked(pushInput)).not.toHaveBeenCalled()
   })
 
   it('prints one JSON line with the run and the runner page', async () => {
@@ -72,7 +93,7 @@ describe('push', () => {
 
   it.each([
     ['KUBB_TOKEN is not set', () => delete process.env.KUBB_TOKEN, {}, 'An organization API key is required. Set KUBB_TOKEN.'],
-    ['no runner is named', () => {}, { runner: undefined }, 'A runner is required. Pass --runner or set KUBB_RUNNER_ID.'],
+    ['no runner is named', () => {}, { id: undefined }, 'A runner is required. Pass --id or set KUBB_RUNNER_ID.'],
     ['the spec file cannot be read', () => vi.mocked(read).mockRejectedValue(new Error('ENOENT')), {}, 'Could not read the spec at ./openapi.yaml'],
   ])('fails before it reaches Studio when %s', async (_name, arrange, overrides, message) => {
     arrange()
