@@ -38,15 +38,15 @@ See [GitHub Action runs](#github-action-runs).
 
 ## Inputs
 
-| Input               | Default                                | What it does                                                                                                                |
-| ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `token`             |                                        | Required. The organization CI API key. The action masks it in logs and passes it to the CLI as `KUBB_TOKEN`.                |
-| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                              |
-| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                       |
-| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                          |
-| `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off. |
-| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                               |
-| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.               |
+| Input               | Default                                | What it does                                                                                                                                                                                                                      |
+| ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`             |                                        | Optional. An organization CI API key. Without it, the job needs `id-token: write`: the action swaps a GitHub ID token for a one-hour key at Studio. The action masks either key in logs and passes it to the CLI as `KUBB_TOKEN`. |
+| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                                                                                                                                    |
+| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                                                                                                                             |
+| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                                                                                                                                |
+| `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off.                                                                                                       |
+| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                                                                                                                                     |
+| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.                                                                                                                     |
 
 ## Outputs
 
