@@ -115,20 +115,7 @@ class Runner {
    * rejecting the token forgets it and pairs again, and shutdown ends the connection.
    */
   async run(): Promise<void> {
-    const { root, replicas, hasSecret, token: envToken } = this.#config
-
-    logger.info('runner:boot', `Kubb Runner v${version} (kubb v${kubbVersion})`)
-    logger.info('runner:boot', 'Resolved configuration', {
-      studioUrl: this.#studioUrl,
-      root,
-      replicas,
-      replicaIndex: this.#replicaIndex || undefined,
-      ...this.#permissions,
-    })
-
-    if (!hasSecret && !envToken) {
-      logger.warn('runner:boot', 'KUBB_RUNNER_SECRET not set, so this runner pairs as a new runner after losing its storage volume')
-    }
+    this.#logBoot()
 
     try {
       this.#credentials = (await this.#store.read(this.#studioUrl)) ?? (await this.#fromEnv()) ?? (await this.#pairAgain())
@@ -156,6 +143,23 @@ class Runner {
       }
 
       throw error
+    }
+  }
+
+  #logBoot(): void {
+    const { root, replicas, hasSecret, token } = this.#config
+
+    logger.info('runner:boot', `Kubb Runner v${version} (kubb v${kubbVersion})`)
+    logger.info('runner:boot', 'Resolved configuration', {
+      studioUrl: this.#studioUrl,
+      root,
+      replicas,
+      replicaIndex: this.#replicaIndex || undefined,
+      ...this.#permissions,
+    })
+
+    if (!hasSecret && !token) {
+      logger.warn('runner:boot', 'KUBB_RUNNER_SECRET not set, so this runner pairs as a new runner after losing its storage volume')
     }
   }
 
