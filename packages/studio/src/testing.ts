@@ -5,7 +5,7 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 export const root = '/project'
 
 /**
- * A project whose one plugin injects `src/gen/pet.ts`, named `plugin-barrel` so a snapshot can resolve its package.
+ * A project whose one plugin injects `src/gen/pet.ts`, named `plugin-barrel` so a build can resolve its package.
  * It generates in memory unless `projectRoot` names a real folder.
  */
 export function projectConfig({

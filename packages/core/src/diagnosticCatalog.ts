@@ -329,18 +329,18 @@ const diagnosticCatalog = {
       'A JSX template returned something the renderer cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
     fix: 'Keep components synchronous and return Kubb elements. Set `jsxImportSource` to `@kubb/renderer-jsx`, and wrap text in `<Code>` or `<Raw>`.',
   },
-  snapshotFailed: {
-    code: 'KUBB_SNAPSHOT_FAILED',
-    title: 'Snapshot failed',
+  studioBuildFailed: {
+    code: 'KUBB_STUDIO_BUILD_FAILED',
+    title: 'Studio build failed',
     cause:
-      '`kubb studio snapshot` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, or the `dist` build failed.',
+      '`kubb studio build` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, or the `dist` build failed.',
     fix: 'Follow the fix in the message. Generate fewer files with `include` or `exclude`, or rename the files that clash.',
   },
   studioNotPaired: {
     code: 'KUBB_STUDIO_NOT_PAIRED',
     title: 'Not paired with Kubb Studio',
     cause: 'This machine holds no runner token for the Kubb Studio URL, and it cannot pair here, for example in CI.',
-    fix: 'Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio snapshot` or set `KUBB_STUDIO_PAIRING_CODE`.',
+    fix: 'Run `kubb studio pair` on a machine with a browser. In CI, use `kubb studio build` or set `KUBB_STUDIO_PAIRING_CODE`.',
   },
   studioWorkerFailed: {
     code: 'KUBB_STUDIO_WORKER_FAILED',

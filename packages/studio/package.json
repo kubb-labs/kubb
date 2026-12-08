@@ -1,7 +1,7 @@
 {
   "name": "@kubb/studio",
   "version": "5.37.0",
-  "description": "Kubb Studio client runtime. Connects a Kubb project to Kubb Studio over one WebSocket and publishes CI snapshots, shared by the `kubb studio` CLI command and the Docker runner.",
+  "description": "Kubb Studio client runtime. Connects a Kubb project to Kubb Studio over one WebSocket and publishes CI builds, shared by the `kubb studio` CLI command and the Docker runner.",
   "keywords": [
     "codegen",
     "kubb",

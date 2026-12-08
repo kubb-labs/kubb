@@ -3,14 +3,14 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs, getElapsedMs, read } from '@internals/utils'
 import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
-import { createSnapshot } from '@kubb/studio'
-import type { BranchSnapshotChanges, PublishedSnapshot, SnapshotChanges } from '@kubb/studio/protocol'
+import { createBuild } from '@kubb/studio'
+import type { BranchBuildChanges, BuildChanges, PublishedBuild } from '@kubb/studio/protocol'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { type CiContext, detectCi } from './ci.ts'
-import { loadProjectConfigs, runStudio, type SnapshotOptions } from './run.ts'
-import type { command } from '../../commands/studio/snapshot.ts'
+import { type BuildOptions, loadProjectConfigs, runStudio } from './run.ts'
+import type { command } from '../../commands/studio/build.ts'
 import type { CommandRunner } from 'gunshi'
 
 /**
@@ -32,7 +32,7 @@ async function findPackageJson(directory: string): Promise<{ name: string; versi
   return findPackageJson(parent)
 }
 
-function resolveCiIdentity(options: SnapshotOptions): CiContext {
+function resolveCiIdentity(options: BuildOptions): CiContext {
   const detected = detectCi()
   // A custom --id drops the detected base, since runs on that branch may use a custom id too.
   const ci = options.id
@@ -63,7 +63,7 @@ function absoluteUrl(studioUrl: string, path: string): string {
   return new URL(path, `${studioUrl}/`).toString()
 }
 
-type SnapshotResult = {
+type BuildResult = {
   id: string
   /** Sequence number on the CI runner, when Studio sends one. */
   number?: number
@@ -71,36 +71,36 @@ type SnapshotResult = {
   version: string | null
   integrity: string | null
   url: string
-  snapshotIdUrl: string
-  /** Studio page of the snapshot, when Studio sends one. */
+  buildIdUrl: string
+  /** Studio page of the build, when Studio sends one. */
   webUrl?: string
   expiresAt: string
   runnerUrl: string
-  /** What changed since the previous snapshot of this package on this runner. */
-  changes?: SnapshotChanges
-  /** What differs from the latest snapshot of the base branch, named by `branch`. */
-  branchChanges?: BranchSnapshotChanges & { branch: string }
+  /** What changed since the previous build of this package on this runner. */
+  changes?: BuildChanges
+  /** What differs from the latest build of the base branch, named by `branch`. */
+  branchChanges?: BranchBuildChanges & { branch: string }
 }
 
-function toResult({ studioUrl, snapshot, ci }: { studioUrl: string; snapshot: PublishedSnapshot; ci: CiContext }): SnapshotResult {
+function toResult({ studioUrl, build, ci }: { studioUrl: string; build: PublishedBuild; ci: CiContext }): BuildResult {
   return {
-    id: snapshot.id,
-    number: snapshot.number,
-    name: snapshot.name,
-    version: snapshot.version,
-    integrity: snapshot.integrity,
-    url: absoluteUrl(studioUrl, snapshot.url),
-    snapshotIdUrl: absoluteUrl(studioUrl, snapshot.snapshotIdUrl),
-    webUrl: snapshot.webUrl ? absoluteUrl(studioUrl, snapshot.webUrl) : undefined,
-    expiresAt: snapshot.expiresAt,
-    runnerUrl: absoluteUrl(studioUrl, `/runners/${snapshot.runner.slug ?? snapshot.runner.id}`),
-    changes: snapshot.changes,
-    branchChanges: snapshot.branchChanges && ci.base ? { ...snapshot.branchChanges, branch: ci.base.branch } : undefined,
+    id: build.id,
+    number: build.number,
+    name: build.name,
+    version: build.version,
+    integrity: build.integrity,
+    url: absoluteUrl(studioUrl, build.url),
+    buildIdUrl: absoluteUrl(studioUrl, build.buildIdUrl),
+    webUrl: build.webUrl ? absoluteUrl(studioUrl, build.webUrl) : undefined,
+    expiresAt: build.expiresAt,
+    runnerUrl: absoluteUrl(studioUrl, `/runners/${build.runner.slug ?? build.runner.id}`),
+    changes: build.changes,
+    branchChanges: build.branchChanges && ci.base ? { ...build.branchChanges, branch: ci.base.branch } : undefined,
   }
 }
 
 /** How many files differ, `against` what, in the words and colors `kubb generate` uses: `2 added · 1 modified`. */
-function describeChanges(changes: SnapshotChanges, against: string): string {
+function describeChanges(changes: BuildChanges, against: string): string {
   const { added, modified, deleted } = changes
   const parts = [
     added.length && styleText('green', `${added.length} added`),
@@ -112,23 +112,23 @@ function describeChanges(changes: SnapshotChanges, against: string): string {
 }
 
 /** One summary line: how many files changed, and since which run. */
-export function formatChanges(changes: SnapshotChanges): string {
+export function formatChanges(changes: BuildChanges): string {
   if (!changes.base) {
-    return 'First snapshot'
+    return 'First build'
   }
   const { number, commit, createdAt } = changes.base
 
   return describeChanges(changes, `vs ${number ? `#${number}` : (commit?.slice(0, 7) ?? createdAt)}`)
 }
 
-/** One summary line: how the snapshot differs from the base branch's latest one. */
-export function formatBranchChanges(changes: BranchSnapshotChanges & { branch: string }): string {
+/** One summary line: how the build differs from the base branch's latest one. */
+export function formatBranchChanges(changes: BranchBuildChanges & { branch: string }): string {
   if (changes.base) return describeChanges(changes, `vs ${changes.branch}`)
 
-  return changes.baseFound ? `No snapshot of ${changes.branch} for this package yet` : `No snapshot of ${changes.branch} to compare with`
+  return changes.baseFound ? `No build of ${changes.branch} for this package yet` : `No build of ${changes.branch} to compare with`
 }
 
-function printSummary(result: SnapshotResult): void {
+function printSummary(result: BuildResult): void {
   const row = (label: string, value: string) => `  ${styleText('dim', label.padEnd(7))} ${value}`
 
   console.log(
@@ -149,7 +149,7 @@ const isSameProblem = (a: Diagnostic, b: Diagnostic) => a.code === b.code && a.m
  * The problems a run reports, so a failed `--json` run can print them for the pipeline that called it: coded ones from
  * `kubb:diagnostic`, and uncoded ones from `kubb:error` with their own stack.
  */
-class SnapshotProblems {
+class BuildProblems {
   readonly #problems: Array<Diagnostic> = []
 
   constructor(hooks: Hookable<KubbHooks>) {
@@ -180,8 +180,8 @@ class SnapshotProblems {
   }
 }
 
-function createSnapshotProblems(hooks: Hookable<KubbHooks>): SnapshotProblems {
-  return new SnapshotProblems(hooks)
+function createBuildProblems(hooks: Hookable<KubbHooks>): BuildProblems {
+  return new BuildProblems(hooks)
 }
 
 /** The organization CI API key, from `KUBB_TOKEN`. */
@@ -198,7 +198,7 @@ function resolveToken(): string {
 }
 
 /** The package name and version: `--name` and `--package-version`, and package.json for whichever is missing. */
-async function resolvePackage(options: SnapshotOptions): Promise<{ name: string; version: string }> {
+async function resolvePackage(options: BuildOptions): Promise<{ name: string; version: string }> {
   if (options.name && options.packageVersion) return { name: options.name, version: options.packageVersion }
 
   const found = await findPackageJson(process.cwd())
@@ -209,7 +209,7 @@ async function resolvePackage(options: SnapshotOptions): Promise<{ name: string;
  * Generates the project, packs it, and publishes it to Kubb Studio in one request, under the CI
  * runner the run's identity names. A `--json` run that fails at any step prints the failure as JSON.
  */
-export async function snapshot(options: SnapshotOptions): Promise<void> {
+export async function build(options: BuildOptions): Promise<void> {
   const logLevel = logLevelMap[options.logLevel ?? 'info']
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
@@ -223,7 +223,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
   const step = (message: string) => {
     if (logLevel > logLevelMap.silent) write(message)
   }
-  const problems = createSnapshotProblems(hooks)
+  const problems = createBuildProblems(hooks)
 
   hooks.hook('kubb:generation:end', ({ filesCreated = 0, status, hrStart }) => {
     if (status !== 'failed' && hrStart) step(`✓ Generated ${pluralize(filesCreated, 'file')} in ${formatMs(getElapsedMs(hrStart))}`)
@@ -234,7 +234,7 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
     const { configs } = await loadProjectConfigs(options)
     const ci = resolveCiIdentity(options)
     const pkg = await resolvePackage(options)
-    const published = await createSnapshot({
+    const published = await createBuild({
       studioUrl: options.studioUrl,
       apiKey: token,
       configs,
@@ -248,15 +248,15 @@ export async function snapshot(options: SnapshotOptions): Promise<void> {
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
     })
-    const result = toResult({ studioUrl: options.studioUrl, snapshot: published, ci })
+    const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     step(`✓ Packed ${result.name ?? pkg.name}@${result.version ?? pkg.version}`)
-    step(`✓ Published snapshot ${result.number ? `#${result.number}` : result.id} for ${ci.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
+    step(`✓ Published build ${result.number ? `#${result.number}` : result.id} for ${ci.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
 
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)
   } catch (error) {
-    step('✖ Snapshot failed')
+    step('✖ Build failed')
     if (options.json) console.log(problems.failureJson(error))
     throw error
   }
@@ -266,7 +266,7 @@ export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }
   runStudio(
     values,
     (options) =>
-      snapshot({
+      build({
         ...options,
         id: values.id,
         baseId: values.baseId,

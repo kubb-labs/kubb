@@ -2,9 +2,9 @@ import { define } from 'gunshi'
 import { configArg, logLevelArg, studioConnectionArgs } from '../shared.ts'
 
 export const command = define({
-  name: 'snapshot',
-  description: 'Generate and publish a Kubb Studio snapshot from CI.',
-  examples: ['kubb studio snapshot', 'kubb studio snapshot --json'].join('\n'),
+  name: 'build',
+  description: 'Generate and publish a Kubb Studio build from CI.',
+  examples: ['kubb studio build', 'kubb studio build --json'].join('\n'),
   toKebab: true,
   args: {
     ...configArg,
@@ -16,7 +16,7 @@ export const command = define({
     baseId: {
       type: 'string',
       description:
-        "Identity of another CI runner, such as the base branch's, to also compare this snapshot with. Auto-detected on GitHub pull requests and GitLab merge requests",
+        "Identity of another CI runner, such as the base branch's, to also compare this build with. Auto-detected on GitHub pull requests and GitLab merge requests",
       toKebab: true,
     },
     name: {
@@ -36,7 +36,7 @@ export const command = define({
     ...logLevelArg,
   },
   async run(ctx) {
-    const { runner } = await import('../../runners/studio/snapshot.ts')
+    const { runner } = await import('../../runners/studio/build.ts')
     await runner(ctx)
   },
 })

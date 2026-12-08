@@ -198,7 +198,7 @@ kubb-check:
 
 ::
 
-To see which generated files changed against the base branch, publish a [Studio snapshot](/docs/5.x/integrations/ci) in the same pipeline.
+To see which generated files changed against the base branch, publish a [Studio build](/docs/5.x/integrations/ci) in the same pipeline.
 
 ## Keep generated diffs reviewable {#reviewable-diffs}
 

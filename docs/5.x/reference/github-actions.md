@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb-labs/action - GitHub Action reference
-description: Reference for kubb-labs/action. Its inputs, outputs, run flow, the Kubb version it runs, and the snapshot comment it writes on pull requests.
+description: Reference for kubb-labs/action. Its inputs, outputs, run flow, the Kubb version it runs, and the build comment it writes on pull requests.
 outline: [2, 3]
 order: 8
 navigation:
@@ -11,7 +11,7 @@ navigation:
 
 # GitHub Actions
 
-`kubb-labs/action@v0` publishes a Studio snapshot with `kubb studio snapshot`, then writes the result on the pull request. [Publish Kubb snapshots with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
+`kubb-labs/action@v0` publishes a Studio build with `kubb studio build`, then writes the result on the pull request. [Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
 
 ## Run flow
 
@@ -25,14 +25,14 @@ flowchart TD
   cfg -- no --> init[Open a kubb/init-* pull request, then stop]
   cfg -- yes --> deps{install input is true, Kubb in package.json, and no node_modules?}
   deps -- yes --> install[Install from the lockfile]
-  deps -- no --> snap[kubb studio snapshot]:::core
-  install --> snap
-  snap --> outputs[Set the outputs]
+  deps -- no --> build[kubb studio build]:::core
+  install --> build
+  build --> outputs[Set the outputs]
   outputs --> comment[Write the pull request comment]
 ```
 
 - Each pull request reuses one CI runner and one comment. Each branch push reuses one CI runner and writes no comment.
-- When the snapshot fails, the comment shows the error and links the workflow run, and the step fails.
+- When the build fails, the comment shows the error and links the workflow run, and the step fails.
 
 See [GitHub Action runs](#github-action-runs).
 
@@ -45,27 +45,27 @@ See [GitHub Action runs](#github-action-runs).
 | `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                                                                                                                             |
 | `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                                                                                                                                |
 | `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off.                                                                                                       |
-| `package-name`      | `name` in `package.json`               | Package name of the snapshot.                                                                                                                                                                                                     |
-| `package-version`   | `version` in `package.json`            | Package version of the snapshot, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.                                                                                                                     |
+| `package-name`      | `name` in `package.json`               | Package name of the build.                                                                                                                                                                                                        |
+| `package-version`   | `version` in `package.json`            | Package version of the build, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.                                                                                                                        |
 
 ## Outputs
 
-| Output                                          | Value                                                                                                                |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `snapshot-id`                                   | The id Studio stores the snapshot under                                                                              |
-| `package-name`                                  | The package name                                                                                                     |
-| `package-version`                               | The package version                                                                                                  |
-| `tarball-url`                                   | The URL of the package tarball                                                                                       |
-| `integrity`                                     | The SHA-512 integrity of the tarball                                                                                 |
-| `runner-url`                                    | The Studio URL of the CI runner that holds the snapshot                                                              |
-| `editor-url`                                    | The read-only Studio editor for the output                                                                           |
-| `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous snapshot on the pull request. `0` when there is none. |
+| Output                                          | Value                                                                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `build-id`                                      | The id Studio stores the build under                                                                              |
+| `package-name`                                  | The package name                                                                                                  |
+| `package-version`                               | The package version                                                                                               |
+| `tarball-url`                                   | The URL of the package tarball                                                                                    |
+| `integrity`                                     | The SHA-512 integrity of the tarball                                                                              |
+| `runner-url`                                    | The Studio URL of the CI runner that holds the build                                                              |
+| `editor-url`                                    | The read-only Studio editor for the output                                                                        |
+| `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous build on the pull request. `0` when there is none. |
 
 ## Kubb version
 
-The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The snapshot then uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.34.0` and `@kubb/studio@^5.34.0`.
+The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The build then uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.34.0` and `@kubb/studio@^5.34.0`.
 
-When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` for the snapshot.
+When the repository has no `tsdown`, the action puts a pinned tsdown on `PATH` for the build.
 
 ## Dependency install
 
@@ -87,7 +87,7 @@ When `install` is `true`, the action installs dependencies from the closest lock
 - pnpm, Yarn, and Bun come from `PATH`. When `packageManager` names pnpm or Yarn and it isn't on `PATH`, the action runs `corepack enable` for that manager. The shim stays for later steps.
 - Yarn 2 and later need `nodeLinker: node-modules`, because Kubb does not load plugins through Plug'n'Play.
 - Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check the packages they install. The pnpm or Yarn release that corepack downloads is not checked.
-- When the install fails, the pull request comment shows the error, as it does for a failed snapshot.
+- When the install fails, the pull request comment shows the error, as it does for a failed build.
 - Without a lockfile, the step fails with a message to commit one or to install dependencies in an earlier step.
 
 > [!WARNING]
@@ -95,10 +95,10 @@ When `install` is `true`, the action installs dependencies from the closest lock
 
 ## Pull request comment
 
-The comment shows the package name and version, an `npm i <tarball-url>` command, and the generated file changes against the base branch and since the previous snapshot.
+The comment shows the package name and version, an `npm i <tarball-url>` command, and the generated file changes against the base branch and since the previous build.
 
 > [!TIP]
-> The base branch comparison needs a snapshot of the base branch. Run the workflow on pushes to that branch too.
+> The base branch comparison needs a build of the base branch. Run the workflow on pushes to that branch too.
 
 See [Pull request comment details](#pull-request-comment-details).
 
@@ -121,9 +121,9 @@ These cases apply when the action runs on a pull request.
 
 Two sections compare the generated files, each with a collapsed list of up to 50 files:
 
-| Section                             | Compares with                                                                             | Without a base                                        |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Changes against the base branch     | The base branch's latest snapshot, from the `push` trigger. The heading links its commit. | Says to run the workflow on pushes to the base branch |
-| Changes since the previous snapshot | The pull request's previous snapshot. The heading links its commit, or shows its date.    | Reports a first snapshot with its file count          |
+| Section                          | Compares with                                                                          | Without a base                                        |
+| -------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Changes against the base branch  | The base branch's latest build, from the `push` trigger. The heading links its commit. | Says to run the workflow on pushes to the base branch |
+| Changes since the previous build | The pull request's previous build. The heading links its commit, or shows its date.    | Reports a first build with its file count             |
 
 The comment ends with links to download the package and open the editor, the expiry date, and the source commit.

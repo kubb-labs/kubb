@@ -500,7 +500,7 @@ export const MAX_FILES_PER_REQUEST = 50
 /** Most lines one page may ask for. */
 export const MAX_PAGE_LINES = 2000
 
-export const MAX_SNAPSHOT_BYTES = 50 * 1024 * 1024
+export const MAX_BUILD_BYTES = 50 * 1024 * 1024
 
 /** Largest document `readDocument` sends. Above it the reply would not fit in one message to Studio, which takes 32 MB. */
 export const MAX_DOCUMENT_BYTES = 24 * 1024 * 1024
@@ -647,18 +647,18 @@ export const RunnerPermission = {
 export type RunnerPermission = ValueOf<typeof RunnerPermission>
 
 /**
- * Metadata part of `POST /v1/snapshots` (or `POST /api/snapshots`). The `tarball` part carries the packed package.
+ * Metadata part of `POST /v1/builds` (or `POST /api/builds`). The `tarball` part carries the packed package.
  */
-export type SnapshotUploadMetadata = {
+export type BuildUploadMetadata = {
   /**
-   * Stable CI identity, such as `gh:<repoId>:<pr>`. Snapshots with the same `id` share one CI runner.
+   * Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner.
    */
   id: string
   name: string
   packageName: string
   version: string
   /**
-   * The commit the snapshot is built from, so the next one can name it as its base.
+   * The commit the build comes from, so the next one can name it as its base.
    */
   commit?: string
   /**
@@ -681,11 +681,11 @@ export type SnapshotUploadMetadata = {
 }
 
 /**
- * How a snapshot's files differ from an earlier snapshot of the same package.
+ * How a build's files differ from an earlier build of the same package.
  */
-export type SnapshotChanges = {
+export type BuildChanges = {
   /**
-   * The snapshot these changes are measured against, `null` when there is none to compare with.
+   * The build these changes are measured against, `null` when there is none to compare with.
    */
   base: { id: string; version: string | null; commit?: string; createdAt: string; number?: number } | null
   added: Array<string>
@@ -694,15 +694,15 @@ export type SnapshotChanges = {
 }
 
 /**
- * {@link SnapshotChanges} against another CI runner. `baseFound` is `false` when Studio has no CI
- * runner with that id yet, and `true` when it has one without a snapshot of this package.
+ * {@link BuildChanges} against another CI runner. `baseFound` is `false` when Studio has no CI
+ * runner with that id yet, and `true` when it has one without a build of this package.
  */
-export type BranchSnapshotChanges = SnapshotChanges & { baseFound: boolean }
+export type BranchBuildChanges = BuildChanges & { baseFound: boolean }
 
 /**
- * Response body of `POST /v1/snapshots` (or `POST /api/snapshots`): `{ snapshot: PublishedSnapshot }`.
+ * Response body of `POST /v1/builds` (or `POST /api/builds`): `{ build: PublishedBuild }`.
  */
-export type PublishedSnapshot = {
+export type PublishedBuild = {
   id: string
   name: string | null
   version: string | null
@@ -712,23 +712,23 @@ export type PublishedSnapshot = {
    * Readable download path, often `/packages/{runnerSlug}/{name}.tgz`.
    */
   url: string
-  snapshotIdUrl: string
+  buildIdUrl: string
   /**
-   * Studio page of this snapshot, such as `/kubb-labs/petstore/182`. Absent from a Studio that does not send it.
+   * Studio page of this build, such as `/kubb-labs/petstore/182`. Absent from a Studio that does not send it.
    */
   webUrl?: string
   /**
-   * The snapshot's sequence number on its CI runner, shown as `#182`. Absent from a Studio that does not send it.
+   * The build's sequence number on its CI runner, shown as `#182`. Absent from a Studio that does not send it.
    */
   number?: number
   createdAt: string
   expiresAt: string
   /**
-   * What changed since the previous snapshot of this package on the same CI runner.
+   * What changed since the previous build of this package on the same CI runner.
    */
-  changes?: SnapshotChanges
+  changes?: BuildChanges
   /**
-   * What differs from the latest snapshot of the CI runner `baseId` names. Absent without a base.
+   * What differs from the latest build of the CI runner `baseId` names. Absent without a base.
    */
-  branchChanges?: BranchSnapshotChanges
+  branchChanges?: BranchBuildChanges
 }

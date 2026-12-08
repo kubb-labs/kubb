@@ -3,7 +3,7 @@ import { command as listCommand } from './list.ts'
 import { command as pairCommand } from './pair.ts'
 import { command as permissionsCommand } from './permissions.ts'
 import { command as pushCommand } from './push.ts'
-import { command as snapshotCommand } from './snapshot.ts'
+import { command as buildCommand } from './build.ts'
 import { command as startCommand, runCommand } from './start.ts'
 import { command as stopCommand } from './stop.ts'
 import { command as unpairCommand } from './unpair.ts'
@@ -11,7 +11,7 @@ import { command as unpairCommand } from './unpair.ts'
 export const command = define({
   ...runCommand,
   name: 'studio',
-  description: 'Connect this project to Kubb Studio, or manage its pairing and snapshots. Alone, it runs `run`.',
+  description: 'Connect this project to Kubb Studio, or manage its pairing and builds. Alone, it runs `run`.',
   examples: [
     'kubb studio start',
     'kubb studio run',
@@ -20,7 +20,7 @@ export const command = define({
     'kubb studio list',
     'kubb studio permissions',
     'kubb studio unpair',
-    'kubb studio snapshot',
+    'kubb studio build',
     'kubb studio push --runner <runner>',
   ].join('\n'),
   subCommands: {
@@ -31,7 +31,7 @@ export const command = define({
     unpair: unpairCommand,
     list: listCommand,
     permissions: permissionsCommand,
-    snapshot: snapshotCommand,
+    build: buildCommand,
     push: pushCommand,
   },
 })

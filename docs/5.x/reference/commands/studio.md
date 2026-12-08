@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb studio - Connect a project to Kubb Studio
-description: Command reference for kubb studio. Start and stop a project's connection to Kubb Studio, pair it, manage permissions, and publish CI snapshots.
+description: Command reference for kubb studio. Start and stop a project's connection to Kubb Studio, pair it, manage permissions, and publish CI builds.
 outline:
   - 2
   - 3
@@ -75,17 +75,17 @@ When Studio later rejects the token of a runner paired with a code, the CLI forg
 
 The first argument picks the action. Without one, `kubb studio` runs `run`.
 
-| Action        | What it does                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `start`       | Pairs when needed, resolves permissions, then connects in the background. `--attach` stays in the terminal.       |
-| `run`         | Like `start`, but stays in the terminal. `--detach` runs it in the background.                                    |
-| `stop`        | Stops the background worker and keeps its pairing                                                                 |
-| `pair`        | Pairs this machine again without a session. Saved permissions reset.                                              |
-| `unpair`      | Stops the worker and forgets this project's token                                                                 |
-| `list`        | Lists every project on this machine paired with Studio, with its runner, Studio URL, and background worker        |
-| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                   |
-| `snapshot`    | Generates, packs, and uploads a snapshot, then exits. See [Publish snapshots from CI](/docs/5.x/integrations/ci). |
-| `push`        | Pushes an OpenAPI spec to a connected runner, which saves it and generates from it. See [Push](#push).            |
+| Action        | What it does                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `start`       | Pairs when needed, resolves permissions, then connects in the background. `--attach` stays in the terminal. |
+| `run`         | Like `start`, but stays in the terminal. `--detach` runs it in the background.                              |
+| `stop`        | Stops the background worker and keeps its pairing                                                           |
+| `pair`        | Pairs this machine again without a session. Saved permissions reset.                                        |
+| `unpair`      | Stops the worker and forgets this project's token                                                           |
+| `list`        | Lists every project on this machine paired with Studio, with its runner, Studio URL, and background worker  |
+| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                             |
+| `build`       | Generates, packs, and uploads a build, then exits. See [Publish builds from CI](/docs/5.x/integrations/ci). |
+| `push`        | Pushes an OpenAPI spec to a connected runner, which saves it and generates from it. See [Push](#push).      |
 
 Studio can stop a runner too, from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
@@ -127,7 +127,7 @@ A `-` marks a value Kubb does not know, such as the folder of a project paired b
 
 ## Options
 
-`start` and `pair` take the connection and permission flags. `list` takes none, and `snapshot` and `push` each have their own set.
+`start` and `pair` take the connection and permission flags. `list` takes none, and `build` and `push` each have their own set.
 
 ### Connection
 
@@ -143,9 +143,9 @@ A `-` marks a value Kubb does not know, such as the folder of a project paired b
 
 Each `--allow-*` flag grants one permission and is off by default. [Permissions](/docs/5.x/reference/permissions) lists them.
 
-### Snapshot
+### Build
 
-`snapshot` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It reads the organization CI API key from `KUBB_TOKEN`.
+`build` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It reads the organization CI API key from `KUBB_TOKEN`.
 
 | Flag                          | Default             | What it does                                                                  |
 | ----------------------------- | ------------------- | ----------------------------------------------------------------------------- |
@@ -155,10 +155,10 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 | `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                         |
 | `--json`                      | `false`             | Prints the result as one JSON object                                          |
 
-`snapshot` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `snapshot` there.
+`build` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `build` there.
 
 > [!IMPORTANT]
-> `snapshot` builds the package's `dist` files with tsdown, the project's own or the one on `PATH`. Install it with `npm i -D tsdown --legacy-peer-deps`, or with `npm i -g tsdown` in CI. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it. See [Prerequisites](/docs/5.x/integrations/ci#prerequisites).
+> `build` compiles the package's `dist` files with tsdown, the project's own or the one on `PATH`. Install it with `npm i -D tsdown --legacy-peer-deps`, or with `npm i -g tsdown` in CI. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) installs it. See [Prerequisites](/docs/5.x/integrations/ci#prerequisites).
 
 ### Push {#push}
 
@@ -187,18 +187,18 @@ Without a path, `push` sends the file set as `input` in `kubb.config.ts`. To sen
 - A busy managed runner queues the run. A busy Docker or CLI runner saves the spec, and `push` retries the run for up to 5 minutes.
 - An offline runner fails the push with status 503.
 
-## Snapshot output
+## Build output
 
-`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `snapshotIdUrl`, `expiresAt`, and `runnerUrl`.
+`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`.
 
 - It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
-- It adds `changes` and `branchChanges` when a comparison exists. Each holds the `base` snapshot and the file paths in `added`, `modified`, and `deleted`.
-- Installing a snapshot needs a separate `registry` API key.
+- It adds `changes` and `branchChanges` when a comparison exists. Each holds the `base` build and the file paths in `added`, `modified`, and `deleted`.
+- Installing a build needs a separate `registry` API key.
 
-| Field           | Compared with                                                                                                                                                                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `changes`       | The previous snapshot on the same pull request or branch.                                                                                                                                                                                                          |
-| `branchChanges` | The latest snapshot of the `--base-id` runner, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that runner. `baseFound` is `false` when that runner does not exist yet, and `true` when it has no snapshot of this package. |
+| Field           | Compared with                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `changes`       | The previous build on the same pull request or branch.                                                                                                                                                                                                       |
+| `branchChanges` | The latest build of the `--base-id` runner, or of the base branch of a GitHub pull request or GitLab merge request. `branch` names that runner. `baseFound` is `false` when that runner does not exist yet, and `true` when it has no build of this package. |
 
 A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with each diagnostic's `code`, `severity`, `message`, `location`, `help`, and `docsUrl`, and exits with `1`.
 
@@ -218,30 +218,30 @@ See [Studio runner](#studio-runner) for where the runner finds extensions.
 
 ## Exit codes
 
-| Code  | When                                                                                                                                |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | The action succeeds, or `b` hands the connection to the background worker.                                                          |
-| `1`   | The action fails.                                                                                                                   |
-| `2`   | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio snapshot`, or an unknown flag. |
-| `130` | Ctrl+C or `SIGINT` disconnects a connection that runs in the terminal.                                                              |
-| `143` | `SIGTERM` disconnects it.                                                                                                           |
+| Code  | When                                                                                                                             |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | The action succeeds, or `b` hands the connection to the background worker.                                                       |
+| `1`   | The action fails.                                                                                                                |
+| `2`   | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio build`, or an unknown flag. |
+| `130` | Ctrl+C or `SIGINT` disconnects a connection that runs in the terminal.                                                           |
+| `143` | `SIGTERM` disconnects it.                                                                                                        |
 
 ## Less common cases {#less-common-cases}
 
-### CI snapshots {#studio-ci-snapshots}
+### CI builds {#studio-ci-builds}
 
-In CI, `kubb studio snapshot` identifies the CI runner and compares the new snapshot with earlier ones. It uploads with `POST /v1/snapshots` to the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio`. A Studio on `localhost` takes it on its own origin. On GitHub Actions, the upload also names the repository and the pull request of the run.
+In CI, `kubb studio build` identifies the CI runner and compares the new build with earlier ones. It uploads with `POST /v1/builds` to the `--url` host with `api.` in front, such as `https://api.kubb.studio` for `https://kubb.studio`. A Studio on `localhost` takes it on its own origin. On GitHub Actions, the upload also names the repository and the pull request of the run.
 
-The CLI sends `Prefer: respond-async`. A Studio that stores the snapshot in the background answers `202`, and the CLI polls `GET /v1/snapshots/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
+The CLI sends `Prefer: respond-async`. A Studio that stores the build in the background answers `202`, and the CLI polls `GET /v1/builds/{id}` with the CI key until it is stored. It fails when Studio reports that storing failed, or after 5 minutes.
 
 #### GitLab CI
 
-| Pipeline      | CI runner                                          | Compared with                                                                                           |
-| ------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Merge request | One runner per merge request                       | `branchChanges`: the target branch's latest snapshot. `changes`: the merge request's previous pipeline. |
-| Branch        | One runner per branch, the default branch included | `changes`: the branch's previous pipeline.                                                              |
+| Pipeline      | CI runner                                          | Compared with                                                                                        |
+| ------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Merge request | One runner per merge request                       | `branchChanges`: the target branch's latest build. `changes`: the merge request's previous pipeline. |
+| Branch        | One runner per branch, the default branch included | `changes`: the branch's previous pipeline.                                                           |
 
-A merge request snapshot records the head commit of the source branch. Pass `--id` to group runs another way.
+A merge request build records the head commit of the source branch. Pass `--id` to group runs another way.
 
 ### Studio runner {#studio-runner}
 

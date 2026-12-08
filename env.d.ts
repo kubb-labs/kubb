@@ -30,7 +30,7 @@ declare global {
        */
       KUBB_REGISTRY?: string
       /**
-       * Organization CI API key for `kubb studio snapshot`.
+       * Organization CI API key for `kubb studio build`.
        */
       KUBB_TOKEN?: string
       /**

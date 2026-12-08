@@ -1,35 +1,35 @@
 ---
 layout: doc
-title: Publish Kubb snapshots with GitLab CI
-description: Add a GitLab CI job that runs kubb studio snapshot on each merge request and compares the generated files with the target branch and the previous pipeline.
+title: Publish Kubb builds with GitLab CI
+description: Add a GitLab CI job that runs kubb studio build on each merge request and compares the generated files with the target branch and the previous pipeline.
 order: 4
 navigation:
   title: GitLab CI
   icon: i-simple-icons-gitlab
 ---
 
-# Publish Kubb snapshots with GitLab CI
+# Publish Kubb builds with GitLab CI
 
-A GitLab job runs `kubb studio snapshot` on each merge request and protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later, `tsdown`, and a CI key stored as `KUBB_TOKEN`.
+A GitLab job runs `kubb studio build` on each merge request and protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later, `tsdown`, and a CI key stored as `KUBB_TOKEN`.
 
 ## Add the job
 
 Store `KUBB_TOKEN` as a masked and **Protected** CI/CD variable, so only pipelines for protected branches get it. Commit your npm lockfile, so `npm ci` is the only setup:
 
 ```yaml [.gitlab-ci.yml]
-snapshot:
+kubb-build:
   stage: build
   image: node:22
   script:
     - npm ci
-    - npx kubb studio snapshot
+    - npx kubb studio build
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $KUBB_TOKEN
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $KUBB_TOKEN
 ```
 
-- The second rule snapshots every protected branch, such as `main`, so each merge request has a target branch snapshot to compare with.
-- Kubb names a branch snapshot after GitLab's branch slug, so `release/1.0` and `release-1.0` share one. Give protected branches names that stay distinct as slugs.
+- The second rule builds every protected branch, such as `main`, so each merge request has a target branch build to compare with.
+- Kubb names a branch build after GitLab's branch slug, so `release/1.0` and `release-1.0` share one. Give protected branches names that stay distinct as slugs.
 - Both rules need `KUBB_TOKEN`, so a pipeline without it, such as one for an unprotected branch or a fork, skips the job before `npm ci`.
 
 > [!IMPORTANT]
@@ -42,7 +42,7 @@ Save the `--json` output and run this script, which updates one note per merge r
 ```yaml [.gitlab-ci.yml]
 script:
   - npm ci
-  - npx kubb studio snapshot --json > snapshot.json
+  - npx kubb studio build --json > build.json
   - '[ -z "$CI_MERGE_REQUEST_IID" ] || [ -z "$GITLAB_API_TOKEN" ] || node scripts/kubb-note.mjs'
 ```
 
@@ -58,16 +58,16 @@ script:
 ```js [scripts/kubb-note.mjs]
 import { readFileSync } from 'node:fs'
 
-const snapshot = JSON.parse(readFileSync('snapshot.json', 'utf8'))
-const marker = '<!-- kubb-snapshot -->'
+const build = JSON.parse(readFileSync('build.json', 'utf8'))
+const marker = '<!-- kubb-build -->'
 const counts = (c) => `${c.added.length} added · ${c.modified.length} modified · ${c.deleted.length} deleted`
-const lines = [marker, `Kubb snapshot: \`npm i ${snapshot.url}\``]
+const lines = [marker, `Kubb build: \`npm i ${build.url}\``]
 
-const { branchChanges: branch, changes } = snapshot
+const { branchChanges: branch, changes } = build
 if (branch) {
   if (branch.base) lines.push(`Changes against \`${branch.branch}\`: ${counts(branch)}`)
-  else if (branch.baseFound) lines.push(`No snapshot of \`${branch.branch}\` for this package yet`)
-  else lines.push(`No snapshot of \`${branch.branch}\` to compare with`)
+  else if (branch.baseFound) lines.push(`No build of \`${branch.branch}\` for this package yet`)
+  else lines.push(`No build of \`${branch.branch}\` to compare with`)
 }
 if (changes?.base) lines.push(`Changes since ${changes.base.commit?.slice(0, 7) ?? changes.base.createdAt}: ${counts(changes)}`)
 
@@ -85,4 +85,4 @@ if (!response.ok) throw new Error(`GitLab answered ${response.status}`)
 
 ::
 
-To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/integrations/ci#review-the-snapshot) and [Install the snapshot](/docs/5.x/integrations/ci#install-the-snapshot).
+To install a build or read it in Studio, see [Review the build](/docs/5.x/integrations/ci#review-the-build) and [Install the build](/docs/5.x/integrations/ci#install-the-build).

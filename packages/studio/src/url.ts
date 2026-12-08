@@ -39,7 +39,7 @@ const IP_HOST = /^(\d{1,3}\.){3}\d{1,3}$|^\[[\da-f:.]+\]$/i
  *
  * @example
  * ```ts
- * publicApiUrl({ studioUrl: 'https://kubb.studio', path: '/snapshots' }).href // 'https://api.kubb.studio/v1/snapshots'
+ * publicApiUrl({ studioUrl: 'https://kubb.studio', path: '/builds' }).href // 'https://api.kubb.studio/v1/builds'
  * ```
  */
 export function publicApiUrl({ studioUrl, path }: { studioUrl: string; path: string }): URL {

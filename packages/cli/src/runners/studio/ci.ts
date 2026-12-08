@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import process from 'node:process'
 
 /**
- * Stable identity for the CI runner a snapshot run registers or reuses.
+ * Stable identity for the CI runner a build run registers or reuses.
  */
 export type CiContext = {
   /**
@@ -13,7 +13,7 @@ export type CiContext = {
    * Runner display name shown in Studio.
    */
   name: string
-  /** The commit this run builds, so the next snapshot can diff against it. */
+  /** The commit this run builds, so the next build can diff against it. */
   commit?: string
   /** The branch a pull request merges into, and the `id` runs on that branch register under. */
   base?: { branch: string; id: string }

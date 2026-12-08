@@ -55,7 +55,7 @@ export type StudioOptions = {
   logLevel?: CLIOptions['logLevel']
 }
 
-export type SnapshotOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
+export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'logLevel'> & {
   /**
    * Stable identity for the CI runner. Falls back to CI auto-detection.
    */
@@ -305,7 +305,7 @@ export async function prepareConnection(options: StudioOptions, signal?: AbortSi
       throw new Diagnostics.Error({
         code: Diagnostics.code.studioNotPaired,
         severity: 'error',
-        message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio snapshot\` instead, or run \`kubb studio pair\` on a machine with a browser.`,
+        message: `Not paired with ${options.studioUrl}. In CI, run \`kubb studio build\` instead, or run \`kubb studio pair\` on a machine with a browser.`,
       })
     }
     return login(options, { signal })

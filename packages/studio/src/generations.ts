@@ -45,7 +45,7 @@ export type KeptGeneration = {
 }
 
 /**
- * The content fingerprint Studio compares snapshots by. Runner generations and CI uploads must agree on it.
+ * The content fingerprint Studio compares builds by. Runner generations and CI uploads must agree on it.
  */
 export const hashOf = (content: string) => createHash('sha1').update(content).digest('hex').slice(0, 16)
 
