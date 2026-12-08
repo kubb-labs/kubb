@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Kubb ecosystem - Projects, articles, and tutorials
-description: Projects built with Kubb, articles and tutorials about Kubb, and the ecosystem lists that include it.
+description: Projects built with Kubb, articles and tutorials about Kubb and Kubb Studio, and the ecosystem lists that include it.
 outline: [2, 3]
 order: 3
 navigation:
@@ -61,6 +61,18 @@ Antoine Laurent compares Kubb, Hey API, Orval, and openapi-typescript (in French
 
 :::card{title="Best OpenAPI TypeScript Client Generators in 2027" to="https://apidog.com/blog/best-openapi-typescript-client-generators/"}
 Apidog benchmarks Kubb, Hey API, Orval, and openapi-typescript on GitHub's REST spec.
+:::
+
+::
+
+## Kubb Studio
+
+Articles and reviews that cover [Kubb Studio](https://kubb.studio), the hosted platform for Kubb.
+
+::card-group
+
+:::card{title="5 OpenAPI-to-SDK Generators to Try in 2027" to="https://nordicapis.com/5-openapi-to-sdk-generators-to-try-in-2027/"}
+Nordic APIs reviews five SDK generators, Kubb Studio included.
 :::
 
 ::
