@@ -1,22 +1,32 @@
-<p align="center">
-  <a href="https://kubb.studio">kubb.studio</a> ·
-  <a href="https://kubb.dev">kubb.dev</a> ·
-  <a href="https://github.com/kubb-labs/kubb/issues">Report a Bug</a> ·
-  <a href="https://github.com/kubb-labs/kubb/issues">Request a Feature</a>
-</p>
-<p align="center">
-  <a href="https://github.com/kubb-labs/kubb/blob/main/docker/runner/LICENSE"><img alt="license" src="https://shieldcn.dev/badge/license-MIT-blue.svg?variant=secondary&size=xs&theme=zinc&mode=dark"></a>
-</p>
+# Kubb Runner
 
----
+The Kubb Runner runs [Kubb](https://kubb.dev) on your own machine and connects it to
+[Kubb Studio](https://kubb.studio). Studio sends the job, and the runner generates the code. Your OpenAPI
+spec and generated files stay on your infrastructure.
 
-**kubb.runner** runs [Kubb](https://kubb.dev) on your own machine and connects it to
-[Kubb Studio](https://kubb.studio). Your OpenAPI spec and generated files stay on your infrastructure.
+## Get started
 
-## Quick start
+1. Start the runner:
+
+   ```bash
+   docker run --name kubb-runner \
+     -p 3000:3000 \
+     -v runner_kv:/home/kubb/.kubb/cache \
+     kubblabs/kubb-runner
+   ```
+
+2. Read the logs. On its first start the runner prints a URL and a code.
+3. Open the URL as a Studio admin and approve the code.
+
+The runner is now listed in Studio. The `runner_kv` volume keeps the pairing, so a restart reconnects
+without a new code.
+
+## Use your own project
+
+The image ships a sample config and spec in `/kubb/runner/data`. Mount your own files over them:
 
 ```bash
-docker run --env-file .env \
+docker run --name kubb-runner \
   -p 3000:3000 \
   -v runner_kv:/home/kubb/.kubb/cache \
   -v ./kubb.config.ts:/kubb/runner/data/kubb.config.ts \
@@ -24,17 +34,10 @@ docker run --env-file .env \
   kubblabs/kubb-runner
 ```
 
-`--env-file` needs an existing `.env` file; an empty one is fine. The `runner_kv` volume keeps the
-connection across restarts. Bind-mounting `kubb.config.ts` and `openapi.yaml` is optional, since the image
-ships defaults in `/kubb/runner/data`. The spec file name must match `input` in `kubb.config.ts`, which is
-`./openapi.yaml` in the shipped config.
+The spec file name must match `input` in `kubb.config.ts`. The shipped config uses `./openapi.yaml`.
 
-The image starts with an empty plugin list. Install the extensions your project needs before generating.
-To install them from Studio, set `KUBB_RUNNER_ALLOW_INSTALL=true` and `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`
-in `.env`. You can also install them in a derived image and supply your own Kubb config.
-
-On its first start the runner logs a URL and a code. Open the URL as a Studio admin and approve the
-code.
+The image starts with an empty plugin list, so install the plugins your project needs before you generate.
+To install them from Studio, set `KUBB_RUNNER_ALLOW_INSTALL=true` and `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`.
 
 ## Docker Compose
 
@@ -42,9 +45,8 @@ code.
 services:
   runner:
     image: kubblabs/kubb-runner:latest
-    env_file:
-      - path: .env
-        required: false
+    environment:
+      KUBB_RUNNER_ALLOW_WRITE: 'true'
     ports:
       - '3000:3000'
     volumes:
@@ -57,35 +59,62 @@ volumes:
 
 ## Environment variables
 
-| Variable                        | Default               | Description                                                                        |
-| ------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `PORT`                          | `3000`                | Port the server listens on inside the container.                                   |
-| `KUBB_STUDIO_URL`               | `https://kubb.studio` | URL of the Kubb Studio instance to connect to.                                     |
-| `KUBB_RUNNER_SECRET`            | _(generated)_         | Fixed machine id, so pairing again after losing the volume reuses the same runner. |
-| `KUBB_RUNNER_ALLOW_WRITE`       | `false`               | Set to `true` to allow writing generated files to disk.                            |
-| `KUBB_RUNNER_ALLOW_CONFIG_EDIT` | `false`               | Set to `true` to let Studio change plugin options in your config.                  |
-| `KUBB_RUNNER_ALLOW_INSTALL`     | `false`               | Set to `true` to let Studio install plugins from the registry with `kubb add`.     |
-| `KUBB_RUNNER_ALLOW_UPDATE`      | `false`               | Set to `true` to let Studio update installed plugins with `kubb update`.           |
-| `KUBB_RUNNER_ALLOW_REMOVE`      | `false`               | Set to `true` to let Studio remove extensions with `kubb remove`.                  |
-| `KUBB_RUNNER_ALLOW_SAVE_INPUT`  | `false`               | Set to `true` to let Studio save the spec it sends as `input` in your config.      |
-| `KUBB_RUNNER_ALLOW_READ`        | `false`               | Set to `true` to let Studio read generated files.                                  |
-| `KUBB_RUNNER_ALLOW_READ_AST`    | `false`               | Set to `true` to let Studio read the parsed spec.                                  |
-| `KUBB_RUNNER_ALLOW_EXEC`        | `false`               | Set to `true` to run the formatter, linter, and `output.postGenerate`.             |
+Set a variable with `-e NAME=value`, with `--env-file .env`, or under `environment` in Compose.
 
-The [Kubb Studio docs](https://kubb.dev/docs/5.x/integrations/studio) list all variables and the full setup guide.
+### Connection
 
-## Build from source
+| Variable             | Default               | Description                                                                 |
+| -------------------- | --------------------- | --------------------------------------------------------------------------- |
+| `PORT`               | `3000`                | Port the health endpoint listens on inside the container.                   |
+| `KUBB_STUDIO_URL`    | `https://kubb.studio` | Kubb Studio instance to connect to.                                         |
+| `KUBB_RUNNER_SECRET` | _(generated)_         | Fixed machine id. Pairing again after losing the volume reuses this runner. |
 
-From the repository root, run `pnpm install --frozen-lockfile`, then build the runner and image:
+### Permissions
 
-```bash
-pnpm --filter kubb.runner build
-docker build --pull --tag kubb-runner:local docker/runner
-```
+Every permission is off by default. Set a variable to `true` to grant it.
 
-The [publishing workflow](https://github.com/kubb-labs/kubb/blob/main/.github/workflows/docker-runner.yml) smoke-tests the image and publishes it
-for Linux amd64 and arm64. Publishing uses the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` Actions secrets
-with write access to `kubblabs/kubb-runner`.
+| Variable                        | Lets Studio                                           |
+| ------------------------------- | ----------------------------------------------------- |
+| `KUBB_RUNNER_ALLOW_WRITE`       | Write generated files to disk.                        |
+| `KUBB_RUNNER_ALLOW_READ`        | Read generated files.                                 |
+| `KUBB_RUNNER_ALLOW_READ_AST`    | Read the parsed spec.                                 |
+| `KUBB_RUNNER_ALLOW_CONFIG_EDIT` | Change plugin options in your config.                 |
+| `KUBB_RUNNER_ALLOW_SAVE_INPUT`  | Save the spec it sends as `input` in your config.     |
+| `KUBB_RUNNER_ALLOW_INSTALL`     | Install plugins with `kubb add`.                      |
+| `KUBB_RUNNER_ALLOW_UPDATE`      | Update installed plugins with `kubb update`.          |
+| `KUBB_RUNNER_ALLOW_REMOVE`      | Remove plugins with `kubb remove`.                    |
+| `KUBB_RUNNER_ALLOW_EXEC`        | Run the formatter, linter, and `output.postGenerate`. |
+
+### Advanced
+
+| Variable                         | Default             | Description                                                                |
+| -------------------------------- | ------------------- | -------------------------------------------------------------------------- |
+| `KUBB_RUNNER_ROOT`               | `/kubb/runner/data` | Project folder the runner generates in.                                    |
+| `KUBB_RUNNER_CONFIG`             | `kubb.config.ts`    | Path of the Kubb config. A relative path resolves from `KUBB_RUNNER_ROOT`. |
+| `KUBB_RUNNER_MAX_CONCURRENT`     | `1`                 | Number of runner processes to start.                                       |
+| `KUBB_RUNNER_RETRY_TIMEOUT`      | `30000`             | Longest wait between reconnect attempts, in milliseconds.                  |
+| `KUBB_RUNNER_HEARTBEAT_INTERVAL` | `30000`             | Time between heartbeats to Studio, in milliseconds.                        |
+| `KUBB_RUNNER_HEARTBEAT_URL`      | _(unset)_           | URL the runner pings every 5 minutes, for an uptime monitor.               |
+
+Treat `KUBB_RUNNER_SECRET` as a password: keep it in a `.env` file or a secret store, never in a committed
+file.
+
+## Health check
+
+`GET /api/health` on the published port answers `200` with the runner version while the runner is up.
+
+## Tags
+
+- `latest`: the newest image built from the `main` branch.
+- A Kubb version, such as `5.30.1`: the image released with that version.
+
+The same image is on GitHub Container Registry as `ghcr.io/kubb-labs/kubb-runner`.
+
+## Links
+
+- [Kubb Studio docs](https://kubb.dev/docs/5.x/integrations/studio)
+- [Source](https://github.com/kubb-labs/kubb/tree/main/docker/runner)
+- [Report a bug or request a feature](https://github.com/kubb-labs/kubb/issues)
 
 ## License
 
