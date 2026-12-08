@@ -37,6 +37,8 @@ flowchart LR
 | CI       | `KUBB_TOKEN`, in a secret only trusted pipelines can read | Publishing snapshots                           |
 | Registry | `KUBB_REGISTRY_TOKEN`, which `.npmrc` reads               | [Installing a snapshot](#install-the-snapshot) |
 
+On GitHub Actions, [kubb-labs/action](/docs/5.x/integrations/github-actions#add-the-repository-in-studio) needs no CI key for a repository you add in Studio: the action swaps the run's ID token for a key. A job that runs `kubb studio snapshot` itself still needs `KUBB_TOKEN`.
+
 When the config exports an [array](/docs/5.x/reference/configuration#multiple-configurations-array), the snapshot packs every entry's output into one package.
 
 ## Supported providers

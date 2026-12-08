@@ -10,11 +10,22 @@ navigation:
 
 # Publish Kubb snapshots with GitHub Actions
 
-The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio snapshot on each pull request. Its comment lists the generated files that changed against the base branch and the previous run. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later and a CI key stored as `KUBB_TOKEN`.
+The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio snapshot on each pull request. Its comment lists the generated files that changed against the base branch and the previous run. It needs Kubb 5.6.2 or later. It needs no `KUBB_TOKEN` secret once you add the repository in Kubb Studio.
 
-## Add the workflow
+## Add the repository in Studio
 
-Store `KUBB_TOKEN` as an Actions repository secret, then add this workflow:
+Let Studio open the pull request that adds the workflow:
+
+1. In Kubb Studio, open **Settings › Organization › Integrations › GitHub** and connect the GitHub account that owns the repository.
+2. Choose **Add repository**, pick the repository, and choose **Open pull request**.
+3. Merge the pull request. It adds `.github/workflows/kubb.yml`.
+4. When the repository has no `kubb.config.ts`, the first run opens a second pull request, `chore: initialize Kubb`. Merge it too.
+
+You create and store no token. Each run asks GitHub for an ID token and swaps it at Studio for a key that lives one hour and publishes for that repository only.
+
+## Add the workflow by hand
+
+To write the workflow yourself, still add the repository in Studio first: tie a project to it under **Projects › Edit**. Then add this workflow:
 
 ```yaml [.github/workflows/kubb.yml]
 name: Kubb snapshot
@@ -30,6 +41,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Lets the run prove to Kubb Studio which repository it is, in place of a KUBB_TOKEN secret.
+  id-token: write
 
 jobs:
   snapshot:
@@ -37,17 +50,42 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: kubb-labs/action@v0
-        with:
-          token: ${{ secrets.KUBB_TOKEN }}
 ```
 
 > [!NOTE]
-> GitHub gives no secrets to workflows from fork pull requests, so the action skips their snapshot and logs why.
+> GitHub gives workflows from fork pull requests neither secrets nor an ID token, so the action skips their snapshot and logs why.
 
 | Permission             | Lets the action                                                                                                                                                                               |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pull-requests: write` | Post and update the snapshot comment.                                                                                                                                                         |
+| `id-token: write`      | Ask GitHub for the ID token that Studio swaps for a one-hour key. Leave it out when you pass `token`.                                                                                         |
 | `contents: write`      | Open an initialization pull request when the repository has no Kubb config. Also turn on **Allow GitHub Actions to create and approve pull requests** under **Settings › Actions › General**. |
+
+## Trusted workflow
+
+Studio trusts one workflow file per repository. The pull request from Studio pins `.github/workflows/kubb.yml`. A run from another workflow file is refused with a message that names the trusted file.
+
+When you rename the workflow file, or run the action from another file, change the pin in Studio: on the **Repositories** tab of the GitHub page, choose **Change workflow** on the row of the repository.
+
+## Use a CI key instead
+
+Use a stored key when the repository is not added in Studio, or when Studio cannot reach GitHub, such as a self-hosted Studio without the GitHub App. Create a CI key as the [prerequisites](/docs/5.x/integrations/ci#prerequisites) describe, store it as the Actions secret `KUBB_TOKEN`, and pass it as `token`. The job then needs no `id-token: write`:
+
+```yaml
+- uses: kubb-labs/action@v0
+  with:
+    token: ${{ secrets.KUBB_TOKEN }}
+```
+
+## Remove the token
+
+A repository that publishes with `KUBB_TOKEN` can drop it:
+
+1. Add the repository in Studio: tie a project to it under **Projects › Edit**. Its row on the GitHub page shows **Uses KUBB_TOKEN**.
+2. In the workflow, add `id-token: write` under `permissions` and remove the `token` input of `kubb-labs/action`.
+3. Merge the change. After the next snapshot the row shows **Connected**.
+4. Choose **Pin workflow** on the row and enter the path of the workflow file.
+5. Delete the `KUBB_TOKEN` secret on GitHub and revoke the key in Studio, under **Settings › Organization › Integrations › CI**.
 
 The [GitHub Action reference](/docs/5.x/reference/github-actions) lists inputs, outputs such as `tarball-url`, and runtime behavior.
 
@@ -60,7 +98,9 @@ To install a snapshot or read it in Studio, see [Review the snapshot](/docs/5.x/
 If a step before the action installs dependencies, the action skips its own install. Set `install: false` to turn the install off.
 
 > [!WARNING]
-> Install scripts run as the same user as the action. The action keeps its inputs, such as `token`, and its runtime tokens out of their environment, but they get the rest, such as a `GITHUB_TOKEN` set in `env:`. Keep secrets out of the job's `env:`, and install in an earlier step if you don't trust your dependencies' install scripts.
+> Install scripts run as the same user as the action. The action keeps its inputs, such as `token`, and its runtime tokens out of their environment, but they get the rest, such as a `GITHUB_TOKEN` set in `env:`. Keep secrets out of the job's `env:`.
+>
+> An earlier install step does not protect the ID token. With `id-token: write` on the job, every `run` step can ask GitHub for an ID token and swap it for the repository's key. If you don't trust your dependencies' install scripts, let the action install, or install in a separate job without `id-token: write`.
 
 To install with a cache, which makes runs faster, add the steps before the action. This example uses npm. For pnpm, Yarn, or Bun, use that manager's setup step and install command:
 
@@ -72,8 +112,6 @@ To install with a cache, which makes runs faster, add the steps before the actio
     cache: npm
 - run: npm ci
 - uses: kubb-labs/action@v0
-  with:
-    token: ${{ secrets.KUBB_TOKEN }}
 ```
 
 ### Supply-chain protection
@@ -100,6 +138,4 @@ Install Safe Chain in a step before the action, then verify the shim of each pac
     npx safe-chain-verify | grep -F 'OK: Safe-chain works!'
     pnpm safe-chain-verify | grep -F 'OK: Safe-chain works!'
 - uses: kubb-labs/action@v0
-  with:
-    token: ${{ secrets.KUBB_TOKEN }}
 ```
