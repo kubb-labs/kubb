@@ -1,0 +1,10 @@
+**
+!dist/
+!dist/**
+!package.json
+!data/
+!data/.npmrc
+!data/package.json
+!data/package-lock.json
+!data/kubb.config.ts
+!data/openapi.yaml

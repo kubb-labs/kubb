@@ -1,0 +1,13 @@
+{
+  "name": "kubb-runner-project",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@kubb/core": "5.34.2",
+    "@kubb/renderer-jsx": "5.34.2",
+    "@kubb/studio": "5.34.2",
+    "jiti": "2.7.0",
+    "kubb": "5.34.2",
+    "tinyexec": "1.4.0"
+  }
+}

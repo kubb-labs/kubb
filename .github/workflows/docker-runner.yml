@@ -1,0 +1,177 @@
+name: Build and Publish Runner Docker Image
+
+on:
+  push:
+    branches:
+      - main
+      - alpha
+      - beta
+    paths: &paths
+      - 'docker/runner/**'
+      - 'configs/base.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/docker-runner.yml'
+  # Builds and smoke tests the image without pushing it.
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Docker image tag'
+        required: false
+        default: 'latest'
+
+env:
+  REGISTRY_GHCR: ghcr.io
+  REGISTRY_DOCKER: docker.io
+  IMAGE_NAME: kubb-runner
+  NODE_OPTIONS: '--max-old-space-size=4096'
+  # Funnel the free-text workflow_dispatch input through env so the docker
+  # metadata-action arg is read from a single, fixed location.
+  TAG: ${{ inputs.tag || 'latest' }}
+
+permissions: {}
+
+jobs:
+  smoke:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Tools
+        uses: kubb-labs/config/.github/setup@529a68e58c8348c787f88461593f3d16fe60bb22 # main
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build Runner
+        run: pnpm --filter kubb.runner build
+
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./docker/runner
+          load: true
+          tags: kubb-runner:smoke
+          cache-from: type=gha
+
+      - name: Check that the build and image use the same runtime dependencies
+        working-directory: docker/runner
+        run: node -e "require('node:assert/strict').deepEqual(require('./package.json').dependencies, require('./data/package.json').dependencies)"
+
+      - name: Audit the runtime dependencies
+        working-directory: docker/runner/data
+        run: npm audit --audit-level=high
+
+      # A placeholder token skips pairing, and the closed Studio port keeps the runner off kubb.studio.
+      - name: Smoke test the image
+        run: |
+          docker run --rm --env KUBB_DISABLE_TELEMETRY=1 --entrypoint sh kubb-runner:smoke -ec '
+            cd /kubb/runner/data
+            test ! -d node_modules/@kubb/plugin-ts
+            node --input-type=module -e "import config from \"./kubb.config.ts\"; if (config.plugins.some(({ name }) => name !== \"plugin-barrel\")) process.exit(1)"
+            node node_modules/kubb/bin/kubb.js generate
+          '
+          docker run --detach --name runner --publish 3000:3000 --env KUBB_STUDIO_URL=http://127.0.0.1:9 --env KUBB_RUNNER_TOKEN=smoke kubb-runner:smoke
+          curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/api/health || { docker logs runner; exit 1; }
+
+  build-and-push:
+    needs: smoke
+    if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Tools
+        uses: kubb-labs/config/.github/setup@529a68e58c8348c787f88461593f3d16fe60bb22 # main
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build Runner
+        run: pnpm --filter kubb.runner build
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY_GHCR }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY_DOCKER }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: |
+            ${{ env.REGISTRY_GHCR }}/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+            ${{ env.REGISTRY_DOCKER }}/kubblabs/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix={{branch}}-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ env.TAG }},enable=${{ github.event_name == 'workflow_dispatch' }}
+
+      - name: Build and push Docker image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./docker/runner
+          file: ./docker/runner/Dockerfile
+          push: true
+          pull: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64,linux/arm64
+          # buildx enables implicit provenance/SBOM attestations by default,
+          # which triggers a spurious 403 from GHCR when finalizing the
+          # multi-platform manifest list. We attest explicitly below instead.
+          provenance: false
+          sbom: false
+          build-args: |
+            NODE_VERSION=22
+
+      - name: Generate artifact attestation
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        continue-on-error: true
+        with:
+          subject-name: ${{ env.REGISTRY_GHCR }}/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Update Docker Hub description
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
+        continue-on-error: true
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: kubblabs/${{ env.IMAGE_NAME }}
+          readme-filepath: ./docker/runner/README.md

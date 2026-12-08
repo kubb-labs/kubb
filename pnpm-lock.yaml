@@ -251,6 +251,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  docker/runner:
+    dependencies:
+      '@kubb/core':
+        specifier: 5.34.2
+        version: 5.34.2
+      '@kubb/renderer-jsx':
+        specifier: 5.34.2
+        version: 5.34.2(@kubb/ast@5.34.2)
+      '@kubb/studio':
+        specifier: 5.34.2
+        version: 5.34.2
+      jiti:
+        specifier: 2.7.0
+        version: 2.7.0
+      kubb:
+        specifier: 5.34.2
+        version: 5.34.2(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.4.0)(unplugin@3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))))(@nuxt/schema@4.7.1)(@rspack/core@2.3.6)(@scalar/openapi-types@0.9.10)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+      tinyexec:
+        specifier: 1.4.0
+        version: 1.4.0
+    devDependencies:
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.8(typescript@7.0.2)
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+
   internals/shared:
     devDependencies:
       '@internals/utils':
@@ -1305,6 +1333,63 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@kubb/adapter-oas@5.34.2':
+    resolution: {integrity: sha512-X7LQ2e0Zdo8nMVV/TyoN88IymY4MBNTMu0Nsv/3ITRZka1R7yahd/Vh4sd1wSHudIEGCGoAY0/FxD75UOJ8KZw==}
+    engines: {node: '>=22.22'}
+
+  '@kubb/ast@5.34.2':
+    resolution: {integrity: sha512-vk3ZqSvqoQdYWkYwRTJMo0B26Yv0EfIlZ6eg+TpKBl8+c82rfNcL+McHslNYqYmWhaMOELsXewXx31+XfZ3Z6w==}
+    engines: {node: '>=22.22'}
+
+  '@kubb/cli@5.34.2':
+    resolution: {integrity: sha512-+N5eJX0+Wr0pZbufuXom0i+gz3VPXqByOB//ec89ThiKHgAECe/W0BwW8KFQRr/3p3dbipiUxe0z4PJuqAg83Q==}
+    engines: {node: '>=22.22'}
+    hasBin: true
+    peerDependencies:
+      '@kubb/adapter-oas': 5.34.2
+      '@kubb/studio': 5.34.2
+    peerDependenciesMeta:
+      '@kubb/adapter-oas':
+        optional: true
+      '@kubb/studio':
+        optional: true
+
+  '@kubb/core@5.34.2':
+    resolution: {integrity: sha512-M/Z0jTowXGA2dCUyYuRRszP67bIXdm5lrSj4sXvwkmmCnfsnUAafjGpFwTSyxu9+D3aRo9/aMnRrVoIC8icAkA==}
+    engines: {node: '>=22.22'}
+
+  '@kubb/kit@5.34.2':
+    resolution: {integrity: sha512-iNlOkam7cewRwV7ZqwGbfuCDRDPDcVWddAgwfey+xHdAmm35UE25s+I3vzYTwlhGZuGSrEaynadyByv8qfdd/w==}
+    engines: {node: '>=22.22'}
+
+  '@kubb/parser-md@5.34.2':
+    resolution: {integrity: sha512-WcMtmmlnypTUh6zXWWPyj++AE5yg6VrlEA5ZohPlO5JBXzrFnGetCn47DGSG+zOJFN3DEmOXmWdEVXGdPImCmQ==}
+    engines: {node: '>=22.22'}
+    peerDependencies:
+      '@kubb/ast': ^5.34.2
+      '@kubb/core': ^5.34.2
+
+  '@kubb/parser-ts@5.34.2':
+    resolution: {integrity: sha512-d82nl8Se4a6BbGEZZ26jF9faFdc7r7ezNWKOSbQl1En1mkUxiDtL0emsaza6XIQahknjAxy9H3RoUwJLmZ0Gsg==}
+    engines: {node: '>=22.22'}
+    peerDependencies:
+      '@kubb/ast': ^5.34.2
+      '@kubb/core': ^5.34.2
+
+  '@kubb/plugin-barrel@5.34.2':
+    resolution: {integrity: sha512-AatNJ4y4h9QlDe/zU1snUDYifdMC9TukzqnMSEuLViEeXKV3anf0IYreoqLW+UeF5wKjmODjEOTEbJQwTvRrcA==}
+    engines: {node: '>=22.22'}
+
+  '@kubb/renderer-jsx@5.34.2':
+    resolution: {integrity: sha512-Mrk5CYoDzjB+rWEhFm/AeMgZAAERTLbjHaMqOaxmVVwUZULovES5LYbfPb3//zh8sWz0WAMG/HnUP/4CDXPgHg==}
+    engines: {node: '>=22.22'}
+    peerDependencies:
+      '@kubb/ast': ^5.34.2
+
+  '@kubb/studio@5.34.2':
+    resolution: {integrity: sha512-Cp/YapxKDjJb0LJn9Ra4dSHnXWM+q4WYZy75fHApx/k8iYqteGCxemwtD1qNzg4KkRdUvmf23XFIjb7d059ZMQ==}
+    engines: {node: '>=22.22'}
 
   '@manypkg/find-root@3.1.0':
     resolution: {integrity: sha512-BcSqCyKhBVZ5YkSzOiheMCV41kqAFptW6xGqYSTjkVTl9XQpr+pqHhwgGCOHQtjDCv7Is6EFyA14Sm5GVbVABA==}
@@ -2976,6 +3061,11 @@ packages:
     resolution: {integrity: sha512-dhG34DXATL5hSxJbIexCft8FChFXtmskoZYnoPWjXQuebWYCNkVeV3KkGegCK9CP1oswI/vQibS2GY7Em/sJJA==}
     engines: {node: '>= 8'}
 
+  kubb@5.34.2:
+    resolution: {integrity: sha512-otXPd8aBv4FANZOUdipywnNxQm0kVrbJ89ww0l7LIBTNq8HfB+pRfaL/tAFAGIy34TpKZ1qOQ9hVjNVwfGd/2g==}
+    engines: {node: '>=22.22'}
+    hasBin: true
+
   launch-editor@2.14.2:
     resolution: {integrity: sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ==}
 
@@ -3578,6 +3668,36 @@ packages:
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
     engines: {node: '>= 0.8'}
+
+  unplugin-kubb@5.34.2:
+    resolution: {integrity: sha512-jwu7kYA0xDKGe6jPQ2dJS1kc+eEGX53brvE5k2mLf95sJ+acH0+eVqdeTdXA7+JaJwGTM04n0BbXMHZqKAlzhA==}
+    engines: {node: '>=22.22'}
+    peerDependencies:
+      '@farmfe/core': ^1.7.0 || ^2.0.0
+      '@nuxt/kit': ^3.14.0 || ^4
+      '@nuxt/schema': ^3.14.0 || ^4
+      esbuild: '*'
+      rolldown: '>=1'
+      rollup: ^3 || ^4
+      vite: '>=3'
+      webpack: ^5
+    peerDependenciesMeta:
+      '@farmfe/core':
+        optional: true
+      '@nuxt/kit':
+        optional: true
+      '@nuxt/schema':
+        optional: true
+      esbuild:
+        optional: true
+      rolldown:
+        optional: true
+      rollup:
+        optional: true
+      vite:
+        optional: true
+      webpack:
+        optional: true
 
   unplugin@3.7.0:
     resolution: {integrity: sha512-GrM2uq3DQo3hvLU2FjeYhooJ8BY9N6j1Fbzgx7Pta3VVJevsD3VP4dPjZkZOS0mLvN8w9zzr9OlP+31bSMyuLw==}
@@ -4368,6 +4488,87 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@kubb/adapter-oas@5.34.2(@scalar/openapi-types@0.9.10)':
+    dependencies:
+      '@kubb/core': 5.34.2
+      '@kubb/kit': 5.34.2
+      '@readme/openapi-parser': 11.0.0(@scalar/openapi-types@0.9.10)
+      '@scalar/openapi-upgrader': 0.5.6
+      api-ref-bundler: 1.1.0
+      js-yaml: 5.5.0
+    transitivePeerDependencies:
+      - '@scalar/openapi-types'
+
+  '@kubb/ast@5.34.2': {}
+
+  '@kubb/cli@5.34.2(@kubb/adapter-oas@5.34.2(@scalar/openapi-types@0.9.10))(@kubb/studio@5.34.2)':
+    dependencies:
+      '@clack/core': 1.6.0
+      '@clack/prompts': 1.9.0
+      '@gunshi/plugin-dryrun': 0.37.3
+      '@kubb/core': 5.34.2
+      '@napi-rs/keyring': 2.1.2
+      chokidar: 6.0.0
+      diff: 9.0.0
+      gunshi: 0.37.3
+      jiti: 2.7.0
+      package-manager-detector: 1.10.0
+      tinyexec: 1.4.0
+      verkit: 0.5.0
+      yuku: 0.30.0
+    optionalDependencies:
+      '@kubb/adapter-oas': 5.34.2(@scalar/openapi-types@0.9.10)
+      '@kubb/studio': 5.34.2
+    transitivePeerDependencies:
+      - '@yuku-toolchain/wasm'
+
+  '@kubb/core@5.34.2':
+    dependencies:
+      '@kubb/ast': 5.34.2
+      tinyexec: 1.4.0
+      verkit: 0.5.0
+
+  '@kubb/kit@5.34.2':
+    dependencies:
+      '@kubb/ast': 5.34.2
+      '@kubb/core': 5.34.2
+      '@kubb/renderer-jsx': 5.34.2(@kubb/ast@5.34.2)
+
+  '@kubb/parser-md@5.34.2(@kubb/ast@5.34.2)(@kubb/core@5.34.2)':
+    dependencies:
+      '@kubb/ast': 5.34.2
+      '@kubb/core': 5.34.2
+      yaml: 2.9.1
+
+  '@kubb/parser-ts@5.34.2(@kubb/ast@5.34.2)(@kubb/core@5.34.2)':
+    dependencies:
+      '@kubb/ast': 5.34.2
+      '@kubb/core': 5.34.2
+      yuku: 0.30.0
+    transitivePeerDependencies:
+      - '@yuku-toolchain/wasm'
+
+  '@kubb/plugin-barrel@5.34.2':
+    dependencies:
+      '@kubb/core': 5.34.2
+      '@kubb/kit': 5.34.2
+
+  '@kubb/renderer-jsx@5.34.2(@kubb/ast@5.34.2)':
+    dependencies:
+      '@kubb/ast': 5.34.2
+      yaml: 2.9.1
+
+  '@kubb/studio@5.34.2':
+    dependencies:
+      '@kubb/ast': 5.34.2
+      '@kubb/core': 5.34.2
+      capnweb: 0.13.1
+      ofetch: 1.5.1
+      tinyexec: 1.4.0
+      yuku: 0.30.0
+    transitivePeerDependencies:
+      - '@yuku-toolchain/wasm'
 
   '@manypkg/find-root@3.1.0':
     dependencies:
@@ -5206,8 +5407,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv-formats@3.0.1(ajv@8.20.0):
-    optionalDependencies:
+  ajv-formats@3.0.1:
+    dependencies:
       ajv: 8.20.0
 
   ajv-keywords@5.1.0(ajv@8.20.0):
@@ -5648,6 +5849,35 @@ snapshots:
 
   klona@2.0.6: {}
 
+  kubb@5.34.2(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.4.0)(unplugin@3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))))(@nuxt/schema@4.7.1)(@rspack/core@2.3.6)(@scalar/openapi-types@0.9.10)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)):
+    dependencies:
+      '@kubb/adapter-oas': 5.34.2(@scalar/openapi-types@0.9.10)
+      '@kubb/ast': 5.34.2
+      '@kubb/cli': 5.34.2(@kubb/adapter-oas@5.34.2(@scalar/openapi-types@0.9.10))(@kubb/studio@5.34.2)
+      '@kubb/core': 5.34.2
+      '@kubb/kit': 5.34.2
+      '@kubb/parser-md': 5.34.2(@kubb/ast@5.34.2)(@kubb/core@5.34.2)
+      '@kubb/parser-ts': 5.34.2(@kubb/ast@5.34.2)(@kubb/core@5.34.2)
+      '@kubb/plugin-barrel': 5.34.2
+      '@kubb/renderer-jsx': 5.34.2(@kubb/ast@5.34.2)
+      '@kubb/studio': 5.34.2
+      unplugin-kubb: 5.34.2(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.4.0)(unplugin@3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))))(@nuxt/schema@4.7.1)(@rspack/core@2.3.6)(@scalar/openapi-types@0.9.10)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+    transitivePeerDependencies:
+      - '@farmfe/core'
+      - '@nuxt/kit'
+      - '@nuxt/schema'
+      - '@rsbuild/core'
+      - '@rspack/core'
+      - '@scalar/openapi-types'
+      - '@yuku-toolchain/wasm'
+      - bun-types-no-globals
+      - esbuild
+      - rolldown
+      - rollup
+      - unloader
+      - vite
+      - webpack
+
   launch-editor@2.14.2:
     dependencies:
       picocolors: 1.1.1
@@ -6015,7 +6245,7 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
+      ajv-formats: 3.0.1
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
       webpack: 5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)
@@ -6196,6 +6426,34 @@ snapshots:
   universalify@2.0.1: {}
 
   unpipe@1.0.0: {}
+
+  unplugin-kubb@5.34.2(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.4.0)(unplugin@3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))))(@nuxt/schema@4.7.1)(@rspack/core@2.3.6)(@scalar/openapi-types@0.9.10)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)):
+    dependencies:
+      '@kubb/adapter-oas': 5.34.2(@scalar/openapi-types@0.9.10)
+      '@kubb/ast': 5.34.2
+      '@kubb/core': 5.34.2
+      '@kubb/parser-md': 5.34.2(@kubb/ast@5.34.2)(@kubb/core@5.34.2)
+      '@kubb/parser-ts': 5.34.2(@kubb/ast@5.34.2)(@kubb/core@5.34.2)
+      '@kubb/plugin-barrel': 5.34.2
+      jiti: 2.7.0
+      unplugin: 3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+      yuku: 0.30.0
+    optionalDependencies:
+      '@farmfe/core': 2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1)
+      '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@16.6.1)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.4.0)(unplugin@3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)))
+      '@nuxt/schema': 4.7.1
+      esbuild: 0.28.2
+      rolldown: 1.4.0
+      rollup: 4.70.0
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      webpack: 5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)
+    transitivePeerDependencies:
+      - '@rsbuild/core'
+      - '@rspack/core'
+      - '@scalar/openapi-types'
+      - '@yuku-toolchain/wasm'
+      - bun-types-no-globals
+      - unloader
 
   unplugin@3.7.0(@farmfe/core@2.0.1(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@8.1.1)(terser@5.51.4)(yaml@2.9.1))(@rspack/core@2.3.6)(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)):
     dependencies:

@@ -1,0 +1,45 @@
+x-healthcheck-node: &healthcheck-node
+  test:
+    [
+      'CMD',
+      'node',
+      '-e',
+      "fetch('http://localhost:' + (process.env.PORT || '3000') + '/api/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))",
+    ]
+  interval: 15s
+  timeout: 10s
+  start_period: 60s
+  retries: 5
+
+services:
+  runner:
+    image: kubblabs/kubb-runner:latest
+    # Recreating the container picks up the latest image.
+    pull_policy: always
+    #    build:
+    #      context: .
+    container_name: kubb-runner
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: 80
+    #      KUBB_RUNNER_ALLOW_WRITE: 'false'
+    #      KUBB_RUNNER_ALLOW_CONFIG_EDIT: 'false'
+    #      KUBB_RUNNER_ALLOW_INSTALL: 'false'
+    #      KUBB_RUNNER_ALLOW_UPDATE: 'false'
+    #      KUBB_RUNNER_ALLOW_SAVE_INPUT: 'false'
+    #      KUBB_RUNNER_RETRY_TIMEOUT: '30000'
+    #      KUBB_STUDIO_URL: https://kubb.studio
+    # The paired credentials live here. Keep the volume and a restart reconnects, drop it and the
+    # runner asks to be paired again. The kubb CLI keeps its own credentials per project under
+    # ~/.kubb/projects, so the two never share an identity.
+    volumes:
+      - runner_kv:/home/kubb/.kubb/cache
+    restart: unless-stopped
+    healthcheck: *healthcheck-node
+    # Allow the runner to cancel work and close its connection before forced termination.
+    stop_grace_period: 10s
+
+volumes:
+  runner_kv:
