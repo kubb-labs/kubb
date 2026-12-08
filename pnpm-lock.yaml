@@ -314,9 +314,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
-      diff:
-        specifier: ^9.0.0
-        version: 9.0.0
       tinyexec:
         specifier: 'catalog:'
         version: 1.4.0
@@ -381,9 +378,6 @@ importers:
       chokidar:
         specifier: ^6.0.0
         version: 6.0.0
-      diff:
-        specifier: ^9.0.0
-        version: 9.0.0
       gunshi:
         specifier: ^0.37.3
         version: 0.37.3
@@ -2708,10 +2702,6 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
-
-  diff@9.0.0:
-    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
-    engines: {node: '>=0.3.1'}
 
   dotenv-expand@11.0.7:
     resolution: {integrity: sha512-zIHwmZPRshsCdpMDyVsqGmgyP0yT8GAgXUnkdAoJisxvf33k7yO6OuoKmcTGuXPWSsm8Oh88nZicRLA9Y0rUeA==}
@@ -5382,8 +5372,6 @@ snapshots:
   destr@2.0.5: {}
 
   detect-libc@2.1.2: {}
-
-  diff@9.0.0: {}
 
   dotenv-expand@11.0.7:
     dependencies:

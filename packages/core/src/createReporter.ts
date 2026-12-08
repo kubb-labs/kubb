@@ -36,22 +36,30 @@ export type ReporterPluginFiles = Array<{
   files: Array<string>
 }>
 
+/**
+ * How many files a run added, modified, and deleted, and how many lines it added and deleted across them.
+ */
 export type FileChanges = {
   added: number
   modified: number
   deleted: number
-  linesAdded: number
-  linesRemoved: number
+  additions: number
+  deletions: number
 }
 
 /**
- * One generated file a run added, modified, or deleted, with the lines it gained and lost.
+ * What a run did to one generated file.
  */
-export type ChangedFile = {
+export type FileStatus = 'added' | 'modified' | 'deleted'
+
+/**
+ * One generated file a run added, modified, or deleted, with the lines it added and deleted.
+ */
+export type FileChange = {
   path: string
-  status: 'added' | 'modified' | 'deleted'
-  linesAdded: number
-  linesRemoved: number
+  status: FileStatus
+  additions: number
+  deletions: number
 }
 
 /**
@@ -92,19 +100,19 @@ export type GenerationResult = {
   /**
    * The files counted in `fileChanges`, when the host collected them. Unchanged files are left out.
    */
-  changedFiles?: Array<ChangedFile>
+  changedFiles?: Array<FileChange>
   /**
    * The result previews generation without writing output.
    */
   dryRun?: boolean
   /**
    * Set by `kubb generate --check`. `changed` is `true` when the output on disk is out of date, and
-   * `files` lists what a run would change, with `path` relative to `config.root` and `patch` with `--diff`.
+   * `files` lists what a run would change, with `path` relative to `config.root`.
    * `lockfile` says why formatted files cannot be compared: `missing`, or `disabled` by `--no-lockfile`.
    */
   check?: {
     changed: boolean
-    files: Array<ChangedFile & { patch?: string }>
+    files: Array<FileChange>
     lockfile?: 'missing' | 'disabled'
   }
   status: 'success' | 'failed'

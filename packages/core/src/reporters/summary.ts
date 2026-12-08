@@ -24,48 +24,20 @@ export function plural(count: number, word: string): string {
   return `${count} ${count === 1 ? word : `${word}s`}`
 }
 
-function lineCounts({ linesAdded, linesRemoved }: Pick<FileChanges, 'linesAdded' | 'linesRemoved'>): string {
-  return `${styleText(linesAdded ? 'green' : 'dim', `+${linesAdded}`)} ${styleText(linesRemoved ? 'red' : 'dim', `−${linesRemoved}`)}`
-}
-
-const patchLineColors = [
-  ['@@', 'cyan'],
-  ['+', 'green'],
-  ['-', 'red'],
-  ['\\', 'dim'],
-] as const
-
-/** The hunks of a unified diff, indented under their file. The `=====`, `---`, and `+++` header lines repeat the file line, so they go. */
-function patchLines(patch: string): Array<string> {
-  const lines = patch.split('\n')
-  const start = lines.findIndex((line) => line.startsWith('@@'))
-
-  return lines.slice(start === -1 ? lines.length : start).map((line) => {
-    const color = patchLineColors.find(([prefix]) => line.startsWith(prefix))?.[1]
-    return `    ${color ? styleText(color, line) : line}`
-  })
+function lineCounts({ additions, deletions }: Pick<FileChanges, 'additions' | 'deletions'>): string {
+  return `${styleText(additions ? 'green' : 'dim', `+${additions}`)} ${styleText(deletions ? 'red' : 'dim', `−${deletions}`)}`
 }
 
 /**
- * One block per out-of-date file: its status, path, and line counts, then its hunks when the check
- * holds a diff. Like `git diff` or Biome, a file's diff sits under the file instead of in a list of its own.
+ * One row per out-of-date file: its status, path, and line counts.
  */
-function fileBlocks({ check }: Report): Array<string> {
+function fileRows({ check }: Report): Array<string> {
   if (!check?.changed) return []
   // A loop, not `Math.max(...)`: a first check can list thousands of files, and a spread that long can overflow the stack.
   const pathWidth = check.files.reduce((width, file) => Math.max(width, file.path.length), 0)
-  const lines: Array<string> = []
-  for (const file of check.files) {
-    const head = `  ${styleText(statusTones[file.status], file.status.padEnd(8))}  ${file.path.padEnd(pathWidth)}  ${lineCounts(file)}`
-    if (!file.patch) {
-      lines.push(head)
-      continue
-    }
-    lines.push(head, ...patchLines(file.patch), '')
-  }
-  if (lines.at(-1) !== '') lines.push('')
+  const rows = check.files.map((file) => `  ${styleText(statusTones[file.status], file.status.padEnd(8))}  ${file.path.padEnd(pathWidth)}  ${lineCounts(file)}`)
 
-  return lines
+  return [...rows, '']
 }
 
 /** Why a check shows a file the output passes changed as out of date, and how to fix it. */
@@ -137,10 +109,7 @@ function changeLine({ fileChanges }: Report): string | undefined {
 /** What to run next, when the run left something to do. */
 function fixLine({ check, dryRun, status }: Report): string | undefined {
   if (status === 'failed') return undefined
-  if (check?.changed) {
-    const hasDiff = check.files.some((file) => file.patch)
-    return hasDiff ? 'Run `kubb generate` to update them.' : 'Run `kubb generate` to update them, or `kubb generate --diff` to see the changes.'
-  }
+  if (check?.changed) return 'Run `kubb generate` to update them.'
   if (dryRun && !check) return 'Nothing was written. Run `kubb generate` to write the files.'
 
   return undefined
@@ -190,7 +159,7 @@ function finishedLine(report: Report): string {
 export function formatSummary(report: Report, { showTimings }: { showTimings: boolean }): Array<string> {
   const { text, tone } = verdict(report)
   // A blank line sets the summary apart from the build log above it.
-  const lines = ['', ...fileBlocks(report), ...warningLines(report), styleText(tone, text)]
+  const lines = ['', ...fileRows(report), ...warningLines(report), styleText(tone, text)]
   for (const line of [changeLine(report), fixLine(report), finishedLine(report)]) {
     if (line) lines.push(`  ${line}`)
   }

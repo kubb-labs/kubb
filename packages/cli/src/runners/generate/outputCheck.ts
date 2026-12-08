@@ -1,8 +1,17 @@
 import { join, relative, resolve } from 'node:path'
-import { configProblem, diffHunks, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
-import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
-import { formatPatch } from 'diff'
-import { changeStatusNames, type FileChange, fingerprintFile, forEachChangedFile } from '@internals/shared'
+import { configProblem, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
+import {
+  type Config,
+  createLockfile,
+  Diagnostics,
+  type FileChange,
+  fsStorage,
+  type GenerationResult,
+  hasOutputPasses,
+  memoryStorage,
+  type Storage,
+} from '@kubb/core'
+import { fingerprintFile, forEachChangedFile } from '@internals/shared'
 
 export type Origin = { config: Config; root: string }
 
@@ -11,18 +20,9 @@ const originKey = Symbol('kubb.check.origin')
 type CheckConfig = Config & { [originKey]?: Origin }
 const originOf = (config: Config): Origin => (config as CheckConfig)[originKey]!
 
-export type CheckedFile = NonNullable<GenerationResult['check']>['files'][number]
-
-/** A file a check found out of date, with its unified diff when `--diff` asks for one. */
-export type StaleFile = { file: CheckedFile; patch?: string }
-
-function toStaleFile({ change, root, texts }: { change: FileChange; root: string; texts?: { before: string; after: string } }): StaleFile {
-  const path = toPosixPath(relative(root, change.path))
-  const file = { path, status: changeStatusNames[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 }
-  if (!texts) return { file }
-  const { hunks } = diffHunks(texts.before, texts.after)
-
-  return { file, patch: formatPatch({ oldFileName: `a/${path}`, newFileName: `b/${path}`, oldHeader: undefined, newHeader: undefined, hunks }).trimEnd() }
+/** A change as a check reports it, with `path` relative to the config root in POSIX form. */
+function toStaleFile({ change, root }: { change: FileChange; root: string }): FileChange {
+  return { ...change, path: toPosixPath(relative(root, change.path)) }
 }
 
 /**
@@ -34,13 +34,11 @@ function toStaleFile({ change, root, texts }: { change: FileChange; root: string
 export async function addDeletedFiles({
   origin,
   generated,
-  diff,
   stale,
 }: {
   origin: Origin
   generated: ReadonlySet<string>
-  diff: boolean
-  stale: Array<StaleFile>
+  stale: Array<FileChange>
 }): Promise<void> {
   const outputPath = resolve(origin.root, origin.config.output.path)
   const generatedPaths = new Set([...generated].map(toPosixPath))
@@ -49,13 +47,12 @@ export async function addDeletedFiles({
     if (generatedPaths.has(toPosixPath(filePath))) continue
     const source = await read(filePath).catch(() => null)
     if (source === null) continue
-    const change = { status: 'D', path: filePath, added: 0, removed: fingerprintFile(source).deletedLines } as const
-    stale.push(toStaleFile({ change, root: origin.root, texts: diff ? { before: source, after: '' } : undefined }))
+    const change: FileChange = { path: filePath, status: 'deleted', additions: 0, deletions: fingerprintFile(source).deletedLines }
+    stale.push(toStaleFile({ change, root: origin.root }))
   }
 }
 
 export type OutputCheckOptions = {
-  diff: boolean
   /** Set to `false` to compare without `kubb-lock.json`, so only a file holding the generated text is up to date. */
   lockfile?: boolean
 }
@@ -68,17 +65,11 @@ export type OutputCheckOptions = {
  * writes that record, so the check gives the same answer on a fresh checkout.
  */
 export class OutputCheck {
-  /**
-   * One unified diff per changed file, filled only with `diff`.
-   */
-  readonly patches: Array<string> = []
-  readonly #diff: boolean
   readonly #lockfile: boolean
   #changed = false
   #missingLockfile = false
 
-  constructor({ diff, lockfile = true }: OutputCheckOptions) {
-    this.#diff = diff
+  constructor({ lockfile = true }: OutputCheckOptions = {}) {
     this.#lockfile = lockfile
   }
 
@@ -147,12 +138,11 @@ export class OutputCheck {
     paths: ReadonlySet<string>
   }): Promise<NonNullable<GenerationResult['check']> & { unchanged: number; fromLockfile: number }> {
     const origin = originOf(config)
-    const diff = this.#diff
     const disk = fsStorage()
     const lockfile = this.#lockfile ? await createLockfile({ storage: disk, root: origin.root }) : undefined
     const noLockfile = !lockfile?.exists && hasOutputPasses({ output: origin.config.output, storage: disk })
     this.#missingLockfile ||= noLockfile
-    const stale: Array<StaleFile> = []
+    const stale: Array<FileChange> = []
 
     // One pass: each file is read from both sides, compared and dropped, so only the stale ones stay in memory.
     const { unchanged, fromLockfile } = await forEachChangedFile({
@@ -160,18 +150,13 @@ export class OutputCheck {
       readAfter: (filePath) => storage.readItem(filePath),
       readBefore: (filePath) => read(filePath).catch(() => null),
       lockfile,
-      onChange: ({ change, before, after }) => {
-        stale.push(toStaleFile({ change, root: origin.root, texts: diff ? { before: before ?? '', after } : undefined }))
+      onChange: ({ change }) => {
+        stale.push(toStaleFile({ change, root: origin.root }))
       },
     })
-    if (origin.config.output.clean) await addDeletedFiles({ origin, generated: paths, diff, stale })
+    if (origin.config.output.clean) await addDeletedFiles({ origin, generated: paths, stale })
 
-    stale.sort((a, b) => a.file.path.localeCompare(b.file.path))
-    const files: Array<CheckedFile> = []
-    for (const { file, patch } of stale) {
-      files.push(patch ? { ...file, patch } : file)
-      if (patch) this.patches.push(patch)
-    }
+    const files = stale.sort((a, b) => a.path.localeCompare(b.path))
     this.#changed ||= files.length > 0
 
     const lockfileState = noLockfile ? (this.#lockfile ? 'missing' : 'disabled') : undefined
@@ -180,6 +165,6 @@ export class OutputCheck {
   }
 }
 
-export function createOutputCheck(options: OutputCheckOptions): OutputCheck {
+export function createOutputCheck(options: OutputCheckOptions = {}): OutputCheck {
   return new OutputCheck(options)
 }

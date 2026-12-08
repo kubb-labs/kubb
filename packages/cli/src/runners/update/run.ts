@@ -58,7 +58,7 @@ async function regenerate({ cwd, configPath }: { cwd: string; configPath: string
     ])
     const { configs } = await loadConfigs({ configPath })
     const hooks = new Hookable<KubbHooks>()
-    const changes: FileChanges = { added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0 }
+    const changes: FileChanges = { added: 0, modified: 0, deleted: 0, additions: 0, deletions: 0 }
     const collect: Reporter = {
       name: 'update',
       report: ({ fileChanges }) => {

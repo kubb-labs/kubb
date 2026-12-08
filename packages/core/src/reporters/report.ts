@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 import { getElapsedMs } from '@internals/utils'
 import { host } from '../host.ts'
-import type { ChangedFile, GenerationResult } from '../createReporter.ts'
+import type { FileChange, GenerationResult } from '../createReporter.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
 import { resolveKubbDir } from '../storages/kubbStorage.ts'
@@ -63,7 +63,7 @@ export type Report = {
    * The added, modified, and deleted files, sorted by path, with `path` relative to `config.root`.
    * Left out when the host did not count the changes, and with `--check`, which lists them in `check.files`.
    */
-  files?: Array<ChangedFile>
+  files?: Array<FileChange>
   dryRun?: boolean
   check?: GenerationResult['check']
   /**
@@ -88,7 +88,7 @@ export type Report = {
   diagnostics: Array<SerializedDiagnostic>
 }
 
-function toReportFiles({ files, root }: { files: ReadonlyArray<ChangedFile>; root: string }): Array<ChangedFile> {
+function toReportFiles({ files, root }: { files: ReadonlyArray<FileChange>; root: string }): Array<FileChange> {
   return files.map((file) => ({ ...file, path: isAbsolute(file.path) ? relative(root, file.path) : file.path })).sort((a, b) => a.path.localeCompare(b.path))
 }
 

@@ -60,7 +60,7 @@ import { readFileSync } from 'node:fs'
 
 const snapshot = JSON.parse(readFileSync('snapshot.json', 'utf8'))
 const marker = '<!-- kubb-snapshot -->'
-const counts = (c) => `${c.added.length} added · ${c.changed.length} changed · ${c.removed.length} removed`
+const counts = (c) => `${c.added.length} added · ${c.modified.length} modified · ${c.deleted.length} deleted`
 const lines = [marker, `Kubb snapshot: \`npm i ${snapshot.url}\``]
 
 const { branchChanges: branch, changes } = snapshot

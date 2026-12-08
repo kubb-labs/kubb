@@ -117,7 +117,6 @@ npx kubb generate
 | `--watch`             | `-w`  | boolean | `false` | Re-generate whenever the input file changes                                                                 |
 | `--dry-run`           |       | boolean | `false` | Preview the run without writing files                                                                       |
 | `--check`             |       | boolean | `false` | Compare the output with the files on disk and write nothing. Exits `1` when a file is out of date           |
-| `--diff`              |       | boolean | `false` | Print a diff for each out-of-date file. Turns `--check` on                                                  |
 | `--force`             |       | boolean | `false` | Generate even when `kubb-lock.json` says the output is up to date                                           |
 | `--no-lockfile`       |       | boolean |         | Generate without reading or writing `kubb-lock.json`                                                        |
 | `--verbose`           |       | boolean | `false` | Override log level to `verbose`                                                                             |
@@ -142,8 +141,8 @@ npx kubb generate --watch
 # Verbose output
 npx kubb generate --verbose
 
-# Fail when the generated files on disk are out of date, and print what would change
-npx kubb generate --check --diff
+# Fail when the generated files on disk are out of date
+npx kubb generate --check
 
 # Write a JSON run report alongside the CLI output
 npx kubb generate --reporter cli,json

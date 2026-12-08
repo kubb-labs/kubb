@@ -1,5 +1,5 @@
 import { formatMs } from '@internals/utils'
-import type { ChangedFile, GenerationResult } from '../createReporter.ts'
+import type { FileChange, GenerationResult } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import { buildReport, type Report } from './report.ts'
 import { displayPath, lockfileNote, plural } from './summary.ts'
@@ -26,7 +26,7 @@ function changeParts({ dryRun, fileChanges, files, filesCreated }: Report): Arra
   if (changed === undefined) return [plural(filesCreated, 'file')]
   if (!changed) return ['no changes']
   const counted = `${plural(changed, 'file')} ${dryRun ? 'would change' : 'changed'}`
-  return fileChanges ? [counted, `+${fileChanges.linesAdded} -${fileChanges.linesRemoved}`] : [counted]
+  return fileChanges ? [counted, `+${fileChanges.additions} -${fileChanges.deletions}`] : [counted]
 }
 
 // The first line holds the verdict and counts, so a reader can stop after it.
@@ -42,21 +42,22 @@ function headline(report: Report): string {
   return [verb, ...changeParts(report), ...issueParts(report), time].join(' · ')
 }
 
-// Drops the `=====`, `---`, and `+++` header lines, since the file line above already names the file.
-function patchLines(patch: string): Array<string> {
-  const lines = patch.split('\n')
-  const start = lines.findIndex((line) => line.startsWith('@@'))
-  return start === -1 ? [] : lines.slice(start).map((line) => `  ${line}`)
+/**
+ * One changed file as the plain summary prints it: the status, the path, and the line counts. Kubb Studio prints the
+ * same rows.
+ *
+ * @example
+ * `formatFileRow({ path: 'src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 }) // 'modified  src/gen/pet.ts  +2 -1'`
+ */
+export function formatFileRow(file: FileChange): string {
+  return `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`
 }
 
 function fileLines(report: Report): Array<string> {
-  const files: ReadonlyArray<ChangedFile & { patch?: string }> = report.check?.files ?? report.files ?? []
+  const files: ReadonlyArray<FileChange> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
   const shown = files.slice(0, PLAIN_MAX_FILES)
-  const lines = shown.flatMap((file) => [
-    `${file.status.padEnd(8)}  ${file.path}  +${file.linesAdded} -${file.linesRemoved}`,
-    ...(file.patch ? patchLines(file.patch) : []),
-  ])
+  const lines = shown.map(formatFileRow)
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)
   return ['', ...lines]
 }
@@ -81,7 +82,7 @@ function shownProblems(diagnostics: GenerationResult['diagnostics']) {
 
 function nextLine(report: Report): string | undefined {
   if (report.status === 'failed') return 'next: fix the errors above, then run `kubb generate` again'
-  if (report.check?.changed) return 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'
+  if (report.check?.changed) return 'next: run `kubb generate` to update them'
   if (report.dryRun && !report.check) return 'next: run `kubb generate` to write the files'
   return undefined
 }

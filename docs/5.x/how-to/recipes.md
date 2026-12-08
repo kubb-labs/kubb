@@ -159,7 +159,7 @@ export default defineConfig({
 
 ## Check generated code in CI
 
-When you commit the generated files, [`kubb generate --check`](/docs/5.x/reference/commands/generate#check-mode) fails the pipeline if they no longer match the spec and config. It writes nothing, and `--diff` prints what would change.
+When you commit the generated files, [`kubb generate --check`](/docs/5.x/reference/commands/generate#check-mode) fails the pipeline if they no longer match the spec and config. It writes nothing, and lists each file that would change with its line counts.
 
 When the job exits with code 1, run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed, or a flag in the job is wrong. See [Exit codes](/docs/5.x/reference/commands/generate#exit-codes).
 
@@ -183,7 +183,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx kubb generate --check --diff
+      - run: npx kubb generate --check
 ```
 
 ```yaml [.gitlab-ci.yml]
@@ -193,7 +193,7 @@ kubb-check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - npm ci
-    - npx kubb generate --check --diff
+    - npx kubb generate --check
 ```
 
 ::

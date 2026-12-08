@@ -122,10 +122,6 @@ export type GenerateCommandOptions = {
    */
   check?: boolean
   /**
-   * Prints a unified diff for each file `check` finds out of date. Needs `check`.
-   */
-  diff?: boolean
-  /**
    * Generates even when `kubb-lock.json` says the output is up to date.
    */
   force?: boolean
@@ -255,16 +251,16 @@ async function watch({
 
 /**
  * Starts a check for `--check`, which cannot run with `--watch`. With a check, exit code 1 means
- * "out of date", so a failure moves to 2. The check and its `diff` dependency load only then.
+ * "out of date", so a failure moves to 2. The check loads only then.
  */
-async function startOutputCheck({ check = false, diff = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'diff' | 'lockfile'>): Promise<{
+async function startOutputCheck({ check = false, lockfile }: Pick<GenerateCommandOptions, 'check' | 'lockfile'>): Promise<{
   outputCheck?: OutputCheck
   failureExitCode: number
 }> {
   if (!check) return { failureExitCode: 1 }
 
   const { createOutputCheck } = await import('./outputCheck.ts')
-  return { outputCheck: createOutputCheck({ diff, lockfile }), failureExitCode: 2 }
+  return { outputCheck: createOutputCheck({ lockfile }), failureExitCode: 2 }
 }
 
 // `--check` wins over `--dry-run`: it writes nothing either.
@@ -307,15 +303,8 @@ function warnMissingLockfile({ lockfile }: { lockfile: boolean }): void {
   console.error(message)
 }
 
-/** Without the `cli` summary, the diffs go out raw: to stderr in `json` mode, to stdout with `--silent`. */
-function printRawDiffs({ outputCheck, json, silent }: { outputCheck: OutputCheck; json: boolean; silent: boolean }): void {
-  if (!json && !silent) return
-  for (const patch of outputCheck.patches) (json ? console.error : console.log)(patch)
-}
-
 /**
- * Ends a run: prints the diffs of a check and sets the exit code. A check that succeeded exits with 1
- * when the output is out of date. stdout belongs to the `json` report, so the diffs go to stderr there.
+ * Ends a run and sets the exit code. A check that succeeded exits with 1 when the output is out of date.
  */
 function reportOutcome({
   succeeded,
@@ -332,7 +321,6 @@ function reportOutcome({
   silent: boolean
   lockfile: boolean
 }): void {
-  if (outputCheck && succeeded) printRawDiffs({ outputCheck, json, silent })
   if (outputCheck?.missingLockfile && json && !silent) warnMissingLockfile({ lockfile })
   if (!succeeded) {
     process.exitCode = failureExitCode
@@ -518,7 +506,6 @@ export async function run({
   reporters: cliReporters,
   dryRun,
   check,
-  diff,
   force,
   lockfile,
 }: GenerateCommandOptions): Promise<void> {
@@ -529,7 +516,7 @@ export async function run({
     process.exitCode = exitCode.usage
     return
   }
-  const { outputCheck, failureExitCode } = await startOutputCheck({ check, diff, lockfile })
+  const { outputCheck, failureExitCode } = await startOutputCheck({ check, lockfile })
 
   // Started first: the notice prints at the end only when the stored answer or the registry is there by then.
   const updateCheck = new AbortController()

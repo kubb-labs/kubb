@@ -70,7 +70,6 @@ type BootstrapOptions = {
    */
   configs?: Array<Config>
   check?: boolean
-  diff?: boolean
   force?: boolean
   lockfile?: boolean
   dryRun?: boolean
@@ -87,7 +86,6 @@ async function bootstrap({
   logLevel = 'info',
   configs = [],
   check,
-  diff,
   force,
   lockfile = true,
   dryRun,
@@ -116,7 +114,7 @@ async function bootstrap({
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel, watch, reporters, check, diff, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch, reporters, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
@@ -829,53 +827,17 @@ describe('check', () => {
     })
   })
 
-  it('prints a hunk for the edited file with --diff', async () => {
-    const { config, file } = await generated()
-    writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
-
-    const lines = await bootstrap({ configs: [config], check: true, diff: true, rich: true })
-    const summary = lines.find((line) => line.includes('modified  src/gen/pet.ts'))
-
-    // The hunk sits under its file, without the `=====`, `---`, and `+++` header lines.
-    expect(summary).toContain('modified  src/gen/pet.ts  +1 −1\n    @@ -1,1 +1,1 @@')
-    expect(summary).not.toContain('=====')
-    expect(summary).not.toContain('--- a/src/gen/pet.ts')
-    expect(summary).toContain('    -export const pet = { name: "dog", tags: [1, 2] };')
-    // No formatter runs in a check, so the new side is the code as Kubb generates it.
-    expect(summary).toContain('    +export const pet = {name:"cat",   tags:[1,2]}')
-    expect(summary).toContain('Run `kubb generate` to update them.')
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('prints the hunks under each file in plain output with --diff', async () => {
-    const { config, file } = await generated()
-    writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
-
-    const lines = await bootstrap({ configs: [config], check: true, diff: true })
-    const stdout = lines.stdout.join('\n')
-
-    expect(stdout).toContain('modified  src/gen/pet.ts  +1 -1\n  @@ -1,1 +1,1 @@')
-    expect(stdout).toContain('  +export const pet = {name:"cat",   tags:[1,2]}')
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('points to --diff when --check finds stale files', async () => {
+  it('lists the edited file with its line counts and no diff when --check finds it out of date', async () => {
     const { config, file } = await generated()
     writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
 
     const lines = await bootstrap({ configs: [config], check: true, rich: true })
+    const summary = lines.find((line) => line.includes('modified  src/gen/pet.ts'))
 
-    expect(lines.some((line) => line.includes('Run `kubb generate` to update them, or `kubb generate --diff` to see the changes.'))).toBe(true)
+    expect(summary).toContain('modified  src/gen/pet.ts  +1 −1')
+    expect(summary).toContain('Run `kubb generate` to update them.')
     expect(lines.some((line) => line.includes('@@ '))).toBe(false)
-  })
-
-  it('ends --diff on up-to-date output with the verdict', async () => {
-    const { config } = await generated()
-
-    const lines = await bootstrap({ configs: [config], check: true, diff: true, rich: true })
-
-    expect(lines.some((line) => line.includes('✓ 4 files up to date'))).toBe(true)
-    expect(lines.filter((line) => line.startsWith('exit '))).toStrictEqual([])
+    expect(lines.at(-1)).toBe('exit 1')
   })
 
   it('compares a file a plugin writes outside output.path instead of writing it', async () => {
@@ -1029,7 +991,7 @@ describe('check', () => {
     await bootstrap({ configs: [config], check: true, reporters: ['json'] })
 
     expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject([
-      { check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } },
+      { check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } },
     ])
   })
 

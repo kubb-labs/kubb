@@ -26,9 +26,9 @@ function tallyCheck({
   tally.fromLockfile = fromLockfile
   for (const file of files) {
     tally[file.status]++
-    tally.linesAdded += file.linesAdded
-    tally.linesRemoved += file.linesRemoved
-    tally.files.push({ path: file.path, status: file.status, linesAdded: file.linesAdded, linesRemoved: file.linesRemoved })
+    tally.additions += file.additions
+    tally.deletions += file.deletions
+    tally.files.push(file)
   }
   return tally
 }

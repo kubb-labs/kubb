@@ -307,8 +307,8 @@ describe('installReporters', () => {
       const text = await generateWith({ reporter: jsonReporter })
 
       expect((JSON.parse(text) as Array<{ files: unknown }>)[0]?.files).toStrictEqual([
-        { path: 'gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
-        { path: 'gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+        { path: 'gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
+        { path: 'gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
       ])
     })
 

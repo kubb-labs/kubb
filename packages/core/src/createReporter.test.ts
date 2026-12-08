@@ -22,9 +22,9 @@ function result(overrides: Partial<GenerationResult> = {}): GenerationResult {
 }
 
 describe('jsonReporter', () => {
-  it('writes every config as one JSON array, without the diff patches', async () => {
+  it('writes every config as one JSON array', async () => {
     using stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-    const check = { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified' as const, linesAdded: 1, linesRemoved: 1, patch: '@@ -1 +1 @@' }] }
+    const check = { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified' as const, additions: 1, deletions: 1 }] }
 
     await jsonReporter.report(result({ check }), context)
     await jsonReporter.report(result(), context)
@@ -33,7 +33,7 @@ describe('jsonReporter', () => {
     expect(stdout).toHaveBeenCalledOnce()
     const reports = JSON.parse(String(stdout.mock.calls[0]?.[0])) as Array<{ check: { files: Array<unknown> } }>
     expect(reports).toHaveLength(2)
-    expect(reports[0]?.check.files[0]).toStrictEqual({ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 })
+    expect(reports[0]?.check.files[0]).toStrictEqual({ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 })
   })
 })
 
