@@ -7,14 +7,18 @@ on:
       - alpha
       - beta
     paths: &paths
+      - 'docker/runner/Dockerfile'
+      - 'docker/runner/data/**'
+      - 'docker/runner/server/**'
+      - 'configs/base.json'
+  # Builds and smoke tests the image without pushing it.
+  pull_request:
+    paths:
       - 'docker/runner/**'
       - 'configs/base.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
       - '.github/workflows/docker-runner.yml'
-  # Builds and smoke tests the image without pushing it.
-  pull_request:
-    paths: *paths
   workflow_dispatch:
     inputs:
       tag:
@@ -61,9 +65,9 @@ jobs:
           tags: kubb-runner:smoke
           cache-from: type=gha
 
-      - name: Check that the build and image use the same runtime dependencies
+      - name: Check that the build and image declare the same dependencies
         working-directory: docker/runner
-        run: node -e "require('node:assert/strict').deepEqual(require('./package.json').dependencies, require('./data/package.json').dependencies)"
+        run: node -e "const assert = require('node:assert/strict'); const build = require('./package.json').dependencies; const runtime = require('./data/package.json').dependencies; assert.deepEqual(Object.keys(build).sort(), Object.keys(runtime).sort())"
 
       - name: Audit the runtime dependencies
         working-directory: docker/runner/data

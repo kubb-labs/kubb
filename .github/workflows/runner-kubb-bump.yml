@@ -64,13 +64,6 @@ jobs:
           npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
             "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION"
 
-      - name: Bump the workspace runner build
-        if: steps.check.outputs.skip != 'true'
-        run: |
-          npm --prefix docker/runner pkg set "dependencies.kubb=$VERSION" "dependencies.@kubb/core=$VERSION" \
-            "dependencies.@kubb/renderer-jsx=$VERSION" "dependencies.@kubb/studio=$VERSION"
-          pnpm install --lockfile-only
-
       # A pull request opened with GITHUB_TOKEN starts no workflows, so a maintainer starts its checks.
       - name: Open the pull request
         if: steps.check.outputs.skip != 'true'
@@ -80,8 +73,6 @@ jobs:
           add-paths: |
             docker/runner/data/package.json
             docker/runner/data/package-lock.json
-            docker/runner/package.json
-            pnpm-lock.yaml
           title: 'chore(deps): update kubb to ${{ env.VERSION }}'
           commit-message: 'chore(deps): update kubb to ${{ env.VERSION }}'
           body: Pin the Docker runner build and runtime to Kubb ${{ env.VERSION }}.
