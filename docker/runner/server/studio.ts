@@ -39,7 +39,9 @@ const REPLICA_STABLE_UPTIME_MS = 30_000
 type RuntimeConfig = ReturnType<typeof resolveStudioRuntimeConfig>
 
 export type RunnerOptions = {
-  /** Aborting it ends pairing, the connection, and every replica. */
+  /**
+   * Aborting the signal ends pairing, the connection, and every replica.
+   */
   signal: AbortSignal
 }
 
@@ -90,6 +92,10 @@ class Runner {
 
   get #isPrimary(): boolean {
     return this.#replicaIndex === 0
+  }
+
+  get #isReplica(): boolean {
+    return this.#replicaIndex > 0
   }
 
   // Only the first process refreshes: its replicas share the stored token, and two refreshes of
@@ -303,7 +309,7 @@ class Runner {
 
   async #recover(token: string): Promise<{ credentials: Credentials; refreshed: boolean } | null> {
     // A replica gives the primary time to save its new token before checking storage.
-    if (!this.#isPrimary) await delay(REFRESH_SETTLE_MS, undefined, { signal: this.#signal }).catch(() => undefined)
+    if (this.#isReplica) await delay(REFRESH_SETTLE_MS, undefined, { signal: this.#signal }).catch(() => undefined)
 
     const stored = await this.#store.read(this.#studioUrl)
     if (stored && stored.token !== token) return { credentials: stored, refreshed: false }
@@ -332,8 +338,8 @@ class Runner {
     const runnerSlug = this.#runnerSlug
     const message = maskToken({ message: error.message, token })
 
-    if (!this.#isPrimary) {
-      // Replicas cannot refresh or pair; the supervisor restarts them with backoff to reload storage.
+    if (this.#isReplica) {
+      // Replicas cannot refresh or pair. The supervisor restarts them with backoff to reload storage.
       logger.warn('runner:reauth', 'Replica token rejected; will retry stored credentials', { runnerSlug, message })
       throw error
     }
@@ -437,7 +443,9 @@ class Runner {
 
 export type { Runner }
 
-/** Creates the runner for this process. Call `run()` to pair with Kubb Studio and hold the connection. */
+/**
+ * Creates the runner for this process. Call `run()` to pair with Kubb Studio and hold the connection.
+ */
 export function createRunner(options: RunnerOptions): Runner {
   return new Runner(options)
 }

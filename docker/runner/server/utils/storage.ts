@@ -23,8 +23,8 @@ export type Credentials = {
 
 /**
  * Keeps the credentials this runner paired with and its machine secret in `~/.kubb/cache`
- * (`/home/kubb` in the image, set in the Dockerfile). The Docker volume keeps it across restarts;
- * a runner that loses this folder pairs again from scratch.
+ * (`/home/kubb` in the image, set in the Dockerfile). The Docker volume keeps the folder across
+ * restarts. A runner that loses it pairs again from scratch.
  */
 class CredentialStore {
   #storage = kubbStorage({ base: 'cache' })
