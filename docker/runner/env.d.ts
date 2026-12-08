@@ -53,10 +53,13 @@ declare global {
       KUBB_RUNNER_ALLOW_CONFIG_EDIT: string | undefined
 
       /**
-       * When `"true"`, lets Studio install an extension from the registry with `kubb add`, which
-       * also adds a plugin to `kubb.config.ts`, so it needs `KUBB_RUNNER_ALLOW_CONFIG_EDIT` too.
+       * When `"true"`, lets Studio add an extension from the registry with `kubb add`, which
+       * also adds a plugin to `kubb.config.ts`.
        * @default "false"
        */
+      KUBB_RUNNER_ALLOW_ADD: string | undefined
+
+      /** @deprecated Use `KUBB_RUNNER_ALLOW_ADD`. */
       KUBB_RUNNER_ALLOW_INSTALL: string | undefined
 
       /**
@@ -74,11 +77,13 @@ declare global {
       KUBB_RUNNER_ALLOW_REMOVE: string | undefined
 
       /**
-       * When `"true"`, lets Studio save the spec it sends: a pasted document goes to `openapi.yaml`
-       * and `input` in `kubb.config.ts` points to it, a URL, or a git file. Needs
-       * `KUBB_RUNNER_ALLOW_CONFIG_EDIT` as well.
+       * When `"true"`, lets Studio save the input spec it sends: a pasted document goes to `openapi.yaml`
+       * and `input` in `kubb.config.ts` points to it, a URL, or a git file.
        * @default "false"
        */
+      KUBB_RUNNER_ALLOW_INPUT_EDIT: string | undefined
+
+      /** @deprecated Use `KUBB_RUNNER_ALLOW_INPUT_EDIT`. */
       KUBB_RUNNER_ALLOW_SAVE_INPUT: string | undefined
 
       /**
@@ -96,10 +101,13 @@ declare global {
       KUBB_RUNNER_ALLOW_READ: string | undefined
 
       /**
-       * When `"true"`, lets Studio read the Kubb AST a generation parsed its spec into. Separate
+       * When `"true"`, lets Studio read the Kubb AST a generation parsed its input spec into. Separate
        * from `KUBB_RUNNER_ALLOW_READ`, which covers the generated files.
        * @default "false"
        */
+      KUBB_RUNNER_ALLOW_READ_INPUT: string | undefined
+
+      /** @deprecated Use `KUBB_RUNNER_ALLOW_READ_INPUT`. */
       KUBB_RUNNER_ALLOW_READ_AST: string | undefined
 
       /**

@@ -15,7 +15,8 @@ import {
   PairingCanceledError,
   redeemPairingCode,
 } from '@kubb/studio'
-import { RunnerPermission } from '@kubb/studio/protocol'
+import type { RunnerPermission } from '@kubb/studio/protocol'
+import { type studioPermissionArgs, toRunnerPermissions } from '../../commands/shared.ts'
 import { trackRun } from '../../telemetry.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
@@ -85,7 +86,7 @@ export type StudioValues = {
   /** `kubb studio run --detach`: start the background worker instead of staying in this terminal. */
   detach?: boolean
   logLevel?: CLIOptions['logLevel']
-} & Partial<Record<RunnerPermission, boolean>>
+} & Partial<Record<keyof typeof studioPermissionArgs, boolean>>
 
 export type LoginOptions = {
   /**
@@ -514,12 +515,13 @@ export async function runStudio(
   { block = false, json = false }: { block?: boolean; json?: boolean } = {},
 ): Promise<void> {
   nameProcess()
+  const deprecations: Array<string> = []
   const options: StudioOptions = {
     version,
     configPath: values.config,
     // Without `--url`, a project keeps talking to the Studio it paired with.
     studioUrl: values.url ?? (await readPairedStudioUrl()) ?? defaultStudioUrl,
-    permission: Object.fromEntries(Object.values(RunnerPermission).map((key) => [key, values[key] ?? false])) as Record<RunnerPermission, boolean>,
+    permission: toRunnerPermissions(values, (message) => deprecations.push(message)),
     autoOpen: values.open ?? true,
     logLevel: values.logLevel,
   }
@@ -532,6 +534,7 @@ export async function runStudio(
         block,
       })
     }
+    if (options.logLevel !== 'silent') for (const message of deprecations) console.warn(styleText('yellow', `⚠ ${message}`))
 
     await action(options)
 

@@ -489,11 +489,11 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   /**
-   * Returns the Kubb AST a kept run parsed its spec into. Refused without `allowReadAst`.
+   * Returns the Kubb AST a kept run parsed its spec into. Refused without `allowReadInput`.
    */
   async readInput(input: ReadInputInput): Promise<ReadInputResult> {
     this.#assertConnected()
-    if (!this.#permissions.allowReadAst) return this.#refuse({ message: RunnerMessage.READ_AST_NOT_ALLOWED, permission: RunnerPermission.READ_AST })
+    if (!this.#permissions.allowReadInput) return this.#refuse({ message: RunnerMessage.READ_INPUT_NOT_ALLOWED, permission: RunnerPermission.READ_INPUT })
     const runId = runIdOf(input)
     if (!runId) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
 
@@ -508,11 +508,11 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   /**
-   * Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadAst`.
+   * Returns the document a kept run generated from, such as the bundled OpenAPI document. Refused without `allowReadInput`.
    */
   async readDocument(input: ReadDocumentInput): Promise<ReadDocumentResult> {
     this.#assertConnected()
-    if (!this.#permissions.allowReadAst) return this.#refuse({ message: RunnerMessage.READ_AST_NOT_ALLOWED, permission: RunnerPermission.READ_AST })
+    if (!this.#permissions.allowReadInput) return this.#refuse({ message: RunnerMessage.READ_INPUT_NOT_ALLOWED, permission: RunnerPermission.READ_INPUT })
     const runId = runIdOf(input)
     if (!runId) return this.#refuse({ message: RunnerMessage.RUN_REQUIRED })
 
@@ -620,13 +620,13 @@ async function endSession({ session, hooks }: { session: Session; hooks: Hookabl
 const NO_PERMISSIONS: RunnerPermissions = {
   allowWrite: false,
   allowConfigEdit: false,
-  allowInstall: false,
+  allowAdd: false,
   allowUpdate: false,
   allowRemove: false,
-  allowSaveInput: false,
+  allowInputEdit: false,
   allowExec: false,
   allowRead: false,
-  allowReadAst: false,
+  allowReadInput: false,
 }
 
 // Fills in the defaults of `options` for one connection.

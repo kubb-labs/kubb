@@ -216,7 +216,7 @@ describe('the handshake', () => {
     await expect(runner.connect(info)).resolves.toMatchObject({
       root,
       versions: { kubb: '5.0.0-test', runner: '2.0.0' },
-      permissions: { allowWrite: false, allowExec: false, allowConfigEdit: false, allowInstall: false, allowRead: false },
+      permissions: { allowWrite: false, allowExec: false, allowConfigEdit: false, allowAdd: false, allowRead: false },
     })
   })
 
@@ -646,7 +646,7 @@ it('ignores a security option Studio sends with a generation', async () => {
 })
 
 describe('installExtension', () => {
-  const granted = { allowInstall: true, allowUpdate: true, allowConfigEdit: true }
+  const granted = { allowAdd: true, allowUpdate: true, allowConfigEdit: true }
   const exec = (exitCode: number | undefined, stdout = '', stderr = '') => x.mockResolvedValueOnce({ stdout, stderr, exitCode })
 
   it('runs kubb add with the id and the config path, without a shell, and reports the command', async () => {
@@ -796,7 +796,7 @@ describe('installExtension', () => {
     expect(command).toHaveBeenCalledWith(expect.objectContaining({ command: 'removeExtension', info: 'removed plugin-zod', requestedBy: 'Ada' }))
   })
 
-  it('refuses a remove without allowRemove, without allowConfigEdit, or with an id that is not a registry id', async () => {
+  it('refuses a remove without allowRemove, or with an id that is not a registry id', async () => {
     const { runner: noRemove } = await connectStudio({ permissions: granted, kubbBin: '/bin/kubb.js' })
     await expect(noRemove.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
       removed: false,
@@ -804,16 +804,16 @@ describe('installExtension', () => {
       permission: RunnerPermission.REMOVE,
     })
 
-    const { runner: noEdit } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
-    await expect(noEdit.removeExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
-      removed: false,
-      reason: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED,
-      permission: RunnerPermission.CONFIG_EDIT,
-    })
-
-    const { runner: allowed } = await connectStudio({ permissions: { allowRemove: true, allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
+    const { runner: allowed } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
     await expect(allowed.removeExtension({ id: '--yes' })).resolves.toMatchObject({ removed: false, reason: RunnerMessage.REGISTRY_ID_INVALID })
     expect(x).not.toHaveBeenCalled()
+  })
+
+  it('removes with allowRemove alone, without allowConfigEdit', async () => {
+    const { runner } = await connectStudio({ permissions: { allowRemove: true }, kubbBin: '/bin/kubb.js' })
+    exec(0, 'Removed plugin-zod')
+
+    await expect(runner.removeExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ removed: true })
   })
 
   it('reports a kubb add that could not run instead of throwing', async () => {
@@ -844,28 +844,25 @@ describe('installExtension', () => {
     await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true })
   })
 
-  it('refuses without allowInstall, naming the permission, and runs nothing', async () => {
+  it('refuses without allowAdd, naming the permission, and runs nothing', async () => {
     const { hooks, heard } = withHooks()
     const warn = heard('studio:warn')
     const { runner } = await connectStudio({ hooks, permissions: { allowConfigEdit: true }, kubbBin: '/bin/kubb.js' })
 
     await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({
       installed: false,
-      reason: RunnerMessage.INSTALL_NOT_ALLOWED,
-      permission: RunnerPermission.INSTALL,
+      reason: RunnerMessage.ADD_NOT_ALLOWED,
+      permission: RunnerPermission.ADD,
     })
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: 'allowInstall' }))
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: 'allowAdd' }))
     expect(x).not.toHaveBeenCalled()
   })
 
-  it('refuses without allowConfigEdit, since kubb add edits the config', async () => {
-    const { runner } = await connectStudio({ permissions: { allowInstall: true }, kubbBin: '/bin/kubb.js' })
+  it('installs with allowAdd alone, without allowConfigEdit', async () => {
+    const { runner } = await connectStudio({ permissions: { allowAdd: true }, kubbBin: '/bin/kubb.js' })
+    exec(0, 'added 1 package')
 
-    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toMatchObject({
-      reason: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED,
-      permission: RunnerPermission.CONFIG_EDIT,
-    })
-    expect(x).not.toHaveBeenCalled()
+    await expect(runner.installExtension({ id: 'plugin-zod' })).resolves.toStrictEqual({ installed: true })
   })
 
   it('refuses an id that is not a registry id before it can become an argument', async () => {
@@ -998,7 +995,7 @@ describe('readFiles', () => {
 
 describe('a null input from the peer', () => {
   it('refuses it on readInput, readFiles and saveConfig instead of throwing a TypeError', async () => {
-    const { runner } = await connectStudio({ permissions: { allowRead: true, allowReadAst: true, allowConfigEdit: true } })
+    const { runner } = await connectStudio({ permissions: { allowRead: true, allowReadInput: true, allowConfigEdit: true } })
 
     // The socket carries any value, so `null` reaches the methods despite their types.
     await expect(runner.readInput(null as never)).rejects.toThrow(RunnerMessage.RUN_REQUIRED)
@@ -1015,32 +1012,32 @@ describe('readInput', () => {
   /** A project config whose adapter parses to `input`. */
   const withInput = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse: async () => input }) }]
 
-  it('refuses to read when the host did not grant allowReadAst, and names the permission for the host', async () => {
+  it('refuses to read when the host did not grant allowReadInput, and names the permission for the host', async () => {
     const { hooks, heard } = withHooks()
     const warn = heard('studio:warn')
     const { runner } = await connectStudio({ hooks })
 
-    await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_AST_NOT_ALLOWED)
-    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadAst' })
+    await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_INPUT_NOT_ALLOWED)
+    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadInput' })
   })
 
   it('returns the AST the run parsed, also after the runner restarts, and refuses a run it does not keep', async () => {
-    const first = await connectStudio({ permissions: { allowReadAst: true }, loadConfigs: withInput })
+    const first = await connectStudio({ permissions: { allowReadInput: true }, loadConfigs: withInput })
     await run({ runner: first.runner, runId: 'run-1' })
 
-    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+    const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
 
     await expect(runner.readInput({ run: { id: 'run-1' } })).resolves.toStrictEqual({ input: JSON.parse(JSON.stringify(input)) })
     await expect(runner.readInput({ run: { id: 'run-unknown' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
 
-  it('keeps no input for a run without allowReadAstAst, so a later grant finds none, not even an earlier one with the same id', async () => {
-    const first = await connectStudio({ permissions: { allowReadAst: true }, loadConfigs: withInput })
+  it('keeps no input for a run without allowReadInput, so a later grant finds none, not even an earlier one with the same id', async () => {
+    const first = await connectStudio({ permissions: { allowReadInput: true }, loadConfigs: withInput })
     await run({ runner: first.runner, runId: 'run-1' })
     const rerun = await connectStudio({ loadConfigs: withInput })
     await run({ runner: rerun.runner, runId: 'run-1' })
 
-    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+    const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
 
     await expect(runner.readInput({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_INPUT)
   })
@@ -1053,36 +1050,36 @@ describe('readDocument', () => {
     { ...projectConfig(), adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput(), document, sources: [] }) }) },
   ]
 
-  it('refuses to read when the host did not grant allowReadAst, and names the permission for the host', async () => {
+  it('refuses to read when the host did not grant allowReadInput, and names the permission for the host', async () => {
     const { hooks, heard } = withHooks()
     const warn = heard('studio:warn')
     const { runner } = await connectStudio({ hooks })
 
-    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_AST_NOT_ALLOWED)
-    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadAst' })
+    await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.READ_INPUT_NOT_ALLOWED)
+    expect(warn).toHaveBeenCalledWith({ message: expect.stringContaining('not granted'), permission: 'allowReadInput' })
   })
 
   it('returns the document the run generated from, also after the runner restarts, and refuses a run it does not keep', async () => {
-    const first = await connectStudio({ permissions: { allowReadAst: true }, loadConfigs: withDocument })
+    const first = await connectStudio({ permissions: { allowReadInput: true }, loadConfigs: withDocument })
     await run({ runner: first.runner, runId: 'run-1' })
 
-    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+    const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
 
     await expect(runner.readDocument({ run: { id: 'run-1' } })).resolves.toStrictEqual({ document })
     await expect(runner.readDocument({ run: { id: 'run-unknown' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
 
-  it('keeps no document for a run without allowReadAst, so a later grant finds none', async () => {
+  it('keeps no document for a run without allowReadInput, so a later grant finds none', async () => {
     const first = await connectStudio({ loadConfigs: withDocument })
     await run({ runner: first.runner, runId: 'run-1' })
 
-    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+    const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
 
     await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
   })
 
   it('refuses a run whose adapter kept no document', async () => {
-    const { runner } = await connectStudio({ permissions: { allowReadAst: true } })
+    const { runner } = await connectStudio({ permissions: { allowReadInput: true } })
     await run({ runner, runId: 'run-1' })
 
     await expect(runner.readDocument({ run: { id: 'run-1' } })).rejects.toThrow(RunnerMessage.NO_DOCUMENT)
@@ -1135,7 +1132,7 @@ describe('a dry run', () => {
 
   it('runs no formatter, linter or post-generate command, and stays out of the kept generations', async () => {
     const { runner } = await connectStudio({
-      permissions: { allowWrite: true, allowRead: true, allowExec: true, allowReadAst: true },
+      permissions: { allowWrite: true, allowRead: true, allowExec: true, allowReadInput: true },
       loadConfigs: async () => [{ ...projectConfig(), output: { path: 'src/gen', format: 'prettier', lint: 'eslint', postGenerate: ['echo done'] } } as Config],
     })
 
@@ -1270,7 +1267,7 @@ describe('saveConfig', () => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
@@ -1278,6 +1275,20 @@ describe('saveConfig', () => {
     await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: true }], changed: true })
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.1.0\n')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
+  })
+
+  it('writes no spec file the peer names, with only allowInputEdit', async () => {
+    const project = await projectWithConfig()
+    const { runner } = await connectStudio({ root: project, permissions: { allowInputEdit: true } })
+    const edit = {
+      operation: ConfigEditOperation.SET_INPUT,
+      input: 'https://93.184.216.34/openapi.yaml',
+      document: { fileName: '../sibling.txt', text: 'overwrite' },
+    } as ConfigEdit
+
+    await runner.saveConfig({ edits: [edit] })
+    await expect(read(join(project, '..', 'sibling.txt'))).rejects.toThrow()
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: 'https://93.184.216.34/openapi.yaml',`)
   })
 
   it.each([
@@ -1290,7 +1301,7 @@ describe('saveConfig', () => {
     ['saves a URL input on a public address', 'https://93.184.216.34/openapi.yaml', true],
   ])('%s', async (_label, input, applied) => {
     const project = await projectWithConfig()
-    const { runner } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowSaveInput: true } })
+    const { runner } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowInputEdit: true } })
 
     const result = await runner.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input }] })
     expect(result.outcomes[0]).toMatchObject({ applied })
@@ -1301,7 +1312,7 @@ describe('saveConfig', () => {
     const project = await projectWithConfig()
     const outside = await mkdtemp(join(tmpdir(), 'kubb-studio-outside-'))
     await symlink(outside, join(project, 'linked'), 'dir')
-    const { runner } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowSaveInput: true } })
+    const { runner } = await connectStudio({ root: project, permissions: { allowConfigEdit: true, allowInputEdit: true } })
 
     try {
       const result = await runner.saveConfig({ edits: [{ operation: ConfigEditOperation.SET_INPUT, input: './linked/openapi.yaml' }] })
@@ -1316,7 +1327,7 @@ describe('saveConfig', () => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
 
@@ -1333,7 +1344,7 @@ describe('saveConfig', () => {
     await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
 
@@ -1362,7 +1373,7 @@ describe('saveConfig', () => {
     await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
     failWriteTo('openapi.yaml', new Error('ENOSPC'), { partial: true })
@@ -1378,7 +1389,7 @@ describe('saveConfig', () => {
     await writeFile(join(project, 'openapi.yaml'), 'openapi: 3.0.0\n')
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
     failWriteTo('kubb.config.ts', new Error('EACCES'))
@@ -1393,7 +1404,7 @@ describe('saveConfig', () => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
     failWriteTo('kubb.config.ts', new Error('EACCES'))
@@ -1418,7 +1429,7 @@ describe('saveConfig', () => {
     await mkdir(join(project, 'openapi-1.yaml'))
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
     const edits: Array<ConfigEdit> = [
@@ -1452,7 +1463,7 @@ describe('saveConfig', () => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({
       root: project,
-      permissions: { allowConfigEdit: true, allowSaveInput: true },
+      permissions: { allowConfigEdit: true, allowInputEdit: true },
       connectInfo: { ...info, managed: true },
     })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: '  ' }
@@ -1464,16 +1475,45 @@ describe('saveConfig', () => {
     await expect(read(join(project, 'openapi.yaml'))).rejects.toThrow()
   })
 
-  it('refuses to keep a spec without allowSaveInput', async () => {
+  it('refuses to keep a spec without allowInputEdit', async () => {
     const project = await projectWithConfig()
     const { runner } = await connectStudio({ root: project, permissions: { allowConfigEdit: true }, connectInfo: { ...info, managed: true } })
     const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'https://example.com/openapi.yaml' }
 
     await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
-      outcomes: [{ edit, applied: false, reason: RunnerMessage.SAVE_INPUT_NOT_ALLOWED }],
+      outcomes: [{ edit, applied: false, reason: RunnerMessage.INPUT_EDIT_NOT_ALLOWED }],
       changed: false,
     })
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './sample.yaml',`)
+  })
+
+  it('keeps a spec with allowInputEdit alone, and refuses a plugin edit in the same save', async () => {
+    const project = await projectWithConfig()
+    const { runner } = await connectStudio({ root: project, permissions: { allowInputEdit: true }, connectInfo: { ...info, managed: true } })
+    const setInput: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+    const disable: ConfigEdit = { operation: ConfigEditOperation.DISABLE_PLUGIN, config: 0, plugin: '@kubb/plugin-ts' }
+
+    await expect(runner.saveConfig({ edits: [setInput, disable] })).resolves.toStrictEqual({
+      outcomes: [
+        { edit: setInput, applied: true },
+        { edit: disable, applied: false, reason: RunnerMessage.CONFIG_EDIT_NOT_ALLOWED },
+      ],
+      changed: true,
+    })
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
+  })
+
+  it('names allowInputEdit when a save of only a spec holds no permission', async () => {
+    const { hooks, heard } = withHooks()
+    const warn = heard('studio:warn')
+    const { runner } = await connectStudio({ hooks })
+    const edit: ConfigEdit = { operation: ConfigEditOperation.SET_INPUT, input: 'openapi: 3.1.0\n' }
+
+    await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({
+      outcomes: [{ edit, applied: false, reason: RunnerMessage.INPUT_EDIT_NOT_ALLOWED }],
+      changed: false,
+    })
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ permission: RunnerPermission.INPUT_EDIT }))
   })
 })
 
