@@ -1,9 +1,9 @@
 import { define } from 'gunshi'
+import { command as listCommand } from './list.ts'
 import { command as pairCommand } from './pair.ts'
 import { command as permissionsCommand } from './permissions.ts'
 import { command as snapshotCommand } from './snapshot.ts'
 import { command as startCommand, runCommand } from './start.ts'
-import { command as statusCommand } from './status.ts'
 import { command as stopCommand } from './stop.ts'
 import { command as unpairCommand } from './unpair.ts'
 
@@ -16,7 +16,7 @@ export const command = define({
     'kubb studio run',
     'kubb studio stop',
     'kubb studio pair',
-    'kubb studio status',
+    'kubb studio list',
     'kubb studio permissions',
     'kubb studio unpair',
     'kubb studio snapshot',
@@ -27,7 +27,7 @@ export const command = define({
     stop: stopCommand,
     pair: pairCommand,
     unpair: unpairCommand,
-    status: statusCommand,
+    list: listCommand,
     permissions: permissionsCommand,
     snapshot: snapshotCommand,
   },

@@ -69,6 +69,11 @@ export type Credentials = {
    */
   organizationSlug?: string
   /**
+   * The {@link getProjectRoot} folder this credential belongs to, so `kubb studio list` can name it.
+   * Absent in a credential saved before Kubb wrote it.
+   */
+  project?: string
+  /**
    * Permissions the user has already granted, keyed by the absolute {@link getProjectRoot} path, so
    * the CLI asks once per project instead of on every run.
    */
@@ -128,7 +133,8 @@ function storeKey(privateKey: string | undefined): Promise<boolean> {
 }
 
 function writeCredentialFile({ privateKey, ...credentials }: Credentials, inKeychain: boolean): Promise<void> {
-  return projectStorage().setItem(CREDENTIALS_FILENAME, inKeychain ? credentials : { ...credentials, privateKey })
+  const stored = { ...credentials, project: getProjectRoot() }
+  return projectStorage().setItem(CREDENTIALS_FILENAME, inKeychain ? stored : { ...stored, privateKey })
 }
 
 /**

@@ -95,10 +95,10 @@ describe('clearCredentials', () => {
 describe('readCredentials', () => {
   const released = { studioUrl: 'https://kubb.studio', token: 'token', runnerId: '1', runnerSlug: 'brave-otter' }
 
-  it('reads credentials written before token refresh and runner keys', async () => {
+  it('reads credentials written before token refresh and runner keys, and stores the project folder', async () => {
     await writeCredentials(released)
 
-    await expect(readCredentials()).resolves.toStrictEqual(released)
+    await expect(readCredentials()).resolves.toStrictEqual({ ...released, project: getProjectRoot() })
   })
 
   it('treats a credential without a runner ID as not paired', async () => {

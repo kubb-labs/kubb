@@ -1,9 +1,7 @@
-import { styleText } from 'node:util'
 import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { isCIEnvironment } from '@internals/utils'
 import { RunnerPermission } from '@kubb/studio/protocol'
-import { toPermissionFlag } from '../../ui/text.ts'
 import { canUseTTY } from '../../utils/env.ts'
 import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
 import type { StudioOptions } from './run.ts'
@@ -15,7 +13,7 @@ const PERMISSION_PROMPTS: Record<
   RunnerPermission,
   {
     /**
-     * Short label for status output and the connect summary.
+     * Short label for the connect summary.
      */
     label: string
     title: (configPath: string) => string
@@ -46,21 +44,6 @@ export function formatPermissionSummary(granted: Record<RunnerPermission, boolea
       .map(({ label }) => label)
       .join(' · ') || 'no permissions'
   )
-}
-
-/**
- * Two permissions per row, each marked granted or not, with the flags that grant the missing ones
- * after the last row. For `kubb studio status`.
- */
-export function formatPermissionRows(granted: Partial<Record<RunnerPermission, boolean>>): Array<string> {
-  const width = Math.max(...PERMISSIONS.map(({ label }) => label.length))
-  const cells = PERMISSIONS.map(({ key, label }) => `${granted[key] ? styleText('green', '✓') : styleText('red', '✖')} ${label.padEnd(width)}`)
-  const rows = Array.from({ length: Math.ceil(cells.length / 2) }, (_, index) => cells.slice(index * 2, index * 2 + 2).join('  '))
-  const flags = PERMISSIONS.filter(({ key }) => !granted[key])
-    .map(({ key }) => toPermissionFlag(key))
-    .join(' ')
-
-  return flags ? [...rows.slice(0, -1), `${rows.at(-1)}   ${styleText('dim', flags)}`] : rows
 }
 
 /**
