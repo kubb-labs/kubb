@@ -56,18 +56,11 @@ type RejectedCredentials = {
   error: InvalidRunnerTokenError
 }
 
-// Permissions whose variable has a different name than the protocol key.
-const renamedPermissionEnv: Record<string, string> = {
-  allowAdd: 'KUBB_RUNNER_ALLOW_ADD',
-  allowInputEdit: 'KUBB_RUNNER_ALLOW_INPUT_EDIT',
-  allowReadInput: 'KUBB_RUNNER_ALLOW_READ_INPUT',
-}
-
 /**
  * The environment variable that grants `permission`, e.g. `allowConfigEdit` → `KUBB_RUNNER_ALLOW_CONFIG_EDIT`.
  */
 function permissionEnv(permission: string): string {
-  return renamedPermissionEnv[permission] ?? `KUBB_RUNNER_${permission.replace(/[A-Z]/g, (char) => `_${char}`).toUpperCase()}`
+  return `KUBB_RUNNER_${permission.replace(/[A-Z]/g, (char) => `_${char}`).toUpperCase()}`
 }
 
 /**
