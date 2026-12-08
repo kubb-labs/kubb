@@ -1,5 +1,5 @@
 import { formatMs } from '@internals/utils'
-import type { ChangedFile, GenerationResult } from '../createReporter.ts'
+import type { FileChange, GenerationResult } from '../createReporter.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import { buildReport, type Report } from './report.ts'
 import { displayPath, lockfileNote, plural } from './summary.ts'
@@ -26,7 +26,7 @@ function changeParts({ dryRun, fileChanges, files, filesCreated }: Report): Arra
   if (changed === undefined) return [plural(filesCreated, 'file')]
   if (!changed) return ['no changes']
   const counted = `${plural(changed, 'file')} ${dryRun ? 'would change' : 'changed'}`
-  return fileChanges ? [counted, `+${fileChanges.linesAdded} -${fileChanges.linesRemoved}`] : [counted]
+  return fileChanges ? [counted, `+${fileChanges.additions} -${fileChanges.deletions}`] : [counted]
 }
 
 // The first line holds the verdict and counts, so a reader can stop after it.
@@ -50,11 +50,11 @@ function patchLines(patch: string): Array<string> {
 }
 
 function fileLines(report: Report): Array<string> {
-  const files: ReadonlyArray<ChangedFile & { patch?: string }> = report.check?.files ?? report.files ?? []
+  const files: ReadonlyArray<FileChange & { patch?: string }> = report.check?.files ?? report.files ?? []
   if (!files.length) return []
   const shown = files.slice(0, PLAIN_MAX_FILES)
   const lines = shown.flatMap((file) => [
-    `${file.status.padEnd(8)}  ${file.path}  +${file.linesAdded} -${file.linesRemoved}`,
+    `${file.status.padEnd(8)}  ${file.path}  +${file.additions} -${file.deletions}`,
     ...(file.patch ? patchLines(file.patch) : []),
   ])
   if (files.length > shown.length) lines.push(`and ${files.length - shown.length} more`)

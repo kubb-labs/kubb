@@ -22,14 +22,14 @@ describe('diffOutput', () => {
       const previousFiles = await readOutputFiles(join(dir, 'gen'))
       expect(await diffOutput({ storage, paths, clean: true, previousFiles })).toStrictEqual({
         files: [
-          { status: 'M', path: join(dir, 'gen/pet.ts'), added: 2, removed: 1 },
-          { status: 'A', path: join(dir, 'gen/toy.ts'), added: 1, removed: 0 },
-          { status: 'D', path: join(dir, 'gen/legacy.ts'), added: 0, removed: 1 },
+          { path: join(dir, 'gen/pet.ts'), status: 'modified', additions: 2, deletions: 1 },
+          { path: join(dir, 'gen/toy.ts'), status: 'added', additions: 1, deletions: 0 },
+          { path: join(dir, 'gen/legacy.ts'), status: 'deleted', additions: 0, deletions: 1 },
         ],
         unchanged: 1,
         fromLockfile: 0,
       })
-      expect((await diffOutput({ storage, paths, clean: false, previousFiles })).files.map((file) => file.status)).toStrictEqual(['M', 'A'])
+      expect((await diffOutput({ storage, paths, clean: false, previousFiles })).files.map((file) => file.status)).toStrictEqual(['modified', 'added'])
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -92,7 +92,7 @@ describe('FileChangeTracker', () => {
     const generation = tracker.take()
 
     expect(generation?.paths).toStrictEqual(new Set([pet]))
-    expect(await generation?.count({ config, storage })).toMatchObject({ added: 1, deleted: 1, linesAdded: 3, linesRemoved: 1 })
+    expect(await generation?.count({ config, storage })).toMatchObject({ added: 1, deleted: 1, additions: 3, deletions: 1 })
     expect(tracker.take()).toBeUndefined()
     await rm(root, { recursive: true, force: true })
   })

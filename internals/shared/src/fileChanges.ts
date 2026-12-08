@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inParallel, isPathInside, matchesStored, read, writesToDisk } from '@internals/utils'
 import {
-  type ChangedFile,
   type Config,
   createLockfile,
+  type FileChange,
   fsStorage,
   hasOutputPasses,
   type Hookable,
@@ -14,9 +14,6 @@ import {
   type Lockfile,
   type Storage,
 } from '@kubb/core'
-
-/** A changed file with how many lines it gains and loses, counted as a multiset, which is cheap and close enough for a plan. */
-export type FileChange = { status: 'A' | 'M' | 'D'; path: string; added?: number; removed?: number }
 
 type Lines = Iterable<string | number>
 
@@ -36,17 +33,18 @@ function hashLines(text: string): Int32Array {
   return Int32Array.from(splitLines(text), hashLine)
 }
 
-function countLineChanges({ before, after }: { before: Lines; after: Lines }): { added: number; removed: number } {
+/** The lines `after` adds and deletes, counted as a multiset: cheap, and close enough for a summary. A moved line counts as neither. */
+function countLineChanges({ before, after }: { before: Lines; after: Lines }): Pick<FileChange, 'additions' | 'deletions'> {
   const remaining = new Map<string | number, number>()
   for (const line of before) remaining.set(line, (remaining.get(line) ?? 0) + 1)
-  const added = [...after].filter((line) => {
+  const additions = [...after].filter((line) => {
     const count = remaining.get(line) ?? 0
     if (count === 0) return true
     remaining.set(line, count - 1)
     return false
   }).length
-  const removed = [...remaining.values()].reduce((sum, count) => sum + count, 0)
-  return { added, removed }
+  const deletions = [...remaining.values()].reduce((sum, count) => sum + count, 0)
+  return { additions, deletions }
 }
 
 /**
@@ -120,31 +118,29 @@ export function diffFile({
   previous: string | FileFingerprint | null
   lockfile?: Pick<Lockfile, 'matches'>
 }): FileChange | Unchanged {
-  if (previous === null) return { status: 'A', path, added: splitLines(next.trimEnd()).length, removed: 0 }
+  if (previous === null) return { path, status: 'added', additions: splitLines(next.trimEnd()).length, deletions: 0 }
   if (typeof previous !== 'string') {
     const trimmed = next.trim()
     if (trimmed.length === previous.length && hash('sha1', trimmed) === previous.digest) return undefined
-    return { status: 'M', path, ...countLineChanges({ before: previous.lines, after: hashLines(trimmed) }) }
+    return { path, status: 'modified', ...countLineChanges({ before: previous.lines, after: hashLines(trimmed) }) }
   }
   if (matchesStored({ stored: previous, source: next })) return undefined
   if (lockfile?.matches({ key: path, source: next, disk: previous })) return 'lockfile'
-  return { status: 'M', path, ...countLineChanges({ before: splitLines(previous.trim()), after: splitLines(next.trim()) }) }
+  return { path, status: 'modified', ...countLineChanges({ before: splitLines(previous.trim()), after: splitLines(next.trim()) }) }
 }
 
 /** The totals the summary prints, and how many unchanged files only `kubb-lock.json` recognized. */
 export type ChangeTally = {
   /** The changed files, in the order they were counted. */
-  files: Array<ChangedFile>
+  files: Array<FileChange>
   added: number
   modified: number
   deleted: number
-  linesAdded: number
-  linesRemoved: number
+  additions: number
+  deletions: number
   unchanged: number
   fromLockfile: number
 }
-
-export const changeStatusNames = { A: 'added', M: 'modified', D: 'deleted' } as const
 
 function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange | Unchanged }): void {
   if (change === undefined || change === 'lockfile') {
@@ -152,17 +148,14 @@ function tallyChange({ tally, change }: { tally: ChangeTally; change: FileChange
     if (change === 'lockfile') tally.fromLockfile++
     return
   }
-  const status = changeStatusNames[change.status]
-  const linesAdded = change.added ?? 0
-  const linesRemoved = change.removed ?? 0
-  tally[status]++
-  tally.linesAdded += linesAdded
-  tally.linesRemoved += linesRemoved
-  tally.files.push({ path: change.path, status, linesAdded, linesRemoved })
+  tally[change.status]++
+  tally.additions += change.additions
+  tally.deletions += change.deletions
+  tally.files.push(change)
 }
 
 export function createChangeTally(): ChangeTally {
-  return { files: [], added: 0, modified: 0, deleted: 0, linesAdded: 0, linesRemoved: 0, unchanged: 0, fromLockfile: 0 }
+  return { files: [], added: 0, modified: 0, deleted: 0, additions: 0, deletions: 0, unchanged: 0, fromLockfile: 0 }
 }
 
 /**
@@ -228,7 +221,7 @@ export async function diffOutput({
   const files = changes.filter(Boolean)
   if (clean) {
     for (const [filePath, source] of previousFiles) {
-      if (!paths.has(filePath)) files.push({ status: 'D', path: filePath, added: 0, removed: splitLines(source.trimEnd()).length })
+      if (!paths.has(filePath)) files.push({ path: filePath, status: 'deleted', additions: 0, deletions: splitLines(source.trimEnd()).length })
     }
   }
 
@@ -256,7 +249,7 @@ type TrackedRun = {
 async function countLiveRun({ live, paths, storage }: { live: LiveChanges; paths: Set<string>; storage: Storage }): Promise<ChangeTally> {
   const { tally, fingerprints, processed } = live
   for (const [filePath, fingerprint] of fingerprints) {
-    if (!paths.has(filePath)) tallyChange({ tally, change: { status: 'D', path: filePath, removed: fingerprint.deletedLines } })
+    if (!paths.has(filePath)) tallyChange({ tally, change: { path: filePath, status: 'deleted', additions: 0, deletions: fingerprint.deletedLines } })
   }
   // A blank file left whatever the storage held in place, so a stored copy counts as unchanged.
   for (const filePath of paths.difference(processed)) {

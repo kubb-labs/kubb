@@ -1029,7 +1029,7 @@ describe('check', () => {
     await bootstrap({ configs: [config], check: true, reporters: ['json'] })
 
     expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject([
-      { check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } },
+      { check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } },
     ])
   })
 

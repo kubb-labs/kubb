@@ -51,8 +51,8 @@ describe('buildReport', () => {
     const report = buildReport({
       ...result,
       changedFiles: [
-        { path: '/tmp/src/gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
-        { path: '/tmp/src/gen/pet.ts', status: 'modified', linesAdded: 2, linesRemoved: 1 },
+        { path: '/tmp/src/gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
+        { path: '/tmp/src/gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
       ],
       diagnosticPositions: new Map([[problem!, { file: 'openapi.yaml', line: 4, column: 7 }]]),
     })
@@ -62,7 +62,7 @@ describe('buildReport', () => {
   })
 
   it('leaves out files under --check, which lists them in check.files', () => {
-    const changed = { path: '/tmp/src/gen/pet.ts', status: 'modified' as const, linesAdded: 1, linesRemoved: 1 }
+    const changed = { path: '/tmp/src/gen/pet.ts', status: 'modified' as const, additions: 1, deletions: 1 }
     const report = buildReport({ ...result, changedFiles: [changed], check: { changed: true, files: [{ ...changed, path: 'src/gen/pet.ts' }] } })
 
     expect('files' in report).toBe(false)

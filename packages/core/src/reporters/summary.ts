@@ -24,8 +24,8 @@ export function plural(count: number, word: string): string {
   return `${count} ${count === 1 ? word : `${word}s`}`
 }
 
-function lineCounts({ linesAdded, linesRemoved }: Pick<FileChanges, 'linesAdded' | 'linesRemoved'>): string {
-  return `${styleText(linesAdded ? 'green' : 'dim', `+${linesAdded}`)} ${styleText(linesRemoved ? 'red' : 'dim', `−${linesRemoved}`)}`
+function lineCounts({ additions, deletions }: Pick<FileChanges, 'additions' | 'deletions'>): string {
+  return `${styleText(additions ? 'green' : 'dim', `+${additions}`)} ${styleText(deletions ? 'red' : 'dim', `−${deletions}`)}`
 }
 
 const patchLineColors = [

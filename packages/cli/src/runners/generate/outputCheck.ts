@@ -1,8 +1,18 @@
 import { join, relative, resolve } from 'node:path'
 import { configProblem, diffHunks, INVALID_CONFIG_HELP, listFiles, read, toPosixPath, writesToDisk } from '@internals/utils'
-import { type Config, createLockfile, Diagnostics, fsStorage, type GenerationResult, hasOutputPasses, memoryStorage, type Storage } from '@kubb/core'
+import {
+  type Config,
+  createLockfile,
+  Diagnostics,
+  type FileChange,
+  fsStorage,
+  type GenerationResult,
+  hasOutputPasses,
+  memoryStorage,
+  type Storage,
+} from '@kubb/core'
 import { formatPatch } from 'diff'
-import { changeStatusNames, type FileChange, fingerprintFile, forEachChangedFile } from '@internals/shared'
+import { fingerprintFile, forEachChangedFile } from '@internals/shared'
 
 export type Origin = { config: Config; root: string }
 
@@ -11,14 +21,12 @@ const originKey = Symbol('kubb.check.origin')
 type CheckConfig = Config & { [originKey]?: Origin }
 const originOf = (config: Config): Origin => (config as CheckConfig)[originKey]!
 
-export type CheckedFile = NonNullable<GenerationResult['check']>['files'][number]
-
 /** A file a check found out of date, with its unified diff when `--diff` asks for one. */
-export type StaleFile = { file: CheckedFile; patch?: string }
+export type StaleFile = { file: FileChange; patch?: string }
 
 function toStaleFile({ change, root, texts }: { change: FileChange; root: string; texts?: { before: string; after: string } }): StaleFile {
   const path = toPosixPath(relative(root, change.path))
-  const file = { path, status: changeStatusNames[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 }
+  const file = { ...change, path }
   if (!texts) return { file }
   const { hunks } = diffHunks(texts.before, texts.after)
 
@@ -49,7 +57,7 @@ export async function addDeletedFiles({
     if (generatedPaths.has(toPosixPath(filePath))) continue
     const source = await read(filePath).catch(() => null)
     if (source === null) continue
-    const change = { status: 'D', path: filePath, added: 0, removed: fingerprintFile(source).deletedLines } as const
+    const change: FileChange = { path: filePath, status: 'deleted', additions: 0, deletions: fingerprintFile(source).deletedLines }
     stale.push(toStaleFile({ change, root: origin.root, texts: diff ? { before: source, after: '' } : undefined }))
   }
 }
@@ -167,7 +175,7 @@ export class OutputCheck {
     if (origin.config.output.clean) await addDeletedFiles({ origin, generated: paths, diff, stale })
 
     stale.sort((a, b) => a.file.path.localeCompare(b.file.path))
-    const files: Array<CheckedFile> = []
+    const files: NonNullable<GenerationResult['check']>['files'] = []
     for (const { file, patch } of stale) {
       files.push(patch ? { ...file, patch } : file)
       if (patch) this.patches.push(patch)

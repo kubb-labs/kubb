@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { changeStatusNames, forEachChangedFile } from '@internals/shared'
+import { forEachChangedFile } from '@internals/shared'
 import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
 import {
   Diagnostics,
@@ -253,7 +253,7 @@ async function diffWithDisk({
     readBefore: (relative) => disk.readItem(path.resolve(root, relative)),
     lockfile,
     onChange: ({ change }) => {
-      changes.push({ path: change.path, status: changeStatusNames[change.status], linesAdded: change.added ?? 0, linesRemoved: change.removed ?? 0 })
+      changes.push({ path: change.path, status: change.status, linesAdded: change.additions, linesRemoved: change.deletions })
     },
   })
   const outputDir = path.resolve(root, config.output.path)

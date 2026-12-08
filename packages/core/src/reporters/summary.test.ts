@@ -17,8 +17,8 @@ function summary(overrides: Partial<GenerationResult> = {}): Array<string> {
   return formatSummary(buildReport(result), { showTimings: false })
 }
 
-const changes = { added: 1, modified: 2, deleted: 1, linesAdded: 5, linesRemoved: 3 }
-const staleFile = { path: 'src/gen/pet.ts', status: 'modified' as const, linesAdded: 1, linesRemoved: 1 }
+const changes = { added: 1, modified: 2, deleted: 1, additions: 5, deletions: 3 }
+const staleFile = { path: 'src/gen/pet.ts', status: 'modified' as const, additions: 1, deletions: 1 }
 
 describe('formatSummary', () => {
   it('ends a run with the verdict, the kinds of change, and the Finished line', () => {

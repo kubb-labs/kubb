@@ -15,10 +15,10 @@ describe('formatPlainSummary', () => {
     const lines = formatPlainSummary(
       result({
         filesCreated: 3,
-        fileChanges: { added: 1, modified: 1, deleted: 0, linesAdded: 4, linesRemoved: 1 },
+        fileChanges: { added: 1, modified: 1, deleted: 0, additions: 4, deletions: 1 },
         changedFiles: [
-          { path: 'src/gen/pet.ts', status: 'modified', linesAdded: 3, linesRemoved: 1 },
-          { path: 'src/gen/tag.ts', status: 'added', linesAdded: 1, linesRemoved: 0 },
+          { path: 'src/gen/pet.ts', status: 'modified', additions: 3, deletions: 1 },
+          { path: 'src/gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
         ],
       }),
     )
@@ -32,7 +32,7 @@ describe('formatPlainSummary', () => {
   it.each([
     {
       name: 'a dry run',
-      overrides: { dryRun: true, changedFiles: [{ path: 'a.ts', status: 'added' as const, linesAdded: 1, linesRemoved: 0 }] },
+      overrides: { dryRun: true, changedFiles: [{ path: 'a.ts', status: 'added' as const, additions: 1, deletions: 0 }] },
       headline: /^◇ kubb generate --dry-run · 1 file would change · /,
     },
     { name: 'a run without changes', overrides: { changedFiles: [] }, headline: /^✓ kubb generate · no changes · / },
@@ -66,9 +66,7 @@ describe('formatPlainSummary', () => {
   })
 
   it('reports a check that found stale files with the command that updates them', () => {
-    const lines = formatPlainSummary(
-      result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } }),
-    )
+    const lines = formatPlainSummary(result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } }))
 
     expect(lines[0]).toMatch(/^✗ kubb generate --check: 1 file out of date · /)
     expect(lines).toContain('modified  src/gen/pet.ts  +1 -1')
@@ -79,8 +77,8 @@ describe('formatPlainSummary', () => {
     const changedFiles = Array.from({ length: PLAIN_MAX_FILES + 5 }, (_, index) => ({
       path: `src/gen/file${String(index).padStart(3, '0')}.ts`,
       status: 'added' as const,
-      linesAdded: 1,
-      linesRemoved: 0,
+      additions: 1,
+      deletions: 0,
     }))
     const lines = formatPlainSummary(result({ changedFiles }))
 
@@ -129,7 +127,7 @@ describe('formatPlainSummary', () => {
   it('prints the hunks of a --diff patch under their file, without the header lines', () => {
     const patch = ['Index: src/gen/pet.ts', '===', '--- src/gen/pet.ts', '+++ src/gen/pet.ts', '@@ -1 +1 @@', '-a', '+b'].join('\n')
     const lines = formatPlainSummary(
-      result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1, patch }] } }),
+      result({ check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1, patch }] } }),
     )
 
     const row = lines.indexOf('modified  src/gen/pet.ts  +1 -1')
@@ -154,7 +152,7 @@ describe('formatPlainSummary', () => {
     ],
   ] as const)('says why formatted files are out of date when the lockfile is %s, above the next step', (lockfile, note) => {
     const lines = formatPlainSummary(
-      result({ check: { changed: true, lockfile, files: [{ path: 'src/gen/pet.ts', status: 'modified', linesAdded: 1, linesRemoved: 1 }] } }),
+      result({ check: { changed: true, lockfile, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } }),
     )
 
     expect(lines.slice(-2)).toStrictEqual([note, 'next: run `kubb generate` to update them, or `kubb generate --diff` to see the changes'])

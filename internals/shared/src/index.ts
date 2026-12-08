@@ -28,10 +28,8 @@ export {
 } from './editor/types.ts'
 export {
   type ChangeTally,
-  changeStatusNames,
   createChangeTally,
   createFileChangeTracker,
-  type FileChange,
   type FileChangeTracker,
   fingerprintFile,
   forEachChangedFile,
