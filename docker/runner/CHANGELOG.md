@@ -1,0 +1,13 @@
+# Kubb Runner Changelog
+
+## Unreleased
+
+### Changed
+
+- The Docker runner now lives in the Kubb repository under `docker/runner/`.
+- The image starts with an empty plugin list. Install the extensions your project needs from Studio or add them to a derived image.
+
+### Added
+
+- GitHub Actions now smoke-tests the runner image and publishes multi-architecture images to Docker Hub.
+- Stable Kubb releases can open a pull request to update the runner's pinned Kubb packages.

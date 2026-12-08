@@ -251,6 +251,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  docker/runner:
+    dependencies:
+      '@kubb/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kubb/renderer-jsx':
+        specifier: workspace:*
+        version: link:../../packages/renderer-jsx
+      '@kubb/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
+      jiti:
+        specifier: 2.7.0
+        version: 2.7.0
+      kubb:
+        specifier: workspace:*
+        version: link:../../packages/kubb
+      tinyexec:
+        specifier: 1.4.0
+        version: 1.4.0
+    devDependencies:
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.8(typescript@7.0.2)
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+
   internals/shared:
     devDependencies:
       '@internals/utils':

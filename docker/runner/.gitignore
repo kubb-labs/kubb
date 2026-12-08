@@ -1,0 +1,7 @@
+node_modules
+.nitro
+.output
+dist
+.env.local
+.env.*.local
+.kubb/cache

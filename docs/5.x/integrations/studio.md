@@ -22,6 +22,9 @@ navigation:
 | Browser sandbox                                                | Your browser        | A quick trial without an account. The spec stays on your device.                  |
 | `kubb studio snapshot`                                         | CI                  | A package per pull request: [CI snapshots](/docs/5.x/integrations/ci)             |
 
+The Docker image starts with an empty plugin list. Install the extensions your project needs before generating.
+See the [Docker runner setup](https://github.com/kubb-labs/kubb/tree/main/docker/runner).
+
 To run Kubb on a paired runner from Claude or another MCP client, see [Connect Claude to Kubb Studio](/docs/5.x/ai/studio).
 
 ## Connect your project

@@ -1,5 +1,49 @@
 # Changelog
 
+## v5.35.0 — Dec 8, 2026
+
+### @kubb/cli
+
+#### Features
+
+- Replace `kubb studio status` with `kubb studio list`, which shows every project on this machine that is paired with Kubb Studio, in a table like `kubb list`.
+  
+  ```diff
+  - kubb studio status
+  + kubb studio list
+  ```
+  
+  ```text
+  PROJECT          RUNNER    ORG   STUDIO                   WORKER     PID    UPTIME
+  ~/code/petstore  runner-1  acme  https://studio.kubb.dev  connected  48213  2h 14m
+  ```
+  
+  Run it from any folder. To change permissions, run `kubb studio permissions`. `kubb studio start` prints the worker log path. ([#4930](https://github.com/kubb-labs/kubb/pull/4930), [`255f014`](https://github.com/kubb-labs/kubb/commit/255f014aaaabce4fcad6d3a035c2cec8c14236fb))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Replace `kubb studio status` with `kubb studio list`, which shows every project on this machine that is paired with Kubb Studio, in a table like `kubb list`.
+  
+  ```diff
+  - kubb studio status
+  + kubb studio list
+  ```
+  
+  ```text
+  PROJECT          RUNNER    ORG   STUDIO                   WORKER     PID    UPTIME
+  ~/code/petstore  runner-1  acme  https://studio.kubb.dev  connected  48213  2h 14m
+  ```
+  
+  Run it from any folder. To change permissions, run `kubb studio permissions`. `kubb studio start` prints the worker log path. ([#4930](https://github.com/kubb-labs/kubb/pull/4930), [`255f014`](https://github.com/kubb-labs/kubb/commit/255f014aaaabce4fcad6d3a035c2cec8c14236fb))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.34.2 — Dec 7, 2026
 
 ### @kubb/cli

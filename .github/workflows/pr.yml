@@ -41,6 +41,7 @@ jobs:
             packages:
               - 'packages/**'
               - 'internals/**'
+              - 'docker/runner/**'
               - 'configs/**'
               - 'pnpm-lock.yaml'
 

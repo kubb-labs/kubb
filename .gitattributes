@@ -3,6 +3,8 @@
 
 # Collapse in GitHub diffs and skip in language stats
 pnpm-lock.yaml linguist-generated
+docker/runner/data/package-lock.json linguist-generated
+docker/runner/data/openapi.yaml linguist-generated
 CHANGELOG.md linguist-generated
 **/__snapshots__/** linguist-generated
 
