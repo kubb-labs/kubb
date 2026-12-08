@@ -37,7 +37,7 @@ Each permission is off by default. The CLI asks once per project for each one no
 npx kubb studio start --allow-read --allow-write
 ```
 
-Each permission covers the `kubb.config.ts` change its own action needs. `--allow-config-edit` is only for plugin options.
+Each permission covers the `kubb.config.ts` change its own action needs. `--allow-config-edit` covers every other config edit from the Studio editor, such as plugin options or adding a plugin to the list.
 
 The old flags `--allow-install`, `--allow-save-input`, and `--allow-read-ast` still work. The CLI prints a deprecation warning that names the new flag.
 

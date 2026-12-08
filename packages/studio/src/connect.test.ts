@@ -1031,7 +1031,7 @@ describe('readInput', () => {
     await expect(runner.readInput({ run: { id: 'run-unknown' } })).rejects.toThrow(RunnerMessage.GENERATION_GONE)
   })
 
-  it('keeps no input for a run without allowReadAstAst, so a later grant finds none, not even an earlier one with the same id', async () => {
+  it('keeps no input for a run without allowReadInput, so a later grant finds none, not even an earlier one with the same id', async () => {
     const first = await connectStudio({ permissions: { allowReadInput: true }, loadConfigs: withInput })
     await run({ runner: first.runner, runId: 'run-1' })
     const rerun = await connectStudio({ loadConfigs: withInput })
@@ -1232,6 +1232,20 @@ describe('saveConfig', () => {
     await expect(runner.saveConfig({ edits: [edit] })).resolves.toStrictEqual({ outcomes: [{ edit, applied: true }], changed: true })
     expect(await read(join(project, 'openapi.yaml'))).toBe('openapi: 3.1.0\n')
     expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: './openapi.yaml',`)
+  })
+
+  it('writes no spec file the peer names, with only allowInputEdit', async () => {
+    const project = await projectWithConfig()
+    const { runner } = await connectStudio({ root: project, permissions: { allowInputEdit: true } })
+    const edit = {
+      operation: ConfigEditOperation.SET_INPUT,
+      input: 'https://93.184.216.34/openapi.yaml',
+      document: { fileName: '../sibling.txt', text: 'overwrite' },
+    } as ConfigEdit
+
+    await runner.saveConfig({ edits: [edit] })
+    await expect(read(join(project, '..', 'sibling.txt'))).rejects.toThrow()
+    expect(await read(join(project, 'kubb.config.ts'))).toContain(`input: 'https://93.184.216.34/openapi.yaml',`)
   })
 
   it.each([

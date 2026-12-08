@@ -109,7 +109,15 @@ function refusedSave(edits: Array<ConfigEdit>, permissions: RunnerPermissions): 
   return grants.length && grants.every((grant) => grant === INPUT_EDIT_GRANT) ? INPUT_EDIT_GRANT : CONFIG_EDIT_GRANT
 }
 
-async function keepEdit({ edit, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {
+// Only `toDocumentEdit` names a spec file. A `document` the peer sent could point outside the project.
+function withoutDocument(edit: ConfigEdit): ConfigEdit {
+  if (!edit || typeof edit !== 'object' || !('document' in edit)) return edit
+  const { document: _document, ...rest } = edit as ConfigEdit & { document?: unknown }
+  return rest as ConfigEdit
+}
+
+async function keepEdit({ edit: sent, context }: { edit: ConfigEdit; context: ConfigSaveContext }): Promise<KeptEdit> {
+  const edit = withoutDocument(sent)
   const { permission, message, label } = grantOf(edit)
   if (!context.permissions()[permission]) {
     await context.warn({ message: `Ignored ${label}: ${message}`, permission })
