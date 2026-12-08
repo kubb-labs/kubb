@@ -106,8 +106,18 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           release-mode: combined
 
-  # Managed agents bake kubb into their image, so platform bumps it and rebuilds the image. version
-  # lists the released packages as {name, version}, the same shape kubb-labs/plugins sends.
+  bump-runner:
+    name: Open a runner runtime bump
+    needs: [release, promote]
+    if: ${{ needs.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/runner-kubb-bump.yml
+    with:
+      packages: ${{ needs.release.outputs.staged_packages }}
+
+  # Platform tracks the release in its own pnpm catalog.
   dispatch-platform:
     name: Dispatch kubb-released to platform
     needs: [release, promote]

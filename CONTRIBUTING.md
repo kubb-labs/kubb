@@ -54,6 +54,7 @@ kubb/
 │   ├── cli/                 # Command-line interface (kubb init, kubb generate)
 │   └── kubb/                # Main package, re-exports the public APIs
 ├── internals/               # Non-published helpers (changelog, shared logic, utils)
+├── docker/runner/           # Source and image for the self-hosted Docker runner
 ├── configs/                 # Shared build and test configuration
 ├── docs/                    # The kubb.dev docs (see docs/README.md)
 └── .agents/skills/          # Cross-provider agent skills

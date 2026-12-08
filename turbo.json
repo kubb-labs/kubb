@@ -30,6 +30,10 @@
         "tsconfig.json"
       ]
     },
+    "kubb.runner#build": {
+      "inputs": ["server/**/*.ts", "package.json", "tsconfig.json"],
+      "outputs": ["dist/**"]
+    },
     "start": {
       "dependsOn": [
         "^build"

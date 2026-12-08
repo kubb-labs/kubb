@@ -1,0 +1,8 @@
+{
+  "extends": "../../configs/base.json",
+  "compilerOptions": {
+    "types": ["node", "./env.d.ts"],
+    "rootDir": "."
+  },
+  "include": ["server/**/*.ts", "env.d.ts", "vitest.config.ts"]
+}

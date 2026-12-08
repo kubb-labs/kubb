@@ -1,0 +1,52 @@
+{
+  "name": "kubb.runner",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Runs Kubb locally and connects to Kubb Studio over an outbound WebSocket.",
+  "keywords": [
+    "codegen",
+    "docker",
+    "http",
+    "kubb",
+    "openapi",
+    "runner",
+    "server",
+    "typescript",
+    "websocket"
+  ],
+  "license": "MIT",
+  "author": "Stijn Van Hulle <stijn@stijnvanhulle.be>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubb-labs/kubb.git",
+    "directory": "docker/runner"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown server/index.ts server/refresh.ts --out-dir dist --root server --no-fixed-extension",
+    "clean": "node -e \"require('node:fs').rmSync('./dist', {recursive:true,force:true})\"",
+    "dev": "node --watch --experimental-strip-types server/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@kubb/core": "5.34.2",
+    "@kubb/renderer-jsx": "5.34.2",
+    "@kubb/studio": "5.34.2",
+    "jiti": "2.7.0",
+    "kubb": "5.34.2",
+    "tinyexec": "1.4.0"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:",
+    "vite": "^8.4.1"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.21.0"
+  }
+}
