@@ -29,19 +29,29 @@ The image ships a sample config and spec in `/kubb/runner/data`. Mount your own 
 ```bash
 docker run --rm --name kubb-runner \
   -p 3000:3000 \
+  -e KUBB_RUNNER_ALLOW_WRITE=true \
   -v runner_kv:/home/kubb/.kubb/cache \
+  -v runner_data:/kubb/runner/data \
   -v ./kubb.config.ts:/kubb/runner/data/kubb.config.ts \
   -v ./openapi.yaml:/kubb/runner/data/openapi.yaml \
+  -v ./src:/kubb/runner/data/src \
   kubblabs/kubb-runner
 ```
 
 The spec file name must match `input` in `kubb.config.ts`. The shipped config uses `./openapi.yaml`.
 
+Two of these mounts keep data that `--rm` would otherwise delete with the container:
+
+- `runner_data` keeps the project folder, with the plugins you install from Studio.
+- `./src` puts the generated files on your machine. The shipped config writes to `./src/gen`. Create `./src`
+  before the first run, and mount it, not `./src/gen`: `output.clean` replaces the `gen` folder on every run.
+
 The image starts with an empty plugin list. A config that imports a plugin the image does not have fails to
 load, so install the plugins first:
 
-- To install from Studio, start with the shipped config, set `KUBB_RUNNER_ALLOW_INSTALL=true` and
-  `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`, and add the plugins in Studio.
+- To install from Studio, run the command above without the `kubb.config.ts` mount, set
+  `KUBB_RUNNER_ALLOW_INSTALL=true` and `KUBB_RUNNER_ALLOW_CONFIG_EDIT=true`, and add the plugins in Studio.
+  The `runner_data` volume keeps them, so you can mount your config on the next start.
 - To install in your own image, build an image from `kubblabs/kubb-runner` that installs the plugins in
   `/kubb/runner/data`, then mount your config.
 
@@ -57,10 +67,13 @@ services:
       - '3000:3000'
     volumes:
       - runner_kv:/home/kubb/.kubb/cache
+      - runner_data:/kubb/runner/data
+      - ./src:/kubb/runner/data/src
     restart: unless-stopped
 
 volumes:
   runner_kv:
+  runner_data:
 ```
 
 ## Environment variables
