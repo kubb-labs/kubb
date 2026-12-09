@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.40.1 — Dec 9, 2026
+
+### @kubb/sandbox
+
+#### Bug Fixes
+
+- Fix a second `kubb add` in the browser sandbox, which failed with `npm error code E503`. npm asks again for a package in its cache with `If-None-Match`, and the npm registry refuses the CORS preflight a browser sends for that header. The runner in the sandbox build now serves the npm registry on guest port 7002 and hands each request on without its headers, as it does for the Kubb registry. ([#4969](https://github.com/kubb-labs/kubb/pull/4969), [`18a2587`](https://github.com/kubb-labs/kubb/commit/18a2587db8997ae9f76abf5cd9e9c331b7b559d7))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.40.0 — Dec 9, 2026
 
 ### @kubb/cli
