@@ -29,7 +29,7 @@ flowchart LR
 ## Prerequisites
 
 - A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
-- Nothing else to install. From Kubb 5.38.0, `kubb studio build` packs the build with `@kubb/build`, which brings its own tsdown. It uses the `@kubb/build` the project installs, or fetches the version that matches the CLI. Where the CI job cannot reach the npm registry, add it with `npm i -D @kubb/build`. Kubb 5.37.0 and earlier need `tsdown` in the project or on `PATH`.
+- Nothing else to install. Where the CI job cannot reach the npm registry, add `@kubb/build` as a devDependency.
 - Two Studio API keys, created under **Settings › Integrations**. A CI token builds one project, which you pick when you create it. Studio names the build's package after that project.
 
 | Key type | Store it as                                               | Used for                                 |
