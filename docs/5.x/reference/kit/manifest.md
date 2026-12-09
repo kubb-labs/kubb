@@ -136,7 +136,7 @@ The extensions the plugin uses when present, or needs only for some option value
 ### `provides`
 
 :::field{type="Array<{ name: string; when?: Record<string, JSONValue> }>"}
-What the extension gives the other extensions in the config. `@kubb/plugin-ts` provides `types`, the operation types that client and query plugins use. `when` lists the option values the capability depends on, by option `key`. Every entry must hold, and an unset option counts as its `default`. List a capability once per set of option values that provides it: two entries with the same `name` read as either one.
+What the extension gives the other extensions in the config. `@kubb/plugin-ts` provides `types`, the operation types that client and query plugins use. `when` lists the option values the capability depends on, by option `key`. Every entry must hold, and an unset option counts as its `default`. Entries with the same `name` are alternatives: the extension provides the capability when the `when` of any one holds. A capability name uses lowercase letters, digits, and single hyphens, at most 64 characters. Each `when` key must be the `key` of an entry in `options`, and `when` cannot be empty. Otherwise the manifest is invalid and Kubb skips the extension.
 
 ```json
 "provides": [{ "name": "types", "when": { "inferred": true } }]
@@ -147,7 +147,7 @@ What the extension gives the other extensions in the config. `@kubb/plugin-ts` p
 ### `requires`
 
 :::field{type="Array<string>"}
-The capabilities the extension needs from any other extension in the config, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Studio warns when no extension that is on provides one.
+The capabilities the extension needs from any other extension in the config, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Each name follows the same format as in `provides`. Studio warns when no extension that is on provides one.
 :::
 
 ### `runtimeDependencies`
@@ -206,7 +206,7 @@ Each `options` entry is one Studio form field that edits the value at `path` in 
 
 ## Validation
 
-Kubb skips an invalid manifest, and the registry review lists its problems. To run Kubb's checks in code, call `isExtensionManifest(value)` from `kubb/kit`. `manifestProblems(manifest)` lists the option problems and invalid `runtimeDependencies` ranges of a well-formed manifest. [Manifest validation](#manifest-validation) lists what each reader checks.
+Kubb skips an invalid manifest, and the registry review lists its problems. To run Kubb's checks in code, call `isExtensionManifest(value)` from `kubb/kit`. `manifestProblems(manifest)` lists the option problems, invalid `runtimeDependencies` ranges, and `when` keys that are not options of a well-formed manifest. [Manifest validation](#manifest-validation) lists what each reader checks.
 
 ## Import `compatibility` into `meta` {#import-compatibility-into-meta}
 
@@ -242,7 +242,7 @@ Each reader checks the manifest differently:
 | Reader                                                                                | Checks                                                                                                                                                                                                                                                                                                                          | On failure                                                                             |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `kubb add`, `kubb init`, `kubb update`, `kubb list`, `kubb search`, the Studio runner | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, each `provides` and `requires` entry, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
-| The registry                                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, and a semver range for each `runtimeDependencies` value.                                                                                                                                                   | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| The registry                                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, a semver range for each `runtimeDependencies` value, and an option for every `when` key in `provides`.                                                                                                     | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
 
 ### Manifest readers {#manifest-readers}
 

@@ -62,7 +62,7 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
-  /** What the extension gives the other extensions. Two entries with the same `name` read as either one. */
+  /** What the extension gives the others. Entries with the same `name` are alternatives: one whose `when` holds is enough. */
   provides?: Array<ExtensionManifestCapability>
   /** Names of the capabilities the extension needs from any other extension in the config, such as `['types']`. */
   requires?: Array<string>

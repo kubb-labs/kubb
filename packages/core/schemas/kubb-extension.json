@@ -88,7 +88,7 @@
     },
     "provides": {
       "type": "array",
-      "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. List a capability once per set of option values that provides it: two entries with the same name read as either one.",
+      "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. Entries with the same name are alternatives: the extension provides the capability when the `when` of any one holds.",
       "items": {
         "type": "object",
         "required": ["name"],
