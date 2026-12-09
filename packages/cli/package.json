@@ -93,10 +93,14 @@
   },
   "peerDependencies": {
     "@kubb/adapter-oas": "workspace:*",
+    "@kubb/build": "workspace:*",
     "@kubb/studio": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@kubb/adapter-oas": {
+      "optional": true
+    },
+    "@kubb/build": {
       "optional": true
     },
     "@kubb/studio": {
