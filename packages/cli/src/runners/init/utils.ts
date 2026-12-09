@@ -17,9 +17,9 @@ type PackageJson = {
  * entry, a `requires` capability no other selected plugin provides, or a `client` plugin next to a
  * `consumer`. Empty when nothing is missing. `optionalDependencies` are skipped, and a capability
  * counts only from a plugin that provides it with its default options, since `kubb init` writes those.
- * `available` holds the manifests to name as providers, the selection when left out.
+ * `available` holds the manifests to name as providers.
  */
-export function missingPluginDependencies(manifests: Array<ExtensionManifest>, available: Array<ExtensionManifest> = manifests): Array<string> {
+export function missingPluginDependencies(manifests: Array<ExtensionManifest>, available: Array<ExtensionManifest>): Array<string> {
   const selected = manifests.map((manifest) => manifest.name)
   const hasClient = manifests.some((manifest) => manifest.role === 'client')
   const missingCapability = (manifest: ExtensionManifest, name: string) => {
@@ -31,7 +31,7 @@ export function missingPluginDependencies(manifests: Array<ExtensionManifest>, a
   return manifests.flatMap((manifest) => [
     ...(manifest.dependencies ?? []).filter((name) => !selected.includes(name)).map((name) => `${manifest.name} needs ${name}.`),
     ...(manifest.requires ?? [])
-      .filter((name) => !manifests.some((other) => other !== manifest && providesByDefault({ manifest: other, name })))
+      .filter((name) => !manifests.some((other) => other.name !== manifest.name && providesByDefault({ manifest: other, name })))
       .map((name) => missingCapability(manifest, name)),
     ...(manifest.role === 'consumer' && !hasClient ? [`${manifest.name} needs a client plugin, such as plugin-axios or plugin-fetch.`] : []),
   ])

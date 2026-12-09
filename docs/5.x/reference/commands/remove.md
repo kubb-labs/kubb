@@ -69,11 +69,12 @@ Without ids, `kubb remove` lists the installed extensions that the registry has,
 
 `kubb remove` drops the call and its unused import, and leaves the generated files on disk. With [`output.clean`](/docs/5.x/reference/configuration#outputclean), the next `kubb generate` removes them.
 
-| It refuses to remove                                 | Because                                |
-| ---------------------------------------------------- | -------------------------------------- |
-| The adapter                                          | A config needs one. Change it by hand. |
-| The last parser                                      | A config needs at least one.           |
-| An extension another plugin in the config depends on | Remove that plugin first.              |
+| It refuses to remove                                                                                                             | Because                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| The adapter                                                                                                                      | A config needs one. Change it by hand.                                        |
+| The last parser                                                                                                                  | A config needs at least one.                                                  |
+| An extension another plugin in the config depends on                                                                             | Remove that plugin first.                                                     |
+| The only plugin that can provide a [capability](/docs/5.x/reference/kit/manifest#requires) another plugin in the config requires | Remove that plugin first, or add another plugin that provides the capability. |
 
 `@kubb/parser-ts`, `@kubb/parser-md`, and `@kubb/plugin-barrel` ship with `kubb`, so they leave the config but stay installed. See [Command output](#command-output).
 

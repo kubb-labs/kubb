@@ -90,7 +90,7 @@ After the install, a [summary](#command-output) gives the outcome.
 
 ## Required plugins {#add-required-plugins}
 
-When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks whether to add them too. It does the same for a capability in [`requires`](/docs/5.x/reference/kit/manifest#requires) that no plugin in the config can provide, with a plugin that provides it by default:
+When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks whether to add them too. When no plugin in the config can provide a capability in [`requires`](/docs/5.x/reference/kit/manifest#requires), the CLI also asks to add a plugin that provides it with its default options, an official one first:
 
 | Answer                            | Result                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------- |
@@ -98,6 +98,8 @@ When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks
 | `Only <name>`                     | Adds the extension alone. `kubb generate` fails until the rest are added. |
 
 `--yes` adds them.
+
+When a plugin in the config provides the capability only with an option, the preview marks it `✓ installed, needs an option` and adds nothing. When no plugin provides it, the preview says `no plugin provides it`, and the summary reads `Plugin configured; dependencies missing`.
 
 ## Runtime libraries {#add-runtime-dependencies}
 
