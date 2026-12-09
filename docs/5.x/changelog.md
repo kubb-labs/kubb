@@ -9,6 +9,137 @@ outline: 2
 
 # Changelog
 
+## v5.40.0 — Dec 9, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio build` loads `@kubb/build` from `KUBB_BUILD_PATH` when the project has none installed. The Kubb GitHub Action uses it, so a project no longer needs `@kubb/build` as a devDependency for CI builds. ([#4966](https://github.com/kubb-labs/kubb/pull/4966))
+
+## v5.39.1 — Dec 9, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- A Studio build run resolves a config's relative `root` from the runner's project folder, so the Docker runner finds `input` again. ([#4964](https://github.com/kubb-labs/kubb/pull/4964))
+
+## v5.39.0 — Dec 9, 2026
+
+### @kubb/sandbox
+
+#### Features
+
+- New package that runs Kubb's browser sandbox in a browser tab with the Kubb runner started. `saveExtension()` keeps an added extension on the device, so the next start restores it in about a second. ([#4960](https://github.com/kubb-labs/kubb/pull/4960))
+
+## v5.38.0 — Dec 9, 2026
+
+### @kubb/build
+
+#### Features
+
+- New package that creates Kubb Studio builds. `createBuild(options)` returns a build with `generate()`, `pack()`, and `publish()`. It brings its own tsdown, so a project no longer needs tsdown to publish a build. ([#4955](https://github.com/kubb-labs/kubb/pull/4955))
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- Kubb Studio calls snapshots builds now. `kubb studio snapshot` is now `kubb studio build`, and the `--json` output names the package URL `buildIdUrl`. ([#4952](https://github.com/kubb-labs/kubb/pull/4952))
+- `kubb studio build` needs `@kubb/build` installed at the same version as `kubb`: `npm i -D @kubb/build`. ([#4955](https://github.com/kubb-labs/kubb/pull/4955))
+- `--name` is removed. Studio names the package after the project, and a CI token in `KUBB_TOKEN` must belong to a project. ([#4957](https://github.com/kubb-labs/kubb/pull/4957))
+
+#### Features
+
+- `kubb studio build` also runs outside CI and takes `--bump patch|minor|major`. ([#4957](https://github.com/kubb-labs/kubb/pull/4957))
+- Kubb Studio can ask a connected runner to build a package. The runner needs `--allow-write` and `@kubb/build` in the project. ([#4957](https://github.com/kubb-labs/kubb/pull/4957))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- `createSnapshot` and `createSnapshotPackage` are removed. Use `createBuild` from `@kubb/build`. The `Snapshot*` protocol types are now `Build*`, and `KUBB_SNAPSHOT_FAILED` is now `KUBB_STUDIO_BUILD_FAILED`. ([#4952](https://github.com/kubb-labs/kubb/pull/4952), [#4955](https://github.com/kubb-labs/kubb/pull/4955))
+
+## v5.37.0 — Dec 8, 2026
+
+### @kubb/cli
+
+#### Breaking Changes
+
+- `kubb generate` drops `--diff`. Run `kubb generate` and then `git diff` to see the changed lines. ([#4948](https://github.com/kubb-labs/kubb/pull/4948))
+- The `json` report names line counts `additions` and `deletions` instead of `linesAdded` and `linesRemoved`. ([#4948](https://github.com/kubb-labs/kubb/pull/4948))
+
+### @kubb/core
+
+#### Breaking Changes
+
+- `ChangedFile` is now `FileChange`, and its status union is exported as `FileStatus`. ([#4948](https://github.com/kubb-labs/kubb/pull/4948))
+
+#### Features
+
+- Export `formatFileRow`, which prints one changed file the way the plain summary does. ([#4948](https://github.com/kubb-labs/kubb/pull/4948))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- A dry run's `changes` use `FileChange`, and the snapshot lists `changed` and `removed` are now `modified` and `deleted`. Update Kubb Studio together with this release. ([#4948](https://github.com/kubb-labs/kubb/pull/4948))
+
+## v5.36.2 — Dec 8, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- `readDocument` refuses a document over 24 MB instead of breaking the runner's connection. ([#4946](https://github.com/kubb-labs/kubb/pull/4946))
+
+## v5.36.1 — Dec 8, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- The runner gains `readDocument`, which returns the OpenAPI document a run generated from, so Kubb Studio can render it as API docs. It needs `--allow-read-input`. ([#4944](https://github.com/kubb-labs/kubb/pull/4944))
+
+## v5.36.0 — Dec 8, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio push [spec] --runner <runner>` sends an OpenAPI document to a connected runner, which saves it as its input and generates. ([#4940](https://github.com/kubb-labs/kubb/pull/4940))
+- `--allow-install`, `--allow-save-input`, and `--allow-read-ast` are now `--allow-add`, `--allow-input-edit`, and `--allow-read-input`. The old flags still work with a deprecation warning. ([#4943](https://github.com/kubb-labs/kubb/pull/4943))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- The protocol permission keys follow the new flag names: `allowAdd`, `allowInputEdit`, and `allowReadInput`. Update the runner and Kubb Studio together. ([#4943](https://github.com/kubb-labs/kubb/pull/4943))
+
+## v5.35.0 — Dec 8, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio list` replaces `kubb studio status` and shows every project on this machine paired with Kubb Studio. ([#4930](https://github.com/kubb-labs/kubb/pull/4930))
+
+## v5.34.2 — Dec 7, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb add` and `kubb remove` group extensions under `Official` and `Community` titles. ([#4927](https://github.com/kubb-labs/kubb/pull/4927))
+
+## v5.34.1 — Dec 7, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb self-update` updates the Kubb CLI with the package manager that installed it. Other commands print a notice when a newer version is on npm. ([#4924](https://github.com/kubb-labs/kubb/pull/4924))
+
 ## v5.34.0 — Dec 7, 2026
 
 ### @kubb/cli
