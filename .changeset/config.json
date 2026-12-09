@@ -16,7 +16,7 @@
   "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
     "onlyUpdatePeerDependentsWhenOutOfRange": true
   },
-  "ignore": ["@internals/*", "kubb.runner"],
+  "ignore": ["@internals/*", "kubb.runner", "kubb.sandbox"],
   "privatePackages": {
     "version": true,
     "tag": false

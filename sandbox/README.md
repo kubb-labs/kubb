@@ -1,0 +1,69 @@
+# Kubb browser sandbox
+
+The machine [Kubb Studio](https://kubb.studio) restores in a browser tab to run Kubb without an account or an install. [Unkernel](https://github.com/pithings/unkernel) runs it: a Linux kernel compiled to WebAssembly that runs arm64 binaries.
+
+Every stable Kubb release builds the sandbox with that release and uploads it, next to the npm packages and the [runner image](../docker/runner).
+
+## What a build holds
+
+`build.sh` writes four files:
+
+| File           | Holds                                                                                  | Size         |
+| -------------- | -------------------------------------------------------------------------------------- | ------------ |
+| `alpine.erofs` | Unkernel's stock Alpine image                                                          | About 4 MB   |
+| `kubb.erofs`   | The sandbox disk: Node and npm for arm64 musl, `libgcc`, and the project in `project/` | About 140 MB |
+| `kubb.snap.gz` | The snapshot: the machine with the runner running and Kubb loaded                      | About 31 MB  |
+| `sandbox.json` | The Kubb, Unkernel, and Node versions of the build                                     | Under 1 KB   |
+
+The project starts with no plugin, like the runner image. The runner in the snapshot lets Studio add extensions with `kubb add`, and keeps what it installs in memory, on top of the read-only disk.
+
+## What the page provides
+
+The page restores `kubb.snap.gz` with the same Unkernel version as `sandbox.json` names, and reads the two disks by range request. Update `unkernel` in `package.json` here and in Studio together.
+
+The guest has one network card, and it speaks plain HTTP to two hosts. The page answers them with Unkernel's `fetchRoutes`:
+
+```js
+import { fetchRoutes } from 'unkernel/web'
+
+const net = fetchRoutes(undefined, {
+  'registry.npmjs.org': 'https://registry.npmjs.org',
+  'kubb.dev': 'https://kubb.dev',
+})
+```
+
+Pass it as `net` to `createKernel`. Without it the sandbox still generates, and adding an extension fails. Nothing else is reachable from the guest.
+
+## Build
+
+On Linux with `curl`, `tar`, `npm`, `llvm-strip` (llvm), `mkfs.erofs` (erofs-utils), and Node 24 or later:
+
+```bash
+pnpm install
+```
+
+```bash
+KUBB_VERSION=5.37.0 sandbox/build.sh
+```
+
+The files land in `sandbox/dist/`. `KUBB_VERSION` is a published Kubb version, and defaults to the version in `packages/kubb/package.json`. The build ends with a check that restores the snapshot, adds `plugin-ts` from the registry, and generates.
+
+## Publish
+
+The `Build and Publish Browser Sandbox` workflow uploads a build to an S3-compatible bucket, in a folder named after the Kubb version, such as `5.38.0/`. Set these on the repository once:
+
+| Name                           | Kind     | Value                                    |
+| ------------------------------ | -------- | ---------------------------------------- |
+| `SANDBOX_S3_ENDPOINT`          | Variable | The S3-compatible endpoint               |
+| `SANDBOX_S3_REGION`            | Variable | The region                               |
+| `SANDBOX_S3_BUCKET`            | Variable | The bucket                               |
+| `SANDBOX_S3_ACCESS_KEY_ID`     | Secret   | A key that may write to this bucket only |
+| `SANDBOX_S3_SECRET_ACCESS_KEY` | Secret   | Its secret                               |
+
+The workflow runs:
+
+- On a stable release, from `release.yml`, after the npm packages and the runner image are published.
+- By hand, to build a Kubb version again, such as after an Unkernel update. A folder never changes once uploaded, so give a revision: `2` uploads `5.38.0-2/`.
+- On a pull request that changes `sandbox/`, without the upload.
+
+Studio serves the folder named by its `KUBB_SANDBOX_VERSION`, so set that to the new folder and restart Studio.

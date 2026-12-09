@@ -1,0 +1,10 @@
+{
+  "name": "kubb-sandbox-project",
+  "private": true,
+  "description": "The project Kubb Studio's browser sandbox generates from, baked into the sandbox disk.",
+  "type": "module",
+  "dependencies": {
+    "@kubb/studio": "latest",
+    "kubb": "latest"
+  }
+}

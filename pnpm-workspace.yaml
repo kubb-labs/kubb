@@ -2,6 +2,7 @@ packages:
   - packages/*
   - internals/*
   - docker/runner
+  - sandbox
 allowBuilds:
   "@parcel/watcher": true
   core-js: true

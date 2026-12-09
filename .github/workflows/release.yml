@@ -87,6 +87,7 @@ jobs:
       attestations: write # publish Docker build provenance
     outputs:
       approved: ${{ steps.promote.outputs.approved }}
+      version: ${{ steps.runner-version.outputs.version }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -251,6 +252,20 @@ jobs:
           repository: kubblabs/kubb-runner
           readme-filepath: ./docker/runner/README.md
           short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
+
+  # The browser sandbox of Kubb Studio holds the same Kubb version as the release and the runner image.
+  sandbox:
+    name: Publish browser sandbox
+    needs: [promote]
+    if: ${{ needs.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sandbox.yml
+    with:
+      version: ${{ needs.promote.outputs.version }}
+    secrets:
+      SANDBOX_S3_ACCESS_KEY_ID: ${{ secrets.SANDBOX_S3_ACCESS_KEY_ID }}
+      SANDBOX_S3_SECRET_ACCESS_KEY: ${{ secrets.SANDBOX_S3_SECRET_ACCESS_KEY }}
 
   # Platform tracks the release in its own pnpm catalog.
   dispatch-platform:
