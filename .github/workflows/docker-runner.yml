@@ -166,8 +166,6 @@ jobs:
           # multi-platform manifest list. We attest explicitly below instead.
           provenance: false
           sbom: false
-          build-args: |
-            NODE_VERSION=22
 
       - name: Generate artifact attestation
         if: github.event.repository.visibility == 'public'
