@@ -62,6 +62,12 @@ kubb studio --allow-read --allow-write
 - With `--allow-read`, Studio opens your existing output before you generate, so line comments and HTML previews work at once. Each later generation compares with the previous one.
 - The runner keeps recent generations in `node_modules/.cache/kubb`. See [Environment variables](/docs/5.x/reference/commands#environment-variables) for the limits.
 
+## Build from Studio {#build}
+
+Studio can ask a connected runner to build a package, the same package `kubb studio build` publishes from CI. The runner needs `--allow-write` and the `@kubb/build` package. Formatter, linter, and `output.postGenerate` run only with `--allow-exec`.
+
+The runner never holds a long-lived key. It works like GitHub Actions OIDC: Studio sends a short-lived ID token for the run, the runner exchanges it for a CI key that only works for this run, and Studio revokes the key when the run ends.
+
 ## Keep a runner connected in the background
 
 ```shell [Terminal]

@@ -168,6 +168,7 @@
   "packages/renderer-jsx/src/jsxRenderer.test.tsx": "Golden path: File, Source, Import, Export, Function and Const render to AST nodes.",
   "packages/studio/src/runnerKey.test.ts": "Security boundary: the runner key signatures Studio verifies, context separation, and malformed input; no other coverage.",
   "packages/studio/src/connect.test.ts": "Golden path for Studio sync: handshake, permissions, install/update/remove, readFiles, saveConfig, reconnects.",
+  "packages/studio/src/buildRun.test.ts": "A Studio-triggered build: ID token exchange, createBuild options with the run key, exec stripping, and refusals without write access; security.",
   "packages/studio/src/diskOutput.test.ts": "Only test of the real-disk snapshot kept across restarts under its own retention budget.",
   "packages/studio/src/extensions.test.ts": "Pins which bundled extensions kubb.config.ts can import under strict pnpm and Yarn PnP layouts, so Studio never writes an import that breaks the next run.",
   "packages/studio/src/generationStream.test.ts": "Branchy stream: drops progress but keeps errors under backpressure, strips ANSI, maps hook events.",
@@ -188,6 +189,7 @@
   "docker/runner/server/studio.test.ts": "Runner pairing, token reuse, rejection and replica lifecycle; the public runner surface.",
   "docker/runner/server/utils/logger.test.ts": "Log line format Studio operators read, and token masking in logged errors; security.",
   "docker/runner/server/utils/loadConfigs.test.ts": "Config loading golden path: function, array, reload, and actionable errors.",
+  "docker/runner/server/utils/loadBuild.test.ts": "The runner image loads @kubb/build, or refuses a build with a message naming the missing package.",
   "docker/runner/server/utils/refreshProject.test.ts": "Start-up package refresh: stamp, failed install, and KUBB_RUNNER_ROOT.",
   "docker/runner/server/utils/runtimeConfig.test.ts": "Env parsing keeps write, config-edit, install, and read grants apart; security.",
   "docker/runner/server/utils/storage.test.ts": "Credentials stored owner-only and per Studio URL; security."

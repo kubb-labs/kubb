@@ -408,6 +408,16 @@ describe('connect', () => {
     expect(project.clear).toHaveBeenCalled()
   })
 
+  it('lets the runner load @kubb/build for a build Studio asks for', async () => {
+    using _project = stubProject({ stored: credentials })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const calls = mockConnection()
+
+    await connect(options)
+
+    expect(calls[0]?.loadBuild).toBeTypeOf('function')
+  })
+
   it('leaves --url out of the pairing hint for the hosted Studio', async () => {
     const hosted = { ...options, studioUrl: 'https://kubb.studio' }
     using _project = stubProject({ stored: { ...credentials, studioUrl: hosted.studioUrl }, ci: true })

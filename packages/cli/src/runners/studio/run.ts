@@ -28,6 +28,7 @@ import { canUseTTY, isRichOutput, nameProcess } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { loadConfigs } from '../../config.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
+import { loadBuild } from './loadBuild.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
 import { startTokenRefresher, type TokenRefresher } from './tokenRefresher.ts'
 import { version } from '../../../package.json'
@@ -416,6 +417,7 @@ export async function connect(
           permissions,
           debug: options.logLevel === 'verbose',
           loadConfigs: async () => (await loadProjectConfigs(options)).configs,
+          loadBuild: () => loadBuild({ roots: [path.dirname(path.resolve(configPath)), process.cwd()] }),
           hooks,
           signal,
         })

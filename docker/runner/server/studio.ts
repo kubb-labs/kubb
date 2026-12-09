@@ -6,6 +6,7 @@ import { Hookable, type KubbHooks } from '@kubb/core'
 import { connectRunner, defaultStudioUrl, generateRunnerKey, InvalidRunnerTokenError, pairRunner, PairingCanceledError, renewRunnerToken } from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
+import { loadBuild } from './utils/loadBuild.ts'
 import { loadConfigs } from './utils/loadConfigs.ts'
 import { logger, maskToken } from './utils/logger.ts'
 import { findDeprecatedEnv, resolveStudioRuntimeConfig } from './utils/runtimeConfig.ts'
@@ -377,6 +378,7 @@ class Runner {
               logger.error('runner:config', error.message, { configPath })
               throw error
             }),
+          loadBuild: () => loadBuild(),
           version,
           root,
           permissions: this.#permissions,

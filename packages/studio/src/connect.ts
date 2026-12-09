@@ -11,6 +11,7 @@ import { readConfigFileView, toEntryView } from './configView.ts'
 import { saveConfig } from './configSave.ts'
 import { signRunnerPayload } from './runnerKey.ts'
 import { type ExtensionCommandContext, installExtension, readInstalledExtensions, removeExtension, updateExtensions } from './extensions.ts'
+import { type BuildModule, runBuild } from './buildRun.ts'
 import { createGenerationStream } from './generationStream.ts'
 import { type GenerationMode, GenerationRunTarget, runGeneration } from './generationRun.ts'
 import { createGenerationStore, type GenerationStore, listDisk, resolveGenerationLimits } from './generations.ts'
@@ -24,6 +25,9 @@ import {
   type RunnerPermissions,
   RunnerSignatureContext,
   type RunnerType,
+  type BuildInput,
+  type BuildResult,
+  type BuildRun,
   type ConfigEntryView,
   type ConnectMessagePayload,
   type DiskOutput,
@@ -118,7 +122,16 @@ declare global {
        */
       'studio:command': [
         ctx: {
-          command: 'generate' | 'saveConfig' | 'installExtension' | 'updateExtensions' | 'removeExtension' | 'readFiles' | 'readInput' | 'readDocument'
+          command:
+            | 'generate'
+            | 'build'
+            | 'saveConfig'
+            | 'installExtension'
+            | 'updateExtensions'
+            | 'removeExtension'
+            | 'readFiles'
+            | 'readInput'
+            | 'readDocument'
           info: string
           /**
            * The Studio user who asked for the command, when Studio names one.
@@ -177,6 +190,8 @@ export type ConnectRunnerOptions = {
    * @default 'user'
    */
   runnerType?: RunnerType
+  /** Loads `@kubb/build` for {@link RunnerApi.build}. Without it the runner refuses builds. */
+  loadBuild?: () => Promise<BuildModule>
   /** The CLI entry `installExtension` runs `kubb add` with. Found through the project's `kubb` or `@kubb/cli` dependency when omitted. */
   kubbBin?: string
   /**
@@ -201,15 +216,16 @@ export type ConnectRunnerOptions = {
   debug?: boolean
 }
 
-type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey'>> & {
+type ResolvedConnectRunnerOptions = Required<Omit<ConnectRunnerOptions, 'signal' | 'kubbBin' | 'privateKey' | 'loadBuild'>> & {
   signal?: AbortSignal
   kubbBin?: string
+  loadBuild?: () => Promise<BuildModule>
   privateKey?: string
   permissions: RunnerPermissions
   configFile: string
 }
 
-type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'>
+type HostOptions = Omit<ResolvedConnectRunnerOptions, 'token' | 'studioUrl' | 'maxRetryDelay' | 'heartbeatInterval' | 'signal'> & { studioUrl?: string }
 
 export type ServeRunnerOptions = Pick<
   ConnectRunnerOptions,
@@ -415,6 +431,45 @@ class Runner extends RpcTarget implements RunnerApi {
         refuse: (refusal) => this.#refuse(refusal),
         warn: (warning) => this.#warn(warning),
         logCommand: (...args) => this.#logCommand(...args),
+      },
+    })
+  }
+
+  build(input: BuildInput): BuildRun {
+    const runId = runIdOf(input) ?? ''
+    const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
+    const controller = new AbortController()
+    const result: Promise<BuildResult> = Promise.resolve()
+      .then(() => {
+        this.#assertConnected()
+        if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
+        return runBuild({
+          input: { ...input, run: { id: runId } },
+          controller,
+          context: {
+            options: this.#options,
+            session: this.#session,
+            permissions: this.#permissions,
+            refuse: (refusal) => this.#refuse(refusal),
+            logCommand: (...args) => this.#logCommand(...args),
+          },
+        })
+      })
+      .then(
+        (value) => stream.close().then(() => value),
+        (error: unknown) => {
+          stream.fail(error)
+          throw error
+        },
+      )
+    void result.catch(() => {})
+
+    return new GenerationRunTarget({
+      stream: stream.stream,
+      result,
+      stop: () => {
+        controller.abort(new Error('Build canceled'))
+        stream.fail()
       },
     })
   }

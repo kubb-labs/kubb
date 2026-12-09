@@ -11,6 +11,7 @@
 
 - GitHub Actions now smoke-tests the runner image and publishes multi-architecture images to Docker Hub.
 - Stable Kubb releases build the runner image with its Kubb packages pinned to the released version.
+- The runner builds a package when Studio asks, if the image has `@kubb/build`. Without it, the runner refuses the build and names the missing package.
 
 ### Fixed
 
