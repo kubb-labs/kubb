@@ -31,6 +31,19 @@ export type ExtensionManifestOption = {
 }
 
 /**
+ * Something an extension gives the other extensions in a config, such as the operation types of `plugin-ts`.
+ */
+export type ExtensionManifestCapability = {
+  /** The capability's name, such as `types`. An extension that lists it in `requires` needs one provider. */
+  name: string
+  /**
+   * The option values the capability depends on, by option `key`, such as `{ "inferred": true }`. Every entry
+   * must hold, and an unset option counts as its `default`. Left out, the extension always provides it.
+   */
+  when?: Record<string, JSONValue>
+}
+
+/**
  * The `kubb-extension.json` file an extension package ships at its root. Studio, the kubb.dev
  * registry, and `kubb add` read it.
  */
@@ -55,6 +68,16 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
+  /**
+   * What the extension gives the other extensions in the config. List a capability once per set of option values
+   * that provides it, so two entries with the same `name` read as either one.
+   */
+  provides?: Array<ExtensionManifestCapability>
+  /**
+   * Names of the capabilities the extension needs from any other extension in the config, such as `['types']`.
+   * Use it over `dependencies` when more than one extension can fill the need.
+   */
+  requires?: Array<string>
   /**
    * npm packages the generated code imports at runtime, with the semver range it supports, such as
    * `{ "zod": "^4.0.0" }`. `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks as
@@ -117,6 +140,7 @@ export type RegistryDetail = RegistryEntry & { overview: string | null; options?
 const EXTENSION_KINDS = new Set<unknown>(['plugin', 'adapter', 'parser'] satisfies Array<ExtensionKind>)
 const OPTION_TYPES = new Set<unknown>(['select', 'boolean', 'text', 'number', 'list'] satisfies Array<ExtensionManifestOption['type']>)
 const PACKAGE_NAME = /^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*$/
+const CAPABILITY_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
 const REGISTRY_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
@@ -165,6 +189,18 @@ function isMaintainer(value: unknown): boolean {
   )
 }
 
+const isCapabilityName = (value: unknown) => typeof value === 'string' && value.length <= 64 && CAPABILITY_NAME.test(value)
+
+/** Checks the shape of one `provides` entry. `manifestProblems` checks that its `when` keys are options. */
+function isCapability(value: unknown): value is ExtensionManifestCapability {
+  return (
+    isObject(value) &&
+    Object.keys(value).every((key) => key === 'name' || key === 'when') &&
+    isCapabilityName(value.name) &&
+    (value.when === undefined || (isObject(value.when) && Object.keys(value.when).length > 0))
+  )
+}
+
 /**
  * Checks the shape of one `runtimeDependencies` entry: an npm package name and at most 256 characters
  * that can only form a semver range. A URL, or a `file:`, `npm:`, `workspace:`, or `github:` spec,
@@ -193,11 +229,11 @@ function isOption(value: unknown): value is ExtensionManifestOption {
 
 /**
  * What is wrong with a well-formed manifest, beyond its shape: option keys are unique, a select has
- * choices, a select's default is one of its choice values, and every `runtimeDependencies` value is a
- * semver range, not a tag such as `4next`. Empty when they pass. The registry runs it after the JSON
+ * choices, a select's default is one of its choice values, every `runtimeDependencies` value is a
+ * semver range, not a tag such as `4next`, and every `when` key of a `provides` entry is an option. Empty when they pass. The registry runs it after the JSON
  * Schema, so it refuses what the CLI would skip.
  */
-export function manifestProblems({ options = [], runtimeDependencies = {} }: ExtensionManifest): Array<string> {
+export function manifestProblems({ options = [], runtimeDependencies = {}, provides = [] }: ExtensionManifest): Array<string> {
   const seen = new Set<string>()
   const optionProblems = options.flatMap((option) => {
     const problems = seen.has(option.key) ? [`option "${option.key}" is declared more than once`] : []
@@ -211,7 +247,13 @@ export function manifestProblems({ options = [], runtimeDependencies = {} }: Ext
     .filter(([, range]) => !isValidRange(range))
     .map(([name, range]) => `runtime dependency "${name}" has "${range}", which is not a semver range`)
 
-  return [...optionProblems, ...rangeProblems]
+  const capabilityProblems = provides.flatMap((capability) =>
+    Object.keys(capability.when ?? {})
+      .filter((key) => !seen.has(key))
+      .map((key) => `capability "${capability.name}" depends on "${key}", which is not an option`),
+  )
+
+  return [...optionProblems, ...rangeProblems, ...capabilityProblems]
 }
 
 /**
@@ -230,6 +272,8 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     maintainers,
     dependencies,
     optionalDependencies,
+    provides,
+    requires,
     runtimeDependencies,
     compatibility,
     role,
@@ -246,6 +290,8 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     isOptionalArrayOf(maintainers, isMaintainer) &&
     isOptionalArrayOf(dependencies, isPackageName) &&
     isOptionalArrayOf(optionalDependencies, isPackageName) &&
+    isOptionalArrayOf(provides, isCapability) &&
+    isOptionalArrayOf(requires, isCapabilityName) &&
     (runtimeDependencies === undefined || (isObject(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
     (compatibility === undefined ||
       (isObject(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&

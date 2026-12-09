@@ -86,6 +86,29 @@
       "description": "Names of the extensions used when they are in the same config, or needed only for some option values, e.g. ['plugin-faker'] for plugin-msw's parser: 'faker'.",
       "items": { "type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*$" }
     },
+    "provides": {
+      "type": "array",
+      "description": "What the extension gives the other extensions in the config, e.g. [{ \"name\": \"types\" }] for plugin-ts. List a capability once per set of option values that provides it: two entries with the same name read as either one.",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "#/definitions/capabilityName", "description": "The capability's name, e.g. 'types'." },
+          "when": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "The option values the capability depends on, by option key, e.g. { \"inferred\": true }. Every entry must hold, and an unset option counts as its default. Left out, the extension always provides the capability.",
+            "additionalProperties": { "$ref": "#/definitions/jsonValue" }
+          }
+        }
+      }
+    },
+    "requires": {
+      "type": "array",
+      "description": "Names of the capabilities the extension needs from any other extension in the config, e.g. ['types']. Use it over dependencies when more than one extension can fill the need.",
+      "items": { "$ref": "#/definitions/capabilityName" }
+    },
     "runtimeDependencies": {
       "type": "object",
       "description": "npm packages the generated code imports at runtime, with the semver range it supports, e.g. { \"zod\": \"^4.0.0\" }. kubb add, kubb init, and kubb update install the ones the project lacks as regular dependencies.",
@@ -127,6 +150,11 @@
       "type": "string",
       "format": "uri",
       "pattern": "^https://"
+    },
+    "capabilityName": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
     },
     "jsonValue": {
       "description": "Any JSON value."

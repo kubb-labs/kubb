@@ -133,6 +133,23 @@ The extensions that must be in the same config, such as `["plugin-ts"]`. `kubb i
 The extensions the plugin uses when present, or needs only for some option values, such as `["plugin-faker"]` for `@kubb/plugin-msw` with `parser: 'faker'`. List the runtime `dependencies` marked `optional: true` or picked from the options. `kubb init` does not require them.
 :::
 
+### `provides`
+
+:::field{type="Array<{ name: string; when?: Record<string, JSONValue> }>"}
+What the extension gives the other extensions in the config. `@kubb/plugin-ts` provides `types`, the operation types that client and query plugins use. `when` lists the option values the capability depends on, by option `key`. Every entry must hold, and an unset option counts as its `default`. List a capability once per set of option values that provides it: two entries with the same `name` read as either one.
+
+```json
+"provides": [{ "name": "types", "when": { "inferred": true } }]
+```
+
+:::
+
+### `requires`
+
+:::field{type="Array<string>"}
+The capabilities the extension needs from any other extension in the config, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Studio warns when no extension that is on provides one.
+:::
+
 ### `runtimeDependencies`
 
 :::field{type="Record<string, string>"}
@@ -222,19 +239,20 @@ Keep `name` as a typed constant, because a JSON import widens it to `string`.
 
 Each reader checks the manifest differently:
 
-| Reader                                                                                | Checks                                                                                                                                                                                                                                                                                    | On failure                                                                             |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `kubb add`, `kubb init`, `kubb update`, `kubb list`, `kubb search`, the Studio runner | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
-| The registry                                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, and a semver range for each `runtimeDependencies` value.                                                                                                             | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
+| Reader                                                                                | Checks                                                                                                                                                                                                                                                                                                                          | On failure                                                                             |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `kubb add`, `kubb init`, `kubb update`, `kubb list`, `kubb search`, the Studio runner | The required fields and their shape, each `maintainers` and `options` entry, extension names in `dependencies` and `optionalDependencies`, each `provides` and `requires` entry, the package names and ranges in `runtimeDependencies`, `role`, `beta`, `compatibility`, unique option keys, and `select` choices and defaults. | The manifest is skipped.                                                               |
+| The registry                                                                          | The JSON Schema, unique option keys, `choices` on every `select`, a `select` default that equals one of its choices, and a semver range for each `runtimeDependencies` value.                                                                                                                                                   | The review pull request lists the problem, and the weekly bump keeps the previous pin. |
 
 ### Manifest readers {#manifest-readers}
 
 Studio, `kubb add`, `kubb init`, `kubb update`, and kubb.dev also read these fields:
 
-| Field                 | Who reads it                                                                   |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `kind`                | Studio builds a form for every kind and lets users switch plugins on and off.  |
-| `export`              | `kubb add` imports it, and the Studio runner calls it.                         |
-| `icon`                | Studio shows a generic icon when the manifest has none.                        |
-| `dependencies`        | kubb.dev lists them.                                                           |
-| `runtimeDependencies` | `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks. |
+| Field                  | Who reads it                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `kind`                 | Studio builds a form for every kind and lets users switch plugins on and off.  |
+| `export`               | `kubb add` imports it, and the Studio runner calls it.                         |
+| `icon`                 | Studio shows a generic icon when the manifest has none.                        |
+| `dependencies`         | kubb.dev lists them.                                                           |
+| `provides`, `requires` | Studio warns when no extension that is on provides a required capability.      |
+| `runtimeDependencies`  | `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks. |
