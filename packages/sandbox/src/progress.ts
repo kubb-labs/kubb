@@ -20,7 +20,8 @@ export type LineSplitterOptions = {
   escapes: RegExp
 }
 
-type BootStep = Exclude<BootProgress, { stage: 'download' }>
+/** A boot progress event other than a download, which `describeDownload` words. */
+export type BootStep = Exclude<BootProgress, { stage: 'download' }>
 
 /** The uptime the kernel puts before each of its messages, such as `[   16.778428] `. */
 const KERNEL_TIMESTAMP = /^\[\s*\d+\.\d+\]\s*/
