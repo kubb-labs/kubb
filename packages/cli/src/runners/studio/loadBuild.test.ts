@@ -10,7 +10,7 @@ vi.mock('tinyexec', () => ({ x: vi.fn() }))
 let dir: string
 
 /** Writes a fake `@kubb/build` under `root` whose `build()` answers `label`. */
-async function installFake(root: string, label: string): Promise<void> {
+async function installFake({ root, label }: { root: string; label: string }): Promise<void> {
   const packageDir = path.join(root, 'node_modules', '@kubb', 'build')
   await mkdir(path.join(packageDir, 'dist'), { recursive: true })
   await writeFile(
@@ -30,23 +30,31 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-type Npm = { exitCode: number; stdout: string; stderr: string }
+type NpmOptions = {
+  exitCode?: number
+  stderr?: string
+  /** Runs before npm writes its package, such as another run that installs first. */
+  before?: () => Promise<unknown>
+}
 
 /** Makes the mocked npm write a fake `@kubb/build` into its `cwd`, then exit with `exitCode`. */
-function mockNpm({ exitCode = 0, stderr = '', before }: Partial<Npm> & { before?: () => Promise<void> } = {}): void {
-  vi.mocked(x).mockImplementationOnce((async (_command: string, _args: Array<string>, options: { nodeOptions: { cwd: string } }) => {
+function mockNpm({ exitCode = 0, stderr = '', before }: NpmOptions = {}): void {
+  const run = async (_command: string, _args?: Array<string>, options?: { nodeOptions?: { cwd?: unknown } }) => {
     await before?.()
-    if (exitCode === 0) await installFake(options.nodeOptions.cwd, 'fetched')
+    if (exitCode === 0) await installFake({ root: String(options?.nodeOptions?.cwd), label: 'fetched' })
+
     return { exitCode, stdout: '', stderr }
-  }) as never)
+  }
+
+  vi.mocked(x).mockImplementationOnce(run as unknown as typeof x)
 }
 
 describe('loadBuild', () => {
   const options = () => ({ roots: [path.join(dir, 'project')], cliRoot: path.join(dir, 'cli'), cacheDir: path.join(dir, 'cache'), version: '5.40.0' })
 
   it('uses the @kubb/build the project installs, without fetching', async () => {
-    await installFake(path.join(dir, 'project'), 'project')
-    await installFake(path.join(dir, 'cli'), 'cli')
+    await installFake({ root: path.join(dir, 'project'), label: 'project' })
+    await installFake({ root: path.join(dir, 'cli'), label: 'cli' })
     const install = vi.fn()
 
     const { build } = await loadBuild({ ...options(), install })
@@ -56,7 +64,7 @@ describe('loadBuild', () => {
   })
 
   it('uses the @kubb/build next to the CLI when the project has none, without fetching', async () => {
-    await installFake(path.join(dir, 'cli'), 'cli')
+    await installFake({ root: path.join(dir, 'cli'), label: 'cli' })
     const install = vi.fn()
 
     const { build } = await loadBuild({ ...options(), install })
@@ -66,8 +74,8 @@ describe('loadBuild', () => {
   })
 
   it('does not use a @kubb/build in a folder above the cache', async () => {
-    await installFake(path.join(dir, 'home'), 'stray')
-    const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake(target, 'fetched'))
+    await installFake({ root: path.join(dir, 'home'), label: 'stray' })
+    const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake({ root: target, label: 'fetched' }))
 
     const { build } = await loadBuild({ ...options(), cacheDir: path.join(dir, 'home', 'cache'), install })
 
@@ -76,7 +84,7 @@ describe('loadBuild', () => {
   })
 
   it('fetches the version matching the CLI into the cache when the project has none, once', async () => {
-    const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake(target, 'fetched'))
+    const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake({ root: target, label: 'fetched' }))
     const onFetch = vi.fn()
 
     const { build } = await loadBuild({ ...options(), install, onFetch })
@@ -111,7 +119,7 @@ describe('loadBuild', () => {
   })
 
   it('keeps the install of another run that finished first', async () => {
-    mockNpm({ before: () => installFake(path.join(dir, 'cache', '5.40.0'), 'other run') })
+    mockNpm({ before: () => installFake({ root: path.join(dir, 'cache', '5.40.0'), label: 'other run' }) })
 
     const { build } = await loadBuild(options())
 
@@ -127,7 +135,7 @@ describe('loadBuild', () => {
   })
 
   it('reports a cache folder that exists without the package in it', async () => {
-    mockNpm({ before: async () => void (await mkdir(path.join(dir, 'cache', '5.40.0', 'leftover'), { recursive: true })) })
+    mockNpm({ before: () => mkdir(path.join(dir, 'cache', '5.40.0', 'leftover'), { recursive: true }) })
 
     await expect(loadBuild(options())).rejects.toThrow('Could not fetch @kubb/build@5.40.0')
   })

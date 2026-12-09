@@ -62,10 +62,13 @@ async function installBuild({ dir, version }: { dir: string; version: string }):
       const output = `${result.stdout}\n${result.stderr}`.trim().split('\n').slice(-OUTPUT_LINES).join('\n')
       throw new Error(`\`npm install\` failed with exit code ${result.exitCode}${output ? `:\n${output}` : ''}`)
     }
-    await rename(staging, dir).catch(async (error: NodeJS.ErrnoException) => {
+
+    try {
+      await rename(staging, dir)
+    } catch (error) {
       // Another run installed it first.
       if (!(await entryIn(dir))) throw error
-    })
+    }
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
@@ -85,6 +88,7 @@ export type LoadBuildOptions = {
   cacheDir?: string
   /** Called before the fetch starts, to say what is happening. */
   onFetch?: (message: string) => void
+  /** Fetches `@kubb/build` into the cache folder. Tests replace it. */
   install?: typeof installBuild
 }
 
@@ -105,6 +109,7 @@ export async function loadBuild({
     const entry = await resolveFrom(from)
     if (entry) return load(entry)
   }
+
   // Only the cache folder itself: a walk up from it would accept any version in the home folder's `node_modules`.
   const cachedEntry = await entryIn(cached)
   if (cachedEntry) return load(cachedEntry)

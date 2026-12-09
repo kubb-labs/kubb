@@ -70,7 +70,7 @@ export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runner, 
     const answer = await sendPush({ url, apiKey, body, signal })
     if ('run' in answer) return answer.run
     if (Date.now() + answer.retryAfterMs > deadline) throw answer.refusal
-    await wait(answer.retryAfterMs, signal)
+    await wait({ ms: answer.retryAfterMs, signal })
   }
 }
 

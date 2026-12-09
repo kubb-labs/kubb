@@ -27,12 +27,14 @@ async function generateFiles({ configs, hooks, signal }: GenerateOptions): Promi
   const failures: Array<unknown> = []
   // Each package path with the file on disk it comes from.
   const sources = new Map<string, string>()
+
   // A failing entry does not stop the others, like `kubb generate`, so one run reports every failure.
   for await (const { success, error, diagnostics, files, kubb } of Kubb.generate(buildConfigs, { hooks, signal })) {
     if (!success) {
       failures.push(error ?? generationFailure(diagnostics))
       continue
     }
+
     const { root } = kubb.config
     for (const file of files) {
       const path = relativeStoragePath({ root, filePath: file.path })
@@ -45,14 +47,17 @@ async function generateFiles({ configs, hooks, signal }: GenerateOptions): Promi
           message: `Build has two generated files at "${path}": "${owner}" and "${source}"`,
           help: 'Give the config entries the same `root`, or output paths that do not overlap.',
         })
+
       sources.set(path, source)
     }
   }
+
   // Nothing is published from a partial generation.
   if (failures.length === 1) throw failures[0]
   if (failures.length) throw new AggregateError(failures, failures.map(getErrorMessage).join('\n'))
 
   const storage = fsStorage()
+
   return Object.fromEntries(
     await Promise.all(
       [...sources].map(async ([path, source]) => {
@@ -63,6 +68,7 @@ async function generateFiles({ configs, hooks, signal }: GenerateOptions): Promi
             severity: 'error',
             message: `The generation listed ${path} but did not keep its content`,
           })
+
         return [path, content] as const
       }),
     ),
