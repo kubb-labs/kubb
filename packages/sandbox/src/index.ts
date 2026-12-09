@@ -1,2 +1,3 @@
-export { bootSandbox } from './boot.ts'
-export type { BootSandboxOptions, SandboxMachine, SandboxReporter, SandboxStep } from './boot.ts'
+export { Sandbox, createSandbox } from './Sandbox.ts'
+export type { SandboxConnection, SandboxOptions, SandboxReporter, SandboxStep, StartSandboxOptions } from './Sandbox.ts'
+export type { SavedExtension } from './extensionStore.ts'

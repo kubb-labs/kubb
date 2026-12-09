@@ -1,0 +1,50 @@
+import type { KernelHandle } from 'unkernel/web'
+import type { SavedExtension } from './extensionStore.ts'
+
+/** What the sandbox runs in the guest: commands, as root, which owns the project. */
+export type Guest = Pick<KernelHandle, 'exec'>
+
+/** Where the guest mounts the Kubb disk, with the project under it. `sandbox/snapshot.mjs` sets it. */
+const ROOT = '/opt/kubb'
+/** Touched after each start and save, so the next save takes only the files changed since. On tmpfs, like the changes. */
+const MARKER = '/run/kubb/saved'
+/** An extension's own manifest, in the package `kubb add` installed. Its dependencies have none. */
+const EXTENSION_MANIFEST = /^project\/node_modules\/((?:@[^/]+\/)?[^/]+)\/kubb-extension\.json$/
+
+async function run(guest: Guest, command: string, input?: string): Promise<string> {
+  const result = await guest.exec('sh', ['-c', command], { user: 'root', cwd: ROOT, input })
+  if (result.exitCode !== 0) throw new Error(`The sandbox could not run \`${command}\`: ${result.stderr.trim()}`)
+  return result.stdout
+}
+
+/** Marks now as the point the next save starts from. */
+export async function markSaved(guest: Guest): Promise<void> {
+  await run(guest, `touch ${MARKER}`)
+}
+
+/**
+ * The project files changed since the last mark, as an archive, with the extension among them. Undefined when no
+ * extension changed, such as after a failed add. Kubb's cache of generations stays out.
+ */
+export async function packChanges(guest: Guest): Promise<{ extension: SavedExtension; archive: Uint8Array<ArrayBuffer> } | undefined> {
+  const listed = await run(guest, `find project -type f -newer ${MARKER} ! -path 'project/node_modules/.cache/*'`)
+  const files = listed.split('\n').filter(Boolean)
+  const packageName = files.map((file) => EXTENSION_MANIFEST.exec(file)?.[1]).find((name) => name !== undefined)
+  if (!packageName) return undefined
+
+  const manifest: unknown = JSON.parse(await run(guest, `cat 'project/node_modules/${packageName}/package.json'`))
+  const { name, version } = manifest as Partial<SavedExtension>
+  if (typeof name !== 'string' || typeof version !== 'string') return undefined
+
+  const packed = await guest.exec('tar', ['czf', '-', '-T', '-'], { user: 'root', cwd: ROOT, input: files.join('\n'), encoding: 'buffer' })
+  if (packed.exitCode !== 0) throw new Error(`The sandbox could not pack ${name}: ${new TextDecoder().decode(packed.stderr).trim()}`)
+  await markSaved(guest)
+
+  return { extension: { name, version }, archive: new Uint8Array(packed.stdout) }
+}
+
+/** Puts an archive from `packChanges` back into the project. */
+export async function unpackChanges(guest: Guest, archive: Uint8Array): Promise<void> {
+  const unpacked = await guest.exec('tar', ['xzf', '-'], { user: 'root', cwd: ROOT, input: archive })
+  if (unpacked.exitCode !== 0) throw new Error(`The sandbox could not unpack an extension: ${unpacked.stderr.trim()}`)
+}
