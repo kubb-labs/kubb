@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadBuild } from './loadBuild.ts'
 
 let dir: string
@@ -18,16 +18,19 @@ async function installFake({ root, label }: { root: string; label: string }): Pr
 }
 
 beforeEach(async () => {
+  // A `KUBB_BUILD_PATH` on the machine would otherwise win over the fixtures.
+  vi.stubEnv('KUBB_BUILD_PATH', '')
   dir = await mkdtemp(path.join(tmpdir(), 'kubb-load-build-'))
   await Promise.all(['project', 'cli'].map((name) => mkdir(path.join(dir, name))))
 })
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await rm(dir, { recursive: true, force: true })
 })
 
 describe('loadBuild', () => {
-  const options = () => ({ roots: [path.join(dir, 'project')], extraRoot: undefined, cliRoot: path.join(dir, 'cli'), version: '5.40.0' })
+  const options = () => ({ roots: [path.join(dir, 'project')], cliRoot: path.join(dir, 'cli'), version: '5.40.0' })
 
   it('uses the @kubb/build the project installs', async () => {
     await installFake({ root: path.join(dir, 'project'), label: 'project' })
