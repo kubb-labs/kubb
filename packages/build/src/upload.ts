@@ -15,7 +15,9 @@ export type UploadOptions = {
   /** Studio's builds route, such as `https://api.kubb.studio/v1/builds`. */
   url: URL
   /** Organization CI API key, sent as `x-api-key`. */
-  apiKey: string
+  apiKey?: string
+  /** Token of a paired runner, sent as a bearer token. Studio answers once the build is stored, so nothing polls. */
+  runnerToken?: string
   metadata: BuildUploadMetadata
   /** The gzipped package tarball. */
   tarball: Buffer
@@ -26,16 +28,18 @@ export type UploadOptions = {
  * Publishes a packed build to Studio's builds route in one request. When Studio stores the build in the background,
  * this also waits until it is stored, for five minutes at most.
  */
-export async function upload({ url, apiKey, metadata, tarball, signal }: UploadOptions): Promise<PublishedBuild> {
+export async function upload({ url, apiKey, runnerToken, metadata, tarball, signal }: UploadOptions): Promise<PublishedBuild> {
   const body = new FormData()
   body.set('metadata', JSON.stringify(metadata))
   body.set('tarball', new Blob([new Uint8Array(tarball)], { type: 'application/gzip' }), 'build.tgz')
 
-  const { published, status, headers } = await send({ url, apiKey, body, signal })
+  // The status route takes an API key only, so a runner token asks for the answer once the build is stored.
+  const headers: Record<string, string> = runnerToken ? { authorization: `Bearer ${runnerToken}` } : { 'x-api-key': apiKey ?? '', prefer: 'respond-async' }
+  const { published, status, headers: responseHeaders } = await send({ url, requestHeaders: headers, body, signal })
   // A Studio that stores the build in the request answers 201.
-  if (status === 202) {
+  if (status === 202 && apiKey) {
     const statusUrl = new URL(`${url.pathname}/${encodeURIComponent(published.id)}`, url)
-    await waitForStoredBuild({ url: statusUrl, apiKey, delay: pollDelay(headers), signal })
+    await waitForStoredBuild({ url: statusUrl, apiKey, delay: pollDelay(responseHeaders), signal })
   }
 
   return published
@@ -92,15 +96,15 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
   })
 }
 
-/** Sends the build and asks Studio to store it in the background, which Studio confirms with a 202. */
+/** Sends the build. With `prefer: respond-async`, Studio may store it in the background and confirm with a 202. */
 async function send({
   url,
-  apiKey,
+  requestHeaders,
   body,
   signal,
 }: {
   url: URL
-  apiKey: string
+  requestHeaders: Record<string, string>
   body: FormData
   signal?: AbortSignal
 }): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
@@ -108,7 +112,7 @@ async function send({
   // A redirect would forward the CI key and tarball to wherever it points.
   const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
     method: 'POST',
-    headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
+    headers: requestHeaders,
     body,
     redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -119,8 +123,8 @@ async function send({
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message}` : ''}.${upgrade}`,
-      help: 'Check the API key and your plan, then try again.',
+      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message.replace(/\.$/, '')}` : ''}.${upgrade}`,
+      help: helpFor(status),
     })
   }
   const build: unknown = _data?.build
@@ -132,6 +136,13 @@ async function send({
       help: 'Try again later.',
     })
   return { published: build, status, headers }
+}
+
+/** What to do about a refused build, by status. */
+function helpFor(status: number): string {
+  if (status === 400 || status === 409) return 'Pass another --package-version or --bump, or leave both out for the next version.'
+  if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds, or run `kubb studio` to pair this project again.'
+  return 'Check your plan, then try again.'
 }
 
 function isStringArray(value: unknown): value is Array<string> {

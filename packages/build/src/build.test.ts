@@ -25,7 +25,7 @@ afterEach(async () => {
 })
 
 describe('build', () => {
-  const options = { apiKey: 'kubb_key', id: 'gh:1:pr-2', name: 'acme/api#2', packageName: '@acme/api', version: '1.0.0', commit: 'abc' }
+  const options = { apiKey: 'kubb_key', id: 'gh:1:pr-2', name: 'acme/api#2', version: '1.0.0', commit: 'abc' }
   const published = {
     id: 'build-1',
     url: '/packages/ci/acme-api.tgz',
@@ -34,7 +34,7 @@ describe('build', () => {
     runner: { id: 'runner-1', name: 'ci', slug: 'ci' },
   }
 
-  it('packs a project that has no tsdown in its dependencies or on PATH', async () => {
+  it('publishes from a paired machine a project that has no tsdown in its dependencies or on PATH', async () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-build-no-tsdown-'))
     projectRoots.push(projectRoot)
     await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ name: '@acme/api', version: '1.0.0', devDependencies: { kubb: '^5.0.0' } }))
@@ -44,11 +44,13 @@ describe('build', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] })).resolves.toStrictEqual(published)
+      const paired = { runnerToken: 'runner-token', id: 'local:1', name: 'laptop (api)' }
+      await expect(build({ ...paired, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] })).resolves.toStrictEqual(published)
     } finally {
       vi.unstubAllEnvs()
     }
 
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://studio.test/api/builds')
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
     const tarball = Buffer.from(await (body.get('tarball') as Blob).arrayBuffer())
     const paths = readTarEntries(gunzipSync(tarball)).map((entry) => entry.path)
@@ -71,13 +73,13 @@ describe('build', () => {
     expect(JSON.parse(String(body.get('metadata'))) as BuildUploadMetadata).toStrictEqual({
       id: 'gh:1:pr-2',
       name: 'acme/api#2',
-      packageName: '@acme/api',
       version: '1.0.0',
       commit: 'abc',
       hashes: { 'src/gen/pet.ts': hashOf('export const pet = 1\n') },
       peerDependencies: { '@kubb/plugin-barrel': expect.any(String) },
     })
-    expect(readManifest(Buffer.from(await (body.get('tarball') as Blob).arrayBuffer()))).toMatchObject({ name: '@acme/api', version: '1.0.0' })
+    // Studio writes the project's package name and the version it works out.
+    expect(readManifest(Buffer.from(await (body.get('tarball') as Blob).arrayBuffer()))).toMatchObject({ name: 'kubb-build', version: '0.0.0' })
   })
 
   it('declares a third-party plugin by the package that ships its manifest', async () => {
@@ -285,5 +287,33 @@ describe('build', () => {
     await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
       'Kubb Studio refused the build (status 402): Build limit reached. Upgrade at https://kubb.studio/billing.',
     )
+  })
+
+  it("sends a paired runner's token to /api/builds and takes the stored answer without polling", async () => {
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+
+    await expect(
+      build({ runnerToken: 'runner-token', id: 'local:1', name: 'laptop (api)', bump: 'minor', studioUrl: 'https://studio.test', configs: [projectConfig()] }),
+    ).resolves.toStrictEqual(published)
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://studio.test/api/builds')
+    const headers = new Headers(init.headers)
+    expect(headers.get('authorization')).toBe('Bearer runner-token')
+    expect(headers.get('x-api-key')).toBeNull()
+    expect(headers.get('prefer')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(JSON.parse(String((init.body as FormData).get('metadata')))).toMatchObject({ id: 'local:1', bump: 'minor' })
+  })
+
+  it("passes on Studio's message when it refuses the version, with what to change", async () => {
+    using _ = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ message: 'Version 1.0.0 already exists in this project. Pick a higher version.' }, { status: 409 }))
+
+    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toMatchObject({
+      message: 'Kubb Studio refused the build (status 409): Version 1.0.0 already exists in this project. Pick a higher version.',
+      diagnostic: { help: expect.stringContaining('--bump') },
+    })
   })
 })

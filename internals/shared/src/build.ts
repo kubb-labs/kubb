@@ -6,8 +6,12 @@ export type BuildUploadMetadata = {
   /** Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner. */
   id: string
   name: string
-  packageName: string
-  version: string
+  /** An exact version, from `--package-version`. Studio checks it like the Build modal: valid semver, new, and higher than the last release. */
+  version?: string
+  /** How to raise the project's last release, from `--bump`. A date project refuses it. */
+  bump?: 'patch' | 'minor' | 'major'
+  /** The version in the project's package.json. A semver project takes it like `version` without `version` or `bump`; a date project ignores it. */
+  packageJsonVersion?: string
   /** The commit the build comes from, so the next one can name it as its base. */
   commit?: string
   /** The `id` of another CI runner, such as the base branch's, to also compare with. */

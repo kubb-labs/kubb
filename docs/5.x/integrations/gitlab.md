@@ -10,7 +10,9 @@ navigation:
 
 # Publish Kubb builds with GitLab CI
 
-A GitLab job runs `kubb studio build` on each merge request and protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later, and a CI key stored as `KUBB_TOKEN`. From Kubb 5.38.0, the job needs no `tsdown`.
+A GitLab job runs `kubb studio build` on each merge request and protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later, and a CI token stored as `KUBB_TOKEN`. From Kubb 5.38.0, the job needs no `tsdown`.
+
+Create the token in Studio under **Settings › Integrations › CI**, and pick the project it builds. The token links the pipeline to that project, so the job passes no project or package name. A project built from two GitLab projects, or a GitLab project that builds two Studio projects, uses one token per pair.
 
 ## Add the job
 

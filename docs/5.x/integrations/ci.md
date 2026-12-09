@@ -30,14 +30,19 @@ flowchart LR
 
 - A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
 - Nothing else to install. From Kubb 5.38.0, `kubb studio build` packs the build with `@kubb/build`, which brings its own tsdown. It uses the `@kubb/build` the project installs, or fetches the version that matches the CLI. Where the CI job cannot reach the npm registry, add it with `npm i -D @kubb/build`. Kubb 5.37.0 and earlier need `tsdown` in the project or on `PATH`.
-- Two Studio API keys, created under **Settings › Developers › Tokens**:
+- Two Studio API keys, created under **Settings › Integrations**. A CI token builds one project, which you pick when you create it. Studio names the build's package after that project.
 
 | Key type | Store it as                                               | Used for                                 |
 | -------- | --------------------------------------------------------- | ---------------------------------------- |
-| CI       | `KUBB_TOKEN`, in a secret only trusted pipelines can read | Publishing builds                        |
+| CI       | `KUBB_TOKEN`, in a secret only trusted pipelines can read | Publishing the project's builds          |
 | Registry | `KUBB_REGISTRY_TOKEN`, which `.npmrc` reads               | [Installing a build](#install-the-build) |
 
-On GitHub Actions, [kubb-labs/action](/docs/5.x/integrations/github-actions#add-the-repository-in-studio) needs no CI key for a repository you add in Studio: the action swaps the run's ID token for a key. A job that runs `kubb studio build` itself still needs `KUBB_TOKEN`.
+On GitHub Actions, [kubb-labs/action](/docs/5.x/integrations/github-actions#add-the-repository-in-studio) needs no CI key for a repository you add in Studio: the action swaps the run's ID token for a key, and the build goes to the project of that repository. A job that runs `kubb studio build` itself still needs `KUBB_TOKEN`.
+
+> [!WARNING]
+> A CI token made before tokens named a project is refused with "Create a token for a project". Create a token for the project and replace `KUBB_TOKEN`.
+
+The build's version comes from `version` in `package.json`, or a patch bump of the last release when it has none. A version that already exists fails the build, so raise it, or pass `--bump` or `--package-version`. See [Build](/docs/5.x/reference/commands/studio#build).
 
 When the config exports an [array](/docs/5.x/reference/configuration#multiple-configurations-array), the build packs every entry's output into one package.
 

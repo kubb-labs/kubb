@@ -47,13 +47,15 @@ const published = await build({
   configs,
   id: 'gh:123:pr-4',
   name: 'acme/api#4',
-  packageName: '@acme/api',
-  version: '1.0.0',
+  bump: 'minor',
 })
 ```
 
 `build()` runs three steps: it generates every config entry like `kubb generate`, packs the files with a
 compiled `dist` into a tarball, and uploads it to Studio. It resolves with the build Studio stored.
+
+Studio names the package after the project the key builds, and works out the version from `version`, `bump`, or
+`packageJsonVersion`. Pass `runnerToken` instead of `apiKey` to publish as a runner this machine paired as.
 
 ## Supporting Kubb
 

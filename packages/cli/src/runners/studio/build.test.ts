@@ -13,16 +13,21 @@ vi.mock('../../config.ts', () => ({
 vi.mock('./ci.ts', () => ({
   detectCi: vi.fn(() => ({ id: 'gh:123:42', name: 'acme/api#42', commit: 'c4d7e10aa' })),
 }))
-// No package.json anywhere: proves --name/--package-version overrides skip the filesystem lookup entirely,
-// and that omitting either still falls back to it.
+// No package.json anywhere, unless a test answers one.
 vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn().mockRejectedValue(new Error('ENOENT')),
+}))
+vi.mock('./credentials.ts', () => ({
+  getProjectRoot: vi.fn(() => '/project'),
+  readCredentials: vi.fn(async () => null),
 }))
 const { publishBuild } = vi.hoisted(() => ({ publishBuild: vi.fn<(typeof import('@kubb/build'))['build']>() }))
 vi.mock('./loadBuild.ts', () => ({ loadBuild: vi.fn(async () => ({ build: publishBuild })) }))
 
 const { detectCi } = await import('./ci.ts')
+const { readCredentials } = await import('./credentials.ts')
+const { read } = await import('@internals/utils')
 const { formatBranchChanges, formatChanges, build } = await import('./build.ts')
 
 const published: PublishedBuild = {
@@ -47,8 +52,6 @@ const branchChanges = { base: null, added: [], modified: [], deleted: [], baseFo
 function baseOptions(overrides: Partial<BuildOptions> = {}): BuildOptions {
   return {
     studioUrl: 'http://localhost:3000',
-    name: '@acme/api',
-    packageVersion: '1.0.0',
     ...overrides,
   }
 }
@@ -73,21 +76,76 @@ afterEach(() => {
 })
 
 describe('build', () => {
-  it('publishes under the detected CI identity, with the CI key and commit', async () => {
+  it('publishes under the detected CI identity, with the CI key and commit, and sends no package name', async () => {
+    await build(baseOptions({ packageVersion: '1.0.0' }))
+
+    const [options] = vi.mocked(publishBuild).mock.calls[0]!
+    expect(options).toMatchObject({
+      studioUrl: 'http://localhost:3000',
+      apiKey: 'ci-token',
+      id: 'gh:123:42',
+      name: 'acme/api#42',
+      version: '1.0.0',
+      commit: 'c4d7e10aa',
+      baseId: undefined,
+    })
+    expect(options).not.toHaveProperty('packageName')
+  })
+
+  it('sends --package-version over --bump, --bump over the package.json version, and that over nothing', async () => {
+    vi.mocked(read).mockResolvedValue(JSON.stringify({ name: '@acme/ignored', version: '1.2.0' }))
+
+    await build(baseOptions({ packageVersion: '2.0.0-beta.1', bump: 'major' }))
+    await build(baseOptions({ bump: 'minor' }))
+    await build(baseOptions())
+    vi.mocked(read).mockResolvedValue(JSON.stringify({ name: '@acme/api' }))
     await build(baseOptions())
 
-    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(
-      expect.objectContaining({
-        studioUrl: 'http://localhost:3000',
-        apiKey: 'ci-token',
-        id: 'gh:123:42',
-        name: 'acme/api#42',
-        packageName: '@acme/api',
-        version: '1.0.0',
-        commit: 'c4d7e10aa',
-        baseId: undefined,
-      }),
-    )
+    expect(vi.mocked(publishBuild).mock.calls.map(([{ version, bump, packageJsonVersion }]) => ({ version, bump, packageJsonVersion }))).toStrictEqual([
+      { version: '2.0.0-beta.1', bump: undefined, packageJsonVersion: undefined },
+      { version: undefined, bump: 'minor', packageJsonVersion: undefined },
+      { version: undefined, bump: undefined, packageJsonVersion: '1.2.0' },
+      { version: undefined, bump: undefined, packageJsonVersion: undefined },
+    ])
+  })
+
+  it('publishes outside CI with the token of the runner this project paired as', async () => {
+    delete process.env.KUBB_TOKEN
+    vi.mocked(detectCi).mockReturnValueOnce(null)
+    vi.mocked(readCredentials).mockResolvedValueOnce({ studioUrl: 'http://localhost:3000', token: 'runner-token', runnerId: 'r-1', runnerSlug: 'laptop' })
+
+    await build(baseOptions())
+
+    const [options] = vi.mocked(publishBuild).mock.calls[0]!
+    expect(options).toMatchObject({
+      runnerToken: 'runner-token',
+      id: expect.stringMatching(/^local:[0-9a-f]{32}$/),
+      name: expect.stringContaining('(project)'),
+    })
+    expect(options).not.toHaveProperty('apiKey')
+    expect(options.baseId).toBeUndefined()
+  })
+
+  it('publishes outside CI with KUBB_TOKEN under a local identity', async () => {
+    vi.mocked(detectCi).mockReturnValueOnce(null)
+
+    await build(baseOptions())
+
+    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'ci-token', id: expect.stringMatching(/^local:/) }))
+    expect(readCredentials).not.toHaveBeenCalled()
+  })
+
+  it('fails outside CI without KUBB_TOKEN when the project is not paired with this Studio', async () => {
+    delete process.env.KUBB_TOKEN
+    vi.mocked(detectCi).mockReturnValueOnce(null).mockReturnValueOnce(null)
+    vi.mocked(readCredentials).mockResolvedValueOnce({ studioUrl: 'https://kubb.studio', token: 'runner-token', runnerId: 'r-1', runnerSlug: 'laptop' })
+
+    await expect(build(baseOptions())).rejects.toMatchObject({
+      message: expect.stringContaining('not paired'),
+      diagnostic: { help: expect.stringContaining('kubb studio') },
+    })
+    await expect(build(baseOptions())).rejects.toThrow('not paired')
+    expect(publishBuild).not.toHaveBeenCalled()
   })
 
   it('prints one JSON line with absolute URLs, the runner page and the changes', async () => {
@@ -244,18 +302,24 @@ describe('build', () => {
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Build failed')
   })
 
-  it('rejects before generating when KUBB_TOKEN is not set', async () => {
+  it('rejects in CI before generating when KUBB_TOKEN is not set, without reading a pairing', async () => {
     delete process.env.KUBB_TOKEN
 
     await expect(build(baseOptions())).rejects.toThrow('KUBB_TOKEN')
     expect(publishBuild).not.toHaveBeenCalled()
+    expect(readCredentials).not.toHaveBeenCalled()
   })
 
-  it('falls back to package.json when only one of --name or --package-version is given, and fails when none exists', async () => {
-    await expect(build(baseOptions({ name: '@acme/override', packageVersion: undefined }))).rejects.toMatchObject({
-      message: expect.stringContaining('No package.json'),
-      diagnostic: { help: expect.stringContaining('`--name` and `--package-version`') },
-    })
+  it("fails with Studio's message when it refuses the version", async () => {
+    vi.mocked(publishBuild).mockRejectedValue(
+      new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: 'Kubb Studio refused the build (status 400): This project uses date versions, which Studio picks itself. Leave out bump.',
+      }),
+    )
+
+    await expect(build(baseOptions({ bump: 'minor' }))).rejects.toThrow('This project uses date versions')
   })
 })
 
