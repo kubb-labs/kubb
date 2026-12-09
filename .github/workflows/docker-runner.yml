@@ -81,7 +81,7 @@ jobs:
       - name: Report the image size
         run: |
           docker image ls kubb-runner:smoke --format 'Image size: {{.Size}}'
-          docker run --rm --entrypoint sh kubb-runner:smoke -c 'du -sh /kubb/runner/data/node_modules; cd /kubb/runner/data/node_modules && du -s * @*/* 2>/dev/null | sort -rn | head -20'
+          docker run --rm --entrypoint sh kubb-runner:smoke -c 'du -sh /kubb/runner/data/node_modules; cd /kubb/runner/data/node_modules && du -s [!@]* @*/* 2>/dev/null | sort -rn | head -20'
 
       # A placeholder token skips pairing, and the closed Studio port keeps the runner off kubb.studio.
       - name: Smoke test the image
