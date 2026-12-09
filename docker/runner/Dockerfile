@@ -1,5 +1,5 @@
 # Major version only, so both stages track the latest 22.x.
-# Build with --pull (or `pull: true` in CI) so a cached node:22-slim does not pin an old minor.
+# Build with --pull (or `pull: true` in CI) so a cached node:22-alpine does not pin an old minor.
 ARG NODE_VERSION=22
 # The baked-in packages are listed in data/package.json, pinned by data/package-lock.json, and installed with
 # `npm ci` installs the locked runtime. Studio can install extensions with `kubb add` (KUBB_RUNNER_ALLOW_ADD).
@@ -7,7 +7,7 @@ ARG NODE_VERSION=22
 # Stage 1: same base as the runtime, so native dependencies match its libc.
 # The runner and the user's project share one npm project in data/, with a lockfile, so `kubb add`
 # and `kubb update` change only what they need and every plugin loads the runner's @kubb/core.
-FROM node:${NODE_VERSION}-slim AS installer
+FROM node:${NODE_VERSION}-alpine AS installer
 WORKDIR /tmp/data
 COPY data ./
 RUN npm ci --no-audit --no-fund \
@@ -18,10 +18,9 @@ RUN npm ci --no-audit --no-fund \
 RUN mkdir -p /home/kubb/.kubb/cache && chown -R 1000:1000 /home/kubb
 
 # Stage 2: runtime. git is here for a managed runner, which fetches a spec from a public git repository.
-FROM node:${NODE_VERSION}-slim
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# Alpine keeps the image small: its git comes without Perl, and the base is a fraction of Debian's.
+FROM node:${NODE_VERSION}-alpine
+RUN apk add --no-cache git
 WORKDIR /kubb/runner
 
 # Environment defaults. `kubb add` saves plugins as devDependencies, which npm skips under
