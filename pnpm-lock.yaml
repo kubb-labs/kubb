@@ -180,8 +180,8 @@ catalogs:
       specifier: ^5.1.2
       version: 5.1.2
     js-yaml:
-      specifier: ^5.5.0
-      version: 5.5.0
+      specifier: ^5.5.1
+      version: 5.5.1
     oxfmt:
       specifier: ^0.81.0
       version: 0.81.0
@@ -189,8 +189,8 @@ catalogs:
       specifier: ^1.96.0
       version: 1.96.0
     tinyexec:
-      specifier: ^1.4.0
-      version: 1.4.0
+      specifier: ^1.5.0
+      version: 1.5.1
     tsdown:
       specifier: ^0.23.8
       version: 0.23.8
@@ -319,7 +319,7 @@ importers:
         version: 22.20.7
       tinyexec:
         specifier: 'catalog:'
-        version: 1.4.0
+        version: 1.5.1
 
   packages/adapter-oas:
     dependencies:
@@ -340,7 +340,7 @@ importers:
         version: 1.1.0
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.5.1
     devDependencies:
       '@internals/utils':
         specifier: workspace:*
@@ -414,7 +414,7 @@ importers:
         version: 1.10.0
       tinyexec:
         specifier: 'catalog:'
-        version: 1.4.0
+        version: 1.5.1
       verkit:
         specifier: ^0.5.0
         version: 0.5.0
@@ -445,7 +445,7 @@ importers:
         version: link:../ast
       tinyexec:
         specifier: 'catalog:'
-        version: 1.4.0
+        version: 1.5.1
       verkit:
         specifier: ^0.5.0
         version: 0.5.0
@@ -627,7 +627,7 @@ importers:
         version: 1.5.1
       tinyexec:
         specifier: 'catalog:'
-        version: 1.4.0
+        version: 1.5.1
       yuku:
         specifier: ^0.30.0
         version: 0.30.0
@@ -3013,8 +3013,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.5.1:
+    resolution: {integrity: sha512-yGfcrUmqLe9gF2XWYmoS05HHltnn8w+OW/F7EYBUXXTnqTRjOcliEcSQ/K4joI5ioKhwkAemxHAnxMNuwT5JLg==}
     hasBin: true
 
   json-crawl@1.2.0:
@@ -3532,6 +3532,10 @@ packages:
     resolution: {integrity: sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==}
     engines: {node: '>=18'}
 
+  tinyexec@1.5.1:
+    resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
+    engines: {node: '>=18'}
+
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
@@ -3913,7 +3917,7 @@ snapshots:
   '@apidevtools/json-schema-ref-parser@16.1.1(@types/json-schema@7.0.15)':
     dependencies:
       '@types/json-schema': 7.0.15
-      js-yaml: 5.5.0
+      js-yaml: 5.5.1
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -5273,8 +5277,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv-formats@3.0.1:
-    dependencies:
+  ajv-formats@3.0.1(ajv@8.20.0):
+    optionalDependencies:
       ajv: 8.20.0
 
   ajv-keywords@5.1.0(ajv@8.20.0):
@@ -5693,7 +5697,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@5.5.0:
+  js-yaml@5.5.1:
     dependencies:
       argparse: 3.0.4
 
@@ -6080,7 +6084,7 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
-      ajv-formats: 3.0.1
+      ajv-formats: 3.0.1(ajv@8.20.0)
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
       webpack: 5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)
@@ -6155,6 +6159,8 @@ snapshots:
   tinybench@6.2.5: {}
 
   tinyexec@1.4.0: {}
+
+  tinyexec@1.5.1: {}
 
   tinyglobby@0.2.17:
     dependencies:
