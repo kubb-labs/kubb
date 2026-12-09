@@ -1,5 +1,26 @@
 # Changelog
 
+## v5.39.0 — Dec 9, 2026
+
+### @kubb/sandbox
+
+#### Features
+
+- Add `@kubb/sandbox`, which restores Kubb's browser sandbox in a browser tab with the Kubb runner already running. It downloads the sandbox build of its own version, so Kubb Studio needs no Unkernel version or sandbox folder of its own. `saveExtension()` keeps an added extension on the device by its package name and version, and the next start restores it in about a second instead of installing it again.
+  
+  ```ts
+  import { createSandbox } from '@kubb/sandbox'
+  
+  const sandbox = createSandbox({ baseUrl: '/sandbox' })
+  const connection = await sandbox.start({ report: { step: () => {}, download: () => {}, line: console.info } })
+  ``` ([#4960](https://github.com/kubb-labs/kubb/pull/4960), [`ff9ef03`](https://github.com/kubb-labs/kubb/commit/ff9ef03248a0efdb3b0dfcd4f15213b31e755dae))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.38.0 — Dec 9, 2026
 
 ### @kubb/build
