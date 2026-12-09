@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.39.1 — Dec 9, 2026
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Resolve a config's relative `root` from the runner's project folder in a Studio build run. The Docker runner starts in `/kubb/runner` while the project is in `/kubb/runner/data`, so a build looked for `input` in the wrong folder and failed with "Cannot read the file set as `input`". ([#4964](https://github.com/kubb-labs/kubb/pull/4964), [`ab901c7`](https://github.com/kubb-labs/kubb/commit/ab901c704ab097036e69abee43771b22b64af871))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.39.0 — Dec 9, 2026
 
 ### @kubb/sandbox
