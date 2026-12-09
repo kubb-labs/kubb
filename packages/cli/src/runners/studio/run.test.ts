@@ -2,11 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import * as prompts from '@clack/prompts'
 import * as utils from '@internals/utils'
 import { type Config, Diagnostics } from '@kubb/core'
 import {
+  type BuildModule as RunnerBuildModule,
   type ConnectRunnerOptions,
   connectRunner,
   InvalidRunnerTokenError,
@@ -21,6 +22,7 @@ import * as config from '../../config.ts'
 import * as credentialsStore from './credentials.ts'
 import type { Credentials } from './credentials.ts'
 import * as background from './background.ts'
+import { type BuildModule, loadBuild } from './loadBuild.ts'
 import { resolvePermissions } from './permissions.ts'
 import { connect, login, PAIRING_CODE_ENV, prepareConnection, runStudio, type StudioOptions } from './run.ts'
 
@@ -34,6 +36,7 @@ vi.mock('@clack/prompts', () => ({
   updateSettings: vi.fn(),
   settings: { aliases: new Map([['\u0003', 'cancel']]) },
 }))
+vi.mock('./loadBuild.ts', () => ({ loadBuild: vi.fn() }))
 vi.mock('@kubb/studio', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kubb/studio')>()),
   connectRunner: vi.fn(),
@@ -406,6 +409,21 @@ describe('connect', () => {
       diagnostic: { code: 'KUBB_STUDIO_REFUSED', help: 'Run `kubb studio pair --url http://localhost:3000` to pair again.' },
     })
     expect(project.clear).toHaveBeenCalled()
+  })
+
+  it('lets the runner load @kubb/build for a build Studio asks for', async () => {
+    using _project = stubProject({ stored: credentials })
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const calls = mockConnection()
+
+    await connect(options)
+    await calls[0]?.loadBuild?.()
+
+    expect(loadBuild).toHaveBeenCalledWith({ roots: ['/project', process.cwd()] })
+  })
+
+  it('hands the runner a @kubb/build whose createBuild fits what the runner calls', () => {
+    expectTypeOf<BuildModule>().toExtend<RunnerBuildModule>()
   })
 
   it('leaves --url out of the pairing hint for the hosted Studio', async () => {

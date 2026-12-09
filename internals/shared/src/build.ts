@@ -3,7 +3,10 @@ export const MAX_BUILD_BYTES = 50 * 1024 * 1024
 
 /** Metadata part of `POST /v1/builds` (or `POST /api/builds`). The `tarball` part carries the packed package. */
 export type BuildUploadMetadata = {
-  /** Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner. */
+  /**
+   * Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner, except a build Studio
+   * asked a runner for, which Studio files under that runner.
+   */
   id: string
   name: string
   /** An exact version, from `--package-version`. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */

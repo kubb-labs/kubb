@@ -61,6 +61,11 @@ export function resolveGenerationLimits(): { maxCount: number; maxMb: number } {
   }
 }
 
+/** The config with the formatter, the linter, and `output.postGenerate` off, for a run without `allowExec`. */
+export function withoutExec(config: Config): Config {
+  return { ...config, output: { ...config.output, format: false, lint: false, postGenerate: [] } }
+}
+
 /**
  * Generates the config at `only` and returns the files it produced. It shares schemas with the other `configs` that set
  * the same `shared.path`. The formatter, the linter, and `output.postGenerate` only run with `allowExec`. Throws when
@@ -85,7 +90,7 @@ export async function generate({
   codeIndex?: boolean
 }): Promise<SourceFiles & { input: InputNode | null; document: unknown; codeIndex?: CodeIndex }> {
   const config = configs[only]!
-  const output = allowExec ? config.output : { ...config.output, format: false as const, lint: false as const, postGenerate: [] }
+  const { output } = allowExec ? config : withoutExec(config)
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
   const buildHooks = hooks ?? new Hookable<KubbHooks>()

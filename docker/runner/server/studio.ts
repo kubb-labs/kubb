@@ -7,6 +7,7 @@ import { connectRunner, defaultStudioUrl, generateRunnerKey, InvalidRunnerTokenE
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
 import { type ConfigLoader, createConfigLoader } from './utils/configLoader.ts'
+import { loadBuild } from './utils/loadBuild.ts'
 import { logger, maskToken } from './utils/logger.ts'
 import { createRuntimeConfig, type RuntimeConfig } from './utils/runtimeConfig.ts'
 import { type CredentialStore, type Credentials, createCredentialStore } from './utils/storage.ts'
@@ -371,6 +372,7 @@ class Runner {
               logger.error('runner:config', error.message, { configPath })
               throw error
             }),
+          loadBuild: () => loadBuild(),
           version,
           root,
           permissions: this.#config.permissions,
