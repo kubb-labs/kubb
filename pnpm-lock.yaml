@@ -702,8 +702,8 @@ importers:
   sandbox:
     devDependencies:
       unkernel:
-        specifier: 0.2.0-261128-df6d726
-        version: 0.2.0-261128-df6d726
+        specifier: 0.3.0-261208-e33fa0c
+        version: 0.3.0-261208-e33fa0c
 
 packages:
 
@@ -3624,8 +3624,8 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
-  unkernel@0.2.0-261128-df6d726:
-    resolution: {integrity: sha512-nr1ci+83I3Fyfgkiem+Qyr3Eu8/ruk7Gw1IQJ+w+aU+ZVRiCIGG/1v5D1M4Keee3wmbTz9QqGNLZx1ZSHhlDOg==}
+  unkernel@0.3.0-261208-e33fa0c:
+    resolution: {integrity: sha512-6+to7Y3fOcTYrIeR5dzPgK3lRAcPTcl1NeNhL39yTIuWvCXGcv9DSfIYG0dAMlgvGYcsYO5afTVQcGSrYNs0CQ==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -6247,7 +6247,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unkernel@0.2.0-261128-df6d726: {}
+  unkernel@0.3.0-261208-e33fa0c: {}
 
   unpipe@1.0.0: {}
 

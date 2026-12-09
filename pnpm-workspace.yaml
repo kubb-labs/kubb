@@ -28,6 +28,7 @@ minimumReleaseAgeExclude:
   - "@kubb/*"
   - "kubb"
   - "unplugin-kubb"
+  - "unkernel"
 pmOnFail: warn
 resolutionMode: highest
 overrides:

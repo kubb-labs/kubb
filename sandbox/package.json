@@ -14,6 +14,6 @@
     "build": "./build.sh"
   },
   "devDependencies": {
-    "unkernel": "0.2.0-261128-df6d726"
+    "unkernel": "0.3.0-261208-e33fa0c"
   }
 }
