@@ -3,6 +3,9 @@ import type { InputNode } from '@kubb/ast'
 import type { FileChange, KubbHooks } from '@kubb/core'
 import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry } from '@internals/shared'
 
+// The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
+export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
+
 export {
   ConfigEditOperation,
   type ConfigEdit,
@@ -500,8 +503,6 @@ export const MAX_FILES_PER_REQUEST = 50
 /** Most lines one page may ask for. */
 export const MAX_PAGE_LINES = 2000
 
-export const MAX_BUILD_BYTES = 50 * 1024 * 1024
-
 /** Largest document `readDocument` sends. Above it the reply would not fit in one message to Studio, which takes 32 MB. */
 export const MAX_DOCUMENT_BYTES = 24 * 1024 * 1024
 
@@ -645,90 +646,3 @@ export const RunnerPermission = {
   EXEC: 'allowExec',
 } as const satisfies Record<string, keyof RunnerPermissions>
 export type RunnerPermission = ValueOf<typeof RunnerPermission>
-
-/**
- * Metadata part of `POST /v1/builds` (or `POST /api/builds`). The `tarball` part carries the packed package.
- */
-export type BuildUploadMetadata = {
-  /**
-   * Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner.
-   */
-  id: string
-  name: string
-  packageName: string
-  version: string
-  /**
-   * The commit the build comes from, so the next one can name it as its base.
-   */
-  commit?: string
-  /**
-   * The `id` of another CI runner, such as the base branch's, to also compare with.
-   */
-  baseId?: string
-  /**
-   * The repository the CI run builds, as `owner/name` on GitHub. Absent on a provider the CLI reads none from.
-   */
-  repository?: string
-  /**
-   * The pull request the CI run belongs to. Absent on a branch run.
-   */
-  pullRequestNumber?: number
-  /**
-   * Content fingerprint per generated file, keyed by path relative to the project root.
-   */
-  hashes: Record<string, string>
-  peerDependencies: Record<string, string>
-}
-
-/**
- * How a build's files differ from an earlier build of the same package.
- */
-export type BuildChanges = {
-  /**
-   * The build these changes are measured against, `null` when there is none to compare with.
-   */
-  base: { id: string; version: string | null; commit?: string; createdAt: string; number?: number } | null
-  added: Array<string>
-  modified: Array<string>
-  deleted: Array<string>
-}
-
-/**
- * {@link BuildChanges} against another CI runner. `baseFound` is `false` when Studio has no CI
- * runner with that id yet, and `true` when it has one without a build of this package.
- */
-export type BranchBuildChanges = BuildChanges & { baseFound: boolean }
-
-/**
- * Response body of `POST /v1/builds` (or `POST /api/builds`): `{ build: PublishedBuild }`.
- */
-export type PublishedBuild = {
-  id: string
-  name: string | null
-  version: string | null
-  integrity: string | null
-  runner: { id: string; name: string; slug: string | null }
-  /**
-   * Readable download path, often `/packages/{runnerSlug}/{name}.tgz`.
-   */
-  url: string
-  buildIdUrl: string
-  /**
-   * Studio page of this build, such as `/kubb-labs/petstore/182`. Absent from a Studio that does not send it.
-   */
-  webUrl?: string
-  /**
-   * The build's sequence number on its CI runner, shown as `#182`. Absent from a Studio that does not send it.
-   */
-  number?: number
-  createdAt: string
-  expiresAt: string
-  /**
-   * What changed since the previous build of this package on the same CI runner.
-   */
-  changes?: BuildChanges
-  /**
-   * What differs from the latest build of the CI runner `baseId` names. Absent without a base.
-   */
-  branchChanges?: BranchBuildChanges
-}

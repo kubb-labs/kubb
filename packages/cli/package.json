@@ -88,6 +88,7 @@
     "@internals/shared": "workspace:*",
     "@internals/utils": "workspace:*",
     "@kubb/adapter-oas": "workspace:*",
+    "@kubb/build": "workspace:*",
     "@kubb/studio": "workspace:*"
   },
   "peerDependencies": {

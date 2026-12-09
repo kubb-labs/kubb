@@ -52,7 +52,7 @@ import {
 import { runTool } from './runTool.ts'
 import { isStudioConfigPatch } from './resolveConfig.ts'
 import { createWebSocketRpc, emit, type OpenRpc, type Session } from './session.ts'
-import { defaultStudioUrl, secureUrl } from './url.ts'
+import { defaultStudioUrl, secureUrl } from '@internals/shared'
 
 const HEARTBEAT_INTERVAL_MS = 30_000
 // Studio marks a runner offline after its liveness window, so a slower cadence would look dead.

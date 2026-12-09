@@ -25,8 +25,8 @@
 Kubb Studio client runtime.
 
 Connects a Kubb project to [Kubb Studio](https://kubb.studio) through typed Cap'n Web RPC over one
-authenticated WebSocket, and publishes builds from CI in one HTTP request. It backs the `kubb studio`
-CLI command and the `kubblabs/kubb-runner` Docker image. `serveRunner` serves the same commands to one
+authenticated WebSocket. It backs the `kubb studio` CLI command and the `kubblabs/kubb-runner` Docker
+image. CI builds live in [`@kubb/build`](https://npmx.dev/package/@kubb/build). `serveRunner` serves the same commands to one
 local peer over a pipe, which is how Studio's sandbox runs Kubb in the browser.
 
 Most people never install this directly. Reach for `kubb studio` instead, which pairs your machine

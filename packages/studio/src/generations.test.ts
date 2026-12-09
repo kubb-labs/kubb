@@ -6,7 +6,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createGenerationStore, generate, hashOf, listDisk, type GenerationStore, type SourceFiles } from './generations.ts'
+import { hashOf } from '@internals/shared'
+import { createGenerationStore, generate, listDisk, type GenerationStore, type SourceFiles } from './generations.ts'
 
 function sourceFiles(files: Record<string, string>): SourceFiles {
   const storage = memoryStorage()

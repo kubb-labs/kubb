@@ -153,3 +153,23 @@ export async function inParallel<TItem>({ items, limit, run }: InParallelOptions
 
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()))
 }
+
+/**
+ * Resolves after `ms`, or rejects with the reason of `signal` once it aborts.
+ *
+ * @example
+ * `await wait(2_000, signal)`
+ */
+export function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', abort, { once: true })
+  })
+}

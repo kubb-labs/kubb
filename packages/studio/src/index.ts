@@ -25,6 +25,5 @@ export {
   type RenewedRunnerToken,
 } from './pair.ts'
 export { pushInput, type PushedRun, type PushInputOptions } from './push.ts'
-export { createBuild } from './build.ts'
-export { defaultStudioUrl } from './url.ts'
+export { defaultStudioUrl } from '@internals/shared'
 export { editConfig, editConfigFile } from '@internals/shared'

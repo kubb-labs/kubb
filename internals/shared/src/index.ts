@@ -1,3 +1,4 @@
+export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from './build.ts'
 export { configFileCandidates, findConfigFile, getConfigFolder, loadConfigFile } from './config.ts'
 export {
   BUNDLED_PACKAGES,
@@ -11,7 +12,18 @@ export {
 export { generateConfigFile } from './init.ts'
 export { loadModule } from './loader.ts'
 export { editConfig, editConfigFile, readConfig, readImports } from './editor/configFile.ts'
-export { isAllowedPlugin, isOptionValue, isOutputKey, isOutputValue, isPlainObject, isSafeKey, pickOutput, toExportName, toPluginName } from './editor/rules.ts'
+export {
+  isAllowedPlugin,
+  isOptionValue,
+  isOutputKey,
+  isOutputValue,
+  isPlainObject,
+  isSafeKey,
+  pickOutput,
+  toExportName,
+  toPackageName,
+  toPluginName,
+} from './editor/rules.ts'
 export {
   ConfigEditOperation,
   extensionKinds,
@@ -35,4 +47,6 @@ export {
   forEachChangedFile,
   type TrackedGeneration,
 } from './fileChanges.ts'
+export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'
+export { defaultStudioUrl, publicApiUrl, secureUrl } from './studioUrl.ts'

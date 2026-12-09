@@ -32,6 +32,10 @@ component_management:
       name: '@kubb/ast'
       paths:
         - packages/ast/**
+    - component_id: build
+      name: '@kubb/build'
+      paths:
+        - packages/build/**
     - component_id: core
       name: '@kubb/core'
       paths:

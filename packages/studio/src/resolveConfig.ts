@@ -65,21 +65,6 @@ async function importFromProject(packageName: string, root: string): Promise<Rec
 }
 
 /**
- * Adds the `@kubb/` scope a plugin's package carries but its `name` does not, the inverse of
- * {@link toPluginName}. A name outside the `plugin-` convention is left alone, so a third-party
- * plugin is not reported as one of Kubb's.
- *
- * @example
- * ```ts
- * toPackageName('plugin-ts')       // '@kubb/plugin-ts'
- * toPackageName('@acme/my-plugin') // '@acme/my-plugin'
- * ```
- */
-export function toPackageName(name: string): string {
-  return name.startsWith('plugin-') ? `@kubb/${name}` : name
-}
-
-/**
  * The name Studio knows an extension by: the package of the installed extension whose manifest
  * `name` matches, otherwise its own `name`, so a plugin defined in the user's project is never
  * reported as a Kubb package that does not exist.

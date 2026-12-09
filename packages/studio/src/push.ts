@@ -1,8 +1,7 @@
-import { isPlainObject } from '@internals/shared'
+import { defaultStudioUrl, isPlainObject, publicApiUrl } from '@internals/shared'
+import { wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
-import { wait } from './build.ts'
-import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const PUSH_TIMEOUT_MS = 60_000
 /** How long a push keeps retrying a busy runner. */

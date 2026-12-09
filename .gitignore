@@ -13,6 +13,8 @@ yarn.lock
 # builds
 build
 */build
+# The @kubb/build package, not build output.
+!packages/build
 dist
 **/dist
 lib
