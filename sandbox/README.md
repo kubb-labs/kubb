@@ -17,7 +17,7 @@ Every stable Kubb release builds the sandbox with that release and uploads it, n
 
 The page downloads `kubb.snap.gz` whole before it starts, so the build fails when the file is over 35 MB. The guest has 1024 MiB of memory.
 
-The project starts with no plugin, like the runner image. The runner in the snapshot lets Studio add extensions with `kubb add`, and keeps what it installs in memory, on top of the read-only disk.
+The project starts with no plugin, like the runner image. The runner in the snapshot lets Studio add extensions with `kubb add`, and keeps what it installs in memory, on top of the read-only disk. An extension from npm installs. One from a GitHub repository does not, because the guest cannot reach GitHub.
 
 ## What the page provides
 

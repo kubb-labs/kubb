@@ -22,12 +22,14 @@ await runner.connect(session)
 // What a visitor waits for after the download.
 console.log(`Restored and connected in ${Math.round(performance.now() - started)} ms.`)
 
+const adding = performance.now()
 const added = await runner.installExtension({ id: 'plugin-ts' })
+const addSeconds = Math.round((performance.now() - adding) / 1000)
 if (!added.installed) throw new Error(`Could not add plugin-ts: ${added.reason}`)
 // Studio connects again after an install, to read the config with its new plugin.
 await runner.connect(session)
 const { fileCount } = await runner.startGeneration({ run: { id: 'verify' }, config: {} }).result()
 if (!fileCount) throw new Error('The generation with plugin-ts wrote no files')
 
-console.log(`Added plugin-ts and generated ${fileCount} files.`)
+console.log(`Added plugin-ts in ${addSeconds} s and generated ${fileCount} files.`)
 process.exit(0)
