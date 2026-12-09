@@ -32,6 +32,7 @@ export async function upload({ url, apiKey, metadata, tarball, signal }: UploadO
   body.set('tarball', new Blob([new Uint8Array(tarball)], { type: 'application/gzip' }), 'build.tgz')
 
   const { published, status, headers: responseHeaders } = await send({ url, requestHeaders: { 'x-api-key': apiKey, prefer: 'respond-async' }, body, signal })
+
   // A Studio that stores the build in the request answers 201.
   if (status === 202) {
     const statusUrl = new URL(`${url.pathname}/${encodeURIComponent(published.id)}`, url)
@@ -59,7 +60,7 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
   // The last poll starts a second before the deadline, so a build stored just before it still counts.
   for (let next = delay, left = STORE_TIMEOUT_MS; left > MIN_POLL_INTERVAL_MS; left = deadline - Date.now()) {
     signal?.throwIfAborted()
-    await wait(Math.min(next, left - MIN_POLL_INTERVAL_MS), signal)
+    await wait({ ms: Math.min(next, left - MIN_POLL_INTERVAL_MS), signal })
 
     // No request runs past the deadline.
     const timeout = AbortSignal.timeout(Math.min(POLL_TIMEOUT_MS, deadline - Date.now()))
@@ -68,8 +69,10 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
     if (response.status === 200) {
       // Only the status matters, not the body.
       await response.body?.cancel()
+
       return
     }
+
     if (response.status !== 202) {
       const data: unknown = await response.json().catch(() => undefined)
       const message = isPlainObject(data) && typeof data.message === 'string' ? `: ${data.message}` : ''
@@ -80,6 +83,7 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
         help: 'Try again later.',
       })
     }
+
     await response.body?.cancel()
     next = pollDelay(response.headers)
   }
@@ -114,6 +118,7 @@ async function send({
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     ignoreResponseError: true,
   })
+
   if (!ok) {
     const upgrade = _data?.data?.upgradeUrl ? ` Upgrade at ${_data.data.upgradeUrl}.` : ''
     throw new Diagnostics.Error({
@@ -123,6 +128,7 @@ async function send({
       help: helpFor(status, _data?.message),
     })
   }
+
   const build: unknown = _data?.build
   if (!isPublishedBuild(build))
     throw new Diagnostics.Error({
@@ -131,6 +137,7 @@ async function send({
       message: `Kubb Studio returned no build (status ${status})`,
       help: 'Try again later.',
     })
+
   return { published: build, status, headers }
 }
 
@@ -148,6 +155,7 @@ function isStringArray(value: unknown): value is Array<string> {
 
 function isOptionalChanges(value: unknown): boolean {
   if (value === undefined) return true
+
   return (
     isPlainObject(value) &&
     (value.base === null || isPlainObject(value.base)) &&
@@ -162,5 +170,6 @@ function isPublishedBuild(value: unknown): value is PublishedBuild {
   if (!isPlainObject(value) || !isPlainObject(value.runner)) return false
   if (!isStringArray([value.id, value.url, value.buildIdUrl, value.expiresAt, value.runner.id])) return false
   if (value.webUrl !== undefined && typeof value.webUrl !== 'string') return false
+
   return isOptionalChanges(value.changes) && isOptionalChanges(value.branchChanges)
 }

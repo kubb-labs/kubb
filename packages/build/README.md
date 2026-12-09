@@ -23,8 +23,8 @@
 # @kubb/build
 
 Generates a Kubb project, packs the output as an npm package, and publishes it to
-[Kubb Studio](https://kubb.studio) as a build. `kubb studio build` and the `kubblabs/kubb-runner`
-Docker image use it.
+[Kubb Studio](https://kubb.studio) as a build. `kubb studio build` uses it. The `kubblabs/kubb-runner`
+Docker image ships it, so the command works there without a fetch.
 
 The package compiles the build's `dist` files with the tsdown it depends on, so the project needs no
 tsdown of its own.
@@ -40,19 +40,24 @@ npm install -D @kubb/build
 ## Usage
 
 ```ts
-import { build } from '@kubb/build'
+import { createBuild } from '@kubb/build'
 
-const published = await build({
+const build = createBuild({
   apiKey: process.env.KUBB_TOKEN!,
   configs,
   id: 'gh:123:pr-4',
   name: 'acme/api#4',
   bump: 'minor',
 })
+
+const published = await build.publish()
 ```
 
-`build()` runs three steps: it generates every config entry like `kubb generate`, packs the files with a
+`publish()` runs three steps. It generates every config entry like `kubb generate`, packs the files with a
 compiled `dist` into a tarball, and uploads it to Studio. It resolves with the build Studio stored.
+
+To run a step on its own, call `build.generate()` for the files or `build.pack()` for the tarball. A later
+step reuses their result.
 
 Studio names the package after the project the key builds, and works out the version from `version`, `bump`, or
 `packageJsonVersion`.

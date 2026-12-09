@@ -9,7 +9,7 @@ import { type BuildUploadMetadata, hashOf } from '@internals/shared'
 import { defineExtension, resolveCacheDir } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { build } from './build.ts'
+import { createBuild } from './build.ts'
 import { projectConfig as makeConfig, readManifest, readTarEntries } from './testing.ts'
 
 const projectRoots: Array<string> = []
@@ -24,7 +24,7 @@ afterEach(async () => {
     await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })])
 })
 
-describe('build', () => {
+describe('createBuild', () => {
   const options = { apiKey: 'kubb_key', id: 'gh:1:pr-2', name: 'acme/api#2', version: '1.0.0', commit: 'abc' }
   const published = {
     id: 'build-1',
@@ -45,7 +45,9 @@ describe('build', () => {
 
     try {
       const local = { apiKey: 'kubb_ci_key', id: 'local:1', name: 'laptop (api)', bump: 'minor' as const }
-      await expect(build({ ...local, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] })).resolves.toStrictEqual(published)
+      await expect(createBuild({ ...local, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] }).publish()).resolves.toStrictEqual(
+        published,
+      )
     } finally {
       vi.unstubAllEnvs()
     }
@@ -64,7 +66,7 @@ describe('build', () => {
   it('sends one multipart request with the metadata, the runner-compatible hashes and the tarball', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
-    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(published)
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(published)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/builds')
@@ -100,7 +102,7 @@ describe('build', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await build({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, plugins: [...config.plugins, pluginX] }] })
+      await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, plugins: [...config.plugins, pluginX] }] }).publish()
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
     }
@@ -119,7 +121,11 @@ describe('build', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await build({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, output: { ...config.output, postGenerate: [rewrite] } }] })
+      await createBuild({
+        ...options,
+        studioUrl: 'https://studio.test',
+        configs: [{ ...config, output: { ...config.output, postGenerate: [rewrite] } }],
+      }).publish()
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
     }
@@ -134,7 +140,7 @@ describe('build', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await build({ ...options, studioUrl: 'https://studio.test', configs })
+      await createBuild({ ...options, studioUrl: 'https://studio.test', configs }).publish()
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
     }
@@ -153,7 +159,7 @@ describe('build', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch')
 
     try {
-      await expect(build({ ...options, studioUrl: 'https://studio.test', configs })).rejects.toThrow('Cannot read the spec')
+      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs }).publish()).rejects.toThrow('Cannot read the spec')
       expect(existsSync(join(projectRoot, 'src/gen/order.ts'))).toBe(true)
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
@@ -172,7 +178,7 @@ describe('build', () => {
   ])('throws when Studio answers with %s', async (_label, body) => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status: 201 }))
 
-    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
       'Kubb Studio returned no build (status 201)',
     )
   })
@@ -182,13 +188,13 @@ describe('build', () => {
     const stored = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
 
-    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(stored)
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(stored)
   })
 
   it('sends the repository and the pull request of the CI run', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
-    await build({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+    await createBuild({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(JSON.parse(String((init.body as FormData).get('metadata'))) as BuildUploadMetadata).toMatchObject({
@@ -215,9 +221,11 @@ describe('build', () => {
       })
 
       let settled = false
-      const result = build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).finally(() => {
-        settled = true
-      })
+      const result = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+        .publish()
+        .finally(() => {
+          settled = true
+        })
       result.catch(() => {})
       while (!settled) {
         await vi.advanceTimersByTimeAsync(500)
@@ -287,7 +295,7 @@ describe('build', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(Response.json({ message: 'Build limit reached', data: { upgradeUrl: 'https://kubb.studio/billing' } }, { status: 402 }))
 
-    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
       'Kubb Studio refused the build (status 402): Build limit reached. Upgrade at https://kubb.studio/billing.',
     )
   })
@@ -297,7 +305,7 @@ describe('build', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(Response.json({ message: 'Version 1.0.0 already exists in this project. Pick a higher version.' }, { status: 409 }))
 
-    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toMatchObject({
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toMatchObject({
       message: 'Kubb Studio refused the build (status 409): Version 1.0.0 already exists in this project. Pick a higher version.',
       diagnostic: { help: expect.stringContaining('--bump') },
     })
@@ -307,9 +315,31 @@ describe('build', () => {
     const message = 'This CI runner belongs to project api. Use a token for project api, pass another --id, or delete the runner in Kubb Studio.'
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ message }, { status: 409 }))
 
-    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toMatchObject({
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toMatchObject({
       message: `Kubb Studio refused the build (status 409): ${message.replace(/\.$/, '')}.`,
       diagnostic: { help: expect.stringContaining('--id') },
     })
+  })
+
+  it('generates and packs without uploading, and publishes what those steps made', async () => {
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+    const build = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+
+    const generated = await build.generate()
+    const tarball = await build.pack()
+
+    expect(generated.files).toStrictEqual({ 'src/gen/pet.ts': 'export const pet = 1\n' })
+    expect(readManifest(tarball)).toMatchObject({ name: 'kubb-build', version: '0.0.0' })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await build.publish()
+
+    const body = fetchMock.mock.calls[0]![1]!.body as FormData
+    expect(await build.generate()).toBe(generated)
+    expect(Buffer.from(await (body.get('tarball') as Blob).arrayBuffer()).equals(tarball)).toBe(true)
+  })
+
+  it('refuses a plaintext Studio URL when the build is created', () => {
+    expect(() => createBuild({ ...options, studioUrl: 'http://studio.example.com', configs: [] })).toThrow('Refusing to reach Kubb Studio')
   })
 })

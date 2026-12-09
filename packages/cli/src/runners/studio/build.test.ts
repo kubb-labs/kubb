@@ -19,8 +19,12 @@ vi.mock('@internals/utils', async (importOriginal) => ({
   read: vi.fn().mockRejectedValue(new Error('ENOENT')),
 }))
 vi.mock('./credentials.ts', () => ({ getProjectRoot: vi.fn(() => '/project') }))
-const { publishBuild } = vi.hoisted(() => ({ publishBuild: vi.fn<(typeof import('@kubb/build'))['build']>() }))
-vi.mock('./loadBuild.ts', () => ({ loadBuild: vi.fn(async () => ({ build: publishBuild })) }))
+const { publishBuild } = vi.hoisted(() => ({
+  publishBuild: vi.fn<(options: import('@kubb/build').BuildOptions) => Promise<import('@kubb/build').PublishedBuild>>(),
+}))
+vi.mock('./loadBuild.ts', () => ({
+  loadBuild: vi.fn(async () => ({ createBuild: (options: import('@kubb/build').BuildOptions) => ({ publish: () => publishBuild(options) }) })),
+}))
 
 const { detectCi } = await import('./ci.ts')
 const { read } = await import('@internals/utils')

@@ -152,9 +152,9 @@ export async function inParallel<TItem>({ items, limit, run }: InParallelOptions
  * Resolves after `ms`, or rejects with the reason of `signal` once it aborts.
  *
  * @example
- * `await wait(2_000, signal)`
+ * `await wait({ ms: 2_000, signal })`
  */
-export function wait(ms: number, signal?: AbortSignal): Promise<void> {
+export function wait({ ms, signal }: { ms: number; signal?: AbortSignal }): Promise<void> {
   return new Promise((resolve, reject) => {
     const abort = () => {
       clearTimeout(timer)
