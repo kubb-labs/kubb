@@ -6,6 +6,7 @@
 
 - The Docker runner now lives in the Kubb repository under `docker/runner/`.
 - The image starts with an empty plugin list. Install the extensions your project needs from Studio or add them to a derived image.
+- A failed ping to `KUBB_RUNNER_HEARTBEAT_URL` now logs the HTTP status, such as `HTTP 503`, instead of `Error`.
 
 ### Added
 
