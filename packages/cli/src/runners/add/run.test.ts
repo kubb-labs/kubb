@@ -74,6 +74,10 @@ const schemasProvider = {
   }),
   id: 'kubb-labs/plugin-schemas',
 }
+const communityProvider = {
+  ...registryEntry({ name: 'plugin-types-x', version: '1.0.0', manifest: { export: 'pluginTypesX', provides: [{ name: 'types' }] } }),
+  id: 'acme/plugin-types-x',
+}
 const pluginFetch = {
   ...registryEntry({ name: 'plugin-fetch', version: '5.1.0', manifest: { export: 'pluginFetch', requires: ['types'] } }),
   id: 'kubb-labs/plugin-fetch',
@@ -235,8 +239,8 @@ describe('kubb add', () => {
     expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-zod')
   })
 
-  it('adds the plugin that provides a required capability by default, and not one that needs an option', async () => {
-    stubFetch({ body: registryIndex([schemasProvider, typesProvider, pluginFetch]) })
+  it('adds the official plugin that provides a required capability by default, and not one that needs an option', async () => {
+    stubFetch({ body: registryIndex([schemasProvider, communityProvider, typesProvider, pluginFetch]) })
 
     await run({ ids: ['plugin-fetch'], yes: true, install: true })
 
@@ -254,7 +258,39 @@ describe('kubb add', () => {
     await run({ ids: ['plugin-schemas', 'plugin-fetch'], yes: true, install: true })
 
     expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-schemas@1.0.0'], ['@acme/kubb-plugin-fetch@5.1.0']])
-    expect(output.join('\n')).toContain('Needs     plugin-schemas ✓ installed')
+    expect(output.join('\n')).toContain('Needs     plugin-schemas ✓ installed, needs an option')
+  })
+
+  it('counts an installed plugin the registry does not list as the provider of a capability', async () => {
+    const dir = path.join(cwd, 'node_modules', 'plugin-private')
+    await mkdir(dir, { recursive: true })
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ devDependencies: { 'plugin-private': '1.0.0' } }))
+    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'plugin-private', version: '1.0.0' }))
+    await writeFile(
+      path.join(dir, 'kubb-extension.json'),
+      JSON.stringify({
+        kind: 'plugin',
+        name: 'plugin-private',
+        export: 'pluginPrivate',
+        displayName: 'Private',
+        description: 'Types',
+        provides: [{ name: 'types' }],
+      }),
+    )
+    stubFetch({ body: registryIndex([typesProvider, pluginFetch]) })
+
+    await run({ ids: ['plugin-fetch'], yes: true, install: true })
+
+    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-fetch@5.1.0']])
+    expect(output.join('\n')).toContain('Needs     plugin-private ✓ installed')
+  })
+
+  it('shows a required capability as missing when no plugin provides it by default', async () => {
+    stubFetch({ body: registryIndex([schemasProvider, pluginFetch]) })
+
+    await run({ ids: ['plugin-fetch'], yes: true, install: true })
+
+    expect(output.join('\n')).toContain('Needs     types missing')
   })
 
   it('keeps exit code 1 when one id fails, and still adds the ids after it', async () => {

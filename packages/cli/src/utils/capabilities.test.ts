@@ -30,4 +30,8 @@ describe('providesByDefault', () => {
     expect(providesByDefault({ manifest: manifest({ options: [inferred(false)], provides: whenInferred }), name: 'types' })).toBe(false)
     expect(providesByDefault({ manifest: manifest({ options: [inferred(true)], provides: whenInferred }), name: 'types' })).toBe(true)
   })
+
+  it('counts a capability when any entry with its name holds', () => {
+    expect(providesByDefault({ manifest: manifest({ options: [inferred(false)], provides: [...whenInferred, { name: 'types' }] }), name: 'types' })).toBe(true)
+  })
 })

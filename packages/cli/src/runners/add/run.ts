@@ -193,15 +193,22 @@ function configFileFor({ manifest, foundConfig }: { manifest: ExtensionManifest;
  * options, an official one first.
  */
 function defaultProvider({ name, entries, self }: { name: string; entries: Array<RegistryEntry>; self: ExtensionManifest }): RegistryEntry | undefined {
-  const providers = entries.filter((candidate) => candidate.manifest.name !== self.name && providesByDefault({ manifest: candidate.manifest, name }))
+  const providers = entries.filter(
+    (candidate) =>
+      candidate.manifest.name !== self.name &&
+      candidate.manifest.kind !== extensionKinds.adapter &&
+      !incompatibility(candidate.manifest) &&
+      providesByDefault({ manifest: candidate.manifest, name }),
+  )
 
   return providers.find((candidate) => candidate.type === 'official') ?? providers[0]
 }
 
 /**
- * The plugins `manifest` needs that the config has, and the registry entries of the ones it lacks. A `requires`
- * capability counts as a need for the plugin that provides it. A plugin in the config that lists the capability under
- * any option values fills it, since the options in the config file are not read here.
+ * The plugins `manifest` needs (`names`), the ones the config has, and the registry entries of the ones it lacks. A
+ * `requires` capability counts as a need for the plugin that provides it, or stays in `names` when none does. A plugin
+ * in the config that lists the capability under any option values fills it, since the options in the config file are
+ * not read here. `conditional` names the ones that need an option for it.
  */
 function readDependencies({
   manifest,
@@ -215,22 +222,30 @@ function readDependencies({
   installed: Array<InstalledPackage>
   configSource: string | undefined
   configFile: string | undefined
-}): { names: Array<string>; present: Array<string>; missing: Array<RegistryEntry> } {
+}): { names: Array<string>; present: Array<string>; conditional: Array<string>; missing: Array<RegistryEntry> } {
   const byName = new Map(entries.map((candidate) => [candidate.manifest.name, candidate]))
   const inConfig = (name: string) => {
     const dependency = byName.get(name)
 
     return dependency ? !!configSource?.includes(`${dependency.manifest.export}(`) : installed.some((item) => item.manifest?.name === name)
   }
-  const providerOf = (name: string) =>
-    entries.find((candidate) => canProvide({ manifest: candidate.manifest, name }) && inConfig(candidate.manifest.name)) ??
-    defaultProvider({ name, entries, self: manifest })
-  const providers = (manifest.requires ?? []).flatMap((name) => providerOf(name)?.manifest.name ?? [])
-  const names = [...new Set([...(manifest.dependencies ?? []), ...providers])]
+  const known = [
+    ...entries.map((candidate) => candidate.manifest),
+    ...installed.flatMap((item) => (item.manifest && !byName.has(item.manifest.name) ? item.manifest : [])),
+  ]
+  const conditional: Array<string> = []
+  const providerOf = (name: string) => {
+    const configured = known.filter((other) => other.name !== manifest.name && canProvide({ manifest: other, name }) && inConfig(other.name))
+    const provider = configured.find((other) => providesByDefault({ manifest: other, name }))
+    if (!provider && configured[0]) conditional.push(configured[0].name)
+
+    return (provider ?? configured[0])?.name ?? defaultProvider({ name, entries, self: manifest })?.manifest.name ?? name
+  }
+  const names = [...new Set([...(manifest.dependencies ?? []), ...(manifest.requires ?? []).map(providerOf)])]
   const present = names.filter(inConfig)
   const missing = configFile ? names.filter((name) => !present.includes(name)).flatMap((name) => byName.get(name) ?? []) : []
 
-  return { names, present, missing }
+  return { names, present, conditional, missing }
 }
 
 /** Asks whether to also add the required plugins the config lacks. `--yes` adds them. */
@@ -278,7 +293,18 @@ function bundledImports({
   return BUNDLED_PACKAGES.filter((name) => added.includes(name) && !versions.has(name) && !targets.some((target) => target.artifact.package === name))
 }
 
-function dependencyStatus({ name, present, targets }: { name: string; present: Array<string>; targets: Array<RegistryEntry> }): string {
+function dependencyStatus({
+  name,
+  present,
+  conditional,
+  targets,
+}: {
+  name: string
+  present: Array<string>
+  conditional: Array<string>
+  targets: Array<RegistryEntry>
+}): string {
+  if (conditional.includes(name)) return `${name} ${styleText('yellow', '✓ installed, needs an option')}`
   if (present.includes(name)) return `${name} ${styleText('green', '✓ installed')}`
 
   return targets.some((target) => target.manifest.name === name) ? `${name} ${styleText('cyan', '+ adding')}` : `${name} ${styleText('yellow', 'missing')}`
@@ -291,6 +317,7 @@ function planAdd({
   skipped,
   names,
   present,
+  conditional,
   configFile,
   configSource,
   installed,
@@ -300,9 +327,9 @@ function planAdd({
   kind: string
   adding: Array<RegistryEntry>
   skipped: Array<RegistryEntry>
-  /** The plugins `entry` needs: its `dependencies`, and the provider of each capability it `requires`. */
   names: Array<string>
   present: Array<string>
+  conditional: Array<string>
   configFile: string | undefined
   configSource: string | undefined
   installed: Array<InstalledPackage>
@@ -326,7 +353,7 @@ function planAdd({
     configName: configFile ? path.relative(cwd, configFile) || configFile : undefined,
     targets,
     skipped,
-    needs: names.map((name) => dependencyStatus({ name, present, targets })),
+    needs: names.map((name) => dependencyStatus({ name, present, conditional, targets })),
     preview,
     bundled,
     specs,
@@ -477,7 +504,7 @@ async function addEntry({ entry, plannedSource, summary, ...context }: AddContex
     readInstalledPackages({ root: cwd }),
     plannedSource ?? (foundConfig ? read(foundConfig).catch(() => undefined) : undefined),
   ])
-  const { names, present, missing } = readDependencies({ manifest: entry.manifest, entries, installed, configSource, configFile })
+  const { names, present, conditional, missing } = readDependencies({ manifest: entry.manifest, entries, installed, configSource, configFile })
   // A plugin declined earlier in this run is not asked about again, and a dry run previews the recommended answer.
   const asked = missing.filter((dependency) => !declined.has(dependency.id))
   const withDependencies = await confirmDependencies({ entry, missing: asked, yes: yes || dryRun })
@@ -490,7 +517,7 @@ async function addEntry({ entry, plannedSource, summary, ...context }: AddContex
   const adding = withDependencies ? asked : []
   const skipped = missing.filter((dependency) => !adding.includes(dependency))
   for (const dependency of skipped) declined.add(dependency.id)
-  const plan = planAdd({ entry, kind, adding, skipped, names, present, configFile, configSource, installed, cwd })
+  const plan = planAdd({ entry, kind, adding, skipped, names, present, conditional, configFile, configSource, installed, cwd })
   logPlan({ plan, install })
   if (dryRun) return finishDryRun({ plan, configSource, summary })
 

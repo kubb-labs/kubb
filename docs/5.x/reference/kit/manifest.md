@@ -147,7 +147,7 @@ What the extension gives the other extensions in the config. `@kubb/plugin-ts` p
 ### `requires`
 
 :::field{type="Array<string>"}
-The capabilities the extension needs from any other extension in the config, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Each name follows the same format as in `provides`. `kubb init` reports a capability no chosen plugin provides with its default options. `kubb add` adds a plugin that provides it by default when no plugin in the config can provide it. Studio warns when no extension that is on provides one.
+The capabilities the extension needs from any other extension in the config, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Each name follows the same format as in `provides`. `kubb init` reports a capability no chosen plugin provides with its default options. `kubb add` offers to add a plugin that provides it by default when no plugin in the config can provide it. Studio warns when no extension that is on provides one.
 :::
 
 ### `runtimeDependencies`
@@ -248,11 +248,11 @@ Each reader checks the manifest differently:
 
 Studio, `kubb add`, `kubb init`, `kubb update`, and kubb.dev also read these fields:
 
-| Field                  | Who reads it                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `kind`                 | Studio builds a form for every kind and lets users switch plugins on and off.                                                 |
-| `export`               | `kubb add` imports it, and the Studio runner calls it.                                                                        |
-| `icon`                 | Studio shows a generic icon when the manifest has none.                                                                       |
-| `dependencies`         | kubb.dev lists them.                                                                                                          |
-| `provides`, `requires` | `kubb init` and `kubb add` check that a plugin provides each required capability, and Studio warns when none that is on does. |
-| `runtimeDependencies`  | `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks.                                                |
+| Field                  | Who reads it                                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`                 | Studio builds a form for every kind and lets users switch plugins on and off.                                                             |
+| `export`               | `kubb add` imports it, and the Studio runner calls it.                                                                                    |
+| `icon`                 | Studio shows a generic icon when the manifest has none.                                                                                   |
+| `dependencies`         | kubb.dev lists them.                                                                                                                      |
+| `provides`, `requires` | `kubb init` and `kubb add` check that a plugin provides each required capability. Studio warns when no extension that is on provides one. |
+| `runtimeDependencies`  | `kubb add`, `kubb init`, and `kubb update` install the ones the project lacks.                                                            |

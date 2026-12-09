@@ -98,9 +98,9 @@ export function summarize(description: string): string {
 }
 
 /**
- * `ids` with each id after the ids its manifest names in `dependencies` or that provide a capability it `requires`, so
- * `kubb add` adds a plugin before the plugins that need it. With `dependentsFirst`, each id comes after the ids that need it instead, for `kubb remove`. Ids that do
- * not depend on each other keep their order.
+ * `ids` with each id after the ids it needs: the ones its manifest names in `dependencies`, and the ones that list a
+ * capability it `requires`. `kubb add` uses it to add a plugin before the plugins that need it. With `dependentsFirst`,
+ * each id comes after the ids that need it instead, for `kubb remove`. Ids that do not depend on each other keep their order.
  */
 export function inDependencyOrder({
   ids,
