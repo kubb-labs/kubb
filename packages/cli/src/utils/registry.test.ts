@@ -64,6 +64,17 @@ describe('inDependencyOrder', () => {
   })
 })
 
+describe('inDependencyOrder for a required capability', () => {
+  const entries = [
+    registryEntry({ name: 'plugin-fetch', version: '1.0.0', manifest: { requires: ['types'] } }),
+    registryEntry({ name: 'plugin-ts', version: '1.0.0', manifest: { provides: [{ name: 'types' }] } }),
+  ].filter(isRegistryEntry)
+
+  it('puts a plugin that provides a capability before the plugin that requires it', () => {
+    expect(inDependencyOrder({ ids: ['acme/plugin-fetch', 'acme/plugin-ts'], entries })).toStrictEqual(['acme/plugin-ts', 'acme/plugin-fetch'])
+  })
+})
+
 describe('registryUrl', () => {
   it('uses KUBB_REGISTRY without its trailing slash, and refuses anything but https or http on localhost', () => {
     expect(registryUrl()).toBe('https://kubb.dev/registry')

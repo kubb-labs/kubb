@@ -90,7 +90,7 @@ After the install, a [summary](#command-output) gives the outcome.
 
 ## Required plugins {#add-required-plugins}
 
-When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks whether to add them too:
+When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks whether to add them too. It does the same for a capability in [`requires`](/docs/5.x/reference/kit/manifest#requires) that no plugin in the config can provide, with a plugin that provides it by default:
 
 | Answer                            | Result                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------- |

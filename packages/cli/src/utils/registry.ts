@@ -4,6 +4,7 @@ import { REGISTRY_ID_PATTERN } from '@internals/shared'
 import { getErrorMessage, isSecureUrl, toError } from '@internals/utils'
 import { checkCompatibility, Diagnostics, type ExtensionManifest, isRegistryEntry, type RegistryArtifact, type RegistryEntry } from '@kubb/core'
 import { difference, isLessThan, isValid } from 'verkit'
+import { canProvide } from './capabilities.ts'
 import { cliHarness } from './harness.ts'
 
 const DEFAULT_REGISTRY = 'https://kubb.dev/registry'
@@ -97,8 +98,8 @@ export function summarize(description: string): string {
 }
 
 /**
- * `ids` with each id after the ids its manifest names in `dependencies`, so `kubb add` adds a plugin before the plugins
- * that need it. With `dependentsFirst`, each id comes after the ids that need it instead, for `kubb remove`. Ids that do
+ * `ids` with each id after the ids its manifest names in `dependencies` or that provide a capability it `requires`, so
+ * `kubb add` adds a plugin before the plugins that need it. With `dependentsFirst`, each id comes after the ids that need it instead, for `kubb remove`. Ids that do
  * not depend on each other keep their order.
  */
 export function inDependencyOrder({
@@ -111,7 +112,13 @@ export function inDependencyOrder({
   dependentsFirst?: boolean
 }): Array<string> {
   const manifests = new Map(entries.map((entry) => [entry.id, entry.manifest]))
-  const needs = (id: string, other: string) => manifests.get(id)?.dependencies?.includes(manifests.get(other)?.name ?? '') ?? false
+  const needs = (id: string, other: string) => {
+    const manifest = manifests.get(id)
+    const provider = manifests.get(other)
+    if (!manifest || !provider) return false
+
+    return (manifest.dependencies?.includes(provider.name) ?? false) || (manifest.requires ?? []).some((name) => canProvide({ manifest: provider, name }))
+  }
   const seen = new Set<string>()
   const ordered: Array<string> = []
 

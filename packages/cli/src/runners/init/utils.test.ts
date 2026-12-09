@@ -25,6 +25,26 @@ describe('missingPluginDependencies', () => {
   })
 })
 
+describe('missingPluginDependencies for a required capability', () => {
+  const manifest = (name: string, extra: object = {}) => ({ kind: 'plugin' as const, name, export: 'plugin', displayName: name, description: '', ...extra })
+  const inferred = { key: 'inferred', path: ['inferred'], label: 'Inferred', type: 'boolean' as const, default: false }
+  const ts = manifest('plugin-ts', { provides: [{ name: 'types' }] })
+  const zod = manifest('plugin-zod', { options: [inferred], provides: [{ name: 'types', when: { inferred: true } }] })
+  const fetch = manifest('plugin-fetch', { role: 'client', requires: ['types'] })
+
+  it('passes when a selected plugin provides it with its default options', () => {
+    expect(missingPluginDependencies([ts, fetch])).toEqual([])
+  })
+
+  it('names the plugins that provide it by default, and not one that needs an option', () => {
+    expect(missingPluginDependencies([zod, fetch], [ts, zod, fetch])).toEqual(['plugin-fetch needs types, from plugin-ts.'])
+  })
+
+  it('says so when no plugin provides it by default', () => {
+    expect(missingPluginDependencies([fetch], [zod, fetch])).toEqual(['plugin-fetch needs types, which no plugin provides with its default options.'])
+  })
+})
+
 describe('project detection', () => {
   let cwd: string
 

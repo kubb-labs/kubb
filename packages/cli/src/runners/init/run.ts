@@ -242,7 +242,10 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
               : unwrap(await clack.text({ message: 'Output folder', placeholder: choices.outputPath, defaultValue: choices.outputPath })),
         }
         firstPass = false
-        const missing = missingPluginDependencies(choices.plugins.map((entry) => entry.manifest))
+        const missing = missingPluginDependencies(
+          choices.plugins.map((entry) => entry.manifest),
+          (await registry).map((entry) => entry.manifest),
+        )
         if (missing.length) {
           logWarn(`${missing.join('\n')}\nAdd the missing plugins.`)
           continue
@@ -272,7 +275,10 @@ export async function run({ yes, input: inputFlag, output: outputFlag, plugins: 
     }
 
     // Check the selection against the plugins' manifests before installing anything
-    const missing = missingPluginDependencies(choices.plugins.map((entry) => entry.manifest))
+    const missing = missingPluginDependencies(
+      choices.plugins.map((entry) => entry.manifest),
+      (await registry).map((entry) => entry.manifest),
+    )
     if (missing.length) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.missingDependency,
