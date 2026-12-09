@@ -30,16 +30,10 @@ export type ExtensionManifestOption = {
   itemCase?: 'upper'
 }
 
-/**
- * Something an extension gives the other extensions in a config, such as the operation types of `plugin-ts`.
- */
+/** Something an extension gives the other extensions in a config, such as the operation types of `plugin-ts`. */
 export type ExtensionManifestCapability = {
-  /** The capability's name, such as `types`. An extension that lists it in `requires` needs one provider. */
   name: string
-  /**
-   * The option values the capability depends on, by option `key`, such as `{ "inferred": true }`. Every entry
-   * must hold, and an unset option counts as its `default`. Left out, the extension always provides it.
-   */
+  /** Option values that must all hold, by option `key`, such as `{ "inferred": true }`. An unset option counts as its `default`. */
   when?: Record<string, JSONValue>
 }
 
@@ -68,15 +62,9 @@ export type ExtensionManifest = {
   dependencies?: Array<string>
   /** Names of the extensions used when they are in the config, or needed only for some option values, such as `['plugin-faker']`. */
   optionalDependencies?: Array<string>
-  /**
-   * What the extension gives the other extensions in the config. List a capability once per set of option values
-   * that provides it, so two entries with the same `name` read as either one.
-   */
+  /** What the extension gives the other extensions. Two entries with the same `name` read as either one. */
   provides?: Array<ExtensionManifestCapability>
-  /**
-   * Names of the capabilities the extension needs from any other extension in the config, such as `['types']`.
-   * Use it over `dependencies` when more than one extension can fill the need.
-   */
+  /** Names of the capabilities the extension needs from any other extension in the config, such as `['types']`. */
   requires?: Array<string>
   /**
    * npm packages the generated code imports at runtime, with the semver range it supports, such as
