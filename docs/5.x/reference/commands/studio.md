@@ -158,7 +158,7 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 `build` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `build` there.
 
 > [!IMPORTANT]
-> `build` runs `@kubb/build`, which compiles the package's `dist` files with its own tsdown, so the project needs none. The CLI uses the `@kubb/build` the project installs. Without one, it fetches the version that matches the CLI into `~/.kubb/cache/build`. When that fetch fails, add it with `npm i -D @kubb/build`. See [Prerequisites](/docs/5.x/integrations/ci#prerequisites).
+> `build` runs `@kubb/build`, which compiles the package's `dist` files with its own tsdown, so the project needs none. The CLI uses the `@kubb/build` the project installs. Without one, it fetches the version that matches the CLI into `~/.kubb/cache/build`. When that fetch fails, add it with `npm i -D @kubb/build`, at the same version as `kubb`. See [Prerequisites](/docs/5.x/integrations/ci#prerequisites).
 
 ### Push {#push}
 

@@ -3,7 +3,7 @@ import { ast } from '@kubb/ast'
 import { type Config, defineExtension, fsStorage, memoryStorage, type Plugin } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 
-export const root = '/project'
+const root = '/project'
 
 /**
  * A project whose one plugin injects `src/gen/pet.ts`, named `plugin-barrel` so a build can resolve its package.

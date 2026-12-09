@@ -5,9 +5,18 @@ import { gzipSync } from 'node:zlib'
 import { MAX_BUILD_BYTES } from '@internals/shared'
 import { getErrorMessage, mkdir, mkdtemp, read, rm, writeRaw } from '@internals/utils'
 import { Diagnostics, fsStorage } from '@kubb/core'
+import type { InlineConfig } from 'tsdown'
 
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
-const BUILD_OPTIONS = { format: ['esm', 'cjs'], dts: false, sourcemap: false, unbundle: true, report: false, logLevel: 'silent', fixedExtension: true } as const
+const BUILD_OPTIONS = {
+  format: ['esm', 'cjs'],
+  dts: false,
+  sourcemap: false,
+  unbundle: true,
+  report: false,
+  logLevel: 'silent',
+  fixedExtension: true,
+} satisfies InlineConfig
 
 /** Generated files keyed by their path relative to the project root. */
 export type BuildFiles = Record<string, string>
@@ -67,7 +76,7 @@ function header(path: string, size: number): Buffer {
 async function compile({ entry, outDir }: { entry: Array<string>; outDir: string }): Promise<void> {
   const { build } = await import('tsdown')
   try {
-    await build({ ...BUILD_OPTIONS, format: [...BUILD_OPTIONS.format], config: false, cwd: process.cwd(), entry, outDir })
+    await build({ ...BUILD_OPTIONS, config: false, cwd: process.cwd(), entry, outDir })
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioBuildFailed,

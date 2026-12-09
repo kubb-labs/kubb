@@ -23,8 +23,8 @@
 # @kubb/build
 
 Generates a Kubb project, packs the output as an npm package, and publishes it to
-[Kubb Studio](https://kubb.studio) as a build. `kubb studio build` and the `kubblabs/kubb-runner`
-Docker image use it.
+[Kubb Studio](https://kubb.studio) as a build. `kubb studio build` uses it. The `kubblabs/kubb-runner`
+Docker image ships it, so the command works there without a fetch.
 
 The package compiles the build's `dist` files with the tsdown it depends on, so the project needs no
 tsdown of its own.
