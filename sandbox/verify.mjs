@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { createKernel, decodeSnapshot, fetchRoutes, openDisk } from 'unkernel'
-import { connectRunner } from './client.mjs'
+import { openRunnerSession } from './client.mjs'
 
 const [dist, project] = process.argv.slice(2)
 
@@ -16,7 +16,7 @@ const kernel = await createKernel({
   net: fetchRoutes(undefined, { 'registry.npmjs.org': 'https://registry.npmjs.org', 'kubb.dev': 'https://kubb.dev' }),
 })
 
-const { runner } = await connectRunner(kernel, project)
+const { runner } = await openRunnerSession(kernel, project)
 const session = { managed: true, runner: { slug: 'sandbox' }, studioVersion: 'verify' }
 await runner.connect(session)
 // What a visitor waits for after the download.
@@ -32,4 +32,4 @@ const { fileCount } = await runner.startGeneration({ run: { id: 'verify' }, conf
 if (!fileCount) throw new Error('The generation with plugin-ts wrote no files')
 
 console.log(`Added plugin-ts in ${addSeconds} s and generated ${fileCount} files.`)
-process.exit(0)
+process.exit(0) // The kernel's threads keep the process alive.

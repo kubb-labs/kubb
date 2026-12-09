@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
  * Opens a session with the runner in `kernel`, the way the page does. The client packages come from `project`, the
  * project on the disk, so both ends run the same versions.
  */
-export async function connectRunner(kernel, project) {
+export async function openRunnerSession(kernel, project) {
   const disk = createRequire(`${project}/package.json`)
   const { RpcSession } = await import(pathToFileURL(disk.resolve('capnweb')).href)
   const { lineTransport } = await import(pathToFileURL(disk.resolve('@kubb/studio')).href)

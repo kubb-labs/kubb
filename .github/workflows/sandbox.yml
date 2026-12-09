@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'The published Kubb version on the sandbox disk'
+        description: 'The published Kubb version to install on the sandbox disk'
         required: true
         type: string
     secrets:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'The published Kubb version on the sandbox disk. Empty for the latest'
+        description: 'The published Kubb version to install on the sandbox disk. Empty for the latest'
         required: false
       revision:
         description: 'Added to the folder name, as in 5.38.0-2, to build a version that is already uploaded again'
@@ -88,7 +88,7 @@ jobs:
         run: echo "::warning title=Sandbox not uploaded::Set the SANDBOX_S3_BUCKET repository variable. sandbox/README.md lists the rest."
 
       - name: Upload
-        if: ${{ github.event_name != 'pull_request' && github.repository == 'kubb-labs/kubb' && vars.SANDBOX_S3_BUCKET != '' }}
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'kubb-labs/kubb' && vars.SANDBOX_S3_BUCKET != '' }}
         working-directory: ${{ runner.temp }}/sandbox
         env:
           FOLDER: ${{ steps.version.outputs.folder }}
@@ -107,7 +107,8 @@ jobs:
           if found="$(aws s3api head-object --bucket "$BUCKET" --key "$FOLDER/kubb.snap.gz" 2>&1)"; then
             echo "::error::$FOLDER is already uploaded. Run this workflow by hand with a revision to build it again."
             exit 1
-          elif ! grep -q '(404)' <<< "$found"; then
+          fi
+          if ! grep -q '(404)' <<< "$found"; then
             echo "::error::Could not check whether $FOLDER is uploaded: $found"
             exit 1
           fi

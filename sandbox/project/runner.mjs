@@ -7,15 +7,17 @@ import manifest from './package.json' with { type: 'json' }
 
 const CONFIG = 'kubb.config.mjs'
 
-// `kubb add` reads the registry over https, or over http on localhost only, and the guest's network carries plain
-// http alone. So this hands a request on localhost to kubb.dev, which the page answers.
-createHttpServer((request, response) => {
-  fetch(new URL(request.url, 'http://kubb.dev'))
-    .then(async (answer) => [answer.status, Buffer.from(await answer.arrayBuffer())])
-    .then(
-      ([status, body]) => response.writeHead(status).end(body),
-      () => response.writeHead(502).end(),
-    )
+// `kubb add` reads the registry over HTTPS, or over HTTP on localhost only, and the guest's network carries plain
+// HTTP alone. So this hands a request on localhost to kubb.dev, which the page answers.
+createHttpServer(async (request, response) => {
+  try {
+    const target = new URL(request.url, 'http://kubb.dev')
+    if (target.host !== 'kubb.dev') throw new Error('Not the Kubb registry')
+    const answer = await fetch(target)
+    response.writeHead(answer.status).end(Buffer.from(await answer.arrayBuffer()))
+  } catch {
+    response.writeHead(502).end()
+  }
 }).listen(7001, '127.0.0.1')
 
 createServer((socket) => {

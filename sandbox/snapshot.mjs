@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { createKernel, encodeSnapshot, fetchRoutes, openDisk } from 'unkernel'
-import { connectRunner } from './client.mjs'
+import { openRunnerSession } from './client.mjs'
 
 const [dist, project] = process.argv.slice(2)
 
@@ -13,7 +13,7 @@ const kernel = await createKernel({
   distro: `${dist}/alpine.erofs`,
   disks: [await openDisk(`${dist}/kubb.erofs`, { readOnly: true })],
   memoryMiB: 1024,
-  // A network card that reaches nothing here. The page restores with routes to the two registries, so `kubb add` works there.
+  // A network card that reaches nothing here. The page restores with routes to the npm registry and the Kubb registry, so `kubb add` works there.
   net: fetchRoutes(undefined, {}),
 })
 // The distro is the first disk, so the sandbox disk is the second. It is read-only, so what the guest writes, such
@@ -33,7 +33,7 @@ const mounted = await kernel.exec(
   { user: 'root' },
 )
 if (mounted.exitCode !== 0) throw new Error(`Could not mount the sandbox disk: ${mounted.stderr}`)
-// The guest speaks plain http to both registries, which the page answers with fetch(). runner.mjs serves the Kubb
+// The guest speaks plain HTTP to the npm registry and the Kubb registry, which the page answers with fetch(). runner.mjs serves the Kubb
 // registry on port 7001.
 const env = [
   'PATH=/opt/kubb/bin:$PATH',
@@ -49,7 +49,7 @@ const env = [
 // In a session of its own, so it outlives this command and the snapshot. As root, which owns the disk's files.
 await kernel.exec('sh', ['-c', `${env} setsid node runner.mjs >/tmp/runner.log 2>&1 </dev/null &`], { cwd: '/opt/kubb/project', user: 'root' })
 
-const { runner, close } = await connectRunner(kernel, project)
+const { runner, close } = await openRunnerSession(kernel, project)
 await runner.connect({ managed: true, runner: { slug: 'sandbox' }, studioVersion: 'snapshot' })
 // Loads Kubb. The config has no plugin yet, so no file comes out.
 await runner.startGeneration({ run: { id: 'warm-up' }, config: {} }).result()
@@ -60,4 +60,4 @@ await delay(500)
 const snapshot = encodeSnapshot(await kernel.snapshot({ stop: true }))
 writeFileSync(`${dist}/kubb.snap.gz`, gzipSync(snapshot, { level: 9 }))
 console.log(`Warmed up. Snapshot: ${Math.round(snapshot.length / 2 ** 20)} MiB.`)
-process.exit(0)
+process.exit(0) // The kernel's threads keep the process alive.
