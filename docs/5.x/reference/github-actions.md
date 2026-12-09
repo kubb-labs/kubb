@@ -65,7 +65,7 @@ See [GitHub Action runs](#github-action-runs).
 
 The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The build then uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.38.0`, `@kubb/studio@^5.38.0`, and `@kubb/build@^5.38.0`.
 
-The action installs no tsdown. With Kubb 5.38.0 or later, `kubb studio build` packs the build with `@kubb/build`, which brings its own. With an earlier Kubb, add `tsdown` to the repository's devDependencies.
+The action installs no tsdown: `kubb studio build` packs the build with `@kubb/build`, which brings its own.
 
 ## Dependency install
 
