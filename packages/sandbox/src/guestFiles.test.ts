@@ -37,8 +37,8 @@ describe('packChanges', () => {
 
     const changes = await packChanges(guest)
 
-    expect(changes?.extension).toEqual({ name: '@kubb/plugin-ts', version: '6.0.4' })
-    expect(changes?.archive).toEqual(new Uint8Array([1, 2, 3]))
+    expect(changes?.extension).toStrictEqual({ name: '@kubb/plugin-ts', version: '6.0.4' })
+    expect(changes?.archive).toStrictEqual(new Uint8Array([1, 2, 3]))
     expect(exec).toHaveBeenCalledWith('tar', ['czf', '-', '-T', '-'], expect.objectContaining({ input: PLUGIN_TS.join('\n') }))
   })
 
@@ -82,7 +82,7 @@ describe('unpackChanges', () => {
   it('unpacks with the current time, so the next mark is never older than the files', async () => {
     const { guest, exec } = fakeGuest({ changed: [] })
 
-    await unpackChanges(guest, new Uint8Array([1]))
+    await unpackChanges({ guest, archive: new Uint8Array([1]) })
 
     expect(exec).toHaveBeenCalledWith('tar', ['xzmf', '-'], expect.objectContaining({ input: new Uint8Array([1]) }))
   })
@@ -90,6 +90,6 @@ describe('unpackChanges', () => {
   it('fails with what tar said', async () => {
     const guest = { exec: vi.fn(async () => ({ stdout: '', stderr: 'invalid magic\n', exitCode: 1 })) } as unknown as Guest
 
-    await expect(unpackChanges(guest, new Uint8Array())).rejects.toThrow('The sandbox could not unpack an extension: invalid magic')
+    await expect(unpackChanges({ guest, archive: new Uint8Array() })).rejects.toThrow('The sandbox could not unpack an extension: invalid magic')
   })
 })

@@ -3,7 +3,10 @@ import { fetchSnapshot } from './snapshotCache.ts'
 
 const BUILD = '/sandbox/5.39.0/kubb.snap.gz'
 const OLD_BUILD = '/sandbox/5.38.0/kubb.snap.gz'
-const absolute = (url: string) => new URL(url, 'https://studio.test/').href
+
+function absolute(url: string): string {
+  return new URL(url, 'https://studio.test/').href
+}
 
 /** Cache Storage as the browser keeps it: one cache of responses by URL. */
 function fakeCaches() {
@@ -15,10 +18,14 @@ function fakeCaches() {
     delete: async (request: Request) => entries.delete(request.url),
   }
   vi.stubGlobal('caches', { open: async () => cache })
+
   return entries
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+/** Lets the copy that `fetchSnapshot` writes in the background finish. */
+function settle(): Promise<unknown> {
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 describe('fetchSnapshot', () => {
   beforeEach(() => vi.stubGlobal('location', { href: 'https://studio.test/runners/sandbox/editor' }))
@@ -30,24 +37,24 @@ describe('fetchSnapshot', () => {
     const network = vi.fn(async () => new Response('snapshot', { headers: { 'content-length': '8' } }))
     vi.stubGlobal('fetch', network)
 
-    const first = await fetchSnapshot(BUILD)
+    const first = await fetchSnapshot({ url: BUILD })
     expect(first.kept).toBe(false)
     expect(await first.response.text()).toBe('snapshot')
     await settle()
-    const again = await fetchSnapshot(BUILD)
+    const again = await fetchSnapshot({ url: BUILD })
 
     expect(again.kept).toBe(true)
     expect(await again.response.text()).toBe('snapshot')
     expect(again.response.headers.get('content-length')).toBe('8')
     expect(network).toHaveBeenCalledOnce()
-    expect([...entries.keys()]).toEqual([absolute(BUILD)])
+    expect([...entries.keys()]).toStrictEqual([absolute(BUILD)])
   })
 
   it('keeps no failed download', async () => {
     const entries = fakeCaches()
     vi.stubGlobal('fetch', async () => new Response('', { status: 404 }))
 
-    expect((await fetchSnapshot(BUILD)).response.status).toBe(404)
+    expect((await fetchSnapshot({ url: BUILD })).response.status).toBe(404)
     await settle()
     expect(entries.size).toBe(0)
   })
@@ -57,6 +64,6 @@ describe('fetchSnapshot', () => {
     Reflect.deleteProperty(globalThis, 'caches')
     vi.stubGlobal('fetch', async () => new Response('snapshot'))
 
-    expect(await (await fetchSnapshot(BUILD)).response.text()).toBe('snapshot')
+    expect(await (await fetchSnapshot({ url: BUILD })).response.text()).toBe('snapshot')
   })
 })
