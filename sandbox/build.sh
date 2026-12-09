@@ -16,8 +16,14 @@ NODE_VERSION="${NODE_VERSION:-22.23.5}"
 NODE_SHA256="${NODE_SHA256:-e1cde6c722b01ac26933b1f6eba6803e98dc1072aa9ceb83e713754038e2e1e8}"
 # The Alpine release Unkernel's image is built from, so libgcc matches its musl.
 ALPINE_VERSION="${ALPINE_VERSION:-3.24}"
-# Studio restores the snapshot with the same Unkernel version, so update `unkernel` here and in Studio together.
-UNKERNEL_VERSION="$(node -p "require(process.argv[1]).devDependencies.unkernel" "$here/package.json")"
+# The `unkernel` catalog entry, which @kubb/sandbox restores the snapshot with too.
+UNKERNEL_VERSION="$(node -p "require(process.argv[1]).version" "$here/node_modules/unkernel/package.json")"
+# A rebuild of a released version must use the Unkernel that version's @kubb/sandbox restores with.
+released="$(npm view "@kubb/sandbox@$KUBB_VERSION" dependencies.unkernel 2>/dev/null || true)"
+if [ -n "$released" ] && [ "$released" != "$UNKERNEL_VERSION" ]; then
+  echo "@kubb/sandbox $KUBB_VERSION restores with Unkernel $released, and this checkout has $UNKERNEL_VERSION. Build from that release's commit." >&2
+  exit 1
+fi
 
 node_dist="https://unofficial-builds.nodejs.org/download/release/v$NODE_VERSION"
 alpine_repo="https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_VERSION/main/aarch64"

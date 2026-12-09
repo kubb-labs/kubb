@@ -197,6 +197,9 @@ catalogs:
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
+    unkernel:
+      specifier: 0.3.0-261208-e33fa0c
+      version: 0.3.0-261208-e33fa0c
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
@@ -598,6 +601,16 @@ importers:
         specifier: workspace:*
         version: link:../ast
 
+  packages/sandbox:
+    dependencies:
+      unkernel:
+        specifier: 'catalog:'
+        version: 0.3.0-261208-e33fa0c
+    devDependencies:
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.8(typescript@7.0.2)
+
   packages/studio:
     dependencies:
       '@kubb/ast':
@@ -702,7 +715,7 @@ importers:
   sandbox:
     devDependencies:
       unkernel:
-        specifier: 0.3.0-261208-e33fa0c
+        specifier: 'catalog:'
         version: 0.3.0-261208-e33fa0c
 
 packages:

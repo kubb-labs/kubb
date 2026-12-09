@@ -267,10 +267,10 @@ jobs:
       SANDBOX_S3_ACCESS_KEY_ID: ${{ secrets.SANDBOX_S3_ACCESS_KEY_ID }}
       SANDBOX_S3_SECRET_ACCESS_KEY: ${{ secrets.SANDBOX_S3_SECRET_ACCESS_KEY }}
 
-  # Platform tracks the release in its own pnpm catalog.
+  # Platform tracks the release in its own pnpm catalog. It waits for the sandbox, which @kubb/sandbox downloads.
   dispatch-platform:
     name: Dispatch kubb-released to platform
-    needs: [release, promote]
+    needs: [release, promote, sandbox]
     if: ${{ needs.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

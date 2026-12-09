@@ -21,20 +21,9 @@ The project starts with no plugin, like the runner image. The runner in the snap
 
 ## What the page provides
 
-The page restores `kubb.snap.gz` with the same Unkernel version as `sandbox.json` names, and reads the two disks by range request. Update `unkernel` in `package.json` here and in Studio together.
+[`@kubb/sandbox`](../packages/sandbox) restores the build in the page. It downloads the folder of its own version, so `@kubb/sandbox` 5.39.0 restores `5.39.0/`, and it gives the guest the same devices the snapshot was taken with: a network card that reaches `kubb.dev` and `registry.npmjs.org` over plain HTTP, and nothing else.
 
-The guest has one network card, and it speaks plain HTTP to two hosts. The page answers them with Unkernel's `fetchRoutes`:
-
-```js
-import { fetchRoutes } from 'unkernel/web'
-
-const net = fetchRoutes(undefined, {
-  'registry.npmjs.org': 'https://registry.npmjs.org',
-  'kubb.dev': 'https://kubb.dev',
-})
-```
-
-Pass it as `net` to `createKernel`. The snapshot has a network card, and Unkernel restores a snapshot only with the devices it was taken with, so a restore without `net` fails. To restore with no reachable host, pass `fetchRoutes(undefined, {})`. Nothing else is reachable from the guest.
+A snapshot restores only on the Unkernel version that took it. The build and `@kubb/sandbox` both take `unkernel` from the catalog in `pnpm-workspace.yaml`, so update it there. A rebuild of a released version stops when that version's `@kubb/sandbox` uses another Unkernel version.
 
 ## Build
 
@@ -65,7 +54,7 @@ The `Build and Publish Browser Sandbox` workflow uploads a build to an S3-compat
 The workflow runs:
 
 - On a stable release, from `release.yml`, after the npm packages and the runner image are published.
-- By hand, to build a Kubb version again, such as after an Unkernel update. Leave the version empty for the latest. A folder never changes once uploaded, so give a revision: `2` uploads `5.38.0-2/`. Run it from `main`: a run from another branch builds and checks, and uploads nothing.
-- On a pull request that changes `sandbox/`, without the upload.
+- By hand, for a version whose upload failed. Leave the version empty for the latest. A folder never changes once uploaded. Run it from `main`: a run from another branch builds and checks, and uploads nothing.
+- On a pull request that changes `sandbox/` or the `unkernel` catalog entry, without the upload.
 
-Studio serves the folder named by its `KUBB_SANDBOX_VERSION`, so set that to the new folder and restart Studio.
+Studio picks up a new folder when it updates `@kubb/sandbox`. The release asks platform to update its Kubb catalog only after the upload.

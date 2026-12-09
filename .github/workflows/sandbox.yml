@@ -1,7 +1,7 @@
 name: Build and Publish Browser Sandbox
 
 # A stable release calls this from release.yml, so the sandbox holds the Kubb version of that release, like the
-# runner image. Run it by hand to build one Kubb version again, under a new folder. sandbox/README.md has the setup.
+# runner image. Run it by hand for a version whose upload failed. sandbox/README.md has the setup.
 on:
   workflow_call:
     inputs:
@@ -19,13 +19,12 @@ on:
       version:
         description: 'The published Kubb version to install on the sandbox disk. Empty for the latest'
         required: false
-      revision:
-        description: 'Added to the folder name, as in 5.38.0-2, to build a version that is already uploaded again'
-        required: false
   # Builds and checks the sandbox without uploading it.
   pull_request:
     paths:
       - 'sandbox/**'
+      # The `unkernel` catalog entry.
+      - 'pnpm-workspace.yaml'
       - 'docker/runner/data/openapi.yaml'
       - '.github/workflows/sandbox.yml'
 
@@ -45,7 +44,6 @@ jobs:
     env:
       # Free text, so it reaches the shell through the environment only.
       VERSION: ${{ inputs.version }}
-      REVISION: ${{ inputs.revision }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,12 +68,7 @@ jobs:
             echo "::error::Not a stable kubb version: $version"
             exit 1
           fi
-          if [[ -n "$REVISION" && ! "$REVISION" =~ ^[a-z0-9]+$ ]]; then
-            echo "::error::A revision holds lowercase letters and digits only: $REVISION"
-            exit 1
-          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "folder=$version${REVISION:+-$REVISION}" >> "$GITHUB_OUTPUT"
 
       # Ends with a check: it restores the snapshot, adds an extension from the registry, and generates.
       - name: Build the sandbox files
@@ -91,7 +84,7 @@ jobs:
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'kubb-labs/kubb' && vars.SANDBOX_S3_BUCKET != '' }}
         working-directory: ${{ runner.temp }}/sandbox
         env:
-          FOLDER: ${{ steps.version.outputs.folder }}
+          FOLDER: ${{ steps.version.outputs.version }}
           BUCKET: ${{ vars.SANDBOX_S3_BUCKET }}
           AWS_ENDPOINT_URL: ${{ vars.SANDBOX_S3_ENDPOINT }}
           AWS_DEFAULT_REGION: ${{ vars.SANDBOX_S3_REGION }}
@@ -105,7 +98,7 @@ jobs:
           # restored one snapshot must never read another build's disk.
           # Only a 404 means the folder is free: any other failure to check stops before an upload could overwrite it.
           if found="$(aws s3api head-object --bucket "$BUCKET" --key "$FOLDER/kubb.snap.gz" 2>&1)"; then
-            echo "::error::$FOLDER is already uploaded. Run this workflow by hand with a revision to build it again."
+            echo "::error::$FOLDER is already uploaded, and an uploaded folder never changes."
             exit 1
           fi
           if ! grep -q '(404)' <<< "$found"; then
@@ -120,4 +113,4 @@ jobs:
           aws s3 cp kubb.snap.gz "s3://$BUCKET/$FOLDER/kubb.snap.gz" \
             --content-type application/octet-stream \
             --cache-control 'public, max-age=31536000, immutable'
-          echo "Set \`KUBB_SANDBOX_VERSION=$FOLDER\` for Studio and restart it." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded $FOLDER/, which \`@kubb/sandbox\` $FOLDER restores." >> "$GITHUB_STEP_SUMMARY"
