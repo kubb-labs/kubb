@@ -80,6 +80,7 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 | `kubb_start_runner`        | Starts a runner. A Docker runner starts in Studio. For one on your machine it returns the `kubb studio start` command, with a pairing code when the folder has no runner yet.                                                                       | Yes          |
 | `kubb_stop_runner`         | Stops an online runner. It exits and keeps its pairing, so `kubb_start_runner` starts it again. Needs Kubb 5.34.0 or later on the runner.                                                                                                           | Yes          |
 | `kubb_generate`            | Starts a run on a runner. `dryRun` previews the changes and writes nothing.                                                                                                                                                                         | Yes          |
+| `kubb_build`               | Builds a runner's project and publishes it as a new [build package](/docs/5.x/integrations/ci), like **Build** in the Studio editor. Takes `bump` or `version`, or neither for the next version.                                                    | Yes          |
 | `kubb_save_config`         | Changes an option in `kubb.config.ts` with `set`, and regenerates. `input` points the config at another public spec URL.                                                                                                                            | Yes          |
 | `kubb_add_extensions`      | Installs the registry extensions in `ids`, such as `plugin-zod` or a community `owner/slug`, adds them to `kubb.config.ts`, and regenerates. Adds the HTTP client you pick, or `plugin-fetch`, when a plugin such as `plugin-react-query` has none. | Yes          |
 | `kubb_update_extensions`   | Updates the extensions in `ids`, or the ones you pick, to the registry's pinned version, and regenerates.                                                                                                                                           | Yes          |
@@ -88,6 +89,8 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 `kubb_get_run_log` feeds the run card in Claude and Claude Desktop. The model does not call it.
 
 `kubb_generate` overwrites the generated files in the runner's checkout. When a call names no runner, Claude asks you to pick one and approve the run. The tool waits up to 50 seconds, so the answer usually holds the changed files.
+
+`kubb_build` publishes a new version of the runner's project and never overwrites one. When a call names no runner, Claude asks you to pick a managed, Docker, or CLI runner and approve the build. It follows the rules of **Build** in the editor: the organization needs the Basic plan or higher, and only owners and admins can build. Once the package is published, the answer holds its `npm i` line. A longer build answers with its run, which `kubb_get_run` follows.
 
 `kubb_save_config`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on a runner the client paired itself with `kubb_pair_runner`. For a runner you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
 
@@ -130,11 +133,12 @@ The approval page lists the permissions the client asks for. Before you approve,
 | `runner:create`   | Pair its own Kubb runners, then change their `kubb.config.ts` and add or remove plugins on them. They run only for that client.   | On           |
 | `runner:read`     | List your runners, projects, and runs, see which runners are connected, and read run results and the index of the generated code. | On           |
 | `build:read`      | List the organization's build packages.                                                                                           | On           |
+| `build:create`    | Start builds with `kubb_build`. Only owners and admins get it.                                                                    | On           |
 | `offline_access`  | Stay connected until you disconnect it.                                                                                           | On           |
 
 A tool whose permission is off returns an error that names the permission. To grant it later, connect the client again.
 
-The client works in one organization and runs only your own runners and the runners it paired itself.
+The client works in one organization and runs only your own runners and the runners it paired itself. `kubb_build` is the exception: an owner or admin can build on any managed, Docker, or CLI runner of the organization.
 
 ### What your runner shares
 
