@@ -88,6 +88,7 @@ export type {
   ExtensionFactory,
   ExtensionKind,
   ExtensionManifest,
+  ExtensionManifestCapability,
   ExtensionManifestOption,
   ExtensionMeta,
   Filter,
