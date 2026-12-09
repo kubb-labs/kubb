@@ -15,15 +15,8 @@ type PermissionEnv = (typeof deprecatedPermissionEnv)[keyof typeof deprecatedPer
 export type Permissions = Required<NonNullable<ConnectRunnerOptions['permissions']>>
 
 export type RuntimeConfigOptions = {
-  /**
-   * @default process.env
-   */
   env?: Partial<NodeJS.ProcessEnv>
-  /**
-   * The project root when `KUBB_RUNNER_ROOT` is unset.
-   *
-   * @default process.cwd()
-   */
+  /** The project root when `KUBB_RUNNER_ROOT` is unset. */
   cwd?: string
 }
 

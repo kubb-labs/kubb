@@ -11,19 +11,10 @@ type Lockfile = { packages?: Record<string, { version?: string }> }
 export type RunOptions = { command: string; args: Array<string>; cwd: string }
 
 export type ProjectRefresherOptions = {
-  /**
-   * The folder holding the `package.json` and `package-lock.json` the image installed.
-   */
+  /** The folder holding the `package.json` and `package-lock.json` the image installed. */
   image: string
-  /**
-   * Where `KUBB_RUNNER_ROOT`, the project folder, is read from.
-   *
-   * @default process.env
-   */
   env?: { KUBB_RUNNER_ROOT?: string }
-  /**
-   * Runs the package manager. Tests pass their own.
-   */
+  /** Runs the package manager. Tests pass their own. */
   run?: (options: RunOptions) => void
 }
 
@@ -51,10 +42,7 @@ class ProjectRefresher {
     return path.join(this.#root, 'node_modules', '.kubb-image')
   }
 
-  /**
-   * Runs before the runner on every start. When the image changed since the project folder was
-   * filled, it moves the core packages (kubb and the runner's own dependencies) to the image's versions.
-   */
+  /** Runs on every start, and installs the image's core packages only when the image changed. */
   refresh(): void {
     // The stamp is a copy of the lockfile the project was last refreshed from.
     const lock = readFileSync(path.join(this.#image, 'package-lock.json'), 'utf8')

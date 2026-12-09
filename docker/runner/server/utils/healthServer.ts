@@ -3,13 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 export type HealthServerOptions = {
-  /**
-   * The runner version the health route reports.
-   */
   version: string
-  /**
-   * Aborting the signal closes the server.
-   */
   signal: AbortSignal
 }
 

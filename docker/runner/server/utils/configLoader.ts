@@ -6,9 +6,6 @@ import type { Config } from 'kubb/kit'
 import { createJiti, type Jiti } from 'jiti'
 
 export type ConfigLoaderOptions = {
-  /**
-   * The config file to load, resolved against the working directory when relative.
-   */
   configPath: string
 }
 
@@ -42,9 +39,7 @@ class ConfigLoader {
     this.#path = path.resolve(configPath)
   }
 
-  /**
-   * Returns every config the file defines, in source order.
-   */
+  /** Returns every config the file defines, in source order. */
   async load(): Promise<Array<Config>> {
     try {
       const mod = (await this.#import()) as PossibleConfig

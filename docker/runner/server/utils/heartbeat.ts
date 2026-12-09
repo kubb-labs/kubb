@@ -4,13 +4,8 @@ const HEARTBEAT_EVERY_MS = 5 * 60_000
 const HEARTBEAT_TIMEOUT_MS = 10_000
 
 export type HeartbeatOptions = {
-  /**
-   * The monitoring URL to ping, from `KUBB_RUNNER_HEARTBEAT_URL`. Nothing is pinged when unset.
-   */
+  /** The monitoring URL to ping, from `KUBB_RUNNER_HEARTBEAT_URL`. Nothing is pinged when unset. */
   url: string | undefined
-  /**
-   * Aborting the signal stops the pings.
-   */
   signal: AbortSignal
 }
 
