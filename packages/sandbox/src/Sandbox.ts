@@ -1,6 +1,6 @@
-import type { BootProgress, KernelHandle, NetSpec } from 'unkernel/web'
+import type { BootProgress, CreateKernelOptions, KernelHandle, NetSpec } from 'unkernel/web'
 import { version } from '../package.json'
-import { createExtensionStore, type SavedExtension } from './extensionStore.ts'
+import { createExtensionStore, type ExtensionStore, type SavedExtension } from './extensionStore.ts'
 import { type Guest, markSaved, packChanges, unpackChanges } from './guestFiles.ts'
 import { createLineSplitter, describeBootProgress, describeDownload, formatMegabytes } from './progress.ts'
 import { fetchSnapshot } from './snapshotCache.ts'
@@ -46,6 +46,7 @@ const SANDBOX_NETWORK = {
   backend: { kind: 'wisp', servers: [], routes: { 'registry.npmjs.org': 'https://registry.npmjs.org', 'kubb.dev': 'https://kubb.dev' } },
 } satisfies NetSpec
 
+/** Counts the bytes of the snapshot as they pass, for the page's progress, and writes a line at each quarter. */
 function trackDownload(response: Response, report: SandboxReporter): ReadableStream<Uint8Array<ArrayBuffer>> {
   const total = Number(response.headers.get('content-length')) || 0
   let loaded = 0
@@ -71,6 +72,7 @@ function trackDownload(response: Response, report: SandboxReporter): ReadableStr
   )
 }
 
+/** Unkernel's download, compile and boot progress as output lines, a download a few lines at most. */
 function reportKernelProgress(report: SandboxReporter) {
   const downloads = new Map<string, number>()
 
@@ -100,14 +102,18 @@ export class Sandbox {
   readonly version: string = version
   readonly baseUrl: string
   #kernel: KernelHandle | undefined
-  #store: ReturnType<typeof createExtensionStore> | undefined
+  /** Counts the starts and stops, so a start that a newer start or a stop replaced stops the machine it made. */
+  #attempt = 0
+  /** Saves run one after another, since each reads and writes the store's index. */
+  #saving: Promise<unknown> = Promise.resolve()
+  #store: ExtensionStore | undefined
 
   constructor({ baseUrl }: SandboxOptions) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
   }
 
   /** Made on first use, since it needs the page's `location`, which a server render has none of. */
-  get #extensions(): ReturnType<typeof createExtensionStore> {
+  get #extensions(): ExtensionStore {
     this.#store ??= createExtensionStore(this.url('').replace(/\/$/, ''))
     return this.#store
   }
@@ -122,6 +128,7 @@ export class Sandbox {
    */
   async start({ report, signal }: StartSandboxOptions): Promise<SandboxConnection> {
     this.stop()
+    const attempt = this.#attempt
     const { version } = this
     report.step('runtime')
     // Loaded here, so only someone who opens the sandbox downloads the kernel.
@@ -135,7 +142,11 @@ export class Sandbox {
     const [distro, disk] = [this.url('alpine.erofs'), this.url('kubb.erofs')]
     report.step('download')
     const { response: snapshot, kept } = await fetchSnapshot(this.url('kubb.snap.gz'), signal)
-    if (!snapshot.ok || !snapshot.body) throw new Error(`Could not download the sandbox for Kubb ${version} (HTTP ${snapshot.status})`)
+    if (!snapshot.ok || !snapshot.body) {
+      // Only a stable release uploads a build, so a prerelease of this package has none to download.
+      const stable = /^\d+\.\d+\.\d+$/.test(version) ? '' : '. Only stable Kubb releases publish a sandbox build'
+      throw new Error(`Could not download the sandbox for Kubb ${version} (HTTP ${snapshot.status})${stable}`)
+    }
     report.line(
       kept
         ? `Reading the snapshot for Kubb ${version} kept on this device`
@@ -144,7 +155,6 @@ export class Sandbox {
     const snapshotBytes = trackDownload(snapshot, report).pipeThrough(new DecompressionStream('gzip'))
     const unpacked = new Uint8Array(await new Response(snapshotBytes).arrayBuffer())
     report.line(`Unpacked the snapshot (${formatMegabytes(unpacked.byteLength)})`)
-    const restore = decodeSnapshot(unpacked)
     signal?.throwIfAborted()
     report.step('disks')
     // The snapshot names its disks by the files the build read. The tab reads the same images over HTTP, so their names
@@ -153,26 +163,38 @@ export class Sandbox {
     report.line('Opened the Alpine disk')
     const kubbDisk = await openHttpDisk(disk, { persist: false })
     report.line('Opened the Kubb disk')
-    restore.disks = [distroDisk.snapshotState(), kubbDisk.snapshotState()]
     signal?.throwIfAborted()
 
-    report.step('resume')
-    const kernel = await createKernel({
+    const options: CreateKernelOptions & { worker: true } = {
       // Off the page's thread, so a generation never freezes the page.
       worker: true,
       distro,
       disks: [{ kind: 'http', url: disk, readOnly: true }],
-      restore,
       // The build takes its snapshot with a network card, and a restore needs the same devices.
       net: SANDBOX_NETWORK,
       onProgress: reportKernelProgress(report),
       onOutput: createLineSplitter(report.line, ANSI),
       log: report.line,
       signal,
-    })
-    this.#kernel = kernel
+    }
+    // A restore is used up by one machine, so each resume decodes the snapshot again.
+    const resume = async () => {
+      const restore = decodeSnapshot(unpacked)
+      restore.disks = [distroDisk.snapshotState(), kubbDisk.snapshotState()]
+      return this.#claim(await createKernel({ ...options, restore }), attempt)
+    }
+
+    report.step('resume')
+    let kernel = await resume()
     try {
-      await this.#restoreExtensions(kernel, report)
+      if (!(await this.#restoreExtensions(kernel, report))) {
+        // The project may hold part of an archive, which could fail a generation, so this start begins again without them.
+        kernel.stop()
+        report.line('Resuming Linux again without the kept extensions')
+        kernel = await resume()
+        await markSaved(kernel)
+      }
+      signal?.throwIfAborted()
       report.step('connect')
       report.line(`Opening a connection to the runner on port ${RUNNER_PORT}`)
       const { readable, writable, closed } = await kernel.connect(RUNNER_PORT)
@@ -180,9 +202,21 @@ export class Sandbox {
 
       return { readable, writable, closed }
     } catch (error) {
-      this.stop()
+      kernel.stop()
+      if (this.#kernel === kernel) this.#kernel = undefined
       throw error
     }
+  }
+
+  /** Makes `kernel` this sandbox's machine, unless a newer start or a stop replaced the start that made it. */
+  #claim(kernel: KernelHandle, attempt: number): KernelHandle {
+    if (attempt !== this.#attempt) {
+      kernel.stop()
+      throw new Error('The sandbox was stopped while it started')
+    }
+    this.#kernel = kernel
+
+    return kernel
   }
 
   /**
@@ -190,7 +224,14 @@ export class Sandbox {
    * start restores it in about a second instead of installing it again. Call it after an add succeeded. Resolves with
    * the extension, or undefined when no extension changed or no machine runs.
    */
-  async saveExtension(): Promise<SavedExtension | undefined> {
+  saveExtension(): Promise<SavedExtension | undefined> {
+    const saved = this.#saving.then(() => this.#saveExtension())
+    this.#saving = saved.catch(() => undefined)
+
+    return saved
+  }
+
+  async #saveExtension(): Promise<SavedExtension | undefined> {
     if (!this.#kernel) return undefined
     const changes = await packChanges(this.#kernel)
     if (!changes) return undefined
@@ -204,7 +245,8 @@ export class Sandbox {
     return this.#extensions.clear()
   }
 
-  async #restoreExtensions(guest: Guest, report: SandboxReporter): Promise<void> {
+  /** Unpacks the kept extensions in order. False when one fails: they are forgotten, and the project may hold part of one. */
+  async #restoreExtensions(guest: Guest, report: SandboxReporter): Promise<boolean> {
     const saved = await this.#extensions.list().catch(() => [])
     try {
       for (const { name, version, archive } of saved) {
@@ -215,12 +257,16 @@ export class Sandbox {
       // What the archives hold is never needed: the visitor can add the extension again.
       report.line(`${error instanceof Error ? error.message : String(error)}. Forgot the kept extensions.`)
       await this.#extensions.clear().catch(() => undefined)
+      return false
     }
     await markSaved(guest)
+
+    return true
   }
 
   /** Stops the machine, which ends the connection. Does nothing when no machine runs. */
   stop(): void {
+    this.#attempt++
     this.#kernel?.stop()
     this.#kernel = undefined
   }

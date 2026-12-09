@@ -8,8 +8,10 @@ export type Guest = Pick<KernelHandle, 'exec'>
 const ROOT = '/opt/kubb'
 /** Touched after each start and save, so the next save takes only the files changed since. On tmpfs, like the changes. */
 const MARKER = '/run/kubb/saved'
-/** An extension's own manifest, in the package `kubb add` installed. Its dependencies have none. */
+/** An extension's manifest at the top of `node_modules`, with its package name. */
 const EXTENSION_MANIFEST = /^project\/node_modules\/((?:@[^/]+\/)?[^/]+)\/kubb-extension\.json$/
+/** A larger archive is not kept: each start reads every kept archive into memory. */
+export const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
 
 async function run(guest: Guest, command: string, input?: string): Promise<string> {
   const result = await guest.exec('sh', ['-c', command], { user: 'root', cwd: ROOT, input })
@@ -22,29 +24,47 @@ export async function markSaved(guest: Guest): Promise<void> {
   await run(guest, `touch ${MARKER}`)
 }
 
+/** A JSON file in the guest as an object, or undefined when it is missing or holds no object. No shell reads the path. */
+async function readJson(guest: Guest, path: string): Promise<Record<string, unknown> | undefined> {
+  const result = await guest.exec('cat', [path], { user: 'root', cwd: ROOT })
+  if (result.exitCode !== 0) return undefined
+  try {
+    const value: unknown = JSON.parse(result.stdout)
+    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * The project files changed since the last mark, as an archive, with the extension among them. Undefined when no
- * extension changed, such as after a failed add. Kubb's cache of generations stays out.
+ * The project files changed since the last mark, as an archive, named after the extension the add installed: the one
+ * whose manifest changed and that `project/package.json` lists, since `kubb add` saves it there. An extension it only
+ * updated as a dependency does not name it. Undefined when no such extension changed, such as after a failed add, or
+ * when the archive is over `MAX_ARCHIVE_BYTES`. Kubb's cache of generations stays out.
  */
 export async function packChanges(guest: Guest): Promise<{ extension: SavedExtension; archive: Uint8Array<ArrayBuffer> } | undefined> {
   const listed = await run(guest, `find project -type f -newer ${MARKER} ! -path 'project/node_modules/.cache/*'`)
   const files = listed.split('\n').filter(Boolean)
-  const packageName = files.map((file) => EXTENSION_MANIFEST.exec(file)?.[1]).find((name) => name !== undefined)
+  const project = await readJson(guest, 'project/package.json')
+  const listedNames = new Set([project?.dependencies, project?.devDependencies].flatMap((group) => Object.keys(group ?? {})))
+  const packageName = files.map((file) => EXTENSION_MANIFEST.exec(file)?.[1]).find((name) => name !== undefined && listedNames.has(name))
   if (!packageName) return undefined
 
-  const manifest: unknown = JSON.parse(await run(guest, `cat 'project/node_modules/${packageName}/package.json'`))
-  const { name, version } = manifest as Partial<SavedExtension>
+  const { name, version } = (await readJson(guest, `project/node_modules/${packageName}/package.json`)) ?? {}
   if (typeof name !== 'string' || typeof version !== 'string') return undefined
 
   const packed = await guest.exec('tar', ['czf', '-', '-T', '-'], { user: 'root', cwd: ROOT, input: files.join('\n'), encoding: 'buffer' })
   if (packed.exitCode !== 0) throw new Error(`The sandbox could not pack ${name}: ${new TextDecoder().decode(packed.stderr).trim()}`)
+  // Marked even when the archive is too large, so the next save does not pack these files again.
   await markSaved(guest)
+  if (packed.stdout.byteLength > MAX_ARCHIVE_BYTES) return undefined
 
   return { extension: { name, version }, archive: new Uint8Array(packed.stdout) }
 }
 
 /** Puts an archive from `packChanges` back into the project. */
 export async function unpackChanges(guest: Guest, archive: Uint8Array): Promise<void> {
-  const unpacked = await guest.exec('tar', ['xzf', '-'], { user: 'root', cwd: ROOT, input: archive })
+  // `m` gives the files the current time, so the mark that follows is never older than them, whatever the guest clock says.
+  const unpacked = await guest.exec('tar', ['xzmf', '-'], { user: 'root', cwd: ROOT, input: archive })
   if (unpacked.exitCode !== 0) throw new Error(`The sandbox could not unpack an extension: ${unpacked.stderr.trim()}`)
 }

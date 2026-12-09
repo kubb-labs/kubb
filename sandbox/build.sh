@@ -18,8 +18,18 @@ NODE_SHA256="${NODE_SHA256:-e1cde6c722b01ac26933b1f6eba6803e98dc1072aa9ceb83e713
 ALPINE_VERSION="${ALPINE_VERSION:-3.24}"
 # The `unkernel` catalog entry, which @kubb/sandbox restores the snapshot with too.
 UNKERNEL_VERSION="$(node -p "require(process.argv[1]).version" "$here/node_modules/unkernel/package.json")"
-# A rebuild of a released version must use the Unkernel that version's @kubb/sandbox restores with.
-released="$(npm view "@kubb/sandbox@$KUBB_VERSION" dependencies.unkernel 2>/dev/null || true)"
+# A rebuild of a released version must use the Unkernel that version's @kubb/sandbox restores with. Only a package that
+# is not on npm yet skips the check: any other failure stops the build.
+npm_error="$(mktemp)"
+if ! released="$(npm view "@kubb/sandbox@$KUBB_VERSION" dependencies.unkernel 2>"$npm_error")"; then
+  if ! grep -q E404 "$npm_error"; then
+    echo "Could not ask npm which Unkernel @kubb/sandbox $KUBB_VERSION restores with:" >&2
+    cat "$npm_error" >&2
+    exit 1
+  fi
+  released=""
+fi
+rm -f "$npm_error"
 if [ -n "$released" ] && [ "$released" != "$UNKERNEL_VERSION" ]; then
   echo "@kubb/sandbox $KUBB_VERSION restores with Unkernel $released, and this checkout has $UNKERNEL_VERSION. Build from that release's commit." >&2
   exit 1
@@ -88,7 +98,7 @@ snapshot_size="$(stat -c %s "$out/kubb.snap.gz")"
 echo "Check: add an extension and generate"
 node "$here/verify.mjs" "$out" "$stage/root/project"
 
-# What the build holds, for whoever points Studio at it.
+# What the build holds: the versions on its disks, for whoever checks a folder.
 node -e "const [kubb, unkernel, node, version, sha256] = process.argv.slice(1); process.stdout.write(JSON.stringify({ kubb, unkernel, node, libgcc: { version, sha256 } }, null, 2) + '\n')" \
   "$KUBB_VERSION" "$UNKERNEL_VERSION" "$NODE_VERSION" "$libgcc" "$(sha256_of "$stage/downloads/libgcc.apk")" > "$out/sandbox.json"
 

@@ -32,15 +32,14 @@ describe('createExtensionStore', () => {
     expect(new TextDecoder().decode(saved[1]!.archive)).toBe('zod')
   })
 
-  it('stores each archive under the Kubb version and the extension name and version', async () => {
+  it('stores each archive under the Kubb version, its position, and the extension name and version', async () => {
     const entries = fakeCaches()
     await createExtensionStore(FOLDER).save({ name: '@kubb/plugin-ts', version: '6.0.4' }, bytes('ts'))
 
-    expect([...entries.keys()]).toEqual([`${FOLDER}/extensions/%40kubb%2Fplugin-ts@6.0.4.tar.gz`, `${FOLDER}/extensions/index.json`])
+    expect([...entries.keys()]).toEqual([`${FOLDER}/extensions/0-%40kubb%2Fplugin-ts@6.0.4.tar.gz`, `${FOLDER}/extensions/index.json`])
   })
 
-  it('replaces an older version of the same extension and moves it to the end', async () => {
-    const entries = fakeCaches()
+  it('keeps every layer when an extension is added again, since later archives build on earlier ones', async () => {
     const store = createExtensionStore(FOLDER)
     await store.save({ name: '@kubb/plugin-ts', version: '6.0.3' }, bytes('old'))
     await store.save({ name: '@kubb/plugin-zod', version: '6.1.0' }, bytes('zod'))
@@ -48,8 +47,17 @@ describe('createExtensionStore', () => {
 
     const saved = await store.list()
 
-    expect(saved.map(({ name, version }) => `${name}@${version}`)).toEqual(['@kubb/plugin-zod@6.1.0', '@kubb/plugin-ts@6.0.4'])
-    expect([...entries.keys()].some((url) => url.includes('6.0.3'))).toBe(false)
+    expect(saved.map(({ name, version }) => `${name}@${version}`)).toEqual(['@kubb/plugin-ts@6.0.3', '@kubb/plugin-zod@6.1.0', '@kubb/plugin-ts@6.0.4'])
+  })
+
+  it('stops the list at a missing archive, since the layers after it build on it', async () => {
+    const entries = fakeCaches()
+    const store = createExtensionStore(FOLDER)
+    await store.save({ name: '@kubb/plugin-ts', version: '6.0.4' }, bytes('ts'))
+    await store.save({ name: '@kubb/plugin-zod', version: '6.1.0' }, bytes('zod'))
+    entries.delete(`${FOLDER}/extensions/0-%40kubb%2Fplugin-ts@6.0.4.tar.gz`)
+
+    expect(await store.list()).toEqual([])
   })
 
   it('drops what other Kubb versions kept', async () => {

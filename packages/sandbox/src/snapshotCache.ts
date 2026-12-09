@@ -7,7 +7,7 @@ const CACHE_NAME = 'kubb-sandbox'
  * Storage, or when it fails or is full, the network answers alone. `kept` says whether the copy on this device answered.
  */
 export async function fetchSnapshot(url: string, signal?: AbortSignal): Promise<{ response: Response; kept: boolean }> {
-  const cache = await openCache()
+  const cache = await openCache(CACHE_NAME)
   const kept = await cache?.match(url).catch(() => undefined)
   if (kept) return { response: kept, kept: true }
 
@@ -21,10 +21,10 @@ export async function fetchSnapshot(url: string, signal?: AbortSignal): Promise<
   return { response, kept: false }
 }
 
-async function openCache(): Promise<Cache | undefined> {
-  // Cache Storage exists only in a secure context.
+/** The Cache Storage cache `name`, or undefined where there is none, such as outside a secure context. */
+export async function openCache(name: string): Promise<Cache | undefined> {
   if (!('caches' in globalThis)) return undefined
-  return caches.open(CACHE_NAME).catch(() => undefined)
+  return caches.open(name).catch(() => undefined)
 }
 
 async function dropOtherBuilds(cache: Cache, url: string): Promise<void> {
