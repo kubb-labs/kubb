@@ -9,11 +9,11 @@ export type BuildUploadMetadata = {
    */
   id: string
   name: string
-  /** An exact version, from `--package-version`. Studio checks it like the Build modal: valid semver, new, and higher than the last release. */
+  /** An exact version, from `--package-version`. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
   version?: string
   /** How to raise the project's last release, from `--bump`. A date project refuses it. */
   bump?: 'patch' | 'minor' | 'major'
-  /** The version in the project's package.json. A semver project takes it like `version` without `version` or `bump`; a date project ignores it. */
+  /** The version in the project's package.json. Used as the version when neither `version` nor `bump` is set, and ignored in a date project. */
   packageJsonVersion?: string
   /** The commit the build comes from, so the next one can name it as its base. */
   commit?: string
