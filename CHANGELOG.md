@@ -1,5 +1,133 @@
 # Changelog
 
+## v5.38.0 — Dec 9, 2026
+
+### @kubb/build
+
+#### Features
+
+- New package that creates Kubb Studio builds. `createBuild(options)` returns a build with three steps: `generate()` for the files, `pack()` for the npm tarball, and `publish()`, which uploads the tarball to Studio and runs the earlier steps when needed. `kubb studio build` calls `publish()`.
+  
+  `@kubb/build` depends on a tsdown version that Kubb pins, and compiles the build's `dist` files with it. A project no longer needs tsdown in its dependencies or on `PATH` to publish a build. ([#4955](https://github.com/kubb-labs/kubb/pull/4955), [`cf98823`](https://github.com/kubb-labs/kubb/commit/cf9882307c7367dd0349e00eeecedbde716773a6))
+- `kubb studio build` works outside CI, and every build belongs to a Studio project.
+  
+  - `kubb studio build` also runs outside CI. It still needs `KUBB_TOKEN`, a CI token for the project.
+  - Studio names the package after the project. `--name` is removed, and the `name` in `package.json` is no longer read.
+  - New `--bump patch|minor|major`. The version comes from `--package-version`, then `--bump`, then `version` in `package.json` in a project with semver versions, then a patch bump, or the next date version in a project with date versions. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release, and `--bump` in a project with date versions. The CLI then exits with Studio's message.
+  - A CI token must name a project. Create one under Settings, Integrations, CI, and replace `KUBB_TOKEN`.
+  - `@kubb/build` drops `packageName`, makes `version` optional, and adds `bump` and `packageJsonVersion`. `pack()` returns a tarball named `kubb-build@0.0.0`, which Studio renames on upload.
+  - When a CI runner belongs to another project, the CLI shows Studio's message, which asks for a token of that project or another `--id`.
+  
+  ```diff
+  - kubb studio build --name @acme/api --package-version 1.2.0
+  + kubb studio build --package-version 1.2.0
+  ``` ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio build` works outside CI, and every build belongs to a Studio project.
+  
+  - `kubb studio build` also runs outside CI. It still needs `KUBB_TOKEN`, a CI token for the project.
+  - Studio names the package after the project. `--name` is removed, and the `name` in `package.json` is no longer read.
+  - New `--bump patch|minor|major`. The version comes from `--package-version`, then `--bump`, then `version` in `package.json` in a project with semver versions, then a patch bump, or the next date version in a project with date versions. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release, and `--bump` in a project with date versions. The CLI then exits with Studio's message.
+  - A CI token must name a project. Create one under Settings, Integrations, CI, and replace `KUBB_TOKEN`.
+  - `@kubb/build` drops `packageName`, makes `version` optional, and adds `bump` and `packageJsonVersion`. `pack()` returns a tarball named `kubb-build@0.0.0`, which Studio renames on upload.
+  - When a CI runner belongs to another project, the CLI shows Studio's message, which asks for a token of that project or another `--id`.
+  
+  ```diff
+  - kubb studio build --name @acme/api --package-version 1.2.0
+  + kubb studio build --package-version 1.2.0
+  ``` ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
+- Kubb Studio calls snapshots builds now. `kubb studio snapshot` is now `kubb studio build`, with the same flags. The old command is removed, with no alias.
+  
+  ```diff
+  - npx kubb studio snapshot --json
+  + npx kubb studio build --json
+  ```
+  
+  - The `--json` output names the package URL `buildIdUrl` instead of `snapshotIdUrl`. Every other field stays the same.
+  - The upload goes to `POST /v1/builds` and polls `GET /v1/builds/{id}`, and reads `{ build }` from the response. The tarball part is named `build.tgz`.
+  - `@kubb/studio` drops `createSnapshot` and `createSnapshotPackage`. Use `createBuild` from the new `@kubb/build` package instead.
+  - `@kubb/studio/protocol` renames `MAX_SNAPSHOT_BYTES` to `MAX_BUILD_BYTES`, `SnapshotUploadMetadata` to `BuildUploadMetadata`, `SnapshotChanges` to `BuildChanges`, `BranchSnapshotChanges` to `BranchBuildChanges`, and `PublishedSnapshot` to `PublishedBuild`.
+  - The `KUBB_SNAPSHOT_FAILED` diagnostic is now `KUBB_STUDIO_BUILD_FAILED`, and `Diagnostics.code.snapshotFailed` is now `Diagnostics.code.studioBuildFailed`.
+  - To upgrade, use a Kubb Studio that serves `/v1/builds`, and replace `kubb studio snapshot` with `kubb studio build` in CI. Kubb Studio answers the old routes with 410 Gone. ([#4952](https://github.com/kubb-labs/kubb/pull/4952), [`f13faa1`](https://github.com/kubb-labs/kubb/commit/f13faa1032f48d479827e4a8c4880a8e790adca6))
+- `kubb studio build` no longer needs tsdown in the project or on `PATH`. It packs the build with `@kubb/build`, which brings its own tsdown.
+  
+  `@kubb/build` is an optional peer of the CLI. Add it to a project that publishes builds, at the same version as `kubb`:
+  
+  ```shell
+  npm i -D @kubb/build
+  ```
+  
+  Without it, `kubb studio build` stops with an error that names the install command.
+  
+  You can remove `tsdown` from a project that only installed it for `kubb studio build`. ([#4955](https://github.com/kubb-labs/kubb/pull/4955), [`cf98823`](https://github.com/kubb-labs/kubb/commit/cf9882307c7367dd0349e00eeecedbde716773a6))
+- Kubb Studio can ask a connected runner to build a package.
+  
+  - The runner protocol gains `build`. Studio sends a short-lived ID token for the run, like GitHub Actions OIDC. The runner exchanges it at `/v1/ci/token` for a CI key that works for that run only, then publishes with `createBuild(options).publish()` from `@kubb/build`.
+  - A build needs `--allow-write`. Without `--allow-exec`, the runner skips the formatter, the linter, and `output.postGenerate`.
+  - `kubb studio start` loads `@kubb/build` from the project, so a project that builds from Studio adds it as a devDependency. Without it, the build fails with `Missing dependency: @kubb/build` and the `npm i -D @kubb/build` command to fix it. The Docker runner refuses the build with `Missing dependency: @kubb/build` when its image has none. ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
+
+### @kubb/core
+
+#### Features
+
+- Kubb Studio calls snapshots builds now. `kubb studio snapshot` is now `kubb studio build`, with the same flags. The old command is removed, with no alias.
+  
+  ```diff
+  - npx kubb studio snapshot --json
+  + npx kubb studio build --json
+  ```
+  
+  - The `--json` output names the package URL `buildIdUrl` instead of `snapshotIdUrl`. Every other field stays the same.
+  - The upload goes to `POST /v1/builds` and polls `GET /v1/builds/{id}`, and reads `{ build }` from the response. The tarball part is named `build.tgz`.
+  - `@kubb/studio` drops `createSnapshot` and `createSnapshotPackage`. Use `createBuild` from the new `@kubb/build` package instead.
+  - `@kubb/studio/protocol` renames `MAX_SNAPSHOT_BYTES` to `MAX_BUILD_BYTES`, `SnapshotUploadMetadata` to `BuildUploadMetadata`, `SnapshotChanges` to `BuildChanges`, `BranchSnapshotChanges` to `BranchBuildChanges`, and `PublishedSnapshot` to `PublishedBuild`.
+  - The `KUBB_SNAPSHOT_FAILED` diagnostic is now `KUBB_STUDIO_BUILD_FAILED`, and `Diagnostics.code.snapshotFailed` is now `Diagnostics.code.studioBuildFailed`.
+  - To upgrade, use a Kubb Studio that serves `/v1/builds`, and replace `kubb studio snapshot` with `kubb studio build` in CI. Kubb Studio answers the old routes with 410 Gone. ([#4952](https://github.com/kubb-labs/kubb/pull/4952), [`f13faa1`](https://github.com/kubb-labs/kubb/commit/f13faa1032f48d479827e4a8c4880a8e790adca6))
+
+### @kubb/studio
+
+#### Features
+
+- Kubb Studio calls snapshots builds now. `kubb studio snapshot` is now `kubb studio build`, with the same flags. The old command is removed, with no alias.
+  
+  ```diff
+  - npx kubb studio snapshot --json
+  + npx kubb studio build --json
+  ```
+  
+  - The `--json` output names the package URL `buildIdUrl` instead of `snapshotIdUrl`. Every other field stays the same.
+  - The upload goes to `POST /v1/builds` and polls `GET /v1/builds/{id}`, and reads `{ build }` from the response. The tarball part is named `build.tgz`.
+  - `@kubb/studio` drops `createSnapshot` and `createSnapshotPackage`. Use `createBuild` from the new `@kubb/build` package instead.
+  - `@kubb/studio/protocol` renames `MAX_SNAPSHOT_BYTES` to `MAX_BUILD_BYTES`, `SnapshotUploadMetadata` to `BuildUploadMetadata`, `SnapshotChanges` to `BuildChanges`, `BranchSnapshotChanges` to `BranchBuildChanges`, and `PublishedSnapshot` to `PublishedBuild`.
+  - The `KUBB_SNAPSHOT_FAILED` diagnostic is now `KUBB_STUDIO_BUILD_FAILED`, and `Diagnostics.code.snapshotFailed` is now `Diagnostics.code.studioBuildFailed`.
+  - To upgrade, use a Kubb Studio that serves `/v1/builds`, and replace `kubb studio snapshot` with `kubb studio build` in CI. Kubb Studio answers the old routes with 410 Gone. ([#4952](https://github.com/kubb-labs/kubb/pull/4952), [`f13faa1`](https://github.com/kubb-labs/kubb/commit/f13faa1032f48d479827e4a8c4880a8e790adca6))
+- Kubb Studio can ask a connected runner to build a package.
+  
+  - The runner protocol gains `build`. Studio sends a short-lived ID token for the run, like GitHub Actions OIDC. The runner exchanges it at `/v1/ci/token` for a CI key that works for that run only, then publishes with `createBuild(options).publish()` from `@kubb/build`.
+  - A build needs `--allow-write`. Without `--allow-exec`, the runner skips the formatter, the linter, and `output.postGenerate`.
+  - `kubb studio start` loads `@kubb/build` from the project, so a project that builds from Studio adds it as a devDependency. Without it, the build fails with `Missing dependency: @kubb/build` and the `npm i -D @kubb/build` command to fix it. The Docker runner refuses the build with `Missing dependency: @kubb/build` when its image has none. ([#4957](https://github.com/kubb-labs/kubb/pull/4957), [`8d17f42`](https://github.com/kubb-labs/kubb/commit/8d17f4229adf468c62544db7950e5324c50e1bf2))
+- Breaking: `@kubb/studio` no longer creates CI builds, and no longer exports a function for them. Use `createBuild` from the new `@kubb/build` package. It takes the same options without `packageName`, since Studio names the package after the project:
+  
+  ```diff
+  - import { createSnapshot } from '@kubb/studio'
+  + import { createBuild } from '@kubb/build'
+  
+  - await createSnapshot({ apiKey, configs, id, name, packageName, version })
+  + await createBuild({ apiKey, configs, id, name, version }).publish()
+  ```
+  
+  `@kubb/studio` now holds only the Studio connection. `@kubb/studio/protocol` still exports the build upload types `BuildUploadMetadata`, `BuildChanges`, `BranchBuildChanges`, and `PublishedBuild`, and `MAX_BUILD_BYTES`. The upload format is unchanged. ([#4955](https://github.com/kubb-labs/kubb/pull/4955), [`cf98823`](https://github.com/kubb-labs/kubb/commit/cf9882307c7367dd0349e00eeecedbde716773a6))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.37.0 — Dec 8, 2026
 
 ### @kubb/cli
