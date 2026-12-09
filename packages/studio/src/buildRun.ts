@@ -1,10 +1,14 @@
+import { stripVTControlCharacters } from 'node:util'
 import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
 import { type Config, Diagnostics, type Hookable, type KubbHooks } from '@kubb/core'
 import { ofetch } from 'ofetch'
+import { withoutExec } from './generations.ts'
 import { type BuildInput, type BuildResult, RunnerMessage, RunnerPermission, type RunnerPermissions } from './protocol.ts'
 import type { Session } from './session.ts'
 
 const EXCHANGE_TIMEOUT_MS = 30_000
+const MAX_MESSAGE_LENGTH = 200
+const MAX_VERSION_LENGTH = 256
 
 /** The options `createBuild` of `@kubb/build` takes. */
 export type RunnerBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & {
@@ -15,9 +19,7 @@ export type RunnerBuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDepen
   signal?: AbortSignal
 }
 
-/**
- * What a runner host passes as `loadBuild`: `@kubb/build`, whose `createBuild(options).publish()` generates, packs and publishes a build.
- */
+/** What a runner host passes as `loadBuild`: `@kubb/build`, whose `createBuild(options).publish()` generates, packs and publishes a build. */
 export type BuildModule = {
   createBuild: (options: RunnerBuildOptions) => { publish: () => Promise<PublishedBuild> }
 }
@@ -35,13 +37,11 @@ export type BuildContext = {
   logCommand: (command: 'build', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
 }
 
-/**
- * Swaps the ID token Studio signed for a build run for a CI key, the way a GitHub Actions run swaps its own ID token.
- */
-export async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: string; idToken: string; signal?: AbortSignal }): Promise<string> {
+/** Swaps the ID token Studio signed for a build run for a CI key, the way a GitHub Actions run swaps its own ID token. */
+async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUrl: string; idToken: string; signal?: AbortSignal }): Promise<string> {
   const timeout = AbortSignal.timeout(EXCHANGE_TIMEOUT_MS)
   // A redirect would forward the ID token to wherever it points.
-  const { ok, status, _data } = await ofetch.raw<{ token?: unknown; message?: string }>(publicApiUrl({ studioUrl, path: '/ci/token' }).href, {
+  const { ok, status, _data } = await ofetch.raw<{ token?: unknown; message?: unknown }>(publicApiUrl({ studioUrl, path: '/ci/token' }).href, {
     method: 'POST',
     body: { token: idToken },
     redirect: 'error',
@@ -49,10 +49,11 @@ export async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUr
     ignoreResponseError: true,
   })
   if (!ok || typeof _data?.token !== 'string') {
+    const reason = typeof _data?.message === 'string' ? stripVTControlCharacters(_data.message).slice(0, MAX_MESSAGE_LENGTH) : ''
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioRefused,
       severity: 'error',
-      message: `Kubb Studio did not give the build a CI key (status ${status})${_data?.message ? `: ${_data.message}` : ''}`,
+      message: `Kubb Studio did not give the build a CI key (status ${status})${reason ? `: ${reason}` : ''}`,
       help: 'Start the build again from Studio.',
     })
   }
@@ -60,11 +61,14 @@ export async function exchangeIdToken({ studioUrl, idToken, signal }: { studioUr
   return _data.token
 }
 
+function isValidVersion(version: unknown): boolean {
+  return typeof version === 'string' && version.length > 0 && version.length <= MAX_VERSION_LENGTH
+}
+
 function isValidInput(input: BuildInput): boolean {
   if (typeof input.idToken !== 'string' || !input.idToken) return false
-  if (input.bump !== undefined && input.version !== undefined) return false
-  if (input.bump !== undefined && !['patch', 'minor', 'major'].includes(input.bump)) return false
-  return input.version === undefined || (typeof input.version === 'string' && input.version.length > 0)
+  if (input.bump === undefined) return input.version === undefined || isValidVersion(input.version)
+  return input.version === undefined && ['patch', 'minor', 'major'].includes(input.bump)
 }
 
 /**
@@ -94,9 +98,7 @@ export async function runBuild({
   const { signal } = controller
   try {
     const loaded = await options.loadConfigs()
-    const configs = permissions.allowExec
-      ? loaded
-      : loaded.map((config) => ({ ...config, output: { ...config.output, format: false as const, lint: false as const, postGenerate: [] } }))
+    const configs = permissions.allowExec ? loaded : loaded.map(withoutExec)
     const { createBuild } = await options.loadBuild()
     const apiKey = await exchangeIdToken({ studioUrl: options.studioUrl, idToken: input.idToken, signal })
     const published = await createBuild({
@@ -105,7 +107,7 @@ export async function runBuild({
       configs,
       hooks: options.hooks,
       signal,
-      // Studio files the build under the run's runner, so the CI identity only has to be unique.
+      // Studio files a build of a run under the runner it asked, not under a CI runner this id names, so the id only has to be unique.
       id: `studio:${input.run.id}`,
       name: `Studio run ${input.run.id}`,
       ...(input.bump && { bump: input.bump }),

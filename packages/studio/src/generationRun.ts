@@ -29,6 +29,7 @@ import {
   type GenerateInput,
   type GenerateResult,
   type GenerationEvent,
+  type Run,
 } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, runnerHarness } from './resolveConfig.ts'
 import { emit, type Session } from './session.ts'
@@ -58,7 +59,7 @@ export type GenerationContext = {
 export type GenerationRunTargetOptions<TResult = GenerateResult> = { stream: ReadableStream<GenerationEvent>; result: Promise<TResult>; stop: () => void }
 
 /** The RPC target of a generation or a build in flight. */
-export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget {
+export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget implements Run<TResult> {
   readonly #run: GenerationRunTargetOptions<TResult>
 
   constructor(run: GenerationRunTargetOptions<TResult>) {

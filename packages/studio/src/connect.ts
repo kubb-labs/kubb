@@ -379,11 +379,24 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   startGeneration(input: GenerateInput): GenerationRun {
-    // A request that names no run gets an empty id, which `#runGeneration` refuses.
+    return this.#track({ input, canceled: 'Generation canceled', run: (run, controller) => this.#runGeneration({ ...input, run }, controller) })
+  }
+
+  /** Streams the hook events of one run while `run` works, and closes the stream when it settles. */
+  #track<TResult>({
+    input,
+    canceled,
+    run,
+  }: {
+    input: { run?: { id?: unknown } | null }
+    canceled: string
+    run: (run: { id: string }, controller: AbortController) => Promise<TResult>
+  }): GenerationRunTarget<TResult> {
+    // A request that names no run gets an empty id, which the run refuses.
     const runId = runIdOf(input) ?? ''
     const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
     const controller = new AbortController()
-    const result = this.#runGeneration({ ...input, run: { id: runId } }, controller).then(
+    const result = run({ id: runId }, controller).then(
       (value) => stream.close().then(() => value),
       (error: unknown) => {
         stream.fail(error)
@@ -397,7 +410,7 @@ class Runner extends RpcTarget implements RunnerApi {
       stream: stream.stream,
       result,
       stop: () => {
-        controller.abort(new Error('Generation canceled'))
+        controller.abort(new Error(canceled))
         stream.fail()
       },
     })
@@ -436,40 +449,21 @@ class Runner extends RpcTarget implements RunnerApi {
   }
 
   build(input: BuildInput): BuildRun {
-    const runId = runIdOf(input) ?? ''
-    const stream = createGenerationStream({ hooks: this.#options.hooks, runId, debug: this.#options.debug })
-    const controller = new AbortController()
-    const result: Promise<BuildResult> = Promise.resolve()
-      .then(() => {
-        this.#assertConnected()
-        if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
-        return runBuild({
-          input: { ...input, run: { id: runId } },
-          controller,
-          context: {
-            options: this.#options,
-            session: this.#session,
-            permissions: this.#permissions,
-            refuse: (refusal) => this.#refuse(refusal),
-            logCommand: (...args) => this.#logCommand(...args),
-          },
-        })
-      })
-      .then(
-        (value) => stream.close().then(() => value),
-        (error: unknown) => {
-          stream.fail(error)
-          throw error
-        },
-      )
-    void result.catch(() => {})
+    return this.#track({ input, canceled: 'Build canceled', run: (run, controller) => this.#runBuild({ ...input, run }, controller) })
+  }
 
-    return new GenerationRunTarget({
-      stream: stream.stream,
-      result,
-      stop: () => {
-        controller.abort(new Error('Build canceled'))
-        stream.fail()
+  async #runBuild(input: BuildInput, controller: AbortController): Promise<BuildResult> {
+    this.#assertConnected()
+    if (this.#session.closed) throw new Diagnostics.Error({ code: Diagnostics.code.internalError, severity: 'error', message: 'Connection is closed' })
+    return runBuild({
+      input,
+      controller,
+      context: {
+        options: this.#options,
+        session: this.#session,
+        permissions: this.#permissions,
+        refuse: (refusal) => this.#refuse(refusal),
+        logCommand: (...args) => this.#logCommand(...args),
       },
     })
   }
