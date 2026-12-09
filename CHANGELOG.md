@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.40.0 — Dec 9, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio build` reads `KUBB_BUILD_PATH`, a folder to load `@kubb/build` from when the project has none installed. The Kubb GitHub Action uses it to install `@kubb/build` itself, so a project no longer needs it as a devDependency for CI builds. ([#4966](https://github.com/kubb-labs/kubb/pull/4966), [`1717a5e`](https://github.com/kubb-labs/kubb/commit/1717a5e0872417b280b21995bf06e658474b4348))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.39.1 — Dec 9, 2026
 
 ### @kubb/studio
