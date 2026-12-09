@@ -74,6 +74,11 @@ expected="$(node -p "require('$stage/downloads/distros.json').distros.find((dist
 echo "kubb.snap.gz"
 node "$here/snapshot.mjs" "$out" "$stage/root/project"
 
+# The page downloads the snapshot whole before it can start, so its size is the start time on a slow connection.
+snapshot_limit=$((35 * 1000 * 1000))
+snapshot_size="$(stat -c %s "$out/kubb.snap.gz")"
+[ "$snapshot_size" -le "$snapshot_limit" ] || { echo "kubb.snap.gz is $snapshot_size bytes, over the limit of $snapshot_limit" >&2; exit 1; }
+
 echo "Check: add an extension and generate"
 node "$here/verify.mjs" "$out" "$stage/root/project"
 

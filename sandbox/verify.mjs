@@ -7,6 +7,7 @@ import { connectRunner } from './client.mjs'
 
 const [dist, project] = process.argv.slice(2)
 
+const started = performance.now()
 const kernel = await createKernel({
   distro: `${dist}/alpine.erofs`,
   disks: [await openDisk(`${dist}/kubb.erofs`, { readOnly: true })],
@@ -18,6 +19,8 @@ const kernel = await createKernel({
 const { runner } = await connectRunner(kernel, project)
 const session = { managed: true, runner: { slug: 'sandbox' }, studioVersion: 'verify' }
 await runner.connect(session)
+// What a visitor waits for after the download.
+console.log(`Restored and connected in ${Math.round(performance.now() - started)} ms.`)
 
 const added = await runner.installExtension({ id: 'plugin-ts' })
 if (!added.installed) throw new Error(`Could not add plugin-ts: ${added.reason}`)
