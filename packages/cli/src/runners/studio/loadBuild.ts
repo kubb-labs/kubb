@@ -31,6 +31,11 @@ async function resolveFrom(from: string): Promise<string | undefined> {
 export type LoadBuildOptions = {
   /** Folders to look for an installed `@kubb/build` from, in order, such as the project's. */
   roots: Array<string>
+  /**
+   * A folder to look in after `roots`, such as one a CI action installed `@kubb/build` into.
+   * @default process.env.KUBB_BUILD_PATH
+   */
+  extraRoot?: string
   /** The CLI's own folder, which finds a `@kubb/build` installed next to it, such as by `npx --package`. */
   cliRoot?: string
   /** The `@kubb/build` version the missing-dependency hint names: the CLI's own. */
@@ -38,15 +43,16 @@ export type LoadBuildOptions = {
 }
 
 /**
- * Loads the `@kubb/build` the project installs, or the one next to the CLI. It is an optional peer of the CLI, so a
- * project that publishes builds installs it, and the error says how when it is missing.
+ * Loads the `@kubb/build` the project installs, then the one in `KUBB_BUILD_PATH`, then the one next to the CLI. It is an
+ * optional peer of the CLI, so a project that publishes builds installs it, and the error says how when it is missing.
  */
 export async function loadBuild({
   roots,
+  extraRoot = process.env.KUBB_BUILD_PATH || undefined,
   cliRoot = path.dirname(fileURLToPath(import.meta.url)),
   version = cliVersion,
 }: LoadBuildOptions): Promise<BuildModule> {
-  for (const from of [...roots, cliRoot]) {
+  for (const from of [...roots, ...(extraRoot ? [extraRoot] : []), cliRoot]) {
     const entry = await resolveFrom(from)
     if (entry) return import(pathToFileURL(entry).href) as Promise<BuildModule>
   }
