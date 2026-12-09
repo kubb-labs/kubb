@@ -23,15 +23,14 @@
 # @kubb/build
 
 Generates a Kubb project, packs the output as an npm package, and publishes it to
-[Kubb Studio](https://kubb.studio) as a build. `kubb studio build` uses it. The `kubblabs/kubb-runner`
-Docker image ships it, so the command works there without a fetch.
+[Kubb Studio](https://kubb.studio) as a build. `kubb studio build` uses it, and the `kubblabs/kubb-runner`
+Docker image ships it.
 
 The package compiles the build's `dist` files with the tsdown it depends on, so the project needs no
 tsdown of its own.
 
-Most people never install this directly. `kubb studio build` uses the `@kubb/build` the project
-installs, or fetches the version that matches the CLI. Add it as a devDependency when your CI cannot
-reach the npm registry:
+It is an optional peer of the Kubb CLI. Add it to a project that runs `kubb studio build`, at the same
+version as `kubb`:
 
 ```shell
 npm install -D @kubb/build

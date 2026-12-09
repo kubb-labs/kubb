@@ -29,7 +29,7 @@ flowchart LR
 ## Prerequisites
 
 - A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
-- `@kubb/build` as a devDependency, only where the CI job cannot reach the npm registry or uses a registry set in the project's `.npmrc`. Elsewhere the CLI fetches it.
+- `@kubb/build` as a devDependency, at the same version as `kubb`. Add it with `npm i -D @kubb/build`.
 - Two Studio API keys, created under **Settings › Integrations**. A CI token builds one project, which you pick when you create it. Studio names the build's package after that project.
 
 | Key type | Store it as                                               | Used for                                 |

@@ -6,10 +6,10 @@ import { Hookable, type KubbHooks } from '@kubb/core'
 import { connectRunner, defaultStudioUrl, generateRunnerKey, InvalidRunnerTokenError, pairRunner, PairingCanceledError, renewRunnerToken } from '@kubb/studio'
 import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
+import { type ConfigLoader, createConfigLoader } from './utils/configLoader.ts'
 import { loadBuild } from './utils/loadBuild.ts'
-import { loadConfigs } from './utils/loadConfigs.ts'
 import { logger, maskToken } from './utils/logger.ts'
-import { findDeprecatedEnv, resolveStudioRuntimeConfig } from './utils/runtimeConfig.ts'
+import { createRuntimeConfig, type RuntimeConfig } from './utils/runtimeConfig.ts'
 import { type CredentialStore, type Credentials, createCredentialStore } from './utils/storage.ts'
 
 const version = runnerPackage.version
@@ -36,8 +36,6 @@ const REPLICA_INDEX_ENV = 'KUBB_RUNNER_REPLICA_INDEX'
 const REPLICA_RESTART_DELAY_MS = 1_000
 const MAX_REPLICA_RESTART_DELAY_MS = 30_000
 const REPLICA_STABLE_UPTIME_MS = 30_000
-
-type RuntimeConfig = ReturnType<typeof resolveStudioRuntimeConfig>
 
 export type RunnerOptions = {
   /**
@@ -71,6 +69,7 @@ function permissionEnv(permission: string): string {
 class Runner {
   #signal: AbortSignal
   #config: RuntimeConfig
+  #configLoader: ConfigLoader
   #studioUrl: string
   #replicaIndex: number
   #store: CredentialStore = createCredentialStore()
@@ -85,7 +84,8 @@ class Runner {
 
   constructor({ signal }: RunnerOptions) {
     this.#signal = signal
-    this.#config = resolveStudioRuntimeConfig(process.env)
+    this.#config = createRuntimeConfig()
+    this.#configLoader = createConfigLoader({ configPath: this.#config.resolvedConfigPath })
     this.#studioUrl = this.#config.studioUrl ?? defaultStudioUrl
     this.#replicaIndex = Number.parseInt(process.env[REPLICA_INDEX_ENV] ?? '0', 10)
     this.#registerHooks()
@@ -103,12 +103,6 @@ class Runner {
   // one token cannot both succeed. A pre-issued token is Studio's to rotate.
   get #canRefresh(): boolean {
     return !this.#config.token && this.#isPrimary
-  }
-
-  get #permissions() {
-    const { allowWrite, allowConfigEdit, allowAdd, allowUpdate, allowRemove, allowInputEdit, allowExec, allowRead, allowReadInput } = this.#config
-
-    return { allowWrite, allowConfigEdit, allowAdd, allowUpdate, allowRemove, allowInputEdit, allowExec, allowRead, allowReadInput }
   }
 
   get #current(): Credentials {
@@ -162,13 +156,13 @@ class Runner {
       root,
       replicas,
       replicaIndex: this.#replicaIndex || undefined,
-      ...this.#permissions,
+      ...this.#config.permissions,
     })
 
     if (!hasSecret && !token) {
       logger.warn('runner:boot', 'KUBB_RUNNER_SECRET not set, so this runner pairs as a new runner after losing its storage volume')
     }
-    for (const message of findDeprecatedEnv(process.env)) logger.warn('runner:boot', message)
+    for (const message of this.#config.deprecations) logger.warn('runner:boot', message)
   }
 
   #registerHooks(): void {
@@ -361,7 +355,7 @@ class Runner {
   }
 
   async #connect(): Promise<void> {
-    const { configPath, resolvedConfigPath, root, maxRetryDelay, heartbeatInterval } = this.#config
+    const { configPath, root, maxRetryDelay, heartbeatInterval } = this.#config
 
     while (true) {
       const { token, privateKey } = this.#current
@@ -374,14 +368,14 @@ class Runner {
           configPath,
           // Studio sees only a 503 for a failed connect(), so the reason goes in this log.
           loadConfigs: () =>
-            loadConfigs(resolvedConfigPath).catch((error: Error) => {
+            this.#configLoader.load().catch((error: Error) => {
               logger.error('runner:config', error.message, { configPath })
               throw error
             }),
           loadBuild: () => loadBuild(),
           version,
           root,
-          permissions: this.#permissions,
+          permissions: this.#config.permissions,
           maxRetryDelay,
           heartbeatInterval,
           hooks: this.#hooks,

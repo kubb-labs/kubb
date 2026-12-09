@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { refreshProject } from './refreshProject.ts'
+import { createProjectRefresher } from './projectRefresher.ts'
 
 const manifest = { dependencies: { '@kubb/plugin-ts': '^6.0.0', '@kubb/studio': '^5.28.6', kubb: '^5.28.6', tinyexec: '1.3.1' } }
 const lock = JSON.stringify({
@@ -33,12 +33,12 @@ afterEach(() => {
 
 const stamp = () => path.join(root, 'node_modules', '.kubb-image')
 
-describe('refreshProject', () => {
+describe('createProjectRefresher', () => {
   it('installs the image core packages at their locked versions in KUBB_RUNNER_ROOT, and stamps it', () => {
     using _ = vi.spyOn(console, 'log').mockImplementation(() => {})
     const run = vi.fn()
 
-    refreshProject({ image, env: { KUBB_RUNNER_ROOT: root }, run })
+    createProjectRefresher({ image, env: { KUBB_RUNNER_ROOT: root }, run }).refresh()
 
     expect(run.mock.calls).toStrictEqual([
       [
@@ -56,7 +56,7 @@ describe('refreshProject', () => {
     writeFileSync(stamp(), lock)
     const run = vi.fn()
 
-    refreshProject({ image, env: { KUBB_RUNNER_ROOT: root }, run })
+    createProjectRefresher({ image, env: { KUBB_RUNNER_ROOT: root }, run }).refresh()
 
     expect(run).not.toHaveBeenCalled()
   })
@@ -69,7 +69,7 @@ describe('refreshProject', () => {
       throw new Error('npm ERR! network timeout')
     })
 
-    expect(() => refreshProject({ image, env: { KUBB_RUNNER_ROOT: root }, run })).not.toThrow()
+    expect(() => createProjectRefresher({ image, env: { KUBB_RUNNER_ROOT: root }, run }).refresh()).not.toThrow()
 
     expect(readFileSync(stamp(), 'utf8')).toBe('an older lockfile')
     expect(error).toHaveBeenCalledWith('[kubb-runner] Could not refresh the project packages:', 'npm ERR! network timeout')

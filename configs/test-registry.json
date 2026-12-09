@@ -86,7 +86,7 @@
   "packages/cli/src/runners/studio/push.test.ts": "Golden path for kubb studio push: key and runner resolution, --entry index, JSON output, failures before Studio is reached.",
   "packages/cli/src/runners/studio/run.test.ts": "Studio sync golden path: pairing, permission prompts, token rejection recovery, background handoff.",
   "packages/cli/src/runners/studio/build.test.ts": "Golden path for kubb studio build: CI identity, base selection, JSON and human output.",
-  "packages/cli/src/runners/studio/loadBuild.test.ts": "Pins how kubb studio build finds @kubb/build: the project's install first, else one fetch of the CLI's version, and the devDependency hint when the fetch fails.",
+  "packages/cli/src/runners/studio/loadBuild.test.ts": "Pins how kubb studio build finds @kubb/build: the project's install first, then the one next to the CLI, and the devDependency hint when it is missing.",
   "packages/cli/src/runners/studio/tokenRefresher.test.ts": "Refresh timing: jitter within the expires_in window, retry after a failure, daily fallback and stop.",
   "packages/cli/src/runners/update/run.test.ts": "Golden path for kubb update: dry run, major gating, regenerate summary, compatibility refusal.",
   "packages/cli/src/runners/validate/run.test.ts": "Golden path for kubb validate with and without adapter-oas and with a configured adapter.",
@@ -187,10 +187,12 @@
   "internals/shared/src/fileChanges.test.ts": "Pins the added, modified and deleted counts and line totals that kubb generate and a Kubb Studio run print: diffOutput with and without clean, diffFile, deletion fingerprints, and FileChangeTracker on a live run.",
   "docker/runner/server/defaultConfig.test.ts": "Pins the shipped config to Kubb’s built-in barrel hook, with no bundled extensions.",
   "docker/runner/server/studio.test.ts": "Runner pairing, token reuse, rejection and replica lifecycle; the public runner surface.",
+  "docker/runner/server/utils/configLoader.test.ts": "Config loading golden path: function, array, reload, and actionable errors.",
+  "docker/runner/server/utils/healthServer.test.ts": "Health route the image's health check calls, and its shutdown; the public runner surface.",
+  "docker/runner/server/utils/heartbeat.test.ts": "Monitoring pings stop on shutdown and keep the monitoring URL out of the log; security.",
   "docker/runner/server/utils/logger.test.ts": "Log line format Studio operators read, and token masking in logged errors; security.",
-  "docker/runner/server/utils/loadConfigs.test.ts": "Config loading golden path: function, array, reload, and actionable errors.",
   "docker/runner/server/utils/loadBuild.test.ts": "The runner image loads @kubb/build, or refuses a build with a message naming the missing package.",
-  "docker/runner/server/utils/refreshProject.test.ts": "Start-up package refresh: stamp, failed install, and KUBB_RUNNER_ROOT.",
+  "docker/runner/server/utils/projectRefresher.test.ts": "Start-up package refresh: stamp, failed install, and KUBB_RUNNER_ROOT.",
   "docker/runner/server/utils/runtimeConfig.test.ts": "Env parsing keeps write, config-edit, install, and read grants apart; security.",
   "docker/runner/server/utils/storage.test.ts": "Credentials stored owner-only and per Studio URL; security."
 }

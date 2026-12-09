@@ -230,7 +230,7 @@ export async function build(options: BuildOptions): Promise<void> {
     const { configPath, configs } = await loadProjectConfigs(options)
     const ci = resolveIdentity(options, detectCi())
     const version = await resolveVersion(options)
-    const { createBuild } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()], onFetch: step })
+    const { createBuild } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()] })
     const published = await createBuild({
       studioUrl: options.studioUrl,
       apiKey,
