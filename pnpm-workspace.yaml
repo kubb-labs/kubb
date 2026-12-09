@@ -28,6 +28,7 @@ minimumReleaseAgeExclude:
   - "@kubb/*"
   - "kubb"
   - "unplugin-kubb"
+  # Not ours: the browser sandbox follows the latest Unkernel release.
   - "unkernel"
 pmOnFail: warn
 resolutionMode: highest
