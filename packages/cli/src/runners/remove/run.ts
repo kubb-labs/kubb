@@ -11,6 +11,7 @@ import { logBlock, logError, logStep } from '../../ui/log.ts'
 import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import type { Summary } from '../../ui/summary.ts'
+import { canProvide } from '../../utils/capabilities.ts'
 import { fetchRegistryIndex, inDependencyOrder, registryUrl } from '../../utils/registry.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
@@ -89,7 +90,7 @@ function fail({ summary, title, lines }: { summary: Summary; title: string; line
   process.exitCode = 1
 }
 
-/** The registry extensions that need `entry` and run in the config `source`. */
+/** The registry extensions that run in the config `source` and need `entry`: by name, or as the only plugin that can provide a capability they require. */
 function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entries: Array<RegistryEntry>; source: string }): Array<RegistryEntry> {
   // Only calls that run count: a plugin Studio switched off is a comment, as in Studio's own check.
   const view = readConfig(source)
@@ -99,7 +100,16 @@ function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entrie
       : [],
   )
 
-  return entries.filter((other) => other.id !== entry.id && other.manifest.dependencies?.includes(entry.manifest.name) && running.has(other.artifact.package))
+  const active = entries.filter((other) => other.id !== entry.id && running.has(other.artifact.package))
+  // A capability counts as needed from `entry` only when no other running plugin can provide it.
+  const soleProviderFor = (other: RegistryEntry) =>
+    (other.manifest.requires ?? []).some(
+      (name) =>
+        canProvide({ manifest: entry.manifest, name }) &&
+        !active.some((provider) => provider.id !== other.id && canProvide({ manifest: provider.manifest, name })),
+    )
+
+  return active.filter((other) => other.manifest.dependencies?.includes(entry.manifest.name) || soleProviderFor(other))
 }
 
 /** Fails `entry`, which `dependents` need, or skips and keeps it without a failure when the user kept all of them. */

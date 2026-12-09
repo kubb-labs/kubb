@@ -185,6 +185,28 @@ describe('kubb remove', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it.each([
+    { label: 'refuses the only plugin that can provide a capability a plugin in the config requires', plugins: ['a', 'c'], refused: true },
+    { label: 'removes a provider when another plugin in the config can provide the capability', plugins: ['a', 'b', 'c'], refused: false },
+  ])('$label', async ({ plugins, refused }) => {
+    const provider = (name: string) =>
+      registryEntry({ name: `plugin-${name}`, version: '1.0.0', manifest: { export: `plugin${name.toUpperCase()}`, provides: [{ name: 'types' }] } })
+    const pluginC = registryEntry({ name: 'plugin-c', version: '1.0.0', manifest: { export: 'pluginC', requires: ['types'] } })
+    stubFetch({ body: registryIndex([provider('a'), provider('b'), pluginC]) })
+    await writeFile(
+      path.join(cwd, 'kubb.config.ts'),
+      config(
+        plugins.map((name) => `plugin${name.toUpperCase()}()`).join(', '),
+        plugins.map((name) => `import { plugin${name.toUpperCase()} } from '@acme/kubb-plugin-${name}'\n`).join(''),
+      ),
+    )
+
+    await run({ ids: ['acme/plugin-a'], yes: true, uninstall: false })
+
+    expect(output.join('\n').includes('plugin-c needs plugin-a')).toBe(refused)
+    expect(process.exitCode).toBe(refused ? 1 : undefined)
+  })
+
   it('removes a plugin that only a switched-off plugin needs', async () => {
     await writeFile(
       path.join(cwd, 'kubb.config.ts'),
