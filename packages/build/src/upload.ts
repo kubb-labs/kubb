@@ -12,18 +12,12 @@ const MIN_POLL_INTERVAL_MS = 1_000
 const MAX_POLL_INTERVAL_MS = 30_000
 
 export type UploadOptions = {
-  /**
-   * Studio's builds route, such as `https://api.kubb.studio/v1/builds`.
-   */
+  /** Studio's builds route, such as `https://api.kubb.studio/v1/builds`. */
   url: URL
-  /**
-   * Organization CI API key, sent as `x-api-key`.
-   */
+  /** Organization CI API key, sent as `x-api-key`. */
   apiKey: string
   metadata: BuildUploadMetadata
-  /**
-   * The gzipped package tarball.
-   */
+  /** The gzipped package tarball. */
   tarball: Buffer
   signal?: AbortSignal
 }
@@ -47,9 +41,7 @@ export async function upload({ url, apiKey, metadata, tarball, signal }: UploadO
   return published
 }
 
-/**
- * The wait a `Retry-After` header in seconds asks for, kept between one and 30 seconds. Two seconds without one.
- */
+/** The wait a `Retry-After` header in seconds asks for, kept between one and 30 seconds. Two seconds without one. */
 function pollDelay(headers: Headers): number {
   const retryAfter = headers.get('retry-after')?.trim()
   if (!retryAfter || !/^\d+$/.test(retryAfter)) return POLL_INTERVAL_MS
@@ -100,9 +92,7 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
   })
 }
 
-/**
- * Sends the build and asks Studio to store it in the background, which Studio confirms with a 202.
- */
+/** Sends the build and asks Studio to store it in the background, which Studio confirms with a 202. */
 async function send({
   url,
   apiKey,

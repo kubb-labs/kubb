@@ -10,14 +10,9 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
    * @default 'https://kubb.studio'
    */
   studioUrl?: string
-  /**
-   * Organization CI API key, sent as `x-api-key`.
-   */
+  /** Organization CI API key, sent as `x-api-key`. */
   apiKey: string
-  /**
-   * Every entry of the project's Kubb config, generated like `kubb generate`: formatter, linter, and `output.postGenerate` included.
-   * One package holds the output of them all.
-   */
+  /** Every entry of the project's Kubb config, generated like `kubb generate`. One package holds the output of them all. */
   configs: Array<Config>
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal

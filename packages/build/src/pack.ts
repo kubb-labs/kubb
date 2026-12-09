@@ -9,19 +9,13 @@ import { Diagnostics, fsStorage } from '@kubb/core'
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
 const BUILD_OPTIONS = { format: ['esm', 'cjs'], dts: false, sourcemap: false, unbundle: true, report: false, logLevel: 'silent', fixedExtension: true } as const
 
-/**
- * Generated files keyed by their path relative to the project root.
- */
+/** Generated files keyed by their path relative to the project root. */
 export type BuildFiles = Record<string, string>
 
-/**
- * The `package.json` fields a build sets from the project.
- */
+/** The `package.json` fields a build sets from the project. */
 export type BuildPackage = { name: string; version: string; peerDependencies: Record<string, string> }
 
-/**
- * Maps a generated file to its path in the package, from its `src`/`dist` segment on, without `..` parts that could escape it.
- */
+/** Maps a generated file to its path in the package, from its `src`/`dist` segment on, without `..` parts that could escape it. */
 function packagePath(filePath: string): string {
   const normalized = filePath.replaceAll('\\', '/')
   const relativePath = normalized.match(/\/(?:src|dist)\/.*$/)?.[0] ?? normalized
@@ -31,9 +25,7 @@ function packagePath(filePath: string): string {
     .join('/')
 }
 
-/**
- * Splits a tar path into the 100-byte USTAR `name` and the 155-byte `prefix`, and throws for a path that fits neither.
- */
+/** Splits a tar path into the 100-byte USTAR `name` and the 155-byte `prefix`, and throws for a path that fits neither. */
 function splitEntryPath(path: string): { name: string; prefix: string } {
   if (Buffer.byteLength(path) <= 100) return { name: path, prefix: '' }
   for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) {

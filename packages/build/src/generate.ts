@@ -8,28 +8,20 @@ import type { BuildFiles } from './pack.ts'
 const BUNDLED_DEPENDENCIES = ['@kubb/plugin-barrel']
 
 export type GenerateOptions = {
-  /**
-   * Every entry of the project's Kubb config, generated like `kubb generate`: formatter, linter, and `output.postGenerate` included.
-   */
+  /** Every entry of the project's Kubb config, generated like `kubb generate`: formatter, linter, and `output.postGenerate` included. */
   configs: Array<Config>
   hooks?: Hookable<KubbHooks>
   signal?: AbortSignal
 }
 
 export type GeneratedBuild = {
-  /**
-   * Generated files keyed by their path relative to the project root.
-   */
+  /** Generated files keyed by their path relative to the project root. */
   files: BuildFiles
-  /**
-   * The installed version of each plugin package the configs use, for the package's `peerDependencies`.
-   */
+  /** The installed version of each plugin package the configs use, for the package's `peerDependencies`. */
   peerDependencies: Record<string, string>
 }
 
-/**
- * Reads back what each config wrote, keyed by its path relative to the config `root`.
- */
+/** Reads back what each config wrote, keyed by its path relative to the config `root`. */
 async function generateFiles({ configs, hooks, signal }: GenerateOptions): Promise<BuildFiles> {
   const buildConfigs = configs.map((config) => ({ ...config, storage: fsStorage() }))
   const failures: Array<unknown> = []
@@ -103,9 +95,7 @@ async function resolvePeerDependencies(configs: Array<Config>): Promise<Record<s
   return peerDependencies
 }
 
-/**
- * Generates every config entry, as `kubb generate` does, and returns the files with the plugin versions they need.
- */
+/** Generates every config entry, as `kubb generate` does, and returns the files with the plugin versions they need. */
 export async function generate(options: GenerateOptions): Promise<GeneratedBuild> {
   const files = await generateFiles(options)
   const peerDependencies = await resolvePeerDependencies(options.configs)

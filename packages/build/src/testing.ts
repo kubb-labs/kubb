@@ -43,9 +43,7 @@ export function projectConfig({
   } as unknown as Config
 }
 
-/**
- * Reads back the path (USTAR `prefix` + `name`) and content of every entry in a tarball.
- */
+/** Reads back the path (USTAR `prefix` + `name`) and content of every entry in a tarball. */
 export function readTarEntries(tar: Buffer): Array<{ path: string; content: string }> {
   const entries: Array<{ path: string; content: string }> = []
   let offset = 0

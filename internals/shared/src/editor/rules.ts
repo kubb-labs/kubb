@@ -8,17 +8,7 @@ export function toPluginName(packageName: string): string {
   return packageName.split('/').pop() ?? packageName
 }
 
-/**
- * Adds the `@kubb/` scope a plugin's package carries but its `name` does not, the inverse of
- * {@link toPluginName}. A name outside the `plugin-` convention is left alone, so a third-party
- * plugin is not reported as one of Kubb's.
- *
- * @example
- * ```ts
- * toPackageName('plugin-ts')       // '@kubb/plugin-ts'
- * toPackageName('@acme/my-plugin') // '@acme/my-plugin'
- * ```
- */
+/** `plugin-ts` becomes `@kubb/plugin-ts`, the inverse of {@link toPluginName}. A name outside the `plugin-` convention stays as it is. */
 export function toPackageName(name: string): string {
   return name.startsWith('plugin-') ? `@kubb/${name}` : name
 }

@@ -50,17 +50,11 @@ async function installBuild({ dir, version }: { dir: string; version: string }):
 }
 
 export type LoadBuildOptions = {
-  /**
-   * Folders to look for an installed `@kubb/build` from, in order, such as the project's.
-   */
+  /** Folders to look for an installed `@kubb/build` from, in order, such as the project's. */
   roots: Array<string>
-  /**
-   * The CLI's own folder, which finds a `@kubb/build` installed next to it, such as by `npx --package`.
-   */
+  /** The CLI's own folder, which finds a `@kubb/build` installed next to it, such as by `npx --package`. */
   cliRoot?: string
-  /**
-   * The `@kubb/build` version to fetch when none is installed: the CLI's own.
-   */
+  /** The `@kubb/build` version to fetch when none is installed: the CLI's own. */
   version?: string
   /**
    * Folder the fetched versions are kept in.
@@ -74,9 +68,8 @@ export type LoadBuildOptions = {
 }
 
 /**
- * Loads `@kubb/build`: the one the project installs, then one next to the CLI, then the version matching the CLI that
- * an earlier run fetched. When there is none, it fetches that version with npm into the Kubb cache.
- * `@kubb/build` is not a dependency of the CLI, so `kubb` stays small for everyone who never publishes a build.
+ * Loads `@kubb/build`: the project's install, then one next to the CLI, then the CLI's version from the Kubb cache, which
+ * it fetches with npm when missing. It is not a CLI dependency, so `kubb` stays small for those who never publish a build.
  */
 export async function loadBuild({
   roots,
