@@ -1,8 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { x } from 'tinyexec'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadBuild } from './loadBuild.ts'
+
+vi.mock('tinyexec', () => ({ x: vi.fn() }))
 
 let dir: string
 
@@ -23,8 +26,20 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.mocked(x).mockReset()
   await rm(dir, { recursive: true, force: true })
 })
+
+type Npm = { exitCode: number; stdout: string; stderr: string }
+
+/** Makes the mocked npm write a fake `@kubb/build` into its `cwd`, then exit with `exitCode`. */
+function mockNpm({ exitCode = 0, stderr = '', before }: Partial<Npm> & { before?: () => Promise<void> } = {}): void {
+  vi.mocked(x).mockImplementationOnce((async (_command: string, _args: Array<string>, options: { nodeOptions: { cwd: string } }) => {
+    await before?.()
+    if (exitCode === 0) await installFake(options.nodeOptions.cwd, 'fetched')
+    return { exitCode, stdout: '', stderr }
+  }) as never)
+}
 
 describe('loadBuild', () => {
   const options = () => ({ roots: [path.join(dir, 'project')], cliRoot: path.join(dir, 'cli'), cacheDir: path.join(dir, 'cache'), version: '5.40.0' })
@@ -38,6 +53,26 @@ describe('loadBuild', () => {
 
     await expect(build({} as never)).resolves.toBe('project')
     expect(install).not.toHaveBeenCalled()
+  })
+
+  it('uses the @kubb/build next to the CLI when the project has none, without fetching', async () => {
+    await installFake(path.join(dir, 'cli'), 'cli')
+    const install = vi.fn()
+
+    const { build } = await loadBuild({ ...options(), install })
+
+    await expect(build({} as never)).resolves.toBe('cli')
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('does not use a @kubb/build in a folder above the cache', async () => {
+    await installFake(path.join(dir, 'home'), 'stray')
+    const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake(target, 'fetched'))
+
+    const { build } = await loadBuild({ ...options(), cacheDir: path.join(dir, 'home', 'cache'), install })
+
+    await expect(build({} as never)).resolves.toBe('fetched')
+    expect(install).toHaveBeenCalledOnce()
   })
 
   it('fetches the version matching the CLI into the cache when the project has none, once', async () => {
@@ -59,5 +94,41 @@ describe('loadBuild', () => {
       message: 'Missing dependency: @kubb/build. Could not fetch @kubb/build@5.40.0: `npm install` failed with exit code 1: 403 Forbidden',
       diagnostic: { code: 'KUBB_MISSING_DEPENDENCY', help: 'Add @kubb/build as a devDependency: npm i -D @kubb/build@5.40.0' },
     })
+  })
+
+  it('installs with npm into the cache, without install scripts or the CI key, and leaves no staging folder', async () => {
+    mockNpm()
+
+    const { build } = await loadBuild(options())
+
+    await expect(build({} as never)).resolves.toBe('fetched')
+    expect(x).toHaveBeenCalledExactlyOnceWith(
+      'npm',
+      ['install', '--ignore-scripts', '--no-audit', '--no-fund', '@kubb/build@5.40.0'],
+      expect.objectContaining({ nodeOptions: expect.objectContaining({ env: { KUBB_TOKEN: undefined } }) }),
+    )
+    await expect(readdir(path.join(dir, 'cache'))).resolves.toEqual(['5.40.0'])
+  })
+
+  it('keeps the install of another run that finished first', async () => {
+    mockNpm({ before: () => installFake(path.join(dir, 'cache', '5.40.0'), 'other run') })
+
+    const { build } = await loadBuild(options())
+
+    await expect(build({} as never)).resolves.toBe('other run')
+    await expect(readdir(path.join(dir, 'cache'))).resolves.toEqual(['5.40.0'])
+  })
+
+  it('reports the end of the npm output when the install fails, and leaves no staging folder', async () => {
+    mockNpm({ exitCode: 1, stderr: 'npm error 403 Forbidden' })
+
+    await expect(loadBuild(options())).rejects.toThrow('Could not fetch @kubb/build@5.40.0: `npm install` failed with exit code 1:\nnpm error 403 Forbidden')
+    await expect(readdir(path.join(dir, 'cache'))).resolves.toEqual([])
+  })
+
+  it('reports a cache folder that exists without the package in it', async () => {
+    mockNpm({ before: async () => void (await mkdir(path.join(dir, 'cache', '5.40.0', 'leftover'), { recursive: true })) })
+
+    await expect(loadBuild(options())).rejects.toThrow('Could not fetch @kubb/build@5.40.0')
   })
 })
