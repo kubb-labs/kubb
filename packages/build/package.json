@@ -1,0 +1,82 @@
+{
+  "name": "@kubb/build",
+  "version": "5.37.0",
+  "description": "Generates a Kubb project, packs it as an npm package, and publishes it to Kubb Studio as a build. Used by `kubb studio build`.",
+  "keywords": [
+    "build",
+    "codegen",
+    "kubb",
+    "openapi",
+    "studio",
+    "tarball",
+    "typescript"
+  ],
+  "homepage": "https://kubb.dev",
+  "license": "MIT",
+  "author": "stijnvanhulle",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubb-labs/kubb.git",
+    "directory": "packages/build"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/stijnvanhulle"
+    },
+    {
+      "type": "opencollective",
+      "url": "https://opencollective.com/kubb"
+    },
+    {
+      "type": "custom",
+      "url": "https://kubb.dev/sponsors"
+    }
+  ],
+  "files": [
+    "dist",
+    "!/**/**.test.**",
+    "!/**/__tests__/**",
+    "!/**/__snapshots__/**"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "start": "tsdown --watch",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@kubb/core": "workspace:*",
+    "ofetch": "^1.5.1",
+    "tsdown": "0.23.8"
+  },
+  "devDependencies": {
+    "@internals/shared": "workspace:*",
+    "@internals/utils": "workspace:*",
+    "@kubb/ast": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.22"
+  }
+}

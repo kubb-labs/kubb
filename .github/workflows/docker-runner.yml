@@ -69,9 +69,10 @@ jobs:
           tags: kubb-runner:smoke
           cache-from: type=gha
 
-      - name: Check that the build and image declare the same dependencies
+      # The image may ship more, such as @kubb/build, which `kubb studio build` loads and the server does not.
+      - name: Check that the image has every dependency the build declares
         working-directory: docker/runner
-        run: node -e "const assert = require('node:assert/strict'); const build = require('./package.json').dependencies; const runtime = require('./data/package.json').dependencies; assert.deepEqual(Object.keys(build).sort(), Object.keys(runtime).sort())"
+        run: node -e "const assert = require('node:assert/strict'); const build = Object.keys(require('./package.json').dependencies); const runtime = Object.keys(require('./data/package.json').dependencies); assert.deepEqual(build.filter((name) => !runtime.includes(name)), [])"
 
       - name: Audit the runtime dependencies
         working-directory: docker/runner/data

@@ -1,8 +1,7 @@
-import { isPlainObject } from '@internals/shared'
+import { defaultStudioUrl, isPlainObject, publicApiUrl } from '@internals/shared'
+import { wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
-import { wait } from './build.ts'
-import { defaultStudioUrl, publicApiUrl } from './url.ts'
 
 const PUSH_TIMEOUT_MS = 60_000
 /** How long a push keeps retrying a busy runner. */
@@ -71,7 +70,7 @@ export async function pushInput({ studioUrl = defaultStudioUrl, apiKey, runner, 
     const answer = await sendPush({ url, apiKey, body, signal })
     if ('run' in answer) return answer.run
     if (Date.now() + answer.retryAfterMs > deadline) throw answer.refusal
-    await wait(answer.retryAfterMs, signal)
+    await wait({ ms: answer.retryAfterMs, signal })
   }
 }
 

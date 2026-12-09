@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { publicApiUrl, secureUrl } from './url.ts'
+import { publicApiUrl, secureUrl } from './studioUrl.ts'
 
 describe('secureUrl', () => {
   it.each([

@@ -25,6 +25,8 @@
   ],
   "workspaces": {
     "settings": {
+      // `kubb studio build` loads @kubb/build at run time, from the project. The CLI imports only its types.
+      "packages/cli": { "ignoreDependencies": ["@kubb/build"] },
       // The kubb package installs the parsers for its users and imports neither.
       "packages/kubb": { "ignoreDependencies": ["@kubb/parser-md", "@kubb/parser-ts"] },
       // Tests stub these with vi.mock, so they are never installed here.

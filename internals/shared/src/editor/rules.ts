@@ -8,6 +8,11 @@ export function toPluginName(packageName: string): string {
   return packageName.split('/').pop() ?? packageName
 }
 
+/** `plugin-ts` becomes `@kubb/plugin-ts`, the inverse of {@link toPluginName}. A name outside the `plugin-` convention stays as it is. */
+export function toPackageName(name: string): string {
+  return name.startsWith('plugin-') ? `@kubb/${name}` : name
+}
+
 /** `@kubb/plugin-react-query` becomes `pluginReactQuery`, the export a plugin package uses by convention. */
 export function toExportName(packageName: string): string {
   return camelCase(toPluginName(packageName))

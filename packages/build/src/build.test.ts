@@ -1,25 +1,16 @@
 import { existsSync, mkdtempSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { gunzipSync } from 'node:zlib'
+import { type BuildUploadMetadata, hashOf } from '@internals/shared'
 import { defineExtension, resolveCacheDir } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
-import { x } from 'tinyexec'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hashOf } from './generations.ts'
-import type { BuildUploadMetadata } from './protocol.ts'
-import { createBuild, createBuildPackage, loadTsdown } from './build.ts'
-import { projectConfig as makeConfig } from './testing.ts'
-
-// Passes through, so `output.postGenerate` still runs, unless a test stubs one call.
-vi.mock('tinyexec', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('tinyexec')>()
-  return { ...actual, x: vi.fn(actual.x) }
-})
-
-const missingTsdown = Object.assign(new Error("Cannot find package 'tsdown' imported from /project"), { code: 'ERR_MODULE_NOT_FOUND' })
+import { createBuild } from './build.ts'
+import { projectConfig as makeConfig, readManifest, readTarEntries } from './testing.ts'
 
 const projectRoots: Array<string> = []
 function projectConfig(options: Parameters<typeof makeConfig>[0] = {}) {
@@ -33,150 +24,6 @@ afterEach(async () => {
     await Promise.all([rm(root, { recursive: true, force: true }), rm(resolveCacheDir(root), { recursive: true, force: true })])
 })
 
-/**
- * Reads back the path (USTAR `prefix` + `name`) and content of every entry in a tarball.
- */
-function readTarEntries(tar: Buffer): Array<{ path: string; content: string }> {
-  const entries: Array<{ path: string; content: string }> = []
-  let offset = 0
-
-  while (offset + 512 <= tar.length) {
-    const header = tar.subarray(offset, offset + 512)
-    if (header.every((byte) => byte === 0)) break
-
-    const name = header.subarray(0, 100).toString('utf8').replace(/\0.*$/s, '')
-    const prefix = header.subarray(345, 500).toString('utf8').replace(/\0.*$/s, '')
-    const size = Number.parseInt(header.subarray(124, 136).toString('ascii').replace(/\0.*$/s, '').trim(), 8)
-    offset += 512
-
-    entries.push({ path: prefix ? `${prefix}/${name}` : name, content: tar.subarray(offset, offset + size).toString('utf8') })
-    offset += Math.ceil(size / 512) * 512
-  }
-
-  return entries
-}
-
-type Manifest = {
-  name: string
-  version: string
-  peerDependencies: Record<string, string>
-  type: string
-  main?: string
-  module?: string
-  exports: Record<string, { import: string; require: string }>
-}
-
-function readManifest(bytes: Buffer): Manifest {
-  const entry = readTarEntries(gunzipSync(bytes)).find(({ path }) => path === 'package/package.json')
-  if (!entry) throw new Error('Tarball has no package/package.json')
-
-  return JSON.parse(entry.content) as Manifest
-}
-
-describe('createBuildPackage', () => {
-  it('packs the sources, a dist build and a manifest whose barrel fields point at dist/index', async () => {
-    const bytes = await createBuildPackage({
-      files: { 'src/index.ts': 'export const answer = 42' },
-      packageInfo: { name: '@kubb/build-test', version: '1.2.3', peerDependencies: { typescript: '^5.0.0' } },
-    })
-
-    const entries = readTarEntries(gunzipSync(bytes))
-    expect(entries.map((entry) => entry.path)).toStrictEqual([
-      'package/package.json',
-      'package/src/index.ts',
-      'package/dist/index.cjs',
-      'package/dist/index.mjs',
-    ])
-    expect(entries[1]?.content).toBe('export const answer = 42')
-    expect(readManifest(bytes)).toStrictEqual({
-      name: '@kubb/build-test',
-      version: '1.2.3',
-      peerDependencies: { typescript: '^5.0.0' },
-      type: 'module',
-      main: './dist/index.cjs',
-      module: './dist/index.mjs',
-      exports: { '.': { import: './dist/index.mjs', require: './dist/index.cjs' }, './*': { import: './dist/*.mjs', require: './dist/*.cjs' } },
-    })
-  })
-
-  it('normalizes absolute generated file paths', async () => {
-    const bytes = await createBuildPackage({
-      files: { '/home/runner/work/plugins/plugins/examples/advanced/src/gen/index.ts': 'export {}' },
-      packageInfo: { name: '@kubb/build-test', version: '1.2.3', peerDependencies: {} },
-    })
-
-    const tarball = gunzipSync(bytes).toString('utf8')
-    expect(tarball).toContain('package/src/gen/index.ts')
-    expect(tarball).not.toContain('package/home/runner')
-  })
-
-  it('preserves nested dist output paths from an unbundled multi-file build', async () => {
-    const bytes = await createBuildPackage({
-      files: {
-        'src/index.ts': "export { helper } from './nested/helper.ts'",
-        'src/nested/helper.ts': 'export const helper = 1',
-      },
-      packageInfo: { name: '@kubb/build-test', version: '1.2.3', peerDependencies: {} },
-    })
-
-    const paths = readTarEntries(gunzipSync(bytes)).map((entry) => entry.path)
-    expect(paths).toContain('package/dist/nested/helper.mjs')
-    expect(paths).toContain('package/dist/nested/helper.cjs')
-  })
-
-  it('ignores a tsdown config in the project', async () => {
-    const project = await mkdtemp(join(tmpdir(), 'kubb-build-tsdown-'))
-    projectRoots.push(project)
-    await writeFile(join(project, 'tsdown.config.mjs'), "export default { outExtensions: () => ({ js: '.js' }) }\n")
-    using _ = vi.spyOn(process, 'cwd').mockReturnValue(project)
-
-    const bytes = await createBuildPackage({
-      files: { 'src/index.ts': 'export const answer = 42' },
-      packageInfo: { name: '@kubb/build-test', version: '1.2.3', peerDependencies: {} },
-    })
-
-    expect(readTarEntries(gunzipSync(bytes)).map((entry) => entry.path)).toContain('package/dist/index.mjs')
-  })
-
-  it('builds with the tsdown on PATH when the project has none', async () => {
-    vi.mocked(x).mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' } as never)
-
-    const build = await loadTsdown({ load: () => Promise.reject(missingTsdown), detect: async () => 'tsdown' })
-    await build({ configFile: '/work/tsdown.config.mjs' })
-
-    expect(vi.mocked(x)).toHaveBeenCalledWith(
-      'tsdown',
-      ['--config', '/work/tsdown.config.mjs', '--logLevel', 'error'],
-      expect.objectContaining({ throwOnError: false }),
-    )
-  })
-
-  it('names the build error when the tsdown on PATH fails, without its stack', async () => {
-    const stderr = ' ERROR  Error: Build failed with 1 error:\n[PARSE_ERROR] Unexpected token\n    at build (file:///tsdown/rolldown/index.mjs:48:22)'
-    vi.mocked(x).mockResolvedValueOnce({ exitCode: 1, stdout: '', stderr } as never)
-
-    const build = await loadTsdown({ load: () => Promise.reject(missingTsdown), detect: async () => 'tsdown' })
-
-    await expect(build({ configFile: '/work/tsdown.config.mjs' })).rejects.toMatchObject({
-      message: "Could not compile the build's dist files:  ERROR  Error: Build failed with 1 error:\n[PARSE_ERROR] Unexpected token",
-    })
-  })
-
-  it('asks to install tsdown when neither the project nor PATH has it', async () => {
-    await expect(loadTsdown({ load: () => Promise.reject(missingTsdown), detect: async () => null })).rejects.toMatchObject({
-      diagnostic: { help: 'Run `npm i -D tsdown --legacy-peer-deps` in the project, or `npm i -g tsdown` in CI. kubb-labs/action installs it for you.' },
-    })
-  })
-
-  it('keeps other load errors, such as a dependency tsdown itself misses', async () => {
-    const missing = Object.assign(new Error("Cannot find package 'rolldown' imported from /node_modules/tsdown/dist/index.mjs"), {
-      code: 'ERR_MODULE_NOT_FOUND',
-    })
-
-    await expect(loadTsdown({ load: () => Promise.reject(missing) })).rejects.toBe(missing)
-  })
-})
-
 describe('createBuild', () => {
   const options = { apiKey: 'kubb_key', id: 'gh:1:pr-2', name: 'acme/api#2', packageName: '@acme/api', version: '1.0.0', commit: 'abc' }
   const published = {
@@ -187,10 +34,34 @@ describe('createBuild', () => {
     runner: { id: 'runner-1', name: 'ci', slug: 'ci' },
   }
 
+  it('packs a project that has no tsdown in its dependencies or on PATH', async () => {
+    const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-build-no-tsdown-'))
+    projectRoots.push(projectRoot)
+    await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ name: '@acme/api', version: '1.0.0', devDependencies: { kubb: '^5.0.0' } }))
+    expect(() => createRequire(join(projectRoot, 'package.json')).resolve('tsdown')).toThrow()
+    vi.stubEnv('PATH', dirname(process.execPath))
+    using _cwd = vi.spyOn(process, 'cwd').mockReturnValue(projectRoot)
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+
+    try {
+      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] }).publish()).resolves.toStrictEqual(
+        published,
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+
+    const body = fetchMock.mock.calls[0]![1]!.body as FormData
+    const tarball = Buffer.from(await (body.get('tarball') as Blob).arrayBuffer())
+    const paths = readTarEntries(gunzipSync(tarball)).map((entry) => entry.path)
+    expect(paths).toContain('package/src/gen/pet.ts')
+    expect(paths.filter((path) => /^package\/dist\/.+\.(?:mjs|cjs)$/.test(path))).toHaveLength(2)
+  })
+
   it('sends one multipart request with the metadata, the runner-compatible hashes and the tarball', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(published)
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(published)
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.studio.test/v1/builds')
@@ -226,7 +97,7 @@ describe('createBuild', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, plugins: [...config.plugins, pluginX] }] })
+      await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, plugins: [...config.plugins, pluginX] }] }).publish()
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
     }
@@ -245,7 +116,11 @@ describe('createBuild', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await createBuild({ ...options, studioUrl: 'https://studio.test', configs: [{ ...config, output: { ...config.output, postGenerate: [rewrite] } }] })
+      await createBuild({
+        ...options,
+        studioUrl: 'https://studio.test',
+        configs: [{ ...config, output: { ...config.output, postGenerate: [rewrite] } }],
+      }).publish()
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
     }
@@ -260,7 +135,7 @@ describe('createBuild', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      await createBuild({ ...options, studioUrl: 'https://studio.test', configs })
+      await createBuild({ ...options, studioUrl: 'https://studio.test', configs }).publish()
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
     }
@@ -279,7 +154,7 @@ describe('createBuild', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch')
 
     try {
-      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs })).rejects.toThrow('Cannot read the spec')
+      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs }).publish()).rejects.toThrow('Cannot read the spec')
       expect(existsSync(join(projectRoot, 'src/gen/order.ts'))).toBe(true)
     } finally {
       await Promise.all([rm(projectRoot, { recursive: true, force: true }), rm(resolveCacheDir(projectRoot), { recursive: true, force: true })])
@@ -298,23 +173,23 @@ describe('createBuild', () => {
   ])('throws when Studio answers with %s', async (_label, body) => {
     using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status: 201 }))
 
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
       'Kubb Studio returned no build (status 201)',
     )
   })
 
   it('returns a build whose optional fields are well formed', async () => {
     const changes = { base: null, added: ['src/gen/pet.ts'], modified: [], deleted: [] }
-    const build = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
-    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build }, { status: 201 }))
+    const stored = { ...published, webUrl: '/acme/api/2', changes, branchChanges: { ...changes, baseFound: false } }
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: stored }, { status: 201 }))
 
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).resolves.toStrictEqual(build)
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).resolves.toStrictEqual(stored)
   })
 
   it('sends the repository and the pull request of the CI run', async () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
-    await createBuild({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+    await createBuild({ ...options, repository: 'acme/api', pullRequestNumber: 2, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(JSON.parse(String((init.body as FormData).get('metadata'))) as BuildUploadMetadata).toMatchObject({
@@ -328,7 +203,7 @@ describe('createBuild', () => {
     const pending = (headers?: HeadersInit) => new Response(null, { status: 202, headers })
 
     /**
-     * Runs `createBuild` on a fake clock and returns the seconds between the answer to each request and the next request.
+     * Runs `build` on a fake clock and returns the seconds between the answer to each request and the next request.
      */
     async function publish(responses: Array<() => Response>, fallback: () => Response = () => new Response(null, { status: 200 })) {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
@@ -341,9 +216,11 @@ describe('createBuild', () => {
       })
 
       let settled = false
-      const result = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).finally(() => {
-        settled = true
-      })
+      const result = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+        .publish()
+        .finally(() => {
+          settled = true
+        })
       result.catch(() => {})
       while (!settled) {
         await vi.advanceTimersByTimeAsync(500)
@@ -413,8 +290,30 @@ describe('createBuild', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(Response.json({ message: 'Build limit reached', data: { upgradeUrl: 'https://kubb.studio/billing' } }, { status: 402 }))
 
-    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toThrow(
+    await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publish()).rejects.toThrow(
       'Kubb Studio refused the build (status 402): Build limit reached. Upgrade at https://kubb.studio/billing.',
     )
+  })
+
+  it('generates and packs without uploading, and publishes what those steps made', async () => {
+    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+    const build = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+
+    const generated = await build.generate()
+    const tarball = await build.pack()
+
+    expect(generated.files).toStrictEqual({ 'src/gen/pet.ts': 'export const pet = 1\n' })
+    expect(readManifest(tarball)).toMatchObject({ name: '@acme/api', version: '1.0.0' })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await build.publish()
+
+    const body = fetchMock.mock.calls[0]![1]!.body as FormData
+    expect(await build.generate()).toBe(generated)
+    expect(Buffer.from(await (body.get('tarball') as Blob).arrayBuffer()).equals(tarball)).toBe(true)
+  })
+
+  it('refuses a plaintext Studio URL when the build is created', () => {
+    expect(() => createBuild({ ...options, studioUrl: 'http://studio.example.com', configs: [] })).toThrow('Refusing to reach Kubb Studio')
   })
 })

@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PublishedBuild } from '@kubb/studio/protocol'
+import type { PublishedBuild } from '@kubb/build'
 import type { BuildOptions } from './run.ts'
 
 vi.mock('../../config.ts', () => ({
@@ -19,12 +19,13 @@ vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn().mockRejectedValue(new Error('ENOENT')),
 }))
-vi.mock('@kubb/studio', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@kubb/studio')>()),
-  createBuild: vi.fn(),
+const { publishBuild } = vi.hoisted(() => ({
+  publishBuild: vi.fn<(options: import('@kubb/build').BuildOptions) => Promise<import('@kubb/build').PublishedBuild>>(),
+}))
+vi.mock('./loadBuild.ts', () => ({
+  loadBuild: vi.fn(async () => ({ createBuild: (options: import('@kubb/build').BuildOptions) => ({ publish: () => publishBuild(options) }) })),
 }))
 
-const { createBuild } = await import('@kubb/studio')
 const { detectCi } = await import('./ci.ts')
 const { formatBranchChanges, formatChanges, build } = await import('./build.ts')
 
@@ -63,7 +64,7 @@ function printedJson() {
 const printedDiagnostics = () => printedJson().diagnostics as Array<{ code: string; message: string }>
 
 beforeEach(() => {
-  vi.mocked(createBuild).mockResolvedValue(published)
+  vi.mocked(publishBuild).mockResolvedValue(published)
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
   process.env.KUBB_TOKEN = 'ci-token'
@@ -79,7 +80,7 @@ describe('build', () => {
   it('publishes under the detected CI identity, with the CI key and commit', async () => {
     await build(baseOptions())
 
-    expect(vi.mocked(createBuild)).toHaveBeenCalledWith(
+    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(
       expect.objectContaining({
         studioUrl: 'http://localhost:3000',
         apiKey: 'ci-token',
@@ -106,7 +107,7 @@ describe('build', () => {
   })
 
   it('prints the diagnostics as one JSON line when a --json run fails, then fails', async () => {
-    vi.mocked(createBuild).mockImplementationOnce(async ({ hooks }) => {
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ hooks }) => {
       await hooks?.callHook('kubb:diagnostic', {
         diagnostic: { code: 'KUBB_INVALID_SPEC', severity: 'warning', message: 'Missing $ref pointer.' },
       } as never)
@@ -134,7 +135,7 @@ describe('build', () => {
   })
 
   it('leaves out the error that only restates the reported ones, and adds an uncoded problem from kubb:error once', async () => {
-    vi.mocked(createBuild).mockImplementationOnce(async ({ hooks }) => {
+    vi.mocked(publishBuild).mockImplementationOnce(async ({ hooks }) => {
       await hooks?.callHook('kubb:diagnostic', {
         diagnostic: { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition for #/components/schemas/Missing.' },
       } as never)
@@ -151,7 +152,7 @@ describe('build', () => {
   })
 
   it('lists each error of an AggregateError on its own', async () => {
-    vi.mocked(createBuild).mockRejectedValueOnce(new AggregateError([new Error('first config failed'), new Error('second config failed')], 'two failed'))
+    vi.mocked(publishBuild).mockRejectedValueOnce(new AggregateError([new Error('first config failed'), new Error('second config failed')], 'two failed'))
 
     await expect(build(baseOptions({ json: true }))).rejects.toThrow('two failed')
 
@@ -164,25 +165,25 @@ describe('build', () => {
     await expect(build(baseOptions({ json: true }))).rejects.toThrow('KUBB_TOKEN')
 
     expect(printedJson()).toStrictEqual({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'KUBB_INVALID_ARGUMENT' })] })
-    expect(createBuild).not.toHaveBeenCalled()
+    expect(publishBuild).not.toHaveBeenCalled()
   })
 
   it("compares with the base branch's runner, and labels those changes with the branch", async () => {
     vi.mocked(detectCi).mockReturnValueOnce({ id: 'gh:123:42', name: 'acme/api#42', base: { branch: 'main', id: 'gh:123:refs/heads/main' } })
-    vi.mocked(createBuild).mockResolvedValue({ ...published, branchChanges })
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, branchChanges })
 
     await build(baseOptions({ json: true }))
 
-    expect(vi.mocked(createBuild)).toHaveBeenCalledWith(expect.objectContaining({ baseId: 'gh:123:refs/heads/main' }))
+    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(expect.objectContaining({ baseId: 'gh:123:refs/heads/main' }))
     expect(printedJson().branchChanges).toStrictEqual({ ...branchChanges, branch: 'main' })
   })
 
   it('compares with the runner --base-id names on any CI, labeled with that id', async () => {
-    vi.mocked(createBuild).mockResolvedValue({ ...published, branchChanges })
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, branchChanges })
 
     await build(baseOptions({ json: true, id: 'jenkins:api:pr-12', baseId: 'jenkins:api:main' }))
 
-    expect(vi.mocked(createBuild)).toHaveBeenCalledWith(expect.objectContaining({ id: 'jenkins:api:pr-12', baseId: 'jenkins:api:main' }))
+    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(expect.objectContaining({ id: 'jenkins:api:pr-12', baseId: 'jenkins:api:main' }))
     expect(printedJson().branchChanges).toStrictEqual({ ...branchChanges, branch: 'jenkins:api:main' })
   })
 
@@ -193,7 +194,7 @@ describe('build', () => {
     await build(baseOptions({ id: 'custom:pr-42' }))
     await build(baseOptions({ id: 'custom:main', baseId: 'custom:main' }))
 
-    expect(vi.mocked(createBuild).mock.calls.map(([options]) => options.baseId)).toStrictEqual([undefined, undefined])
+    expect(vi.mocked(publishBuild).mock.calls.map(([options]) => options.baseId)).toStrictEqual([undefined, undefined])
   })
 
   it('passes on the repository and the pull request of the run, with a custom --id too', async () => {
@@ -203,7 +204,7 @@ describe('build', () => {
     await build(baseOptions())
     await build(baseOptions({ id: 'custom:pr-42' }))
 
-    expect(vi.mocked(createBuild).mock.calls.map(([options]) => [options.id, options.repository, options.pullRequestNumber])).toStrictEqual([
+    expect(vi.mocked(publishBuild).mock.calls.map(([options]) => [options.id, options.repository, options.pullRequestNumber])).toStrictEqual([
       ['gh:123:42', 'acme/api', 42],
       ['custom:pr-42', 'acme/api', 42],
     ])
@@ -219,7 +220,7 @@ describe('build', () => {
   })
 
   it('prints the Studio page, the diff and the install command, and numbers the build when Studio sends them', async () => {
-    vi.mocked(createBuild).mockResolvedValue({
+    vi.mocked(publishBuild).mockResolvedValue({
       ...published,
       number: 182,
       webUrl: '/kubb-labs/petstore/182',
@@ -241,7 +242,7 @@ describe('build', () => {
   })
 
   it('reports a failed publish and passes its error on', async () => {
-    vi.mocked(createBuild).mockRejectedValue(new Error('Kubb Studio refused the build (status 402): Build limit reached.'))
+    vi.mocked(publishBuild).mockRejectedValue(new Error('Kubb Studio refused the build (status 402): Build limit reached.'))
 
     await expect(build(baseOptions())).rejects.toThrow('Build limit reached')
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Build failed')
@@ -251,7 +252,7 @@ describe('build', () => {
     delete process.env.KUBB_TOKEN
 
     await expect(build(baseOptions())).rejects.toThrow('KUBB_TOKEN')
-    expect(createBuild).not.toHaveBeenCalled()
+    expect(publishBuild).not.toHaveBeenCalled()
   })
 
   it('falls back to package.json when only one of --name or --package-version is given, and fails when none exists', async () => {

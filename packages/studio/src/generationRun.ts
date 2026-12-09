@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { forEachChangedFile } from '@internals/shared'
+import { forEachChangedFile, hashOf } from '@internals/shared'
 import { getErrorMessage, isPathInside, mkdtemp, read, rm, toError } from '@internals/utils'
 import {
   Diagnostics,
@@ -20,7 +20,7 @@ import {
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
-import { generate, type GenerationStore, hashOf } from './generations.ts'
+import { generate, type GenerationStore } from './generations.ts'
 import {
   RunnerMessage,
   type RunnerPermissions,

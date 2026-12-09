@@ -29,7 +29,7 @@ flowchart LR
 ## Prerequisites
 
 - A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
-- `tsdown`, which compiles the build's `dist` files. Add it with `npm i -D tsdown --legacy-peer-deps` (npm 10 needs the flag for tsdown's optional peers), or put it on `PATH` in CI with `npm i -g tsdown`. [kubb-labs/action](/docs/5.x/reference/github-actions#kubb-version) does that for you. Kubb 5.28.5 and earlier need the dev dependency.
+- `@kubb/build` as a devDependency, at the same version as `kubb`. Add it with `npm i -D @kubb/build`.
 - Two Studio API keys, created under **Settings › Developers › Tokens**:
 
 | Key type | Store it as                                               | Used for                                 |

@@ -1,14 +1,14 @@
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs, getElapsedMs, read } from '@internals/utils'
 import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
-import { createBuild } from '@kubb/studio'
-import type { BranchBuildChanges, BuildChanges, PublishedBuild } from '@kubb/studio/protocol'
+import type { BranchBuildChanges, BuildChanges, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { type CiContext, detectCi } from './ci.ts'
+import { loadBuild } from './loadBuild.ts'
 import { type BuildOptions, loadProjectConfigs, runStudio } from './run.ts'
 import type { command } from '../../commands/studio/build.ts'
 import type { CommandRunner } from 'gunshi'
@@ -206,7 +206,7 @@ async function resolvePackage(options: BuildOptions): Promise<{ name: string; ve
 }
 
 /**
- * Generates the project, packs it, and publishes it to Kubb Studio in one request, under the CI
+ * Generates the project, packs it, and publishes it to Kubb Studio with `@kubb/build`, under the CI
  * runner the run's identity names. A `--json` run that fails at any step prints the failure as JSON.
  */
 export async function build(options: BuildOptions): Promise<void> {
@@ -231,9 +231,10 @@ export async function build(options: BuildOptions): Promise<void> {
 
   try {
     const token = resolveToken()
-    const { configs } = await loadProjectConfigs(options)
+    const { configPath, configs } = await loadProjectConfigs(options)
     const ci = resolveCiIdentity(options)
     const pkg = await resolvePackage(options)
+    const { createBuild } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()] })
     const published = await createBuild({
       studioUrl: options.studioUrl,
       apiKey: token,
@@ -247,7 +248,7 @@ export async function build(options: BuildOptions): Promise<void> {
       baseId: ci.base?.id,
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
-    })
+    }).publish()
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     step(`✓ Packed ${result.name ?? pkg.name}@${result.version ?? pkg.version}`)

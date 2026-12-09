@@ -143,7 +143,7 @@ jobs:
           VERSION: ${{ steps.runner-version.outputs.version }}
         run: |
           npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
-            "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION"
+            "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
 
       - name: Set up QEMU
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
@@ -165,10 +165,11 @@ jobs:
           load: true
           tags: kubb-runner:smoke
 
+      # The image may ship more, such as @kubb/build, which `kubb studio build` loads and the server does not.
       - name: Check runner dependency names
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         working-directory: docker/runner
-        run: node -e "const assert = require('node:assert/strict'); const build = require('./package.json').dependencies; const runtime = require('./data/package.json').dependencies; assert.deepEqual(Object.keys(build).sort(), Object.keys(runtime).sort())"
+        run: node -e "const assert = require('node:assert/strict'); const build = Object.keys(require('./package.json').dependencies); const runtime = Object.keys(require('./data/package.json').dependencies); assert.deepEqual(build.filter((name) => !runtime.includes(name)), [])"
 
       - name: Audit runner runtime dependencies
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
@@ -181,6 +182,7 @@ jobs:
           docker run --rm --env KUBB_DISABLE_TELEMETRY=1 --entrypoint sh kubb-runner:smoke -ec '
             cd /kubb/runner/data
             test ! -d node_modules/@kubb/plugin-ts
+            test -f node_modules/@kubb/build/package.json
             node --input-type=module -e "import config from \"./kubb.config.ts\"; if (config.plugins.some(({ name }) => name !== \"plugin-barrel\")) process.exit(1)"
             node node_modules/kubb/bin/kubb.js generate
           '

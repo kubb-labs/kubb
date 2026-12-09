@@ -43,10 +43,11 @@ When an extension's options change here, update its `docs/options.md` in the sam
 
 ## Kubb Studio
 
-`@kubb/studio` holds only the connection between Kubb Studio and a runner: `kubb studio`, CI builds, MCP, and the Docker runner. That covers pairing, the socket and its wire types, the commands Studio calls on an agent, and the checks that must run where Kubb runs, such as permissions and output path limits.
+`@kubb/studio` holds only the connection between Kubb Studio and a runner: `kubb studio`, MCP, and the Docker runner. That covers pairing, the socket and its wire types, the commands Studio calls on an agent, and the checks that must run where Kubb runs, such as permissions and output path limits.
 
 - Logic that turns what a runner sends into a Studio feature, such as diffs or code index lookups, belongs in [kubb-labs/platform](https://github.com/kubb-labs/platform). It ships with a Studio deploy and stays closed source.
 - The agent sends raw facts. Keep work on the agent only when it needs the user's machine: the config, the plugins, the parser, or the adapter.
+- CI builds live in `@kubb/build` (`packages/build`). Its `createBuild()` returns a build that generates, packs, and publishes, and brings the tsdown it packs with. `kubb studio build` loads it from the project. It is an optional peer of the CLI, so a project that publishes builds installs it.
 - The Docker runner lives in `docker/runner/` and ships as `kubblabs/kubb-runner`. Its sample config starts with an empty plugin list.
 - The `kubb` CLI and kubb-labs/platform are the only consumers, so `@kubb/studio` can break its API. Update both in the same change.
 

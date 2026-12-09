@@ -1,10 +1,9 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { getInputPath, positionInSpec } from '@internals/shared'
+import { getInputPath, positionInSpec, relativeStoragePath } from '@internals/shared'
 import { read } from '@internals/utils'
 import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
 import { type GenerationEvent, type GenerationEventPayloads, type GenerationEventType, generationEventTypes } from './protocol.ts'
-import { relativeStoragePath } from './generations.ts'
 
 /** How each published hook's context becomes its wire payload; a hook without a projection fails to compile. */
 type Projections = { [Type in GenerationEventType]: (...args: KubbHooks[Type]) => GenerationEventPayloads[Type] }

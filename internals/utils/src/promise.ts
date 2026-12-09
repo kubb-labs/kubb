@@ -110,17 +110,11 @@ function createStore<TKey, TValue>({ weak, max }: { weak?: boolean; max?: number
 memo.create = createStore
 
 export type InParallelOptions<TItem> = {
-  /**
-   * Items to work through, handed out in order.
-   */
+  /** Items to work through, handed out in order. */
   items: ReadonlyArray<TItem>
-  /**
-   * How many items may be in flight at once.
-   */
+  /** How many items may be in flight at once. */
   limit: number
-  /**
-   * Runs once per item, with the item's position so a caller can report progress.
-   */
+  /** Runs once per item, with the item's position so a caller can report progress. */
   run(item: TItem, index: number): Promise<void>
 }
 
@@ -152,4 +146,24 @@ export async function inParallel<TItem>({ items, limit, run }: InParallelOptions
   }
 
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()))
+}
+
+/**
+ * Resolves after `ms`, or rejects with the reason of `signal` once it aborts.
+ *
+ * @example
+ * `await wait({ ms: 2_000, signal })`
+ */
+export function wait({ ms, signal }: { ms: number; signal?: AbortSignal }): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', abort, { once: true })
+  })
 }

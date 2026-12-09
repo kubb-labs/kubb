@@ -1,10 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { inParallel, isPathInside, isRealPathInside } from '@internals/utils'
+import { generationFailure, hashOf, relativeStoragePath } from '@internals/shared'
 import { ast, type InputNode } from '@kubb/ast'
-import { type Config, type Diagnostic, Diagnostics, fsStorage, getInputKind, type Harness, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { type Config, fsStorage, getInputKind, type Harness, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
 import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
@@ -16,13 +17,6 @@ const INDEX_KEY = 'studio/generations.json'
  * Files a run produced, or the output directory held, keyed by path relative to `root`.
  */
 export type SourceFiles = { storage: Storage; root: string; paths: Set<string> }
-
-/**
- * The path form {@link SourceFiles} keys on: relative to `root`, with forward slashes.
- */
-export function relativeStoragePath({ root, filePath }: { root: string; filePath: string }): string {
-  return (isAbsolute(filePath) ? relative(resolve(root), filePath) : filePath).replaceAll('\\', '/')
-}
 
 /**
  * A set as kept in the store.
@@ -45,11 +39,6 @@ export type KeptGeneration = {
 }
 
 /**
- * The content fingerprint Studio compares builds by. Runner generations and CI uploads must agree on it.
- */
-export const hashOf = (content: string) => createHash('sha1').update(content).digest('hex').slice(0, 16)
-
-/**
  * The bytes `entries` keep on disk: output, written files, and the kept input and document.
  */
 const totalBytes = (entries: Array<KeptGeneration>) =>
@@ -70,20 +59,6 @@ export function resolveGenerationLimits(): { maxCount: number; maxMb: number } {
     maxCount: Math.max(1, Math.floor(positiveNumber(process.env.KUBB_RUNNER_MAX_GENERATIONS) ?? 8)),
     maxMb: positiveNumber(process.env.KUBB_RUNNER_MAX_GENERATIONS_MB) ?? 100,
   }
-}
-
-/**
- * Folds error-severity diagnostics into one thrown error so logs name the failing plugin or pass.
- */
-export function generationFailure(diagnostics: ReadonlyArray<Diagnostic>): Error {
-  const reasons = diagnostics
-    .filter(Diagnostics.isProblem)
-    .filter((diagnostic) => diagnostic.severity === 'error')
-    .map((diagnostic) => (diagnostic.plugin ? `${diagnostic.plugin}: ${diagnostic.message}` : diagnostic.message))
-
-  if (!reasons.length) return new Error('Generation failed')
-
-  return new Error(`Generation failed: ${reasons.length} error${reasons.length === 1 ? '' : 's'}: ${reasons.join('; ')}`)
 }
 
 /**
