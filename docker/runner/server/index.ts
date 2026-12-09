@@ -1,6 +1,7 @@
-import { createServer } from 'node:http'
 import runnerPackage from '../package.json' with { type: 'json' }
 import { createRunner } from './studio.ts'
+import { createHealthServer } from './utils/healthServer.ts'
+import { createHeartbeat } from './utils/heartbeat.ts'
 import { logger } from './utils/logger.ts'
 
 try {
@@ -10,48 +11,22 @@ try {
 }
 
 const shutdown = new AbortController()
-const version = runnerPackage.version
-const server = createServer((request, response) => {
-  if (request.method !== 'GET' || request.url !== '/api/health') {
-    response.writeHead(404).end()
-    return
-  }
-  response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ status: 'ok', version }))
-})
-server.on('error', (error) => {
-  logger.error('runner:boot', error.message)
-  process.exitCode = 1
-  shutdown.abort()
-})
-server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '0.0.0.0')
 
-function stop() {
+function stop(): void {
   shutdown.abort()
 }
+
 process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 
-const monitor = process.env.KUBB_RUNNER_HEARTBEAT_URL
-const timer = monitor
-  ? setInterval(() => {
-      void fetch(monitor, { signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(10_000)]) })
-        .then((response) => {
-          if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        })
-        .catch((error: unknown) => {
-          if (!shutdown.signal.aborted)
-            logger.warn('runner:heartbeat', 'Monitoring ping failed', { message: error instanceof Error ? error.name : 'Unknown error' })
-        })
-    }, 5 * 60_000)
-  : undefined
-shutdown.signal.addEventListener(
-  'abort',
-  () => {
-    clearInterval(timer)
-    server.close()
-  },
-  { once: true },
-)
+createHealthServer({ version: runnerPackage.version, signal: shutdown.signal })
+  .listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? '0.0.0.0' })
+  .catch((error: Error) => {
+    logger.error('runner:boot', error.message)
+    process.exitCode = 1
+    stop()
+  })
+createHeartbeat({ url: process.env.KUBB_RUNNER_HEARTBEAT_URL, signal: shutdown.signal }).start()
 
 try {
   await createRunner({ signal: shutdown.signal }).run()

@@ -186,9 +186,11 @@
   "internals/shared/src/fileChanges.test.ts": "Pins the added, modified and deleted counts and line totals that kubb generate and a Kubb Studio run print: diffOutput with and without clean, diffFile, deletion fingerprints, and FileChangeTracker on a live run.",
   "docker/runner/server/defaultConfig.test.ts": "Pins the shipped config to Kubb’s built-in barrel hook, with no bundled extensions.",
   "docker/runner/server/studio.test.ts": "Runner pairing, token reuse, rejection and replica lifecycle; the public runner surface.",
+  "docker/runner/server/utils/configLoader.test.ts": "Config loading golden path: function, array, reload, and actionable errors.",
+  "docker/runner/server/utils/healthServer.test.ts": "Health route the image's health check calls, and its shutdown; the public runner surface.",
+  "docker/runner/server/utils/heartbeat.test.ts": "Monitoring pings stop on shutdown and keep the monitoring URL out of the log; security.",
   "docker/runner/server/utils/logger.test.ts": "Log line format Studio operators read, and token masking in logged errors; security.",
-  "docker/runner/server/utils/loadConfigs.test.ts": "Config loading golden path: function, array, reload, and actionable errors.",
-  "docker/runner/server/utils/refreshProject.test.ts": "Start-up package refresh: stamp, failed install, and KUBB_RUNNER_ROOT.",
+  "docker/runner/server/utils/projectRefresher.test.ts": "Start-up package refresh: stamp, failed install, and KUBB_RUNNER_ROOT.",
   "docker/runner/server/utils/runtimeConfig.test.ts": "Env parsing keeps write, config-edit, install, and read grants apart; security.",
   "docker/runner/server/utils/storage.test.ts": "Credentials stored owner-only and per Studio URL; security."
 }
