@@ -5,6 +5,7 @@ Kubb is a code-generation toolkit for generating TypeScript, React-Query, Zod, F
 ## High-level architecture
 
 Kubb is built from:
+
 - Core engine (`@kubb/core`) runs the plugin system and orchestrates code generation
 - Authoring kit (`@kubb/kit`, reached through the `kubb/kit` subpath) bundles the helpers for building plugins, generators, adapters, resolvers, and renderers
 - Adapters (`@kubb/adapter-oas`) transform OpenAPI specs into an AST
@@ -18,18 +19,18 @@ The full folder structure, repository setup, and commands live in
 
 ## Repository setup
 
-| Aspect | Choice |
-| --- | --- |
-| Monorepo | pnpm workspaces + Turborepo |
-| Module system | ESM-only (`type: "module"`) |
-| Node version | 22 |
-| Package manager | pnpm 11+ |
-| Linter | oxlint |
-| Formatter | oxfmt |
-| Bundler | tsdown |
-| Tests | Vitest |
-| Versioning | Changesets |
-| CI/CD | GitHub Actions |
+| Aspect          | Choice                      |
+| --------------- | --------------------------- |
+| Monorepo        | pnpm workspaces + Turborepo |
+| Module system   | ESM-only (`type: "module"`) |
+| Node version    | 22                          |
+| Package manager | pnpm 11+                    |
+| Linter          | oxlint                      |
+| Formatter       | oxfmt                       |
+| Bundler         | tsdown                      |
+| Tests           | Vitest                      |
+| Versioning      | Changesets                  |
+| CI/CD           | GitHub Actions              |
 
 ## Plugin ecosystem
 
@@ -49,6 +50,8 @@ When an extension's options change here, update its `docs/options.md` in the sam
 - The agent sends raw facts. Keep work on the agent only when it needs the user's machine: the config, the plugins, the parser, or the adapter.
 - CI builds live in `@kubb/build` (`packages/build`). Its `createBuild()` returns a build that generates, packs, and publishes, and brings the tsdown it packs with. `kubb studio build` loads it from the project. It is an optional peer of the CLI, so a project that publishes builds installs it.
 - The Docker runner lives in `docker/runner/` and ships as `kubblabs/kubb-runner`. Its sample config starts with an empty plugin list.
+- The browser sandbox lives in `sandbox/`: the machine Studio restores in a tab with Unkernel. Its project also starts with an empty plugin list, and its runner lets Studio add extensions. [sandbox/README.md](sandbox/README.md) covers the build. `@kubb/sandbox` in `packages/sandbox` restores it in the page, from the folder of its own version. It calls `serveRunner` and `lineTransport` from `@kubb/studio`, so check `sandbox/project/runner.mjs` and `sandbox/client.mjs` when the runner API changes.
+- A stable release publishes the npm packages, the runner image, and the sandbox with the same Kubb version, in `release.yml`.
 - The `kubb` CLI and kubb-labs/platform are the only consumers, so `@kubb/studio` can break its API. Update both in the same change.
 
 ## Docs

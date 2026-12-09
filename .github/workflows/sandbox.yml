@@ -1,0 +1,116 @@
+name: Build and Publish Browser Sandbox
+
+# A stable release calls this from release.yml, so the sandbox holds the Kubb version of that release, like the
+# runner image. Run it by hand for a version whose upload failed. sandbox/README.md has the setup.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'The published Kubb version to install on the sandbox disk'
+        required: true
+        type: string
+    secrets:
+      SANDBOX_S3_ACCESS_KEY_ID:
+        required: false
+      SANDBOX_S3_SECRET_ACCESS_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The published Kubb version to install on the sandbox disk. Empty for the latest'
+        required: false
+  # Builds and checks the sandbox without uploading it.
+  pull_request:
+    paths:
+      - 'sandbox/**'
+      # The `unkernel` catalog entry.
+      - 'pnpm-workspace.yaml'
+      - 'docker/runner/data/openapi.yaml'
+      - '.github/workflows/sandbox.yml'
+
+permissions: {}
+
+jobs:
+  sandbox:
+    name: Build and upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # One upload at a time, so two runs for the same folder cannot both find it free. A pull request only builds.
+    concurrency:
+      group: sandbox-${{ github.event_name == 'pull_request' && github.ref || 'upload' }}
+      cancel-in-progress: false
+    env:
+      # Free text, so it reaches the shell through the environment only.
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Unkernel runs its kernel on Node 24 or later.
+      - name: Setup Tools
+        uses: kubb-labs/config/.github/setup@b8c038fe821ddf423bb6752dc0b35a3044091aad # main
+        with:
+          node-version: 24
+          cache: 'false'
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends erofs-utils llvm
+
+      - name: Resolve the Kubb version
+        id: version
+        run: |
+          version="${VERSION:-$(npm view kubb version)}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a stable kubb version: $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Ends with a check: it restores the snapshot, adds an extension from the registry, and generates.
+      - name: Build the sandbox files
+        env:
+          KUBB_VERSION: ${{ steps.version.outputs.version }}
+        run: sandbox/build.sh "$RUNNER_TEMP/sandbox"
+
+      - name: Warn that no bucket is set
+        if: ${{ github.event_name != 'pull_request' && vars.SANDBOX_S3_BUCKET == '' }}
+        run: echo "::warning title=Sandbox not uploaded::Set the SANDBOX_S3_BUCKET repository variable. sandbox/README.md lists the rest."
+
+      - name: Upload
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'kubb-labs/kubb' && vars.SANDBOX_S3_BUCKET != '' }}
+        working-directory: ${{ runner.temp }}/sandbox
+        env:
+          FOLDER: ${{ steps.version.outputs.version }}
+          BUCKET: ${{ vars.SANDBOX_S3_BUCKET }}
+          AWS_ENDPOINT_URL: ${{ vars.SANDBOX_S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: ${{ vars.SANDBOX_S3_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SANDBOX_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SANDBOX_S3_SECRET_ACCESS_KEY }}
+          # S3-compatible stores often refuse the checksum headers the AWS CLI adds by default.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          # A folder never changes once it is uploaded: browsers and the CDN keep its files for a year, and a tab that
+          # restored one snapshot must never read another build's disk.
+          # Only a 404 means the folder is free: any other failure to check stops before an upload could overwrite it.
+          if found="$(aws s3api head-object --bucket "$BUCKET" --key "$FOLDER/kubb.snap.gz" 2>&1)"; then
+            echo "::error::$FOLDER is already uploaded, and an uploaded folder never changes."
+            exit 1
+          fi
+          if ! grep -q '(404)' <<< "$found"; then
+            echo "::error::Could not check whether $FOLDER is uploaded: $found"
+            exit 1
+          fi
+          # A fixed type, so no store adds `Content-Encoding: gzip` to the snapshot, which the page unpacks itself.
+          # The snapshot goes last, so a folder that has it is complete.
+          aws s3 cp . "s3://$BUCKET/$FOLDER/" --recursive --exclude kubb.snap.gz \
+            --content-type application/octet-stream \
+            --cache-control 'public, max-age=31536000, immutable'
+          aws s3 cp kubb.snap.gz "s3://$BUCKET/$FOLDER/kubb.snap.gz" \
+            --content-type application/octet-stream \
+            --cache-control 'public, max-age=31536000, immutable'
+          echo "Uploaded $FOLDER/, which \`@kubb/sandbox\` $FOLDER restores." >> "$GITHUB_STEP_SUMMARY"

@@ -194,5 +194,10 @@
   "docker/runner/server/utils/loadBuild.test.ts": "The runner image loads @kubb/build, or refuses a build with a message naming the missing package.",
   "docker/runner/server/utils/projectRefresher.test.ts": "Start-up package refresh: stamp, failed install, and KUBB_RUNNER_ROOT.",
   "docker/runner/server/utils/runtimeConfig.test.ts": "Env parsing keeps write, config-edit, install, and read grants apart; security.",
-  "docker/runner/server/utils/storage.test.ts": "Credentials stored owner-only and per Studio URL; security."
+  "docker/runner/server/utils/storage.test.ts": "Credentials stored owner-only and per Studio URL; security.",
+  "packages/sandbox/src/Sandbox.test.ts": "A sandbox restores the build of its own version, reports each step, restores kept extensions before it connects, and never leaves a machine running when a start fails, is canceled, or is replaced.",
+  "packages/sandbox/src/ExtensionsStore.test.ts": "Added extensions are kept on the device by Kubb version, position, package name and version, as layers none of which is dropped, and other Kubb versions' are dropped.",
+  "packages/sandbox/src/guestFiles.test.ts": "A save packs the files an add changed, names the extension the project lists, reads manifests without a shell, keeps nothing over 50 MB, and unpacks with the current time.",
+  "packages/sandbox/src/progress.test.ts": "Pins the sandbox's boot lines: a download writes a line per quarter, and console output loses escapes and the kernel's uptime.",
+  "packages/sandbox/src/snapshotCache.test.ts": "The sandbox snapshot is downloaded once per build and kept on the device, older builds dropped, and no failed download kept."
 }

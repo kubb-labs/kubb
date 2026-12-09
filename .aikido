@@ -1,0 +1,6 @@
+# Safe Chain merges these with the exclusions that CI's setup action sets.
+# The browser sandbox follows the latest Unkernel release, so the 48-hour rule skips it.
+safe-chain:
+  npm:
+    minimumPackageAgeExclusions:
+      - unkernel
