@@ -18,15 +18,11 @@ vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn().mockRejectedValue(new Error('ENOENT')),
 }))
-vi.mock('./credentials.ts', () => ({
-  getProjectRoot: vi.fn(() => '/project'),
-  readCredentials: vi.fn(async () => null),
-}))
+vi.mock('./credentials.ts', () => ({ getProjectRoot: vi.fn(() => '/project') }))
 const { publishBuild } = vi.hoisted(() => ({ publishBuild: vi.fn<(typeof import('@kubb/build'))['build']>() }))
 vi.mock('./loadBuild.ts', () => ({ loadBuild: vi.fn(async () => ({ build: publishBuild })) }))
 
 const { detectCi } = await import('./ci.ts')
-const { readCredentials } = await import('./credentials.ts')
 const { read } = await import('@internals/utils')
 const { formatBranchChanges, formatChanges, build } = await import('./build.ts')
 
@@ -109,42 +105,24 @@ describe('build', () => {
     ])
   })
 
-  it('publishes outside CI with the token of the runner this project paired as', async () => {
-    delete process.env.KUBB_TOKEN
-    vi.mocked(detectCi).mockReturnValueOnce(null)
-    vi.mocked(readCredentials).mockResolvedValueOnce({ studioUrl: 'http://localhost:3000', token: 'runner-token', runnerId: 'r-1', runnerSlug: 'laptop' })
-
-    await build(baseOptions())
-
-    const [options] = vi.mocked(publishBuild).mock.calls[0]!
-    expect(options).toMatchObject({
-      runnerToken: 'runner-token',
-      id: expect.stringMatching(/^local:[0-9a-f]{32}$/),
-      name: expect.stringContaining('(project)'),
-    })
-    expect(options).not.toHaveProperty('apiKey')
-    expect(options.baseId).toBeUndefined()
-  })
-
   it('publishes outside CI with KUBB_TOKEN under a local identity', async () => {
     vi.mocked(detectCi).mockReturnValueOnce(null)
 
     await build(baseOptions())
 
-    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'ci-token', id: expect.stringMatching(/^local:/) }))
-    expect(readCredentials).not.toHaveBeenCalled()
+    const [options] = vi.mocked(publishBuild).mock.calls[0]!
+    expect(options).toMatchObject({ apiKey: 'ci-token', id: expect.stringMatching(/^local:[0-9a-f]{32}$/), name: expect.stringContaining('(project)') })
+    expect(options.baseId).toBeUndefined()
   })
 
-  it('fails outside CI without KUBB_TOKEN when the project is not paired with this Studio', async () => {
+  it('fails outside CI without KUBB_TOKEN, asking for a project token', async () => {
     delete process.env.KUBB_TOKEN
-    vi.mocked(detectCi).mockReturnValueOnce(null).mockReturnValueOnce(null)
-    vi.mocked(readCredentials).mockResolvedValueOnce({ studioUrl: 'https://kubb.studio', token: 'runner-token', runnerId: 'r-1', runnerSlug: 'laptop' })
+    vi.mocked(detectCi).mockReturnValueOnce(null)
 
     await expect(build(baseOptions())).rejects.toMatchObject({
-      message: expect.stringContaining('not paired'),
-      diagnostic: { help: expect.stringContaining('kubb studio') },
+      message: expect.stringContaining('KUBB_TOKEN'),
+      diagnostic: { help: expect.stringContaining('Settings › Integrations') },
     })
-    await expect(build(baseOptions())).rejects.toThrow('not paired')
     expect(publishBuild).not.toHaveBeenCalled()
   })
 
@@ -302,12 +280,11 @@ describe('build', () => {
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Build failed')
   })
 
-  it('rejects in CI before generating when KUBB_TOKEN is not set, without reading a pairing', async () => {
+  it('rejects in CI before generating when KUBB_TOKEN is not set', async () => {
     delete process.env.KUBB_TOKEN
 
     await expect(build(baseOptions())).rejects.toThrow('KUBB_TOKEN')
     expect(publishBuild).not.toHaveBeenCalled()
-    expect(readCredentials).not.toHaveBeenCalled()
   })
 
   it("fails with Studio's message when it refuses the version", async () => {

@@ -34,7 +34,7 @@ describe('build', () => {
     runner: { id: 'runner-1', name: 'ci', slug: 'ci' },
   }
 
-  it('publishes from a paired machine a project that has no tsdown in its dependencies or on PATH', async () => {
+  it('publishes from a local run a project that has no tsdown in its dependencies or on PATH', async () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'kubb-build-no-tsdown-'))
     projectRoots.push(projectRoot)
     await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ name: '@acme/api', version: '1.0.0', devDependencies: { kubb: '^5.0.0' } }))
@@ -44,14 +44,17 @@ describe('build', () => {
     using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
 
     try {
-      const paired = { runnerToken: 'runner-token', id: 'local:1', name: 'laptop (api)' }
-      await expect(build({ ...paired, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] })).resolves.toStrictEqual(published)
+      const local = { apiKey: 'kubb_ci_key', id: 'local:1', name: 'laptop (api)', bump: 'minor' as const }
+      await expect(build({ ...local, studioUrl: 'https://studio.test', configs: [projectConfig({ projectRoot })] })).resolves.toStrictEqual(published)
     } finally {
       vi.unstubAllEnvs()
     }
 
-    expect(fetchMock.mock.calls[0]![0]).toBe('https://studio.test/api/builds')
-    const body = fetchMock.mock.calls[0]![1]!.body as FormData
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://api.studio.test/v1/builds')
+    expect(new Headers(init.headers).get('x-api-key')).toBe('kubb_ci_key')
+    const body = init.body as FormData
+    expect(JSON.parse(String(body.get('metadata')))).toMatchObject({ id: 'local:1', bump: 'minor' })
     const tarball = Buffer.from(await (body.get('tarball') as Blob).arrayBuffer())
     const paths = readTarEntries(gunzipSync(tarball)).map((entry) => entry.path)
     expect(paths).toContain('package/src/gen/pet.ts')
@@ -289,23 +292,6 @@ describe('build', () => {
     )
   })
 
-  it("sends a paired runner's token to /api/builds and takes the stored answer without polling", async () => {
-    using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
-
-    await expect(
-      build({ runnerToken: 'runner-token', id: 'local:1', name: 'laptop (api)', bump: 'minor', studioUrl: 'https://studio.test', configs: [projectConfig()] }),
-    ).resolves.toStrictEqual(published)
-
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('https://studio.test/api/builds')
-    const headers = new Headers(init.headers)
-    expect(headers.get('authorization')).toBe('Bearer runner-token')
-    expect(headers.get('x-api-key')).toBeNull()
-    expect(headers.get('prefer')).toBeNull()
-    expect(fetchMock).toHaveBeenCalledOnce()
-    expect(JSON.parse(String((init.body as FormData).get('metadata')))).toMatchObject({ id: 'local:1', bump: 'minor' })
-  })
-
   it("passes on Studio's message when it refuses the version, with what to change", async () => {
     using _ = vi
       .spyOn(globalThis, 'fetch')
@@ -314,6 +300,16 @@ describe('build', () => {
     await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toMatchObject({
       message: 'Kubb Studio refused the build (status 409): Version 1.0.0 already exists in this project. Pick a higher version.',
       diagnostic: { help: expect.stringContaining('--bump') },
+    })
+  })
+
+  it('asks for a token of the right project when the CI runner belongs to another one', async () => {
+    const message = 'This CI runner belongs to project api. Use a token for project api, pass another --id, or delete the runner in Kubb Studio.'
+    using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ message }, { status: 409 }))
+
+    await expect(build({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })).rejects.toMatchObject({
+      message: `Kubb Studio refused the build (status 409): ${message.replace(/\.$/, '')}.`,
+      diagnostic: { help: expect.stringContaining('--id') },
     })
   })
 })

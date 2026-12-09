@@ -15,9 +15,7 @@ export type UploadOptions = {
   /** Studio's builds route, such as `https://api.kubb.studio/v1/builds`. */
   url: URL
   /** Organization CI API key, sent as `x-api-key`. */
-  apiKey?: string
-  /** Token of a paired runner, sent as a bearer token. Studio answers once the build is stored, so nothing polls. */
-  runnerToken?: string
+  apiKey: string
   metadata: BuildUploadMetadata
   /** The gzipped package tarball. */
   tarball: Buffer
@@ -28,16 +26,14 @@ export type UploadOptions = {
  * Publishes a packed build to Studio's builds route in one request. When Studio stores the build in the background,
  * this also waits until it is stored, for five minutes at most.
  */
-export async function upload({ url, apiKey, runnerToken, metadata, tarball, signal }: UploadOptions): Promise<PublishedBuild> {
+export async function upload({ url, apiKey, metadata, tarball, signal }: UploadOptions): Promise<PublishedBuild> {
   const body = new FormData()
   body.set('metadata', JSON.stringify(metadata))
   body.set('tarball', new Blob([new Uint8Array(tarball)], { type: 'application/gzip' }), 'build.tgz')
 
-  // The status route takes an API key only, so a runner token asks for the answer once the build is stored.
-  const headers: Record<string, string> = runnerToken ? { authorization: `Bearer ${runnerToken}` } : { 'x-api-key': apiKey ?? '', prefer: 'respond-async' }
-  const { published, status, headers: responseHeaders } = await send({ url, requestHeaders: headers, body, signal })
+  const { published, status, headers: responseHeaders } = await send({ url, requestHeaders: { 'x-api-key': apiKey, prefer: 'respond-async' }, body, signal })
   // A Studio that stores the build in the request answers 201.
-  if (status === 202 && apiKey) {
+  if (status === 202) {
     const statusUrl = new URL(`${url.pathname}/${encodeURIComponent(published.id)}`, url)
     await waitForStoredBuild({ url: statusUrl, apiKey, delay: pollDelay(responseHeaders), signal })
   }
@@ -124,7 +120,7 @@ async function send({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
       message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message.replace(/\.$/, '')}` : ''}.${upgrade}`,
-      help: helpFor(status),
+      help: helpFor(status, _data?.message),
     })
   }
   const build: unknown = _data?.build
@@ -139,9 +135,10 @@ async function send({
 }
 
 /** What to do about a refused build, by status. */
-function helpFor(status: number): string {
+function helpFor(status: number, message = ''): string {
+  if (status === 409 && message.includes('CI runner')) return 'Use a token for the project of that CI runner, or pass another --id.'
   if (status === 400 || status === 409) return 'Pass another --package-version or --bump, or leave both out for the next version.'
-  if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds, or run `kubb studio` to pair this project again.'
+  if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds.'
   return 'Check your plan, then try again.'
 }
 

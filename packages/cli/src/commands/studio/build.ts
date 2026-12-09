@@ -3,7 +3,7 @@ import { configArg, logLevelArg, studioConnectionArgs } from '../shared.ts'
 
 export const command = define({
   name: 'build',
-  description: 'Generate and publish a Kubb Studio build, from CI or a paired machine.',
+  description: 'Generate and publish a Kubb Studio build with the CI token in KUBB_TOKEN, from CI or locally.',
   examples: ['kubb studio build', 'kubb studio build --bump minor', 'kubb studio build --package-version 2.0.0-beta.1', 'kubb studio build --json'].join('\n'),
   toKebab: true,
   args: {

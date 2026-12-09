@@ -55,7 +55,7 @@ const published = await build({
 compiled `dist` into a tarball, and uploads it to Studio. It resolves with the build Studio stored.
 
 Studio names the package after the project the key builds, and works out the version from `version`, `bump`, or
-`packageJsonVersion`. Pass `runnerToken` instead of `apiKey` to publish as a runner this machine paired as.
+`packageJsonVersion`.
 
 ## Supporting Kubb
 

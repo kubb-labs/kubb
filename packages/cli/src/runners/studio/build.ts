@@ -5,12 +5,12 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { formatMs, getElapsedMs, read } from '@internals/utils'
 import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
-import type { BuildAuth, BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
+import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { type CiContext, detectCi } from './ci.ts'
-import { getProjectRoot, readCredentials } from './credentials.ts'
+import { getProjectRoot } from './credentials.ts'
 import { loadBuild } from './loadBuild.ts'
 import { type BuildOptions, loadProjectConfigs, runStudio } from './run.ts'
 import type { command } from '../../commands/studio/build.ts'
@@ -179,24 +179,16 @@ function createBuildProblems(hooks: Hookable<KubbHooks>): BuildProblems {
   return new BuildProblems(hooks)
 }
 
-/**
- * How the build signs in: the CI key in `KUBB_TOKEN`, else outside CI the token of the runner this project paired as
- * with `kubb studio`, when it paired with the same Studio.
- */
-async function resolveAuth({ studioUrl, inCi }: { studioUrl: string; inCi: boolean }): Promise<BuildAuth> {
-  const apiKey = process.env.KUBB_TOKEN
-  if (apiKey) return { apiKey }
-
-  const credentials = inCi ? null : await readCredentials()
-  if (credentials?.studioUrl === studioUrl) return { runnerToken: credentials.token }
+/** The CI token in `KUBB_TOKEN`, which names the project the build goes to. */
+function resolveToken(): string {
+  const token = process.env.KUBB_TOKEN
+  if (token) return token
 
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidArgument,
     severity: 'error',
-    message: inCi ? 'A CI token is required. Set KUBB_TOKEN.' : 'This project is not paired with Kubb Studio, and KUBB_TOKEN is not set.',
-    help: inCi
-      ? 'Create a token for the project in Kubb Studio, under Settings, Integrations, CI.'
-      : 'Run `kubb studio` in this project to pair it, or set KUBB_TOKEN to a CI token.',
+    message: 'A CI token for the project is required. Set KUBB_TOKEN.',
+    help: 'Create a token for the project in Kubb Studio, under Settings › Integrations › CI, and set it as KUBB_TOKEN.',
   })
 }
 
@@ -210,7 +202,7 @@ async function resolveVersion(options: BuildOptions): Promise<Pick<BuildUploadMe
 }
 
 /**
- * Generates the project, packs it, and publishes it to Kubb Studio with `@kubb/build`, in CI or on a paired machine.
+ * Generates the project, packs it, and publishes it to Kubb Studio with `@kubb/build`, in CI or locally, with a CI token.
  * Studio names the package after the project and works out the version. A `--json` run that fails prints the failure as JSON.
  */
 export async function build(options: BuildOptions): Promise<void> {
@@ -234,15 +226,14 @@ export async function build(options: BuildOptions): Promise<void> {
   })
 
   try {
-    const detected = detectCi()
-    const auth = await resolveAuth({ studioUrl: options.studioUrl, inCi: Boolean(detected) })
+    const apiKey = resolveToken()
     const { configPath, configs } = await loadProjectConfigs(options)
-    const ci = resolveIdentity(options, detected)
+    const ci = resolveIdentity(options, detectCi())
     const version = await resolveVersion(options)
     const { build: publish } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()], onFetch: step })
     const published = await publish({
       studioUrl: options.studioUrl,
-      ...auth,
+      apiKey,
       configs,
       hooks,
       id: ci.id,

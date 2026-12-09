@@ -145,7 +145,7 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 ### Build
 
-`build` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It signs in with the CI token in `KUBB_TOKEN`. Outside CI without `KUBB_TOKEN`, it uses the runner this project paired as with `kubb studio`, and the build goes under that runner.
+`build` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It signs in with the CI token in `KUBB_TOKEN`, in CI and locally alike. Create the token for the project under **Settings › Integrations › CI** in Studio. The build goes to that project.
 
 | Flag                          | Default  | What it does                                                                                            |
 | ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
@@ -216,6 +216,7 @@ A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with
 - `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id` per branch or pull request. On a pull request run, also pass the base branch's `--id` as `--base-id`.
 - Outside CI, `build` uses one identity per machine and project, so a local build compares with the previous local one.
 - `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
+- A CI runner stays in the project it first built. A token for another project with the same `--id` fails with 409.
 
 ## Plugins in Studio {#plugins-in-studio}
 
@@ -228,13 +229,13 @@ See [Studio runner](#studio-runner) for where the runner finds extensions.
 
 ## Exit codes
 
-| Code  | When                                                                                                                                   |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | The action succeeds, or `b` hands the connection to the background worker.                                                             |
-| `1`   | The action fails.                                                                                                                      |
-| `2`   | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio build` in CI, or an unknown flag. |
-| `130` | Ctrl+C or `SIGINT` disconnects a connection that runs in the terminal.                                                                 |
-| `143` | `SIGTERM` disconnects it.                                                                                                              |
+| Code  | When                                                                                                                             |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | The action succeeds, or `b` hands the connection to the background worker.                                                       |
+| `1`   | The action fails.                                                                                                                |
+| `2`   | A flag or environment variable is missing or invalid, such as an unset `KUBB_TOKEN` for `kubb studio build`, or an unknown flag. |
+| `130` | Ctrl+C or `SIGINT` disconnects a connection that runs in the terminal.                                                           |
+| `143` | `SIGTERM` disconnects it.                                                                                                        |
 
 ## Less common cases {#less-common-cases}
 
