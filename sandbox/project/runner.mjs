@@ -29,7 +29,8 @@ createServer((socket) => {
       const { default: config } = await import(`./${CONFIG}?${statSync(CONFIG).mtimeMs}`)
       return [{ ...config, plugins: config.plugins ?? [] }]
     },
-    version: manifest.version,
+    // The project has no version of its own. build.sh pins kubb exactly, so this is the Kubb release on the disk.
+    version: manifest.dependencies.kubb,
     // Takes the spec the page sends, the way a hosted runner does.
     runnerType: 'managed',
     permissions: { allowRead: true, allowReadInput: true, allowAdd: true },

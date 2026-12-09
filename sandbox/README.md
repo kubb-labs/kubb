@@ -34,7 +34,7 @@ const net = fetchRoutes(undefined, {
 })
 ```
 
-Pass it as `net` to `createKernel`. Without it the sandbox still generates, and adding an extension fails. Nothing else is reachable from the guest.
+Pass it as `net` to `createKernel`. The snapshot has a network card, and Unkernel restores a snapshot only with the devices it was taken with, so a restore without `net` fails. To restore with no reachable host, pass `fetchRoutes(undefined, {})`. Nothing else is reachable from the guest.
 
 ## Build
 

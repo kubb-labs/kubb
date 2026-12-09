@@ -21,13 +21,25 @@ export async function connectRunner(kernel, project) {
   return { runner, close: () => socket.close() }
 }
 
+/** How long the runner may take to listen after the machine starts. */
+const STARTUP_MS = 120_000
+
 async function open(kernel) {
+  const deadline = Date.now() + STARTUP_MS
   for (;;) {
     try {
       return await kernel.connect(7000)
     } catch (error) {
-      // Node is still starting.
       if (error.code !== 'ECONNREFUSED') throw error
+      // A runner that exited never listens, so stop waiting and show why.
+      if (Date.now() > deadline) {
+        const log = await kernel.exec('cat', ['/tmp/runner.log'], { user: 'root' }).then(
+          ({ stdout }) => stdout,
+          () => '',
+        )
+        throw new Error(`The runner did not listen on port 7000 within ${STARTUP_MS / 1000} s. Its log:\n${log}`)
+      }
+      // Node is still starting.
       await delay(200)
     }
   }

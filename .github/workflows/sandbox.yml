@@ -38,6 +38,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    # One upload at a time, so two runs for the same folder cannot both find it free. A pull request only builds.
+    concurrency:
+      group: sandbox-${{ github.event_name == 'pull_request' && github.ref || 'upload' }}
+      cancel-in-progress: false
     env:
       # Free text, so it reaches the shell through the environment only.
       VERSION: ${{ inputs.version }}
@@ -99,8 +103,12 @@ jobs:
         run: |
           # A folder never changes once it is uploaded: browsers and the CDN keep its files for a year, and a tab that
           # restored one snapshot must never read another build's disk.
-          if aws s3 ls "s3://$BUCKET/$FOLDER/kubb.snap.gz" > /dev/null 2>&1; then
+          # Only a 404 means the folder is free: any other failure to check stops before an upload could overwrite it.
+          if found="$(aws s3api head-object --bucket "$BUCKET" --key "$FOLDER/kubb.snap.gz" 2>&1)"; then
             echo "::error::$FOLDER is already uploaded. Run this workflow by hand with a revision to build it again."
+            exit 1
+          elif ! grep -q '(404)' <<< "$found"; then
+            echo "::error::Could not check whether $FOLDER is uploaded: $found"
             exit 1
           fi
           # A fixed type, so no store adds `Content-Encoding: gzip` to the snapshot, which the page unpacks itself.
