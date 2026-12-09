@@ -9,7 +9,7 @@ vi.mock('tinyexec', () => ({ x: vi.fn() }))
 
 let dir: string
 
-/** Writes a fake `@kubb/build` under `root` whose `build()` answers `label`. */
+/** Writes a fake `@kubb/build` under `root` whose `createBuild().publish()` answers `label`. */
 async function installFake({ root, label }: { root: string; label: string }): Promise<void> {
   const packageDir = path.join(root, 'node_modules', '@kubb', 'build')
   await mkdir(path.join(packageDir, 'dist'), { recursive: true })
@@ -17,7 +17,7 @@ async function installFake({ root, label }: { root: string; label: string }): Pr
     path.join(packageDir, 'package.json'),
     JSON.stringify({ name: '@kubb/build', type: 'module', exports: { '.': { import: { default: './dist/index.js' } }, './package.json': './package.json' } }),
   )
-  await writeFile(path.join(packageDir, 'dist', 'index.js'), `export const build = async () => ${JSON.stringify(label)}\n`)
+  await writeFile(path.join(packageDir, 'dist', 'index.js'), `export const createBuild = () => ({ publish: async () => ${JSON.stringify(label)} })\n`)
 }
 
 beforeEach(async () => {
@@ -57,9 +57,9 @@ describe('loadBuild', () => {
     await installFake({ root: path.join(dir, 'cli'), label: 'cli' })
     const install = vi.fn()
 
-    const { build } = await loadBuild({ ...options(), install })
+    const { createBuild } = await loadBuild({ ...options(), install })
 
-    await expect(build({} as never)).resolves.toBe('project')
+    await expect(createBuild({} as never).publish()).resolves.toBe('project')
     expect(install).not.toHaveBeenCalled()
   })
 
@@ -67,9 +67,9 @@ describe('loadBuild', () => {
     await installFake({ root: path.join(dir, 'cli'), label: 'cli' })
     const install = vi.fn()
 
-    const { build } = await loadBuild({ ...options(), install })
+    const { createBuild } = await loadBuild({ ...options(), install })
 
-    await expect(build({} as never)).resolves.toBe('cli')
+    await expect(createBuild({} as never).publish()).resolves.toBe('cli')
     expect(install).not.toHaveBeenCalled()
   })
 
@@ -77,9 +77,9 @@ describe('loadBuild', () => {
     await installFake({ root: path.join(dir, 'home'), label: 'stray' })
     const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake({ root: target, label: 'fetched' }))
 
-    const { build } = await loadBuild({ ...options(), cacheDir: path.join(dir, 'home', 'cache'), install })
+    const { createBuild } = await loadBuild({ ...options(), cacheDir: path.join(dir, 'home', 'cache'), install })
 
-    await expect(build({} as never)).resolves.toBe('fetched')
+    await expect(createBuild({} as never).publish()).resolves.toBe('fetched')
     expect(install).toHaveBeenCalledOnce()
   })
 
@@ -87,10 +87,10 @@ describe('loadBuild', () => {
     const install = vi.fn(async ({ dir: target }: { dir: string; version: string }) => installFake({ root: target, label: 'fetched' }))
     const onFetch = vi.fn()
 
-    const { build } = await loadBuild({ ...options(), install, onFetch })
+    const { createBuild } = await loadBuild({ ...options(), install, onFetch })
     await loadBuild({ ...options(), install })
 
-    await expect(build({} as never)).resolves.toBe('fetched')
+    await expect(createBuild({} as never).publish()).resolves.toBe('fetched')
     expect(install).toHaveBeenCalledExactlyOnceWith({ dir: path.join(dir, 'cache', '5.40.0'), version: '5.40.0' })
     expect(onFetch).toHaveBeenCalledWith('Fetching @kubb/build@5.40.0, since the project does not install it')
   })
@@ -107,9 +107,9 @@ describe('loadBuild', () => {
   it('installs with npm into the cache, without install scripts or the CI key, and leaves no staging folder', async () => {
     mockNpm()
 
-    const { build } = await loadBuild(options())
+    const { createBuild } = await loadBuild(options())
 
-    await expect(build({} as never)).resolves.toBe('fetched')
+    await expect(createBuild({} as never).publish()).resolves.toBe('fetched')
     expect(x).toHaveBeenCalledExactlyOnceWith(
       'npm',
       ['install', '--ignore-scripts', '--no-audit', '--no-fund', '@kubb/build@5.40.0'],
@@ -121,9 +121,9 @@ describe('loadBuild', () => {
   it('keeps the install of another run that finished first', async () => {
     mockNpm({ before: () => installFake({ root: path.join(dir, 'cache', '5.40.0'), label: 'other run' }) })
 
-    const { build } = await loadBuild(options())
+    const { createBuild } = await loadBuild(options())
 
-    await expect(build({} as never)).resolves.toBe('other run')
+    await expect(createBuild({} as never).publish()).resolves.toBe('other run')
     await expect(readdir(path.join(dir, 'cache'))).resolves.toEqual(['5.40.0'])
   })
 

@@ -175,7 +175,7 @@
   "packages/studio/src/pair.test.ts": "Golden path for kubb studio device-code pairing and token refresh; CLI tests mock both, so nothing else covers them.",
   "packages/studio/src/push.test.ts": "Golden path for the spec push request: route, key header, no redirect, 429 retry after Retry-After, refusal messages; CLI mocks pushInput.",
   "packages/studio/src/resolveConfig.test.ts": "Branchy merge of Studio config: prototype pollution, path traversal, manifest lookup, JSON-lossy values.",
-  "packages/build/src/build.test.ts": "Golden path for kubb studio build: generate, pack and upload with hashes, peer deps and polling, and a project with no tsdown; CLI mocks build().",
+  "packages/build/src/build.test.ts": "Golden path for kubb studio build: generate, pack and upload with hashes, peer deps and polling, and a project with no tsdown; CLI mocks createBuild().",
   "packages/build/src/pack.test.ts": "Tarball layout and manifest of a build package, compiled by @kubb/build's own tsdown, ignoring the project's tsdown config.",
   "packages/studio/src/codeIndex.test.ts": "Branchy code index for Studio: positions from the parser in trimmed text, the direct references of each key, and input positions.",
   "internals/shared/src/studioUrl.test.ts": "Pins plaintext refusal and loopback allowlist including IPv6; no kept test reaches the refusal branch.",

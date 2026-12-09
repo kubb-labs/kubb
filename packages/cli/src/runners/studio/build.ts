@@ -234,8 +234,8 @@ export async function build(options: BuildOptions): Promise<void> {
     const { configPath, configs } = await loadProjectConfigs(options)
     const ci = resolveCiIdentity(options)
     const pkg = await resolvePackage(options)
-    const { build: publish } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()], onFetch: step })
-    const published = await publish({
+    const { createBuild } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()], onFetch: step })
+    const published = await createBuild({
       studioUrl: options.studioUrl,
       apiKey: token,
       configs,
@@ -248,7 +248,7 @@ export async function build(options: BuildOptions): Promise<void> {
       baseId: ci.base?.id,
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
-    })
+    }).publish()
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     step(`✓ Packed ${result.name ?? pkg.name}@${result.version ?? pkg.version}`)

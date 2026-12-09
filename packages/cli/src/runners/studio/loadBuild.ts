@@ -9,7 +9,7 @@ import { x } from 'tinyexec'
 import { version as cliVersion } from '../../../package.json'
 
 /** What the CLI uses from `@kubb/build`. */
-export type BuildModule = Pick<typeof import('@kubb/build'), 'build'>
+export type BuildModule = Pick<typeof import('@kubb/build'), 'createBuild'>
 
 const PACKAGE_NAME = '@kubb/build'
 const INSTALL_TIMEOUT_MS = 5 * 60_000

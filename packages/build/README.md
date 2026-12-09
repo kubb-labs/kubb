@@ -40,9 +40,9 @@ npm install -D @kubb/build
 ## Usage
 
 ```ts
-import { build } from '@kubb/build'
+import { createBuild } from '@kubb/build'
 
-const published = await build({
+const build = createBuild({
   apiKey: process.env.KUBB_TOKEN!,
   configs,
   id: 'gh:123:pr-4',
@@ -50,10 +50,15 @@ const published = await build({
   packageName: '@acme/api',
   version: '1.0.0',
 })
+
+const published = await build.publish()
 ```
 
-`build()` runs three steps: it generates every config entry like `kubb generate`, packs the files with a
+`publish()` runs three steps. It generates every config entry like `kubb generate`, packs the files with a
 compiled `dist` into a tarball, and uploads it to Studio. It resolves with the build Studio stored.
+
+To run a step on its own, call `build.generate()` for the files or `build.pack()` for the tarball. A later
+step reuses their result.
 
 ## Supporting Kubb
 
