@@ -8,6 +8,7 @@ const renewRunnerToken = vi.fn()
 const connectRunner = vi.fn()
 const { x } = vi.hoisted(() => ({ x: vi.fn() }))
 const logger = { info: vi.fn(), success: vi.fn(), warn: vi.fn(), error: vi.fn() }
+const loadConfigs = vi.fn()
 const store = vi.hoisted(() => ({ credentials: undefined as Credentials | undefined }))
 
 class InvalidRunnerTokenError extends Error {}
@@ -38,7 +39,7 @@ vi.mock('@kubb/studio', () => ({
   PairingCanceledError,
   defaultStudioUrl: 'https://kubb.studio',
 }))
-vi.mock('./utils/loadConfigs.ts', () => ({ loadConfigs: vi.fn() }))
+vi.mock('./utils/configLoader.ts', () => ({ createConfigLoader: () => ({ load: loadConfigs }) }))
 vi.mock('./utils/logger.ts', async (importOriginal) => ({ ...(await importOriginal<typeof loggerModule>()), logger }))
 vi.mock('./utils/storage.ts', () => ({
   createCredentialStore: () => ({
@@ -280,8 +281,7 @@ describe('studio host', () => {
 
   it('logs why the config failed loading, since Studio only shows a 503', async () => {
     store.credentials = { studioUrl: STUDIO_URL, token: 'stored-token' }
-    const { loadConfigs } = await import('./utils/loadConfigs.ts')
-    vi.mocked(loadConfigs).mockRejectedValueOnce(new Error("Config failed loading: Cannot find module '@kubb/plugin-axios'"))
+    loadConfigs.mockRejectedValueOnce(new Error("Config failed loading: Cannot find module '@kubb/plugin-axios'"))
     connectRunner.mockImplementation(async (options: ConnectRunnerOptions) => {
       await expect(options.loadConfigs()).rejects.toThrow('Config failed loading')
     })
