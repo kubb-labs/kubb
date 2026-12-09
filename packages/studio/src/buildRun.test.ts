@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { Hookable, type KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerBuildOptions } from './buildRun.ts'
@@ -101,6 +102,15 @@ describe('Runner.build', () => {
       }),
     )
     expect(build.mock.calls[0]![0]).not.toHaveProperty('version')
+  })
+
+  it('resolves a relative config root from the project root, not the working directory', async () => {
+    const { createBuild: build, loadBuild } = fakeBuild()
+    const runner = await connect({ loadBuild, loadConfigs: async () => [{ ...projectConfig(), root: '.' }] })
+
+    await runner.build({ run: { id: 'run-1' }, idToken: 'id-token' }).result()
+
+    expect(build.mock.calls[0]![0].configs[0]!.root).toBe(path.resolve('/project'))
   })
 
   it('passes an exact version', async () => {

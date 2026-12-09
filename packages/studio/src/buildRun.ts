@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { type BuildUploadMetadata, publicApiUrl, type PublishedBuild } from '@internals/shared'
 import { type Config, Diagnostics, type Hookable, type KubbHooks } from '@kubb/core'
@@ -27,6 +28,8 @@ export type BuildModule = {
 export type BuildContext = {
   options: {
     studioUrl?: string
+    /** The project folder. A config's relative `root` resolves from here, not from the process's working directory. */
+    root: string
     loadConfigs: () => Promise<Array<Config>>
     loadBuild?: () => Promise<BuildModule>
     hooks: Hookable<KubbHooks>
@@ -97,7 +100,8 @@ export async function runBuild({
   session.active = { runId: input.run.id, abort: () => controller.abort(new Error('Build canceled')), settled: settled.promise }
   const { signal } = controller
   try {
-    const loaded = await options.loadConfigs()
+    // The Docker runner starts in /kubb/runner while the project lives in /kubb/runner/data, so `root: '.'` must not resolve from the cwd.
+    const loaded = (await options.loadConfigs()).map((config) => ({ ...config, root: path.resolve(options.root, config.root ?? '.') }))
     const configs = permissions.allowExec ? loaded : loaded.map(withoutExec)
     const { createBuild } = await options.loadBuild()
     const apiKey = await exchangeIdToken({ studioUrl: options.studioUrl, idToken: input.idToken, signal })
