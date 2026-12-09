@@ -24,7 +24,14 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
  *
  * @example
  * ```ts
- * const { url } = await build({ apiKey: process.env.KUBB_TOKEN!, configs, id: 'gh:123:pr-4', name: 'acme/api#4', packageName: '@acme/api', version: '1.0.0' })
+ * const { url } = await build({
+ *   apiKey: process.env.KUBB_TOKEN!,
+ *   configs,
+ *   id: 'gh:123:pr-4',
+ *   name: 'acme/api#4',
+ *   packageName: '@acme/api',
+ *   version: '1.0.0',
+ * })
  * ```
  */
 export async function build({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, ...metadata }: BuildOptions): Promise<PublishedBuild> {
