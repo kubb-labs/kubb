@@ -40,11 +40,11 @@ flowchart LR
 On GitHub Actions, [kubb-labs/action](/docs/5.x/integrations/github-actions#add-the-repository-in-studio) needs no CI key for a repository you add in Studio: the action swaps the run's ID token for a key, and the build goes to the project of that repository. A job that runs `kubb studio build` itself still needs `KUBB_TOKEN`.
 
 > [!WARNING]
-> A CI token made before tokens named a project is refused with "Create a token for a project". Create a token for the project and replace `KUBB_TOKEN`.
+> Studio refuses a CI token that names no project with "Create a token for a project". Create one for the project and replace `KUBB_TOKEN`.
 
 A CI runner stays in the project it first built. A token for another project that sends the same identity fails with "This CI runner belongs to project …". Use a token for that project, pass another `--id`, or delete the runner in Studio.
 
-The build's version comes from `version` in `package.json`, or a patch bump of the last release when it has none. A version that already exists fails the build, so raise it, or pass `--bump` or `--package-version`. See [Build](/docs/5.x/reference/commands/studio#build).
+In a project with semver versions, the build's version comes from `version` in `package.json`, or a patch bump of the last release when it has none. A project with date versions ignores `package.json` and gets the next date version. A version that already exists fails the build, so raise it, or pass `--bump` or `--package-version`. See [Build](/docs/5.x/reference/commands/studio#build).
 
 When the config exports an [array](/docs/5.x/reference/configuration#multiple-configurations-array), the build packs every entry's output into one package.
 

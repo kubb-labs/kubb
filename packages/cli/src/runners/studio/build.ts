@@ -3,51 +3,62 @@ import { hostname } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { formatMs, getElapsedMs, read } from '@internals/utils'
+import { getConfigFolder } from '@internals/shared'
+import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
 import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
 import { type CiContext, detectCi } from './ci.ts'
-import { getProjectRoot } from './credentials.ts'
 import { loadBuild } from './loadBuild.ts'
 import { type BuildOptions, loadProjectConfigs, runStudio } from './run.ts'
 import type { command } from '../../commands/studio/build.ts'
 import type { CommandRunner } from 'gunshi'
 
+// Studio refuses a runner name longer than this.
+const RUNNER_NAME_MAX_LENGTH = 100
+
 /** The version in the nearest package.json at or above `directory`, `undefined` when it has none. */
 async function readPackageJsonVersion(directory: string): Promise<string | undefined> {
-  const text = await read(join(directory, 'package.json')).catch(() => undefined)
-  if (text !== undefined) {
-    const { version } = JSON.parse(text) as { version?: unknown }
-    return typeof version === 'string' && version ? version : undefined
+  const file = join(directory, 'package.json')
+  const text = await read(file).catch(() => undefined)
+  if (text === undefined) {
+    const parent = dirname(directory)
+    return parent === directory ? undefined : readPackageJsonVersion(parent)
   }
-  const parent = dirname(directory)
-  return parent === directory ? undefined : readPackageJsonVersion(parent)
+
+  const { version } = parsePackageJson({ file, text })
+  return typeof version === 'string' && version ? version : undefined
 }
 
-/** The identity of a run outside CI: one per machine and project, so its builds compare with the previous one. */
-function localIdentity(): CiContext {
-  const root = getProjectRoot()
+function parsePackageJson({ file, text }: { file: string; text: string }): { version?: unknown } {
+  try {
+    return JSON.parse(text) as { version?: unknown }
+  } catch (error) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: `${file} is not valid JSON`,
+      help: 'Fix the package.json, or pass --package-version or --bump.',
+      cause: toError(error),
+    })
+  }
+}
+
+/** The identity of a run outside CI: one per machine and config folder, so its builds compare with the previous one. */
+function localIdentity(root: string): CiContext {
   const id = `local:${hash('sha256', `${hostname()}:${root}`).slice(0, 32)}`
 
-  return { id, name: `${hostname()} (${basename(root)})`.slice(0, 100) }
+  return { id, name: `${hostname()} (${basename(root)})`.slice(0, RUNNER_NAME_MAX_LENGTH) }
 }
 
-/** The run's identity: the detected CI, `--id`, or this machine outside CI. */
-function resolveIdentity(options: BuildOptions, detected: CiContext | null): CiContext {
-  // A custom --id drops the detected base, since runs on that branch may use a custom id too.
-  const ci: CiContext = options.id
-    ? {
-        id: options.id,
-        name: detected?.name ?? options.id,
-        commit: detected?.commit,
-        repository: detected?.repository,
-        pullRequestNumber: detected?.pullRequestNumber,
-      }
-    : (detected ?? localIdentity())
-
+/**
+ * The run's identity: `--id`, the detected CI, or this machine outside CI. `--id` keeps the detected commit and pull
+ * request but drops the detected base, since runs on that branch may use a custom id too.
+ */
+function resolveIdentity({ options, detected, root }: { options: BuildOptions; detected: CiContext | null; root: string }): CiContext {
+  const ci: CiContext = options.id ? { ...detected, id: options.id, name: detected?.name ?? options.id, base: undefined } : (detected ?? localIdentity(root))
   // An explicit --base-id may not name a branch, so it labels the comparison itself.
   const base = options.baseId ? { branch: options.baseId, id: options.baseId } : ci.base
 
@@ -193,11 +204,17 @@ function resolveToken(): string {
 }
 
 /** The version Studio should take: `--package-version`, then `--bump`, then package.json. Without any, Studio picks the next one. */
-async function resolveVersion(options: BuildOptions): Promise<Pick<BuildUploadMetadata, 'version' | 'bump' | 'packageJsonVersion'>> {
+async function resolveVersion({
+  options,
+  root,
+}: {
+  options: BuildOptions
+  root: string
+}): Promise<Pick<BuildUploadMetadata, 'version' | 'bump' | 'packageJsonVersion'>> {
   if (options.packageVersion) return { version: options.packageVersion }
   if (options.bump) return { bump: options.bump }
 
-  const packageJsonVersion = await readPackageJsonVersion(process.cwd())
+  const packageJsonVersion = await readPackageJsonVersion(root)
   return packageJsonVersion ? { packageJsonVersion } : {}
 }
 
@@ -228,9 +245,11 @@ export async function build(options: BuildOptions): Promise<void> {
   try {
     const apiKey = resolveToken()
     const { configPath, configs } = await loadProjectConfigs(options)
-    const ci = resolveIdentity(options, detectCi())
-    const version = await resolveVersion(options)
-    const { createBuild } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()] })
+    // The config's project folder, so the identity and the version do not depend on where the command runs.
+    const root = getConfigFolder(resolve(configPath))
+    const ci = resolveIdentity({ options, detected: detectCi(), root })
+    const version = await resolveVersion({ options, root })
+    const { createBuild } = await loadBuild({ roots: [root, process.cwd()] })
     const published = await createBuild({
       studioUrl: options.studioUrl,
       apiKey,

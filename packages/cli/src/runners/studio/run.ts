@@ -62,7 +62,7 @@ export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'log
   id?: string
   /** Identity of another CI runner to also compare with. Falls back to CI auto-detection. */
   baseId?: string
-  /** An exact version for the build. Studio checks it like the Build modal and refuses one that exists or is not higher. */
+  /** An exact version for the build. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
   packageVersion?: string
   /** How to raise the project's last release when no `packageVersion` is given. A date project refuses it. */
   bump?: 'patch' | 'minor' | 'major'
