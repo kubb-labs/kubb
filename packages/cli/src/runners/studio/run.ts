@@ -28,6 +28,7 @@ import { canUseTTY, isRichOutput, nameProcess } from '../../utils/env.ts'
 import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
 import { loadConfigs } from '../../config.ts'
 import { clearCredentials, type Credentials, getCredentialsPath, getMachineId, readCredentials, readPairedStudioUrl, updateCredentials } from './credentials.ts'
+import { loadBuild } from './loadBuild.ts'
 import { formatPermissionSummary, resolvePermissions } from './permissions.ts'
 import { startTokenRefresher, type TokenRefresher } from './tokenRefresher.ts'
 import { version } from '../../../package.json'
@@ -62,14 +63,10 @@ export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'log
   id?: string
   /** Identity of another CI runner to also compare with. Falls back to CI auto-detection. */
   baseId?: string
-  /**
-   * Package name for the generated tarball. Falls back to the nearest package.json.
-   */
-  name?: string
-  /**
-   * Package version for the generated tarball. Falls back to the nearest package.json.
-   */
+  /** An exact version for the build. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
   packageVersion?: string
+  /** How to raise the project's last release when no `packageVersion` is given. A date project refuses it. */
+  bump?: 'patch' | 'minor' | 'major'
   /**
    * Print the result as one JSON object instead of a summary.
    */
@@ -420,6 +417,7 @@ export async function connect(
           permissions,
           debug: options.logLevel === 'verbose',
           loadConfigs: async () => (await loadProjectConfigs(options)).configs,
+          loadBuild: () => loadBuild({ roots: [path.dirname(path.resolve(configPath)), process.cwd()] }),
           hooks,
           signal,
         })

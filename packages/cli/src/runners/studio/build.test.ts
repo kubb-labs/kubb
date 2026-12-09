@@ -1,3 +1,4 @@
+import { hostname } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,11 +14,9 @@ vi.mock('../../config.ts', () => ({
 vi.mock('./ci.ts', () => ({
   detectCi: vi.fn(() => ({ id: 'gh:123:42', name: 'acme/api#42', commit: 'c4d7e10aa' })),
 }))
-// No package.json anywhere: proves --name/--package-version overrides skip the filesystem lookup entirely,
-// and that omitting either still falls back to it.
 vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
-  read: vi.fn().mockRejectedValue(new Error('ENOENT')),
+  read: vi.fn(),
 }))
 const { publishBuild } = vi.hoisted(() => ({
   publishBuild: vi.fn<(options: import('@kubb/build').BuildOptions) => Promise<import('@kubb/build').PublishedBuild>>(),
@@ -27,6 +26,8 @@ vi.mock('./loadBuild.ts', () => ({
 }))
 
 const { detectCi } = await import('./ci.ts')
+const { read } = await import('@internals/utils')
+const { loadConfigs } = await import('../../config.ts')
 const { formatBranchChanges, formatChanges, build } = await import('./build.ts')
 
 const published: PublishedBuild = {
@@ -51,8 +52,6 @@ const branchChanges = { base: null, added: [], modified: [], deleted: [], baseFo
 function baseOptions(overrides: Partial<BuildOptions> = {}): BuildOptions {
   return {
     studioUrl: 'http://localhost:3000',
-    name: '@acme/api',
-    packageVersion: '1.0.0',
     ...overrides,
   }
 }
@@ -63,8 +62,24 @@ function printedJson() {
 
 const printedDiagnostics = () => printedJson().diagnostics as Array<{ code: string; message: string }>
 
+/** Answers `read` with the package.json files by path, and ENOENT for any other. */
+function packageJsons(files: Record<string, object | string | undefined>) {
+  vi.mocked(read).mockImplementation(async (path) => {
+    const file = files[path]
+    if (file === undefined) throw new Error('ENOENT')
+    return typeof file === 'string' ? file : JSON.stringify(file)
+  })
+}
+
+const sentVersion = () => {
+  const [{ version, bump, packageJsonVersion }] = vi.mocked(publishBuild).mock.calls[0]!
+  return { version, bump, packageJsonVersion }
+}
+
 beforeEach(() => {
   vi.mocked(publishBuild).mockResolvedValue(published)
+  // No package.json anywhere, unless a test answers one.
+  packageJsons({})
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
   process.env.KUBB_TOKEN = 'ci-token'
@@ -77,21 +92,127 @@ afterEach(() => {
 })
 
 describe('build', () => {
-  it('publishes under the detected CI identity, with the CI key and commit', async () => {
+  it('publishes under the detected CI identity, with the CI key and commit, and sends no package name', async () => {
+    await build(baseOptions({ packageVersion: '1.0.0' }))
+
+    const [options] = vi.mocked(publishBuild).mock.calls[0]!
+    expect(options).toMatchObject({
+      studioUrl: 'http://localhost:3000',
+      apiKey: 'ci-token',
+      id: 'gh:123:42',
+      name: 'acme/api#42',
+      version: '1.0.0',
+      commit: 'c4d7e10aa',
+      baseId: undefined,
+    })
+    expect(options).not.toHaveProperty('packageName')
+  })
+
+  it.each([
+    {
+      label: '--package-version over --bump',
+      options: { packageVersion: '2.0.0-beta.1', bump: 'major' as const },
+      packageJson: { version: '1.2.0' },
+      expected: { version: '2.0.0-beta.1', bump: undefined, packageJsonVersion: undefined },
+    },
+    {
+      label: '--bump over the package.json version',
+      options: { bump: 'minor' as const },
+      packageJson: { version: '1.2.0' },
+      expected: { version: undefined, bump: 'minor', packageJsonVersion: undefined },
+    },
+    {
+      label: 'the package.json version without a flag',
+      options: {},
+      packageJson: { name: '@acme/ignored', version: '1.2.0' },
+      expected: { version: undefined, bump: undefined, packageJsonVersion: '1.2.0' },
+    },
+    {
+      label: 'nothing without a flag or a package.json version',
+      options: {},
+      packageJson: { name: '@acme/api' },
+      expected: { version: undefined, bump: undefined, packageJsonVersion: undefined },
+    },
+  ])('sends $label', async ({ options, packageJson, expected }) => {
+    packageJsons({ '/project/package.json': packageJson })
+
+    await build(baseOptions(options))
+
+    expect(sentVersion()).toStrictEqual(expected)
+  })
+
+  it.each([
+    {
+      label: 'stops at the nearest package.json, even without a version',
+      files: { '/project/package.json': { name: '@acme/api' }, '/package.json': { version: '9.0.0' } },
+      expected: undefined,
+    },
+    { label: 'walks up to the parent when only it has a package.json', files: { '/package.json': { version: '3.1.0' } }, expected: '3.1.0' },
+  ])('reads the package.json version from the config folder up: $label', async ({ files, expected }) => {
+    packageJsons(files)
+
     await build(baseOptions())
 
-    expect(vi.mocked(publishBuild)).toHaveBeenCalledWith(
-      expect.objectContaining({
-        studioUrl: 'http://localhost:3000',
-        apiKey: 'ci-token',
-        id: 'gh:123:42',
-        name: 'acme/api#42',
-        packageName: '@acme/api',
-        version: '1.0.0',
-        commit: 'c4d7e10aa',
-        baseId: undefined,
-      }),
-    )
+    expect(sentVersion().packageJsonVersion).toBe(expected)
+  })
+
+  it('reads the package.json above a config in .config/, wherever the command runs', async () => {
+    vi.mocked(loadConfigs).mockResolvedValueOnce({ configPath: '/project/.config/kubb.config.ts', configs: [{ name: 'test' }] } as never)
+    packageJsons({ '/project/package.json': { version: '1.4.0' }, '/elsewhere/package.json': { version: '0.0.1' } })
+    vi.spyOn(process, 'cwd').mockReturnValue('/elsewhere')
+
+    await build(baseOptions())
+
+    expect(sentVersion().packageJsonVersion).toBe('1.4.0')
+  })
+
+  it('fails naming the package.json when it is not valid JSON', async () => {
+    packageJsons({ '/project/package.json': '{ "version": ' })
+
+    await expect(build(baseOptions())).rejects.toMatchObject({ message: '/project/package.json is not valid JSON' })
+    expect(publishBuild).not.toHaveBeenCalled()
+  })
+
+  it('publishes outside CI with KUBB_TOKEN under a local identity', async () => {
+    vi.mocked(detectCi).mockReturnValueOnce(null)
+
+    await build(baseOptions())
+
+    const [options] = vi.mocked(publishBuild).mock.calls[0]!
+    expect(options).toMatchObject({ apiKey: 'ci-token', id: expect.stringMatching(/^local:[0-9a-f]{32}$/), name: expect.stringContaining('(project)') })
+    expect(options.baseId).toBeUndefined()
+  })
+
+  it('names a local run after the machine and the config folder, the same wherever the command runs', async () => {
+    vi.mocked(detectCi).mockReturnValueOnce(null).mockReturnValueOnce(null)
+
+    await build(baseOptions())
+    vi.spyOn(process, 'cwd').mockReturnValue('/elsewhere')
+    await build(baseOptions())
+
+    const [first, second] = vi.mocked(publishBuild).mock.calls.map(([options]) => options)
+    expect(second!.id).toBe(first!.id)
+    expect(first!.name).toBe(`${hostname()} (project)`)
+  })
+
+  it('publishes outside CI under --id, named after it', async () => {
+    vi.mocked(detectCi).mockReturnValueOnce(null)
+
+    await build(baseOptions({ id: 'custom:laptop' }))
+
+    const [options] = vi.mocked(publishBuild).mock.calls[0]!
+    expect(options).toMatchObject({ id: 'custom:laptop', name: 'custom:laptop', commit: undefined, baseId: undefined })
+  })
+
+  it('fails outside CI without KUBB_TOKEN, asking for a project token', async () => {
+    delete process.env.KUBB_TOKEN
+    vi.mocked(detectCi).mockReturnValueOnce(null)
+
+    await expect(build(baseOptions())).rejects.toMatchObject({
+      message: expect.stringContaining('KUBB_TOKEN'),
+      diagnostic: { help: expect.stringContaining('Settings › Integrations') },
+    })
+    expect(publishBuild).not.toHaveBeenCalled()
   })
 
   it('prints one JSON line with absolute URLs, the runner page and the changes', async () => {
@@ -248,18 +369,23 @@ describe('build', () => {
     expect(vi.mocked(console.log)).toHaveBeenCalledWith('✖ Build failed')
   })
 
-  it('rejects before generating when KUBB_TOKEN is not set', async () => {
+  it('rejects in CI before generating when KUBB_TOKEN is not set', async () => {
     delete process.env.KUBB_TOKEN
 
     await expect(build(baseOptions())).rejects.toThrow('KUBB_TOKEN')
     expect(publishBuild).not.toHaveBeenCalled()
   })
 
-  it('falls back to package.json when only one of --name or --package-version is given, and fails when none exists', async () => {
-    await expect(build(baseOptions({ name: '@acme/override', packageVersion: undefined }))).rejects.toMatchObject({
-      message: expect.stringContaining('No package.json'),
-      diagnostic: { help: expect.stringContaining('`--name` and `--package-version`') },
-    })
+  it("fails with Studio's message when it refuses the version", async () => {
+    vi.mocked(publishBuild).mockRejectedValue(
+      new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: 'Kubb Studio refused the build (status 400): This project uses date versions, which Studio picks itself. Leave out bump.',
+      }),
+    )
+
+    await expect(build(baseOptions({ bump: 'minor' }))).rejects.toThrow('This project uses date versions')
   })
 })
 

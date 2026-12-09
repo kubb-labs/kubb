@@ -96,7 +96,7 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
   })
 }
 
-/** Sends the build and asks Studio to store it in the background, which Studio confirms with a 202. */
+/** Sends the build. With `prefer: respond-async`, Studio may store it in the background and confirm with a 202. */
 async function send({
   url,
   apiKey,
@@ -124,8 +124,8 @@ async function send({
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message}` : ''}.${upgrade}`,
-      help: 'Check the API key and your plan, then try again.',
+      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message.replace(/[.!?]$/, '')}` : ''}.${upgrade}`,
+      help: helpFor({ status, message: _data?.message }),
     })
   }
 
@@ -139,6 +139,17 @@ async function send({
     })
 
   return { published: build, status, headers }
+}
+
+/**
+ * What to do about a refused build. Studio sends no error code, so a 400 or 409 gets version help only when its message
+ * is about the version. Other ones, such as a CI runner of another project, already say what to do.
+ */
+function helpFor({ status, message = '' }: { status: number; message?: string }): string | undefined {
+  if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds.'
+  if (status !== 400 && status !== 409) return 'Check your plan, then try again.'
+
+  return /\bversion\b/i.test(message) ? 'Pass another --package-version or --bump, or leave both out for the next version.' : undefined
 }
 
 function isStringArray(value: unknown): value is Array<string> {

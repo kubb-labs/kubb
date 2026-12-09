@@ -10,7 +10,7 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
    * @default 'https://kubb.studio'
    */
   studioUrl?: string
-  /** Organization CI API key, sent as `x-api-key`. */
+  /** Organization CI key, sent as `x-api-key`. The project it builds names the package. */
   apiKey: string
   /** Every entry of the project's Kubb config, generated like `kubb generate`. One package holds the output of them all. */
   configs: Array<Config>
@@ -18,13 +18,18 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
   signal?: AbortSignal
 }
 
+// Studio writes the project's package name and the version it works out into the tarball.
+const PLACEHOLDER_PACKAGE = { name: 'kubb-build', version: '0.0.0' }
+
+type Packed = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & { tarball: Buffer }
+
 class Build {
   readonly #url: URL
   readonly #apiKey: string
   readonly #generateOptions: GenerateOptions
   readonly #metadata: Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'>
   #generated: Promise<GeneratedBuild> | undefined
-  #tarball: Promise<Buffer> | undefined
+  #packed: Promise<Packed> | undefined
 
   constructor({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, ...metadata }: BuildOptions) {
     // Resolved first, so a plaintext Studio URL is refused before anything is generated.
@@ -42,17 +47,15 @@ class Build {
   }
 
   /** Packs the generated files with a compiled `dist` into a gzipped npm tarball. Generates first when needed. */
-  pack(): Promise<Buffer> {
-    this.#tarball ??= this.#pack()
+  async pack(): Promise<Buffer> {
+    const { tarball } = await this.#pack()
 
-    return this.#tarball
+    return tarball
   }
 
   /** Uploads the tarball to Studio's builds route and resolves with the build Studio stored. Generates and packs first when needed. */
   async publish(): Promise<PublishedBuild> {
-    const { files, peerDependencies } = await this.generate()
-    const tarball = await this.pack()
-    const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
+    const { tarball, hashes, peerDependencies } = await this.#pack()
 
     return upload({
       url: this.#url,
@@ -63,10 +66,18 @@ class Build {
     })
   }
 
-  async #pack(): Promise<Buffer> {
-    const { files, peerDependencies } = await this.generate()
+  #pack(): Promise<Packed> {
+    this.#packed ??= this.generate().then(async (generated) => {
+      // A copy, so the metadata matches the tarball even when a caller changes the generated build after pack().
+      const files = { ...generated.files }
+      const peerDependencies = { ...generated.peerDependencies }
+      const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
+      const tarball = await pack({ files, packageInfo: { ...PLACEHOLDER_PACKAGE, peerDependencies } })
 
-    return pack({ files, packageInfo: { name: this.#metadata.packageName, version: this.#metadata.version, peerDependencies } })
+      return { tarball, hashes, peerDependencies }
+    })
+
+    return this.#packed
   }
 }
 
@@ -76,6 +87,7 @@ export type { Build }
  * Creates a build of the project. `publish()` generates the project, packs it as an npm tarball, and uploads it to
  * Studio's builds route. `generate()` and `pack()` run one step each, and a later step reuses their result.
  * The project needs no tsdown: `@kubb/build` compiles the package's `dist` with its own.
+ * Studio names the package after the project and works out the version from `version`, `bump` or `packageJsonVersion`.
  *
  * @example
  * ```ts
@@ -84,8 +96,7 @@ export type { Build }
  *   configs,
  *   id: 'gh:123:pr-4',
  *   name: 'acme/api#4',
- *   packageName: '@acme/api',
- *   version: '1.0.0',
+ *   bump: 'minor',
  * })
  * const { url } = await build.publish()
  * ```

@@ -46,8 +46,7 @@ const build = createBuild({
   configs,
   id: 'gh:123:pr-4',
   name: 'acme/api#4',
-  packageName: '@acme/api',
-  version: '1.0.0',
+  bump: 'minor',
 })
 
 const published = await build.publish()
@@ -58,6 +57,9 @@ compiled `dist` into a tarball, and uploads it to Studio. It resolves with the b
 
 To run a step on its own, call `build.generate()` for the files or `build.pack()` for the tarball. A later
 step reuses their result.
+
+Studio names the package after the project the key builds, and works out the version from `version`, `bump`, or
+`packageJsonVersion`.
 
 ## Supporting Kubb
 

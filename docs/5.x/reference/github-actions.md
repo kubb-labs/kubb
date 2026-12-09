@@ -45,15 +45,15 @@ See [GitHub Action runs](#github-action-runs).
 | `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                                                                                                                             |
 | `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                                                                                                                                |
 | `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off.                                                                                                       |
-| `package-name`      | `name` in `package.json`               | Package name of the build.                                                                                                                                                                                                        |
-| `package-version`   | `version` in `package.json`            | Package version of the build, such as <code v-pre>0.0.0-pr.${{ github.event.pull_request.number }}</code>.                                                                                                                        |
+| `package-version`   | `version` in `package.json`            | Exact version of the build. It must be new and higher than the last release. A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead.                                                                           |
+| `bump`              |                                        | `patch`, `minor`, or `major`, when `package-version` is not set. Refused in a project with date versions.                                                                                                                         |
 
 ## Outputs
 
 | Output                                          | Value                                                                                                             |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `build-id`                                      | The id Studio stores the build under                                                                              |
-| `package-name`                                  | The package name                                                                                                  |
+| `package-name`                                  | The package name, which Studio takes from the project                                                             |
 | `package-version`                               | The package version                                                                                               |
 | `tarball-url`                                   | The URL of the package tarball                                                                                    |
 | `integrity`                                     | The SHA-512 integrity of the tarball                                                                              |

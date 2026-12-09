@@ -3,11 +3,18 @@ export const MAX_BUILD_BYTES = 50 * 1024 * 1024
 
 /** Metadata part of `POST /v1/builds` (or `POST /api/builds`). The `tarball` part carries the packed package. */
 export type BuildUploadMetadata = {
-  /** Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner. */
+  /**
+   * Stable CI identity, such as `gh:<repoId>:<pr>`. Builds with the same `id` share one CI runner, except a build Studio
+   * asked a runner for, which Studio files under that runner.
+   */
   id: string
   name: string
-  packageName: string
-  version: string
+  /** An exact version, from `--package-version`. Studio refuses a version that is not valid semver, already exists, or is not higher than the last release. */
+  version?: string
+  /** How to raise the project's last release, from `--bump`. A date project refuses it. */
+  bump?: 'patch' | 'minor' | 'major'
+  /** The version in the project's package.json. Used as the version when neither `version` nor `bump` is set, and ignored in a date project. */
+  packageJsonVersion?: string
   /** The commit the build comes from, so the next one can name it as its base. */
   commit?: string
   /** The `id` of another CI runner, such as the base branch's, to also compare with. */

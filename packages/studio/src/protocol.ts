@@ -1,7 +1,7 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { FileChange, KubbHooks } from '@kubb/core'
-import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry } from '@internals/shared'
+import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, PublishedBuild } from '@internals/shared'
 
 // The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
@@ -299,6 +299,27 @@ export type RemoveExtensionInput = { id: string; requestedBy?: string }
 export type RemoveExtensionResult = { removed: boolean; reason?: string; permission?: RunnerPermission }
 
 /**
+ * Asks the runner to generate, pack and publish a build of its project, like `kubb studio build`. A build always runs
+ * its own generation. `idToken` works like a GitHub Actions ID token: the runner swaps it at `POST /v1/ci/token` for a
+ * CI key of the run's project and uploads with that key. The runner does not log or keep the ID token or the CI key. `bump` and `version` as for
+ * `kubb studio build`; with neither, Studio picks the next version.
+ */
+export type BuildInput = {
+  run: { id: string }
+  idToken: string
+  bump?: 'patch' | 'minor' | 'major'
+  version?: string
+  /** Display name of the Studio user who asked for the build, shown in the runner's run log. */
+  requestedBy?: string
+}
+
+/** What a finished build published. A failed build rejects {@link BuildRun.result} instead. */
+export type BuildResult = { build: PublishedBuild }
+
+/** A build in flight, with the same calls as a {@link GenerationRun}. Its events are the ones its generation emits. */
+export type BuildRun = Run<BuildResult>
+
+/**
  * Reads an immutable output set kept on disk, from a generation or the initial connection.
  */
 export type ReadFilesInput = {
@@ -375,18 +396,25 @@ export const RunnerMessage = {
   REMOVE_NOT_ALLOWED: 'The runner was not granted permission to remove extensions',
   REGISTRY_ID_INVALID: 'The request must carry a valid registry id',
   KUBB_NOT_INSTALLED: 'Kubb is not installed in the project',
+  BUILD_UNAVAILABLE: 'This runner cannot publish builds: its host does not load @kubb/build',
+  BUILD_REQUEST_INVALID: 'A build request must carry an ID token, and at most one of bump and version',
+  /** A build without `allowWrite`, since a build writes its output into the project like `kubb generate`. */
+  BUILD_NOT_ALLOWED: 'The runner was not granted permission to write generated files, which a build needs',
 } as const
 export type RunnerMessage = ValueOf<typeof RunnerMessage>
 
 /**
- * A generation in flight. Cap'n Web keeps the three calls pointed at the same run, so a caller can
+ * A generation or a build in flight. Cap'n Web keeps the three calls pointed at the same run, so a caller can
  * read `events()` while `result()` is still pending and `cancel()` stops it early.
  */
-export type GenerationRun = {
+export type Run<TResult> = {
   events: () => Promise<ReadableStream<GenerationEvent>>
-  result: () => Promise<GenerateResult>
+  result: () => Promise<TResult>
   cancel: () => Promise<void>
 }
+
+/** A generation in flight. */
+export type GenerationRun = Run<GenerateResult>
 
 /**
  * Every kind of runner Studio knows. A host passes its own kind to `connectRunner`.
@@ -462,6 +490,8 @@ export type RunnerApi = {
    * `readDocument` rejects the call.
    */
   readDocument: (input: ReadDocumentInput) => Promise<ReadDocumentResult>
+  /** Refused without `allowWrite`. A runner from before `build` rejects the call. */
+  build: (input: BuildInput) => BuildRun
 }
 
 /**

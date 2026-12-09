@@ -8,6 +8,7 @@ export {
   type ServeRunnerOptions,
   type StudioConnectedContext,
 } from './connect.ts'
+export type { BuildModule, RunnerBuildOptions } from './buildRun.ts'
 export { lineTransport } from './lineTransport.ts'
 export {
   pairRunner,

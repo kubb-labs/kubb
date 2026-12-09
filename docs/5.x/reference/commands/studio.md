@@ -145,15 +145,24 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 ### Build
 
-`build` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It reads the organization CI API key from `KUBB_TOKEN`.
+`build` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It signs in with the CI token in `KUBB_TOKEN`, in CI and locally alike. Create the token for the project under **Settings › Integrations › CI** in Studio. The build goes to that project.
 
-| Flag                          | Default             | What it does                                                                  |
-| ----------------------------- | ------------------- | ----------------------------------------------------------------------------- |
-| `--id <id>`                   | Detected            | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)      |
-| `--base-id <id>`              | Detected            | Another CI runner's `--id` to also compare with, such as the base branch's    |
-| `--name <name>`               | From `package.json` | Tarball package name, from the nearest `package.json` with a name and version |
-| `--package-version <version>` | From `package.json` | Tarball package version, from the same `package.json`                         |
-| `--json`                      | `false`             | Prints the result as one JSON object                                          |
+| Flag                          | Default  | What it does                                                                                                             |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `--id <id>`                   | Detected | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)                                                 |
+| `--base-id <id>`              | Detected | Another CI runner's `--id` to also compare with, such as the base branch's                                               |
+| `--package-version <version>` |          | Exact version. It must be valid semver, new, and higher than the last release. A prerelease such as `2.0.0-beta.1` works |
+| `--bump <part>`               |          | `patch`, `minor`, or `major`: raises the last release                                                                    |
+| `--json`                      | `false`  | Prints the result as one JSON object                                                                                     |
+
+Studio names the package after the project, so `build` reads no package name. It picks the version in this order:
+
+1. `--package-version`.
+2. `--bump`.
+3. `version` in the nearest `package.json` at or above the config's folder, in a project with semver versions. A project with date versions ignores it. When that version already exists, the build fails.
+4. A patch bump of the last release, or the next date version in a project with date versions.
+
+A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead. When Studio refuses the version, such as `--bump` in a project with date versions, `build` exits with Studio's message.
 
 `build` generates like `kubb generate`, then runs the formatter, the linter, and `output.postGenerate`. It refuses a tarball over 50 MB. In CI, the CLI refuses a browser pairing and needs stored credentials or a [pairing code](#pair-with-a-code), so use `build` there.
 
@@ -205,7 +214,9 @@ A failed run prints `{ "status": "failed", "diagnostics": [...] }` instead, with
 ## CI runner identity
 
 - `--id` is detected on GitHub Actions, GitLab CI, Bitbucket Pipelines, and CircleCI. Other providers need a stable `--id` per branch or pull request. On a pull request run, also pass the base branch's `--id` as `--base-id`.
+- Outside CI, `build` uses one identity per machine and config folder, so a local build compares with the previous local one. The runner name shows the machine's hostname and the config folder.
 - `--base-id` is detected on GitHub pull requests and GitLab merge requests. `--id` turns off that detection, so also pass `--base-id` to get `branchChanges`.
+- A CI runner stays in the project it first built. A token for another project with the same `--id` fails with 409.
 
 ## Plugins in Studio {#plugins-in-studio}
 

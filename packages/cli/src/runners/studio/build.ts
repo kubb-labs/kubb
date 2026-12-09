@@ -1,9 +1,12 @@
-import { dirname, join, resolve } from 'node:path'
+import { hash } from 'node:crypto'
+import { hostname } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { formatMs, getElapsedMs, read } from '@internals/utils'
+import { getConfigFolder } from '@internals/shared'
+import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
 import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
-import type { BranchBuildChanges, BuildChanges, PublishedBuild } from '@kubb/build'
+import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
@@ -13,46 +16,49 @@ import { type BuildOptions, loadProjectConfigs, runStudio } from './run.ts'
 import type { command } from '../../commands/studio/build.ts'
 import type { CommandRunner } from 'gunshi'
 
-/**
- * Walks up from `directory` to the first package.json with a name and a version.
- */
-async function findPackageJson(directory: string): Promise<{ name: string; version: string }> {
-  const packageJson = JSON.parse(await read(join(directory, 'package.json')).catch(() => '{}')) as Partial<{ name: string; version: string }>
-  if (packageJson.name && packageJson.version) return { name: packageJson.name, version: packageJson.version }
+// Studio refuses a runner name longer than this.
+const RUNNER_NAME_MAX_LENGTH = 100
 
-  const parent = dirname(directory)
-  if (parent === directory)
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidArgument,
-      severity: 'error',
-      message: `No package.json with a name and a version found above ${process.cwd()}`,
-      help: 'Pass `--name` and `--package-version`, or run from a package with a package.json.',
-    })
-
-  return findPackageJson(parent)
-}
-
-function resolveCiIdentity(options: BuildOptions): CiContext {
-  const detected = detectCi()
-  // A custom --id drops the detected base, since runs on that branch may use a custom id too.
-  const ci = options.id
-    ? {
-        id: options.id,
-        name: detected?.name ?? options.id,
-        commit: detected?.commit,
-        repository: detected?.repository,
-        pullRequestNumber: detected?.pullRequestNumber,
-      }
-    : detected
-
-  if (!ci) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidArgument,
-      severity: 'error',
-      message: 'Could not detect a supported CI provider (GitHub Actions, GitLab CI, Bitbucket Pipelines, CircleCI). Pass --id.',
-    })
+/** The version in the nearest package.json at or above `directory`, `undefined` when it has none. */
+async function readPackageJsonVersion(directory: string): Promise<string | undefined> {
+  const file = join(directory, 'package.json')
+  const text = await read(file).catch(() => undefined)
+  if (text === undefined) {
+    const parent = dirname(directory)
+    return parent === directory ? undefined : readPackageJsonVersion(parent)
   }
 
+  const { version } = parsePackageJson({ file, text })
+  return typeof version === 'string' && version ? version : undefined
+}
+
+function parsePackageJson({ file, text }: { file: string; text: string }): { version?: unknown } {
+  try {
+    return JSON.parse(text) as { version?: unknown }
+  } catch (error) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: `${file} is not valid JSON`,
+      help: 'Fix the package.json, or pass --package-version or --bump.',
+      cause: toError(error),
+    })
+  }
+}
+
+/** The identity of a run outside CI: one per machine and config folder, so its builds compare with the previous one. */
+function localIdentity(root: string): CiContext {
+  const id = `local:${hash('sha256', `${hostname()}:${root}`).slice(0, 32)}`
+
+  return { id, name: `${hostname()} (${basename(root)})`.slice(0, RUNNER_NAME_MAX_LENGTH) }
+}
+
+/**
+ * The run's identity: `--id`, the detected CI, or this machine outside CI. `--id` keeps the detected commit and pull
+ * request but drops the detected base, since runs on that branch may use a custom id too.
+ */
+function resolveIdentity({ options, detected, root }: { options: BuildOptions; detected: CiContext | null; root: string }): CiContext {
+  const ci: CiContext = options.id ? { ...detected, id: options.id, name: detected?.name ?? options.id, base: undefined } : (detected ?? localIdentity(root))
   // An explicit --base-id may not name a branch, so it labels the comparison itself.
   const base = options.baseId ? { branch: options.baseId, id: options.baseId } : ci.base
 
@@ -184,30 +190,37 @@ function createBuildProblems(hooks: Hookable<KubbHooks>): BuildProblems {
   return new BuildProblems(hooks)
 }
 
-/** The organization CI API key, from `KUBB_TOKEN`. */
+/** The CI token in `KUBB_TOKEN`, which names the project the build goes to. */
 function resolveToken(): string {
   const token = process.env.KUBB_TOKEN
-  if (!token) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidArgument,
-      severity: 'error',
-      message: 'An organization CI API key is required. Set KUBB_TOKEN.',
-    })
-  }
-  return token
+  if (token) return token
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidArgument,
+    severity: 'error',
+    message: 'A CI token for the project is required. Set KUBB_TOKEN.',
+    help: 'Create a token for the project in Kubb Studio, under Settings › Integrations › CI, and set it as KUBB_TOKEN.',
+  })
 }
 
-/** The package name and version: `--name` and `--package-version`, and package.json for whichever is missing. */
-async function resolvePackage(options: BuildOptions): Promise<{ name: string; version: string }> {
-  if (options.name && options.packageVersion) return { name: options.name, version: options.packageVersion }
+/** The version Studio should take: `--package-version`, then `--bump`, then package.json. Without any, Studio picks the next one. */
+async function resolveVersion({
+  options,
+  root,
+}: {
+  options: BuildOptions
+  root: string
+}): Promise<Pick<BuildUploadMetadata, 'version' | 'bump' | 'packageJsonVersion'>> {
+  if (options.packageVersion) return { version: options.packageVersion }
+  if (options.bump) return { bump: options.bump }
 
-  const found = await findPackageJson(process.cwd())
-  return { name: options.name ?? found.name, version: options.packageVersion ?? found.version }
+  const packageJsonVersion = await readPackageJsonVersion(root)
+  return packageJsonVersion ? { packageJsonVersion } : {}
 }
 
 /**
- * Generates the project, packs it, and publishes it to Kubb Studio with `@kubb/build`, under the CI
- * runner the run's identity names. A `--json` run that fails at any step prints the failure as JSON.
+ * Generates the project, packs it, and publishes it to Kubb Studio with `@kubb/build`, in CI or locally, with a CI token.
+ * Studio names the package after the project and works out the version. A `--json` run that fails prints the failure as JSON.
  */
 export async function build(options: BuildOptions): Promise<void> {
   const logLevel = logLevelMap[options.logLevel ?? 'info']
@@ -230,20 +243,21 @@ export async function build(options: BuildOptions): Promise<void> {
   })
 
   try {
-    const token = resolveToken()
+    const apiKey = resolveToken()
     const { configPath, configs } = await loadProjectConfigs(options)
-    const ci = resolveCiIdentity(options)
-    const pkg = await resolvePackage(options)
-    const { createBuild } = await loadBuild({ roots: [dirname(resolve(configPath)), process.cwd()] })
+    // The config's project folder, so the identity and the version do not depend on where the command runs.
+    const root = getConfigFolder(resolve(configPath))
+    const ci = resolveIdentity({ options, detected: detectCi(), root })
+    const version = await resolveVersion({ options, root })
+    const { createBuild } = await loadBuild({ roots: [root, process.cwd()] })
     const published = await createBuild({
       studioUrl: options.studioUrl,
-      apiKey: token,
+      apiKey,
       configs,
       hooks,
       id: ci.id,
       name: ci.name,
-      packageName: pkg.name,
-      version: pkg.version,
+      ...version,
       commit: ci.commit,
       baseId: ci.base?.id,
       repository: ci.repository,
@@ -251,8 +265,8 @@ export async function build(options: BuildOptions): Promise<void> {
     }).publish()
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
-    step(`✓ Packed ${result.name ?? pkg.name}@${result.version ?? pkg.version}`)
-    step(`✓ Published build ${result.number ? `#${result.number}` : result.id} for ${ci.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
+    step(`✓ Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)
+    step(`✓ Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
 
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)
@@ -271,7 +285,7 @@ export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }
         ...options,
         id: values.id,
         baseId: values.baseId,
-        name: values.name,
+        bump: values.bump,
         packageVersion: values.packageVersion,
         json: values.json,
       }),
