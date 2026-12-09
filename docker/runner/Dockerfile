@@ -1,13 +1,17 @@
-# Major version only, so both stages track the latest 22.x.
-# Build with --pull (or `pull: true` in CI) so a cached node:22-slim does not pin an old minor.
-ARG NODE_VERSION=22
+# Alpine's own nodejs package is about half the size of the official Node build, so the image uses it.
+# The Alpine release decides the Node.js version: 3.25 ships Node.js 26. Bump ALPINE_VERSION to move to a newer one.
+# Build with --pull (or `pull: true` in CI) so a cached alpine does not pin an old patch release.
+ARG ALPINE_VERSION=3.25
 # The baked-in packages are listed in data/package.json, pinned by data/package-lock.json, and installed with
 # `npm ci` installs the locked runtime. Studio can install extensions with `kubb add` (KUBB_RUNNER_ALLOW_ADD).
 
-# Stage 1: same base as the runtime, so native dependencies match its libc.
-# The runner and the user's project share one npm project in data/, with a lockfile, so `kubb add`
+# Stage 1: Node.js and npm, shared by the installer and the runtime so native dependencies match its libc.
+FROM alpine:${ALPINE_VERSION} AS base
+RUN apk add --no-cache nodejs npm
+
+# Stage 2: the runner and the user's project share one npm project in data/, with a lockfile, so `kubb add`
 # and `kubb update` change only what they need and every plugin loads the runner's @kubb/core.
-FROM node:${NODE_VERSION}-slim AS installer
+FROM base AS installer
 WORKDIR /tmp/data
 COPY data ./
 RUN npm ci --no-audit --no-fund \
@@ -17,11 +21,12 @@ RUN npm ci --no-audit --no-fund \
 # over it never touches the app's code or data.
 RUN mkdir -p /home/kubb/.kubb/cache && chown -R 1000:1000 /home/kubb
 
-# Stage 2: runtime. git is here for a managed runner, which fetches a spec from a public git repository.
-FROM node:${NODE_VERSION}-slim
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# Stage 3: runtime. git is here for a managed runner, which fetches a spec from a public git repository.
+# The runner runs as the `node` user, the same uid 1000 the official Node image has.
+FROM base
+RUN apk add --no-cache git \
+    && addgroup -g 1000 node \
+    && adduser -u 1000 -G node -s /bin/sh -D node
 WORKDIR /kubb/runner
 
 # Environment defaults. `kubb add` saves plugins as devDependencies, which npm skips under
