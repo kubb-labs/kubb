@@ -92,7 +92,7 @@
   "packages/cli/src/runners/validate/run.test.ts": "Golden path for kubb validate with and without adapter-oas and with a configured adapter.",
   "packages/cli/src/ui/groupedPicker.test.ts": "Pins that the kubb add and kubb remove picker shows each group under its title, drops a title whose rows the search hides, and returns the picked ids.",
   "packages/cli/src/ui/mascot.test.ts": "Pins that the generate banner jumps to its last frame once the config loads and prints no frames without a rich terminal.",
-  "packages/cli/src/utils/capabilities.test.ts": "Pins the provides and requires rules kubb init and kubb add share: a when that must match the option defaults, and alternatives with the same name.",
+  "packages/cli/src/utils/capabilities.test.ts": "Pins when a manifest counts as providing a capability for kubb init, add, and remove: a when that must match the option defaults, and alternatives with the same name.",
   "packages/cli/src/utils/env.test.ts": "Pins the columns=0 IDE terminal regression; reporters.test.ts only covers the TTY-true path.",
   "packages/cli/src/utils/exitCode.test.ts": "Pins the exit code contract: KUBB_INVALID_ARGUMENT exits with 2, also inside a cause chain, and any other error with 1, which kubb generate --check reads as out of date.",
   "packages/cli/src/utils/harness.test.ts": "Pins that DO_NOT_TRACK and KUBB_DISABLE_TELEMETRY deny the telemetry host, and that a registry URL the user set is reachable in CI.",

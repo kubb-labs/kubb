@@ -45,6 +45,9 @@ type RemoveContext = {
 }
 
 /** What removing `entry` edits and uninstalls, worked out before the preview. */
+/** An extension that needs the one being removed, for a `capability` when it does not name it in `dependencies`. */
+type Dependent = { entry: RegistryEntry; capability?: string }
+
 type RemovePlan = {
   entry: RegistryEntry
   kind: string
@@ -90,8 +93,21 @@ function fail({ summary, title, lines }: { summary: Summary; title: string; line
   process.exitCode = 1
 }
 
-/** The registry extensions that run in the config `source` and need `entry`: by name, or as the only plugin that can provide a capability they require. */
-function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entries: Array<RegistryEntry>; source: string }): Array<RegistryEntry> {
+/**
+ * The registry extensions that run in the config `source` and need `entry`: by name, or for a `capability` that
+ * `entry` is the only running plugin to provide. Installed plugins the registry does not list count as providers.
+ */
+function dependentsOf({
+  entry,
+  entries,
+  installed,
+  source,
+}: {
+  entry: RegistryEntry
+  entries: Array<RegistryEntry>
+  installed: Array<InstalledPackage>
+  source: string
+}): Array<Dependent> {
   // Only calls that run count: a plugin Studio switched off is a comment, as in Studio's own check.
   const view = readConfig(source)
   const running = new Set(
@@ -99,17 +115,29 @@ function dependentsOf({ entry, entries, source }: { entry: RegistryEntry; entrie
       ? view.configs.flatMap((config) => [...config.plugins, ...(config.parsers ?? [])].filter((call) => !call.disabled).map((call) => call.packageName))
       : [],
   )
-
   const active = entries.filter((other) => other.id !== entry.id && running.has(other.artifact.package))
-  // A capability counts as needed from `entry` only when no other running plugin can provide it.
-  const soleProviderFor = (other: RegistryEntry) =>
-    (other.manifest.requires ?? []).some(
+  const listed = new Set(entries.map((other) => other.artifact.package))
+  const providers = [
+    ...active.map((other) => ({ package: other.artifact.package, manifest: other.manifest })),
+    ...installed.flatMap((item) =>
+      item.manifest && running.has(item.package) && !listed.has(item.package) ? { package: item.package, manifest: item.manifest } : [],
+    ),
+  ]
+  const provides = running.has(entry.artifact.package)
+  const soleCapability = (other: RegistryEntry) =>
+    (other.manifest.requires ?? []).find(
       (name) =>
+        provides &&
         canProvide({ manifest: entry.manifest, name }) &&
-        !active.some((provider) => provider.id !== other.id && canProvide({ manifest: provider.manifest, name })),
+        !providers.some((provider) => provider.package !== other.artifact.package && canProvide({ manifest: provider.manifest, name })),
     )
 
-  return active.filter((other) => other.manifest.dependencies?.includes(entry.manifest.name) || soleProviderFor(other))
+  return active.flatMap((other) => {
+    if (other.manifest.dependencies?.includes(entry.manifest.name)) return { entry: other }
+    const capability = soleCapability(other)
+
+    return capability ? { entry: other, capability } : []
+  })
 }
 
 /** Fails `entry`, which `dependents` need, or skips and keeps it without a failure when the user kept all of them. */
@@ -120,16 +148,27 @@ function refuseDependents({
   summary,
 }: {
   entry: RegistryEntry
-  dependents: Array<RegistryEntry>
+  dependents: Array<Dependent>
   kept: Set<string>
   summary: Summary
 }): undefined {
-  const names = dependents.map((other) => other.manifest.name).join(', ')
+  const names = dependents.map((other) => other.entry.manifest.name).join(', ')
   const verb = dependents.length === 1 ? 'needs' : 'need'
-  if (!dependents.every((other) => kept.has(other.id)))
-    return fail({ summary, title: `${names} ${verb} ${entry.manifest.name}`, lines: [`  Remove ${names} first.`] })
-  kept.add(entry.id)
-  summary('Remove skipped', 'canceled', [`  ${pascalCase(entry.manifest.kind)}  ${entry.manifest.name}`, `  You kept ${names}, which ${verb} it.`])
+  const capability = dependents.every((other) => other.capability === dependents[0]?.capability) ? dependents[0]?.capability : undefined
+  if (dependents.every((other) => kept.has(other.entry.id))) {
+    kept.add(entry.id)
+    summary('Remove skipped', 'canceled', [`  ${pascalCase(entry.manifest.kind)}  ${entry.manifest.name}`, `  You kept ${names}, which ${verb} it.`])
+
+    return undefined
+  }
+  if (capability)
+    return fail({
+      summary,
+      title: `${names} ${verb} ${capability}, which only ${entry.manifest.name} provides`,
+      lines: [`  Remove ${names} first, or add another plugin that provides ${capability}.`],
+    })
+
+  return fail({ summary, title: `${names} ${verb} ${entry.manifest.name}`, lines: [`  Remove ${names} first.`] })
 }
 
 /** The plan for removing `entry` from the config `source`, or why the edit does not apply. */
@@ -221,7 +260,7 @@ async function removeEntry({ entry, plannedSource, summary, ...context }: Remove
   if (entry.manifest.kind === extensionKinds.adapter)
     return fail({ summary, title: 'The adapter cannot be removed', lines: [`  A config needs one adapter. Change it in ${configName} by hand.`] })
   const [installed, source] = await Promise.all([readInstalledPackages({ root: cwd }), plannedSource ?? read(configFile)])
-  const dependents = dependentsOf({ entry, entries, source })
+  const dependents = dependentsOf({ entry, entries, installed, source })
   if (dependents.length) return refuseDependents({ entry, dependents, kept, summary })
   const plan = planRemove({ entry, installed, source, uninstall })
   if ('reason' in plan) return fail({ summary, title: `Could not edit ${configName}`, lines: [`  ${plan.reason}`] })

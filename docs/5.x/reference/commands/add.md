@@ -99,6 +99,8 @@ When the manifest lists `dependencies` that `kubb.config.ts` lacks, the CLI asks
 
 `--yes` adds them.
 
+When a plugin in the config provides the capability only with an option, the preview marks it `✓ installed, needs an option` and adds nothing. When no plugin provides it, the preview says `no plugin provides it`, and the summary reads `Plugin configured; dependencies missing`.
+
 ## Runtime libraries {#add-runtime-dependencies}
 
 Some plugins generate code that imports a library, such as `zod` for `@kubb/plugin-zod`, and list it in the [`runtimeDependencies`](/docs/5.x/reference/kit/manifest#runtimedependencies) field of their manifest. After `kubb add` installs the plugins, it installs each listed library that the project's `dependencies` and `devDependencies` lack, as a regular dependency, because the app ships it. It leaves a library the project already lists at its version, and warns when that version is outside the plugin's range.

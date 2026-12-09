@@ -188,22 +188,47 @@ describe('kubb remove', () => {
   it.each([
     { label: 'refuses the only plugin that can provide a capability a plugin in the config requires', plugins: ['a', 'c'], refused: true },
     { label: 'removes a provider when another plugin in the config can provide the capability', plugins: ['a', 'b', 'c'], refused: false },
-  ])('$label', async ({ plugins, refused }) => {
+    {
+      label: 'removes a provider when an installed plugin the registry does not list can provide the capability',
+      plugins: ['a', 'c'],
+      extra: true,
+      refused: false,
+    },
+    { label: 'removes a switched-off provider', plugins: ['c'], disabled: true, refused: false },
+  ])('$label', async ({ plugins, refused, extra = false, disabled = false }) => {
     const provider = (name: string) =>
       registryEntry({ name: `plugin-${name}`, version: '1.0.0', manifest: { export: `plugin${name.toUpperCase()}`, provides: [{ name: 'types' }] } })
     const pluginC = registryEntry({ name: 'plugin-c', version: '1.0.0', manifest: { export: 'pluginC', requires: ['types'] } })
     stubFetch({ body: registryIndex([provider('a'), provider('b'), pluginC]) })
-    await writeFile(
-      path.join(cwd, 'kubb.config.ts'),
-      config(
-        plugins.map((name) => `plugin${name.toUpperCase()}()`).join(', '),
-        plugins.map((name) => `import { plugin${name.toUpperCase()} } from '@acme/kubb-plugin-${name}'\n`).join(''),
-      ),
-    )
+    const calls = [
+      ...plugins.map((name) => `plugin${name.toUpperCase()}()`),
+      ...(extra ? ['pluginPrivate()'] : []),
+      ...(disabled ? ['\n    // kubb:disabled @acme/kubb-plugin-a 1\n    // pluginA(),\n  '] : []),
+    ]
+    const imports = [
+      ...[...plugins, ...(disabled ? ['a'] : [])].map((name) => `import { plugin${name.toUpperCase()} } from '@acme/kubb-plugin-${name}'\n`),
+      ...(extra ? [`import { pluginPrivate } from 'plugin-private'\n`] : []),
+    ]
+    await rm(cwd, { recursive: true, force: true })
+    cwd = await createProject({
+      'plugin-private': {
+        version: '1.0.0',
+        manifest: {
+          kind: 'plugin',
+          name: 'plugin-private',
+          export: 'pluginPrivate',
+          displayName: 'Private',
+          description: 'Types',
+          provides: [{ name: 'types' }],
+        },
+      },
+    })
+    vi.spyOn(process, 'cwd').mockReturnValue(cwd)
+    await writeFile(path.join(cwd, 'kubb.config.ts'), config(calls.join(', '), imports.join('')))
 
     await run({ ids: ['acme/plugin-a'], yes: true, uninstall: false })
 
-    expect(output.join('\n').includes('plugin-c needs plugin-a')).toBe(refused)
+    expect(output.join('\n').includes('plugin-c needs types, which only plugin-a provides')).toBe(refused)
     expect(process.exitCode).toBe(refused ? 1 : undefined)
   })
 
