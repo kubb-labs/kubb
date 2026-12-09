@@ -61,6 +61,24 @@ const pluginZod = {
   id: 'kubb-labs/plugin-zod',
 }
 
+const typesProvider = { ...pluginTs, type: 'official', manifest: { ...pluginTs.manifest, provides: [{ name: 'types' }] } }
+const schemasProvider = {
+  ...registryEntry({
+    name: 'plugin-schemas',
+    version: '1.0.0',
+    manifest: {
+      export: 'pluginSchemas',
+      options: [{ key: 'inferred', path: ['inferred'], label: 'Inferred', type: 'boolean', default: false }],
+      provides: [{ name: 'types', when: { inferred: true } }],
+    },
+  }),
+  id: 'kubb-labs/plugin-schemas',
+}
+const pluginFetch = {
+  ...registryEntry({ name: 'plugin-fetch', version: '5.1.0', manifest: { export: 'pluginFetch', requires: ['types'] } }),
+  id: 'kubb-labs/plugin-fetch',
+}
+
 function withRuntime<TEntry extends { manifest: object }>({
   entry,
   runtimeDependencies,
@@ -215,6 +233,28 @@ describe('kubb add', () => {
     expect(Harness.prototype.fetch).toHaveBeenCalledTimes(1)
     expect(output.filter((line) => line.includes('Kubb Add'))).toHaveLength(1)
     expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-zod')
+  })
+
+  it('adds the plugin that provides a required capability by default, and not one that needs an option', async () => {
+    stubFetch({ body: registryIndex([schemasProvider, typesProvider, pluginFetch]) })
+
+    await run({ ids: ['plugin-fetch'], yes: true, install: true })
+
+    expect(install).toHaveBeenCalledWith({
+      packages: ['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-fetch@5.1.0'],
+      onLine: expect.any(Function),
+      mode: 'dev',
+    })
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs(), pluginFetch()]')
+  })
+
+  it('adds no provider when a plugin in the config can provide the capability', async () => {
+    stubFetch({ body: registryIndex([schemasProvider, typesProvider, pluginFetch]) })
+
+    await run({ ids: ['plugin-schemas', 'plugin-fetch'], yes: true, install: true })
+
+    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-schemas@1.0.0'], ['@acme/kubb-plugin-fetch@5.1.0']])
+    expect(output.join('\n')).toContain('Needs     plugin-schemas ✓ installed')
   })
 
   it('keeps exit code 1 when one id fails, and still adds the ids after it', async () => {

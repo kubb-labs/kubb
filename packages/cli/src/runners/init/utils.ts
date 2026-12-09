@@ -3,6 +3,7 @@ import { glob } from 'node:fs/promises'
 import path from 'node:path'
 import { read, toPosixPath, write } from '@internals/utils'
 import { Diagnostics, type ExtensionManifest, type RegistryEntry } from '@kubb/core'
+import { providesByDefault } from '../../utils/capabilities.ts'
 
 /** Minimal shape of `package.json` fields read during detection. */
 type PackageJson = {
@@ -13,14 +14,25 @@ type PackageJson = {
 
 /**
  * What the selected plugins' `manifests` say is missing from the selection: a `dependencies`
- * entry, or a `client` plugin next to a `consumer`. Empty when nothing is missing.
- * `optionalDependencies` are skipped, since `kubb init` writes the default options.
+ * entry, a `requires` capability no other selected plugin provides, or a `client` plugin next to a
+ * `consumer`. Empty when nothing is missing. `optionalDependencies` are skipped, and a capability
+ * counts only from a plugin that provides it with its default options, since `kubb init` writes those.
+ * `available` holds the manifests to name as providers, the selection when left out.
  */
-export function missingPluginDependencies(manifests: Array<ExtensionManifest>): Array<string> {
+export function missingPluginDependencies(manifests: Array<ExtensionManifest>, available: Array<ExtensionManifest> = manifests): Array<string> {
   const selected = manifests.map((manifest) => manifest.name)
   const hasClient = manifests.some((manifest) => manifest.role === 'client')
+  const missingCapability = (manifest: ExtensionManifest, name: string) => {
+    const providers = available.filter((other) => other.name !== manifest.name && providesByDefault({ manifest: other, name })).map((other) => other.name)
+    return providers.length
+      ? `${manifest.name} needs ${name}, from ${providers.join(' or ')}.`
+      : `${manifest.name} needs ${name}, which no plugin provides with its default options.`
+  }
   return manifests.flatMap((manifest) => [
     ...(manifest.dependencies ?? []).filter((name) => !selected.includes(name)).map((name) => `${manifest.name} needs ${name}.`),
+    ...(manifest.requires ?? [])
+      .filter((name) => !manifests.some((other) => other !== manifest && providesByDefault({ manifest: other, name })))
+      .map((name) => missingCapability(manifest, name)),
     ...(manifest.role === 'consumer' && !hasClient ? [`${manifest.name} needs a client plugin, such as plugin-axios or plugin-fetch.`] : []),
   ])
 }
