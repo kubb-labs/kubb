@@ -31,12 +31,12 @@ export async function upload({ url, apiKey, metadata, tarball, signal }: UploadO
   body.set('metadata', JSON.stringify(metadata))
   body.set('tarball', new Blob([new Uint8Array(tarball)], { type: 'application/gzip' }), 'build.tgz')
 
-  const { published, status, headers: responseHeaders } = await send({ url, requestHeaders: { 'x-api-key': apiKey, prefer: 'respond-async' }, body, signal })
+  const { published, status, headers } = await send({ url, apiKey, body, signal })
 
   // A Studio that stores the build in the request answers 201.
   if (status === 202) {
     const statusUrl = new URL(`${url.pathname}/${encodeURIComponent(published.id)}`, url)
-    await waitForStoredBuild({ url: statusUrl, apiKey, delay: pollDelay(responseHeaders), signal })
+    await waitForStoredBuild({ url: statusUrl, apiKey, delay: pollDelay(headers), signal })
   }
 
   return published
@@ -99,12 +99,12 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
 /** Sends the build. With `prefer: respond-async`, Studio may store it in the background and confirm with a 202. */
 async function send({
   url,
-  requestHeaders,
+  apiKey,
   body,
   signal,
 }: {
   url: URL
-  requestHeaders: Record<string, string>
+  apiKey: string
   body: FormData
   signal?: AbortSignal
 }): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
@@ -112,7 +112,7 @@ async function send({
   // A redirect would forward the CI key and tarball to wherever it points.
   const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
     method: 'POST',
-    headers: requestHeaders,
+    headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
     body,
     redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -124,8 +124,8 @@ async function send({
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputRequestFailed,
       severity: 'error',
-      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message.replace(/\.$/, '')}` : ''}.${upgrade}`,
-      help: helpFor(status, _data?.message),
+      message: `Kubb Studio refused the build (status ${status})${_data?.message ? `: ${_data.message.replace(/[.!?]$/, '')}` : ''}.${upgrade}`,
+      help: helpFor({ status, message: _data?.message }),
     })
   }
 
@@ -141,12 +141,15 @@ async function send({
   return { published: build, status, headers }
 }
 
-/** What to do about a refused build, by status. */
-function helpFor(status: number, message = ''): string {
-  if (status === 409 && message.includes('CI runner')) return 'Use a token for the project of that CI runner, or pass another --id.'
-  if (status === 400 || status === 409) return 'Pass another --package-version or --bump, or leave both out for the next version.'
+/**
+ * What to do about a refused build. Studio sends no error code, so a 400 or 409 gets version help only when its message
+ * is about the version. Other ones, such as a CI runner of another project, already say what to do.
+ */
+function helpFor({ status, message = '' }: { status: number; message?: string }): string | undefined {
   if (status === 401 || status === 403) return 'Check KUBB_TOKEN and the project it builds.'
-  return 'Check your plan, then try again.'
+  if (status !== 400 && status !== 409) return 'Check your plan, then try again.'
+
+  return /\bversion\b/i.test(message) ? 'Pass another --package-version or --bump, or leave both out for the next version.' : undefined
 }
 
 function isStringArray(value: unknown): value is Array<string> {

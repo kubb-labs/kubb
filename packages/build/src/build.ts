@@ -21,13 +21,15 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
 // Studio writes the project's package name and the version it works out into the tarball.
 const PLACEHOLDER_PACKAGE = { name: 'kubb-build', version: '0.0.0' }
 
+type Packed = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & { tarball: Buffer }
+
 class Build {
   readonly #url: URL
   readonly #apiKey: string
   readonly #generateOptions: GenerateOptions
   readonly #metadata: Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'>
   #generated: Promise<GeneratedBuild> | undefined
-  #tarball: Promise<Buffer> | undefined
+  #packed: Promise<Packed> | undefined
 
   constructor({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, ...metadata }: BuildOptions) {
     // Resolved first, so a plaintext Studio URL is refused before anything is generated.
@@ -45,17 +47,15 @@ class Build {
   }
 
   /** Packs the generated files with a compiled `dist` into a gzipped npm tarball. Generates first when needed. */
-  pack(): Promise<Buffer> {
-    this.#tarball ??= this.#pack()
+  async pack(): Promise<Buffer> {
+    const { tarball } = await this.#pack()
 
-    return this.#tarball
+    return tarball
   }
 
   /** Uploads the tarball to Studio's builds route and resolves with the build Studio stored. Generates and packs first when needed. */
   async publish(): Promise<PublishedBuild> {
-    const { files, peerDependencies } = await this.generate()
-    const tarball = await this.pack()
-    const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
+    const { tarball, hashes, peerDependencies } = await this.#pack()
 
     return upload({
       url: this.#url,
@@ -66,10 +66,18 @@ class Build {
     })
   }
 
-  async #pack(): Promise<Buffer> {
-    const { files, peerDependencies } = await this.generate()
+  #pack(): Promise<Packed> {
+    this.#packed ??= this.generate().then(async (generated) => {
+      // A copy, so the metadata matches the tarball even when a caller changes the generated build after pack().
+      const files = { ...generated.files }
+      const peerDependencies = { ...generated.peerDependencies }
+      const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
+      const tarball = await pack({ files, packageInfo: { ...PLACEHOLDER_PACKAGE, peerDependencies } })
 
-    return pack({ files, packageInfo: { ...PLACEHOLDER_PACKAGE, peerDependencies } })
+      return { tarball, hashes, peerDependencies }
+    })
+
+    return this.#packed
   }
 }
 
