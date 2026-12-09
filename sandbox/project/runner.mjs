@@ -2,23 +2,37 @@
 import { statSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { lineTransport, serveRunner } from '@kubb/studio'
 import manifest from './package.json' with { type: 'json' }
 
 const CONFIG = 'kubb.config.mjs'
 
-// `kubb add` reads the registry over HTTPS, or over HTTP on localhost only, and the guest's network carries plain
-// HTTP alone. So this hands a request on localhost to kubb.dev, which the page answers.
-createHttpServer(async (request, response) => {
-  try {
-    const target = new URL(request.url, 'http://kubb.dev')
-    if (target.host !== 'kubb.dev') throw new Error('Not the Kubb registry')
-    const answer = await fetch(target)
-    response.writeHead(answer.status).end(Buffer.from(await answer.arrayBuffer()))
-  } catch {
-    response.writeHead(502).end()
-  }
-}).listen(7001, '127.0.0.1')
+// The guest's network carries plain HTTP alone, to kubb.dev and registry.npmjs.org, which the page answers with
+// `fetch()`. So each is served on localhost, and a request there is handed to its host without the request's headers.
+// `kubb add` reads the Kubb registry over HTTPS, or over HTTP on localhost only. npm asks again for a package it has in
+// its cache with `If-None-Match`, which the page would send on, and the npm registry refuses the CORS preflight that
+// header needs. An answer without `ETag` also keeps npm from asking that way.
+function forward({ port, host }) {
+  createHttpServer(async (request, response) => {
+    try {
+      const target = new URL(request.url, `http://${host}`)
+      if (target.host !== host) throw new Error(`Not ${host}`)
+      const answer = await fetch(target)
+      response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? 'application/octet-stream' })
+      if (!answer.body) return response.end()
+      await pipeline(Readable.fromWeb(answer.body), response)
+    } catch {
+      // Once the answer has started, the status is out, so the connection ends early and the client sees a failure.
+      if (response.headersSent) return response.destroy()
+      response.writeHead(502).end()
+    }
+  }).listen(port, '127.0.0.1')
+}
+
+forward({ port: 7001, host: 'kubb.dev' })
+forward({ port: 7002, host: 'registry.npmjs.org' })
 
 createServer((socket) => {
   // A page that reloads drops its connection mid-message, which is no reason to stop serving the next one.
