@@ -33,15 +33,15 @@ const mounted = await kernel.exec(
   { user: 'root' },
 )
 if (mounted.exitCode !== 0) throw new Error(`Could not mount the sandbox disk: ${mounted.stderr}`)
-// The guest speaks plain HTTP to the npm registry and the Kubb registry, which the page answers with fetch(). runner.mjs serves the Kubb
-// registry on port 7001.
+// The guest speaks plain HTTP to the npm registry and the Kubb registry, which the page answers with fetch(). runner.mjs
+// serves the Kubb registry on port 7001 and the npm registry on port 7002.
 const env = [
   'PATH=/opt/kubb/bin:$PATH',
   'LD_LIBRARY_PATH=/opt/kubb/lib',
   'NODE_ENV=production',
   // `kubb add` saves an extension as a devDependency, which npm skips under NODE_ENV=production.
   'NPM_CONFIG_INCLUDE=dev',
-  'NPM_CONFIG_REGISTRY=http://registry.npmjs.org/',
+  'NPM_CONFIG_REGISTRY=http://localhost:7002/',
   'NPM_CONFIG_UPDATE_NOTIFIER=false',
   'KUBB_REGISTRY=http://localhost:7001/registry',
   'KUBB_DISABLE_TELEMETRY=1',

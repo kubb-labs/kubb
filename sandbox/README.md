@@ -19,6 +19,8 @@ The page downloads `kubb.snap.gz` whole before it starts, so the build fails whe
 
 The project starts with no plugin, like the runner image. The runner in the snapshot lets Studio add extensions with `kubb add`, and keeps what it installs in memory, on top of the read-only disk. An extension from npm installs. One from a GitHub repository does not, because the guest cannot reach GitHub.
 
+The guest's programs do not ask the two hosts themselves. `project/runner.mjs` serves the Kubb registry on guest port 7001 and the npm registry on port 7002, and hands each request to its host without the request's headers. npm asks again for a package in its cache with `If-None-Match`, and the npm registry refuses the CORS preflight a browser sends for that header, so a second `kubb add` on the same machine failed with `E503` when npm asked the registry itself.
+
 ## What the page provides
 
 [`@kubb/sandbox`](../packages/sandbox) restores the build in the page. It downloads the folder of its own version, so `@kubb/sandbox` 5.39.0 restores `5.39.0/`, and it gives the guest the same devices the snapshot was taken with: a network card that reaches `kubb.dev` and `registry.npmjs.org` over plain HTTP, and nothing else.
