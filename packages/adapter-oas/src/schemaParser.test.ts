@@ -1463,6 +1463,32 @@ describe('parseSchema discriminator on union', () => {
     expect(discriminantOf(members![1]!)).toStrictEqual(['Dog'])
   })
 
+  it('links the discriminant of an allOf child typed with a shared enum to that enum in preserve mode', async () => {
+    const oas = {
+      openapi: '3.0.3',
+      info: { title: 'AllOfDiscriminator', version: '1.0.0' },
+      paths: {},
+      components: {
+        schemas: {
+          PetType: { type: 'string', enum: ['cat', 'dog'] },
+          Pet: {
+            oneOf: [{ $ref: '#/components/schemas/Cat' }],
+            properties: { petType: { type: 'string' } },
+            discriminator: { propertyName: 'petType', mapping: { cat: '#/components/schemas/Cat' } },
+          },
+          Cat: { allOf: [{ $ref: '#/components/schemas/Pet' }, { type: 'object', properties: { petType: { $ref: '#/components/schemas/PetType' } } }] },
+        },
+      },
+    }
+
+    const cat = ast.schema.narrow(findSchema(await parseOas(oas, { discriminator: 'preserve' }), 'Cat'), 'intersection')
+    const literal = ast.schema.narrow(cat?.members?.at(-1), 'object')
+    const discriminant = ast.schema.narrow(literal?.properties?.find((p) => p.name === 'petType')?.schema, 'enum')
+
+    expect(discriminant?.enumValues).toStrictEqual(['cat'])
+    expect(discriminant?.memberOf?.ref).toBe('#/components/schemas/PetType')
+  })
+
   it('keeps a member whose discriminator is a nullable enum free of the implicit schema-name value', async () => {
     const oas = {
       openapi: '3.1.0',

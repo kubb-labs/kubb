@@ -332,6 +332,10 @@ export type EnumSchemaNode = SchemaNodeBase & {
    * If present, this is used instead of `enumValues`.
    */
   namedEnumValues?: Array<EnumValueNode>
+  /**
+   * The referenced enum these values narrow, such as `PetType` for a discriminant `'cat'`. Not walked, so it adds no import.
+   */
+  memberOf?: RefSchemaNode
 }
 
 /**

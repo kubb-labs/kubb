@@ -598,6 +598,29 @@ describe('adapterOas options', () => {
     expect(cat?.properties[0]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['cat'] } })
   })
 
+  it.each([
+    { discriminator: 'preserve', outcome: 'keeps', members: ['ref', 'intersection'] },
+    { discriminator: 'propagate', outcome: 'narrows', members: ['intersection', 'intersection'] },
+  ] as const)('$outcome a child that pins its mapped value at the union for discriminator: $discriminator', async ({ discriminator, members }) => {
+    const spec = {
+      ...discriminatedSpec,
+      components: {
+        schemas: {
+          ...discriminatedSpec.components.schemas,
+          Cat: { type: 'object', required: ['petType'], properties: { petType: { $ref: '#/components/schemas/CatType' } } },
+          CatType: { type: 'string', enum: ['cat'] },
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: spec })
+    const pet = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Pet'),
+      'union',
+    )
+
+    expect(pet?.members?.map((member) => member.type)).toStrictEqual(members)
+  })
+
   const nestedUnion = {
     oneOf: [{ $ref: '#/components/schemas/TargetOne' }, { $ref: '#/components/schemas/TargetTwo' }],
     discriminator: {

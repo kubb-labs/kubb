@@ -2,7 +2,7 @@ import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
 import { isDiscriminator, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
-import type { DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
+import type { AdapterOasResolvedOptions, DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
@@ -65,7 +65,15 @@ export function propertyTypeOf({
  * // -> { type: 'object', properties: [{ name: 'type', required: true, schema: enum('dog') }] }
  * ```
  */
-export function createDiscriminantNode({ propertyName, values }: { propertyName: string; values: Array<DiscriminatorValue> }): ast.SchemaNode {
+export function createDiscriminantNode({
+  propertyName,
+  values,
+  memberOf,
+}: {
+  propertyName: string
+  values: Array<DiscriminatorValue>
+  memberOf?: ast.RefSchemaNode
+}): ast.SchemaNode {
   return ast.factory.createSchema({
     type: 'object',
     primitive: 'object',
@@ -76,6 +84,7 @@ export function createDiscriminantNode({ propertyName, values }: { propertyName:
           type: 'enum',
           primitive: enumPrimitive(values),
           enumValues: values,
+          memberOf,
         }),
         required: true,
       }),
@@ -190,15 +199,94 @@ function isObjectLike(member: unknown, refs: Refs): boolean {
 }
 
 /**
+ * Returns the values a parsed union member allows for the discriminator property. A nested
+ * `oneOf`/`anyOf` allows the values of any of its alternatives.
+ */
+export function memberValues(node: ast.SchemaNode, propertyName: string, seen = new Set<ast.SchemaNode>()): Array<DiscriminatorValue | null> {
+  if (seen.has(node)) return []
+  seen.add(node)
+  const target = node.type === 'ref' && node.schema ? node.schema : node
+  if (target.type === 'union') {
+    const values = (target.members ?? []).filter((member) => member.type !== 'null').map((member) => memberValues(member, propertyName, seen))
+    // An alternative that pins nothing allows any value, so the union pins nothing either.
+    return values.some((alternative) => alternative.length === 0) ? [] : [...new Set(values.flat())]
+  }
+
+  return intersect(ast.schema.findProperties({ node, propertyName }).map((property) => [...ast.schema.getLiterals(property.schema)]))
+}
+
+// The enum `$ref` a property is typed with, also through a nullable `anyOf` or an `allOf` wrapper.
+function toEnumRef(node: ast.SchemaNode): ast.RefSchemaNode | undefined {
+  if (node.type === 'ref') return node.ref && node.schema?.type === 'enum' ? node : undefined
+  if (node.type === 'intersection') return node.members?.map(toEnumRef).find(Boolean)
+  const nonNull = node.type === 'union' ? node.members?.filter((member) => member.type !== 'null') : undefined
+
+  return nonNull?.length === 1 ? toEnumRef(nonNull[0]!) : undefined
+}
+
+/**
+ * Returns the enum `$ref` typing `propertyName` in `nodes` when it holds every one of `values`, the
+ * `memberOf` link of a discriminant literal.
+ */
+export function findEnumMemberOf({
+  nodes,
+  propertyName,
+  values,
+}: {
+  nodes: Array<ast.SchemaNode>
+  propertyName: string
+  values: Array<DiscriminatorValue>
+}): ast.RefSchemaNode | undefined {
+  return nodes
+    .flatMap((node) => ast.schema.findProperties({ node, propertyName }))
+    .map((property) => toEnumRef(property.schema))
+    .find((ref): ref is ast.RefSchemaNode => {
+      const literals = ref?.schema ? ast.schema.getLiterals(ref.schema) : []
+      return values.every((value) => literals.includes(value))
+    })
+}
+
+/**
+ * Keeps the discriminator of a pinned member required. When the member declares it optional, the
+ * member is intersected with the same property schema marked required, which never collapses to `never`.
+ */
+function requireDiscriminator(node: ast.SchemaNode, propertyName: string): ast.SchemaNode {
+  const properties = ast.schema.findProperties({ node, propertyName })
+  const pinned = properties.find((property) => ast.schema.getLiterals(property.schema).length > 0)
+  if (!pinned || properties.some((property) => property.required)) return node
+
+  return ast.factory.createSchema({
+    type: 'intersection',
+    members: [
+      node,
+      ast.factory.createSchema({
+        type: 'object',
+        primitive: 'object',
+        properties: [ast.factory.createProperty({ name: propertyName, schema: pinned.schema, required: true })],
+      }),
+    ],
+  })
+}
+
+// Every slice that pins values narrows the set, so only values they all allow count. Unpinned slices are ignored.
+function intersect(slices: Array<Array<DiscriminatorValue | null>>): Array<DiscriminatorValue | null> {
+  const pinned = slices.filter((values) => values.length > 0)
+  return pinned.reduce((acc, values) => acc.filter((value) => values.includes(value)), pinned[0] ?? [])
+}
+
+/**
  * Narrows each `oneOf`/`anyOf` member with its discriminant value, intersecting the member's own
  * node with either the shared-properties slice carrying that value, or a synthetic discriminant
  * literal. The referenced child schema's own definition is left untouched — narrowing happens only
  * at this union usage site, which is what makes this mode "preserve" (as opposed to `propagate`,
  * which additionally patches the child schema's own definition in a post-pass).
+ * In `preserve` mode, a member that already pins the discriminator to its mapped values is returned
+ * unchanged, since a named TypeScript enum intersected with the same literal is `never`.
  */
 export function narrowUnionMembers({
   unionMembers,
   discriminator,
+  discriminatorMode,
   sharedPropertiesNode,
   parentType,
   parse,
@@ -207,6 +295,7 @@ export function narrowUnionMembers({
 }: {
   unionMembers: Array<unknown>
   discriminator: DiscriminatorObject | undefined
+  discriminatorMode: AdapterOasResolvedOptions['discriminator']
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
   parse: ParseFn
@@ -264,6 +353,19 @@ export function narrowUnionMembers({
     return constrains(variant) ? null : value
   }
 
+  function findMemberOf({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): ast.RefSchemaNode | undefined {
+    if (discriminatorMode !== 'preserve' || !discriminator) return undefined
+
+    return findEnumMemberOf({ nodes: [node], propertyName: discriminator.propertyName, values })
+  }
+
+  function isPinnedToMapping({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): boolean {
+    if (discriminatorMode !== 'preserve' || !discriminator) return false
+    const pinned = memberValues(node, discriminator.propertyName).filter((value) => value !== null)
+
+    return pinned.length > 0 && pinned.every((value) => values.some((mapped) => mapped === value))
+  }
+
   const defaultRef = getDefaultMappingRef(discriminator)
 
   return unionMembers.map((s) => {
@@ -279,10 +381,14 @@ export function narrowUnionMembers({
     if (!discriminatorValues.length || !discriminator || !isObjectLike(s, refs)) {
       return memberNode
     }
+    if (mappedValues.length > 0 && isPinnedToMapping({ node: memberNode, values: discriminatorValues })) {
+      return requireDiscriminator(memberNode, discriminator.propertyName)
+    }
 
+    const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })
     const narrowedDiscriminatorNode = sharedPropertiesNode
       ? pickDiscriminatorPropertyNode(
-          ast.macro.apply(sharedPropertiesNode, [macroDiscriminatorEnum({ propertyName: discriminator.propertyName, values: discriminatorValues })], {
+          ast.macro.apply(sharedPropertiesNode, [macroDiscriminatorEnum({ propertyName: discriminator.propertyName, values: discriminatorValues, memberOf })], {
             depth: 'shallow',
           }),
           discriminator.propertyName,
@@ -297,6 +403,7 @@ export function narrowUnionMembers({
           createDiscriminantNode({
             propertyName: discriminator.propertyName,
             values: discriminatorValues,
+            memberOf,
           }),
       ],
     })

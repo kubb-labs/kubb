@@ -5,6 +5,8 @@ export type MacroDiscriminatorEnumProps = {
   propertyName: string
   values: Array<string | number | boolean>
   enumName?: string
+  /** The referenced enum the values belong to. See `EnumSchemaNode.memberOf`. */
+  memberOf?: ast.RefSchemaNode
 }
 
 /**
@@ -25,7 +27,7 @@ export function enumPrimitive(values: MacroDiscriminatorEnumProps['values']): 's
  * const next = ast.macro.apply(objectSchema, [macro], { depth: 'shallow' })
  * ```
  */
-export function macroDiscriminatorEnum({ propertyName, values, enumName }: MacroDiscriminatorEnumProps) {
+export function macroDiscriminatorEnum({ propertyName, values, enumName, memberOf }: MacroDiscriminatorEnumProps) {
   return defineMacro({
     name: 'discriminator-enum',
     schema(node) {
@@ -45,6 +47,7 @@ export function macroDiscriminatorEnum({ propertyName, values, enumName }: Macro
               primitive: enumPrimitive(values),
               enumValues: values,
               name: enumName,
+              memberOf,
               readOnly: prop.schema.readOnly,
               writeOnly: prop.schema.writeOnly,
             }),

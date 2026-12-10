@@ -6,7 +6,7 @@ import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSche
 import { flattenSchema } from './emit/schemaShape.ts'
 import { isNullable } from './oas.ts'
 import type { Refs } from './refs.ts'
-import type { Document, SchemaObject } from './types.ts'
+import type { AdapterOasResolvedOptions, Document, SchemaObject } from './types.ts'
 import type { ParserOptions } from './parserOptions.ts'
 
 /**
@@ -22,6 +22,13 @@ export type SchemaParserOptions = {
    */
   renames?: ReadonlyMap<string, string>
   options?: Partial<ParserOptions>
+  /**
+   * The adapter's `discriminator` option. In `'preserve'` mode, a union member whose schema already
+   * pins the discriminator to its mapped values stays whole.
+   *
+   * @default 'preserve'
+   */
+  discriminatorMode?: AdapterOasResolvedOptions['discriminator']
 }
 
 /**
@@ -49,6 +56,7 @@ export class SchemaParser {
   readonly #refs: Refs
   readonly #renames: ReadonlyMap<string, string> | undefined
   readonly #options: ParserOptions
+  readonly #discriminatorMode: AdapterOasResolvedOptions['discriminator']
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
@@ -57,6 +65,7 @@ export class SchemaParser {
     this.#refs = ctx.refs
     this.#renames = ctx.renames
     this.#options = { ...DEFAULT_PARSER_OPTIONS, ...ctx.options }
+    this.#discriminatorMode = ctx.discriminatorMode ?? 'preserve'
   }
 
   /**
@@ -96,6 +105,7 @@ export class SchemaParser {
       defaultValue,
       type,
       options,
+      discriminatorMode: this.#discriminatorMode,
       parse: this.parse,
       document: this.#document,
       refs: this.#refs,
