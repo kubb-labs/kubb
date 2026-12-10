@@ -50,17 +50,17 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           post() {
-            curl -sS -o response.json -w '%{http_code}' -X POST "https://context7.com/api$1" \
+            curl -sS --max-time 60 -o response.json -w '%{http_code}' "https://context7.com/api$1" \
               -H "Content-Type: application/json" \
-              -H "Authorization: Bearer ${CONTEXT7_API_KEY}" \
+              -H @<(printf 'Authorization: Bearer %s' "$CONTEXT7_API_KEY") \
               --data "$2"
           }
-          status=$(post /v1/refresh "$(jq -n --arg name "/$REPOSITORY" '{libraryName: $name}')")
+          status=$(post /v1/refresh "$(jq -n --arg name "/$REPOSITORY" '{libraryName: $name}')") || status=000
           if [ "$status" = 404 ]; then
-            status=$(post /v2/add/repo/github "$(jq -n --arg url "https://github.com/$REPOSITORY" '{docsRepoUrl: $url}')")
+            status=$(post /v2/add/repo/github "$(jq -n --arg url "https://github.com/$REPOSITORY" '{docsRepoUrl: $url}')") || status=000
           fi
-          cat response.json
-          if [ "$status" -ge 300 ]; then
-            echo "::warning title=Context7::Context7 answered $status for /$REPOSITORY. Check the library at https://context7.com/$REPOSITORY."
+          cat response.json 2>/dev/null || true
+          if [ "$status" -ge 300 ] || [ "$status" = 000 ]; then
+            echo "::warning title=Context7::Context7 answered ${status} (000 means no answer) for /$REPOSITORY. Check the library at https://context7.com/$REPOSITORY."
             exit 1
           fi
