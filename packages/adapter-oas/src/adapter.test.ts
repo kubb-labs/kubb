@@ -1321,6 +1321,40 @@ describe('adapterOas options', () => {
     expect(status?.schema).toMatchObject({ type: 'ref', name: 'ListPetsStatusEnum', ref: '#/components/schemas/ListPetsStatusEnum' })
   })
 
+  it('keeps the literal of each member whose optional discriminator is required at the union for enums: root', async () => {
+    const child = (value: string) => ({
+      oneOf: [{ $ref: '#/components/schemas/Vehicle' }],
+      properties: { type: { type: 'string', enum: [value] } },
+    })
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          Vehicle: { type: 'object', required: ['type'], properties: { type: { type: 'string' } } },
+          Sedan: child('Sedan'),
+          SUV: child('SUV'),
+          Car: {
+            oneOf: [{ $ref: '#/components/schemas/Sedan' }, { $ref: '#/components/schemas/SUV' }],
+            discriminator: { propertyName: 'type', mapping: { Sedan: '#/components/schemas/Sedan', SUV: '#/components/schemas/SUV' } },
+          },
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
+    const car = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Car'),
+      'union',
+    )
+    const discriminants = car?.members?.map((member) => ast.schema.narrow(ast.schema.narrow(member, 'intersection')?.members?.at(-1), 'object')?.properties[0])
+
+    // The required copies are not lifted into one shared enum, which would type every member with the first value.
+    expect(node.schemas.map((schema) => schema.name)).not.toContain('TypeEnum')
+    expect(discriminants).toMatchObject([
+      { name: 'type', required: true, schema: { type: 'enum', enumValues: ['Sedan'] } },
+      { name: 'type', required: true, schema: { type: 'enum', enumValues: ['SUV'] } },
+    ])
+  })
+
   it('applies enumSuffix to an inline enum on a parameter', async () => {
     const spec = {
       openapi: '3.0.3',

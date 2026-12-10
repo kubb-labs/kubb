@@ -255,6 +255,10 @@ function requireDiscriminator(node: ast.SchemaNode, propertyName: string): ast.S
   const pinned = properties.find((property) => ast.schema.getLiterals(property.schema).length > 0)
   if (!pinned || properties.some((property) => property.required)) return node
 
+  // An inline enum read through a ref is named without its parent, such as `TypeEnum`, so the copy
+  // drops that name. Otherwise `enums: 'root'` lifts the copies of every member into one shared enum.
+  const schema = pinned.schema.type === 'enum' ? { ...pinned.schema, name: undefined, optional: undefined } : pinned.schema
+
   return ast.factory.createSchema({
     type: 'intersection',
     members: [
@@ -262,7 +266,7 @@ function requireDiscriminator(node: ast.SchemaNode, propertyName: string): ast.S
       ast.factory.createSchema({
         type: 'object',
         primitive: 'object',
-        properties: [ast.factory.createProperty({ name: propertyName, schema: pinned.schema, required: true })],
+        properties: [ast.factory.createProperty({ name: propertyName, schema, required: true })],
       }),
     ],
   })
