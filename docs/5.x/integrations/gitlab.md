@@ -63,7 +63,7 @@ import { readFileSync } from 'node:fs'
 const build = JSON.parse(readFileSync('build.json', 'utf8'))
 const marker = '<!-- kubb-build -->'
 const counts = (c) => `${c.added.length} added · ${c.modified.length} modified · ${c.deleted.length} deleted`
-const lines = [marker, `Kubb build: \`npm i ${build.url}\``]
+const lines = [marker, `Kubb build: \`npm i ${build.versionUrl ?? build.url}\``, `Latest build: \`npm i ${build.url}\``]
 
 const { branchChanges: branch, changes } = build
 if (branch) {
