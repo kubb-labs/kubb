@@ -66,7 +66,7 @@ kubb studio build --id jenkins:api:main                              # on main
 kubb studio build --id jenkins:api:pr-12 --base-id jenkins:api:main  # on a pull request
 ```
 
-To pass the tarball URL of the build's version to another step, run `kubb studio build --json | jq -r '.versionUrl // .url'`. `.url` installs the latest build of the package. [CI runner identity](/docs/5.x/reference/commands/studio#ci-runner-identity) and [Build output](/docs/5.x/reference/commands/studio#build-output) list every field.
+To pass the tarball URL of the build's version to another step, run `kubb studio build --json | jq -r '.versionUrl // .url'`. `.url` installs the latest release of the package, or the version itself on a pull request preview. [CI runner identity](/docs/5.x/reference/commands/studio#ci-runner-identity) and [Build output](/docs/5.x/reference/commands/studio#build-output) list every field.
 
 ## Review the build
 
@@ -79,9 +79,9 @@ Open the CI runner's editor in Studio to read its latest unexpired package, comm
 
 ## Install the build
 
-Add the registry key to `.npmrc`, then run an install command from the build result. The build prints one for its version and one for the latest build of the package. A build without a name or a version prints one command. pnpm and Yarn use the same URLs and `.npmrc`.
+Add the registry key to `.npmrc`, then run an install command from the build result. A release prints one command for its version and one for the latest release of the package. A pull request preview, or a build without a name or a version, prints one command. pnpm and Yarn use the same URLs and `.npmrc`.
 
-The latest URL serves the newest build of that package name in your organization, and a pull request preview counts. Use the version URL to install one fixed build.
+The latest URL serves the newest release of that package name in your organization. It never serves a pull request preview, so install a preview by its version URL. Use the version URL to install one fixed build.
 
 ```ini [.npmrc]
 //kubb.studio/:_authToken=${KUBB_REGISTRY_TOKEN}
@@ -91,7 +91,7 @@ The latest URL serves the newest build of that package name in your organization
 # One version, such as @acme/api at 1.2.0
 npm i https://kubb.studio/packages/@acme/api/-/api-1.2.0.tgz
 
-# The latest build
+# The latest release
 npm i https://kubb.studio/packages/@acme/api.tgz
 ```
 

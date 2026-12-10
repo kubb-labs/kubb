@@ -388,6 +388,21 @@ describe('build', () => {
     expect(printedJson()).not.toHaveProperty('versionUrl')
   })
 
+  it('prints one install command for a preview, whose url is its version URL', async () => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, url: '/packages/@acme/api/-/api-1.0.0.tgz' })
+
+    await build(baseOptions())
+
+    const output = stripVTControlCharacters(
+      vi
+        .mocked(console.log)
+        .mock.calls.map(([line]) => String(line))
+        .join('\n'),
+    )
+    expect(output).toContain('  Use     npm i http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz')
+    expect(output).not.toContain('Latest')
+  })
+
   it.each([
     ['an unscoped name', { name: 'api' }, 'http://localhost:3000/packages/api/-/api-1.0.0.tgz'],
     ['a prerelease with build metadata', { version: '1.2.0-beta.1+sha.abc' }, 'http://localhost:3000/packages/@acme/api/-/api-1.2.0-beta.1+sha.abc.tgz'],

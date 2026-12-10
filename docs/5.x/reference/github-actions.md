@@ -62,7 +62,7 @@ See [GitHub Action runs](#github-action-runs).
 | `build-id`                                      | The id Studio stores the build under                                                                              |
 | `package-name`                                  | The package name, which Studio takes from the project                                                             |
 | `package-version`                               | The package version                                                                                               |
-| `tarball-url`                                   | The URL that installs the latest build of the package                                                             |
+| `tarball-url`                                   | The URL that installs the latest release of the package, or this version on a pull request preview                |
 | `tarball-version-url`                           | The URL that installs this version of the package. Needs Kubb 5.41.0 or later.                                    |
 | `integrity`                                     | The SHA-512 integrity of the tarball                                                                              |
 | `runner-url`                                    | The Studio URL of the CI runner that holds the build                                                              |
@@ -101,7 +101,7 @@ When `install` is `true`, the action installs dependencies from the closest lock
 
 ### Pull request comment
 
-The comment shows the package name and version, the install commands, and the generated file changes against the base branch and since the previous build. It gives one `npm i` command for this version, with `tarball-version-url`, and one for the latest build of the package, with `tarball-url`. A build without a version gets one command, with `tarball-url`.
+The comment shows the package name and version, the install commands, and the generated file changes against the base branch and since the previous build. On a release it gives one `npm i` command for this version, with `tarball-version-url`, and one for the latest release of the package, with `tarball-url`. A pull request preview, or a build without a version, gets one command.
 
 > [!TIP]
 > The base branch comparison needs a build of the base branch. Run the workflow on pushes to that branch too.

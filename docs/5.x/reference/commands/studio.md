@@ -198,7 +198,7 @@ Without a path, `push` sends the file set as `input` in `kubb.config.ts`. To sen
 
 ## Build output
 
-`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`. `url` installs the latest build of the package, and `buildIdUrl` installs this build by its id.
+`--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`. `url` installs the latest release of the package, or this version on a pull request preview, and `buildIdUrl` installs this build by its id.
 
 - It adds `versionUrl` when the build has a name and a version. It installs that version.
 - It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.

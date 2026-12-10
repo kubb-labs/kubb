@@ -84,7 +84,10 @@ type BuildResult = {
   name: string | null
   version: string | null
   integrity: string | null
-  /** Installs the latest build of the package, or this build by its id when it has no name. */
+  /**
+   * Installs the latest release of the package on a kept build, this build's version on a preview, or this build by its
+   * id when it has no name.
+   */
   url: string
   /** Installs this version of the package. Absent on a build without a name or a version. */
   versionUrl?: string
@@ -155,8 +158,9 @@ function printSummary(result: BuildResult): void {
       ...(result.webUrl ? [row('View', styleText('cyan', result.webUrl))] : []),
       ...(result.changes ? [row('Diff', formatChanges(result.changes))] : []),
       ...(result.branchChanges ? [row('Branch', formatBranchChanges(result.branchChanges))] : []),
-      ...(result.versionUrl ? [row('Use', `npm i ${result.versionUrl}`)] : []),
-      row(result.versionUrl ? 'Latest' : 'Use', `npm i ${result.url}`),
+      row('Use', `npm i ${result.versionUrl ?? result.url}`),
+      // A preview's url is its version URL, so it has no separate latest command.
+      ...(result.versionUrl && result.versionUrl !== result.url ? [row('Latest', `npm i ${result.url}`)] : []),
       row('Expires', result.expiresAt.slice(0, 10)),
     ].join('\n'),
   )
