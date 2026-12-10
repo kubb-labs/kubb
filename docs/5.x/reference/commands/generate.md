@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb generate - Generate code from your API spec
-description: The kubb generate command runs the code-generation pipeline from kubb.config.ts, with watch mode, dry runs, a CI check, plain output for CI and AI agents, and four reporters.
+description: Run the code generation in kubb.config.ts with kubb generate. Watch the spec, preview a dry run, fail CI when the output is stale, and pick from four reporters.
 outline:
   - 2
   - 3
@@ -180,7 +180,7 @@ With `--reporter json`, each report holds `check.changed`, `check.files`, and `c
 
 ### Up-to-date runs {#up-to-date-runs}
 
-`kubb generate` skips the build when nothing it reads has changed since the last run. It prints "kubb-lock.json is up to date, generation is skipped", or `✓ kubb generate · up to date` in [plain output](#plain-output), and exits with `0`. Pass `--force` to generate anyway.
+`kubb generate` skips the build when nothing it reads has changed since the last run. It prints `kubb-lock.json is up to date, generation is skipped. Use --force to generate anyway.`, or a line that starts with `✓ kubb generate · up to date` in [plain output](#plain-output), and exits with `0`. Pass `--force` to generate anyway.
 
 A run is up to date when all of these match [`kubb-lock.json`](#kubb-lock):
 

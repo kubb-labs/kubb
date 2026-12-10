@@ -128,9 +128,15 @@ ast.node.getText([ast.factory.createText('const a = 1'), ast.factory.createText(
 
 ## `ast.file` {#ast-file}
 
-| Helper            | Returns                                                                |
-| ----------------- | ---------------------------------------------------------------------- |
-| `ast.file.inline` | `{ files, virtualPaths, problems }`, with virtual-file imports inlined |
+| Helper                     | Returns                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `ast.file.getNames`        | The names an `ImportNode` or `ExportNode` brings across                              |
+| `ast.file.getSpace`        | Whether a `SourceNode` is a `'type'` or a `'value'`                                  |
+| `ast.file.isExported`      | Whether a `SourceNode` is an exported declaration                                    |
+| `ast.file.getRelativePath` | The `./`- or `../`-prefixed module specifier that imports one file path from another |
+| `ast.file.inline`          | Deprecated. `{ files, virtualPaths, problems }`, with virtual-file imports inlined   |
+
+`ast.file.inline` takes an `InlineLanguage` object per file. Give the parser an `inline` function instead, as `@kubb/parser-ts` does. See [Parsers](/docs/5.x/reference/kit/parsers).
 
 ```typescript [file.ts]
 import { ast } from 'kubb/kit'
@@ -149,10 +155,10 @@ const {
 
 A macro is a named transform that rewrites nodes before printing. Define one with `defineMacro`, as [Macros](/docs/5.x/how-to/customize#macros) shows.
 
-| Helper                   | Returns                                              |
-| ------------------------ | ---------------------------------------------------- |
-| `ast.macro.apply`        | The tree after running the macros                    |
-| `ast.macro.compareOrder` | Sorts `enforce` values: `'pre'` first, `'post'` last |
+| Helper                   | Returns                                                                |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `ast.macro.apply`        | The tree after running the macros                                      |
+| `ast.macro.compareOrder` | Compares two `enforce` values for a sort: `'pre'` first, `'post'` last |
 
 ```typescript [macro.ts]
 import { ast, defineMacro } from 'kubb/kit'
@@ -227,7 +233,7 @@ import { ast } from 'kubb/kit'
 
 ast.ref.getName('#/components/schemas/Pet') // 'Pet'
 ast.ref.getSchema(petRef).type // 'object'
-ast.ref.isAlias(petRef) // true
+ast.ref.isAlias(petRef) // false, the ref adds a description
 ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 ```
 
@@ -325,7 +331,7 @@ if (ast.http.isOperation(node)) {
 | `createPrinter`   | A factory from printer options to a `Printer` |
 | `defineMacro`     | The same macro object, typed as a `Macro`     |
 
-A printer's `overrides` map replaces the handlers of single schema types. The `printer.nodes` option of `@kubb/plugin-ts`, `@kubb/plugin-zod`, and `@kubb/plugin-faker` fills it, as [Printers](/docs/5.x/how-to/customize#printers) shows.
+A printer's `overrides` map replaces the handlers of single schema types. The `printer.nodes` option of `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-valibot`, and `@kubb/plugin-faker` fills it, as [Printers](/docs/5.x/how-to/customize#printers) shows.
 
 > [!WARNING]
 > Pass overrides through `overrides`. Overrides spread into `nodes` hide the original handler from `this.base`.

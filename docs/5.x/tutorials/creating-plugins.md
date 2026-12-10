@@ -117,7 +117,7 @@ The output is `// GET /pets`.
 
 ## Test the output {#_5-test-the-output}
 
-Run the build in memory with an inline spec. `createKubb` from `kubb` applies the same adapter and parser defaults as `defineConfig`.
+Run the build in memory with an inline spec. `createKubb` from `kubb` applies the same defaults as `defineConfig`, such as the OpenAPI adapter and the parsers.
 
 ```typescript [src/plugin.test.ts]
 import { describe, expect, it } from 'vitest'

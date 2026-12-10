@@ -11,7 +11,7 @@ navigation:
 
 # Publish Kubb builds with GitLab CI
 
-A GitLab job runs `kubb studio build` on each merge request and on each protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.6.2 or later, `@kubb/build`, and a committed npm lockfile.
+A GitLab job runs `kubb studio build` on each merge request and on each protected branch. It needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites): Kubb 5.38.0 or later, `@kubb/build`, and a committed npm lockfile.
 
 ## Add the job
 
@@ -41,6 +41,9 @@ Both rules need `KUBB_TOKEN`, so a pipeline for an unprotected branch or a fork 
 > The pipeline then gets `KUBB_TOKEN` when both branches are protected and in the same project, and the user who starts it can merge into the target branch. See [merge request pipelines](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#control-access-to-protected-variables-and-runners).
 
 > [!WARNING]
+> Kubb reads pull request numbers on GitHub Actions only, so a merge request build is a release, not a preview. It takes the `version` in `package.json`, or a patch bump of the last release, and becomes `latest`. When that `version` is not higher than the last release, the build fails. To publish a preview, pass a prerelease version that is higher than the last release, such as `--package-version 1.2.1-mr.$CI_MERGE_REQUEST_IID.$CI_PIPELINE_IID`.
+
+> [!WARNING]
 > Kubb names a branch build after GitLab's branch slug, so `release/1.0` and `release-1.0` share one build. Give protected branches names that stay distinct as slugs.
 
 ## Post a merge request note
@@ -63,7 +66,7 @@ The last line skips the note outside a merge request and when the token is missi
 > [!WARNING]
 > Masking only hides a value in job logs. Any code the job runs can read the token, including `npm ci` install scripts.
 
-The script needs only Node. It shows `npm i @acme/api@1.2.1-pr.12.3` for a scoped package and the tarball URL for any other.
+The script needs only Node. It shows `npm i @acme/api@1.2.1` for a scoped package and the tarball URL for any other.
 
 ::code-collapse{name="scripts/kubb-note.mjs"}
 
@@ -117,7 +120,7 @@ Studio serves builds as an npm registry, so another project installs a build by 
 
 ```shell [Terminal]
 npm i @acme/api           # the latest release
-npm i @acme/api@preview   # the newest merge request preview
+npm i @acme/api@1.2.1     # one version
 ```
 
 That project needs a registry key and two `.npmrc` lines. See [Install the build](/docs/5.x/integrations/ci#install-the-build) for the setup, and [Review the build](/docs/5.x/integrations/ci#review-the-build) to read a build in Studio.

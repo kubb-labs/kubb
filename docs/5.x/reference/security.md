@@ -65,7 +65,7 @@ Which hosts Kubb may request. `false` reaches none, and `true` reaches any host.
 | `net.proxy`     | `false`         | Sends requests through HTTP_PROXY or HTTPS_PROXY. See [Proxy](#proxy)                            |
 | `net.transport` | `nodeTransport` | The code that opens the connection                                                               |
 
-A host is not public when it is `localhost`, a private network address, or a cloud metadata address. Kubb checks each redirect against these rules too.
+A host is not public when it resolves to a loopback, private, link-local, or cloud metadata address, such as `localhost`. Kubb follows up to 5 redirects, checks each one against these rules, and refuses a redirect from `https` to `http`.
 
 ## Secret files {#secret-files}
 
@@ -84,7 +84,7 @@ Kubb always refuses these files, even with `read: true`:
 The config's `input` is always read.
 
 - The folder of a file input is readable.
-- Every URL on the origin of a URL input is allowed.
+- Every URL on the host and port of a URL input is allowed.
 - The host of a git input is allowed. A git repository on a host the `net` rules refuse is not fetched.
 
 ## Different rules per environment {#environments}
@@ -106,7 +106,7 @@ export default defineConfig({
 
 With `net.proxy: true`, requests go through HTTP_PROXY or HTTPS_PROXY. Kubb then checks the hostname only, because the proxy makes the connection.
 
-A host on NO_PROXY gets a direct connection, with the address check. An entry is `host`, `.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
+A host on NO_PROXY gets a direct connection, with the address check. An entry is `host`, `.host`, `*.host`, `host:port`, or `*`. An address range such as `10.0.0.0/8` is not matched.
 
 ## Kubb Studio {#studio-and-mcp}
 

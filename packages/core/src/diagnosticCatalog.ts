@@ -180,7 +180,7 @@ const diagnosticCatalog = {
   deprecated: {
     code: 'KUBB_DEPRECATED',
     title: 'Deprecated',
-    cause: 'A referenced schema or operation is marked `deprecated`.',
+    cause: 'A referenced schema is marked `deprecated`.',
     fix: 'Migrate off the deprecated definition if the warning is unwanted.',
   },
   adapterRequired: {
@@ -327,7 +327,7 @@ const diagnosticCatalog = {
     title: 'Render failed',
     cause:
       'A JSX template returned something the renderer cannot turn into files: loose text outside `<Code>` or `<Raw>`, a Promise from an `async` component, or an element from another JSX runtime such as React.',
-    fix: 'Keep components synchronous and return Kubb elements. Set `jsxImportSource` to `@kubb/renderer-jsx`, and wrap text in `<Code>` or `<Raw>`.',
+    fix: 'Keep components synchronous and return Kubb elements. Set `jsxImportSource` to `kubb/jsx` (or `@kubb/renderer-jsx` without the `kubb` package), and wrap text in `<Code>` or `<Raw>`.',
   },
   studioBuildFailed: {
     code: 'KUBB_STUDIO_BUILD_FAILED',

@@ -17,7 +17,7 @@ navigation:
 import { type Pet, petStatusEnum } from './petStore.openapi.yaml'
 ```
 
-As a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712), it lets `tsc` and your editor type-check the plugin output in place of the spec. Go to definition, hover, and rename jump between the types and the spec keys. Your bundler supplies the values at run time:
+As a [TypeScript content mapper](https://github.com/microsoft/typescript-go/pull/4712), it lets `tsc` and your editor type-check the plugin output in place of the spec. Go to definition and hover jump from a type to its key in the spec, and renaming a schema type renames that key. Your bundler supplies the values at run time:
 
 ```mermaid
 flowchart LR
@@ -132,6 +132,7 @@ export async function getAvailablePet({ petId }: GetPetByIdPath): Promise<GetPet
 }
 ```
 
+- The bundler needs a `kubb.config.ts`. Without one, the import fails with `Config is not set`, even though `tsc` falls back to `@kubb/plugin-ts`.
 - A config with an `input` also writes the generated files at build time. Leave `input` out to import specs only.
 - The bundler reads `kubb.config.ts` once, so restart it after a config change.
 

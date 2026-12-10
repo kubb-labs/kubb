@@ -26,7 +26,7 @@ Follow [Installation](/docs/5.x/introduction/installation).
 
 Pass one config object as `config`, not an array or a function:
 
-```typescript [astro.config.mjs]
+```js [astro.config.mjs]
 import { defineConfig } from 'astro/config'
 import kubb from 'kubb/astro'
 import config from './kubb.config'

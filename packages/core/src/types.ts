@@ -63,7 +63,7 @@ export type Config<TInput = Input> = {
   /**
    * Project root directory, absolute or relative to the config file. Already
    * resolved on the `Config` instance (see `UserConfig` for the optional
-   * form that defaults to `process.cwd()`).
+   * form and its default).
    */
   root: string
   /**
@@ -303,7 +303,8 @@ export type Config<TInput = Input> = {
 export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'parsers' | 'adapter' | 'storage' | 'reporters'> & {
   /**
    * Project root directory, absolute or relative to the config file location.
-   * @default process.cwd()
+   * When loaded from a config file, it defaults to that file's folder, or the folder above
+   * `.config/` or `configs/`. `createKubb` without a config file uses `process.cwd()`.
    */
   root?: string
   /**
