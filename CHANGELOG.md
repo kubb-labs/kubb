@@ -1,5 +1,97 @@
 # Changelog
 
+## v5.41.0 — Dec 10, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- In `preserve` mode, a union member whose schema already pins the discriminator to its mapped values is no longer intersected with the same literal.
+  
+  - With plugin-ts printing enums as TypeScript `enum`, that intersection was `never`.
+  - Plugins print such a member as its own schema, such as `z.discriminatedUnion('petType', [catSchema, dogSchema])`.
+  - A member whose enum also allows values outside its mapping, such as a shared `PetType`, is still intersected. Its discriminant now links that enum through `memberOf`, so plugin-ts can print `PetType.cat`.
+  
+  ```diff
+  - export type Pet = Cat & { petType: 'cat' } | Dog & { petType: 'dog' }
+  + export type Pet = Cat | Dog
+  ``` ([#4985](https://github.com/kubb-labs/kubb/pull/4985), [`7a50941`](https://github.com/kubb-labs/kubb/commit/7a50941a96341d5bac01d5c9d3d09368b6e30b0b))
+- An enum node can name the referenced enum its values belong to, through `memberOf`.
+  
+  - In `preserve` mode, `@kubb/adapter-oas` sets it on a discriminant when the member types the discriminator property with an enum `$ref` that holds every mapped value, such as a shared `PetType`.
+  - `macroDiscriminatorEnum` takes a `memberOf` option and passes it to the enum it builds.
+  - The import graph does not walk `memberOf`, so a plugin that prints the literal imports nothing new. A plugin that prints the enum member, such as plugin-ts with `enum: { type: 'enum' }`, imports the enum itself. ([#4985](https://github.com/kubb-labs/kubb/pull/4985), [`7a50941`](https://github.com/kubb-labs/kubb/commit/7a50941a96341d5bac01d5c9d3d09368b6e30b0b))
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- An enum node can name the referenced enum its values belong to, through `memberOf`.
+  
+  - In `preserve` mode, `@kubb/adapter-oas` sets it on a discriminant when the member types the discriminator property with an enum `$ref` that holds every mapped value, such as a shared `PetType`.
+  - `macroDiscriminatorEnum` takes a `memberOf` option and passes it to the enum it builds.
+  - The import graph does not walk `memberOf`, so a plugin that prints the literal imports nothing new. A plugin that prints the enum member, such as plugin-ts with `enum: { type: 'enum' }`, imports the enum itself. ([#4985](https://github.com/kubb-labs/kubb/pull/4985), [`7a50941`](https://github.com/kubb-labs/kubb/commit/7a50941a96341d5bac01d5c9d3d09368b6e30b0b))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb studio build` prints two install commands: `Use` for the build's version, such as `npm i https://kubb.studio/packages/@acme/api/-/api-1.2.0.tgz`, and `Latest` for the latest release of the package. The `--json` output adds `versionUrl` next to `url`. A pull request preview, whose `url` is already its version URL, and a build without a name or a version print one command. The CLI builds the version URL itself, so it needs a Kubb Studio that serves `/packages/{name}/-/{name}-{version}.tgz`. ([#4979](https://github.com/kubb-labs/kubb/pull/4979), [`fbd3845`](https://github.com/kubb-labs/kubb/commit/fbd3845d05caa9c5ca1a8bcefc785328f55c0d49))
+- `kubb init`, `kubb add`, and `kubb remove` read `requires` and `provides` from `kubb-extension.json`.
+  
+  - `kubb init` reports when a chosen plugin requires a capability, such as `types`, that no chosen plugin provides with its default options. The message names the plugins that provide it.
+  - `kubb add` offers to add a plugin that provides the capability by default when no plugin in the config can provide it. It notes a plugin in the config that needs an option to provide it, and reports a capability that no plugin provides.
+  - `kubb add` adds a plugin that provides a capability before the plugins that require it, and `kubb remove` removes it after them.
+  - `kubb remove` refuses to remove the only plugin in the config that can provide a capability another plugin requires. The message names the capability. ([#4972](https://github.com/kubb-labs/kubb/pull/4972), [`3ce1180`](https://github.com/kubb-labs/kubb/commit/3ce1180589ecd23498ef3bf094bf4cf81d19d235))
+
+#### Bug Fixes
+
+- Durations in the CLI output, the reporters, and the HTML report now read in the largest fitting unit with `pretty-ms`, such as `1.5s`, `36s`, or `2m 34s`. Before, a duration read as `1.50s` or `2m 34.6s`, and the HTML report showed milliseconds only, such as `154,636ms`. ([#4978](https://github.com/kubb-labs/kubb/pull/4978), [`30aa382`](https://github.com/kubb-labs/kubb/commit/30aa382e8ca74bd098b761c196726c781d8b258b))
+
+### @kubb/core
+
+#### Features
+
+- `kubb-extension.json` takes `provides` and `requires`. An extension lists the capabilities it gives the other extensions in `provides`, such as `[{ "name": "types" }]`, with an optional `when` for the option values the capability depends on. An extension that needs one from any provider lists its name in `requires`. Use them over `dependencies` when more than one extension can fill the need, such as operation types from `plugin-ts` or from `plugin-zod` with `inferred`. ([#4971](https://github.com/kubb-labs/kubb/pull/4971), [`a03f240`](https://github.com/kubb-labs/kubb/commit/a03f240522f0612035257d1f39c5288fb47a484e))
+
+#### Bug Fixes
+
+- The `KUBB_RENDER_FAILED` help says to set `jsxImportSource` to `kubb/jsx`, the entry the docs use, or to `@kubb/renderer-jsx` without the `kubb` package. The `KUBB_DEPRECATED` cause names schemas only, since operations are never reported.
+  
+  Doc comments state the real defaults: `root` is the config file's folder, or the folder above `.config/` or `configs/`, and `process.cwd()` for `createKubb` without a config file. A resolver's `file.path` resolves against the root output directory, not the project root. ([#4983](https://github.com/kubb-labs/kubb/pull/4983), [`1eeca9f`](https://github.com/kubb-labs/kubb/commit/1eeca9f0f39868dec2be29ae183a320da73a5b38))
+- Durations in the CLI output, the reporters, and the HTML report now read in the largest fitting unit with `pretty-ms`, such as `1.5s`, `36s`, or `2m 34s`. Before, a duration read as `1.50s` or `2m 34.6s`, and the HTML report showed milliseconds only, such as `154,636ms`. ([#4978](https://github.com/kubb-labs/kubb/pull/4978), [`30aa382`](https://github.com/kubb-labs/kubb/commit/30aa382e8ca74bd098b761c196726c781d8b258b))
+
+### @kubb/kit
+
+#### Features
+
+- `kubb-extension.json` takes `provides` and `requires`. An extension lists the capabilities it gives the other extensions in `provides`, such as `[{ "name": "types" }]`, with an optional `when` for the option values the capability depends on. An extension that needs one from any provider lists its name in `requires`. Use them over `dependencies` when more than one extension can fill the need, such as operation types from `plugin-ts` or from `plugin-zod` with `inferred`. ([#4971](https://github.com/kubb-labs/kubb/pull/4971), [`a03f240`](https://github.com/kubb-labs/kubb/commit/a03f240522f0612035257d1f39c5288fb47a484e))
+
+#### Bug Fixes
+
+- The `KUBB_RENDER_FAILED` help says to set `jsxImportSource` to `kubb/jsx`, the entry the docs use, or to `@kubb/renderer-jsx` without the `kubb` package. The `KUBB_DEPRECATED` cause names schemas only, since operations are never reported.
+  
+  Doc comments state the real defaults: `root` is the config file's folder, or the folder above `.config/` or `configs/`, and `process.cwd()` for `createKubb` without a config file. A resolver's `file.path` resolves against the root output directory, not the project root. ([#4983](https://github.com/kubb-labs/kubb/pull/4983), [`1eeca9f`](https://github.com/kubb-labs/kubb/commit/1eeca9f0f39868dec2be29ae183a320da73a5b38))
+- An enum node can name the referenced enum its values belong to, through `memberOf`.
+  
+  - In `preserve` mode, `@kubb/adapter-oas` sets it on a discriminant when the member types the discriminator property with an enum `$ref` that holds every mapped value, such as a shared `PetType`.
+  - `macroDiscriminatorEnum` takes a `memberOf` option and passes it to the enum it builds.
+  - The import graph does not walk `memberOf`, so a plugin that prints the literal imports nothing new. A plugin that prints the enum member, such as plugin-ts with `enum: { type: 'enum' }`, imports the enum itself. ([#4985](https://github.com/kubb-labs/kubb/pull/4985), [`7a50941`](https://github.com/kubb-labs/kubb/commit/7a50941a96341d5bac01d5c9d3d09368b6e30b0b))
+
+### @kubb/renderer-jsx
+
+#### Bug Fixes
+
+- The `KUBB_RENDER_FAILED` help says to set `jsxImportSource` to `kubb/jsx`, the entry the docs use, or to `@kubb/renderer-jsx` without the `kubb` package. The `KUBB_DEPRECATED` cause names schemas only, since operations are never reported.
+  
+  Doc comments state the real defaults: `root` is the config file's folder, or the folder above `.config/` or `configs/`, and `process.cwd()` for `createKubb` without a config file. A resolver's `file.path` resolves against the root output directory, not the project root. ([#4983](https://github.com/kubb-labs/kubb/pull/4983), [`1eeca9f`](https://github.com/kubb-labs/kubb/commit/1eeca9f0f39868dec2be29ae183a320da73a5b38))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.40.1 — Dec 9, 2026
 
 ### @kubb/sandbox
