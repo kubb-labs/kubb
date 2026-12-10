@@ -41,6 +41,16 @@ describe('object', () => {
     expect(ast.schema.narrow(node, 'object')?.additionalProperties).toEqual(typeof expected === 'object' ? expect.objectContaining(expected) : expected)
   })
 
+  it.each([
+    { propertyNames: { description: 'Language code' }, expected: { type: 'string' } },
+    { propertyNames: {}, expected: { type: 'string' } },
+    { propertyNames: { pattern: '^[a-z]{2}$' }, expected: { type: 'string', pattern: '^[a-z]{2}$' } },
+    { propertyNames: { type: 'string', maxLength: 2 }, expected: { type: 'string', max: 2 } },
+  ])('maps propertyNames $propertyNames to a string key', ({ propertyNames, expected }) => {
+    const node = parse({ type: 'object', propertyNames, additionalProperties: { type: 'string' } } as SchemaObject, 'Pet', { unknownType: 'unknown' })
+    expect(ast.schema.narrow(node, 'object')?.propertyNames).toMatchObject(expected)
+  })
+
   it('pins the discriminator property to the typed mapping keys', () => {
     const node = parse({
       type: 'object',
