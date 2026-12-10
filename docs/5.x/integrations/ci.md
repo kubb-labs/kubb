@@ -102,3 +102,26 @@ A package without a scope installs by URL instead. The build result prints these
 npm i https://kubb.studio/packages/api/-/api-1.2.0.tgz  # one version
 npm i https://kubb.studio/packages/api.tgz              # the latest release
 ```
+
+## Publish to your own registry
+
+To keep builds in your own npm registry, S3 bucket, or Google Cloud Storage bucket, pass the command that publishes the build to `--publish`. Studio then never receives the package or your credentials. It reserves the version and records where the build went.
+
+```shell [Terminal]
+kubb studio build \
+  --publish 'npm publish "$KUBB_TARBALL"' \
+  --published-url 'https://github.com/acme/api/pkgs/npm/{name}'
+```
+
+The command runs in a shell with these variables:
+
+| Variable               | Value                             |
+| ---------------------- | --------------------------------- |
+| `KUBB_TARBALL`         | Path of the packed `.tgz`         |
+| `KUBB_PACKAGE_NAME`    | Package name, such as `@acme/api` |
+| `KUBB_PACKAGE_VERSION` | The version Studio reserved       |
+| `KUBB_INTEGRITY`       | The tarball's `sha512-` integrity |
+
+For a bucket, copy the file instead, such as `aws s3 cp "$KUBB_TARBALL" "s3://acme-builds/$KUBB_PACKAGE_VERSION.tgz"` or `gcloud storage cp "$KUBB_TARBALL" "gs://acme-builds/$KUBB_PACKAGE_VERSION.tgz"`, with `--published-url 's3://acme-builds/{version}.tgz'`.
+
+When the command fails, `build` fails, and Studio frees the version after 15 minutes. A build published this way installs from your registry, not from Studio.

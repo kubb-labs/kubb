@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -379,6 +380,58 @@ describe('createBuild', () => {
     const body = fetchMock.mock.calls[0]![1]!.body as FormData
     expect(await build.generate()).toBe(generated)
     expect(Buffer.from(await (body.get('tarball') as Blob).arrayBuffer()).equals(tarball)).toBe(true)
+  })
+
+  describe('publishWith', () => {
+    const reserved = { ...published, name: '@acme/api', version: '1.2.0' }
+    const recorded = { ...reserved, url: 'https://npm.pkg.github.com/@acme/api', publishedUrl: 'https://npm.pkg.github.com/@acme/api' }
+
+    it('reserves a version, packs it with that name and version, pushes it, and reports where it went', async () => {
+      using fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({ build: reserved }, { status: 201 }))
+        .mockResolvedValueOnce(Response.json({ build: recorded }, { status: 200 }))
+      const push = vi.fn(async () => ({ url: 'https://npm.pkg.github.com/@acme/api' }))
+
+      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publishWith(push)).resolves.toStrictEqual(recorded)
+
+      const [reserveUrl, reserveInit] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(reserveUrl).toBe('https://api.studio.test/v1/builds/reserve')
+      expect(new Headers(reserveInit.headers).get('content-type')).toBe('application/json')
+      expect(reserveInit.redirect).toBe('error')
+      expect(JSON.parse(String(reserveInit.body))).toMatchObject({ id: 'gh:1:pr-2', hashes: { 'src/gen/pet.ts': hashOf('export const pet = 1\n') } })
+
+      const [{ tarball, name, version, integrity }] = push.mock.calls[0] as unknown as [{ tarball: Buffer; name: string; version: string; integrity: string }]
+      expect(readManifest(tarball)).toMatchObject({ name: '@acme/api', version: '1.2.0' })
+      expect({ name, version }).toStrictEqual({ name: '@acme/api', version: '1.2.0' })
+      expect(integrity).toBe(`sha512-${createHash('sha512').update(tarball).digest('base64')}`)
+
+      const [reportUrl, reportInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+      expect(reportUrl).toBe('https://api.studio.test/v1/builds/build-1/published')
+      expect(new Headers(reportInit.headers).get('x-api-key')).toBe('kubb_key')
+      expect(JSON.parse(String(reportInit.body))).toStrictEqual({ version: '1.2.0', integrity, url: 'https://npm.pkg.github.com/@acme/api' })
+    })
+
+    it('reports nothing when the push fails', async () => {
+      using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: reserved }, { status: 201 }))
+
+      await expect(
+        createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publishWith(async () => {
+          throw new Error('403 from the registry')
+        }),
+      ).rejects.toThrow('403 from the registry')
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
+
+    it('fails before packing when Studio reserved no name or version', async () => {
+      using _ = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: published }, { status: 201 }))
+      const push = vi.fn()
+
+      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publishWith(push)).rejects.toThrow(
+        'Kubb Studio reserved no package name or version',
+      )
+      expect(push).not.toHaveBeenCalled()
+    })
   })
 
   it('refuses a plaintext Studio URL when the build is created', () => {

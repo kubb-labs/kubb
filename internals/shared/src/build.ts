@@ -43,6 +43,15 @@ export type BuildChanges = {
  */
 export type BranchBuildChanges = BuildChanges & { baseFound: boolean }
 
+/** Body of `POST /v1/builds/{id}/published`: what CI published for a build it reserved, and where. */
+export type BuildPublishedReport = {
+  version: string
+  /** The sha512 Subresource Integrity of the tarball, as `npm pack` prints it. */
+  integrity: string
+  /** Where the tarball is, such as an `https://` registry page, `s3://`, or `gs://`. */
+  url: string
+}
+
 /** Response body of `POST /v1/builds` (or `POST /api/builds`): `{ build: PublishedBuild }`. */
 export type PublishedBuild = {
   id: string
@@ -50,8 +59,10 @@ export type PublishedBuild = {
   version: string | null
   integrity: string | null
   runner: { id: string; name: string; slug: string | null }
-  /** Readable download path, `/packages/{name}.tgz` on a named build. */
+  /** Readable download path, `/packages/{name}.tgz` on a named build. Where CI published it, for a build it published itself. */
   url: string
+  /** Where CI published the tarball itself, such as an npm registry, `s3://`, or `gs://`. Null or absent when Studio stores it. */
+  publishedUrl?: string | null
   buildIdUrl: string
   /** Studio page of this build, such as `/kubb-labs/petstore/182`. Absent from a Studio that does not send it. */
   webUrl?: string

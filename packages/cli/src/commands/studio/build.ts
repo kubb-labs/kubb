@@ -4,7 +4,13 @@ import { configArg, logLevelArg, studioConnectionArgs } from '../shared.ts'
 export const command = define({
   name: 'build',
   description: 'Generate and publish a Kubb Studio build with the CI token in KUBB_TOKEN, from CI or locally.',
-  examples: ['kubb studio build', 'kubb studio build --bump minor', 'kubb studio build --package-version 2.0.0-beta.1', 'kubb studio build --json'].join('\n'),
+  examples: [
+    'kubb studio build',
+    'kubb studio build --bump minor',
+    'kubb studio build --package-version 2.0.0-beta.1',
+    'kubb studio build --publish "npm publish $KUBB_TARBALL" --published-url "https://github.com/acme/api/pkgs/npm/{name}"',
+    'kubb studio build --json',
+  ].join('\n'),
   toKebab: true,
   args: {
     ...configArg,
@@ -28,6 +34,16 @@ export const command = define({
       type: 'enum',
       choices: ['patch', 'minor', 'major'] as const,
       description: "Raise the project's last release. Wins over the package.json version. Refused in a date-versioned project",
+    },
+    publish: {
+      type: 'string',
+      description:
+        'Publish the build with your own credentials instead of uploading it to Studio. Runs this shell command with KUBB_TARBALL, KUBB_PACKAGE_NAME, KUBB_PACKAGE_VERSION and KUBB_INTEGRITY set. Needs --published-url',
+    },
+    publishedUrl: {
+      type: 'string',
+      description: 'Where --publish puts the build, such as https://, s3:// or gs://. {name} and {version} are filled in. Studio links the build to it',
+      toKebab: true,
     },
     json: {
       type: 'boolean',

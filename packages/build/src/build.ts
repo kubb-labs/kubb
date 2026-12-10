@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto'
 import { type BuildUploadMetadata, defaultStudioUrl, hashOf, publicApiUrl, type PublishedBuild } from '@internals/shared'
-import type { Config, Hookable, KubbHooks } from '@kubb/core'
+import { type Config, Diagnostics, type Hookable, type KubbHooks } from '@kubb/core'
 import { type GeneratedBuild, type GenerateOptions, generate } from './generate.ts'
-import { pack } from './pack.ts'
-import { upload } from './upload.ts'
+import { type BuildFiles, pack } from './pack.ts'
+import { report, reserve, upload } from './upload.ts'
 
 export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & {
   /**
@@ -21,7 +22,20 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
 // Studio writes the project's package name and the version it works out into the tarball.
 const PLACEHOLDER_PACKAGE = { name: 'kubb-build', version: '0.0.0' }
 
+type Fingerprint = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & { files: BuildFiles }
 type Packed = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & { tarball: Buffer }
+
+/** A packed build with the name and version Studio reserved for it, for CI to publish itself. */
+export type ReservedPackage = {
+  tarball: Buffer
+  name: string
+  version: string
+  /** The sha512 Subresource Integrity of `tarball`, as `npm pack` prints it. */
+  integrity: string
+}
+
+/** Publishes a reserved package with CI's own credentials and answers where it is, such as an npm registry page or `gs://` URL. */
+export type PushBuild = (pkg: ReservedPackage) => Promise<{ url: string }>
 
 class Build {
   readonly #url: URL
@@ -29,6 +43,7 @@ class Build {
   readonly #generateOptions: GenerateOptions
   readonly #metadata: Omit<BuildUploadMetadata, 'hashes' | 'peerDependencies'>
   #generated: Promise<GeneratedBuild> | undefined
+  #fingerprint: Promise<Fingerprint> | undefined
   #packed: Promise<Packed> | undefined
 
   constructor({ studioUrl = defaultStudioUrl, apiKey, configs, hooks, signal, ...metadata }: BuildOptions) {
@@ -66,12 +81,48 @@ class Build {
     })
   }
 
-  #pack(): Promise<Packed> {
-    this.#packed ??= this.generate().then(async (generated) => {
+  /**
+   * Publishes the build with CI's own credentials, such as to its own npm registry, S3, or Google Cloud Storage. Studio
+   * never receives the tarball. It reserves the next version, the tarball is packed with that name and version, `push`
+   * publishes it and answers where it is, and Studio records that. Resolves with the build Studio recorded. A
+   * reservation that is not reported within 15 minutes, such as when `push` throws, fails and frees its version.
+   */
+  async publishWith(push: PushBuild): Promise<PublishedBuild> {
+    const { files, hashes, peerDependencies } = await this.#fingerprinted()
+    const signal = this.#generateOptions.signal
+    const reserved = await reserve({ url: this.#url, apiKey: this.#apiKey, metadata: { ...this.#metadata, hashes, peerDependencies }, signal })
+    const { name, version } = reserved
+    if (!name || !version) {
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: 'Kubb Studio reserved no package name or version',
+        help: 'Try again later.',
+      })
+    }
+
+    const tarball = await pack({ files, packageInfo: { name, version, peerDependencies } })
+    const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
+    const { url } = await push({ tarball, name, version, integrity })
+
+    return report({ url: this.#url, apiKey: this.#apiKey, id: reserved.id, published: { version, integrity, url }, signal })
+  }
+
+  #fingerprinted(): Promise<Fingerprint> {
+    this.#fingerprint ??= this.generate().then((generated) => {
       // A copy, so the metadata matches the tarball even when a caller changes the generated build after pack().
       const files = { ...generated.files }
       const peerDependencies = { ...generated.peerDependencies }
       const hashes = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, hashOf(content)]))
+
+      return { files, hashes, peerDependencies }
+    })
+
+    return this.#fingerprint
+  }
+
+  #pack(): Promise<Packed> {
+    this.#packed ??= this.#fingerprinted().then(async ({ files, hashes, peerDependencies }) => {
       const tarball = await pack({ files, packageInfo: { ...PLACEHOLDER_PACKAGE, peerDependencies } })
 
       return { tarball, hashes, peerDependencies }

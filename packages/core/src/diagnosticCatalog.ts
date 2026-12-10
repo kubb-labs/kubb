@@ -333,7 +333,7 @@ const diagnosticCatalog = {
     code: 'KUBB_STUDIO_BUILD_FAILED',
     title: 'Studio build failed',
     cause:
-      '`kubb studio build` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, or the `dist` build failed.',
+      '`kubb studio build` could not package the generated files: the package is over the size limit, two files map to the same path, a path is too long, the `dist` build failed, or the `--publish` command failed.',
     fix: 'Follow the fix in the message. Generate fewer files with `include` or `exclude`, or rename the files that clash.',
   },
   studioNotPaired: {

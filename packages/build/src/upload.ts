@@ -1,4 +1,4 @@
-import { type BuildUploadMetadata, isPlainObject, type PublishedBuild } from '@internals/shared'
+import { type BuildPublishedReport, type BuildUploadMetadata, isPlainObject, type PublishedBuild } from '@internals/shared'
 import { wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
@@ -96,7 +96,40 @@ async function waitForStoredBuild({ url, apiKey, delay, signal }: { url: URL; ap
   })
 }
 
-/** Sends the build. With `prefer: respond-async`, Studio may store it in the background and confirm with a 202. */
+/**
+ * Reserves the next version for a build CI publishes itself, from Studio's `POST /v1/builds/reserve`. The build it
+ * answers is `storing` until {@link report} ends it, and names the `name` and `version` to pack.
+ */
+export async function reserve({ url, apiKey, metadata, signal }: Omit<UploadOptions, 'tarball'>): Promise<PublishedBuild> {
+  const { published } = await send({ url: new URL(`${url.pathname}/reserve`, url), apiKey, body: JSON.stringify(metadata), signal })
+
+  return published
+}
+
+/** Reports what CI published for a build it reserved, to Studio's `POST /v1/builds/{id}/published`, and resolves with the stored build. */
+export async function report({
+  url,
+  apiKey,
+  id,
+  published,
+  signal,
+}: {
+  url: URL
+  apiKey: string
+  id: string
+  published: BuildPublishedReport
+  signal?: AbortSignal
+}): Promise<PublishedBuild> {
+  const target = new URL(`${url.pathname}/${encodeURIComponent(id)}/published`, url)
+  const { published: build } = await send({ url: target, apiKey, body: JSON.stringify(published), signal })
+
+  return build
+}
+
+/**
+ * Sends a request to Studio's builds routes: a multipart upload, or a JSON body. An upload asks with
+ * `prefer: respond-async`, so Studio may store it in the background and confirm with a 202.
+ */
 async function send({
   url,
   apiKey,
@@ -105,14 +138,15 @@ async function send({
 }: {
   url: URL
   apiKey: string
-  body: FormData
+  body: FormData | string
   signal?: AbortSignal
 }): Promise<{ published: PublishedBuild; status: number; headers: Headers }> {
   const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
+  const contentHeaders: Record<string, string> = typeof body === 'string' ? { 'content-type': 'application/json' } : { prefer: 'respond-async' }
   // A redirect would forward the CI key and tarball to wherever it points.
   const { ok, status, headers, _data } = await ofetch.raw<{ build?: PublishedBuild; message?: string; data?: { upgradeUrl?: string } }>(url.href, {
     method: 'POST',
-    headers: { 'x-api-key': apiKey, prefer: 'respond-async' },
+    headers: { 'x-api-key': apiKey, ...contentHeaders },
     body,
     redirect: 'error',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,

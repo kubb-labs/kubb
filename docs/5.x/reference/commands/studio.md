@@ -147,13 +147,15 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 
 `build` takes `--config`, `--url`, `--log-level`, and these flags, but no `--allow-*` flag. It signs in with the CI token in `KUBB_TOKEN`, in CI and locally alike. Create the token for the project under **Settings › Integrations › CI** in Studio. The build goes to that project.
 
-| Flag                          | Default  | What it does                                                                                                             |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `--id <id>`                   | Detected | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)                                                 |
-| `--base-id <id>`              | Detected | Another CI runner's `--id` to also compare with, such as the base branch's                                               |
-| `--package-version <version>` |          | Exact version. It must be valid semver, new, and higher than the last release. A prerelease such as `2.0.0-beta.1` works |
-| `--bump <part>`               |          | `patch`, `minor`, or `major`: raises the last release                                                                    |
-| `--json`                      | `false`  | Prints the result as one JSON object                                                                                     |
+| Flag                          | Default  | What it does                                                                                                                          |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--id <id>`                   | Detected | Stable CI runner identity. See [CI runner identity](#ci-runner-identity)                                                              |
+| `--base-id <id>`              | Detected | Another CI runner's `--id` to also compare with, such as the base branch's                                                            |
+| `--package-version <version>` |          | Exact version. It must be valid semver, new, and higher than the last release. A prerelease such as `2.0.0-beta.1` works              |
+| `--bump <part>`               |          | `patch`, `minor`, or `major`: raises the last release                                                                                 |
+| `--publish <command>`         |          | Your own command that publishes the build. See [Publish to your own registry](/docs/5.x/integrations/ci#publish-to-your-own-registry) |
+| `--published-url <url>`       |          | Where `--publish` puts the build. Needed with `--publish`. `{name}` and `{version}` are replaced                                      |
+| `--json`                      | `false`  | Prints the result as one JSON object                                                                                                  |
 
 Studio names the package after the project, so `build` reads no package name. It picks the version in this order:
 
@@ -201,6 +203,7 @@ Without a path, `push` sends the file set as `input` in `kubb.config.ts`. To sen
 `--json` prints one object with `id`, `name`, `version`, `integrity`, `url`, `buildIdUrl`, `expiresAt`, and `runnerUrl`. `url` installs the latest release of the package, or this version on a pull request preview, and `buildIdUrl` installs this build by its id.
 
 - It adds `versionUrl` when the build has a name and a version. It installs that version.
+- With `--publish`, it adds `publishedUrl`, and `url` is that URL. It has no `versionUrl`.
 - It adds `number` and `webUrl` when Studio sends them. The summary then shows the number and a `View` link.
 - It adds `changes` and `branchChanges` when a comparison exists. Each holds the `base` build and the file paths in `added`, `modified`, and `deleted`.
 - Installing a build needs a separate `registry` API key.

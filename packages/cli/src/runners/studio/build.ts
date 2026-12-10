@@ -1,12 +1,14 @@
+import { spawn } from 'node:child_process'
 import { hash } from 'node:crypto'
-import { hostname } from 'node:os'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { getConfigFolder } from '@internals/shared'
 import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
 import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
-import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
+import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild, PushBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import installReporters from '../../loggers/reporters.ts'
@@ -83,8 +85,10 @@ type BuildResult = {
   integrity: string | null
   /** Installs the latest release, or this version on a preview, or this build by id when it has no name. */
   url: string
-  /** Installs this version of the package. Absent on a build without a name or a version. */
+  /** Installs this version of the package. Absent on a build without a name or a version, and on one CI published itself. */
   versionUrl?: string
+  /** Where CI published the build itself with --publish. Studio keeps no copy of it. */
+  publishedUrl?: string
   buildIdUrl: string
   /** Studio page of the build, when Studio sends one. */
   webUrl?: string
@@ -97,14 +101,17 @@ type BuildResult = {
 }
 
 function toResult({ studioUrl, build, ci }: { studioUrl: string; build: PublishedBuild; ci: CiContext }): BuildResult {
+  const publishedUrl = build.publishedUrl ?? undefined
+
   return {
     id: build.id,
     number: build.number,
     name: build.name,
     version: build.version,
     integrity: build.integrity,
-    url: absoluteUrl(studioUrl, build.url),
-    versionUrl: build.name && build.version ? absoluteUrl(studioUrl, versionPath({ name: build.name, version: build.version })) : undefined,
+    url: publishedUrl ?? absoluteUrl(studioUrl, build.url),
+    versionUrl: build.name && build.version && !publishedUrl ? absoluteUrl(studioUrl, versionPath({ name: build.name, version: build.version })) : undefined,
+    publishedUrl,
     buildIdUrl: absoluteUrl(studioUrl, build.buildIdUrl),
     webUrl: build.webUrl ? absoluteUrl(studioUrl, build.webUrl) : undefined,
     expiresAt: build.expiresAt,
@@ -152,8 +159,12 @@ function printSummary(result: BuildResult): void {
       ...(result.webUrl ? [row('View', styleText('cyan', result.webUrl))] : []),
       ...(result.changes ? [row('Diff', formatChanges(result.changes))] : []),
       ...(result.branchChanges ? [row('Branch', formatBranchChanges(result.branchChanges))] : []),
-      row('Use', `npm i ${result.versionUrl ?? result.url}`),
-      ...(result.versionUrl && result.versionUrl !== result.url ? [row('Latest', `npm i ${result.url}`)] : []),
+      ...(result.publishedUrl
+        ? [row('Where', result.publishedUrl)]
+        : [
+            row('Use', `npm i ${result.versionUrl ?? result.url}`),
+            ...(result.versionUrl && result.versionUrl !== result.url ? [row('Latest', `npm i ${result.url}`)] : []),
+          ]),
       row('Expires', result.expiresAt.slice(0, 10)),
     ].join('\n'),
   )
@@ -228,6 +239,57 @@ async function resolveVersion({
   return packageJsonVersion ? { packageJsonVersion } : {}
 }
 
+/** `--publish` and `--published-url` go together: Studio needs to know where the command put the build. */
+function resolvePublish(options: BuildOptions): { command: string; url: string } | undefined {
+  if (!options.publish && !options.publishedUrl) return undefined
+  if (options.publish && options.publishedUrl) return { command: options.publish, url: options.publishedUrl }
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidArgument,
+    severity: 'error',
+    message: options.publish ? '--publish needs --published-url' : '--published-url needs --publish',
+    help: 'Pass both: the command that publishes the build, and where it puts it, such as --published-url "https://github.com/acme/api/pkgs/npm/{name}".',
+  })
+}
+
+/**
+ * Publishes a reserved package with the `--publish` command. The package goes to a temporary folder, and the command runs
+ * in a shell with its path, name, version and integrity in `KUBB_TARBALL`, `KUBB_PACKAGE_NAME`, `KUBB_PACKAGE_VERSION`
+ * and `KUBB_INTEGRITY`. The values go through the environment, never into the command text. The command's output goes
+ * to stderr with `--json`, so stdout keeps the one JSON line.
+ */
+function createPush({ command, url, json }: { command: string; url: string; json?: boolean }): PushBuild {
+  return async ({ tarball, name, version, integrity }) => {
+    const folder = await mkdtemp(join(tmpdir(), 'kubb-build-'))
+    try {
+      const file = join(folder, `${name.split('/').at(-1)}-${version}.tgz`)
+      await writeFile(file, tarball)
+      // The command is the caller's own, like an npm script, so it runs in a shell.
+      const child = spawn(command, {
+        shell: true,
+        stdio: ['ignore', json ? 2 : 'inherit', 'inherit'],
+        env: { ...process.env, KUBB_TARBALL: file, KUBB_PACKAGE_NAME: name, KUBB_PACKAGE_VERSION: version, KUBB_INTEGRITY: integrity },
+      })
+      const code = await new Promise<number | null>((done, fail) => {
+        child.once('error', fail)
+        child.once('close', done)
+      })
+      if (code !== 0) {
+        throw new Diagnostics.Error({
+          code: Diagnostics.code.studioBuildFailed,
+          severity: 'error',
+          message: `The --publish command failed${code === null ? '' : ` with exit code ${code}`}`,
+          help: 'Check the command and the credentials it uses. Studio frees the reserved version after 15 minutes.',
+        })
+      }
+
+      return { url: url.replaceAll('{name}', name).replaceAll('{version}', version) }
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
+  }
+}
+
 /**
  * Generates the project, packs it, and publishes it to Kubb Studio with `@kubb/build`, in CI or locally, with a CI token.
  * Studio names the package after the project and works out the version. A `--json` run that fails prints the failure as JSON.
@@ -259,8 +321,9 @@ export async function build(options: BuildOptions): Promise<void> {
     const root = getConfigFolder(resolve(configPath))
     const ci = resolveIdentity({ options, detected: detectCi(), root })
     const version = await resolveVersion({ options, root })
+    const publish = resolvePublish(options)
     const { createBuild } = await loadBuild({ roots: [root, process.cwd()] })
-    const published = await createBuild({
+    const created = createBuild({
       studioUrl: options.studioUrl,
       apiKey,
       configs,
@@ -272,11 +335,24 @@ export async function build(options: BuildOptions): Promise<void> {
       baseId: ci.base?.id,
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
-    }).publish()
+    })
+    if (publish && typeof created.publishWith !== 'function') {
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.studioBuildFailed,
+        severity: 'error',
+        message: 'The installed @kubb/build cannot publish a build itself',
+        help: 'Update @kubb/build to the version of the Kubb CLI.',
+      })
+    }
+    const published = publish ? await created.publishWith(createPush({ ...publish, json: options.json })) : await created.publish()
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     step(`✓ Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)
-    step(`✓ Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`)
+    step(
+      result.publishedUrl
+        ? `✓ Published ${result.publishedUrl} and recorded build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}`
+        : `✓ Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`,
+    )
 
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)
@@ -297,6 +373,8 @@ export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }
         baseId: values.baseId,
         bump: values.bump,
         packageVersion: values.packageVersion,
+        publish: values.publish,
+        publishedUrl: values.publishedUrl,
         json: values.json,
       }),
     { json: values.json },

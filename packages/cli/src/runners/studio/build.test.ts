@@ -1,4 +1,7 @@
-import { hostname } from 'node:os'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { hostname, tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,11 +21,20 @@ vi.mock('@internals/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@internals/utils')>()),
   read: vi.fn(),
 }))
-const { publishBuild } = vi.hoisted(() => ({
+const { publishBuild, publishWithBuild, installed } = vi.hoisted(() => ({
   publishBuild: vi.fn<(options: import('@kubb/build').BuildOptions) => Promise<import('@kubb/build').PublishedBuild>>(),
+  publishWithBuild:
+    vi.fn<(options: import('@kubb/build').BuildOptions, push: import('@kubb/build').PushBuild) => Promise<import('@kubb/build').PublishedBuild>>(),
+  // An @kubb/build older than the CLI has no publishWith.
+  installed: { publishWith: true },
 }))
 vi.mock('./loadBuild.ts', () => ({
-  loadBuild: vi.fn(async () => ({ createBuild: (options: import('@kubb/build').BuildOptions) => ({ publish: () => publishBuild(options) }) })),
+  loadBuild: vi.fn(async () => ({
+    createBuild: (options: import('@kubb/build').BuildOptions) => ({
+      publish: () => publishBuild(options),
+      ...(installed.publishWith ? { publishWith: (push: import('@kubb/build').PushBuild) => publishWithBuild(options, push) } : {}),
+    }),
+  })),
 }))
 
 const { detectCi } = await import('./ci.ts')
@@ -86,6 +98,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  installed.publishWith = true
   delete process.env.KUBB_TOKEN
   vi.clearAllMocks()
   vi.restoreAllMocks()
@@ -438,6 +451,99 @@ describe('build', () => {
     )
 
     await expect(build(baseOptions({ bump: 'minor' }))).rejects.toThrow('This project uses date versions')
+  })
+})
+
+describe('build --publish', () => {
+  const tarball = Buffer.from('tarball')
+  const pkg = { tarball, name: '@acme/api', version: '1.2.0', integrity: 'sha512-xyz' }
+  const recorded: PublishedBuild = {
+    ...published,
+    version: '1.2.0',
+    url: 'https://npm.pkg.github.com/@acme/api',
+    publishedUrl: 'https://npm.pkg.github.com/@acme/api',
+  }
+  let folder: string
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'kubb-publish-test-'))
+    // Runs the push like @kubb/build does, then answers the build Studio recorded.
+    publishWithBuild.mockImplementation(async (_, push) => {
+      const { url } = await push(pkg)
+      return { ...recorded, publishedUrl: url, url }
+    })
+  })
+
+  afterEach(async () => {
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  /** A command that writes what it received to `seen.json`: its env and the tarball it found at KUBB_TARBALL. */
+  function recordingCommand() {
+    const script = join(folder, 'push.mjs')
+    const seen = join(folder, 'seen.json')
+    return {
+      seen: async () => JSON.parse(await readFile(seen, 'utf8')) as Record<string, string>,
+      write: () =>
+        writeFile(
+          script,
+          `import { readFileSync, writeFileSync } from 'node:fs'
+const { KUBB_TARBALL, KUBB_PACKAGE_NAME, KUBB_PACKAGE_VERSION, KUBB_INTEGRITY } = process.env
+writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ KUBB_TARBALL, KUBB_PACKAGE_NAME, KUBB_PACKAGE_VERSION, KUBB_INTEGRITY, content: readFileSync(KUBB_TARBALL, 'utf8') }))
+`,
+        ),
+      command: `"${process.execPath}" "${script}"`,
+    }
+  }
+
+  it('runs the command with the tarball and its name, version and integrity in env, then records the filled-in URL', async () => {
+    const push = recordingCommand()
+    await push.write()
+
+    await build(baseOptions({ json: true, publish: push.command, publishedUrl: 'https://npm.pkg.github.com/{name}/v/{version}' }))
+
+    const seen = await push.seen()
+    expect(seen).toMatchObject({ KUBB_PACKAGE_NAME: '@acme/api', KUBB_PACKAGE_VERSION: '1.2.0', KUBB_INTEGRITY: 'sha512-xyz', content: 'tarball' })
+    expect(basename(seen.KUBB_TARBALL!)).toBe('api-1.2.0.tgz')
+    expect(existsSync(dirname(seen.KUBB_TARBALL!))).toBe(false)
+    expect(publishBuild).not.toHaveBeenCalled()
+    expect(printedJson()).toMatchObject({ url: 'https://npm.pkg.github.com/@acme/api/v/1.2.0', publishedUrl: 'https://npm.pkg.github.com/@acme/api/v/1.2.0' })
+    expect(printedJson()).not.toHaveProperty('versionUrl')
+  })
+
+  it('prints where CI published the build instead of an install command', async () => {
+    await build(baseOptions({ publish: 'true', publishedUrl: 'https://npm.pkg.github.com/{name}' }))
+
+    const output = stripVTControlCharacters(
+      vi
+        .mocked(console.log)
+        .mock.calls.map(([line]) => String(line))
+        .join('\n'),
+    )
+    expect(output).toContain('✓ Published https://npm.pkg.github.com/@acme/api and recorded build build-1 for acme/api#42')
+    expect(output).toContain('  Where   https://npm.pkg.github.com/@acme/api')
+    expect(output).not.toContain('npm i')
+  })
+
+  it('fails with the exit code when the command fails, and removes the tarball', async () => {
+    await expect(build(baseOptions({ publish: 'exit 3', publishedUrl: 'gs://acme/{name}' }))).rejects.toThrow('The --publish command failed with exit code 3')
+  })
+
+  it.each([
+    [{ publish: 'npm publish "$KUBB_TARBALL"' }, '--publish needs --published-url'],
+    [{ publishedUrl: 'gs://acme/{name}' }, '--published-url needs --publish'],
+  ])('refuses one flag without the other, before generating', async (options, message) => {
+    await expect(build(baseOptions(options))).rejects.toThrow(message)
+    expect(publishWithBuild).not.toHaveBeenCalled()
+  })
+
+  it('asks to update an installed @kubb/build that cannot publish a build itself', async () => {
+    installed.publishWith = false
+
+    await expect(build(baseOptions({ publish: 'true', publishedUrl: 'gs://acme/{name}' }))).rejects.toThrow(
+      'The installed @kubb/build cannot publish a build itself',
+    )
+    expect(publishBuild).not.toHaveBeenCalled()
   })
 })
 

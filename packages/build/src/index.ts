@@ -1,4 +1,4 @@
-export { createBuild } from './build.ts'
+export { createBuild, type PushBuild, type ReservedPackage } from './build.ts'
 export type { Build, BuildOptions } from './build.ts'
 export type { GeneratedBuild } from './generate.ts'
 export type { BuildFiles } from './pack.ts'

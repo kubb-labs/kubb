@@ -67,6 +67,10 @@ export type BuildOptions = Pick<StudioOptions, 'configPath' | 'studioUrl' | 'log
   packageVersion?: string
   /** How to raise the project's last release when no `packageVersion` is given. A date project refuses it. */
   bump?: 'patch' | 'minor' | 'major'
+  /** A shell command that publishes the packed build with CI's own credentials, instead of uploading it to Studio. */
+  publish?: string
+  /** Where `publish` puts the build. `{name}` and `{version}` are filled in. */
+  publishedUrl?: string
   /**
    * Print the result as one JSON object instead of a summary.
    */
