@@ -1,0 +1,293 @@
+openapi: 3.0.3
+info:
+  title: Orders API
+  version: 1.0.0
+paths:
+  /v1/customers:
+    post:
+      summary: Create a customer account
+      operationId: CreateCustomer
+      parameters:
+        - $ref: ./common.yaml#/components/parameters/idempotencyKey
+        - $ref: ./common.yaml#/components/parameters/roleOverride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Customer'
+      responses:
+        '201':
+          description: Customer created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          description: Invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ErrorResponse
+
+  /v1/customers/{customer-id}:
+    get:
+      summary: Get customer by ID
+      operationId: GetCustomer
+      parameters:
+        - in: path
+          name: customer-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Customer record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+
+  /v1/orders:
+    post:
+      summary: Create an order
+      operationId: CreateOrder
+      parameters:
+        - $ref: ./common.yaml#/components/parameters/idempotencyKey
+        - $ref: ./common.yaml#/components/parameters/roleOverride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Order created
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRecord'
+
+  /v1/orders/{order-id}:
+    get:
+      summary: Get order by ID
+      operationId: GetOrder
+      parameters:
+        - in: path
+          name: order-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRecord'
+
+  /v1/orders/{order-id}/notes:
+    patch:
+      summary: Update order notes
+      operationId: UpdateOrder
+      parameters:
+        - in: path
+          name: order-id
+          required: true
+          schema:
+            type: string
+        - $ref: ./common.yaml#/components/parameters/ifMatch
+        - $ref: ./common.yaml#/components/parameters/roleOverride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderRequest'
+      responses:
+        '200':
+          description: Order updated
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRecord'
+        '412':
+          description: Stale ETag
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ErrorResponse
+
+  /v1/orders/{order-id}/submit:
+    post:
+      summary: Submit order for review
+      operationId: SubmitOrder
+      parameters:
+        - in: path
+          name: order-id
+          required: true
+          schema:
+            type: string
+        - $ref: ./common.yaml#/components/parameters/ifMatch
+        - $ref: ./common.yaml#/components/parameters/roleOverride
+      responses:
+        '200':
+          description: Order submitted for review
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRecord'
+
+  /v1/orders/{order-id}/approve:
+    post:
+      summary: Approve order
+      operationId: ApproveOrder
+      parameters:
+        - in: path
+          name: order-id
+          required: true
+          schema:
+            type: string
+        - $ref: ./common.yaml#/components/parameters/ifMatch
+        - $ref: ./common.yaml#/components/parameters/roleOverride
+      responses:
+        '200':
+          description: Order approved
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRecord'
+
+components:
+  schemas:
+    CustomerType:
+      type: string
+      enum:
+        - PERSONAL
+        - BUSINESS
+
+    BaseCustomer:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - loyaltyPoints
+        - accountType
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        loyaltyPoints:
+          type: integer
+          format: int64
+        accountType:
+          $ref: '#/components/schemas/CustomerType'
+
+    PersonalCustomer:
+      allOf:
+        - $ref: '#/components/schemas/BaseCustomer'
+        - type: object
+          required:
+            - nickname
+          properties:
+            nickname:
+              type: string
+
+    BusinessCustomer:
+      allOf:
+        - $ref: '#/components/schemas/BaseCustomer'
+        - type: object
+          required:
+            - companyName
+          properties:
+            companyName:
+              type: string
+
+    Customer:
+      oneOf:
+        - $ref: '#/components/schemas/PersonalCustomer'
+        - $ref: '#/components/schemas/BusinessCustomer'
+      discriminator:
+        propertyName: accountType
+        mapping:
+          PERSONAL: '#/components/schemas/PersonalCustomer'
+          BUSINESS: '#/components/schemas/BusinessCustomer'
+
+    OrderState:
+      type: string
+      enum:
+        - DRAFT
+        - IN_REVIEW
+        - APPROVED
+
+    CreateOrderRequest:
+      type: object
+      required:
+        - customerId
+        - item
+      properties:
+        customerId:
+          type: string
+        item:
+          type: string
+
+    UpdateOrderRequest:
+      type: object
+      required:
+        - note
+      properties:
+        note:
+          type: string
+
+    OrderRecord:
+      type: object
+      required:
+        - id
+        - customerId
+        - item
+        - orderState
+        - version
+        - updatedAt
+      properties:
+        id:
+          type: string
+        customerId:
+          type: string
+        item:
+          type: string
+        note:
+          type: string
+        orderState:
+          $ref: '#/components/schemas/OrderState'
+        approvedBy:
+          type: string
+        version:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time

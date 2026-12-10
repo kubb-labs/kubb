@@ -1,0 +1,84 @@
+arazzo: 1.1.0
+$self: https://specs.example.com/workflows/create-order.arazzo.yaml
+info:
+  title: Create Customer & Order
+  summary: Creates a customer record and opens an initial order.
+  version: 1.0.0
+
+sourceDescriptions:
+  - name: orders
+    url: ../orders.yaml
+    type: openapi
+
+workflows:
+  - workflowId: createCustomerAndOrder
+    summary: Create a business customer and open an initial order
+    inputs:
+      type: object
+      required:
+        - customerName
+        - email
+        - companyName
+        - loyaltyPoints
+        - item
+        - prefix
+      properties:
+        customerName:
+          type: string
+        email:
+          type: string
+        companyName:
+          type: string
+        loyaltyPoints:
+          type: integer
+        item:
+          type: string
+        prefix:
+          type: string
+    steps:
+      - stepId: createCustomer
+        operationId: $sourceDescriptions.orders.CreateCustomer
+        parameters:
+          - name: Idempotency-Key
+            in: header
+            value: '{$inputs.prefix}-customer'
+          - name: X-Role-Override
+            in: header
+            value: AGENT
+        requestBody:
+          contentType: application/json
+          payload:
+            accountType: BUSINESS
+            name: $inputs.customerName
+            email: $inputs.email
+            loyaltyPoints: $inputs.loyaltyPoints
+            companyName: $inputs.companyName
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          customerId: $response.body#/id
+
+      - stepId: createOrder
+        operationId: $sourceDescriptions.orders.CreateOrder
+        parameters:
+          - name: Idempotency-Key
+            in: header
+            value: '{$inputs.prefix}-order'
+          - name: X-Role-Override
+            in: header
+            value: AGENT
+        requestBody:
+          contentType: application/json
+          payload:
+            customerId: $steps.createCustomer.outputs.customerId
+            item: $inputs.item
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          orderId: $response.body#/id
+          initialEtag: $response.header.etag
+
+    outputs:
+      customerId: $steps.createCustomer.outputs.customerId
+      orderId: $steps.createOrder.outputs.orderId
+      initialEtag: $steps.createOrder.outputs.initialEtag

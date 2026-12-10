@@ -8,7 +8,7 @@ import { ARAZZO_EXTENSION_KEY } from './constants.ts'
 import type { ResolvedWorkflowExtension } from './types.ts'
 
 describe('adapterArazzo workflow resolution', () => {
-  const clinicVisitsPath = path.resolve(import.meta.dirname, '../mocks/petcare/clinic-visits.yaml')
+  const ordersPath = path.resolve(import.meta.dirname, '../mocks/orders.yaml')
 
   it('resolves operationPath, intra-document forward workflowId, dotted operationIds, and $defs/components.inputs refs', async () => {
     const tmpDir = mkdtempSync(path.join(tmpdir(), 'arazzo-wf-'))
@@ -39,7 +39,7 @@ describe('adapterArazzo workflow resolution', () => {
         arazzo: '1.1.0',
         info: { title: 'Workflow Resolution', version: '1.0.0' },
         sourceDescriptions: [
-          { name: 'clinic', url: clinicVisitsPath, type: 'openapi' },
+          { name: 'orders', url: ordersPath, type: 'openapi' },
           { name: 'dotted', url: oasPath, type: 'openapi' },
         ],
         components: {
@@ -71,13 +71,13 @@ describe('adapterArazzo workflow resolution', () => {
               },
               {
                 stepId: 'byPath',
-                operationPath: '{$sourceDescriptions.clinic.url}#/paths/~1v1~1pets~1%7Bpet-id%7D/get',
-                outputs: { petName: '$response.body#/name' },
+                operationPath: '{$sourceDescriptions.orders.url}#/paths/~1v1~1customers~1%7Bcustomer-id%7D/get',
+                outputs: { customerName: '$response.body#/name' },
               },
             ],
             outputs: {
               total: '$steps.callChild.outputs.total',
-              petName: '$steps.byPath.outputs.petName',
+              customerName: '$steps.byPath.outputs.customerName',
             },
           },
           {
@@ -108,12 +108,12 @@ describe('adapterArazzo workflow resolution', () => {
       )
       expect(parentOutput?.properties.map((prop) => ({ name: prop.name, type: prop.schema.type }))).toStrictEqual([
         { name: 'total', type: 'integer' },
-        { name: 'petName', type: 'string' },
+        { name: 'customerName', type: 'string' },
       ])
 
       const parentExt = node.operations[0]?.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
       expect(parentExt.steps[0]?.target).toMatchObject({ kind: 'workflow', workflowId: 'childFlow', arazzoSpecSlug: 'workflow' })
-      expect(parentExt.steps[1]?.target).toMatchObject({ kind: 'http', operationId: 'RetrievePet', method: 'GET', path: '/v1/pets/{pet-id}' })
+      expect(parentExt.steps[1]?.target).toMatchObject({ kind: 'http', operationId: 'GetCustomer', method: 'GET', path: '/v1/customers/{customer-id}' })
       const sharedPaging = node.schemas.find((schema) => schema.name === 'SharedPaging')
       expect(sharedPaging?.pointer).toBe('#/components/inputs/SharedPaging')
     } finally {
@@ -135,8 +135,8 @@ describe('adapterArazzo workflow resolution', () => {
         info: { title: 'Mixed Defaults', version: '1.0.0' },
         sourceDescriptions: [
           { name: 'ext', url: './ext.arazzo.yaml', type: 'arazzo' },
-          { name: 'clinic', url: clinicVisitsPath, type: 'openapi' },
-          { name: 'clinic', url: clinicVisitsPath, type: 'unknownType' },
+          { name: 'orders', url: ordersPath, type: 'openapi' },
+          { name: 'orders', url: ordersPath, type: 'unknownType' },
         ],
         workflows: [
           {
@@ -148,9 +148,9 @@ describe('adapterArazzo workflow resolution', () => {
             steps: [
               { stepId: 'callLocal', workflowId: 'localSub' },
               {
-                stepId: 'openPet',
-                operationId: 'RetrievePet',
-                requestBody: { contentType: 'application/json', payload: {}, replacements: [{ target: '/name', value: 'Rex' }] },
+                stepId: 'getCustomer',
+                operationId: 'GetCustomer',
+                requestBody: { contentType: 'application/json', payload: {}, replacements: [{ target: '/name', value: 'Ada' }] },
               },
             ],
           },
@@ -173,13 +173,13 @@ describe('adapterArazzo workflow resolution', () => {
       expect(mainOp.extensions?.['x-rate-limit']).toBe(60)
       const mainExt = mainOp.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
       expect(mainExt.steps[0]?.target).toMatchObject({ kind: 'workflow', workflowId: 'localSub', arazzoSpecSlug: 'workflow' })
-      expect(mainExt.steps[1]?.target).toMatchObject({ kind: 'http', sourceName: 'clinic', operationId: 'RetrievePet' })
-      expect(mainExt.steps[1]?.replacements).toStrictEqual([{ target: '/name', value: 'Rex' }])
+      expect(mainExt.steps[1]?.target).toMatchObject({ kind: 'http', sourceName: 'orders', operationId: 'GetCustomer' })
+      expect(mainExt.steps[1]?.replacements).toStrictEqual([{ target: '/name', value: 'Ada' }])
       expect(mainExt.parameters).toHaveLength(1)
       expect(mainExt.successActions).toHaveLength(1)
       expect(mainExt.failureActions).toHaveLength(1)
       expect(node.schemas.map((s) => s.name)).toEqual(expect.arrayContaining(['LocalSubInput', 'LocalSubInput_2']))
-      expect(warnings.some((m) => m.includes('Duplicate sourceDescriptions name "clinic"'))).toBe(true)
+      expect(warnings.some((m) => m.includes('Duplicate sourceDescriptions name "orders"'))).toBe(true)
       expect(warnings.some((m) => m.includes('unsupported type "unknownType"'))).toBe(true)
       expect(warnings.some((m) => m.includes('missingStep'))).toBe(true)
     } finally {
@@ -240,7 +240,7 @@ describe('adapterArazzo workflow resolution', () => {
           data: {
             arazzo: '1.0.0',
             info: { title: 'Invalid Refs', version: '1.0.0' },
-            sourceDescriptions: [{ name: 'api', url: clinicVisitsPath, type: 'openapi' }],
+            sourceDescriptions: [{ name: 'api', url: ordersPath, type: 'openapi' }],
             workflows: [
               {
                 workflowId: 'flow',
@@ -248,7 +248,7 @@ describe('adapterArazzo workflow resolution', () => {
                 steps: [
                   {
                     stepId: 's1',
-                    operationId: '$sourceDescriptions.api.RetrieveVisit',
+                    operationId: '$sourceDescriptions.api.GetOrder',
                     onFailure: [{ name: 'badGoto', type: 'goto', stepId: 'unknownStep' }],
                   },
                 ],

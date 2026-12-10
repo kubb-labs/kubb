@@ -155,7 +155,7 @@ function resolveSegment(current: ast.SchemaNode, segment: string, unknownType: A
 }
 
 /**
- * Walks an RFC 6901 JSON Pointer (`#/id`, `#/visitState`, `#/items/0`) against an `ast.SchemaNode`.
+ * Walks an RFC 6901 JSON Pointer (`#/id`, `#/orderState`, `#/items/0`) against an `ast.SchemaNode`.
  */
 export function walkSchemaPointer(
   root: ast.SchemaNode | undefined,

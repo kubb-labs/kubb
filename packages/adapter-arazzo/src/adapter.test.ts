@@ -10,153 +10,151 @@ import { ARAZZO_EXTENSION_KEY } from './constants.ts'
 import type { ResolvedWorkflowExtension } from './types.ts'
 
 describe('adapterArazzo', () => {
-  const petcareDir = path.resolve(import.meta.dirname, '../mocks/petcare')
-  const registerPetVisitPath = path.join(petcareDir, 'workflows/register-pet-visit.arazzo.yaml')
-  const walkInCheckInPath = path.join(petcareDir, 'workflows/walk-in-check-in.arazzo.yaml')
-  const vetDischargePath = path.join(petcareDir, 'workflows/vet-discharge-review.arazzo.yaml')
-  const clinicVisitsPath = path.join(petcareDir, 'clinic-visits.yaml')
-  const intakeFlowPath = path.join(petcareDir, 'intake-flow.yaml')
-  const labDiagnosticsPath = path.join(petcareDir, 'lab-diagnostics.yaml')
-  const sharedComponentsPath = path.join(petcareDir, 'shared-components.yaml')
+  const mocksDir = path.resolve(import.meta.dirname, '../mocks')
+  const createOrderPath = path.join(mocksDir, 'workflows/create-order.arazzo.yaml')
+  const completeCheckoutPath = path.join(mocksDir, 'workflows/complete-checkout.arazzo.yaml')
+  const reviewOrderPath = path.join(mocksDir, 'workflows/review-order.arazzo.yaml')
+  const ordersPath = path.join(mocksDir, 'orders.yaml')
+  const checkoutPath = path.join(mocksDir, 'checkout.yaml')
+  const shippingPath = path.join(mocksDir, 'shipping.yaml')
+  const commonPath = path.join(mocksDir, 'common.yaml')
 
-  it('parses register-pet-visit workflow, resolves cross-file OAS $refs, and infers discriminated Pet output types', async () => {
+  it('parses create-order workflow, resolves cross-file OAS $refs, and infers discriminated Customer output types', async () => {
     const adapter = adapterArazzo()
-    const result = await adapter.parse({ type: 'path', path: registerPetVisitPath })
+    const result = await adapter.parse({ type: 'path', path: createOrderPath })
     const { node, document, sources } = result
 
-    expect(node.meta.title).toBe('Register Pet & Open Clinic Visit')
+    expect(node.meta.title).toBe('Create Customer & Order')
     expect(node.meta.version).toBe('1.0.0')
-    expect(document?.workflows[0]?.workflowId).toBe('registerPetAndOpenVisit')
+    expect(document?.workflows[0]?.workflowId).toBe('createCustomerAndOrder')
 
-    expect(sources).toContain(registerPetVisitPath)
-    expect(sources).toContain(clinicVisitsPath)
-    expect(sources).toContain(sharedComponentsPath)
+    expect(sources).toContain(createOrderPath)
+    expect(sources).toContain(ordersPath)
+    expect(sources).toContain(commonPath)
 
     const inputSchema = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'RegisterPetAndOpenVisitInput')!,
+      node.schemas.find((schema) => schema.name === 'CreateCustomerAndOrderInput')!,
       'object',
     )
     expect(inputSchema).not.toBeNull()
     expect(inputSchema?.properties.map((prop) => ({ name: prop.name, required: prop.required, type: prop.schema.type }))).toStrictEqual([
-      { name: 'petName', required: true, type: 'string' },
-      { name: 'ownerName', required: true, type: 'string' },
-      { name: 'breed', required: true, type: 'string' },
-      { name: 'weightGrams', required: true, type: 'integer' },
-      { name: 'reason', required: true, type: 'string' },
-      { name: 'idempotencyPrefix', required: true, type: 'string' },
+      { name: 'customerName', required: true, type: 'string' },
+      { name: 'email', required: true, type: 'string' },
+      { name: 'companyName', required: true, type: 'string' },
+      { name: 'loyaltyPoints', required: true, type: 'integer' },
+      { name: 'item', required: true, type: 'string' },
+      { name: 'prefix', required: true, type: 'string' },
     ])
 
     const outputSchema = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'RegisterPetAndOpenVisitOutput')!,
+      node.schemas.find((schema) => schema.name === 'CreateCustomerAndOrderOutput')!,
       'object',
     )
     expect(outputSchema).not.toBeNull()
     expect(outputSchema?.properties.map((prop) => ({ name: prop.name, required: prop.required, type: prop.schema.type }))).toStrictEqual([
-      { name: 'petId', required: true, type: 'string' },
-      { name: 'visitId', required: true, type: 'string' },
+      { name: 'customerId', required: true, type: 'string' },
+      { name: 'orderId', required: true, type: 'string' },
       { name: 'initialEtag', required: true, type: 'string' },
     ])
 
     expect(node.operations).toHaveLength(1)
     const op = node.operations[0]!
-    expect(op.operationId).toBe('registerPetAndOpenVisit')
+    expect(op.operationId).toBe('createCustomerAndOrder')
     expect(ast.http.isOperation(op)).toBe(false)
 
     const ext = op.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
-    expect(ext.arazzoSpecSlug).toBe('register-pet-visit')
+    expect(ext.arazzoSpecSlug).toBe('create-order')
     expect(ext.steps).toHaveLength(2)
     expect(ext.steps[0]).toMatchObject({
-      stepId: 'registerPet',
+      stepId: 'createCustomer',
       target: {
         kind: 'http',
-        sourceName: 'clinicVisits',
-        oasSpecSlug: 'clinic-visits',
-        operationId: 'RegisterPet',
-        fnName: 'registerPet',
+        sourceName: 'orders',
+        oasSpecSlug: 'orders',
+        operationId: 'CreateCustomer',
+        fnName: 'createCustomer',
         method: 'POST',
-        path: '/v1/pets',
+        path: '/v1/customers',
       },
       parameters: [
-        { name: 'Idempotency-Key', in: 'header', value: '{$inputs.idempotencyPrefix}-pet' },
-        { name: 'X-Role-Override', in: 'header', value: 'RECEPTION' },
+        { name: 'Idempotency-Key', in: 'header', value: '{$inputs.prefix}-customer' },
+        { name: 'X-Role-Override', in: 'header', value: 'AGENT' },
       ],
       successCriteria: [{ condition: '$statusCode == 201' }],
     })
   })
 
-  it('resolves multi-sourceDescriptions, nested Arazzo sub-workflows, retry polling, and step version chains in walk-in-check-in', async () => {
+  it('resolves multi-sourceDescriptions, nested Arazzo sub-workflows, retry polling, and step version chains in complete-checkout', async () => {
     const adapter = adapterArazzo()
-    const { node, sources } = await adapter.parse({ type: 'path', path: walkInCheckInPath })
+    const { node, sources } = await adapter.parse({ type: 'path', path: completeCheckoutPath })
 
-    expect(sources).toEqual(
-      expect.arrayContaining([walkInCheckInPath, registerPetVisitPath, clinicVisitsPath, intakeFlowPath, labDiagnosticsPath, sharedComponentsPath]),
-    )
+    expect(sources).toEqual(expect.arrayContaining([completeCheckoutPath, createOrderPath, ordersPath, checkoutPath, shippingPath, commonPath]))
 
     const outputSchema = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'CompleteWalkInCheckInOutput')!,
+      node.schemas.find((schema) => schema.name === 'CompleteCheckoutOutput')!,
       'object',
     )
     expect(outputSchema?.properties.map((prop) => ({ name: prop.name, type: prop.schema.type }))).toStrictEqual([
-      { name: 'petId', type: 'string' },
-      { name: 'visitId', type: 'string' },
-      { name: 'checkInId', type: 'string' },
-      { name: 'labOrderId', type: 'string' },
-      { name: 'labSummary', type: 'string' },
+      { name: 'customerId', type: 'string' },
+      { name: 'orderId', type: 'string' },
+      { name: 'checkoutId', type: 'string' },
+      { name: 'shipmentId', type: 'string' },
+      { name: 'trackingNote', type: 'string' },
     ])
 
     const op = node.operations[0]!
     const ext = op.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
     expect(ext.steps).toHaveLength(6)
     expect(ext.steps[0]).toMatchObject({
-      stepId: 'setupPetAndVisit',
+      stepId: 'setupOrder',
       target: {
         kind: 'workflow',
-        sourceName: 'petSetup',
-        arazzoSpecSlug: 'register-pet-visit',
-        workflowId: 'registerPetAndOpenVisit',
-        fnName: 'registerPetAndOpenVisit',
+        sourceName: 'orderSetup',
+        arazzoSpecSlug: 'create-order',
+        workflowId: 'createCustomerAndOrder',
+        fnName: 'createCustomerAndOrder',
       },
     })
     expect(ext.steps[2]).toMatchObject({
-      stepId: 'awaitCheckInReady',
-      onFailure: [{ name: 'pollUntilInteractive', type: 'retry', retryAfter: 0.05, retryLimit: 12 }],
+      stepId: 'awaitCheckoutReady',
+      onFailure: [{ name: 'pollUntilReady', type: 'retry', retryAfter: 0.05, retryLimit: 12 }],
     })
     expect(ext.steps[5]).toMatchObject({
-      stepId: 'awaitLabResults',
+      stepId: 'awaitShipment',
       target: {
         kind: 'http',
-        sourceName: 'labDiagnostics',
-        oasSpecSlug: 'lab-diagnostics',
-        operationId: 'RetrieveLabOrder',
+        sourceName: 'shipping',
+        oasSpecSlug: 'shipping',
+        operationId: 'GetShipment',
       },
     })
   })
 
-  it('infers static enum output types across $refs and preserves goto 412 recovery metadata in vet-discharge-review', async () => {
+  it('infers static enum output types across $refs and preserves goto 412 recovery metadata in review-order', async () => {
     const adapter = adapterArazzo()
-    const { node } = await adapter.parse({ type: 'path', path: vetDischargePath })
+    const { node } = await adapter.parse({ type: 'path', path: reviewOrderPath })
 
     const outputSchema = ast.schema.narrow(
-      node.schemas.find((schema) => schema.name === 'ReviewAndDischargeVisitOutput')!,
+      node.schemas.find((schema) => schema.name === 'ReviewAndApproveOrderOutput')!,
       'object',
     )
-    const visitStateProp = outputSchema?.properties.find((prop) => prop.name === 'visitState')
-    expect(visitStateProp?.schema).toMatchObject({
+    const orderStateProp = outputSchema?.properties.find((prop) => prop.name === 'orderState')
+    expect(orderStateProp?.schema).toMatchObject({
       type: 'enum',
       name: null,
-      enumValues: ['VET_NOTES', 'DISCHARGE_REVIEW', 'DISCHARGED'],
+      enumValues: ['DRAFT', 'IN_REVIEW', 'APPROVED'],
     })
     expect(outputSchema?.properties.find((prop) => prop.name === 'finalEtag')?.schema.type).toBe('string')
-    expect(outputSchema?.properties.find((prop) => prop.name === 'dischargedBy')?.schema.type).toBe('string')
+    expect(outputSchema?.properties.find((prop) => prop.name === 'approvedBy')?.schema.type).toBe('string')
 
     const ext = node.operations[0]?.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
     expect(ext.steps[1]).toMatchObject({
-      stepId: 'saveVetNotes',
+      stepId: 'saveNotes',
       onFailure: [
         {
           name: 'refetchOnEtagConflict',
           type: 'goto',
-          stepId: 'loadVisit',
+          stepId: 'loadOrder',
           criteria: [{ condition: '$statusCode == 412' }],
         },
       ],
@@ -173,14 +171,14 @@ describe('adapterArazzo', () => {
         '  title: Broken Workflow',
         '  version: 1.0.0',
         'sourceDescriptions:',
-        '  - name: clinic',
-        `    url: ${JSON.stringify(clinicVisitsPath)}`,
+        '  - name: orders',
+        `    url: ${JSON.stringify(ordersPath)}`,
         '    type: openapi',
         'workflows:',
         '  - workflowId: brokenFlow',
         '    steps:',
         '      - stepId: badStep',
-        '        operationId: $sourceDescriptions.clinic.NonExistentOperation',
+        '        operationId: $sourceDescriptions.orders.NonExistentOperation',
         '',
       ].join('\n')
       writeFileSync(brokenSpecPath, content)
@@ -220,7 +218,7 @@ describe('adapterArazzo', () => {
 
     const kubb = createKubb({
       root: '.',
-      input: registerPetVisitPath,
+      input: createOrderPath,
       output: { path: './gen' },
       adapter: adapterArazzo(),
       plugins: [testPlugin],
@@ -233,15 +231,15 @@ describe('adapterArazzo', () => {
     expect(input).not.toBeNull()
     if (!input) throw new Error('Expected Kubb build to produce an InputNode')
 
-    expect(visitedSchemas).toStrictEqual(['RegisterPetAndOpenVisitInput', 'RegisterPetAndOpenVisitOutput'])
-    expect(visitedOperations).toStrictEqual([{ id: 'registerPetAndOpenVisit', isHttp: false }])
-    expect([...ast.graph.getUsedNames(input.operations, input.schemas)]).toStrictEqual(['RegisterPetAndOpenVisitInput', 'RegisterPetAndOpenVisitOutput'])
+    expect(visitedSchemas).toStrictEqual(['CreateCustomerAndOrderInput', 'CreateCustomerAndOrderOutput'])
+    expect(visitedOperations).toStrictEqual([{ id: 'createCustomerAndOrder', isHttp: false }])
+    expect([...ast.graph.getUsedNames(input.operations, input.schemas)]).toStrictEqual(['CreateCustomerAndOrderInput', 'CreateCustomerAndOrderOutput'])
   })
 
   it('reuses cache per (source, harness) and restores deprecated document and sources getters', async () => {
     const adapter = adapterArazzo()
-    const sourceA = { type: 'path', path: registerPetVisitPath } as const
-    const sourceB = { type: 'path', path: vetDischargePath } as const
+    const sourceA = { type: 'path', path: createOrderPath } as const
+    const sourceB = { type: 'path', path: reviewOrderPath } as const
 
     const firstA = await adapter.parse(sourceA)
     const docA = adapter.document
@@ -255,13 +253,10 @@ describe('adapterArazzo', () => {
 
   it('gives two overlapping parses on one instance their own sources and document', async () => {
     const adapter = adapterArazzo()
-    const [first, second] = await Promise.all([
-      adapter.parse({ type: 'path', path: registerPetVisitPath }),
-      adapter.parse({ type: 'path', path: vetDischargePath }),
-    ])
+    const [first, second] = await Promise.all([adapter.parse({ type: 'path', path: createOrderPath }), adapter.parse({ type: 'path', path: reviewOrderPath })])
 
-    expect(first.sources).toContain(registerPetVisitPath)
-    expect(second.sources).toContain(vetDischargePath)
+    expect(first.sources).toContain(createOrderPath)
+    expect(second.sources).toContain(reviewOrderPath)
     expect(first.document).not.toBe(second.document)
   })
 

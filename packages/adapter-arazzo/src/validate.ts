@@ -53,8 +53,8 @@ function safeDecodePointer(pointer: string): string {
 }
 
 /**
- * Parses an Arazzo `operationPath` such as `{$sourceDescriptions.clinic.url}#/paths/~1pets/get`
- * or `#/paths/~1pets/get` into its source description name and JSON pointer.
+ * Parses an Arazzo `operationPath` such as `{$sourceDescriptions.orders.url}#/paths/~1orders/get`
+ * or `#/paths/~1orders/get` into its source description name and JSON pointer.
  */
 function parseOperationPathRef(expr: string, doc: ArazzoDocument, defaultSourceName: string): { sourceName: string; pointer: string } | null {
   const clean = expr.trim()

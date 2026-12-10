@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: Checkout API
+  version: 1.0.0
+paths:
+  /v1/checkouts:
+    post:
+      summary: Start checkout session
+      operationId: StartCheckout
+      parameters:
+        - $ref: ./common.yaml#/components/parameters/idempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartCheckoutRequest'
+      responses:
+        '200':
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSession'
+
+  /v1/checkouts/{checkout-id}:
+    get:
+      summary: Get checkout session status
+      operationId: GetCheckout
+      parameters:
+        - in: path
+          name: checkout-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSession'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ErrorResponse
+
+  /v1/checkouts/{checkout-id}/steps/{step-id}:
+    post:
+      summary: Submit a checkout step
+      operationId: SubmitCheckoutStep
+      parameters:
+        - in: path
+          name: checkout-id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: step-id
+          required: true
+          schema:
+            type: string
+            enum:
+              - payment
+              - confirm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitCheckoutStepRequest'
+      responses:
+        '200':
+          description: Step applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSession'
+        '412':
+          description: Stale session version
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ErrorResponse
+
+components:
+  schemas:
+    CheckoutStatus:
+      type: string
+      enum:
+        - INITIALIZING
+        - WAITING_FOR_INPUT
+        - READY
+        - COMPLETED
+
+    StartCheckoutRequest:
+      type: object
+      required:
+        - customerId
+        - orderId
+      properties:
+        customerId:
+          type: string
+        orderId:
+          type: string
+
+    SubmitCheckoutStepRequest:
+      type: object
+      required:
+        - version
+        - payload
+      properties:
+        version:
+          type: integer
+        payload:
+          type: object
+
+    CheckoutSession:
+      type: object
+      required:
+        - id
+        - customerId
+        - orderId
+        - status
+        - version
+      properties:
+        id:
+          type: string
+        customerId:
+          type: string
+        orderId:
+          type: string
+        status:
+          $ref: '#/components/schemas/CheckoutStatus'
+        version:
+          type: integer
+        shipmentId:
+          type: string

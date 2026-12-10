@@ -16,7 +16,7 @@ describe('inferExprSchema & pointer walking', () => {
           }),
         }),
         ast.factory.createProperty({
-          name: 'pet',
+          name: 'order',
           required: true,
           schema: ast.factory.createSchema({
             type: 'union',
@@ -33,23 +33,23 @@ describe('inferExprSchema & pointer walking', () => {
     })
 
     expect(walkSchemaPointer(root, '#/a~1b~0c/0')).toMatchObject({ type: 'integer' })
-    expect(walkSchemaPointer(root, '#/pet/id')).toMatchObject({ type: 'string', nullable: true })
-    expect(walkSchemaPointer(root, '#/pet/missing', 'any')).toMatchObject({ type: 'any' })
+    expect(walkSchemaPointer(root, '#/order/id')).toMatchObject({ type: 'string', nullable: true })
+    expect(walkSchemaPointer(root, '#/order/missing', 'any')).toMatchObject({ type: 'any' })
   })
 
   it('infers declared response headers, $inputs dot-paths, $statusCode, templates, and $steps nested outputs', () => {
     const etagHeader = ast.factory.createParameter({ name: 'ETag', in: 'header', schema: ast.factory.createSchema({ type: 'uuid' }) })
     const op = ast.factory.createOperation({
-      operationId: 'getVisit',
+      operationId: 'getOrder',
       method: 'GET',
-      path: '/visits/{id}',
+      path: '/orders/{id}',
       responses: [
         ast.factory.createResponse({
           statusCode: '200',
           headers: [etagHeader],
           schema: ast.factory.createSchema({
             type: 'object',
-            properties: [ast.factory.createProperty({ name: 'visitId', required: true, schema: ast.factory.createSchema({ type: 'string' }) })],
+            properties: [ast.factory.createProperty({ name: 'orderId', required: true, schema: ast.factory.createSchema({ type: 'string' }) })],
           }),
         }),
       ],
@@ -87,7 +87,7 @@ describe('inferExprSchema & pointer walking', () => {
     expect(inferExprSchema({ expr: '$response.header.x-other', stepOutputMap, currentOp: op })).toMatchObject({ type: 'string' })
     expect(inferExprSchema({ expr: '$response.body', stepOutputMap, currentOp: op })).toMatchObject({ type: 'object' })
     expect(inferExprSchema({ expr: '$response.body#', stepOutputMap, currentOp: op })).toMatchObject({ type: 'object' })
-    expect(inferExprSchema({ expr: '$response.body.visitId', stepOutputMap, currentOp: op })).toMatchObject({ type: 'string' })
+    expect(inferExprSchema({ expr: '$response.body.orderId', stepOutputMap, currentOp: op })).toMatchObject({ type: 'string' })
     expect(inferExprSchema({ expr: '{$inputs.filter.limit}', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '$inputs.filter.limit', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '$steps.s1.outputs.payload.code', stepOutputMap })).toMatchObject({ type: 'boolean' })

@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info:
+  title: Shipping API
+  version: 1.0.0
+paths:
+  /v1/shipments/{shipment-id}:
+    get:
+      summary: Get shipment status
+      operationId: GetShipment
+      parameters:
+        - in: path
+          name: shipment-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current shipment state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '404':
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ErrorResponse
+
+components:
+  schemas:
+    ShipmentStatus:
+      type: string
+      enum:
+        - QUEUED
+        - IN_TRANSIT
+        - DELIVERED
+
+    Shipment:
+      type: object
+      required:
+        - id
+        - orderId
+        - status
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        status:
+          $ref: '#/components/schemas/ShipmentStatus'
+        trackingNote:
+          type: string

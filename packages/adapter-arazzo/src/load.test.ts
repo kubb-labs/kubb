@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { adapterArazzo } from './adapter.ts'
 
 describe('adapterArazzo loading & security', () => {
-  const petcareDir = path.resolve(import.meta.dirname, '../mocks/petcare')
-  const workflowsDir = path.join(petcareDir, 'workflows')
+  const mocksDir = path.resolve(import.meta.dirname, '../mocks')
+  const workflowsDir = path.join(mocksDir, 'workflows')
 
   it('parses JSON Arazzo documents and inline YAML/object data with root resolution', async () => {
     const tmpDir = mkdtempSync(path.join(tmpdir(), 'arazzo-json-'))
@@ -18,12 +18,12 @@ describe('adapterArazzo loading & security', () => {
         JSON.stringify({
           arazzo: '1.0.0',
           info: { title: 'JSON Flow', version: '1.0.0' },
-          sourceDescriptions: [{ name: 'clinic', url: path.join(petcareDir, 'clinic-visits.yaml'), type: 'openapi' }],
+          sourceDescriptions: [{ name: 'orders', url: path.join(mocksDir, 'orders.yaml'), type: 'openapi' }],
           workflows: [
             {
-              workflowId: 'getVisit',
-              inputs: { type: 'object', required: ['visitId'], properties: { visitId: { type: 'string' } } },
-              steps: [{ stepId: 'load', operationId: '$sourceDescriptions.clinic.RetrieveVisit', outputs: { state: '$response.body#/visitState' } }],
+              workflowId: 'getOrder',
+              inputs: { type: 'object', required: ['orderId'], properties: { orderId: { type: 'string' } } },
+              steps: [{ stepId: 'load', operationId: '$sourceDescriptions.orders.GetOrder', outputs: { state: '$response.body#/orderState' } }],
               outputs: { state: '$steps.load.outputs.state' },
             },
           ],
@@ -39,14 +39,14 @@ describe('adapterArazzo loading & security', () => {
         '  title: Inline With Root',
         '  version: 1.0.0',
         'sourceDescriptions:',
-        '  - name: clinic',
-        '    url: ../clinic-visits.yaml',
+        '  - name: orders',
+        '    url: ../orders.yaml',
         '    type: openapi',
         'workflows:',
         '  - workflowId: inlineGet',
         '    steps:',
-        '      - stepId: getPet',
-        '        operationId: $sourceDescriptions.clinic.RetrievePet',
+        '      - stepId: getCustomer',
+        '        operationId: $sourceDescriptions.orders.GetCustomer',
         '',
       ].join('\n')
 
@@ -78,11 +78,11 @@ describe('adapterArazzo loading & security', () => {
   })
 
   it('enforces Harness read and net rules on sourceDescriptions and reports HTTP failures', async () => {
-    const registerPetPath = path.join(workflowsDir, 'register-pet-visit.arazzo.yaml')
+    const createOrderPath = path.join(workflowsDir, 'create-order.arazzo.yaml')
     const adapter = adapterArazzo()
 
     const deniedRead = await Promise.resolve(
-      adapter.parse({ type: 'path', path: registerPetPath }, { harness: createHarness({ root: workflowsDir, security: { read: false }, locked: true }) }),
+      adapter.parse({ type: 'path', path: createOrderPath }, { harness: createHarness({ root: workflowsDir, security: { read: false }, locked: true }) }),
     ).catch((e: unknown) => e)
     expect(Diagnostics.from(deniedRead).code).toBe(Diagnostics.code.accessRefused)
 
@@ -100,7 +100,7 @@ describe('adapterArazzo loading & security', () => {
       'info: { title: Remote, version: 1.0.0 }',
       'sourceDescriptions:',
       '  - name: local',
-      '    url: ./clinic-visits.yaml',
+      '    url: ./orders.yaml',
       '    type: openapi',
       'workflows: []',
     ].join('\n')
@@ -122,7 +122,7 @@ describe('adapterArazzo loading & security', () => {
       '    type: openapi',
       'workflows: []',
     ].join('\n')
-    const missingRefErr = await Promise.resolve(adapter.parse({ type: 'data', data: missingSourceRef, root: petcareDir })).catch((e: unknown) => e)
+    const missingRefErr = await Promise.resolve(adapter.parse({ type: 'data', data: missingSourceRef, root: mocksDir })).catch((e: unknown) => e)
     expect(Diagnostics.from(missingRefErr)).toMatchObject({
       code: Diagnostics.code.refNotFound,
       location: { kind: 'document', pointer: '#/sourceDescriptions/0' },
