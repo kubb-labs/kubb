@@ -110,6 +110,8 @@ class Build {
 
     const tarball = await pack({ files, packageInfo: { name, version, peerDependencies } })
     const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
+    // A build canceled while it packed must not start publishing.
+    signal?.throwIfAborted()
     const { url } = await push({ tarball, name, version, integrity }, { signal })
 
     try {

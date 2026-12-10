@@ -436,6 +436,35 @@ describe('createBuild', () => {
       ).rejects.toThrow('Published @acme/api@1.2.0 to gs://acme/1.2.0.tgz, but Kubb Studio did not record it')
     })
 
+    it('packs the reserved name and version, even when the generated files hold a package.json', async () => {
+      using _ = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({ build: reserved }, { status: 201 }))
+        .mockResolvedValueOnce(Response.json({ build: recorded }, { status: 200 }))
+      const build = createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] })
+      ;(await build.generate()).files['package.json'] = JSON.stringify({ name: '@acme/custom', version: '0.1.0' })
+      const push = vi.fn(async () => ({ url: 'gs://acme/1.2.0.tgz' }))
+
+      await build.publishWith(push)
+
+      const [{ tarball }] = push.mock.calls[0] as unknown as [{ tarball: Buffer }]
+      expect(readManifest(tarball)).toMatchObject({ name: '@acme/api', version: '1.2.0' })
+    })
+
+    it('does not push a build canceled after Studio reserved its version', async () => {
+      const controller = new AbortController()
+      using _ = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => {
+        controller.abort()
+        return Response.json({ build: reserved }, { status: 201 })
+      })
+      const push = vi.fn()
+
+      await expect(
+        createBuild({ ...options, signal: controller.signal, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publishWith(push),
+      ).rejects.toThrow()
+      expect(push).not.toHaveBeenCalled()
+    })
+
     it('reports nothing when the push fails', async () => {
       using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: reserved }, { status: 201 }))
 

@@ -133,7 +133,8 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
     }
     const entries = new Map<string, string>([
       ['package.json', JSON.stringify(manifest, null, 2)],
-      ...[...sources].map(([path, { content }]) => [path, content] as const),
+      // A generated `package.json` would replace the manifest, and with it the name and version the build was packed with.
+      ...[...sources].filter(([path]) => path !== 'package.json').map(([path, { content }]) => [path, content] as const),
       ...(await Promise.all(built.map(async (key) => [`dist/${key}`, await read(join(dist, key))] as const))),
     ])
     const chunks = [...entries].flatMap(([path, content]) => {
