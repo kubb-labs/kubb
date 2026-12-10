@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb-labs/action - GitHub Action reference
-description: Reference for kubb-labs/action. Its inputs, outputs, run flow, the Kubb version it runs, and the build comment it writes on pull requests.
+description: Reference for kubb-labs/action. Its inputs, outputs, run flow, release build downloads, the Kubb version it runs, and the build comment it writes on pull requests.
 outline: [2, 3]
 order: 8
 navigation:
@@ -11,13 +11,16 @@ navigation:
 
 # GitHub Actions
 
-`kubb-labs/action@v0` publishes a Studio build with `kubb studio build`, then writes the result on the pull request. [Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
+`kubb-labs/action@v0` publishes a Studio build with `kubb studio build`, then writes the result on the pull request. On a run Studio starts with a `build-id`, it downloads that release build instead. [Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
 
 ## Run flow
 
 ```mermaid
 flowchart TD
-  event[Workflow run] --> fork{Pull request from a fork?}
+  event[Workflow run] --> sent{workflow_dispatch with a build-id input?}
+  sent -- yes --> download[Download the release build from Studio]
+  download --> saved[Set the outputs, including tarball]
+  sent -- no --> fork{Pull request from a fork?}
   fork -- yes --> skip[Skip: GitHub hides secrets from forks]
   fork -- no --> closed{Pull request closed?}
   closed -- yes --> release[Delete its CI runner]
@@ -33,6 +36,7 @@ flowchart TD
 
 - Each pull request reuses one CI runner and one comment. Each branch push reuses one CI runner and writes no comment.
 - When the build fails, the comment shows the error and links the workflow run, and the step fails.
+- A run with a `build-id` input builds nothing and writes no comment. See [Release builds](#release-builds).
 
 See [GitHub Action runs](#github-action-runs).
 
@@ -55,11 +59,29 @@ See [GitHub Action runs](#github-action-runs).
 | `build-id`                                      | The id Studio stores the build under                                                                              |
 | `package-name`                                  | The package name, which Studio takes from the project                                                             |
 | `package-version`                               | The package version                                                                                               |
-| `tarball-url`                                   | The URL of the package tarball                                                                                    |
+| `tarball-url`                                   | The URL of the package tarball. Unset on a run that downloads a release build                                     |
+| `tarball`                                       | The path of the downloaded `.tgz` file, on a run that downloads a release build                                   |
 | `integrity`                                     | The SHA-512 integrity of the tarball                                                                              |
 | `runner-url`                                    | The Studio URL of the CI runner that holds the build                                                              |
 | `editor-url`                                    | The read-only Studio editor for the output                                                                        |
 | `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous build on the pull request. `0` when there is none. |
+
+A run that downloads a release build sets only `build-id`, `tarball`, `package-name`, `package-version`, and `integrity`.
+
+## Release builds
+
+When the workflow runs on `workflow_dispatch` with a non-empty `build-id` input, the action downloads that build instead of making one. Studio starts such a run after each release when the project has **Send releases to GitHub** on. [Get release builds](/docs/5.x/integrations/github-actions#get-release-builds) has the setup and step templates.
+
+- The action gets its key as on any run: from `token`, or by swapping a GitHub ID token at Studio.
+- It downloads the package from `GET /v1/builds/{build-id}/package` and writes it to `RUNNER_TEMP` under the name `npm pack` gives it: `@acme/api` at `1.2.0` becomes `acme-api-1.2.0.tgz`.
+- It checks the SHA-512 of the file against the integrity Studio sends.
+
+The step fails when:
+
+- `build-id` is not a valid build id.
+- Studio refuses the download, such as for a build of another repository.
+- Studio sends no package name, version, or integrity, or an invalid name or version.
+- The SHA-512 of the file does not match.
 
 ## Kubb version
 
