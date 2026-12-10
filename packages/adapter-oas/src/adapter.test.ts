@@ -1330,7 +1330,7 @@ describe('adapterOas options', () => {
       ...minimalSpec,
       components: {
         schemas: {
-          Vehicle: { type: 'object', required: ['type'], properties: { type: { type: 'string' } } },
+          Vehicle: { type: 'object', properties: { type: { type: 'string' } } },
           Sedan: child('Sedan'),
           SUV: child('SUV'),
           Car: {
@@ -1367,7 +1367,7 @@ describe('adapterOas options', () => {
     )
   })
 
-  it('types the required discriminator of a renamed member with its own enum', async () => {
+  it('keeps a member whole when a base it includes already requires the discriminator', async () => {
     const child = (value: string) => ({
       oneOf: [{ $ref: '#/components/schemas/Vehicle' }],
       properties: { type: { type: 'string', enum: [value] } },
@@ -1377,6 +1377,37 @@ describe('adapterOas options', () => {
       components: {
         schemas: {
           Vehicle: { type: 'object', required: ['type'], properties: { type: { type: 'string' } } },
+          Sedan: child('Sedan'),
+          SUV: child('SUV'),
+          Car: {
+            oneOf: [{ $ref: '#/components/schemas/Sedan' }, { $ref: '#/components/schemas/SUV' }],
+            discriminator: { propertyName: 'type', mapping: { Sedan: '#/components/schemas/Sedan', SUV: '#/components/schemas/SUV' } },
+          },
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
+    const car = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Car'),
+      'union',
+    )
+
+    expect(car?.members).toMatchObject([
+      { type: 'ref', name: 'Sedan' },
+      { type: 'ref', name: 'SUV' },
+    ])
+  })
+
+  it('types the required discriminator of a renamed member with its own enum', async () => {
+    const child = (value: string) => ({
+      oneOf: [{ $ref: '#/components/schemas/Vehicle' }],
+      properties: { type: { type: 'string', enum: [value] } },
+    })
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          Vehicle: { type: 'object', properties: { type: { type: 'string' } } },
           Sedan: child('Sedan'),
           sedan: child('sedan'),
           Car: {

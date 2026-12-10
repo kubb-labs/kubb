@@ -246,6 +246,22 @@ export function findEnumMemberOf({
     })
 }
 
+/**
+ * Whether every value of `node` has `propertyName`: an object that requires it, any part of an
+ * intersection that does, or every alternative of a union, such as a single-member `oneOf` of a base.
+ */
+function requiresProperty(node: ast.SchemaNode, propertyName: string, visiting = new Set<ast.SchemaNode>()): boolean {
+  if (visiting.has(node)) return false
+  const next = new Set(visiting).add(node)
+  if (node.type === 'ref') return !!node.schema && requiresProperty(node.schema, propertyName, next)
+  if (node.type === 'object') return node.properties.some((property) => property.name === propertyName && property.required)
+  if (node.type === 'intersection') return (node.members ?? []).some((member) => requiresProperty(member, propertyName, next))
+  if (node.type !== 'union') return false
+  const alternatives = (node.members ?? []).filter((member) => member.type !== 'null')
+
+  return alternatives.length > 0 && alternatives.every((member) => requiresProperty(member, propertyName, next))
+}
+
 type RequireDiscriminatorOptions = {
   node: ast.SchemaNode
   propertyName: string
@@ -261,9 +277,8 @@ type RequireDiscriminatorOptions = {
  * own enum, such as `SedanTypeEnum`, and prints as that enum.
  */
 function requireDiscriminator({ node, propertyName, parse, refs }: RequireDiscriminatorOptions): ast.SchemaNode {
-  const properties = ast.schema.findProperties({ node, propertyName })
-  if (properties.some((property) => property.required)) return node
-  if (!properties.some((property) => ast.schema.getLiterals(property.schema).length > 0)) return node
+  if (requiresProperty(node, propertyName)) return node
+  if (!ast.schema.findProperties({ node, propertyName }).some((property) => ast.schema.getLiterals(property.schema).length > 0)) return node
 
   const refNode = ast.schema.narrow(node, 'ref')
   const target = refNode?.ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(refNode.ref, { report: false }) : null
