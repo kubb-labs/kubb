@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb-labs/action - GitHub Action reference
-description: Reference for kubb-labs/action. Its inputs, outputs, run flow, the Kubb version it runs, and the build comment it writes on pull requests.
+description: Reference for kubb-labs/action. Its build and download runs, inputs, outputs, the Kubb version it runs, and the build comment it writes on pull requests.
 outline: [2, 3]
 order: 8
 navigation:
@@ -11,13 +11,18 @@ navigation:
 
 # GitHub Actions
 
-`kubb-labs/action@v0` publishes a Studio build with `kubb studio build`, then writes the result on the pull request. [Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
+`kubb-labs/action@v0` builds or downloads. A build run publishes a Studio build with `kubb studio build` and writes the result on the pull request. A `workflow_dispatch` run with a `build-id` input downloads that release build instead.
+
+[Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
 
 ## Run flow
 
 ```mermaid
 flowchart TD
-  event[Workflow run] --> fork{Pull request from a fork?}
+  event[Workflow run] --> sent{build-id input set?}
+  sent -- yes --> download[Download the release build]
+  download --> saved[Set the download outputs]
+  sent -- no --> fork{Pull request from a fork?}
   fork -- yes --> skip[Skip: GitHub hides secrets from forks]
   fork -- no --> closed{Pull request closed?}
   closed -- yes --> release[Delete its CI runner]
@@ -31,12 +36,14 @@ flowchart TD
   outputs --> comment[Write the pull request comment]
 ```
 
+## Build
+
 - Each pull request reuses one CI runner and one comment. Each branch push reuses one CI runner and writes no comment.
 - When the build fails, the comment shows the error and links the workflow run, and the step fails.
 
 See [GitHub Action runs](#github-action-runs).
 
-## Inputs
+### Inputs
 
 | Input               | Default                                | What it does                                                                                                                                                                                                                      |
 | ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,7 +55,7 @@ See [GitHub Action runs](#github-action-runs).
 | `package-version`   | `version` in `package.json`            | Exact version of the build. It must be new and higher than the last release. A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead.                                                                           |
 | `bump`              |                                        | `patch`, `minor`, or `major`, when `package-version` is not set. Refused in a project with date versions.                                                                                                                         |
 
-## Outputs
+### Outputs
 
 | Output                                          | Value                                                                                                             |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -61,11 +68,11 @@ See [GitHub Action runs](#github-action-runs).
 | `editor-url`                                    | The read-only Studio editor for the output                                                                        |
 | `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous build on the pull request. `0` when there is none. |
 
-## Kubb version
+### Kubb version
 
 The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The build then uses the project's Kubb version, which must be 5.6.2 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.38.0`, `@kubb/studio@^5.38.0`, and `@kubb/build@^5.38.0`. When the project's Kubb is 5.40.0 or later and the project has no `@kubb/build`, the action installs the `@kubb/build` that matches its Kubb version into a temporary folder and passes it as `KUBB_BUILD_PATH`.
 
-## Dependency install
+### Dependency install
 
 When `install` is `true`, the action installs dependencies from the closest lockfile, up to the repository root. It installs only when both are true:
 
@@ -91,7 +98,7 @@ When `install` is `true`, the action installs dependencies from the closest lock
 > [!WARNING]
 > Install scripts run as the same user as the action. The action removes `INPUT_*` variables, such as `token` and `github-token`, and the `ACTIONS_*` token and URL variables from their environment. The rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, still reaches them. Keep secrets out of the job's `env:`, or install in an earlier step when the install scripts are not trusted.
 
-## Pull request comment
+### Pull request comment
 
 The comment shows the package name and version, an `npm i <tarball-url>` command, and the generated file changes against the base branch and since the previous build.
 
@@ -99,6 +106,37 @@ The comment shows the package name and version, an `npm i <tarball-url>` command
 > The base branch comparison needs a build of the base branch. Run the workflow on pushes to that branch too.
 
 See [Pull request comment details](#pull-request-comment-details).
+
+## Download
+
+Studio starts a download run after each release when the project has **Send releases to GitHub** on. The run builds nothing and writes no comment. [Download release builds](/docs/5.x/integrations/github-actions#download-release-builds) has the setup and templates.
+
+- The action gets its key from `token`, or swaps a GitHub ID token at Studio, as a build run does.
+- It downloads `GET /v1/builds/{build-id}/package` and checks its SHA-512 against the integrity Studio sends.
+- It writes the file to `RUNNER_TEMP` with the name `npm pack` gives it: `@acme/api` at `1.2.0` becomes `acme-api-1.2.0.tgz`.
+
+### Inputs
+
+Studio sends these as `workflow_dispatch` inputs. The workflow must declare them.
+
+| Input          | What it holds                                      |
+| -------------- | -------------------------------------------------- |
+| `build-id`     | The build to download. Empty runs a build instead. |
+| `version`      | The version of that build, for your own steps      |
+| `package-name` | The package name of that build, for your own steps |
+
+### Outputs
+
+`tarball` holds the path of the downloaded `.tgz`. `build-id`, `package-name`, `package-version`, and `integrity` hold the same values as on a build run.
+
+### Failures
+
+The step fails when:
+
+- `build-id` is not a valid build id.
+- Studio refuses the download, such as for a build of another repository.
+- Studio sends no package name, version, or integrity, or an invalid name or version.
+- The SHA-512 of the file does not match.
 
 ## Environment variables
 
