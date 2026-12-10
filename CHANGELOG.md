@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.41.2 — Dec 10, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- With `discriminator: 'propagate'`, a discriminator child that is only a single-member `allOf`, such as `allOf: [{ $ref: Target }]`, now gets its discriminant. `@kubb/plugin-ts` prints it as `Target & { type: 'two' }` instead of a plain `Target` alias. The shared `Target` schema stays as it is. ([#4992](https://github.com/kubb-labs/kubb/pull/4992), [`9b755b5`](https://github.com/kubb-labs/kubb/commit/9b755b5e1837e1ba7ac276cab44aef6baaae6d47))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.1 — Dec 10, 2026
 
 ### @kubb/adapter-oas
