@@ -1,5 +1,7 @@
 import { escapePointerToken, memo } from '@internals/utils'
-import { ast, Diagnostics } from '@kubb/kit'
+import type { ast } from '@kubb/kit'
+import { Diagnostics } from '@kubb/kit'
+import { type DiscriminatorValue, memberValues } from './emit/discriminator/preserve.ts'
 import { isHandledFormat } from './emit/schemaShape.ts'
 
 /**
@@ -123,7 +125,7 @@ function visit(node: ast.SchemaNode, pointer: string): void {
  */
 function reportDuplicateDiscriminators(node: ast.UnionSchemaNode, propertyName: string, pointer: string): void {
   const keyword = node.strategy === 'any' ? 'anyOf' : 'oneOf'
-  const membersByValue = memo.create<Literal, Array<string>>()
+  const membersByValue = memo.create<DiscriminatorValue | null, Array<string>>()
 
   for (const [index, member] of (node.members ?? []).entries()) {
     const label = memberName(member) ?? `${keyword}/${index}`
@@ -142,24 +144,6 @@ function reportDuplicateDiscriminators(node: ast.UnionSchemaNode, propertyName: 
     help: `Give each member its own "${propertyName}" value, or drop the discriminator. Zod's z.discriminatedUnion throws on the first parse of this union.`,
     location: { kind: 'schema', pointer },
   })
-}
-
-type Literal = string | number | boolean | null
-
-// Values a member allows for the discriminator. A nested `oneOf`/`anyOf` allows any of its alternatives' values.
-function memberValues(node: ast.SchemaNode, propertyName: string, seen = new Set<ast.SchemaNode>()): Array<Literal> {
-  if (seen.has(node)) return []
-  seen.add(node)
-  const target = node.type === 'ref' && node.schema ? node.schema : node
-  if (target.type === 'union') return [...new Set(target.members?.flatMap((member) => memberValues(member, propertyName, seen)))]
-
-  return intersect(ast.schema.findProperties({ node, propertyName }).map((property) => [...ast.schema.getLiterals(property.schema)]))
-}
-
-// Every slice that pins values narrows the set, so only values they all allow count. Unpinned slices are ignored.
-function intersect(slices: Array<Array<Literal>>): Array<Literal> {
-  const pinned = slices.filter((values) => values.length > 0)
-  return pinned.reduce((acc, values) => acc.filter((value) => values.includes(value)), pinned[0] ?? [])
 }
 
 // A member is a `$ref`, or an intersection of the `$ref` and its narrowed discriminant.

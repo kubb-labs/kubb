@@ -2,9 +2,13 @@
 '@kubb/adapter-oas': patch
 ---
 
-A discriminated union member whose schema already pins its mapped value no longer resolves to `never` in `preserve` mode.
+In `preserve` mode, a union member whose schema already pins the discriminator to its mapped values is no longer intersected with the same literal.
+
+- With plugin-ts printing enums as TypeScript `enum`, that intersection was `never`.
+- Plugins print such a member as its own schema, such as `z.discriminatedUnion('petType', [catSchema, dogSchema])`.
+- A member whose enum also allows values outside its mapping, such as a shared `PetType`, is still intersected. Use `discriminator: 'propagate'` there.
 
 ```diff
-- export type Result = Card & { contentType: 'card' } | Tag & { contentType: 'tag' }
-+ export type Result = Card | Tag
+- export type Pet = Cat & { petType: 'cat' } | Dog & { petType: 'dog' }
++ export type Pet = Cat | Dog
 ```

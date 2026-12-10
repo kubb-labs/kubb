@@ -101,6 +101,7 @@ describe('narrowUnionMembers', () => {
     const [one, other, list] = narrowUnionMembers({
       unionMembers: [ref('One'), ref('Other'), ref('List')],
       discriminator,
+      discriminatorMode: 'preserve',
       sharedPropertiesNode: undefined,
       parse,
       name: 'Shape',
@@ -121,6 +122,7 @@ describe('narrowUnionMembers', () => {
     const [cat, dog] = narrowUnionMembers({
       unionMembers: [ref('Cat'), ref('Dog')],
       discriminator: { propertyName: 'petType' },
+      discriminatorMode: 'preserve',
       sharedPropertiesNode: undefined,
       parse,
       name: 'Pet',
@@ -131,19 +133,22 @@ describe('narrowUnionMembers', () => {
     expect(narrowedValues(dog!, 'petType')).toBeNull()
   })
 
-  it.each([
-    { discriminatorMode: 'preserve', outcome: 'skips', expected: [null, ['dog']] },
-    { discriminatorMode: 'propagate', outcome: 'narrows', expected: [['cat'], ['dog']] },
-  ] as const)('$outcome a mapped member that already pins its mapped value in $discriminatorMode mode', ({ discriminatorMode, expected }) => {
+  function narrowCat({
+    petType,
+    mapping = { cat: '#/components/schemas/Cat' },
+    discriminatorMode = 'preserve',
+  }: {
+    petType: unknown
+    mapping?: Record<string, string>
+    discriminatorMode?: 'preserve' | 'propagate'
+  }) {
     const { refs, parse } = setup({
-      Cat: { type: 'object', properties: { petType: ref('CatType') } },
+      Cat: { type: 'object', properties: { petType } },
       CatType: { type: 'string', enum: ['cat'] },
-      Dog: { type: 'object', properties: { petType: { type: 'string', enum: ['dog', 'puppy'] } } },
     })
-
-    const members = narrowUnionMembers({
-      unionMembers: [ref('Cat'), ref('Dog')],
-      discriminator: { propertyName: 'petType', mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' } },
+    const [cat] = narrowUnionMembers({
+      unionMembers: [ref('Cat')],
+      discriminator: { propertyName: 'petType', mapping },
       discriminatorMode,
       sharedPropertiesNode: undefined,
       parse,
@@ -151,7 +156,32 @@ describe('narrowUnionMembers', () => {
       refs,
     })
 
-    expect(members.map((member) => narrowedValues(member, 'petType'))).toStrictEqual(expected)
+    return cat!
+  }
+
+  it.each([
+    { pin: 'an enum $ref', petType: ref('CatType') },
+    { pin: 'a const', petType: { const: 'cat' } },
+    { pin: 'a nullable enum $ref', petType: { anyOf: [ref('CatType'), { type: 'null' }] } },
+    { pin: 'an allOf-wrapped enum $ref', petType: { allOf: [ref('CatType')], description: 'The kind of pet.' } },
+  ])('keeps a member that pins its mapped value through $pin unchanged in preserve mode', ({ petType }) => {
+    expect(narrowCat({ petType })).toMatchObject({ type: 'ref', name: 'Cat' })
+  })
+
+  it('keeps a member that pins one of the two keys mapped to it unchanged in preserve mode', () => {
+    const mapping = { cat: '#/components/schemas/Cat', kitty: '#/components/schemas/Cat' }
+
+    expect(narrowCat({ petType: ref('CatType'), mapping })).toMatchObject({ type: 'ref', name: 'Cat' })
+  })
+
+  it('narrows a member whose enum also allows a value outside its mapping in preserve mode', () => {
+    const petType = { type: 'string', enum: ['cat', 'kitten'] }
+
+    expect(narrowedValues(narrowCat({ petType }), 'petType')).toStrictEqual(['cat'])
+  })
+
+  it('narrows a member that pins its mapped value in propagate mode', () => {
+    expect(narrowedValues(narrowCat({ petType: ref('CatType'), discriminatorMode: 'propagate' }), 'petType')).toStrictEqual(['cat'])
   })
 })
 

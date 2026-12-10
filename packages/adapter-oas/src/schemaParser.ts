@@ -22,7 +22,12 @@ export type SchemaParserOptions = {
    */
   renames?: ReadonlyMap<string, string>
   options?: Partial<ParserOptions>
-  /** The adapter's `discriminator` option, `'preserve'` when left out. */
+  /**
+   * The adapter's `discriminator` option. In `'preserve'` mode, a union member whose schema already
+   * pins the discriminator to its mapped values stays whole.
+   *
+   * @default 'preserve'
+   */
   discriminatorMode?: AdapterOasResolvedOptions['discriminator']
 }
 
