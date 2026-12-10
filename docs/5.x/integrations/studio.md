@@ -57,3 +57,13 @@ Connect with `--allow-read --allow-write` to view diffs and save files.
 A connected runner builds packages like `kubb studio build` in CI. It needs `--allow-write`, and runs formatter, linter, and `output.postGenerate` only with `--allow-exec`. It also needs `@kubb/build` at the same version as `kubb`, in your project (`npm i -D @kubb/build`) or the Docker image, or the build fails with `Missing dependency: @kubb/build`.
 
 The runner holds no long-lived key. Like GitHub Actions OIDC, it exchanges a short-lived ID token from Studio for a CI key valid for this run only, which Studio revokes when the run ends.
+
+## Keep packages in your own bucket {#own-bucket}
+
+On the Pro and Enterprise plans, Studio can keep a project's build packages in your own S3-compatible bucket, such as Amazon S3, Cloudflare R2, DigitalOcean Spaces, or MinIO. Studio does not store your OpenAPI documents.
+
+1. Create a key that can only put, get, list, and delete objects in that bucket, and only in one folder if you use one.
+2. In Studio, open **Settings**, **Integrations**, **S3 storage**, and choose **Add bucket**. Studio writes, reads, lists, and deletes one small test file before it saves the bucket.
+3. On the project, choose **Edit**, and under **Package storage** pick the bucket.
+
+New builds go to that bucket. Studio stores the secret key encrypted and never shows it again. The endpoint must use https and point to a public address.
