@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { getErrorChain, getErrorMessage, toError } from '@internals/utils'
+import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
 import { crashCodes, format, serialize } from './formatDiagnostic.ts'
 import type { ExtensionKind, ExtensionNamed } from './defineExtension.ts'
@@ -381,7 +381,7 @@ export class Diagnostics {
       kind: 'performance',
       code: diagnosticCode.performance,
       severity: 'info',
-      message: `${plugin} generated in ${Math.round(duration)}ms`,
+      message: `${plugin} generated in ${formatMs(duration)}`,
       plugin,
       duration,
     }

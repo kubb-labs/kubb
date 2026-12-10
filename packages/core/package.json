@@ -69,6 +69,7 @@
   },
   "dependencies": {
     "@kubb/ast": "workspace:*",
+    "pretty-ms": "catalog:",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0"
   },

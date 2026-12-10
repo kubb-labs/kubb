@@ -80,6 +80,7 @@
     "gunshi": "^0.37.3",
     "jiti": "^2.7.0",
     "package-manager-detector": "^1.10.0",
+    "pretty-ms": "catalog:",
     "tinyexec": "catalog:",
     "verkit": "^0.5.0",
     "yuku": "^0.30.0"
