@@ -249,15 +249,17 @@ export function findEnumMemberOf({
 /**
  * Keeps the discriminator of a pinned member required. When the member declares it optional, the
  * member is intersected with the same property schema marked required, which never collapses to `never`.
+ *
+ * `definition` is the member's schema parsed under its own name. Its inline enum carries the name the
+ * member's own type uses, such as `SedanTypeEnum`, so the copy prints as that same enum. A copy typed
+ * with a TypeScript enum and intersected with a different enum or a literal would be `never`.
  */
-function requireDiscriminator(node: ast.SchemaNode, propertyName: string): ast.SchemaNode {
+function requireDiscriminator({ node, definition, propertyName }: { node: ast.SchemaNode; definition: ast.SchemaNode; propertyName: string }): ast.SchemaNode {
   const properties = ast.schema.findProperties({ node, propertyName })
-  const pinned = properties.find((property) => ast.schema.getLiterals(property.schema).length > 0)
-  if (!pinned || properties.some((property) => property.required)) return node
+  if (!properties.some((property) => ast.schema.getLiterals(property.schema).length > 0) || properties.some((property) => property.required)) return node
 
-  // An inline enum read through a ref is named without its parent, such as `TypeEnum`, so the copy
-  // drops that name. Otherwise `enums: 'root'` lifts the copies of every member into one shared enum.
-  const schema = pinned.schema.type === 'enum' ? { ...pinned.schema, name: undefined, optional: undefined } : pinned.schema
+  const pinned = ast.schema.findProperties({ node: definition, propertyName }).find((property) => ast.schema.getLiterals(property.schema).length > 0)
+  if (!pinned) return node
 
   return ast.factory.createSchema({
     type: 'intersection',
@@ -266,7 +268,7 @@ function requireDiscriminator(node: ast.SchemaNode, propertyName: string): ast.S
       ast.factory.createSchema({
         type: 'object',
         primitive: 'object',
-        properties: [ast.factory.createProperty({ name: propertyName, schema, required: true })],
+        properties: [ast.factory.createProperty({ name: propertyName, schema: { ...pinned.schema, optional: undefined }, required: true })],
       }),
     ],
   })
@@ -386,7 +388,10 @@ export function narrowUnionMembers({
       return memberNode
     }
     if (mappedValues.length > 0 && isPinnedToMapping({ node: memberNode, values: discriminatorValues })) {
-      return requireDiscriminator(memberNode, discriminator.propertyName)
+      const target = ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(ref, { report: false }) : null
+      const definition = target ? parse({ schema: target, name: ast.ref.getName(ref!) }) : memberNode
+
+      return requireDiscriminator({ node: memberNode, definition, propertyName: discriminator.propertyName })
     }
 
     const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })

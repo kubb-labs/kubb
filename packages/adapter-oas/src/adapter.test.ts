@@ -1321,7 +1321,7 @@ describe('adapterOas options', () => {
     expect(status?.schema).toMatchObject({ type: 'ref', name: 'ListPetsStatusEnum', ref: '#/components/schemas/ListPetsStatusEnum' })
   })
 
-  it('keeps the literal of each member whose optional discriminator is required at the union for enums: root', async () => {
+  it.each(['root', 'inline'] as const)("types the required discriminator of each member with that member's own enum for enums: %s", async (enums) => {
     const child = (value: string) => ({
       oneOf: [{ $ref: '#/components/schemas/Vehicle' }],
       properties: { type: { type: 'string', enum: [value] } },
@@ -1340,19 +1340,27 @@ describe('adapterOas options', () => {
         },
       },
     }
-    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
+    const { node } = await adapterOas({ validate: false, enums }).parse({ type: 'data', data: spec })
     const car = ast.schema.narrow(
       node.schemas.find((schema) => schema.name === 'Car'),
       'union',
     )
     const discriminants = car?.members?.map((member) => ast.schema.narrow(ast.schema.narrow(member, 'intersection')?.members?.at(-1), 'object')?.properties[0])
 
-    // The required copies are not lifted into one shared enum, which would type every member with the first value.
+    // A copy named apart from the member's own enum, such as `TypeEnum`, is lifted into one shared enum
+    // that holds only the first value. Printed as a TypeScript enum, it also differs from `Sedan.type`.
     expect(node.schemas.map((schema) => schema.name)).not.toContain('TypeEnum')
-    expect(discriminants).toMatchObject([
-      { name: 'type', required: true, schema: { type: 'enum', enumValues: ['Sedan'] } },
-      { name: 'type', required: true, schema: { type: 'enum', enumValues: ['SUV'] } },
-    ])
+    expect(discriminants).toMatchObject(
+      enums === 'root'
+        ? [
+            { name: 'type', required: true, schema: { type: 'ref', name: 'SedanTypeEnum' } },
+            { name: 'type', required: true, schema: { type: 'ref', name: 'SUVTypeEnum' } },
+          ]
+        : [
+            { name: 'type', required: true, schema: { type: 'enum', name: 'SedanTypeEnum', enumValues: ['Sedan'] } },
+            { name: 'type', required: true, schema: { type: 'enum', name: 'SUVTypeEnum', enumValues: ['SUV'] } },
+          ],
+    )
   })
 
   it('applies enumSuffix to an inline enum on a parameter', async () => {
