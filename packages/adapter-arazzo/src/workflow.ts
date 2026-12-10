@@ -1,11 +1,13 @@
+import type { adapterOas } from '@kubb/adapter-oas'
 import { camelCase, escapePointerToken, pascalCase } from '@internals/utils'
-import { ast, Diagnostics } from '@kubb/kit'
+import { ast } from '@kubb/kit'
 import { ARAZZO_EXTENSION_KEY } from './constants.ts'
 import { inferExprSchema } from './infer.ts'
 import { claimUniqueName, parseWorkflowInputs } from './inputs.ts'
 import { pickExtensions } from './load.ts'
 import type { AdapterArazzoResolvedOptions, ArazzoDocument, ArazzoWorkflow, ResolvedArazzoStep, ResolvedWorkflowExtension } from './types.ts'
 import {
+  assertNotCyclicWorkflow,
   collectSpecIssues,
   createBundleLookup,
   resolveOasStepTarget,
@@ -22,6 +24,7 @@ export type WorkflowResolutionContext = {
   options: AdapterArazzoResolvedOptions
   oasSources: Map<string, OasSourceEntry>
   subArazzoSources: Map<string, SubArazzoSourceEntry>
+  oasSchemaAdapter?: ReturnType<typeof adapterOas>
   signal?: AbortSignal
 }
 
@@ -35,6 +38,7 @@ export type BundleResolutionResult = {
 type ResolvedWorkflowEntry = {
   inputSchema: ast.SchemaNode
   outputSchema: ast.SchemaNode
+  outputsMap: Map<string, ast.SchemaNode>
   operationNode: ast.OperationNode
 }
 
@@ -49,19 +53,21 @@ type ResolverState = WorkflowResolutionContext &
   }
 
 function buildResolvedStep(step: NonNullable<ArazzoWorkflow['steps']>[number], target: ResolvedArazzoStep['target']): ResolvedArazzoStep {
-  return {
+  const { contentType, replacements, payload } = step.requestBody ?? {}
+  const resolved: ResolvedArazzoStep = {
     stepId: step.stepId,
     description: step.description,
     target,
     parameters: step.parameters ?? [],
-    payload: step.requestBody?.payload,
-    ...(step.requestBody?.contentType && { contentType: step.requestBody.contentType }),
-    ...(step.requestBody?.replacements && { replacements: step.requestBody.replacements }),
+    payload,
     successCriteria: step.successCriteria ?? [],
     onFailure: step.onFailure ?? [],
-    ...(step.onSuccess && { onSuccess: step.onSuccess }),
     outputs: step.outputs ?? {},
   }
+  if (contentType) resolved.contentType = contentType
+  if (replacements) resolved.replacements = replacements
+  if (step.onSuccess) resolved.onSuccess = step.onSuccess
+  return resolved
 }
 
 function inferOutputsRecord(
@@ -93,27 +99,16 @@ function resolveSubWorkflowStep({
   const target = resolveSubWorkflowTarget({ wf, step, stepPointer, lookup: state, subArazzoSources: state.subArazzoSources })
   let resolvedSourceName: string
   let subSlug: string
-  let subOutputs: Map<string, ast.SchemaNode> | undefined
+  let subOutputs: Map<string, ast.SchemaNode>
 
   if (target.kind === 'local') {
     resolvedSourceName = state.arazzoSpecSlug
     subSlug = state.arazzoSpecSlug
-    resolveWorkflowAt(target.wfIndex, state)
-    subOutputs = state.workflowOutputSchemas.get(target.targetId)
+    subOutputs = resolveWorkflowAt(target.wfIndex, state).outputsMap
   } else {
     resolvedSourceName = target.sourceName
     subSlug = target.entry.slug
     subOutputs = target.outputs
-  }
-
-  if (!subOutputs) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.refNotFound,
-      severity: 'error',
-      message: `Workflow '${wf.workflowId}' step '${step.stepId}' references unknown sub-workflow '${step.workflowId}'.`,
-      help: 'Check that the `workflowId` exists in this document or in a referenced `arazzo` entry under `sourceDescriptions`.',
-      location: { kind: 'operation', pointer: stepPointer },
-    })
   }
 
   stepOutputSchemas.set(
@@ -180,6 +175,37 @@ function resolveHttpStep({
   })
 }
 
+const WORKFLOW_EXT_OPTIONAL_KEYS = ['summary', 'description', 'dependsOn', 'parameters', 'successActions', 'failureActions'] as const
+
+function buildWorkflowExtension(wf: ArazzoWorkflow, arazzoSpecSlug: string, resolvedSteps: Array<ResolvedArazzoStep>): ResolvedWorkflowExtension {
+  const extension: ResolvedWorkflowExtension = {
+    workflowId: wf.workflowId,
+    arazzoSpecSlug,
+    steps: resolvedSteps,
+    outputs: wf.outputs ?? {},
+  }
+  for (const key of WORKFLOW_EXT_OPTIONAL_KEYS) {
+    if (wf[key] !== undefined) {
+      ;(extension as Record<string, unknown>)[key] = wf[key]
+    }
+  }
+  return extension
+}
+
+function createSchemaRefContent(name: string, schema: ast.SchemaNode): Array<ast.ContentNode> {
+  return [
+    ast.factory.createContent({
+      contentType: 'application/json',
+      schema: ast.factory.createSchema({
+        type: 'ref',
+        name,
+        ref: `#/components/schemas/${escapePointerToken(name)}`,
+        schema,
+      }),
+    }),
+  ]
+}
+
 function buildWorkflowOperation({
   wf,
   wfIndex,
@@ -197,18 +223,6 @@ function buildWorkflowOperation({
   outputSchema: ast.SchemaNode
   resolvedSteps: Array<ResolvedArazzoStep>
 }): ast.OperationNode {
-  const extension: ResolvedWorkflowExtension = {
-    workflowId: wf.workflowId,
-    arazzoSpecSlug,
-    ...(wf.summary !== undefined && { summary: wf.summary }),
-    ...(wf.description !== undefined && { description: wf.description }),
-    ...(wf.dependsOn && { dependsOn: wf.dependsOn }),
-    ...(wf.parameters && { parameters: wf.parameters }),
-    ...(wf.successActions && { successActions: wf.successActions }),
-    ...(wf.failureActions && { failureActions: wf.failureActions }),
-    steps: resolvedSteps,
-    outputs: wf.outputs ?? {},
-  }
   const inputRefName = inputSchema.name ?? `${baseName}Input`
   const outputSchemaName = outputSchema.name ?? `${baseName}Output`
 
@@ -220,38 +234,17 @@ function buildWorkflowOperation({
     requestBody: {
       required: true,
       pointer: `#/workflows/${wfIndex}/inputs`,
-      content: [
-        ast.factory.createContent({
-          contentType: 'application/json',
-          schema: ast.factory.createSchema({
-            type: 'ref',
-            name: inputRefName,
-            ref: `#/components/schemas/${escapePointerToken(inputRefName)}`,
-            ...(inputSchema.name && inputSchema.name !== inputRefName ? { targetName: inputSchema.name } : {}),
-            schema: inputSchema,
-          }),
-        }),
-      ],
+      content: createSchemaRefContent(inputRefName, inputSchema),
     },
     responses: [
       ast.factory.createResponse({
         statusCode: '200',
         pointer: `#/workflows/${wfIndex}/outputs`,
         description: wf.summary ?? `${wf.workflowId} workflow output`,
-        content: [
-          ast.factory.createContent({
-            contentType: 'application/json',
-            schema: ast.factory.createSchema({
-              type: 'ref',
-              name: outputSchemaName,
-              ref: `#/components/schemas/${escapePointerToken(outputSchemaName)}`,
-              schema: outputSchema,
-            }),
-          }),
-        ],
+        content: createSchemaRefContent(outputSchemaName, outputSchema),
       }),
     ],
-    extensions: { ...pickExtensions(wf), [ARAZZO_EXTENSION_KEY]: extension },
+    extensions: { ...pickExtensions(wf), [ARAZZO_EXTENSION_KEY]: buildWorkflowExtension(wf, arazzoSpecSlug, resolvedSteps) },
   })
 }
 
@@ -260,17 +253,9 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
   if (existing) return existing
 
   const wf = state.doc.workflows[wfIndex]!
-  if (state.resolving.has(wf.workflowId)) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidSpec,
-      severity: 'error',
-      message: `Circular sub-workflow reference involving "${wf.workflowId}".`,
-      help: 'Break the recursive `workflowId` loop between workflows.',
-      location: { kind: 'operation', pointer: `#/workflows/${wfIndex}` },
-    })
-  }
+  assertNotCyclicWorkflow(state.resolving, wf.workflowId, wfIndex)
 
-  state.resolving.add(wf.workflowId)
+  if (wf.workflowId) state.resolving.add(wf.workflowId)
   try {
     const baseName = state.workflowBaseNames[wfIndex]!
     const inputSchema =
@@ -296,7 +281,9 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
       inputSchema,
       unknownType: state.options.unknownType,
     })
-    state.workflowOutputSchemas.set(wf.workflowId, wfOutputsMap)
+    if (wf.workflowId) {
+      state.workflowOutputSchemas.set(wf.workflowId, wfOutputsMap)
+    }
 
     const outputSchemaName = claimUniqueName(`${baseName}Output`, state.takenSchemaNames)
     const outputSchema = ast.factory.createSchema({
@@ -310,6 +297,7 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
     const entry = {
       inputSchema,
       outputSchema,
+      outputsMap: wfOutputsMap,
       operationNode: buildWorkflowOperation({
         wf,
         wfIndex,
@@ -323,7 +311,7 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
     state.resolvedResults.set(wfIndex, entry)
     return entry
   } finally {
-    state.resolving.delete(wf.workflowId)
+    if (wf.workflowId) state.resolving.delete(wf.workflowId)
   }
 }
 
@@ -332,11 +320,17 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
  * workflow output maps (for parent Arazzo workflows), and validation issues.
  */
 export async function resolveBundleWorkflows(context: WorkflowResolutionContext): Promise<BundleResolutionResult> {
-  const { doc, options, oasSources, subArazzoSources, signal } = context
+  const { doc, options, oasSources, subArazzoSources, oasSchemaAdapter, signal } = context
   const issues = collectSpecIssues(doc, subArazzoSources)
   const takenBases = new Set<string>()
   const workflowBaseNames = doc.workflows.map((wf) => claimUniqueName(pascalCase(wf.workflowId || 'workflow'), takenBases))
-  const { inputSchemas, extraSchemas, takenNames } = await parseWorkflowInputs({ doc, workflowBaseNames, options, signal })
+  const { inputSchemas, extraSchemas, takenNames } = await parseWorkflowInputs({
+    doc,
+    workflowBaseNames,
+    options,
+    schemaAdapter: oasSchemaAdapter,
+    signal,
+  })
 
   const state: ResolverState = {
     ...context,

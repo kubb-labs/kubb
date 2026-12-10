@@ -34,13 +34,31 @@ function rewriteInputRefs(value: unknown, selfSchemaName: string, componentNames
   return out
 }
 
-function remapSchemaPointer(node: ast.SchemaNode, fromPrefix: string, toPrefix: string): ast.SchemaNode {
+function remapSchemaPrefixes(node: ast.SchemaNode, remaps: ReadonlyArray<[string, string]>): ast.SchemaNode {
   return ast.node.transform(node, {
     schema(schemaNode) {
-      if (!schemaNode.pointer?.startsWith(fromPrefix)) return undefined
-      return { ...schemaNode, pointer: `${toPrefix}${schemaNode.pointer.slice(fromPrefix.length)}` }
+      if (!schemaNode.pointer) return undefined
+      for (const [fromPrefix, toPrefix] of remaps) {
+        if (schemaNode.pointer === fromPrefix || schemaNode.pointer.startsWith(`${fromPrefix}/`)) {
+          return { ...schemaNode, pointer: `${toPrefix}${schemaNode.pointer.slice(fromPrefix.length)}` }
+        }
+      }
+      return undefined
     },
   }) as ast.SchemaNode
+}
+
+export function createOasSubAdapter(options: AdapterArazzoResolvedOptions, validate: boolean): ReturnType<typeof adapterOas> {
+  return adapterOas({
+    validate,
+    discriminator: options.discriminator,
+    enums: options.enums,
+    enumSuffix: options.enumSuffix,
+    dateType: options.dateType,
+    integerType: options.integerType,
+    unknownType: options.unknownType,
+    emptySchemaType: options.emptySchemaType,
+  })
 }
 
 /**
@@ -61,6 +79,21 @@ export function claimUniqueName(base: string, taken: Set<string>): string {
   return unique
 }
 
+function reserveComponentNames(componentNames: ReadonlyArray<string>, workflowBaseNames: ReadonlyArray<string>, takenNames: Set<string>): Map<string, string> {
+  const reserved = new Set(takenNames)
+  for (const base of workflowBaseNames) {
+    reserved.add(pascalCase(`${base}Input`))
+    reserved.add(pascalCase(`${base}Output`))
+  }
+  const componentNameMap = new Map<string, string>()
+  for (const name of componentNames) {
+    const mapped = claimUniqueName(name, reserved)
+    componentNameMap.set(name, mapped)
+    takenNames.add(pascalCase(mapped))
+  }
+  return componentNameMap
+}
+
 function buildSyntheticInputsDoc(
   doc: ArazzoDocument,
   workflowBaseNames: ReadonlyArray<string>,
@@ -71,32 +104,24 @@ function buildSyntheticInputsDoc(
   syntheticDoc: Record<string, unknown> | null
 } {
   const componentEntries = Object.entries(doc.components?.inputs ?? {})
-  const workflowsWithInputs = doc.workflows.filter((wf) => wf.inputs !== undefined).length
-  if (componentEntries.length === 0 && workflowsWithInputs === 0) {
-    return { inputSchemaTargets: new Map(), componentNameMap: new Map(), syntheticDoc: null }
-  }
-
-  const componentReserve = new Set(takenNames)
-  for (const base of workflowBaseNames) {
-    componentReserve.add(pascalCase(`${base}Output`))
-  }
-
   const inputSchemaTargets = new Map<number, string>()
   doc.workflows.forEach((wf, index) => {
     const inputName = `${workflowBaseNames[index]!}Input`
     takenNames.add(pascalCase(inputName))
-    componentReserve.add(pascalCase(inputName))
     if (wf.inputs !== undefined) {
       inputSchemaTargets.set(index, inputName)
     }
   })
 
-  const componentNameMap = new Map<string, string>()
-  for (const [name] of componentEntries) {
-    const mapped = claimUniqueName(name, componentReserve)
-    componentNameMap.set(name, mapped)
-    takenNames.add(pascalCase(mapped))
+  if (componentEntries.length === 0 && inputSchemaTargets.size === 0) {
+    return { inputSchemaTargets, componentNameMap: new Map(), syntheticDoc: null }
   }
+
+  const componentNameMap = reserveComponentNames(
+    componentEntries.map(([name]) => name),
+    workflowBaseNames,
+    takenNames,
+  )
 
   const syntheticSchemas: Record<string, unknown> = {}
   for (const [origName, rawSchema] of componentEntries) {
@@ -127,11 +152,13 @@ export async function parseWorkflowInputs({
   doc,
   workflowBaseNames,
   options,
+  schemaAdapter,
   signal,
 }: {
   doc: ArazzoDocument
   workflowBaseNames: ReadonlyArray<string>
   options: AdapterArazzoResolvedOptions
+  schemaAdapter?: ReturnType<typeof adapterOas>
   signal?: AbortSignal
 }): Promise<{
   inputSchemas: Map<number, ast.SchemaNode>
@@ -144,38 +171,35 @@ export async function parseWorkflowInputs({
     return { inputSchemas: new Map(), extraSchemas: [], takenNames }
   }
 
-  const schemaAdapter = adapterOas({
-    validate: false,
-    discriminator: options.discriminator,
-    enums: options.enums,
-    enumSuffix: options.enumSuffix,
-    dateType: options.dateType,
-    integerType: options.integerType,
-    unknownType: options.unknownType,
-    emptySchemaType: options.emptySchemaType,
-  })
-
-  const { node: parsed } = await schemaAdapter.parse({ type: 'data', data: syntheticDoc }, { signal })
+  const oasAdapter = schemaAdapter ?? createOasSubAdapter(options, false)
+  const { node: parsed } = await oasAdapter.parse({ type: 'data', data: syntheticDoc }, { signal })
   const byName = new Map(parsed.schemas.filter((s): s is ast.SchemaNode & { name: string } => Boolean(s.name)).map((s) => [s.name, s]))
+
+  const pointerRemaps: Array<[string, string]> = [
+    ...[...inputSchemaTargets.entries()].map(([index, schemaName]): [string, string] => [
+      `#/components/schemas/${escapePointerToken(schemaName)}`,
+      `#/workflows/${index}/inputs`,
+    ]),
+    ...[...componentNameMap.entries()].map(([origName, mappedName]): [string, string] => [
+      `#/components/schemas/${escapePointerToken(mappedName)}`,
+      `#/components/inputs/${escapePointerToken(origName)}`,
+    ]),
+  ]
 
   const inputSchemas = new Map<number, ast.SchemaNode>()
   for (const [index, schemaName] of inputSchemaTargets.entries()) {
     const node = byName.get(schemaName)
     if (node) {
-      inputSchemas.set(index, remapSchemaPointer(node, `#/components/schemas/${escapePointerToken(schemaName)}`, `#/workflows/${index}/inputs`))
+      inputSchemas.set(index, remapSchemaPrefixes(node, pointerRemaps))
     }
   }
 
-  const componentOriginByMapped = new Map<string, string>([...componentNameMap.entries()].map(([orig, mapped]) => [mapped, orig]))
   const claimedInputNames = new Set(inputSchemaTargets.values())
   const extraSchemas = parsed.schemas
     .filter((schema) => !schema.name || !claimedInputNames.has(schema.name))
     .map((schema) => {
       if (schema.name) takenNames.add(pascalCase(schema.name))
-      const origName = schema.name ? componentOriginByMapped.get(schema.name) : undefined
-      return origName
-        ? remapSchemaPointer(schema, `#/components/schemas/${escapePointerToken(schema.name!)}`, `#/components/inputs/${escapePointerToken(origName)}`)
-        : schema
+      return remapSchemaPrefixes(schema, pointerRemaps)
     })
 
   return { inputSchemas, extraSchemas, takenNames }

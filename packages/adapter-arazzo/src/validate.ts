@@ -22,8 +22,8 @@ const SOURCE_DESC_PREFIX = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.(.+)$/
 const SOURCE_PATH_EXPR = /^\{\$sourceDescriptions\.([A-Za-z0-9_-]+)\.url\}(#.*)$/
 
 /**
- * Parses an operation or workflow reference such as `$sourceDescriptions.oas.getPet`,
- * `oas.getPet`, or `getPet`, preserving dots inside the target identifier.
+ * Parses an operation or workflow reference such as `$sourceDescriptions.orders.GetOrder`,
+ * `orders.GetOrder`, or `GetOrder`, preserving dots inside the target identifier.
  */
 function parseOperationRef(expr: string, defaultSourceName: string, knownSources?: ReadonlySet<string>): { sourceName: string; targetId: string } {
   const clean = expr.trim()
@@ -72,15 +72,15 @@ function parseOperationPathRef(expr: string, doc: ArazzoDocument, defaultSourceN
     return { sourceName: defaultSourceName, pointer }
   }
 
-  const matchedSource = doc.sourceDescriptions.find((src) => src.url === urlPart)
+  const matchedSource = doc.sourceDescriptions?.find((src) => src.url === urlPart)
   return matchedSource ? { sourceName: matchedSource.name, pointer } : null
 }
 
 function findMatchingOasOperation(oasInput: ast.InputNode, targetId: string): ast.HttpOperationNode | undefined {
   const exact = oasInput.operations.find((op) => op.operationId === targetId)
-  if (exact && ast.isHttpOperationNode(exact)) return exact
+  if (exact && ast.http.isOperation(exact)) return exact
   const insensitive = oasInput.operations.find((op) => op.operationId.toLowerCase() === targetId.toLowerCase())
-  return insensitive && ast.isHttpOperationNode(insensitive) ? insensitive : undefined
+  return insensitive && ast.http.isOperation(insensitive) ? insensitive : undefined
 }
 
 export function resolveOasStepTarget({
@@ -116,7 +116,7 @@ export function resolveOasStepTarget({
       targetSourceName = parsedPath.sourceName
       oasSource = oasSources.get(parsedPath.sourceName)
       const matched = oasSource?.input.operations.find((op) => op.pointer === parsedPath.pointer || op.pointer === decodedPointer)
-      targetOp = matched && ast.isHttpOperationNode(matched) ? matched : undefined
+      targetOp = matched && ast.http.isOperation(matched) ? matched : undefined
     }
   } else {
     throw new Diagnostics.Error({
@@ -287,9 +287,9 @@ function collectSourceDescriptionIssues(doc: ArazzoDocument, issues: Array<SpecI
 }
 
 /**
- * Collects structural issues in an Arazzo document without building AST schemas or operations.
+ * Collects document metadata and `sourceDescriptions` issues before loading external specs.
  */
-export function collectSpecIssues(doc: ArazzoDocument, subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>): Array<SpecIssue> {
+export function collectPreLoadIssues(doc: ArazzoDocument): Array<SpecIssue> {
   const issues: Array<SpecIssue> = []
   if (typeof doc.info.title !== 'string' || doc.info.title.trim() === '') {
     issues.push({ message: 'Arazzo document `info.title` should be a non-empty string.', help: 'Set `info.title`.', pointer: '#/info/title' })
@@ -297,8 +297,19 @@ export function collectSpecIssues(doc: ArazzoDocument, subArazzoSources: Readonl
   if (typeof doc.info.version !== 'string' || doc.info.version.trim() === '') {
     issues.push({ message: 'Arazzo document `info.version` should be a non-empty string.', help: 'Set `info.version`.', pointer: '#/info/version' })
   }
-
   collectSourceDescriptionIssues(doc, issues)
+  return issues
+}
+
+/**
+ * Collects structural issues in an Arazzo document without building AST schemas or operations.
+ */
+export function collectSpecIssues(
+  doc: ArazzoDocument,
+  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>,
+  { skipPreLoad = false }: { skipPreLoad?: boolean } = {},
+): Array<SpecIssue> {
+  const issues = skipPreLoad ? [] : collectPreLoadIssues(doc)
   collectWorkflowIssues(doc, subArazzoSources, issues)
   return issues
 }
@@ -375,6 +386,70 @@ export function resolveSubWorkflowTarget({
   })
 }
 
+export function assertNotCyclicWorkflow(visiting: ReadonlySet<string>, workflowId: string | undefined, wfIndex: number): void {
+  if (!workflowId || !visiting.has(workflowId)) return
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.invalidSpec,
+    severity: 'error',
+    message: `Circular sub-workflow reference involving "${workflowId}".`,
+    help: 'Break the recursive `workflowId` loop between workflows.',
+    location: { kind: 'operation', pointer: `#/workflows/${wfIndex}` },
+  })
+}
+
+function validateStepTarget({
+  wf,
+  wfIndex,
+  step,
+  stepIndex,
+  doc,
+  lookup,
+  subArazzoSources,
+  oasSources,
+  onLocalWorkflow,
+}: {
+  wf: ArazzoWorkflow
+  wfIndex: number
+  step: NonNullable<ArazzoWorkflow['steps']>[number]
+  stepIndex: number
+  doc: ArazzoDocument
+  lookup: BundleLookup
+  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  oasSources: ReadonlyMap<string, OasSourceEntry>
+  onLocalWorkflow: (wfIndex: number) => void
+}): { refError?: InstanceType<typeof Diagnostics.Error>; issue?: SpecIssue } {
+  const stepPointer = `#/workflows/${wfIndex}/steps/${stepIndex}`
+  try {
+    if (step.workflowId) {
+      const target = resolveSubWorkflowTarget({ wf, step, stepPointer, lookup, subArazzoSources })
+      if (target.kind === 'local') onLocalWorkflow(target.wfIndex)
+    } else {
+      resolveOasStepTarget({
+        wf,
+        step,
+        stepPointer,
+        doc,
+        defaultOasSourceName: lookup.defaultOasSourceName,
+        knownOasNames: lookup.knownOasNames,
+        oasSources,
+      })
+    }
+    return {}
+  } catch (error) {
+    if (!Diagnostics.isError(error) || error.diagnostic.code !== Diagnostics.code.refNotFound) {
+      throw error
+    }
+    return {
+      refError: error,
+      issue: {
+        message: error.diagnostic.message,
+        help: error.diagnostic.help ?? 'Fix the broken operation or workflow reference.',
+        pointer: stepPointer,
+      },
+    }
+  }
+}
+
 /**
  * Validates every workflow's structure, cycles, and step targets without constructing AST nodes.
  */
@@ -382,12 +457,17 @@ export function validateBundleWorkflows({
   doc,
   oasSources,
   subArazzoSources,
+  priorIssues = [],
 }: {
   doc: ArazzoDocument
   oasSources: ReadonlyMap<string, OasSourceEntry>
   subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  priorIssues?: ReadonlyArray<SpecIssue>
 }): Array<SpecIssue> {
-  const issues = collectSpecIssues(doc, subArazzoSources)
+  const structuralIssues = [...priorIssues, ...collectSpecIssues(doc, subArazzoSources, { skipPreLoad: true })]
+  const refIssues: Array<SpecIssue> = []
+  let firstRefError: InstanceType<typeof Diagnostics.Error> | undefined
+
   const lookup = createBundleLookup({ doc, oasSources, subArazzoSources })
   const validated = new Set<number>()
   const visiting = new Set<string>()
@@ -395,40 +475,23 @@ export function validateBundleWorkflows({
   const checkWorkflow = (wfIndex: number): void => {
     if (validated.has(wfIndex)) return
     const wf = doc.workflows[wfIndex]!
-    if (visiting.has(wf.workflowId)) {
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.invalidSpec,
-        severity: 'error',
-        message: `Circular sub-workflow reference involving "${wf.workflowId}".`,
-        help: 'Break the recursive `workflowId` loop between workflows.',
-        location: { kind: 'operation', pointer: `#/workflows/${wfIndex}` },
-      })
-    }
-    visiting.add(wf.workflowId)
+    assertNotCyclicWorkflow(visiting, wf.workflowId, wfIndex)
+    if (wf.workflowId) visiting.add(wf.workflowId)
     try {
       for (const [stepIndex, step] of (wf.steps ?? []).entries()) {
-        const stepPointer = `#/workflows/${wfIndex}/steps/${stepIndex}`
-        if (step.workflowId) {
-          const target = resolveSubWorkflowTarget({ wf, step, stepPointer, lookup, subArazzoSources })
-          if (target.kind === 'local') checkWorkflow(target.wfIndex)
-          continue
-        }
-        resolveOasStepTarget({
-          wf,
-          step,
-          stepPointer,
-          doc,
-          defaultOasSourceName: lookup.defaultOasSourceName,
-          knownOasNames: lookup.knownOasNames,
-          oasSources,
-        })
+        const res = validateStepTarget({ wf, wfIndex, step, stepIndex, doc, lookup, subArazzoSources, oasSources, onLocalWorkflow: checkWorkflow })
+        if (res.refError) firstRefError ??= res.refError
+        if (res.issue) refIssues.push(res.issue)
       }
       validated.add(wfIndex)
     } finally {
-      visiting.delete(wf.workflowId)
+      if (wf.workflowId) visiting.delete(wf.workflowId)
     }
   }
 
   for (let i = 0; i < doc.workflows.length; i += 1) checkWorkflow(i)
-  return issues
+  if (structuralIssues.length === 0 && refIssues.length === 1 && firstRefError) {
+    throw firstRefError
+  }
+  return [...structuralIssues, ...refIssues]
 }

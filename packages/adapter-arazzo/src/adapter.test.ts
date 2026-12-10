@@ -128,6 +128,21 @@ describe('adapterArazzo', () => {
         operationId: 'GetShipment',
       },
     })
+
+    const sharedSubDoc = {
+      arazzo: '1.1.0',
+      info: { title: 'Shared Sub Caller', version: '1.0.0' },
+      sourceDescriptions: [
+        { name: 'setup', url: './create-order.arazzo.yaml', type: 'arazzo' },
+        { name: 'setupDup', url: './create-order.arazzo.yaml', type: 'arazzo' },
+      ],
+      workflows: [
+        { workflowId: 'first', steps: [{ stepId: 's1', workflowId: '$sourceDescriptions.setup.createCustomerAndOrder' }] },
+        { workflowId: 'second', steps: [{ stepId: 's1', workflowId: '$sourceDescriptions.setupDup.createCustomerAndOrder' }] },
+      ],
+    }
+    const sharedRes = await adapterArazzo().parse({ type: 'data', data: sharedSubDoc, root: path.join(mocksDir, 'workflows') })
+    expect(sharedRes.node.operations).toHaveLength(2)
   })
 
   it('infers static enum output types across $refs and preserves goto 412 recovery metadata in review-order', async () => {
@@ -372,23 +387,43 @@ describe('adapterArazzo', () => {
         badOasPath,
         'openapi: 3.0.3\ninfo: { title: Bad OAS, version: 1.0.0 }\npaths:\n  /x:\n    get:\n      operationId: getX\n      responses:\n        "200": {}\n',
       )
-      writeFileSync(
-        multiErrorPath,
-        [
-          'arazzo: 1.0.0',
-          'info: { title: "", version: "" }',
-          'sourceDescriptions:',
-          '  - { name: badOas, url: ./bad-oas.yaml, type: openapi }',
-          'workflows:',
-          '  - { workflowId: okFlow, steps: [{ stepId: s1, operationId: $sourceDescriptions.badOas.getX }] }',
-        ].join('\n'),
-      )
+      const multiErrorContent = [
+        'arazzo: 1.0.0',
+        'info: { title: "", version: "" }',
+        'sourceDescriptions:',
+        '  - { name: badOas, url: ./bad-oas.yaml, type: openapi }',
+        '  - { name: missingUrl, url: "", type: openapi }',
+        'workflows:',
+        '  - { workflowId: okFlow, steps: [{ stepId: s1, operationId: $sourceDescriptions.badOas.getX }, { stepId: s2, operationId: $sourceDescriptions.badOas.missingOp }] }',
+      ].join('\n')
+      writeFileSync(multiErrorPath, multiErrorContent)
       const multiErr = await adapterArazzo()
         .validate(multiErrorPath, { throwOnError: true })
         .catch((caught: unknown) => caught)
       expect(Diagnostics.from(multiErr).message).toContain('info.title')
       expect(Diagnostics.from(multiErr).message).toContain('info.version')
-      expect(Diagnostics.from(multiErr).message.split('\n').length).toBeGreaterThanOrEqual(3)
+      expect(Diagnostics.from(multiErr).message).toContain('missingOp')
+      expect(Diagnostics.from(multiErr).message.split('\n').length).toBeGreaterThanOrEqual(4)
+
+      const oasPointerPath = path.join(tmpDir, 'oas-pointer.arazzo.yaml')
+      const oasPointerContent = [
+        'arazzo: 1.0.0',
+        'info: { title: Valid Title, version: 1.0.0 }',
+        'sourceDescriptions:',
+        '  - { name: badOas, url: ./bad-oas.yaml, type: openapi }',
+        'workflows:',
+        '  - { workflowId: okFlow, steps: [{ stepId: s1, operationId: $sourceDescriptions.badOas.getX }] }',
+      ].join('\n')
+      writeFileSync(oasPointerPath, oasPointerContent)
+      const oasErr = await adapterArazzo()
+        .validate(oasPointerPath, { throwOnError: true })
+        .catch((caught: unknown) => caught)
+      expect(Diagnostics.isError(oasErr)).toBe(true)
+      if (Diagnostics.isError(oasErr)) {
+        expect(oasErr.diagnostic.location).toStrictEqual({ kind: 'document', pointer: '#/sourceDescriptions/0' })
+        const range = adapterArazzo().locate?.(oasPointerContent, oasErr.diagnostic.location!)
+        expect(oasPointerContent.slice(range!.start, range!.end)).toContain('badOas')
+      }
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })
     }

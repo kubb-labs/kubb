@@ -91,20 +91,22 @@ export function inlineResolvedSchema(
   }
 }
 
+function joinDedupList(nodes: ReadonlyArray<ast.SchemaNode> | undefined, separator: string): string {
+  return (nodes ?? []).map(schemaDedupKey).join(separator)
+}
+
 function schemaDedupKey(node: ast.SchemaNode): string {
+  const prefix = `${node.type}:${Boolean(node.nullable)}`
   if (node.type === 'object') {
-    return `object:${Boolean(node.nullable)}:{${node.properties.map((p) => `${p.name}${p.required ? '' : '?'}:${schemaDedupKey(p.schema)}`).join(',')}}`
-  }
-  if (node.type === 'array' || node.type === 'tuple') {
-    return `${node.type}:${Boolean(node.nullable)}:[${(node.items ?? []).map(schemaDedupKey).join(',')}]`
+    const props = node.properties.map((p) => `${p.name}${p.required ? '' : '?'}:${schemaDedupKey(p.schema)}`).join(',')
+    return `${prefix}:{${props}}`
   }
   if (node.type === 'enum') {
-    return `enum:${Boolean(node.nullable)}:${JSON.stringify(node.enumValues ?? node.namedEnumValues ?? [])}`
+    return `${prefix}:${JSON.stringify(node.enumValues ?? node.namedEnumValues ?? [])}`
   }
-  if (node.type === 'union' || node.type === 'intersection' || node.type === 'not') {
-    return `${node.type}:${Boolean(node.nullable)}:(${(node.members ?? []).map(schemaDedupKey).join('|')})`
-  }
-  return `${node.type}:${Boolean(node.nullable)}`
+  if ('items' in node) return `${prefix}:[${joinDedupList(node.items, ',')}]`
+  if ('members' in node) return `${prefix}:(${joinDedupList(node.members, '|')})`
+  return prefix
 }
 
 function resolveUnionSegment(
@@ -137,21 +139,21 @@ function resolveUnionSegment(
   })
 }
 
+function resolveSequenceElement(resolved: Extract<ast.SchemaNode, { type: 'array' | 'tuple' }>, segment: string): ast.SchemaNode | undefined {
+  if (!/^\d+$/.test(segment)) return undefined
+  const index = Number(segment)
+  return resolved.type === 'tuple' ? (resolved.items?.[index] ?? resolved.rest) : resolved.items?.[0]
+}
+
 function resolveSegment(current: ast.SchemaNode, segment: string, unknownType: AdapterArazzoResolvedOptions['unknownType']): ast.SchemaNode | undefined {
   const resolved = current.type === 'ref' ? ast.ref.getSchema(current) : current
-
   if (resolved.type === 'array' || resolved.type === 'tuple') {
-    if (!/^\d+$/.test(segment)) return undefined
-    const index = Number(segment)
-    return resolved.type === 'tuple' ? (resolved.items?.[index] ?? resolved.rest) : resolved.items?.[0]
+    return resolveSequenceElement(resolved, segment)
   }
-
   if (resolved.type === 'union') {
     return resolveUnionSegment(resolved.members ?? [], segment, unknownType)
   }
-
-  const matches = ast.schema.findProperties({ node: resolved, propertyName: segment })
-  return matches[0]?.schema
+  return ast.schema.findProperties({ node: resolved, propertyName: segment })[0]?.schema
 }
 
 /**
@@ -182,17 +184,30 @@ export function walkSchemaPointer(
   return current ? inlineResolvedSchema(current, unknownType) : createUnknownNode(unknownType)
 }
 
-function walkDotPath(
+function walkDotSegments(
   root: ast.SchemaNode | undefined,
   segments: ReadonlyArray<string>,
   unknownType: AdapterArazzoResolvedOptions['unknownType'],
-): ast.SchemaNode {
+): ast.SchemaNode | undefined {
   let current = root
   for (const seg of segments) {
-    if (!current || !seg) return createUnknownNode(unknownType)
+    if (!current || !seg) return undefined
     current = resolveSegment(current, seg, unknownType)
   }
-  return current ? inlineResolvedSchema(current, unknownType) : createUnknownNode(unknownType)
+  return current
+}
+
+function walkExprSuffix(root: ast.SchemaNode | undefined, suffix: string, unknownType: AdapterArazzoResolvedOptions['unknownType']): ast.SchemaNode {
+  if (!root) return createUnknownNode(unknownType)
+  if (!suffix || suffix === '#') return inlineResolvedSchema(root, unknownType)
+
+  const hashIdx = suffix.indexOf('#')
+  const dotPart = hashIdx === -1 ? suffix : suffix.slice(0, hashIdx)
+  const pointerPart = hashIdx === -1 ? '' : suffix.slice(hashIdx)
+
+  const afterDots = dotPart ? walkDotSegments(root, dotPart.split('.').filter(Boolean), unknownType) : root
+  if (!afterDots) return createUnknownNode(unknownType)
+  return pointerPart ? walkSchemaPointer(afterDots, pointerPart, unknownType) : inlineResolvedSchema(afterDots, unknownType)
 }
 
 function findPreferredContent(res: ast.ResponseNode): ast.SchemaNode | undefined {
@@ -211,12 +226,21 @@ function hasBodyContent(res: ast.ResponseNode): boolean {
  * Picks the primary 2xx response node from an operation, preferring responses that declare body content.
  */
 function pickSuccessResponse(op: ast.OperationNode): ast.ResponseNode | undefined {
-  const candidates = op.responses.filter((res) => res.statusCode.startsWith('2'))
-  const preferredOrder = [
-    ...candidates.filter((res) => res.statusCode === '200' || res.statusCode === '201'),
-    ...candidates.filter((res) => res.statusCode !== '200' && res.statusCode !== '201'),
-  ]
-  return preferredOrder.find(hasBodyContent) ?? preferredOrder[0]
+  let best: ast.ResponseNode | undefined
+  let bestRank = 4
+
+  for (const res of op.responses) {
+    if (!res.statusCode.startsWith('2')) continue
+    const isPreferred = res.statusCode === '200' || res.statusCode === '201'
+    const rank = (hasBodyContent(res) ? 0 : 2) + (isPreferred ? 0 : 1)
+    if (rank === 0) return res
+    if (rank < bestRank) {
+      best = res
+      bestRank = rank
+    }
+  }
+
+  return best
 }
 
 /**
@@ -238,15 +262,17 @@ function inferResponseHeader(
   return headerParam ? inlineResolvedSchema(headerParam.schema, unknownType) : ast.factory.createSchema({ type: 'string', primitive: 'string' })
 }
 
+const STEP_OUTPUT_EXPR = /^([^.#]+)\.outputs\.([^.#]+)([.#].*)?$/
+
 function inferStepOutputRef(
   expr: string,
   stepOutputMap: Map<string, Map<string, ast.SchemaNode>>,
   unknownType: AdapterArazzoResolvedOptions['unknownType'],
 ): ast.SchemaNode {
-  const [stepId, section, outKey, ...rest] = expr.slice('$steps.'.length).split('.')
-  const stepOut = stepId && section === 'outputs' && outKey ? stepOutputMap.get(stepId)?.get(outKey) : undefined
-  if (!stepOut) return createUnknownNode(unknownType)
-  return rest.length > 0 ? walkDotPath(stepOut, rest, unknownType) : inlineResolvedSchema(stepOut, unknownType)
+  const match = STEP_OUTPUT_EXPR.exec(expr.slice('$steps.'.length))
+  if (!match?.[1] || !match[2]) return createUnknownNode(unknownType)
+  const stepOut = stepOutputMap.get(match[1])?.get(match[2])
+  return walkExprSuffix(stepOut, match[3] ?? '', unknownType)
 }
 
 function inferSubWorkflowOutputRef(
@@ -254,10 +280,11 @@ function inferSubWorkflowOutputRef(
   currentSubWfOutputs: Map<string, ast.SchemaNode> | undefined,
   unknownType: AdapterArazzoResolvedOptions['unknownType'],
 ): ast.SchemaNode {
-  const [outKey, ...rest] = expr.slice('$outputs.'.length).split('.').filter(Boolean)
+  const afterPrefix = expr.slice('$outputs.'.length)
+  const tailIdx = afterPrefix.search(/[.#]/)
+  const outKey = tailIdx === -1 ? afterPrefix : afterPrefix.slice(0, tailIdx)
   const found = outKey ? currentSubWfOutputs?.get(outKey) : undefined
-  if (!found) return createUnknownNode(unknownType)
-  return rest.length > 0 ? walkDotPath(found, rest, unknownType) : inlineResolvedSchema(found, unknownType)
+  return walkExprSuffix(found, tailIdx === -1 ? '' : afterPrefix.slice(tailIdx), unknownType)
 }
 
 function inferResponseBodyExpr(
@@ -266,13 +293,41 @@ function inferResponseBodyExpr(
   unknownType: AdapterArazzoResolvedOptions['unknownType'],
 ): ast.SchemaNode {
   const bodySchema = currentOp ? pickSuccessResponseSchema(currentOp) : undefined
-  if (clean === '$response.body' || clean === '$response.body#') {
-    return bodySchema ? inlineResolvedSchema(bodySchema, unknownType) : createUnknownNode(unknownType)
+  return walkExprSuffix(bodySchema, clean.slice('$response.body'.length), unknownType)
+}
+
+function inferPrefixedExpr(
+  clean: string,
+  {
+    stepOutputMap,
+    currentOp,
+    currentSubWfOutputs,
+    inputSchema,
+    unknownType,
+  }: {
+    stepOutputMap: Map<string, Map<string, ast.SchemaNode>>
+    currentOp?: ast.OperationNode
+    currentSubWfOutputs?: Map<string, ast.SchemaNode>
+    inputSchema?: ast.SchemaNode
+    unknownType: AdapterArazzoResolvedOptions['unknownType']
+  },
+): ast.SchemaNode {
+  if (clean.startsWith('$response.header.')) {
+    return inferResponseHeader(clean.slice('$response.header.'.length), currentOp, unknownType)
   }
-  if (clean.startsWith('$response.body#/')) {
-    return walkSchemaPointer(bodySchema, clean.slice('$response.body'.length), unknownType)
+  if (/^\$response\.body(?:$|[#.])/.test(clean)) {
+    return inferResponseBodyExpr(clean, currentOp, unknownType)
   }
-  return walkDotPath(bodySchema, clean.slice('$response.body.'.length).split('.').filter(Boolean), unknownType)
+  if (/^\$inputs(?:[.#]|$)/.test(clean)) {
+    return walkExprSuffix(inputSchema, clean.slice('$inputs'.length), unknownType)
+  }
+  if (clean.startsWith('$outputs.')) {
+    return inferSubWorkflowOutputRef(clean, currentSubWfOutputs, unknownType)
+  }
+  if (clean.startsWith('$steps.')) {
+    return inferStepOutputRef(clean, stepOutputMap, unknownType)
+  }
+  return createUnknownNode(unknownType)
 }
 
 /**
@@ -305,22 +360,6 @@ export function inferExprSchema({
   if (clean === '$statusCode') {
     return ast.factory.createSchema({ type: 'integer', primitive: 'integer' })
   }
-  if (clean.startsWith('$response.header.')) {
-    return inferResponseHeader(clean.slice('$response.header.'.length), currentOp, unknownType)
-  }
-  if (clean === '$response.body' || clean === '$response.body#' || clean.startsWith('$response.body#/') || clean.startsWith('$response.body.')) {
-    return inferResponseBodyExpr(clean, currentOp, unknownType)
-  }
-  if (clean.startsWith('$inputs.')) {
-    const segments = clean.slice('$inputs.'.length).split('.').filter(Boolean)
-    return walkDotPath(inputSchema, segments, unknownType)
-  }
-  if (clean.startsWith('$outputs.')) {
-    return inferSubWorkflowOutputRef(clean, currentSubWfOutputs, unknownType)
-  }
-  if (clean.startsWith('$steps.')) {
-    return inferStepOutputRef(clean, stepOutputMap, unknownType)
-  }
 
-  return createUnknownNode(unknownType)
+  return inferPrefixedExpr(clean, { stepOutputMap, currentOp, currentSubWfOutputs, inputSchema, unknownType })
 }

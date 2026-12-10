@@ -8,9 +8,10 @@ import type { AdapterSource, Harness } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { DEFAULT_ADAPTER_ARAZZO_OPTIONS } from './constants.ts'
+import { createOasSubAdapter } from './inputs.ts'
 import { loadArazzoSource, pickExtensions, recordSource, resolveDescriptionTarget, resolveTextDocument } from './load.ts'
 import type { AdapterArazzo, AdapterArazzoResolvedOptions, ArazzoDocument, ParsedArazzoBundle } from './types.ts'
-import { validateBundleWorkflows, type OasSourceEntry, type SpecIssue, type SubArazzoSourceEntry } from './validate.ts'
+import { collectPreLoadIssues, validateBundleWorkflows, type OasSourceEntry, type SpecIssue, type SubArazzoSourceEntry } from './validate.ts'
 import { resolveBundleWorkflows } from './workflow.ts'
 
 let cachedOasLocate: KubbAdapter['locate'] | undefined
@@ -79,11 +80,13 @@ type CachedArazzoEntry = {
 
 type LoadContext = {
   options: AdapterArazzoResolvedOptions
+  oasSchemaAdapter?: ReturnType<typeof adapterOas>
   sources: Array<string>
   harness?: Harness
   signal?: AbortSignal
   validateSpecs: boolean
   validateOnly?: boolean
+  rootPointer?: string
   oasCache: Map<string, Promise<CachedOasEntry>>
   arazzoCache: Map<string, Promise<CachedArazzoEntry>>
   visiting: ReadonlySet<string>
@@ -100,11 +103,12 @@ async function runOasParseAndSettle(
   }
   return Diagnostics.scope((diagnostic) => {
     if (diagnostic.code !== Diagnostics.code.invalidSpec) return
-    const pointer = diagnostic.location && 'pointer' in diagnostic.location && diagnostic.location.pointer ? diagnostic.location.pointer : refPointer
+    const oasPointer = diagnostic.location && 'pointer' in diagnostic.location ? diagnostic.location.pointer : undefined
+    const message = oasPointer && !diagnostic.message.includes(oasPointer) ? `${diagnostic.message} (${oasPointer})` : diagnostic.message
     ctx.issuesOut.push({
-      message: diagnostic.message,
+      message,
       help: diagnostic.help ?? 'Fix the problem reported in the referenced OpenAPI document.',
-      pointer,
+      pointer: ctx.rootPointer ?? refPointer,
     })
   }, fn)
 }
@@ -115,16 +119,7 @@ function parseOpenApiSource(resolvedTarget: string, parentLocation: string | und
 
   const promise = (async (): Promise<CachedOasEntry> => {
     const localSources: Array<string> = []
-    const subAdapter = adapterOas({
-      validate: ctx.validateSpecs,
-      discriminator: ctx.options.discriminator,
-      enums: ctx.options.enums,
-      enumSuffix: ctx.options.enumSuffix,
-      dateType: ctx.options.dateType,
-      integerType: ctx.options.integerType,
-      unknownType: ctx.options.unknownType,
-      emptySchemaType: ctx.options.emptySchemaType,
-    })
+    const subAdapter = createOasSubAdapter(ctx.options, ctx.validateSpecs)
 
     const parsedOas = await runOasParseAndSettle(
       async () => {
@@ -178,6 +173,7 @@ async function resolveBundleSources(
   const results = await Promise.all(
     (doc.sourceDescriptions ?? []).map(async (desc, descIndex): Promise<DescriptionEntryResult | undefined> => {
       ctx.signal?.throwIfAborted()
+      if (ctx.validateOnly && (!desc?.name || !desc?.url)) return undefined
       const resolvedTarget = resolveDescriptionTarget(baseLocation, desc.url)
       const refPointer = `#/sourceDescriptions/${descIndex}`
 
@@ -189,6 +185,7 @@ async function resolveBundleSources(
       if (desc.type === 'arazzo') {
         const entry = await loadArazzoBundle({
           ...ctx,
+          rootPointer: ctx.rootPointer ?? refPointer,
           source: { type: 'path', path: resolvedTarget },
           isRef: true,
           refPointer,
@@ -239,11 +236,14 @@ async function resolveLoadedArazzoBundle({
   const localSources: Array<string> = []
   const localCtx: LoadContext = { ...ctx, sources: localSources, visiting: childVisiting }
 
+  const preLoadIssues = ctx.validateOnly ? collectPreLoadIssues(doc) : []
   const { oasSources, subArazzoSources } = await resolveBundleSources(doc, baseLocation, remoteParent, localCtx)
 
   if (ctx.validateOnly) {
-    const issues = validateBundleWorkflows({ doc, oasSources, subArazzoSources })
-    ctx.issuesOut.push(...issues)
+    const issues = validateBundleWorkflows({ doc, oasSources, subArazzoSources, priorIssues: preLoadIssues })
+    for (const issue of issues) {
+      ctx.issuesOut.push(ctx.rootPointer ? { ...issue, pointer: ctx.rootPointer } : issue)
+    }
     const workflowOutputSchemas = new Map<string, Map<string, ast.SchemaNode>>(
       doc.workflows.filter((wf) => wf.workflowId).map((wf) => [wf.workflowId, new Map()]),
     )
@@ -256,6 +256,7 @@ async function resolveLoadedArazzoBundle({
     options: ctx.options,
     oasSources,
     subArazzoSources,
+    oasSchemaAdapter: ctx.oasSchemaAdapter,
     signal: ctx.signal,
   })
   ctx.issuesOut.push(...issues)
@@ -340,12 +341,14 @@ async function loadArazzoBundle({
 class Adapter {
   readonly locate = locate
   readonly #options: AdapterArazzoResolvedOptions
+  readonly #schemaAdapter: ReturnType<typeof adapterOas>
   #document: ArazzoDocument | null = null
   #sources: Array<string> = []
   readonly #inputCache = new WeakMap<AdapterSource, InputCacheEntry>()
 
   constructor(options: AdapterArazzoResolvedOptions) {
     this.#options = options
+    this.#schemaAdapter = createOasSubAdapter(options, false)
   }
 
   /**
@@ -405,6 +408,7 @@ class Adapter {
       const { bundle, sources } = await loadArazzoBundle({
         source,
         options: this.#options,
+        oasSchemaAdapter: this.#schemaAdapter,
         sources: readSources,
         isRef: false,
         validateSpecs: this.#options.validate,

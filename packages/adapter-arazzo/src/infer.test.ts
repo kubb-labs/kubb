@@ -24,7 +24,27 @@ describe('inferExprSchema & pointer walking', () => {
               ast.factory.createSchema({ type: 'null' }),
               ast.factory.createSchema({
                 type: 'object',
-                properties: [ast.factory.createProperty({ name: 'id', required: true, schema: ast.factory.createSchema({ type: 'string' }) })],
+                properties: [
+                  ast.factory.createProperty({ name: 'id', required: true, schema: ast.factory.createSchema({ type: 'string' }) }),
+                  ast.factory.createProperty({
+                    name: 'tags',
+                    required: false,
+                    schema: ast.factory.createSchema({ type: 'tuple', items: [ast.factory.createSchema({ type: 'string' })] }),
+                  }),
+                  ast.factory.createProperty({ name: 'state', required: true, schema: ast.factory.createSchema({ type: 'enum', enumValues: ['A', 'B'] }) }),
+                ],
+              }),
+              ast.factory.createSchema({
+                type: 'object',
+                properties: [
+                  ast.factory.createProperty({ name: 'id', required: true, schema: ast.factory.createSchema({ type: 'string' }) }),
+                  ast.factory.createProperty({
+                    name: 'tags',
+                    required: false,
+                    schema: ast.factory.createSchema({ type: 'tuple', items: [ast.factory.createSchema({ type: 'integer' })] }),
+                  }),
+                  ast.factory.createProperty({ name: 'state', required: true, schema: ast.factory.createSchema({ type: 'enum', enumValues: ['A', 'B'] }) }),
+                ],
               }),
             ],
           }),
@@ -34,6 +54,8 @@ describe('inferExprSchema & pointer walking', () => {
 
     expect(walkSchemaPointer(root, '#/a~1b~0c/0')).toMatchObject({ type: 'integer' })
     expect(walkSchemaPointer(root, '#/order/id')).toMatchObject({ type: 'string', nullable: true })
+    expect(walkSchemaPointer(root, '#/order/state')).toMatchObject({ type: 'enum', nullable: true })
+    expect(walkSchemaPointer(root, '#/order/tags')).toMatchObject({ type: 'union', nullable: true })
     expect(walkSchemaPointer(root, '#/order/missing', 'any')).toMatchObject({ type: 'any' })
   })
 
@@ -90,7 +112,17 @@ describe('inferExprSchema & pointer walking', () => {
     expect(inferExprSchema({ expr: '$response.body.orderId', stepOutputMap, currentOp: op })).toMatchObject({ type: 'string' })
     expect(inferExprSchema({ expr: '{$inputs.filter.limit}', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '$inputs.filter.limit', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
+    expect(inferExprSchema({ expr: '$inputs.filter#/limit', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
+    expect(inferExprSchema({ expr: '$inputs#/filter/limit', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '$steps.s1.outputs.payload.code', stepOutputMap })).toMatchObject({ type: 'boolean' })
+    expect(inferExprSchema({ expr: '$steps.s1.outputs.payload#/code', stepOutputMap })).toMatchObject({ type: 'boolean' })
+    expect(
+      inferExprSchema({
+        expr: '$outputs.payload#/code',
+        stepOutputMap,
+        currentSubWfOutputs: stepOutputMap.get('s1'),
+      }),
+    ).toMatchObject({ type: 'boolean' })
     expect(inferExprSchema({ expr: '$statusCode', stepOutputMap })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '{$inputs.prefix}-key', stepOutputMap })).toMatchObject({ type: 'string' })
     expect(inferExprSchema({ expr: '$unknown.expr', stepOutputMap, unknownType: 'void' })).toMatchObject({ type: 'void' })

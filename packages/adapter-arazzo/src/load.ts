@@ -192,13 +192,13 @@ export async function loadArazzoSource({
   signal?: AbortSignal
 }): Promise<ParsedArazzoSource> {
   if (source.type === 'data') {
-    const raw =
+    const raw: unknown =
       typeof source.data === 'string'
         ? parseYaml(source.data, {
             origin: 'the inline `input` string',
             help: 'Fix the syntax at the reported line in the inline Arazzo YAML or JSON string.',
           })
-        : structuredClone(source.data)
+        : source.data
     assertArazzoDocument(raw)
     return {
       doc: raw,

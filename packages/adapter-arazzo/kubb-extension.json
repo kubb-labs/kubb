@@ -121,7 +121,7 @@
       "key": "enumSuffix",
       "path": ["enumSuffix"],
       "label": "Enum Suffix",
-      "description": "Suffix for enum names Kubb derives, such as PetStatusEnum.",
+      "description": "Suffix for enum names Kubb derives, such as OrderStateEnum.",
       "type": "text",
       "default": "enum"
     },
