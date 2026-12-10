@@ -333,10 +333,7 @@ export type EnumSchemaNode = SchemaNodeBase & {
    */
   namedEnumValues?: Array<EnumValueNode>
   /**
-   * The named enum these values belong to, when they narrow a referenced enum, such as the
-   * discriminant `'cat'` of a `petType` typed as `PetType`. A printer that emits enums as a
-   * TypeScript `enum` prints the member (`PetType.cat`), because the literal intersected with the
-   * enum is `never`. Not walked as a child, so it adds no import on its own.
+   * The referenced enum these values narrow, such as `PetType` for a discriminant `'cat'`. Not walked, so it adds no import.
    */
   memberOf?: RefSchemaNode
 }

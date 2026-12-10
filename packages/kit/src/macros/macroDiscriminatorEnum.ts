@@ -5,9 +5,7 @@ export type MacroDiscriminatorEnumProps = {
   propertyName: string
   values: Array<string | number | boolean>
   enumName?: string
-  /**
-   * The referenced enum the values belong to. See `EnumSchemaNode.memberOf`.
-   */
+  /** The referenced enum the values belong to. See `EnumSchemaNode.memberOf`. */
   memberOf?: ast.RefSchemaNode
 }
 

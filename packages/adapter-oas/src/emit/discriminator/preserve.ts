@@ -296,10 +296,7 @@ export function narrowUnionMembers({
     return constrains(variant) ? null : value
   }
 
-  /**
-   * The enum `$ref` a member types the discriminator property with, when it allows every narrowed value.
-   * Only `preserve` mode links it, `propagate` patches the child itself.
-   */
+  /** The enum `$ref` typing the member's discriminator property, when it holds every narrowed value. */
   function findMemberOf({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): ast.RefSchemaNode | undefined {
     if (discriminatorMode !== 'preserve' || !discriminator) return undefined
 
