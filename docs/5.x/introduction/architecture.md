@@ -18,34 +18,26 @@ Kubb runs your spec through one pipeline, and you can replace or extend each sta
 ::architecture-pipeline
 ::
 
-| Stage                | Job                                                                        | Output                     |
-| -------------------- | -------------------------------------------------------------------------- | -------------------------- |
-| [Adapter](#adapters) | Reads the spec and resolves its references                                 | An `InputNode`             |
-| [AST](#ast)          | Describes schemas and operations without naming a spec format or a library | Schema and operation nodes |
-| [Plugins](#plugins)  | Run templates that decide which files and declarations to emit             | `FileNode`s                |
-| [Parsers](#parsers)  | Turn each file's nodes into source text                                    | Source code                |
-| [Storage](#storage)  | Writes the files                                                           | Files on disk or in memory |
+| Stage                | Job                                        | Output                     |
+| -------------------- | ------------------------------------------ | -------------------------- |
+| [Adapter](#adapters) | Reads the spec and resolves references     | An `InputNode`             |
+| [AST](#ast)          | Describes schemas and operations neutrally | Schema and operation nodes |
+| [Plugins](#plugins)  | Run templates that pick files to emit      | `FileNode`s                |
+| [Parsers](#parsers)  | Print each file's nodes                    | Source code                |
+| [Storage](#storage)  | Writes the files                           | Files on disk or in memory |
 
-## From one operation to generated files
-
-Take `GET /pet/{petId}` (`getPetById`), whose response refers to a `Pet` schema:
-
-1. The adapter resolves the `$ref` into an operation node and a `Pet` schema node.
-2. `plugin-ts` emits the `Pet` type, and `plugin-axios` emits a `getPetById` function that imports it and declares the operation's request and response types.
-3. A parser prints each file, and storage writes it.
-
-[Generate your first client](/docs/5.x/tutorials/quickstart) builds this example.
+For `GET /pet/{petId}`, `plugin-ts` emits the `Pet` type and `plugin-axios` a `getPetById` function that imports it, as [Generate your first client](/docs/5.x/tutorials/quickstart) shows.
 
 ## Adapters {#adapters}
 
-An adapter handles what is specific to the input format: references, nullability, discriminators, and formats. The default is the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas). A [custom adapter](/docs/5.x/reference/kit/adapters) converts another format into the same AST, so every plugin works with it.
+An adapter handles format specifics: references, nullability, discriminators, and formats. The default is the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas), and a [custom adapter](/docs/5.x/reference/kit/adapters) maps another format to the same AST.
 
 ::flow-diagram{preset="adapter"}
 ::
 
 ## AST {#ast}
 
-The adapter and the plugins share the AST, so no plugin resolves references itself. An `InputNode` holds the reusable schemas and the operations. Operations link parameters, request bodies, and responses to schema nodes.
+Plugins share the adapter's AST, so none resolves references itself. An `InputNode` holds the schemas and the operations, whose parameters, bodies, and responses link to schema nodes.
 
 ::ast-tree
 ::
@@ -54,34 +46,32 @@ Every node has a `kind`, and schema nodes also have a `type`. See [AST and node 
 
 ## Plugins {#plugins}
 
-Each plugin owns one output, such as types, a client, or your own files. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`. Its `setup` runs once to register templates, a resolver, and macros.
+Each plugin owns one output. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`, and its `setup` registers templates, a resolver, and macros.
 
 ::plugin-anatomy
 ::
 
 ### Templates {#templates}
 
-A template turns AST nodes of one kind into files.
+A template turns AST nodes of one kind into files. `render` returns JSX for a [renderer](#renderers), or `FileNode`s. See [Templates](/docs/5.x/reference/kit/templates).
 
-| `kind`       | Kubb calls `render`                                                                   |
-| ------------ | ------------------------------------------------------------------------------------- |
-| `Schema`     | Once per schema node                                                                  |
-| `Operation`  | Once per operation node                                                               |
-| `Operations` | Once per plugin, with an `OperationsNode` that holds every operation its filters keep |
-
-`render` returns JSX for a [renderer](#renderers), or `FileNode`s. See [Templates](/docs/5.x/reference/kit/templates).
+| `kind`       | `render` runs                                          |
+| ------------ | ------------------------------------------------------ |
+| `Schema`     | Once per schema node                                   |
+| `Operation`  | Once per operation node                                |
+| `Operations` | Once per plugin, with every operation its filters keep |
 
 ### Resolvers {#resolvers}
 
-A resolver decides identifiers, file names, and paths. A plugin that builds on another reads its resolver, so the Axios client imports the right names after you rename the types. See [Resolvers](/docs/5.x/how-to/customize#resolvers).
+A resolver decides identifiers, file names, and paths. Dependent plugins read it, so renamed types still import correctly. See [Resolvers](/docs/5.x/how-to/customize#resolvers).
 
 ### Macros and printers {#macros}
 
-A macro rewrites AST nodes before the templates see them. It runs per plugin, so a change reaches every template of that plugin and no other. A printer turns a schema node into code for one target, such as a TypeScript type or a Zod expression. See [Macros](/docs/5.x/how-to/customize#macros) and [Printers](/docs/5.x/how-to/customize#printers).
+A macro rewrites AST nodes before one plugin's templates see them. A printer turns a schema node into code for one target, such as a Zod expression. See [Macros](/docs/5.x/how-to/customize#macros) and [Printers](/docs/5.x/how-to/customize#printers).
 
 ### Renderers {#renderers}
 
-A renderer turns the elements a template returns into `FileNode`s. Kit uses `jsxRenderer` from `kubb/jsx`, which renders JSX without React, unless you pass another with `addTemplate(template, { renderer })`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
+A renderer turns a template's elements into `FileNode`s. The default `jsxRenderer` from `kubb/jsx` renders JSX without React. Pass another with `addTemplate(template, { renderer })`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
 
 ### Lifecycle {#lifecycle}
 
@@ -90,69 +80,44 @@ A renderer turns the elements a template returns into `FileNode`s. Kit uses `jsx
 
 1. The adapter parses the spec.
 2. Each plugin's `setup` and `kubb:plugin:setup` run once, in [plugin order](#dependencies).
-3. Kubb walks the AST once, schemas first. Each node goes to every plugin, through its macros and `include`, `exclude`, and `override` filters.
+3. Kubb walks the AST once, schemas first, passing each node through every plugin's macros and `include`, `exclude`, and `override` filters.
 4. Each plugin's `Operations` templates run, then `kubb:plugin:end` fires.
-5. After `kubb:plugins:end`, Kubb writes all files through the parsers and storage.
-6. Format, lint, and `postGenerate` run when the config sets them.
+5. After `kubb:plugins:end`, parsers and storage write all files.
+6. Format, lint, and `postGenerate` run when configured.
 
 [Lifecycle hooks](/docs/5.x/reference/kit/hooks) lists every hook.
 
 ### Dependencies and ordering {#dependencies}
 
-Kubb orders the plugins before setup:
-
-```mermaid
-flowchart LR
-  A["Sort by enforce:<br/>pre, normal, post"] --> B{"First plugin whose<br/>dependencies are placed"}
-  B -->|found| C[Place it next]
-  C -->|plugins left| B
-  B -->|none| D[Fail: dependency cycle]
-```
-
-[Dependencies](/docs/5.x/reference/kit/extensions#dependencies) win over `enforce`, and ties keep their order in `plugins`. With `plugins: [pluginAxios(), pluginTs()]`, `plugin-ts` comes first because `plugin-axios` depends on it. `defineConfig` adds `plugin-barrel`, which sets `enforce: 'post'`, so it runs last and sees every file the others emitted.
+Kubb sorts plugins by `enforce` (`pre`, normal, `post`), then places each after its [dependencies](/docs/5.x/reference/kit/extensions#dependencies), which win over `enforce`. Ties keep their `plugins` order, and a cycle fails the build. `plugin-ts` runs before `plugin-axios`, which depends on it. `defineConfig` adds `plugin-barrel` with `enforce: 'post'`, so it runs last and sees every emitted file.
 
 ## Parsers {#parsers}
 
-Kubb sends each `FileNode` to the parser that claims its extension. Without a `parsers` option, `defineConfig` adds `parserTs` (`.ts`, `.js`), `parserTsx` (`.tsx`, `.jsx`), and `parserMd` (`.md`, `.markdown`). The TypeScript parser prints a file's banner, imports, and source nodes:
+Each `FileNode` goes to the parser that claims its extension. Without a `parsers` option, `defineConfig` adds `parserTs` (`.ts`, `.js`), `parserTsx` (`.tsx`, `.jsx`), and `parserMd` (`.md`, `.markdown`). The TypeScript parser prints a file's banner, imports, and source nodes. See [Parsers](/docs/5.x/reference/kit/parsers).
 
 ::flow-diagram{preset="parsers"}
 ::
 
-To write a parser, see [Parsers](/docs/5.x/reference/kit/parsers).
-
 ## Storage {#storage}
 
-Storage decides where files go, so the same build writes to disk from the CLI or to memory in a test. Kubb skips files whose content has not changed.
+Storage decides where files go and skips unchanged files.
 
-| Driver            | Writes to                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `fsStorage()`     | Disk. The default.                                                                                     |
-| `memoryStorage()` | A `Map` in memory                                                                                      |
-| Your own          | Any backend that implements the [Storage interface](/docs/5.x/reference/kit/storage#storage-interface) |
+| Driver            | Writes to                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `fsStorage()`     | Disk. The default.                                                                                  |
+| `memoryStorage()` | A `Map` in memory, for tests                                                                        |
+| Your own          | Any backend implementing the [Storage interface](/docs/5.x/reference/kit/storage#storage-interface) |
 
 ## Choose an extension {#choose-an-extension}
 
-If an existing [plugin](/extensions/kind/plugins) generates the output you need, use it. Otherwise, build on `kubb/kit`, which ships with `kubb`.
+Use an existing [plugin](/extensions/kind/plugins) when one fits. Otherwise, build one with `kubb/kit`, which ships with `kubb`.
 
-```mermaid
-flowchart TD
-  Q{What do you need to change?}
-  Q -->|The input format| A[Adapter]
-  Q -->|Add a new output| P[Plugin with templates]
-  Q -->|An existing output| O{Which part?}
-  O -->|What a schema means| M[Macro]
-  O -->|Code for one schema type| PR[Printer]
-  O -->|File names or paths| R[Resolver]
-  Q -->|File syntax| PA[Parser]
-  Q -->|Where files go| S[Storage]
-```
-
-| Extension | Example                                            | Start with                                              |
-| --------- | -------------------------------------------------- | ------------------------------------------------------- |
-| Adapter   | Read a format other than OpenAPI                   | [Adapters](/docs/5.x/reference/kit/adapters)            |
-| Plugin    | Generate a new kind of file                        | [Create a plugin](/docs/5.x/tutorials/creating-plugins) |
-| Macro     | Treat every `integer` as a `string` in one plugin  | [Macros](/docs/5.x/how-to/customize#macros)             |
-| Printer   | Print `date` schemas as the TypeScript `Date` type | [Printers](/docs/5.x/how-to/customize#printers)         |
-| Resolver  | Move model files into a folder                     | [Resolvers](/docs/5.x/how-to/customize#resolvers)       |
-| Parser    | Emit a new file type                               | [Parsers](/docs/5.x/reference/kit/parsers)              |
-| Storage   | Write to a remote store                            | [Storage](/docs/5.x/reference/kit/storage)              |
+| Extension | Example                          | Start with                                              |
+| --------- | -------------------------------- | ------------------------------------------------------- |
+| Adapter   | Read a format other than OpenAPI | [Adapters](/docs/5.x/reference/kit/adapters)            |
+| Plugin    | Generate a new kind of file      | [Create a plugin](/docs/5.x/tutorials/creating-plugins) |
+| Macro     | Tag untagged operations          | [Macros](/docs/5.x/how-to/customize#macros)             |
+| Printer   | Print `date` schemas as `Date`   | [Printers](/docs/5.x/how-to/customize#printers)         |
+| Resolver  | Move model files into a folder   | [Resolvers](/docs/5.x/how-to/customize#resolvers)       |
+| Parser    | Emit a new file type             | [Parsers](/docs/5.x/reference/kit/parsers)              |
+| Storage   | Write to a remote store          | [Storage](/docs/5.x/reference/kit/storage)              |

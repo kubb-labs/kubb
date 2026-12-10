@@ -11,7 +11,7 @@ navigation:
 
 # AI assistants
 
-An AI assistant can run Kubb through the CLI or Kubb Studio, and read the Kubb docs to write a correct config. When an AI agent runs `kubb generate` or `kubb validate`, the CLI prints [plain output](/docs/5.x/reference/commands/generate#plain-output): the changed files, and each problem with its line, fix, and docs link.
+An AI assistant can run Kubb through the CLI or Kubb Studio, and read the Kubb docs to write a correct config. When an agent runs `kubb generate` or `kubb validate`, the CLI prints [plain output](/docs/5.x/reference/commands/generate#plain-output): the changed files, and each problem with its line, fix, and docs link.
 
 | Tool                                | What it does                                                               | Guide                                                                              |
 | ----------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

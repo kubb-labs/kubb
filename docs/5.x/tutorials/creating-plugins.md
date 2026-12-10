@@ -13,26 +13,23 @@ navigation:
 
 # Create a Kubb plugin
 
-Your first plugin writes the method and path of one API operation to `listPets.ts`, and a test checks its output in memory. You need npm, a Node.js version from [Prerequisites](/docs/5.x/introduction/installation#prerequisites), and some TypeScript.
+The plugin writes each operation's method and path to a file. You need npm, a Node.js version from [Prerequisites](/docs/5.x/introduction/installation#prerequisites), and some TypeScript.
 
 ::steps{level="2"}
 
 ## Create a project {#_1-create-a-project}
 
 ```shell [Terminal]
-mkdir kubb-first-plugin
-cd kubb-first-plugin
+mkdir kubb-first-plugin && cd kubb-first-plugin
 npm init -y
 npm pkg set type=module
 npm install -D kubb typescript @types/node vitest
 mkdir src
 ```
 
-Every authoring API comes from `kubb/kit`, which ships with `kubb`.
-
 ## Add the spec {#_2-add-the-specification}
 
-Create `petStore.yaml` in the project root:
+Create `petStore.yaml`:
 
 ```yaml [petStore.yaml]
 openapi: 3.0.3
@@ -45,12 +42,12 @@ paths:
       operationId: listPets
       responses:
         '200':
-          description: A list of pets
+          description: OK
 ```
 
 ## Create the plugin {#_3-create-the-plugin}
 
-In `setup`, register a resolver and a template with the [setup context](/docs/5.x/reference/kit/plugins#setup-context) composables `setResolver` and `addTemplate`, then return the options:
+In `setup`, register a resolver and a template with the [composables](/docs/5.x/reference/kit/plugins#setup-context) `setResolver` and `addTemplate`, then return the options:
 
 ```typescript [src/plugin.ts]
 import { addTemplate, ast, createResolver, defineExtension, defineTemplate, setResolver } from 'kubb/kit'
@@ -86,11 +83,11 @@ export const pluginExample = defineExtension({
 })
 ```
 
-Kubb calls `render` once per operation. Each call returns one file with a comment naming the HTTP method and path. The resolver turns the `operationId` into the file name.
+Kubb calls `render` once per operation. The resolver turns the `operationId` into the file name.
 
 ## Generate {#_4-generate}
 
-Register the plugin in your config:
+Register the plugin:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -107,60 +104,36 @@ export default defineConfig({
 npx kubb generate
 ```
 
-Read the generated file:
-
-```shell [Terminal]
-node -e "console.log(require('node:fs').readFileSync('src/gen/listPets.ts', 'utf8'))"
-```
-
-The output is `// GET /pets`.
+`src/gen/listPets.ts` now holds `// GET /pets`.
 
 ## Test the output {#_5-test-the-output}
 
-Run the build in memory with an inline spec. `createKubb` from `kubb` applies the same defaults as `defineConfig`, such as the OpenAPI adapter and the parsers.
+`createKubb` runs the build in memory with the defaults of `defineConfig`:
 
 ```typescript [src/plugin.test.ts]
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { createKubb } from 'kubb'
 import { memoryStorage } from 'kubb/kit'
 import { pluginExample } from './plugin'
 
-const input = {
-  openapi: '3.0.3',
-  info: { title: 'Pets', version: '1.0.0' },
-  paths: {
-    '/pets': {
-      get: {
-        operationId: 'listPets',
-        responses: { '200': { description: 'A list of pets' } },
-      },
-    },
-  },
-}
+it('emits an operation comment', async () => {
+  const { files, storage } = await createKubb({
+    input: './petStore.yaml',
+    output: { path: './gen' },
+    storage: memoryStorage(),
+    plugins: [pluginExample()],
+  }).build()
 
-describe('pluginExample', () => {
-  it('emits an operation comment', async () => {
-    const { files, storage } = await createKubb({
-      input,
-      output: { path: './gen' },
-      storage: memoryStorage(),
-      plugins: [pluginExample()],
-    }).build()
-
-    const file = files.find((file) => file.baseName === 'listPets.ts')
-    expect(file).toBeDefined()
-    expect(await storage.readItem(file!.path)).toContain('/pets')
-  })
+  const file = files.find((file) => file.baseName === 'listPets.ts')
+  expect(await storage.readItem(file!.path)).toContain('/pets')
 })
 ```
-
-Run the test:
 
 ```shell [Terminal]
 npx vitest run src/plugin.test.ts
 ```
 
-Vitest reports one passing test. The file never touches the disk.
+Vitest reports one passing test, and no file touches the disk.
 
 ::
 
@@ -168,16 +141,10 @@ Vitest reports one passing test. The file never touches the disk.
 
 ::card-group
 
-:::card{title="How plugins work" icon="i-iconoir-ev-plug" to="/docs/5.x/introduction/architecture#plugins"}
-Templates, resolvers, macros, the lifecycle, and dependencies.
-:::
-
 :::card{title="Template reference" icon="i-iconoir-code" to="/docs/5.x/reference/kit/templates"}
-Template kinds, `render`, and the `ctx` properties.
 :::
 
 :::card{title="Publish a plugin" icon="i-iconoir-upload" to="/docs/5.x/how-to/publish-a-plugin"}
-Ship it to npm and list it in the Kubb registry.
 :::
 
 ::

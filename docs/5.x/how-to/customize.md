@@ -11,7 +11,7 @@ navigation:
 
 # Customize generated code
 
-Three plugin options change what a plugin generates without forking it:
+Change what a plugin generates without forking it, with one of three plugin options:
 
 | You want to change                                              | Use                          | Applies to                                                                          |
 | --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
@@ -19,23 +19,14 @@ Three plugin options change what a plugin generates without forking it:
 | The schema itself, such as a field type, a name, or metadata    | [`macros`](#macros)          | Every plugin you pass the macro to                                                  |
 | The code printed for one schema type, such as `date`            | [`printer.nodes`](#printers) | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-valibot`, `@kubb/plugin-faker` |
 
-Macros run before the resolver, so when a macro renames a node, the generated names, paths, and files follow:
-
-```mermaid
-flowchart LR
-  A[AST] --> M[Macros] --> G[Template]
-  G --> R[Resolver: names and paths]
-  G --> P[Printer: code per schema type]
-  R --> F[Files]
-  P --> F
-```
+Macros run before the resolver, so when a macro renames a node, the generated names, paths, and files follow.
 
 > [!TIP]
 > An override gets its context as `this` and as its second argument. In an arrow function, read the second argument and assert it with `!`, since it is typed as optional: `(node, ctx) => ctx!.base(node)`.
 
-## Resolvers {#resolvers}
+## Rename symbols and files {#resolvers}
 
-A resolver names every symbol and file a plugin writes. Pass only the methods you replace to the plugin's `resolver` option, and the rest keep their defaults.
+A resolver names every symbol and file a plugin writes. Pass only the methods you replace to the plugin's `resolver` option. The rest keep their defaults.
 
 | Method                              | Builds                                         | Plugin                                                                              |
 | ----------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -45,7 +36,7 @@ A resolver names every symbol and file a plugin writes. Pass only the methods yo
 | `query.keyName(node)`               | A query key, such as `getPetByIdQueryKey`      | `@kubb/plugin-react-query`, `@kubb/plugin-vue-query`, `@kubb/plugin-swr`            |
 | `response.status(node, statusCode)` | A response name, such as `GetPetByIdStatus200` | `@kubb/plugin-ts`, `@kubb/plugin-zod`, `@kubb/plugin-valibot`, `@kubb/plugin-faker` |
 
-Each plugin's options page lists its own namespaces. See [Resolver overrides](/docs/5.x/reference/kit/resolvers#resolver-overrides) for the signatures and [`resolver`](/docs/5.x/reference/plugin-options#resolver) for the shared members.
+Each plugin's options page lists its own namespaces. [Resolver overrides](/docs/5.x/reference/kit/resolvers#resolver-overrides) has the signatures, and [`resolver`](/docs/5.x/reference/plugin-options#resolver) the shared members.
 
 ::code-group
 
@@ -62,60 +53,25 @@ pluginTs({
 })
 ```
 
-```typescript [Rename files]
-import { pluginFaker } from '@kubb/plugin-faker'
-
+```typescript [Rename and move files]
 pluginFaker({
   resolver: {
     file: {
-      // Pet.mock.ts instead of the default createPet.ts
-      baseName({ name, extname }) {
-        return `${name}.mock${extname}`
-      },
-    },
-  },
-})
-```
-
-```typescript [Move files]
-import { pluginFaker } from '@kubb/plugin-faker'
-
-pluginFaker({
-  resolver: {
-    file: {
-      // src/gen/fixtures/ instead of src/gen/mocks/
-      path({ baseName }) {
-        return `fixtures/${baseName}`
-      },
+      // fixtures/Pet.mock.ts instead of mocks/createPet.ts
+      baseName: ({ name, extname }) => `${name}.mock${extname}`,
+      path: ({ baseName }) => `fixtures/${baseName}`,
     },
   },
 })
 ```
 
 ```typescript [Query keys]
-import { pluginReactQuery } from '@kubb/plugin-react-query'
-
 pluginReactQuery({
   resolver: {
     query: {
-      // this.name keeps the active naming rule: getPetByIdKey
+      // this.name() keeps the active naming rule: getPetByIdKey
       keyName(node) {
         return `${this.name(node.operationId)}Key`
-      },
-    },
-  },
-})
-```
-
-```typescript [Response types]
-import { pluginTs } from '@kubb/plugin-ts'
-
-pluginTs({
-  resolver: {
-    response: {
-      // GetPetById200Response instead of GetPetByIdStatus200
-      status(node, statusCode) {
-        return this.name(`${node.operationId} ${statusCode} response`)
       },
     },
   },
@@ -127,34 +83,24 @@ pluginTs({
 > [!WARNING]
 > `file.path` replaces the plugin's `output.path` and `group` layout. The returned path resolves against the root `output.path` and must stay inside it. A file moved out of the plugin's `output.path` is left out of that plugin's `index.ts` barrel.
 
-## Macros {#macros}
+## Rewrite nodes with a macro {#macros}
 
-A macro rewrites schema or operation nodes before any template runs. Define one with `defineMacro` from `kubb/kit`:
+A macro rewrites schema or operation nodes before any template runs.
 
-| Field                                                     | What it does                                                |
-| --------------------------------------------------------- | ----------------------------------------------------------- |
-| `name`                                                    | Identifies the macro                                        |
-| A callback per node kind, such as `schema` or `operation` | Returns a replacement node, or `undefined` to keep the node |
-| `match`                                                   | Skips nodes the macro does not care about                   |
-| `enforce: 'pre' \| 'post'`                                | Runs the macro before or after macros without `enforce`     |
+::steps{level="3"}
 
-[`ast.macro`](/docs/5.x/reference/kit/ast#macros) lists every callback.
+### Define the macro
 
-::code-group
+Call `defineMacro` from `kubb/kit`. [Macro options and callbacks](/docs/5.x/reference/kit/ast#macro-options-and-callbacks) lists every callback.
 
-```typescript [macroIntegerToString.ts]
-import { ast, defineMacro } from 'kubb/kit'
+| Field                                      | Does                                                  |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `name`                                     | Identifies the macro                                  |
+| A callback per node kind, such as `schema` | Returns a replacement node, or `undefined` to keep it |
+| `match`                                    | Skips nodes the macro does not care about             |
+| `enforce: 'pre' \| 'post'`                 | Runs before or after macros without `enforce`         |
 
-export const macroIntegerToString = defineMacro({
-  name: 'integer-to-string',
-  schema(node) {
-    if (node.type !== 'integer') return undefined
-    // Copy only fields a string schema has: `min`, `max`, `primitive`, and `format` mean something else on an integer.
-    const { name, title, description, nullable, optional, deprecated, readOnly, writeOnly } = node
-    return ast.factory.createSchema({ type: 'string', name, title, description, nullable, optional, deprecated, readOnly, writeOnly })
-  },
-})
-```
+Every plugin shares the same AST nodes, so return a new node instead of mutating the input:
 
 ```typescript [macroUntagged.ts]
 import { defineMacro } from 'kubb/kit'
@@ -162,57 +108,24 @@ import { defineMacro } from 'kubb/kit'
 export const macroUntagged = defineMacro({
   name: 'untagged',
   enforce: 'post',
-  match: (node) => node.kind === 'Operation',
   operation(node) {
     return node.tags?.length ? undefined : { ...node, tags: ['untagged'] }
   },
 })
 ```
 
+### Register the macro
+
+Pass the macro in the `macros` option of every plugin that should see the change, as the next section shows. Macros run per plugin and never change the nodes another plugin sees.
+
+In your own plugin, call [`addMacro`](/docs/5.x/reference/kit/plugins) in `setup` and pass it the user's `macros` option. Within one `enforce` group, macros run in the order added, so the user's macros run after the plugin's.
+
 ::
-
-### Register a macro
-
-Pass macros through a plugin's `macros` option, or call the `addMacro` composable in your own plugin's `setup`. A plugin passes its `macros` option to `addMacro` too. Within one `enforce` group, macros run in the order added, so the user's macros run after the plugin's. Macros run per plugin and never change the nodes another plugin sees.
-
-```typescript [plugin.ts]
-import { addMacro, ast, defineExtension, defineMacro, type PluginType } from 'kubb/kit'
-
-const macroDropDescriptions = defineMacro({
-  name: 'drop-descriptions',
-  schema(node) {
-    return 'description' in node && node.description ? { ...node, description: undefined } : undefined
-  },
-})
-
-type PluginRename = PluginType<'plugin-rename', { macros?: Array<ast.Macro> }>
-
-export const pluginRename = defineExtension<PluginRename>({
-  kind: 'plugin',
-  meta: { name: 'plugin-rename' },
-  setup(options) {
-    addMacro(macroDropDescriptions, ...(options.macros ?? []))
-    return options
-  },
-})
-```
-
-The diagram applies `macroIntegerToString` and `macroDropDescriptions` to a `Pet` node. Hover a line to see which macro changed it.
-
-::flow-diagram{preset="macros"}
-::
-
-> [!TIP]
-> Keep macros pure. Every plugin shares the same AST nodes, so return a new node instead of mutating the input.
 
 ### Rename a schema
 
 > [!WARNING]
 > Renaming only the declaration leaves every `$ref` on the old name, so imports point at a file the plugin no longer writes. Rename the declaration and set `targetName` on every ref in one macro, and register it on every plugin that reads the schema.
-
-`macroRenameSchema` does both. Pass one shared `macros` array to each plugin:
-
-::code-group
 
 ```typescript [macroRenameSchema.ts]
 import { ast, defineMacro } from 'kubb/kit'
@@ -222,12 +135,9 @@ export function macroRenameSchema({ from, to }: { from: string; to: string }) {
     name: 'rename-schema',
     schema(node) {
       const refNode = ast.schema.narrow(node, 'ref')
+      if (!refNode) return node.name === from ? { ...node, name: to } : undefined
 
-      if (!refNode) {
-        return node.name === from ? { ...node, name: to } : undefined
-      }
-
-      // A ref node can be the renamed schema's own declaration, a pointer to it, or both at once.
+      // A ref node can be the declaration, a pointer to it, or both.
       const renamesDeclaration = refNode.name === from
       const renamesTarget = ast.ref.getName(refNode) === from
       if (!renamesDeclaration && !renamesTarget) return undefined
@@ -242,82 +152,54 @@ export function macroRenameSchema({ from, to }: { from: string; to: string }) {
 }
 ```
 
-```typescript [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-import { pluginTs } from '@kubb/plugin-ts'
-import { pluginZod } from '@kubb/plugin-zod'
-import { macroRenameSchema } from './macroRenameSchema.ts'
+Pass one shared array to each plugin:
 
+```typescript
 const macros = [macroRenameSchema({ from: 'Order', to: 'StoreOrder' })]
-
-export default defineConfig({
-  input: './petStore.yaml',
-  output: { path: './src/gen' },
-  plugins: [pluginTs({ macros }), pluginZod({ macros })],
-})
+plugins: [pluginTs({ macros }), pluginZod({ macros })]
 ```
-
-::
 
 ### Use the built-in macros
 
-`kubb/kit` exports [built-in macros](/docs/5.x/reference/kit/ast#macros) for common normalizations. Combine them with your own:
+`kubb/kit` exports [built-in macros](/docs/5.x/reference/kit/ast#macros) such as `macroDedupeUnion` and `macroDiscriminatorEnum`. Combine them with your own:
 
-```typescript [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-import { macroDedupeUnion, macroDiscriminatorEnum } from 'kubb/kit'
-import { pluginTs } from '@kubb/plugin-ts'
-
-export default defineConfig({
-  input: './petStore.yaml',
-  output: { path: './src/gen' },
-  plugins: [
-    pluginTs({
-      macros: [macroDedupeUnion, macroDiscriminatorEnum({ propertyName: 'kind', values: ['cat', 'dog'] })],
-    }),
-  ],
+```typescript
+pluginTs({
+  macros: [macroDedupeUnion, macroDiscriminatorEnum({ propertyName: 'kind', values: ['cat', 'dog'] })],
 })
 ```
 
-## Printers {#printers}
+## Swap a printer {#printers}
 
-`printer.nodes` replaces the handler that prints one schema type, such as `date` or `object`. A handler returns code as a string. To change the schema itself, use a [macro](#macros).
+`printer.nodes` replaces the handler that prints one schema type, such as `date` or `object`. To change the schema itself, use a [macro](#macros).
 
-| Plugin                 | A handler returns                            |
+| Plugin                 | A handler returns, as a string               |
 | ---------------------- | -------------------------------------------- |
 | `@kubb/plugin-ts`      | A TypeScript type                            |
 | `@kubb/plugin-zod`     | A Zod expression, Zod Mini with `mini: true` |
 | `@kubb/plugin-valibot` | A Valibot expression                         |
 | `@kubb/plugin-faker`   | A Faker expression                           |
 
-Inside a handler, `this.transform(node)` prints a nested node, `this.base(node)` returns the built-in output for the node, and `this.options` holds the printer options. In `@kubb/plugin-zod`, `this.options.direction` tells a request from a response, as [Zod encode and decode](#zod-encode-and-decode) shows. [Printer handlers and context](/docs/5.x/reference/kit/ast#printer-handlers-and-context) has the full context.
+Inside a handler, `this.transform(node)` prints a nested node, `this.base(node)` returns the built-in output, and `this.options` holds the printer options. [Printer handlers and context](/docs/5.x/reference/kit/ast#printer-handlers-and-context) has the full context.
 
 ::code-group
 
 ```typescript [plugin-ts]
-import { pluginTs } from '@kubb/plugin-ts'
-
 pluginTs({
   printer: {
     nodes: {
       // A JavaScript Date instead of string
-      date() {
-        return 'Date'
-      },
+      date: () => 'Date',
     },
   },
 })
 ```
 
 ```typescript [plugin-zod]
-import { pluginZod } from '@kubb/plugin-zod'
-
 pluginZod({
   printer: {
     nodes: {
-      date() {
-        return 'z.iso.date()'
-      },
+      date: () => 'z.iso.date()',
       // Decorate the default output. Nested nodes still print through the regular handlers.
       object(node) {
         return `${this.base(node)}.openapi(${JSON.stringify({ description: node.description })})`
@@ -327,27 +209,7 @@ pluginZod({
 })
 ```
 
-```typescript [plugin-faker]
-import { pluginFaker } from '@kubb/plugin-faker'
-
-pluginFaker({
-  printer: {
-    nodes: {
-      // Floats where the spec declares integers
-      integer() {
-        return 'faker.number.float()'
-      },
-    },
-  },
-})
-```
-
 ::
 
-### TypeScript handlers
-
-`this.transform(node)` and `this.base(node)` return strings, so `ts.factory` cannot take their output. Build the type as a string.
-
-### Zod encode and decode
-
-`this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. To read it, type the handlers as `PrinterZodNodes` from `@kubb/plugin-zod`. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows a direction-aware handler.
+- In `@kubb/plugin-ts`, `this.transform(node)` and `this.base(node)` return strings, so `ts.factory` cannot take their output. Build the type as a string.
+- In `@kubb/plugin-zod`, `this.options.direction` is `'decode'` for response schemas and `'encode'` for request bodies and parameters. Type the handlers as `PrinterZodNodes` to read it. [Encode custom types](/extensions/kubb-labs/plugin-zod/guides/customization#encode-custom-types) shows an example.

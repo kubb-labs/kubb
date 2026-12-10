@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Farm
 
-`kubb/farm` ships with `kubb` and generates code from your `kubb.config.ts` once, before `farm build` continues.
+`kubb/farm` runs your `kubb.config.ts` once, before `farm build` continues. [Build tool plugins](/docs/5.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -20,8 +20,6 @@ navigation:
 Follow [Installation](/docs/5.x/introduction/installation).
 
 ## Add Kubb to `farm.config.ts`
-
-Pass one config object as `config`, not an array or a function:
 
 ```typescript [farm.config.ts]
 import { defineConfig } from '@farmfe/core'
@@ -38,5 +36,3 @@ export default defineConfig({
 Run `farm build`.
 
 ::
-
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

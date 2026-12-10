@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with webpack
 
-`kubb/webpack` ships with `kubb` and generates code from your `kubb.config.ts` once, before the webpack build continues.
+`kubb/webpack` runs your `kubb.config.ts` once, before the webpack build continues. [Build tool plugins](/docs/5.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -20,8 +20,6 @@ navigation:
 Follow [Installation](/docs/5.x/introduction/installation).
 
 ## Add Kubb to `webpack.config.ts`
-
-Pass one config object as `config`, not an array or a function:
 
 ```typescript [webpack.config.ts]
 import kubb from 'kubb/webpack'
@@ -37,5 +35,3 @@ export default {
 Run `webpack`.
 
 ::
-
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

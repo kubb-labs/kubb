@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Rollup
 
-`kubb/rollup` ships with `kubb` and generates code from your `kubb.config.ts` once, before the Rollup build continues.
+`kubb/rollup` runs your `kubb.config.ts` once, before the Rollup build continues. [Build tool plugins](/docs/5.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -20,8 +20,6 @@ navigation:
 Follow [Installation](/docs/5.x/introduction/installation), and add `@rollup/plugin-typescript`, `tslib`, and `typescript` as dev dependencies to compile `src/index.ts` and `rollup.config.ts`.
 
 ## Add Kubb to `rollup.config.ts`
-
-Pass one config object as `config`, not an array or a function:
 
 ```typescript [rollup.config.ts]
 import typescript from '@rollup/plugin-typescript'
@@ -41,5 +39,3 @@ Add `rollup.config.ts` to `include` in `tsconfig.json`, such as `"include": ["sr
 Run `rollup -c rollup.config.ts --configPlugin typescript`. `--configPlugin typescript` compiles the config, since Rollup loads only `.js`, `.mjs`, and `.cjs` configs by default.
 
 ::
-
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

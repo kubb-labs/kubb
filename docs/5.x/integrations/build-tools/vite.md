@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Vite
 
-`kubb/vite` ships with `kubb` and generates code from your `kubb.config.ts` once, before `vite build` continues.
+`kubb/vite` runs your `kubb.config.ts` once, before `vite build` continues. [Build tool plugins](/docs/5.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 > [!IMPORTANT]
 > Kubb runs on `vite build` only, not in the dev server. Run `kubb generate` before `vite dev`.
@@ -23,8 +23,6 @@ navigation:
 Follow [Installation](/docs/5.x/introduction/installation).
 
 ## Add Kubb to `vite.config.ts`
-
-Pass one config object as `config`, not an array or a function:
 
 ```typescript [vite.config.ts]
 import kubb from 'kubb/vite'
@@ -41,5 +39,3 @@ export default defineConfig({
 Run `vite build`.
 
 ::
-
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.
