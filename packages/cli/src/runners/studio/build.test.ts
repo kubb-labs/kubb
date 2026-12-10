@@ -36,7 +36,7 @@ const published: PublishedBuild = {
   version: '1.0.0',
   integrity: 'sha512-abc',
   runner: { id: 'runner-1', name: 'acme/api#42', slug: 'brave-otter' },
-  url: '/packages/brave-otter/%40acme%2Fapi.tgz',
+  url: '/packages/@acme/api.tgz',
   buildIdUrl: '/packages/build-1/build.tgz',
   createdAt: '2026-01-01T00:00:00.000Z',
   expiresAt: '2026-01-08T00:00:00.000Z',
@@ -220,7 +220,8 @@ describe('build', () => {
 
     expect(vi.mocked(console.log)).toHaveBeenCalledOnce()
     expect(printedJson()).toMatchObject({
-      url: 'http://localhost:3000/packages/brave-otter/%40acme%2Fapi.tgz',
+      url: 'http://localhost:3000/packages/@acme/api.tgz',
+      versionUrl: 'http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz',
       buildIdUrl: 'http://localhost:3000/packages/build-1/build.tgz',
       runnerUrl: 'http://localhost:3000/runners/brave-otter',
       changes: published.changes,
@@ -359,7 +360,58 @@ describe('build', () => {
     expect(output).toContain('✓ Published build #182 for acme/api#42@c4d7e10')
     expect(output).toContain('  View    http://localhost:3000/kubb-labs/petstore/182')
     expect(output).toContain('  Diff    1 added · 1 modified  vs #181')
-    expect(output).toContain('  Use     npm i http://localhost:3000/packages/brave-otter/%40acme%2Fapi.tgz')
+    expect(output).toContain('  Use     npm i http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz')
+    expect(output).toContain('  Latest  npm i http://localhost:3000/packages/@acme/api.tgz')
+  })
+
+  it.each([
+    ['a version', { version: null }, 'http://localhost:3000/packages/@acme/api.tgz'],
+    // Studio answers the build id URL for a build without a name.
+    ['a name', { name: null, url: '/packages/build-1/build.tgz' }, 'http://localhost:3000/packages/build-1/build.tgz'],
+  ])('prints one install command and no version URL for a build without %s', async (_, change, url) => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, ...change })
+
+    await build(baseOptions())
+
+    const output = stripVTControlCharacters(
+      vi
+        .mocked(console.log)
+        .mock.calls.map(([line]) => String(line))
+        .join('\n'),
+    )
+    expect(output).toContain(`  Use     npm i ${url}`)
+    expect(output).not.toContain('Latest')
+
+    vi.mocked(console.log).mockClear()
+    await build(baseOptions({ json: true }))
+
+    expect(printedJson()).not.toHaveProperty('versionUrl')
+  })
+
+  it('prints one install command for a preview, whose url is its version URL', async () => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, url: '/packages/@acme/api/-/api-1.0.0.tgz' })
+
+    await build(baseOptions())
+
+    const output = stripVTControlCharacters(
+      vi
+        .mocked(console.log)
+        .mock.calls.map(([line]) => String(line))
+        .join('\n'),
+    )
+    expect(output).toContain('  Use     npm i http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz')
+    expect(output).not.toContain('Latest')
+  })
+
+  it.each([
+    ['an unscoped name', { name: 'api' }, 'http://localhost:3000/packages/api/-/api-1.0.0.tgz'],
+    ['a prerelease with build metadata', { version: '1.2.0-beta.1+sha.abc' }, 'http://localhost:3000/packages/@acme/api/-/api-1.2.0-beta.1+sha.abc.tgz'],
+  ])('builds the version URL for %s', async (_, change, versionUrl) => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, ...change })
+
+    await build(baseOptions({ json: true }))
+
+    expect(printedJson()).toMatchObject({ versionUrl })
   })
 
   it('reports a failed publish and passes its error on', async () => {

@@ -659,7 +659,7 @@ describe('studio session events', () => {
     expect(lines).toStrictEqual([
       '✓ Connected to http://localhost:3000 · v5.0.6 · Studio v5.1.0',
       '14:05:02  saveConfig ✓ (applied 2/3 edits to kubb.config.ts)',
-      'Retrying connection to Kubb Studio in 30.00s',
+      'Retrying connection to Kubb Studio in 30s',
       '⚠ Ignored save: editing kubb.config.ts was not granted; pass --allow-config-edit to allow it',
       '⚠ Another process connected to Kubb Studio as this runner, so this one stopped',
       '⚠ Stopped from Kubb Studio. The pairing stays, so `kubb studio start` connects again',

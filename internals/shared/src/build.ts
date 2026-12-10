@@ -50,7 +50,7 @@ export type PublishedBuild = {
   version: string | null
   integrity: string | null
   runner: { id: string; name: string; slug: string | null }
-  /** Readable download path, often `/packages/{runnerSlug}/{name}.tgz`. */
+  /** Readable download path, `/packages/{name}.tgz` on a named build. */
   url: string
   buildIdUrl: string
   /** Studio page of this build, such as `/kubb-labs/petstore/182`. Absent from a Studio that does not send it. */
