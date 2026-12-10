@@ -41,7 +41,7 @@ npm install @kubb/adapter-arazzo
 Use `adapterArazzo` inside your `kubb.config.ts`:
 
 ```typescript
-import { defineConfig } from 'kubb'
+import { defineConfig } from 'kubb/config'
 import { adapterArazzo } from '@kubb/adapter-arazzo'
 
 export default defineConfig({

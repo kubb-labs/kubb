@@ -370,6 +370,30 @@ describe('adapterArazzo', () => {
         .validate(invalidPath, { throwOnError: true })
         .catch((caught: unknown) => caught)
       expect(Diagnostics.from(err)).toMatchObject({ code: Diagnostics.code.invalidSpec, severity: 'error' })
+
+      const multiErrorPath = path.join(tmpDir, 'multi-err.arazzo.yaml')
+      const badOasPath = path.join(tmpDir, 'bad-oas.yaml')
+      writeFileSync(
+        badOasPath,
+        'openapi: 3.0.3\ninfo: { title: Bad OAS, version: 1.0.0 }\npaths:\n  /x:\n    get:\n      operationId: getX\n      responses:\n        "200": {}\n',
+      )
+      writeFileSync(
+        multiErrorPath,
+        [
+          'arazzo: 1.0.0',
+          'info: { title: "", version: "" }',
+          'sourceDescriptions:',
+          '  - { name: badOas, url: ./bad-oas.yaml, type: openapi }',
+          'workflows:',
+          '  - { workflowId: okFlow, steps: [{ stepId: s1, operationId: $sourceDescriptions.badOas.getX }] }',
+        ].join('\n'),
+      )
+      const multiErr = await adapterArazzo()
+        .validate(multiErrorPath, { throwOnError: true })
+        .catch((caught: unknown) => caught)
+      expect(Diagnostics.from(multiErr).message).toContain('info.title')
+      expect(Diagnostics.from(multiErr).message).toContain('info.version')
+      expect(Diagnostics.from(multiErr).message.split('\n').length).toBeGreaterThanOrEqual(3)
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })
     }

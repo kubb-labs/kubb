@@ -54,8 +54,29 @@ export function getErrorChain(error: unknown): Array<Error> {
  * throw createDiagnosticError({ code: 'KUBB_MODULE_NOT_FOUND', message: 'Install typescript', cause })
  * ```
  */
-export function createDiagnosticError({ code, message, help, cause }: { code: `KUBB_${string}`; message: string; help?: string; cause?: Error }): Error {
+export function createDiagnosticError({
+  code,
+  message,
+  help,
+  cause,
+  location,
+}: {
+  code: `KUBB_${string}`
+  message: string
+  help?: string
+  cause?: Error
+  location?: { kind: 'config' }
+}): Error {
   const error = new Error(message, { cause })
   error.name = 'DiagnosticError'
-  return Object.assign(error, { diagnostic: { code, severity: 'error' as const, message, ...(help ? { help } : {}), ...(cause ? { cause } : {}) } })
+  return Object.assign(error, {
+    diagnostic: {
+      code,
+      severity: 'error' as const,
+      message,
+      ...(help ? { help } : {}),
+      ...(location ? { location } : {}),
+      ...(cause ? { cause } : {}),
+    },
+  })
 }

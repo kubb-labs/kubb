@@ -1,91 +1,14 @@
 import { dirname, normalize, resolve } from 'node:path'
-import { exists, getErrorMessage, read, toError } from '@internals/utils'
+import { assertInputExists, getErrorMessage, readSourceText, toError, urlRegExp } from '@internals/utils'
+import type { CreateSourceErrorFn } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { AdapterSource, Harness } from '@kubb/kit'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import type { ArazzoDocument } from './types.ts'
 
-export const urlRegExp = /^https?:\/+/i
+export { urlRegExp }
 
-const FETCH_TIMEOUT_MS = 30_000
-
-type ReadSourceOptions = {
-  signal?: AbortSignal
-  fetch?: (url: URL, init: { signal: AbortSignal }) => Promise<Response>
-  read?: (path: string) => Promise<string>
-}
-
-function isAccessRefused(error: unknown): error is InstanceType<typeof Diagnostics.Error> {
-  return (error as { diagnostic?: { code?: unknown } } | null)?.diagnostic?.code === Diagnostics.code.accessRefused
-}
-
-function withTimeout(signal: AbortSignal | undefined): AbortSignal {
-  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
-  return signal ? AbortSignal.any([signal, timeout]) : timeout
-}
-
-function describeFetchFailure(error: unknown): string {
-  if (error instanceof AggregateError && error.errors.length > 0) {
-    return describeFetchFailure(error.errors[0])
-  }
-  if (error instanceof Error && error.cause instanceof Error) {
-    return describeFetchFailure(error.cause) || error.message
-  }
-  return getErrorMessage(error)
-}
-
-function helpForStatus(status: number): string {
-  if (status === 401 || status === 403) {
-    return 'The server refused the request. Kubb sends no credentials, so serve the document without authentication or download it and set `input` to the local file.'
-  }
-  if (status === 404) {
-    return 'Check the URL. Open it in a browser or with `curl` to confirm it serves the Arazzo document.'
-  }
-  if (status >= 500) {
-    return 'The server failed while serving the document. Check that it is healthy, then run Kubb again.'
-  }
-  return 'Open the URL in a browser or with `curl` to see what the server returns, then point `input` at a URL that serves the Arazzo document.'
-}
-
-async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
-  const deadline = withTimeout(signal)
-  try {
-    const response = await fetch(url, { signal: deadline })
-    return { response, body: response.ok ? await response.text() : '' }
-  } catch (error) {
-    if (signal?.aborted) throw signal.reason
-    if (isAccessRefused(error)) throw error
-    const reason = deadline.aborted ? `no answer within ${FETCH_TIMEOUT_MS / 1000} seconds` : describeFetchFailure(error)
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.inputUnreachable,
-      severity: 'error',
-      message: `Cannot reach ${url.href}: ${reason}`,
-      help: 'Check that the host is running and reachable from this machine. For a local server, start it and confirm the port matches the one in `input`.',
-      location: { kind: 'config' },
-      cause: error instanceof Error ? error : undefined,
-    })
-  }
-}
-
-async function readSourceText(sourcePath: string, options: ReadSourceOptions): Promise<string> {
-  if (urlRegExp.test(sourcePath)) {
-    const url = new URL(sourcePath)
-    const { response, body } = await fetchSource(url, options)
-    if (!response.ok) {
-      const status = response.statusText ? `${response.status} ${response.statusText}` : String(response.status)
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.inputRequestFailed,
-        severity: 'error',
-        message: `The server at ${url.href} answered with HTTP ${status} instead of the document.`,
-        help: helpForStatus(response.status),
-        location: { kind: 'config' },
-      })
-    }
-    return body
-  }
-
-  return (options.read ?? read)(sourcePath)
-}
+const toDiagnosticError: CreateSourceErrorFn = (diagnostic) => new Diagnostics.Error(diagnostic as ConstructorParameters<typeof Diagnostics.Error>[0])
 
 /**
  * Parses JSON (when applicable) or YAML 1.2 (rejecting duplicate keys).
@@ -114,18 +37,11 @@ function parseYaml(data: string, { origin, help, json = true }: { origin: string
   }
 }
 
-/** Throws `KUBB_INPUT_NOT_FOUND` when a local input path does not exist. */
-async function assertInputExists(input: string): Promise<void> {
-  if (urlRegExp.test(input)) return
-  if (!(await exists(input))) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.inputNotFound,
-      severity: 'error',
-      message: `Cannot read the file set as \`input\` (or via \`kubb generate PATH\`): ${input}`,
-      help: 'Check that the path exists and is readable, then set it as `input` or pass it as `kubb generate PATH`.',
-      location: { kind: 'config' },
-    })
-  }
+export function pickExtensions(source: object | null | undefined): Record<string, unknown> | undefined {
+  if (!source) return undefined
+  const keys = Object.keys(source).filter((key) => key.startsWith('x-'))
+  if (!keys.length) return undefined
+  return Object.fromEntries(keys.map((key) => [key, (source as Record<string, unknown>)[key]]))
 }
 
 function invalidDocError(message: string, help: string, pointer?: string): InstanceType<typeof Diagnostics.Error> {
@@ -223,14 +139,14 @@ export async function resolveTextDocument({
   }
 
   if (!isRef && !urlRegExp.test(target)) {
-    await assertInputExists(target)
+    await assertInputExists(target, { createError: toDiagnosticError })
   }
 
   const readFn = harness && isRef ? (file: string) => harness.read(file) : undefined
   const fetchFn = harness ? (url: URL, init: { signal: AbortSignal }) => harness.fetch(url, init) : undefined
   let text: string
   try {
-    text = await readSourceText(target, { signal, fetch: fetchFn, read: readFn })
+    text = await readSourceText(target, { signal, fetch: fetchFn, read: readFn, docLabel: 'Arazzo', createError: toDiagnosticError })
   } catch (error) {
     if (isRef && !urlRegExp.test(target) && (error as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
       throw new Diagnostics.Error({

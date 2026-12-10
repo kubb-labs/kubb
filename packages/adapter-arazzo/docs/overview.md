@@ -10,8 +10,8 @@ The Arazzo adapter reads an Arazzo 1.0 or 1.1 workflow specification, resolves i
 
 Pass `adapterArazzo()` as `adapter` in `defineConfig`:
 
-```typescript
-import { defineConfig } from 'kubb'
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
 import { adapterArazzo } from '@kubb/adapter-arazzo'
 import { pluginTs } from '@kubb/plugin-ts'
 

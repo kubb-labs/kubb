@@ -1,4 +1,5 @@
 import { basename, dirname, resolve } from 'node:path'
+import { urlRegExp } from '@internals/utils'
 import { adapterOas } from '@kubb/adapter-oas'
 import { defineExtension } from '@kubb/core'
 import type { Adapter as KubbAdapter, AdapterParseOptions, AdapterParseResult, AdapterValidateOptions } from '@kubb/core'
@@ -7,9 +8,10 @@ import type { AdapterSource, Harness } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { DEFAULT_ADAPTER_ARAZZO_OPTIONS } from './constants.ts'
-import { loadArazzoSource, recordSource, resolveDescriptionTarget, resolveTextDocument, urlRegExp } from './load.ts'
+import { loadArazzoSource, pickExtensions, recordSource, resolveDescriptionTarget, resolveTextDocument } from './load.ts'
 import type { AdapterArazzo, AdapterArazzoResolvedOptions, ArazzoDocument, ParsedArazzoBundle } from './types.ts'
-import { resolveBundleWorkflows, type SpecIssue } from './workflow.ts'
+import { validateBundleWorkflows, type OasSourceEntry, type SpecIssue, type SubArazzoSourceEntry } from './validate.ts'
+import { resolveBundleWorkflows } from './workflow.ts'
 
 let cachedOasLocate: KubbAdapter['locate'] | undefined
 const locate: NonNullable<KubbAdapter['locate']> = (source, location) => {
@@ -39,23 +41,17 @@ function stripOasSlug(filePath: string): string {
   return name.replace(/\.(ya?ml|json)$/i, '') || 'openapi'
 }
 
-function pickExtensions(source: object | null | undefined): Record<string, unknown> | undefined {
-  if (!source) return undefined
-  const keys = Object.keys(source).filter((key) => key.startsWith('x-'))
-  if (!keys.length) return undefined
-  return Object.fromEntries(keys.map((key) => [key, (source as Record<string, unknown>)[key]]))
-}
-
 function reportSpecIssues(issues: ReadonlyArray<SpecIssue>, { throwOnError }: { throwOnError?: boolean } = {}): void {
   if (issues.length === 0) return
 
   if (throwOnError) {
-    const first = issues[0]!
+    const first = issues.find((issue) => issue.pointer) ?? issues[0]!
+    const message = issues.length === 1 ? first.message : issues.map((issue) => issue.message).join('\n')
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidSpec,
       severity: 'error',
-      message: first.message,
-      help: first.help,
+      message,
+      help: issues.length === 1 ? first.help : 'Fix each problem listed in the spec, then validate again.',
       location: { kind: 'document', pointer: first.pointer },
     })
   }
@@ -86,10 +82,31 @@ type LoadContext = {
   sources: Array<string>
   harness?: Harness
   signal?: AbortSignal
+  validateSpecs: boolean
+  validateOnly?: boolean
   oasCache: Map<string, Promise<CachedOasEntry>>
   arazzoCache: Map<string, Promise<CachedArazzoEntry>>
   visiting: ReadonlySet<string>
   issuesOut: Array<SpecIssue>
+}
+
+async function runOasParseAndSettle(
+  fn: () => Promise<AdapterParseResult<unknown>>,
+  refPointer: string,
+  ctx: LoadContext,
+): Promise<AdapterParseResult<unknown>> {
+  if (!ctx.validateSpecs || !ctx.validateOnly) {
+    return fn()
+  }
+  return Diagnostics.scope((diagnostic) => {
+    if (diagnostic.code !== Diagnostics.code.invalidSpec) return
+    const pointer = diagnostic.location && 'pointer' in diagnostic.location && diagnostic.location.pointer ? diagnostic.location.pointer : refPointer
+    ctx.issuesOut.push({
+      message: diagnostic.message,
+      help: diagnostic.help ?? 'Fix the problem reported in the referenced OpenAPI document.',
+      pointer,
+    })
+  }, fn)
 }
 
 function parseOpenApiSource(resolvedTarget: string, parentLocation: string | undefined, refPointer: string, ctx: LoadContext): Promise<CachedOasEntry> {
@@ -99,7 +116,7 @@ function parseOpenApiSource(resolvedTarget: string, parentLocation: string | und
   const promise = (async (): Promise<CachedOasEntry> => {
     const localSources: Array<string> = []
     const subAdapter = adapterOas({
-      validate: ctx.options.validate,
+      validate: ctx.validateSpecs,
       discriminator: ctx.options.discriminator,
       enums: ctx.options.enums,
       enumSuffix: ctx.options.enumSuffix,
@@ -109,25 +126,32 @@ function parseOpenApiSource(resolvedTarget: string, parentLocation: string | und
       emptySchemaType: ctx.options.emptySchemaType,
     })
 
-    let parsedOas: AdapterParseResult<unknown>
-    if (urlRegExp.test(resolvedTarget)) {
-      parsedOas = await subAdapter.parse({ type: 'path', path: resolvedTarget }, { signal: ctx.signal, harness: ctx.harness })
-      for (const src of parsedOas.sources ?? [resolvedTarget]) recordSource(localSources, src)
-    } else {
-      recordSource(localSources, resolvedTarget)
-      const rawOasDoc = await resolveTextDocument({
-        target: resolvedTarget,
-        parentLocation,
-        isRef: true,
-        refPointer,
-        harness: ctx.harness,
-        signal: ctx.signal,
-      })
-      parsedOas = await subAdapter.parse({ type: 'data', data: rawOasDoc, root: dirname(resolvedTarget) }, { signal: ctx.signal, harness: ctx.harness })
-      for (const src of parsedOas.sources ?? []) recordSource(localSources, src)
-    }
+    const parsedOas = await runOasParseAndSettle(
+      async () => {
+        let parsed: AdapterParseResult<unknown>
+        if (urlRegExp.test(resolvedTarget)) {
+          parsed = await subAdapter.parse({ type: 'path', path: resolvedTarget }, { signal: ctx.signal, harness: ctx.harness })
+          for (const src of parsed.sources ?? [resolvedTarget]) recordSource(localSources, src)
+        } else {
+          recordSource(localSources, resolvedTarget)
+          const rawOasDoc = await resolveTextDocument({
+            target: resolvedTarget,
+            parentLocation,
+            isRef: true,
+            refPointer,
+            harness: ctx.harness,
+            signal: ctx.signal,
+          })
+          parsed = await subAdapter.parse({ type: 'data', data: rawOasDoc, root: dirname(resolvedTarget) }, { signal: ctx.signal, harness: ctx.harness })
+          for (const src of parsed.sources ?? []) recordSource(localSources, src)
+        }
+        await subAdapter.settle?.()
+        return parsed
+      },
+      refPointer,
+      ctx,
+    )
 
-    await subAdapter.settle?.()
     return { input: parsedOas.node, sources: localSources }
   })().catch((error: unknown) => {
     ctx.oasCache.delete(resolvedTarget)
@@ -148,8 +172,8 @@ async function resolveBundleSources(
   parentLocation: string | undefined,
   ctx: LoadContext,
 ): Promise<{
-  oasSources: Map<string, { slug: string; url: string; input: ast.InputNode }>
-  subArazzoSources: Map<string, { slug: string; bundle: ParsedArazzoBundle }>
+  oasSources: Map<string, OasSourceEntry>
+  subArazzoSources: Map<string, SubArazzoSourceEntry>
 }> {
   const results = await Promise.all(
     (doc.sourceDescriptions ?? []).map(async (desc, descIndex): Promise<DescriptionEntryResult | undefined> => {
@@ -177,8 +201,8 @@ async function resolveBundleSources(
     }),
   )
 
-  const oasSources = new Map<string, { slug: string; url: string; input: ast.InputNode }>()
-  const subArazzoSources = new Map<string, { slug: string; bundle: ParsedArazzoBundle }>()
+  const oasSources = new Map<string, OasSourceEntry>()
+  const subArazzoSources = new Map<string, SubArazzoSourceEntry>()
   for (const item of results) {
     if (!item) continue
     for (const src of item.entry.sources) recordSource(ctx.sources, src)
@@ -191,6 +215,8 @@ async function resolveBundleSources(
 
   return { oasSources, subArazzoSources }
 }
+
+const EMPTY_INPUT_NODE = ast.factory.createInput({ meta: {}, schemas: [], operations: [] })
 
 async function resolveLoadedArazzoBundle({
   doc,
@@ -214,6 +240,16 @@ async function resolveLoadedArazzoBundle({
   const localCtx: LoadContext = { ...ctx, sources: localSources, visiting: childVisiting }
 
   const { oasSources, subArazzoSources } = await resolveBundleSources(doc, baseLocation, remoteParent, localCtx)
+
+  if (ctx.validateOnly) {
+    const issues = validateBundleWorkflows({ doc, oasSources, subArazzoSources })
+    ctx.issuesOut.push(...issues)
+    const workflowOutputSchemas = new Map<string, Map<string, ast.SchemaNode>>(
+      doc.workflows.filter((wf) => wf.workflowId).map((wf) => [wf.workflowId, new Map()]),
+    )
+    return { bundle: { doc, inputNode: EMPTY_INPUT_NODE, workflowOutputSchemas }, sources: localSources }
+  }
+
   const { schemas, operations, workflowOutputSchemas, issues } = await resolveBundleWorkflows({
     doc,
     arazzoSpecSlug,
@@ -334,6 +370,8 @@ class Adapter {
       options: this.#options,
       sources: [],
       isRef: false,
+      validateSpecs: true,
+      validateOnly: true,
       harness: options?.harness,
       oasCache: new Map(),
       arazzoCache: new Map(),
@@ -369,6 +407,7 @@ class Adapter {
         options: this.#options,
         sources: readSources,
         isRef: false,
+        validateSpecs: this.#options.validate,
         harness,
         signal,
         oasCache: new Map(),

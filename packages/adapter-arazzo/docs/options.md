@@ -6,45 +6,102 @@ Pass these options to `adapterArazzo()`. All are optional.
 
 | Option                                | Purpose                               | Default               |
 | ------------------------------------- | ------------------------------------- | --------------------- |
-| [`validate`](#validate)               | Validate Arazzo workflow references.  | `false`               |
-| [`discriminator`](#discriminator)     | How OpenAPI discriminators apply.     | `'preserve'`          |
-| [`enums`](#enums)                     | Where inline input enums live.        | `'inline'`            |
-| [`enumSuffix`](#enumsuffix)           | Suffix of derived enum names.         | `'enum'`              |
-| [`dateType`](#datetype)               | Type of date and time fields.         | `'string'`            |
-| [`integerType`](#integertype)         | Type of `int64` and `uint64` fields.  | `'bigint'`            |
-| [`unknownType`](#unknowntype)         | Type of open schemas and expressions. | `'unknown'`           |
-| [`emptySchemaType`](#emptyschematype) | Type of empty schemas.                | Same as `unknownType` |
+| **Reading the spec**                  |                                       |                       |
+| [`validate`](#validate)               | Validate the Arazzo and OpenAPI specs | `false`               |
+| **Schema shape**                      |                                       |                       |
+| [`discriminator`](#discriminator)     | How OpenAPI discriminators apply      | `'preserve'`          |
+| [`enums`](#enums)                     | Where inline input enums live         | `'inline'`            |
+| [`enumSuffix`](#enumsuffix)           | Suffix of derived enum names          | `'enum'`              |
+| **Type mapping**                      |                                       |                       |
+| [`dateType`](#datetype)               | Type of date and time fields          | `'string'`            |
+| [`integerType`](#integertype)         | Type of `int64` and `uint64` fields   | `'bigint'`            |
+| [`unknownType`](#unknowntype)         | Type of open schemas and expressions  | `'unknown'`           |
+| [`emptySchemaType`](#emptyschematype) | Type of empty schemas                 | Same as `unknownType` |
 
 ## Option details
 
-### validate
+### Reading the spec
 
-`true` checks the Arazzo document for structural issues (missing metadata, duplicate IDs, invalid `goto` or `dependsOn` targets) while generating and reports each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning without stopping the build. Run `kubb validate` to fail on spec errors.
+#### validate
 
-### discriminator
+`true` checks the Arazzo document and referenced OpenAPI descriptions while generating and reports each problem as a [`KUBB_INVALID_SPEC`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec) warning without stopping the build. [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) lists every error.
 
-Controls how `discriminator` fields on `oneOf` and `anyOf` schemas in referenced OpenAPI specs and workflow inputs are interpreted (`'preserve'` or `'propagate'`).
+|          |           |
+| -------- | --------- |
+| Type     | `boolean` |
+| Required | `false`   |
+| Default  | `false`   |
 
-### enums
+### Schema shape
 
-Controls whether inline enums in workflow inputs stay inline (`'inline'`) or lift to top-level schemas (`'root'`).
+#### discriminator
 
-### enumSuffix
+How `discriminator` fields on referenced `oneOf` and `anyOf` schemas apply.
 
-Suffix appended to derived enum names (default `'enum'`).
+|          |                             |
+| -------- | --------------------------- |
+| Type     | `'preserve' \| 'propagate'` |
+| Required | `false`                     |
+| Default  | `'preserve'`                |
 
-### dateType
+#### enums
 
-Controls how `date-time`, `date`, and `time` schemas are represented (`'string'`, `'stringOffset'`, `'stringLocal'`, `'date'`, `false`, or `{ dateTime?, date?, time? }`).
+Where inline enums in workflow inputs live (`'inline'` on the property or `'root'` lifted into top-level schemas).
 
-### integerType
+|          |                      |
+| -------- | -------------------- |
+| Type     | `'inline' \| 'root'` |
+| Required | `false`              |
+| Default  | `'inline'`           |
 
-Controls how `int64` and `uint64` integers map (`'bigint'` or `'number'`).
+#### enumSuffix
 
-### unknownType
+Suffix appended to derived enum names.
 
-Fallback AST type (`'unknown'`, `'any'`, or `'void'`) for open JSON Schemas and output expressions that cannot be inferred statically.
+|          |                           |
+| -------- | ------------------------- |
+| Type     | `'enum' \| (string & {})` |
+| Required | `false`                   |
+| Default  | `'enum'`                  |
 
-### emptySchemaType
+### Type mapping
+
+#### dateType
+
+How `date-time`, `date`, and `time` schemas are represented.
+
+|          |                                                                                     |
+| -------- | ----------------------------------------------------------------------------------- |
+| Type     | `false \| 'string' \| 'stringOffset' \| 'stringLocal' \| 'date' \| DateTypeOptions` |
+| Required | `false`                                                                             |
+| Default  | `'string'`                                                                          |
+
+#### integerType
+
+How `int64` and `uint64` fields map to TypeScript. Other integers always map to `number`.
+
+|          |                        |
+| -------- | ---------------------- |
+| Type     | `'bigint' \| 'number'` |
+| Required | `false`                |
+| Default  | `'bigint'`             |
+
+#### unknownType
+
+Fallback AST type for open JSON Schemas and output expressions that cannot be inferred statically.
+
+|          |                                |
+| -------- | ------------------------------ |
+| Type     | `'unknown' \| 'any' \| 'void'` |
+| Required | `false`                        |
+| Default  | `'unknown'`                    |
+
+#### emptySchemaType
 
 Fallback AST type for empty `{}` schemas. Defaults to `unknownType`.
+
+|          |                                |
+| -------- | ------------------------------ |
+| Type     | `'unknown' \| 'any' \| 'void'` |
+| Required | `false`                        |
+| Default  | Same as `unknownType`          |

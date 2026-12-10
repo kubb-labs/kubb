@@ -128,4 +128,70 @@ describe('adapterArazzo loading & security', () => {
       location: { kind: 'document', pointer: '#/sourceDescriptions/0' },
     })
   })
+
+  it.each([
+    [401, 'Kubb sends no credentials'],
+    [404, 'confirm it serves the Arazzo document'],
+    [418, 'URL that serves the Arazzo document'],
+    [503, 'The server failed while serving the document'],
+  ])('reports HTTP %i as KUBB_INPUT_REQUEST_FAILED naming the URL', async (status, help) => {
+    const url = 'https://specs.example.com/workflow.arazzo.yaml'
+    const fetchStatus = vi.fn(async () => new Response('nope', { status }))
+    const err = await Promise.resolve(
+      adapterArazzo().parse(
+        { type: 'path', path: url },
+        { harness: createHarness({ root: '/project', security: { net: { transport: { guarded: true, fetch: fetchStatus } } } }) },
+      ),
+    ).catch((e: unknown) => e)
+
+    expect(Diagnostics.from(err)).toMatchObject({ code: Diagnostics.code.inputRequestFailed })
+    expect(Diagnostics.from(err).message).toContain(`HTTP ${status}`)
+    expect(Diagnostics.from(err).help).toContain(help)
+  })
+
+  it('reports unreachable hosts, query-string YAML duplicate keys, and forwards AbortSignal', async () => {
+    const url = 'https://specs.example.com/workflow.arazzo.yaml?rev=1'
+    const connFailure = new TypeError('fetch failed', { cause: new AggregateError([new Error('connect ECONNREFUSED 127.0.0.1:8000')], '') })
+    const failingFetch = vi.fn(async () => {
+      throw connFailure
+    })
+    const unreachableErr = await Promise.resolve(
+      adapterArazzo().parse(
+        { type: 'path', path: url },
+        { harness: createHarness({ root: '/project', security: { net: { transport: { guarded: true, fetch: failingFetch } } } }) },
+      ),
+    ).catch((e: unknown) => e)
+    expect(Diagnostics.from(unreachableErr)).toMatchObject({
+      code: Diagnostics.code.inputUnreachable,
+      message: `Cannot reach ${url}: connect ECONNREFUSED 127.0.0.1:8000`,
+    })
+
+    const dupJsonInYamlUrl = '{"arazzo":"1.0.0","info":{"title":"A","version":"1","version":"2"},"sourceDescriptions":[],"workflows":[]}'
+    const yamlQueryFetch = vi.fn(async () => new Response(dupJsonInYamlUrl, { status: 200 }))
+    const dupErr = await Promise.resolve(
+      adapterArazzo().parse(
+        { type: 'path', path: url },
+        { harness: createHarness({ root: '/project', security: { net: { transport: { guarded: true, fetch: yamlQueryFetch } } } }) },
+      ),
+    ).catch((e: unknown) => e)
+    expect(Diagnostics.from(dupErr).code).toBe(Diagnostics.code.invalidDocument)
+
+    const controller = new AbortController()
+    let seenSignal: AbortSignal | undefined
+    const signalFetch = vi.fn(async (_url: URL | string, init?: RequestInit) => {
+      seenSignal = init?.signal ?? undefined
+      controller.abort(new Error('canceled'))
+      return new Response('arazzo: 1.0.0\ninfo: { title: X, version: 1.0.0 }\nsourceDescriptions: []\nworkflows: []\n', { status: 200 })
+    })
+    await Promise.resolve(
+      adapterArazzo().parse(
+        { type: 'path', path: 'https://specs.example.com/ok.arazzo.yaml' },
+        {
+          signal: controller.signal,
+          harness: createHarness({ root: '/project', security: { net: { transport: { guarded: true, fetch: signalFetch } } } }),
+        },
+      ),
+    ).catch(() => undefined)
+    expect(seenSignal?.aborted).toBe(true)
+  })
 })

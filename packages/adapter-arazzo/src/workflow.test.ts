@@ -141,6 +141,7 @@ describe('adapterArazzo workflow resolution', () => {
         workflows: [
           {
             workflowId: 'mainFlow',
+            'x-rate-limit': 60,
             parameters: [{ name: 'X-Trace', in: 'header' as const, value: '1' }],
             successActions: [{ name: 'done', type: 'end' as const }],
             failureActions: [{ name: 'badWfGoto', type: 'goto' as const, stepId: 'missingStep' }],
@@ -155,6 +156,11 @@ describe('adapterArazzo workflow resolution', () => {
           },
           { workflowId: 'localSub', steps: [] },
         ],
+        components: {
+          inputs: {
+            LocalSubInput: { type: 'object', properties: { flag: { type: 'boolean' } } },
+          },
+        },
       }
 
       const warnings: Array<string> = []
@@ -163,13 +169,16 @@ describe('adapterArazzo workflow resolution', () => {
         () => adapterArazzo({ validate: true }).parse({ type: 'data', data: doc, root: tmpDir }),
       )
 
-      const mainExt = node.operations[0]?.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
+      const mainOp = node.operations[0]!
+      expect(mainOp.extensions?.['x-rate-limit']).toBe(60)
+      const mainExt = mainOp.extensions?.[ARAZZO_EXTENSION_KEY] as ResolvedWorkflowExtension
       expect(mainExt.steps[0]?.target).toMatchObject({ kind: 'workflow', workflowId: 'localSub', arazzoSpecSlug: 'workflow' })
       expect(mainExt.steps[1]?.target).toMatchObject({ kind: 'http', sourceName: 'clinic', operationId: 'RetrievePet' })
       expect(mainExt.steps[1]?.replacements).toStrictEqual([{ target: '/name', value: 'Rex' }])
       expect(mainExt.parameters).toHaveLength(1)
       expect(mainExt.successActions).toHaveLength(1)
       expect(mainExt.failureActions).toHaveLength(1)
+      expect(node.schemas.map((s) => s.name)).toEqual(expect.arrayContaining(['LocalSubInput', 'LocalSubInput_2']))
       expect(warnings.some((m) => m.includes('Duplicate sourceDescriptions name "clinic"'))).toBe(true)
       expect(warnings.some((m) => m.includes('unsupported type "unknownType"'))).toBe(true)
       expect(warnings.some((m) => m.includes('missingStep'))).toBe(true)
