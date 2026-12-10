@@ -31,7 +31,7 @@ Kubb runs your spec through one pipeline, and you can replace or extend each sta
 Take `GET /pet/{petId}` (`getPetById`), whose response refers to a `Pet` schema:
 
 1. The adapter resolves the `$ref` into an operation node and a `Pet` schema node.
-2. `plugin-ts` emits the `Pet` and `GetPetById` types, and `plugin-axios` emits a `getPetById` function that imports them.
+2. `plugin-ts` emits the `Pet` type, and `plugin-axios` emits a `getPetById` function that imports it and declares the operation's request and response types.
 3. A parser prints each file, and storage writes it.
 
 [Generate your first client](/docs/5.x/tutorials/quickstart) builds this example.
@@ -91,7 +91,7 @@ A renderer turns the elements a template returns into `FileNode`s. Kit uses `jsx
 1. The adapter parses the spec.
 2. Each plugin's `setup` and `kubb:plugin:setup` run once, in [plugin order](#dependencies).
 3. Kubb walks the AST once, schemas first. Each node goes to every plugin, through its macros and `include`, `exclude`, and `override` filters.
-4. Each plugin's `operations` handler runs, then `kubb:plugin:end` fires.
+4. Each plugin's `Operations` templates run, then `kubb:plugin:end` fires.
 5. After `kubb:plugins:end`, Kubb writes all files through the parsers and storage.
 6. Format, lint, and `postGenerate` run when the config sets them.
 

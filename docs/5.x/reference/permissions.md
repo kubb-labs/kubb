@@ -19,7 +19,7 @@ A permission lets [Kubb Studio](https://kubb.studio) do one thing on the machine
 
 ## Flags {#flags}
 
-Each permission is off by default. The CLI asks once per project for each one not passed as a flag. Outside an interactive terminal it asks nothing, so pass the flags the run needs.
+Each permission is off by default. The CLI asks once per project for each one not passed as a flag. It asks nothing in CI, outside an interactive terminal, or for a runner paired with a code, so pass the flags the run needs.
 
 | Flag                  | Lets Studio                                                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -46,13 +46,13 @@ The old flags `--allow-install`, `--allow-save-input`, and `--allow-read-ast` st
 - Without `--allow-read`, a session still generates and reports file paths, but Studio cannot show their contents.
 - With `--allow-read`, Studio loads the files already in `output.path` on connect, so they can be browsed before **Generate**.
 - `--allow-config-edit` covers plugin options. Studio cannot change the [`security`](/docs/5.x/reference/security) option with any permission.
-- `--allow-input-edit` saves the input spec Studio sends and points `input` at it. A pasted document goes to `openapi.yaml`, or `openapi.json` for JSON (`openapi-<entry>` for a later config entry). A URL or git file goes into `input` as is, unless its host is not public, such as `localhost`.
+- `--allow-input-edit` saves the input spec Studio sends and points `input` at it. A pasted document goes to `openapi.yaml`, or `openapi.json` for JSON (`openapi-<entry>` for a later config entry). A URL or git file goes into `input` as is. Kubb refuses one whose host is not public, such as `localhost`.
 - The runner keeps recent generations up to the [`KUBB_RUNNER_MAX_GENERATIONS`](/docs/5.x/reference/commands#environment-variables) caps, with a separate budget for the initial output. Unchanged output keeps its ID across reconnects.
 
 ## Turn a permission off {#turn-off}
 
 > [!WARNING]
-> Flags only add permissions, and `pair` resets the saved ones. To turn one off, run `kubb studio permissions`, then restart any running connection, which keeps the old permissions. Restart with the same `--url` and `--config`, but without that permission's `--allow-*` flag, which would grant it again.
+> Flags only add permissions. `pair` keeps the saved ones only when it pairs the same runner with the same Studio URL. To turn one off, run `kubb studio permissions`, then restart any running connection, which keeps the old permissions. Restart with the same `--url` and `--config`, but without that permission's `--allow-*` flag, which would grant it again.
 
 ## Managed runners {#managed}
 

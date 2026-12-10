@@ -115,7 +115,7 @@ export default defineConfig({
 
 | v4                                             | v5                                                                                                                                                                                                              |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transformers.name`                            | [`resolver.name`](/docs/5.x/how-to/customize). Its input casing can differ from v4, so check the names or call the exported resolver for the default casing.                                                    |
+| `transformers.name`                            | [`resolver.name`](/docs/5.x/how-to/customize#resolvers). Its input casing can differ from v4, so check the names or call the exported resolver for the default casing.                                          |
 | `transformers.schema`                          | `macros`.                                                                                                                                                                                                       |
 | `mapper`                                       | A schema macro or a `printer.nodes` override.                                                                                                                                                                   |
 | `generators`                                   | A custom plugin with [templates](/docs/5.x/reference/kit/templates).                                                                                                                                            |
@@ -198,7 +198,7 @@ See [Zod options](/extensions/kubb-labs/plugin-zod/options).
 
 ## React Query {#plugin-react-query}
 
-- Register a client plugin: Axios, Fetch, or `@kubb/plugin-client`.
+- Register a client plugin: Axios, Fetch, Ky, or `@kubb/plugin-client`.
 - Move `baseURL` and validation to the client plugin, and remove `parser`.
 - Set `hooks: true` to keep the `use*` hooks.
 - Replace `*MutationKey` type imports with the runtime key helper.
@@ -239,7 +239,7 @@ See [Cypress options](/extensions/kubb-labs/plugin-cypress/options).
 
 ## MCP {#plugin-mcp}
 
-- Register TypeScript, Zod, and an Axios or Fetch client, which `client` selects.
+- Register TypeScript, Zod, and a client plugin (Axios, Fetch, Ky, or `@kubb/plugin-client`), which `client` selects.
 - Move `baseURL` to that client and remove `paramsCasing`.
 
 See [MCP options](/extensions/kubb-labs/plugin-mcp/options).
@@ -250,15 +250,15 @@ Run `kubb generate`, review the changed files, and type-check your app. Most err
 
 ## Less common changes {#v4-upgrade-edge-cases}
 
-| Area         | Change                                                                                                                                                                                                                                       |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Output       | `format: 'auto'` and `lint: 'auto'` try the oxc tools first.                                                                                                                                                                                 |
-| HTTP clients | The client's `auth` resolver follows the spec's security schemes.                                                                                                                                                                            |
-| TypeScript   | Open string unions keep suggestions with `(string & {})`. Shared fields of a discriminated union move into a common intersection. JSDoc drops the format suffix from `@type`, adds the spec's examples, and adds `@type object` for objects. |
-| Zod          | Output uses chained Zod 4 calls, functional wrappers with `mini: true`, and getters only for circular references.                                                                                                                            |
-| React Query  | `client` is `'axios' \| 'fetch' \| 'ky' \| 'client'`, detected when exactly one is registered. The trailing client config excludes `path`, `query`, `body`, `headers`, `cookies`, `url`, and `throwOnError`. Suspense hooks always run.      |
-| Vue Query    | Parameter groups accept `MaybeRefOrGetter`, unwrapped with `toValue()`.                                                                                                                                                                      |
-| Faker        | Factories such as `createPet` keep their names and take a generic `TData`, so overrides keep their types.                                                                                                                                    |
-| MSW          | A handler for an operation with a body accepts an `HttpResponseResolver` typed against that body.                                                                                                                                            |
-| Cypress      | HTTP methods are uppercase. `baseURL`, `exclude`, `include`, and `override` keep their shape. There is no validator option.                                                                                                                  |
-| MCP          | Handlers receive grouped `*Options` plus the MCP `ServerContext`, call the generated client operations, and read `res.data`.                                                                                                                 |
+| Area         | Change                                                                                                                                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Output       | `format: 'auto'` and `lint: 'auto'` try the oxc tools first.                                                                                                                                                                                        |
+| HTTP clients | The client's `auth` resolver follows the spec's security schemes.                                                                                                                                                                                   |
+| TypeScript   | Open string unions keep suggestions with `(string & {})`. Shared fields of a discriminated union move into a common intersection. JSDoc has no `@type` tags, shows the format as a `Format:` line in the description, and adds the spec's examples. |
+| Zod          | Output uses chained Zod 4 calls, functional wrappers with `mini: true`, and getters only for circular references.                                                                                                                                   |
+| React Query  | `client` is `'axios' \| 'fetch' \| 'ky' \| 'client'`, detected when exactly one is registered. The trailing client config excludes `path`, `query`, `body`, `headers`, `cookies`, `url`, and `throwOnError`. Suspense hooks always run.             |
+| Vue Query    | Parameter groups accept `MaybeRefOrGetter`, unwrapped with `toValue()`.                                                                                                                                                                             |
+| Faker        | Factories such as `createPet` keep their names and take a generic `TData`, so overrides keep their types.                                                                                                                                           |
+| MSW          | A handler for an operation with a body accepts an `HttpResponseResolver` typed against that body.                                                                                                                                                   |
+| Cypress      | HTTP methods are uppercase. `baseURL`, `exclude`, `include`, and `override` keep their shape. There is no validator option.                                                                                                                         |
+| MCP          | Handlers receive grouped `*Options` plus the MCP `ServerContext`, call the generated client operations, and read `res.data`.                                                                                                                        |

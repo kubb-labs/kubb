@@ -28,7 +28,7 @@ flowchart LR
 
 ## Prerequisites
 
-- A working `kubb.config.ts` on Kubb 5.6.2 or later. See [Installation](/docs/5.x/introduction/installation).
+- A working `kubb.config.ts` on Kubb 5.38.0 or later, the first release with `kubb studio build`. See [Installation](/docs/5.x/introduction/installation).
 - `@kubb/build` as a devDependency, at the same version as `kubb`. Add it with `npm i -D @kubb/build`. The [GitHub Action](/docs/5.x/reference/github-actions) installs it for you on Kubb 5.40.0 or later.
 - Two Studio API keys, created under **Settings › Integrations**. A CI token builds one project, which you pick when you create it. Studio names the build's package after that project.
 
@@ -45,6 +45,8 @@ On GitHub Actions, [kubb-labs/action](/docs/5.x/integrations/github-actions#add-
 A CI runner stays in the project it first built. A token for another project that sends the same identity fails with "This CI runner belongs to project …". Use a token for that project, pass another `--id`, or delete the runner in Studio.
 
 In a project with semver versions, the build's version comes from `version` in `package.json`, or a patch bump of the last release when it has none. A project with date versions ignores `package.json` and gets the next date version. A version that already exists fails the build, so raise it, or pass `--bump` or `--package-version`. See [Build](/docs/5.x/reference/commands/studio#build).
+
+On GitHub Actions, a pull request build is a preview, not a release. It ignores `--bump` and `--package-version`, and gets a prerelease of the next release, such as `1.0.29-pr.42.186` for build 186 of pull request 42. Kubb reads the pull request number on GitHub Actions only, so a merge request build on GitLab CI or another provider is a release.
 
 When the config exports an [array](/docs/5.x/reference/configuration#multiple-configurations-array), the build packs every entry's output into one package.
 
@@ -75,7 +77,7 @@ Studio has no diff view for builds. The GitHub Action lists the changed files in
 Open the CI runner's editor in Studio to read its latest unexpired package, comment on source lines, or preview generated HTML. Run the pipeline again to publish new output.
 
 > [!NOTE]
-> Builds expire after seven days. If the default branch can go a week without a push, schedule a run.
+> A preview, which is a pull request build or a prerelease version, expires after seven days. A release build does not expire.
 
 ## Where builds go
 

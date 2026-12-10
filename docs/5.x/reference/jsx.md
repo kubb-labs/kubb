@@ -77,7 +77,7 @@ const files = renderer.files
 | [Markdown](#markdown)     | [`Callout`](#callout), [`Frontmatter`](#frontmatter), [`Heading`](#heading), [`List`](#list), [`Paragraph`](#paragraph)                                 |
 | [JSX](#jsx)               | [`Jsx`](#jsx-component)                                                                                                                                 |
 
-Inside a code component, `Code` or `Raw`, `<br />` adds a line break.
+Inside `Code`, `Raw`, or a [JavaScript component](#javascript), `<br />` adds a line break.
 
 ### Choose a component {#choose-a-component}
 
@@ -227,11 +227,11 @@ A name without `space` is a value.
 
 Prints `node`, adds the printer's imports, and calls `children` with the code. It renders nothing when the printer returns nothing.
 
-| Prop       | Type                              | Description                                         |
-| ---------- | --------------------------------- | --------------------------------------------------- |
-| `node`     | `SchemaNode`                      | The schema to print                                 |
-| `printer`  | `Printer`                         | The printer, such as one built with `createPrinter` |
-| `children` | `(code: string) => KubbReactNode` | Renders the declarations for the code               |
+| Prop       | Type                               | Description                                                                 |
+| ---------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| `node`     | `SchemaNode`                       | The schema to print                                                         |
+| `printer`  | `Printer`                          | The printer, such as one built with `createPrinter`                         |
+| `children` | `(code: TOutput) => KubbReactNode` | Renders the declarations for what `printer.print` returns, usually a string |
 
 ```tsx
 <Schema node={node} printer={printer}>

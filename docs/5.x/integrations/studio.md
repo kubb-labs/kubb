@@ -13,7 +13,7 @@ navigation:
 
 [Kubb Studio](https://kubb.studio) lets you generate and review your project's code from the browser. `kubb studio start` connects your project as a runner, and pairs it first when needed: Studio sends the job, and Kubb runs on your machine.
 
-`kubb studio` needs Kubb 5.30.1 or later, and Studio refuses older runners. Pick the runner that fits:
+`kubb studio` needs Kubb 5.31.0 or later, and Studio refuses older runners. Pick the runner that fits:
 
 | Runner                                                         | Runs on             | Use it for                                                                        |
 | -------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |

@@ -67,6 +67,7 @@ kubb validate ./openapi.yaml --reporter json
       "severity": "error",
       "message": "API definition schema validation failed.",
       "title": "Invalid spec",
+      "cause": "The document does not pass OpenAPI schema validation. Kubb still generates from it, but the output can be incomplete or wrong.",
       "help": "Fix each problem listed in the spec, then validate again.",
       "docsUrl": "https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec"
     }
@@ -78,17 +79,18 @@ Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/referen
 
 ## Which adapter runs
 
-| Situation                   | Adapter                                                 |
-| --------------------------- | ------------------------------------------------------- |
-| A config is found or passed | The adapter of each config entry.                       |
-| No config                   | `@kubb/adapter-oas`, for OpenAPI and Swagger documents. |
+| Situation                    | Adapter                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| A config is found or passed  | The adapter of each config entry.                                                                  |
+| No config                    | `@kubb/adapter-oas`, for OpenAPI and Swagger documents.                                            |
+| A found config fails to load | `@kubb/adapter-oas`. A config passed with `--config` that fails to load stops the command instead. |
 
 See [Config loading](/docs/5.x/reference/configuration#config-loading).
 
 ## Exit codes
 
-| Code | When                                                                                 |
-| ---- | ------------------------------------------------------------------------------------ |
-| `0`  | The spec is valid.                                                                   |
-| `1`  | The spec is invalid, a config entry has no adapter, or the adapter is not installed. |
-| `2`  | The input argument is missing, or a flag is unknown or has an invalid value.         |
+| Code | When                                                                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- |
+| `0`  | The spec is valid.                                                                                                      |
+| `1`  | The spec is invalid, the `--config` file fails to load, a config entry has no adapter, or the adapter is not installed. |
+| `2`  | The input argument is missing, or a flag is unknown or has an invalid value.                                            |

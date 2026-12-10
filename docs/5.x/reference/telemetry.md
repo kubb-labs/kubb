@@ -13,7 +13,7 @@ navigation:
 
 # Telemetry
 
-The Kubb CLI sends anonymous data about each run: which command, which plugins and the shape of their options, how long it took, and whether it succeeded.
+The Kubb CLI sends anonymous data about each run: which command, which plugins and the shape of their options, how long it took, whether it succeeded, and the codes of the diagnostics it reported.
 
 > [!IMPORTANT]
 > Telemetry is on by default. Set `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY` to `1` or `true` to turn it off.
@@ -65,21 +65,24 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.plugin.<name>`   | `true` for each plugin, such as `kubb.plugin.plugin-ts`                     | `true`                                                                                                             |
 | `kubb.plugin_options`  | Each plugin's `name` and the shape of its options as a JSON string          | `{ "name": "plugin-ts", "options": "{\"output\":{\"path\":\"string\",\"clean\":true},\"enumType\":\"asConst\"}" }` |
 
+The run adds one `kubb.diagnostic` span event per code, severity, and plugin it reported. The event carries `kubb.diagnostic.code`, `kubb.diagnostic.severity`, `kubb.diagnostic.plugin` when a plugin reported it, and `kubb.diagnostic.count`. The message is never sent, because it can hold file paths or schema names.
+
 The resource attributes are `service.name: "kubb"`, `service.version` (the Kubb version), and `telemetry.sdk.language: "nodejs"`. The request carries the headers `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
 
 > [!WARNING]
-> `kubb.plugin_options` holds the shape of the options, not their values. Booleans, numbers and enum-like strings keep their value. An enum-like string is one word of letters and digits, up to 32 characters, such as `asConst` or `camelcase`. Every other value becomes its type name: a string such as `output.path`, `baseURL`, or a `banner` becomes `"string"`, an array `"array"`, and a function `"function"`. A string under a key that names a secret, such as `token`, `password`, or `apiKey`, is always `"string"`. Object keys are sent as written, so an option object keyed by file paths or other names sends those keys.
+> `kubb.plugin_options` holds the shape of the options, not their values. Booleans, numbers and enum-like strings keep their value. An enum-like string is one word of letters and digits, up to 32 characters, such as `asConst` or `camelcase`. Every other value becomes its type name: a string such as `output.path`, `baseURL`, or a `banner` becomes `"string"`, an array `"array"`, and a function `"function"`. A string under a key that names a secret, such as `token`, `password`, or `apiKey`, is always `"string"`. An object nested four or more levels deep becomes `"object"`. Object keys are sent as written, so an option object keyed by file paths or other names sends those keys.
 
 ## What is not collected
 
 - The spec contents
 - The input path, the project root, or the names of generated files
 - Source code or generated code
+- Diagnostic messages
 - A user, machine, or project identifier
 
 The one exception: object keys in `kubb.plugin_options` are sent as written.
 
-Kubb does not read environment variables or credential files for telemetry.
+Telemetry reads no credential files. It reads environment variables only to detect CI, an AI coding agent, and the opt-out.
 
 ## How to opt out
 

@@ -24,7 +24,7 @@ kubb self-update
 └  Updated Kubb v5.14.2 → v5.34.0
 ```
 
-When a newer version is out, commands other than `generate` and `self-update` end with this line on stderr:
+When a newer version is out, commands other than `generate` and `self-update` end with this line on stderr in an interactive terminal:
 
 ```text [Output]
 Update available: v5.14.2 → v5.34.0. Run kubb self-update to update.
@@ -34,9 +34,9 @@ See [Update check](/docs/5.x/reference/diagnostics#update-check) for when Kubb c
 
 ## Options
 
-| Option      | What it does                                  |
-| ----------- | --------------------------------------------- |
-| `--dry-run` | Print the install command without running it. |
+| Flag        | Alias | Default | What it does                                  |
+| ----------- | ----- | ------- | --------------------------------------------- |
+| `--dry-run` |       | `false` | Print the install command without running it. |
 
 ## How Kubb finds the install {#how-kubb-finds-the-install}
 

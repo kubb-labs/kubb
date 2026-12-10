@@ -91,7 +91,7 @@ export type ResolverFile = {
   name?(this: Resolver, node: SchemaNode | OperationNode, exportName?: string): string | undefined
   /** Builds the file's complete base name, extension included, from the identifier and the target `extname`. */
   baseName?(this: Resolver, params: Pick<ResolverFileParams, 'name' | 'extname'>): FileNode['baseName']
-  /** Returns the file's complete path, resolved against the project `root`. It bypasses `output.path` and `group`, and may not escape `root`. */
+  /** Returns the file's complete path, resolved against the root output directory (`config.output.path`). It bypasses the plugin's `output.path` and `group`, and may not escape the output directory. */
   path?(this: Resolver, params: ResolverFilePathParams): string
 }
 

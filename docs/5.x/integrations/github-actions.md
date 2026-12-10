@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Publish Kubb builds with GitHub Actions
-description: Add the kubb-labs/action workflow to publish a Kubb Studio build on each pull request, and to download each release build to publish it to npm, copy it to S3, or open a pull request.
+description: Add kubb-labs/action to publish a Kubb Studio build on each pull request, then download each release build to publish it to npm or copy it to S3.
 outline: [2, 3]
 order: 3
 navigation:
@@ -13,7 +13,7 @@ navigation:
 
 The [kubb-labs/action](https://github.com/kubb-labs/action) publishes a Studio build on each pull request and comments the changed files. After each release, Studio can start the same workflow, and the action downloads the release build for your next steps.
 
-It needs Kubb 5.6.2 or later, and no `KUBB_TOKEN` secret once you add the repository in Kubb Studio.
+It needs Kubb 5.38.0 or later, and no `KUBB_TOKEN` secret once you add the repository in Kubb Studio. The action installs the matching `@kubb/build` when the repository has none, and Kubb 5.40.0 or later uses it. On an older release, add `@kubb/build` as a devDependency.
 
 ## Build on pull requests
 
@@ -21,7 +21,7 @@ It needs Kubb 5.6.2 or later, and no `KUBB_TOKEN` secret once you add the reposi
 
 Let Studio open the pull request that adds the workflow:
 
-1. In Kubb Studio, open **Settings › Organization › Integrations › GitHub** and connect the GitHub account that owns the repository.
+1. In Kubb Studio, open **Settings › Integrations › GitHub** and connect the GitHub account that owns the repository.
 2. Choose **Add repository**, pick the repository, and choose **Open pull request**.
 3. Merge the pull request. It adds `.github/workflows/kubb.yml`.
 4. When the repository has no `kubb.config.ts`, the first run opens a second pull request, `chore: initialize Kubb`. Merge it too.
@@ -88,7 +88,7 @@ To switch a repository from `KUBB_TOKEN` to the ID token:
 2. Add `id-token: write` under `permissions` and remove the `token` input.
 3. Merge the change. After the next build the row shows **Connected**.
 4. Choose **Pin workflow** on the row and enter the workflow file path.
-5. Delete the `KUBB_TOKEN` secret and revoke the key under **Settings › Organization › Integrations › CI**.
+5. Delete the `KUBB_TOKEN` secret and revoke the key under **Settings › Integrations › CI**.
 
 ### Dependencies
 

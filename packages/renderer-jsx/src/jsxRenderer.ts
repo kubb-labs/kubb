@@ -23,7 +23,7 @@ function unexpectedValue(value: unknown): never {
   if (typeof value === 'object' && value !== null && '$$typeof' in value) {
     throw renderError({
       message: `[jsx] A component returned an element from another JSX runtime (${String(value.$$typeof)}).`,
-      help: 'Set `jsxImportSource` to `@kubb/renderer-jsx` in the tsconfig or the file pragma, so JSX creates Kubb elements.',
+      help: 'Set `jsxImportSource` to `kubb/jsx` (or `@kubb/renderer-jsx` without the `kubb` package) in the tsconfig or the file pragma, so JSX creates Kubb elements.',
     })
   }
   throw renderError({

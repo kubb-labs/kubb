@@ -15,7 +15,7 @@ navigation:
 
 Each recipe is a complete `kubb.config.ts` for a project set up with [Installation](/docs/5.x/introduction/installation). Replace `./petStore.yaml` with your spec, install the listed packages, and run `npx kubb generate`.
 
-The `kubb` tab uses [`kubb add`](/docs/5.x/reference/commands/add), which installs each plugin at the version the [extension registry](/extensions) pins. It also installs the runtime libraries a plugin lists, such as `axios`. Keep the `npm install` line for the rest. It needs a `kubb.config.ts`, so run [`npx kubb init`](/docs/5.x/reference/commands/init) first if you have none.
+The `kubb` tab uses [`kubb add`](/docs/5.x/reference/commands/add), which installs each plugin at the version the [extension registry](/extensions) pins. It also installs the runtime libraries a plugin lists, such as `axios`. Keep the `npm install` line for the rest. `kubb add` edits your `kubb.config.ts`, so run [`npx kubb init`](/docs/5.x/reference/commands/init) first if you have none.
 
 > [!WARNING]
 > With `clean: true`, Kubb removes `./src/gen` before it generates, so keep your own files elsewhere.
