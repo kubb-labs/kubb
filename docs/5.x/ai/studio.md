@@ -68,6 +68,7 @@ These tools only read:
 | `kubb_list_runners`        | The runners the client may use and whether each is online, plus each project's runners and newest run.                       |
 | `kubb_list_runs`           | Past runs, with who started each and through which client.                                                                   |
 | `kubb_list_builds`         | Unexpired [build packages](/docs/5.x/integrations/ci) with their install line, filtered by project, runner, or pull request. |
+| `kubb_list_packages`       | Packages with an installable version, with their dist-tags and newest version, filtered by name.                             |
 | `kubb_get_run`             | A run's status, changed files, diagnostics, and build, after waiting for it.                                                 |
 
 These tools change data:
@@ -149,4 +150,5 @@ The client's next call fails, its unused pairing codes stop working, and the run
 - 100 requests a minute per connected client.
 - A run's result, file hashes, and code index stay available for one hour. After that, start a new run.
 - `kubb_list_runs` lists runs for 90 days.
+- `kubb_list_builds`, `kubb_list_packages`, `kubb_list_runs`, `kubb_search_extensions`, and `kubb_search_options` answer 20 items at a time. The client asks for the next page with the `cursor` the answer gives.
 - `kubb_generate` runs the first entry of a config with several, unless the call names one with `entry`.
