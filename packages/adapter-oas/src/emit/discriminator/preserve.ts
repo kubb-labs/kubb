@@ -253,13 +253,22 @@ export function findEnumMemberOf({
 function requiresProperty(node: ast.SchemaNode, propertyName: string, visiting = new Set<ast.SchemaNode>()): boolean {
   if (visiting.has(node)) return false
   const next = new Set(visiting).add(node)
-  if (node.type === 'ref') return !!node.schema && requiresProperty(node.schema, propertyName, next)
-  if (node.type === 'object') return node.properties.some((property) => property.name === propertyName && property.required)
-  if (node.type === 'intersection') return (node.members ?? []).some((member) => requiresProperty(member, propertyName, next))
-  if (node.type !== 'union') return false
-  const alternatives = (node.members ?? []).filter((member) => member.type !== 'null')
+  const requires = (member: ast.SchemaNode) => requiresProperty(member, propertyName, next)
 
-  return alternatives.length > 0 && alternatives.every((member) => requiresProperty(member, propertyName, next))
+  switch (node.type) {
+    case ast.schema.types.ref:
+      return !!node.schema && requires(node.schema)
+    case ast.schema.types.object:
+      return node.properties.some((property) => property.name === propertyName && property.required)
+    case ast.schema.types.intersection:
+      return (node.members ?? []).some(requires)
+    case ast.schema.types.union: {
+      const alternatives = (node.members ?? []).filter((member) => member.type !== ast.schema.types.null)
+      return alternatives.length > 0 && alternatives.every(requires)
+    }
+    default:
+      return false
+  }
 }
 
 type RequireDiscriminatorOptions = {
