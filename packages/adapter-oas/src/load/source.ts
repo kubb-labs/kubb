@@ -5,6 +5,8 @@ import { rememberEvents } from '../sourceLocator.ts'
 
 export const urlRegExp = /^https?:\/+/i
 
+const studioS3RegExp = /(?:^|[\\/])s3\+[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[\\/]|$)|^s3\+/i
+
 /** How long one request for a document or a `$ref` may take before Kubb gives up on it. */
 const FETCH_TIMEOUT_MS = 30_000
 
@@ -82,7 +84,24 @@ async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadS
   }
 }
 
+/**
+ * Throws when `input` is a Kubb Studio S3 reference (`s3+<bucket id>/<key>`). Only Studio can turn
+ * one into a download link, which it hands to the runs it starts. Core resolves a local `input`
+ * against `config.root`, so the reference can also arrive as a path segment.
+ */
+function assertNotStudioS3(input: string): void {
+  if (!studioS3RegExp.test(input)) return
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.inputNotFound,
+    severity: 'error',
+    message: `This input points at an S3 bucket in Kubb Studio (${input.slice(input.search(/s3\+/i))}). It only works in runs Studio starts.`,
+    help: 'Run it from Studio, or point `input` at a file or URL.',
+    location: { kind: 'config' },
+  })
+}
+
 async function readSource(sourcePath: string, options: ReadSourceOptions): Promise<string> {
+  assertNotStudioS3(sourcePath)
   if (urlRegExp.test(sourcePath)) {
     // api-ref-bundler joins relative refs with posix normalization, collapsing `https://` to
     // `https:/`. The WHATWG URL parser restores the double slash.
@@ -176,6 +195,7 @@ export function parseYaml(
  * its parse error instead.
  */
 export async function assertInputExists(input: string): Promise<void> {
+  assertNotStudioS3(input)
   if (urlRegExp.test(input)) {
     return
   }
