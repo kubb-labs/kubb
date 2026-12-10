@@ -372,6 +372,14 @@ export function narrowUnionMembers({
     return pinned.length > 0 && pinned.every((value) => values.some((mapped) => mapped === value))
   }
 
+  // The component a member `$ref`s, parsed under its own name, so its inline enums carry the names its own type uses.
+  // An inline member has no such definition, so `fallback` is used.
+  function parseDefinition(ref: string | undefined, fallback: ast.SchemaNode): ast.SchemaNode {
+    const target = ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(ref, { report: false }) : null
+
+    return target ? parse({ schema: target, name: ast.ref.getName(ref!) }) : fallback
+  }
+
   const defaultRef = getDefaultMappingRef(discriminator)
 
   return unionMembers.map((s) => {
@@ -388,10 +396,7 @@ export function narrowUnionMembers({
       return memberNode
     }
     if (mappedValues.length > 0 && isPinnedToMapping({ node: memberNode, values: discriminatorValues })) {
-      const target = ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(ref, { report: false }) : null
-      const definition = target ? parse({ schema: target, name: ast.ref.getName(ref!) }) : memberNode
-
-      return requireDiscriminator({ node: memberNode, definition, propertyName: discriminator.propertyName })
+      return requireDiscriminator({ node: memberNode, definition: parseDefinition(ref, memberNode), propertyName: discriminator.propertyName })
     }
 
     const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })
