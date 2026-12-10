@@ -41,7 +41,7 @@ npm install @kubb/adapter-arazzo
 Use `adapterArazzo` inside your `kubb.config.ts`:
 
 ```typescript
-import { defineConfig } from 'kubb/config'
+import { defineConfig } from 'kubb'
 import { adapterArazzo } from '@kubb/adapter-arazzo'
 
 export default defineConfig({
@@ -52,6 +52,39 @@ export default defineConfig({
   adapter: adapterArazzo(),
 })
 ```
+
+`input` accepts a file path, a URL, an inline JSON or YAML string, or a parsed Arazzo document object.
+
+## API
+
+### `adapterArazzo(options?)`
+
+Creates the Arazzo adapter instance. Pass it as `adapter` in `defineConfig`.
+
+### `adapterArazzoName`
+
+The adapter's name, `'arazzo'`. Use it to identify this adapter in a Kubb config.
+
+### `ARAZZO_EXTENSION_KEY`
+
+Extension key (`'x-kubb-arazzo'`) used on each emitted workflow `GenericOperationNode`.
+
+### Types
+
+The package re-exports Arazzo document and resolved metadata types (`ArazzoDocument`, `ArazzoWorkflow`, `ArazzoStep`, `ResolvedWorkflowExtension`, `ResolvedArazzoStep`, `ResolvedStepTarget`) along with option types (`AdapterArazzo`, `AdapterArazzoOptions`, `AdapterArazzoResolvedOptions`).
+
+## Supporting Kubb
+
+Kubb is an open source project, and its development is funded entirely by sponsors. If you would like to become a sponsor, please consider:
+
+- [Become a Sponsor on GitHub](https://github.com/sponsors/stijnvanhulle)
+- [See sponsorship tiers and our sponsors](https://kubb.dev/sponsors)
+
+<p align="center">
+  <a href="https://github.com/sponsors/stijnvanhulle">
+    <img src="https://raw.githubusercontent.com/stijnvanhulle/sponsors/main/sponsors.svg" alt="My sponsors" />
+  </a>
+</p>
 
 ## License
 

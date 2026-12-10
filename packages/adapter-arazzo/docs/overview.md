@@ -33,3 +33,41 @@ export default defineConfig({
 | [`unknownType`](https://kubb.dev/extensions/kubb-labs/adapter-arazzo/options#unknowntype)     | `'unknown'`  | Fallback type for open schemas and expressions that cannot be inferred statically.          |
 | [`enums`](https://kubb.dev/extensions/kubb-labs/adapter-arazzo/options#enums)                 | `'inline'`   | `'root'` lifts inline enums inside workflow inputs to top-level schemas.                    |
 | [`discriminator`](https://kubb.dev/extensions/kubb-labs/adapter-arazzo/options#discriminator) | `'preserve'` | `'propagate'` writes discriminator literals into child schemas of referenced OpenAPI specs. |
+
+Run [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) to list every workflow and referenced OpenAPI spec error.
+
+## Example
+
+Given a `create-order.arazzo.yaml` workflow that creates a customer and opens an order against `orders.yaml`, the adapter emits `CreateCustomerAndOrderInput` and `CreateCustomerAndOrderOutput` schemas for `@kubb/plugin-ts`:
+
+::code-group
+
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+import { adapterArazzo } from '@kubb/adapter-arazzo'
+import { pluginTs } from '@kubb/plugin-ts'
+
+export default defineConfig({
+  input: './create-order.arazzo.yaml',
+  output: { path: './src/gen' },
+  adapter: adapterArazzo({ integerType: 'number' }),
+  plugins: [pluginTs()],
+})
+```
+
+```typescript [src/gen/types/CreateCustomerAndOrder.ts]
+export type CreateCustomerAndOrderInput = {
+  customerName: string
+  email: string
+  loyaltyPoints: number
+  item: string
+}
+
+export type CreateCustomerAndOrderOutput = {
+  customerId: string
+  orderId: string
+  initialEtag: string
+}
+```
+
+::

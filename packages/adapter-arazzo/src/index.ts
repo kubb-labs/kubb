@@ -15,7 +15,6 @@ export type {
   ArazzoStep,
   ArazzoSuccessAction,
   ArazzoWorkflow,
-  ParsedArazzoBundle,
   ResolvedArazzoStep,
   ResolvedStepTarget,
   ResolvedWorkflowExtension,

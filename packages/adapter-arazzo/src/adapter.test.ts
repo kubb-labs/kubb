@@ -337,6 +337,7 @@ describe('adapterArazzo', () => {
       rootEnumsResult.node.schemas.find((schema) => schema.name === 'IdFlowInput')!,
       'object',
     )
+    expect(numberInput?.pointer).toBe('#/workflows/0/inputs')
     expect(numberInput?.properties[0]?.schema.type).toBe('integer')
   })
 

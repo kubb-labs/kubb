@@ -25,7 +25,10 @@ const SOURCE_PATH_EXPR = /^\{\$sourceDescriptions\.([A-Za-z0-9_-]+)\.url\}(#.*)$
  * Parses an operation or workflow reference such as `$sourceDescriptions.orders.GetOrder`,
  * `orders.GetOrder`, or `GetOrder`, preserving dots inside the target identifier.
  */
-function parseOperationRef(expr: string, defaultSourceName: string, knownSources?: ReadonlySet<string>): { sourceName: string; targetId: string } {
+function parseOperationRef({ expr, defaultSourceName, knownSources }: { expr: string; defaultSourceName: string; knownSources?: ReadonlySet<string> }): {
+  sourceName: string
+  targetId: string
+} {
   const clean = expr.trim()
   const fullMatch = SOURCE_DESC_PREFIX.exec(clean)
   if (fullMatch?.[1] && fullMatch[2]) {
@@ -56,7 +59,15 @@ function safeDecodePointer(pointer: string): string {
  * Parses an Arazzo `operationPath` such as `{$sourceDescriptions.orders.url}#/paths/~1orders/get`
  * or `#/paths/~1orders/get` into its source description name and JSON pointer.
  */
-function parseOperationPathRef(expr: string, doc: ArazzoDocument, defaultSourceName: string): { sourceName: string; pointer: string } | null {
+function parseOperationPathRef({
+  expr,
+  doc,
+  defaultSourceName,
+}: {
+  expr: string
+  doc: ArazzoDocument
+  defaultSourceName: string
+}): { sourceName: string; pointer: string } | null {
   const clean = expr.trim()
   const exprMatch = SOURCE_PATH_EXPR.exec(clean)
   if (exprMatch?.[1] && exprMatch[2]) {
@@ -105,12 +116,12 @@ export function resolveOasStepTarget({
   let targetOp: ast.HttpOperationNode | undefined
 
   if (step.operationId) {
-    const { sourceName, targetId } = parseOperationRef(step.operationId, defaultOasSourceName, knownOasNames)
+    const { sourceName, targetId } = parseOperationRef({ expr: step.operationId, defaultSourceName: defaultOasSourceName, knownSources: knownOasNames })
     targetSourceName = sourceName
     oasSource = oasSources.get(sourceName)
     targetOp = oasSource ? findMatchingOasOperation(oasSource.input, targetId) : undefined
   } else if (step.operationPath) {
-    const parsedPath = parseOperationPathRef(step.operationPath, doc, defaultOasSourceName)
+    const parsedPath = parseOperationPathRef({ expr: step.operationPath, doc, defaultSourceName: defaultOasSourceName })
     if (parsedPath) {
       const decodedPointer = safeDecodePointer(parsedPath.pointer)
       targetSourceName = parsedPath.sourceName
@@ -166,7 +177,17 @@ function collectGotoIssues({
   }
 }
 
-function collectStepIssues(wf: ArazzoWorkflow, wfIndex: number, stepIds: ReadonlySet<string>, issues: Array<SpecIssue>): void {
+function collectStepIssues({
+  wf,
+  wfIndex,
+  stepIds,
+  issues,
+}: {
+  wf: ArazzoWorkflow
+  wfIndex: number
+  stepIds: ReadonlySet<string>
+  issues: Array<SpecIssue>
+}): void {
   const seenSteps = new Set<string>()
 
   for (const [stepIndex, step] of (wf.steps ?? []).entries()) {
@@ -209,7 +230,7 @@ function collectDependsOnIssues({
   issues: Array<SpecIssue>
 }): void {
   for (const dep of wf.dependsOn ?? []) {
-    const { sourceName, targetId } = parseOperationRef(dep, '', knownSubs)
+    const { sourceName, targetId } = parseOperationRef({ expr: dep, defaultSourceName: '', knownSources: knownSubs })
     const exists = sourceName ? Boolean(subArazzoSources.get(sourceName)?.bundle.workflowOutputSchemas.has(targetId)) : allWorkflowIds.has(targetId)
     if (!exists) {
       issues.push({
@@ -221,7 +242,15 @@ function collectDependsOnIssues({
   }
 }
 
-function collectWorkflowIssues(doc: ArazzoDocument, subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>, issues: Array<SpecIssue>): void {
+function collectWorkflowIssues({
+  doc,
+  subArazzoSources,
+  issues,
+}: {
+  doc: ArazzoDocument
+  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  issues: Array<SpecIssue>
+}): void {
   const seenWorkflows = new Set<string>()
   const allWorkflowIds = new Set(doc.workflows.map((wf) => wf.workflowId).filter(Boolean))
   const knownSubs = new Set(subArazzoSources.keys())
@@ -252,7 +281,7 @@ function collectWorkflowIssues(doc: ArazzoDocument, subArazzoSources: ReadonlyMa
       pointer: `#/workflows/${wfIndex}`,
       issues,
     })
-    collectStepIssues(wf, wfIndex, stepIds, issues)
+    collectStepIssues({ wf, wfIndex, stepIds, issues })
   }
 }
 
@@ -304,13 +333,17 @@ export function collectPreLoadIssues(doc: ArazzoDocument): Array<SpecIssue> {
 /**
  * Collects structural issues in an Arazzo document without building AST schemas or operations.
  */
-export function collectSpecIssues(
-  doc: ArazzoDocument,
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>,
-  { skipPreLoad = false }: { skipPreLoad?: boolean } = {},
-): Array<SpecIssue> {
+export function collectSpecIssues({
+  doc,
+  subArazzoSources,
+  skipPreLoad = false,
+}: {
+  doc: ArazzoDocument
+  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  skipPreLoad?: boolean
+}): Array<SpecIssue> {
   const issues = skipPreLoad ? [] : collectPreLoadIssues(doc)
-  collectWorkflowIssues(doc, subArazzoSources, issues)
+  collectWorkflowIssues({ doc, subArazzoSources, issues })
   return issues
 }
 
@@ -364,7 +397,7 @@ export function resolveSubWorkflowTarget({
   subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
 }): SubWorkflowTarget {
   const subRef = step.workflowId!
-  const { sourceName, targetId } = parseOperationRef(subRef, '', lookup.knownSubArazzoNames)
+  const { sourceName, targetId } = parseOperationRef({ expr: subRef, defaultSourceName: '', knownSources: lookup.knownSubArazzoNames })
 
   if (!sourceName && lookup.workflowIndexById.has(targetId)) {
     return { kind: 'local', wfIndex: lookup.workflowIndexById.get(targetId)!, targetId }
@@ -386,7 +419,15 @@ export function resolveSubWorkflowTarget({
   })
 }
 
-export function assertNotCyclicWorkflow(visiting: ReadonlySet<string>, workflowId: string | undefined, wfIndex: number): void {
+export function assertNotCyclicWorkflow({
+  visiting,
+  workflowId,
+  wfIndex,
+}: {
+  visiting: ReadonlySet<string>
+  workflowId: string | undefined
+  wfIndex: number
+}): void {
   if (!workflowId || !visiting.has(workflowId)) return
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,
@@ -464,7 +505,7 @@ export function validateBundleWorkflows({
   subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
   priorIssues?: ReadonlyArray<SpecIssue>
 }): Array<SpecIssue> {
-  const structuralIssues = [...priorIssues, ...collectSpecIssues(doc, subArazzoSources, { skipPreLoad: true })]
+  const structuralIssues = [...priorIssues, ...collectSpecIssues({ doc, subArazzoSources, skipPreLoad: true })]
   const refIssues: Array<SpecIssue> = []
   let firstRefError: InstanceType<typeof Diagnostics.Error> | undefined
 
@@ -475,7 +516,7 @@ export function validateBundleWorkflows({
   const checkWorkflow = (wfIndex: number): void => {
     if (validated.has(wfIndex)) return
     const wf = doc.workflows[wfIndex]!
-    assertNotCyclicWorkflow(visiting, wf.workflowId, wfIndex)
+    assertNotCyclicWorkflow({ visiting, workflowId: wf.workflowId, wfIndex })
     if (wf.workflowId) visiting.add(wf.workflowId)
     try {
       for (const [stepIndex, step] of (wf.steps ?? []).entries()) {

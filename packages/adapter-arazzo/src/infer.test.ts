@@ -13,6 +13,7 @@ describe('inferExprSchema & pointer walking', () => {
           schema: ast.factory.createSchema({
             type: 'tuple',
             items: [ast.factory.createSchema({ type: 'integer' }), ast.factory.createSchema({ type: 'string' })],
+            rest: ast.factory.createSchema({ type: 'boolean' }),
           }),
         }),
         ast.factory.createProperty({
@@ -53,6 +54,8 @@ describe('inferExprSchema & pointer walking', () => {
     })
 
     expect(walkSchemaPointer(root, '#/a~1b~0c/0')).toMatchObject({ type: 'integer' })
+    expect(walkSchemaPointer(root, '#/a~1b~0c/2')).toMatchObject({ type: 'boolean' })
+    expect(inlineResolvedSchema(root)).toMatchObject({ type: 'object', name: null })
     expect(walkSchemaPointer(root, '#/order/id')).toMatchObject({ type: 'string', nullable: true })
     expect(walkSchemaPointer(root, '#/order/state')).toMatchObject({ type: 'enum', nullable: true })
     expect(walkSchemaPointer(root, '#/order/tags')).toMatchObject({ type: 'union', nullable: true })

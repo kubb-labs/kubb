@@ -85,6 +85,7 @@ export type ArazzoComponents = {
   failureActions?: Record<string, ArazzoFailureAction>
 }
 
+/** Parsed Arazzo 1.0 or 1.1 workflow specification document. */
 export type ArazzoDocument = {
   arazzo: string
   $self?: string
@@ -95,6 +96,7 @@ export type ArazzoDocument = {
   [key: string]: unknown
 }
 
+/** Resolved HTTP operation or sub-workflow call target for an Arazzo step. */
 export type ResolvedStepTarget =
   | {
       kind: 'http'
@@ -113,6 +115,7 @@ export type ResolvedStepTarget =
       fnName: string
     }
 
+/** Resolved Arazzo step metadata attached to {@link ResolvedWorkflowExtension}. */
 export type ResolvedArazzoStep = {
   stepId: string
   description?: string
@@ -127,6 +130,7 @@ export type ResolvedArazzoStep = {
   outputs: Record<string, string>
 }
 
+/** Resolved workflow metadata attached under `x-kubb-arazzo` on each workflow `OperationNode`. */
 export type ResolvedWorkflowExtension = {
   workflowId: string
   arazzoSpecSlug: string

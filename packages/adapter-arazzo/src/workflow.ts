@@ -177,7 +177,15 @@ function resolveHttpStep({
 
 const WORKFLOW_EXT_OPTIONAL_KEYS = ['summary', 'description', 'dependsOn', 'parameters', 'successActions', 'failureActions'] as const
 
-function buildWorkflowExtension(wf: ArazzoWorkflow, arazzoSpecSlug: string, resolvedSteps: Array<ResolvedArazzoStep>): ResolvedWorkflowExtension {
+function buildWorkflowExtension({
+  wf,
+  arazzoSpecSlug,
+  resolvedSteps,
+}: {
+  wf: ArazzoWorkflow
+  arazzoSpecSlug: string
+  resolvedSteps: Array<ResolvedArazzoStep>
+}): ResolvedWorkflowExtension {
   const extension: ResolvedWorkflowExtension = {
     workflowId: wf.workflowId,
     arazzoSpecSlug,
@@ -244,7 +252,7 @@ function buildWorkflowOperation({
         content: createSchemaRefContent(outputSchemaName, outputSchema),
       }),
     ],
-    extensions: { ...pickExtensions(wf), [ARAZZO_EXTENSION_KEY]: buildWorkflowExtension(wf, arazzoSpecSlug, resolvedSteps) },
+    extensions: { ...pickExtensions(wf), [ARAZZO_EXTENSION_KEY]: buildWorkflowExtension({ wf, arazzoSpecSlug, resolvedSteps }) },
   })
 }
 
@@ -253,7 +261,7 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
   if (existing) return existing
 
   const wf = state.doc.workflows[wfIndex]!
-  assertNotCyclicWorkflow(state.resolving, wf.workflowId, wfIndex)
+  assertNotCyclicWorkflow({ visiting: state.resolving, workflowId: wf.workflowId, wfIndex })
 
   if (wf.workflowId) state.resolving.add(wf.workflowId)
   try {
@@ -321,7 +329,7 @@ function resolveWorkflowAt(wfIndex: number, state: ResolverState): ResolvedWorkf
  */
 export async function resolveBundleWorkflows(context: WorkflowResolutionContext): Promise<BundleResolutionResult> {
   const { doc, options, oasSources, subArazzoSources, oasSchemaAdapter, signal } = context
-  const issues = collectSpecIssues(doc, subArazzoSources)
+  const issues = collectSpecIssues({ doc, subArazzoSources })
   const takenBases = new Set<string>()
   const workflowBaseNames = doc.workflows.map((wf) => claimUniqueName(pascalCase(wf.workflowId || 'workflow'), takenBases))
   const { inputSchemas, extraSchemas, takenNames } = await parseWorkflowInputs({
