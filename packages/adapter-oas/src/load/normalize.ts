@@ -1,6 +1,6 @@
 import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, getErrorMessage, memo, toError } from '@internals/utils'
+import { escapePointerToken, getErrorMessage, memo, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { DiagnosticLocation } from '@kubb/core'
 import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
@@ -165,7 +165,7 @@ export async function bundleDocument(
       return {
         code: Diagnostics.code.refNotFound,
         severity: 'error',
-        message: `Could not bundle an external \`$ref\`. ${message}.`,
+        message: `Could not bundle an external \`$ref\`. ${message.replace(/https?:\/\/[^\s"'`<>]+/gi, (match) => redactUrl(match))}.`,
         help: 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
       }
     }
@@ -188,7 +188,7 @@ export async function bundleDocument(
     // A URL input has no folder of its own, so it reads no local file.
     if (isRef && !urlRegExp.test(sourcePath) && urlRegExp.test(pathOrUrl)) {
       refused.add(key)
-      throw new Error(`Refused ${sourcePath}`)
+      throw new Error(`Refused ${redactUrl(sourcePath)}`)
     }
     return memo(cache, key, () => {
       sources.push(key)

@@ -18,3 +18,4 @@
 ### Fixed
 
 - The image pins Kubb 5.36.1, so Studio can save the spec, add extensions, and read the input again with the renamed permissions.
+- Kubb errors and Studio command results in the runner log no longer include the query string or fragment of a URL, so the signature of a presigned input URL stays out of the log.

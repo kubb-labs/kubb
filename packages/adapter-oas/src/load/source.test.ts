@@ -103,6 +103,42 @@ describe('resolveSource requests', () => {
     expect(codeOf(await resolveSource(url).catch((caught: unknown) => caught))).toBe(Diagnostics.code.inputUnreachable)
   })
 
+  describe('with a presigned URL', () => {
+    const presigned = 'https://bucket.s3.amazonaws.com/openapi.json?X-Amz-Signature=secret-signature&X-Amz-Credential=key#part'
+
+    it('fetches the full URL', async () => {
+      using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok())
+
+      await resolveSource(presigned)
+
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(presigned)
+    })
+
+    it('keeps the query string and fragment out of an unreachable error', async () => {
+      using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'))
+      const error = (await resolveSource(presigned).catch((caught: unknown) => caught)) as Error
+
+      expect(error.message).toContain('https://bucket.s3.amazonaws.com/openapi.json')
+      expect(error.message).not.toMatch(/secret-signature|X-Amz|#part/)
+    })
+
+    it('keeps the query string out of an HTTP error', async () => {
+      using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 403 }))
+      const error = (await resolveSource(presigned).catch((caught: unknown) => caught)) as Error
+
+      expect(error.message).toContain('https://bucket.s3.amazonaws.com/openapi.json')
+      expect(error.message).not.toMatch(/secret-signature|X-Amz/)
+    })
+
+    it('keeps the query string out of a parse error', async () => {
+      using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{ not: [valid', { status: 200 }))
+      const error = (await resolveSource(presigned).catch((caught: unknown) => caught)) as Error
+
+      expect(error.message).toContain('https://bucket.s3.amazonaws.com/openapi.json')
+      expect(error.message).not.toMatch(/secret-signature|X-Amz/)
+    })
+  })
+
   it('rethrows the cancel reason instead of reporting the host as unreachable', async () => {
     const controller = new AbortController()
     const reason = new Error('canceled')
