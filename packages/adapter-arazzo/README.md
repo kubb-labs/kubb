@@ -71,7 +71,7 @@ Extension key (`'x-kubb-arazzo'`) used on each emitted workflow `GenericOperatio
 
 ### Types
 
-The package re-exports Arazzo document and resolved metadata types (`ArazzoDocument`, `ArazzoWorkflow`, `ArazzoStep`, `ResolvedWorkflowExtension`, `ResolvedArazzoStep`, `ResolvedStepTarget`) along with option types (`AdapterArazzo`, `AdapterArazzoOptions`, `AdapterArazzoResolvedOptions`).
+The package re-exports Arazzo document and resolved metadata types (`ArazzoDocument`, `ArazzoWorkflow`, `ArazzoStep`, `ResolvedWorkflowExtension`, `ResolvedWorkflowStep`, `ResolvedWorkflowStepTarget`) along with option types (`AdapterArazzo`, `AdapterArazzoOptions`, `AdapterArazzoResolvedOptions`).
 
 ## Supporting Kubb
 

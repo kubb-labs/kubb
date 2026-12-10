@@ -15,7 +15,7 @@ export type {
   ArazzoStep,
   ArazzoSuccessAction,
   ArazzoWorkflow,
-  ResolvedArazzoStep,
-  ResolvedStepTarget,
   ResolvedWorkflowExtension,
+  ResolvedWorkflowStep,
+  ResolvedWorkflowStepTarget,
 } from './types.ts'

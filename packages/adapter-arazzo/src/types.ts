@@ -97,7 +97,7 @@ export type ArazzoDocument = {
 }
 
 /** Resolved HTTP operation or sub-workflow call target for an Arazzo step. */
-export type ResolvedStepTarget =
+export type ResolvedWorkflowStepTarget =
   | {
       kind: 'http'
       sourceName: string
@@ -115,11 +115,11 @@ export type ResolvedStepTarget =
       fnName: string
     }
 
-/** Resolved Arazzo step metadata attached to {@link ResolvedWorkflowExtension}. */
-export type ResolvedArazzoStep = {
+/** Resolved workflow step metadata attached to {@link ResolvedWorkflowExtension}. */
+export type ResolvedWorkflowStep = {
   stepId: string
   description?: string
-  target: ResolvedStepTarget
+  target: ResolvedWorkflowStepTarget
   parameters: Array<ArazzoParameter>
   payload?: unknown
   contentType?: string
@@ -140,7 +140,7 @@ export type ResolvedWorkflowExtension = {
   parameters?: Array<ArazzoParameter>
   successActions?: Array<ArazzoSuccessAction>
   failureActions?: Array<ArazzoFailureAction>
-  steps: Array<ResolvedArazzoStep>
+  steps: Array<ResolvedWorkflowStep>
   outputs: Record<string, string>
 }
 

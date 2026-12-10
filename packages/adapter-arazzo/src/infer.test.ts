@@ -108,11 +108,11 @@ describe('inferExprSchema & pointer walking', () => {
       ],
     ])
 
-    expect(inferExprSchema({ expr: '$response.header.etag', stepOutputMap, currentOp: op })).toMatchObject({ type: 'uuid' })
-    expect(inferExprSchema({ expr: '$response.header.x-other', stepOutputMap, currentOp: op })).toMatchObject({ type: 'string' })
-    expect(inferExprSchema({ expr: '$response.body', stepOutputMap, currentOp: op })).toMatchObject({ type: 'object' })
-    expect(inferExprSchema({ expr: '$response.body#', stepOutputMap, currentOp: op })).toMatchObject({ type: 'object' })
-    expect(inferExprSchema({ expr: '$response.body.orderId', stepOutputMap, currentOp: op })).toMatchObject({ type: 'string' })
+    expect(inferExprSchema({ expr: '$response.header.etag', stepOutputMap, operation: op })).toMatchObject({ type: 'uuid' })
+    expect(inferExprSchema({ expr: '$response.header.x-other', stepOutputMap, operation: op })).toMatchObject({ type: 'string' })
+    expect(inferExprSchema({ expr: '$response.body', stepOutputMap, operation: op })).toMatchObject({ type: 'object' })
+    expect(inferExprSchema({ expr: '$response.body#', stepOutputMap, operation: op })).toMatchObject({ type: 'object' })
+    expect(inferExprSchema({ expr: '$response.body.orderId', stepOutputMap, operation: op })).toMatchObject({ type: 'string' })
     expect(inferExprSchema({ expr: '{$inputs.filter.limit}', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '$inputs.filter.limit', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
     expect(inferExprSchema({ expr: '$inputs.filter#/limit', stepOutputMap, inputSchema })).toMatchObject({ type: 'integer' })
@@ -123,7 +123,7 @@ describe('inferExprSchema & pointer walking', () => {
       inferExprSchema({
         expr: '$outputs.payload#/code',
         stepOutputMap,
-        currentSubWfOutputs: stepOutputMap.get('s1'),
+        subWorkflowOutputs: stepOutputMap.get('s1'),
       }),
     ).toMatchObject({ type: 'boolean' })
     expect(inferExprSchema({ expr: '$statusCode', stepOutputMap })).toMatchObject({ type: 'integer' })
@@ -148,7 +148,7 @@ describe('inferExprSchema & pointer walking', () => {
         }),
       ],
     })
-    expect(inferExprSchema({ expr: '$response.body', stepOutputMap, currentOp: multiContentOp })).toMatchObject({ type: 'integer' })
+    expect(inferExprSchema({ expr: '$response.body', stepOutputMap, operation: multiContentOp })).toMatchObject({ type: 'integer' })
   })
 
   it('guards against cyclic schemas while keeping shared DAG sibling refs intact in inlineResolvedSchema', () => {

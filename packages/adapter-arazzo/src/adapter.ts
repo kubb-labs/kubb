@@ -11,7 +11,7 @@ import { DEFAULT_ADAPTER_ARAZZO_OPTIONS } from './constants.ts'
 import { createOasSubAdapter } from './inputs.ts'
 import { loadArazzoSource, pickExtensions, recordSource, resolveDescriptionTarget, resolveTextDocument } from './load.ts'
 import type { AdapterArazzo, AdapterArazzoResolvedOptions, ArazzoDocument, ParsedArazzoBundle } from './types.ts'
-import { collectPreLoadIssues, validateBundleWorkflows, type OasSourceEntry, type SpecIssue, type SubArazzoSourceEntry } from './validate.ts'
+import { collectPreLoadIssues, validateBundleWorkflows, type ArazzoSourceEntry, type OasSourceEntry, type SpecIssue } from './validate.ts'
 import { resolveBundleWorkflows } from './workflow.ts'
 
 let cachedOasLocate: KubbAdapter['locate'] | undefined
@@ -80,7 +80,7 @@ type CachedArazzoEntry = {
 
 type LoadContext = {
   options: AdapterArazzoResolvedOptions
-  oasSchemaAdapter?: ReturnType<typeof adapterOas>
+  schemaAdapter?: ReturnType<typeof adapterOas>
   sources: Array<string>
   harness?: Harness
   signal?: AbortSignal
@@ -133,13 +133,13 @@ function parseOpenApiSource({
 
   const promise = (async (): Promise<CachedOasEntry> => {
     const localSources: Array<string> = []
-    const subAdapter = createOasSubAdapter({ options: ctx.options, validate: ctx.validateSpecs })
+    const oasAdapter = createOasSubAdapter({ options: ctx.options, validate: ctx.validateSpecs })
 
     const parsedOas = await runOasParseAndSettle({
       fn: async () => {
         let parsed: AdapterParseResult<unknown>
         if (urlRegExp.test(resolvedTarget)) {
-          parsed = await subAdapter.parse({ type: 'path', path: resolvedTarget }, { signal: ctx.signal, harness: ctx.harness })
+          parsed = await oasAdapter.parse({ type: 'path', path: resolvedTarget }, { signal: ctx.signal, harness: ctx.harness })
           for (const src of parsed.sources ?? [resolvedTarget]) recordSource(localSources, src)
         } else {
           recordSource(localSources, resolvedTarget)
@@ -151,10 +151,10 @@ function parseOpenApiSource({
             harness: ctx.harness,
             signal: ctx.signal,
           })
-          parsed = await subAdapter.parse({ type: 'data', data: rawOasDoc, root: dirname(resolvedTarget) }, { signal: ctx.signal, harness: ctx.harness })
+          parsed = await oasAdapter.parse({ type: 'data', data: rawOasDoc, root: dirname(resolvedTarget) }, { signal: ctx.signal, harness: ctx.harness })
           for (const src of parsed.sources ?? []) recordSource(localSources, src)
         }
-        await subAdapter.settle?.()
+        await oasAdapter.settle?.()
         return parsed
       },
       refPointer,
@@ -225,25 +225,25 @@ async function resolveBundleSources({
   ctx: LoadContext
 }): Promise<{
   oasSources: Map<string, OasSourceEntry>
-  subArazzoSources: Map<string, SubArazzoSourceEntry>
+  arazzoSources: Map<string, ArazzoSourceEntry>
 }> {
   const results = await Promise.all(
     (doc.sourceDescriptions ?? []).map((desc, descIndex) => loadDescriptionEntry({ desc, descIndex, baseLocation, parentLocation, ctx })),
   )
 
   const oasSources = new Map<string, OasSourceEntry>()
-  const subArazzoSources = new Map<string, SubArazzoSourceEntry>()
+  const arazzoSources = new Map<string, ArazzoSourceEntry>()
   for (const item of results) {
     if (!item) continue
     for (const src of item.entry.sources) recordSource(ctx.sources, src)
     if (item.kind === 'openapi') {
       oasSources.set(item.name, { slug: item.slug, url: item.url, input: item.entry.input })
     } else {
-      subArazzoSources.set(item.name, { slug: item.slug, bundle: item.entry.bundle })
+      arazzoSources.set(item.name, { slug: item.slug, bundle: item.entry.bundle })
     }
   }
 
-  return { oasSources, subArazzoSources }
+  return { oasSources, arazzoSources }
 }
 
 const EMPTY_INPUT_NODE = ast.factory.createInput({ meta: {}, schemas: [], operations: [] })
@@ -252,28 +252,28 @@ function buildValidateOnlyResult({
   doc,
   preLoadIssues,
   oasSources,
-  subArazzoSources,
+  arazzoSources,
   localSources,
   ctx,
 }: {
   doc: ArazzoDocument
   preLoadIssues: ReadonlyArray<SpecIssue>
   oasSources: ReadonlyMap<string, OasSourceEntry>
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
   localSources: Array<string>
   ctx: LoadContext
 }): CachedArazzoEntry {
-  const issues = validateBundleWorkflows({ doc, oasSources, subArazzoSources, priorIssues: preLoadIssues })
+  const issues = validateBundleWorkflows({ doc, oasSources, arazzoSources, priorIssues: preLoadIssues })
   for (const issue of issues) {
     ctx.issuesOut.push(ctx.rootPointer ? { ...issue, pointer: ctx.rootPointer } : issue)
   }
   const workflowOutputSchemas = new Map<string, Map<string, ast.SchemaNode>>(
-    doc.workflows.filter((wf) => wf.workflowId).map((wf) => [wf.workflowId, new Map()]),
+    doc.workflows.filter((workflow) => workflow.workflowId).map((workflow) => [workflow.workflowId, new Map()]),
   )
   return { bundle: { doc, inputNode: EMPTY_INPUT_NODE, workflowOutputSchemas }, sources: localSources }
 }
 
-function buildBundleInputNode({
+function toInputNode({
   doc,
   schemas,
   operations,
@@ -317,7 +317,7 @@ async function resolveLoadedArazzoBundle({
   const localCtx: LoadContext = { ...ctx, sources: localSources, visiting: childVisiting }
 
   const preLoadIssues = ctx.validateOnly ? collectPreLoadIssues(doc) : []
-  const { oasSources, subArazzoSources } = await resolveBundleSources({
+  const { oasSources, arazzoSources } = await resolveBundleSources({
     doc,
     baseLocation,
     parentLocation: isRemote ? cacheKey : undefined,
@@ -325,7 +325,7 @@ async function resolveLoadedArazzoBundle({
   })
 
   if (ctx.validateOnly) {
-    return buildValidateOnlyResult({ doc, preLoadIssues, oasSources, subArazzoSources, localSources, ctx })
+    return buildValidateOnlyResult({ doc, preLoadIssues, oasSources, arazzoSources, localSources, ctx })
   }
 
   const { schemas, operations, workflowOutputSchemas, issues } = await resolveBundleWorkflows({
@@ -333,14 +333,14 @@ async function resolveLoadedArazzoBundle({
     arazzoSpecSlug,
     options: ctx.options,
     oasSources,
-    subArazzoSources,
-    oasSchemaAdapter: ctx.oasSchemaAdapter,
+    arazzoSources,
+    schemaAdapter: ctx.schemaAdapter,
     signal: ctx.signal,
   })
   ctx.issuesOut.push(...issues)
 
   return {
-    bundle: { doc, inputNode: buildBundleInputNode({ doc, schemas, operations }), workflowOutputSchemas },
+    bundle: { doc, inputNode: toInputNode({ doc, schemas, operations }), workflowOutputSchemas },
     sources: localSources,
   }
 }
@@ -476,7 +476,7 @@ class Adapter {
       const { bundle, sources } = await loadArazzoBundle({
         source,
         options: this.#options,
-        oasSchemaAdapter: this.#schemaAdapter,
+        schemaAdapter: this.#schemaAdapter,
         sources: readSources,
         isRef: false,
         validateSpecs: this.#options.validate,

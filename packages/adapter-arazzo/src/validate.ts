@@ -13,7 +13,7 @@ export type OasSourceEntry = {
   input: ast.InputNode
 }
 
-export type SubArazzoSourceEntry = {
+export type ArazzoSourceEntry = {
   slug: string
   bundle: ParsedArazzoBundle
 }
@@ -95,7 +95,7 @@ function findMatchingOasOperation(oasInput: ast.InputNode, targetId: string): as
 }
 
 export function resolveOasStepTarget({
-  wf,
+  workflow,
   step,
   stepPointer,
   doc,
@@ -103,23 +103,23 @@ export function resolveOasStepTarget({
   knownOasNames,
   oasSources,
 }: {
-  wf: ArazzoWorkflow
+  workflow: ArazzoWorkflow
   step: NonNullable<ArazzoWorkflow['steps']>[number]
   stepPointer: string
   doc: ArazzoDocument
   defaultOasSourceName: string
   knownOasNames: ReadonlySet<string>
   oasSources: ReadonlyMap<string, OasSourceEntry>
-}): { targetSourceName: string; oasSource: OasSourceEntry; targetOp: ast.HttpOperationNode } {
+}): { targetSourceName: string; oasSource: OasSourceEntry; targetOperation: ast.HttpOperationNode } {
   let targetSourceName = ''
   let oasSource: OasSourceEntry | undefined
-  let targetOp: ast.HttpOperationNode | undefined
+  let targetOperation: ast.HttpOperationNode | undefined
 
   if (step.operationId) {
     const { sourceName, targetId } = parseOperationRef({ expr: step.operationId, defaultSourceName: defaultOasSourceName, knownSources: knownOasNames })
     targetSourceName = sourceName
     oasSource = oasSources.get(sourceName)
-    targetOp = oasSource ? findMatchingOasOperation(oasSource.input, targetId) : undefined
+    targetOperation = oasSource ? findMatchingOasOperation(oasSource.input, targetId) : undefined
   } else if (step.operationPath) {
     const parsedPath = parseOperationPathRef({ expr: step.operationPath, doc, defaultSourceName: defaultOasSourceName })
     if (parsedPath) {
@@ -127,19 +127,19 @@ export function resolveOasStepTarget({
       targetSourceName = parsedPath.sourceName
       oasSource = oasSources.get(parsedPath.sourceName)
       const matched = oasSource?.input.operations.find((op) => op.pointer === parsedPath.pointer || op.pointer === decodedPointer)
-      targetOp = matched && ast.http.isOperation(matched) ? matched : undefined
+      targetOperation = matched && ast.http.isOperation(matched) ? matched : undefined
     }
   } else {
     throw new Diagnostics.Error({
       code: Diagnostics.code.invalidSpec,
       severity: 'error',
-      message: `Step '${step.stepId}' in workflow '${wf.workflowId}' must specify operationId, operationPath, or workflowId.`,
+      message: `Step '${step.stepId}' in workflow '${workflow.workflowId}' must specify operationId, operationPath, or workflowId.`,
       help: 'Set `operationId`, `operationPath`, or `workflowId` on the step.',
       location: { kind: 'operation', pointer: stepPointer },
     })
   }
 
-  if (!oasSource || !targetOp) {
+  if (!oasSource || !targetOperation) {
     const refLabel = step.operationId ?? step.operationPath ?? ''
     throw new Diagnostics.Error({
       code: Diagnostics.code.refNotFound,
@@ -150,7 +150,7 @@ export function resolveOasStepTarget({
     })
   }
 
-  return { targetSourceName, oasSource, targetOp }
+  return { targetSourceName, oasSource, targetOperation }
 }
 
 function collectGotoIssues({
@@ -178,25 +178,29 @@ function collectGotoIssues({
 }
 
 function collectStepIssues({
-  wf,
-  wfIndex,
+  workflow,
+  workflowIndex,
   stepIds,
   issues,
 }: {
-  wf: ArazzoWorkflow
-  wfIndex: number
+  workflow: ArazzoWorkflow
+  workflowIndex: number
   stepIds: ReadonlySet<string>
   issues: Array<SpecIssue>
 }): void {
   const seenSteps = new Set<string>()
 
-  for (const [stepIndex, step] of (wf.steps ?? []).entries()) {
-    const pointer = `#/workflows/${wfIndex}/steps/${stepIndex}`
+  for (const [stepIndex, step] of (workflow.steps ?? []).entries()) {
+    const pointer = `#/workflows/${workflowIndex}/steps/${stepIndex}`
     if (!step.stepId) {
-      issues.push({ message: `workflows[${wfIndex}].steps[${stepIndex}] is missing a \`stepId\`.`, help: 'Set a unique `stepId` on every step.', pointer })
+      issues.push({
+        message: `workflows[${workflowIndex}].steps[${stepIndex}] is missing a \`stepId\`.`,
+        help: 'Set a unique `stepId` on every step.',
+        pointer,
+      })
     } else if (seenSteps.has(step.stepId)) {
       issues.push({
-        message: `Duplicate stepId "${step.stepId}" in workflow "${wf.workflowId}".`,
+        message: `Duplicate stepId "${step.stepId}" in workflow "${workflow.workflowId}".`,
         help: 'Give each step inside a workflow a unique `stepId`.',
         pointer: `${pointer}/stepId`,
       })
@@ -215,28 +219,28 @@ function collectStepIssues({
 }
 
 function collectDependsOnIssues({
-  wf,
-  wfIndex,
+  workflow,
+  workflowIndex,
   allWorkflowIds,
-  knownSubs,
-  subArazzoSources,
+  knownArazzoNames,
+  arazzoSources,
   issues,
 }: {
-  wf: ArazzoWorkflow
-  wfIndex: number
+  workflow: ArazzoWorkflow
+  workflowIndex: number
   allWorkflowIds: ReadonlySet<string>
-  knownSubs: ReadonlySet<string>
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  knownArazzoNames: ReadonlySet<string>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
   issues: Array<SpecIssue>
 }): void {
-  for (const dep of wf.dependsOn ?? []) {
-    const { sourceName, targetId } = parseOperationRef({ expr: dep, defaultSourceName: '', knownSources: knownSubs })
-    const exists = sourceName ? Boolean(subArazzoSources.get(sourceName)?.bundle.workflowOutputSchemas.has(targetId)) : allWorkflowIds.has(targetId)
+  for (const dep of workflow.dependsOn ?? []) {
+    const { sourceName, targetId } = parseOperationRef({ expr: dep, defaultSourceName: '', knownSources: knownArazzoNames })
+    const exists = sourceName ? Boolean(arazzoSources.get(sourceName)?.bundle.workflowOutputSchemas.has(targetId)) : allWorkflowIds.has(targetId)
     if (!exists) {
       issues.push({
-        message: `Workflow "${wf.workflowId}" dependsOn unknown workflow "${dep}".`,
+        message: `Workflow "${workflow.workflowId}" dependsOn unknown workflow "${dep}".`,
         help: 'Reference an existing local or sourceDescriptions workflowId in `dependsOn`.',
-        pointer: `#/workflows/${wfIndex}/dependsOn`,
+        pointer: `#/workflows/${workflowIndex}/dependsOn`,
       })
     }
   }
@@ -244,44 +248,44 @@ function collectDependsOnIssues({
 
 function collectWorkflowIssues({
   doc,
-  subArazzoSources,
+  arazzoSources,
   issues,
 }: {
   doc: ArazzoDocument
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
   issues: Array<SpecIssue>
 }): void {
   const seenWorkflows = new Set<string>()
-  const allWorkflowIds = new Set(doc.workflows.map((wf) => wf.workflowId).filter(Boolean))
-  const knownSubs = new Set(subArazzoSources.keys())
+  const allWorkflowIds = new Set(doc.workflows.map((workflow) => workflow.workflowId).filter(Boolean))
+  const knownArazzoNames = new Set(arazzoSources.keys())
 
-  for (const [wfIndex, wf] of doc.workflows.entries()) {
-    if (!wf.workflowId) {
+  for (const [workflowIndex, workflow] of doc.workflows.entries()) {
+    if (!workflow.workflowId) {
       issues.push({
-        message: `workflows[${wfIndex}] is missing a \`workflowId\`.`,
+        message: `workflows[${workflowIndex}] is missing a \`workflowId\`.`,
         help: 'Set a unique `workflowId` on every workflow.',
-        pointer: `#/workflows/${wfIndex}`,
+        pointer: `#/workflows/${workflowIndex}`,
       })
-    } else if (seenWorkflows.has(wf.workflowId)) {
+    } else if (seenWorkflows.has(workflow.workflowId)) {
       issues.push({
-        message: `Duplicate workflowId "${wf.workflowId}".`,
+        message: `Duplicate workflowId "${workflow.workflowId}".`,
         help: 'Give each workflow in the document a unique `workflowId`.',
-        pointer: `#/workflows/${wfIndex}/workflowId`,
+        pointer: `#/workflows/${workflowIndex}/workflowId`,
       })
     } else {
-      seenWorkflows.add(wf.workflowId)
+      seenWorkflows.add(workflow.workflowId)
     }
 
-    collectDependsOnIssues({ wf, wfIndex, allWorkflowIds, knownSubs, subArazzoSources, issues })
-    const stepIds = new Set((wf.steps ?? []).map((step) => step.stepId).filter(Boolean))
+    collectDependsOnIssues({ workflow, workflowIndex, allWorkflowIds, knownArazzoNames, arazzoSources, issues })
+    const stepIds = new Set((workflow.steps ?? []).map((step) => step.stepId).filter(Boolean))
     collectGotoIssues({
-      actions: [...(wf.successActions ?? []), ...(wf.failureActions ?? [])],
+      actions: [...(workflow.successActions ?? []), ...(workflow.failureActions ?? [])],
       stepIds,
-      ownerLabel: `workflow "${wf.workflowId}"`,
-      pointer: `#/workflows/${wfIndex}`,
+      ownerLabel: `workflow "${workflow.workflowId}"`,
+      pointer: `#/workflows/${workflowIndex}`,
       issues,
     })
-    collectStepIssues({ wf, wfIndex, stepIds, issues })
+    collectStepIssues({ workflow, workflowIndex, stepIds, issues })
   }
 }
 
@@ -335,21 +339,21 @@ export function collectPreLoadIssues(doc: ArazzoDocument): Array<SpecIssue> {
  */
 export function collectSpecIssues({
   doc,
-  subArazzoSources,
+  arazzoSources,
   skipPreLoad = false,
 }: {
   doc: ArazzoDocument
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
   skipPreLoad?: boolean
 }): Array<SpecIssue> {
   const issues = skipPreLoad ? [] : collectPreLoadIssues(doc)
-  collectWorkflowIssues({ doc, subArazzoSources, issues })
+  collectWorkflowIssues({ doc, arazzoSources, issues })
   return issues
 }
 
 export type BundleLookup = {
   knownOasNames: Set<string>
-  knownSubArazzoNames: Set<string>
+  knownArazzoNames: Set<string>
   defaultOasSourceName: string
   defaultArazzoSourceName: string
   workflowIndexById: Map<string, number>
@@ -358,21 +362,21 @@ export type BundleLookup = {
 export function createBundleLookup({
   doc,
   oasSources,
-  subArazzoSources,
+  arazzoSources,
 }: {
   doc: ArazzoDocument
   oasSources: ReadonlyMap<string, OasSourceEntry>
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
 }): BundleLookup {
   const workflowIndexById = new Map<string, number>()
-  doc.workflows.forEach((wf, index) => {
-    if (wf.workflowId && !workflowIndexById.has(wf.workflowId)) {
-      workflowIndexById.set(wf.workflowId, index)
+  doc.workflows.forEach((workflow, index) => {
+    if (workflow.workflowId && !workflowIndexById.has(workflow.workflowId)) {
+      workflowIndexById.set(workflow.workflowId, index)
     }
   })
   return {
     knownOasNames: new Set(oasSources.keys()),
-    knownSubArazzoNames: new Set(subArazzoSources.keys()),
+    knownArazzoNames: new Set(arazzoSources.keys()),
     defaultOasSourceName: doc.sourceDescriptions?.find((src) => src.type === 'openapi')?.name ?? '',
     defaultArazzoSourceName: doc.sourceDescriptions?.find((src) => src.type === 'arazzo')?.name ?? '',
     workflowIndexById,
@@ -380,31 +384,31 @@ export function createBundleLookup({
 }
 
 export type SubWorkflowTarget =
-  | { kind: 'local'; wfIndex: number; targetId: string }
-  | { kind: 'remote'; sourceName: string; entry: SubArazzoSourceEntry; targetId: string; outputs: Map<string, ast.SchemaNode> }
+  | { kind: 'local'; workflowIndex: number; targetId: string }
+  | { kind: 'remote'; sourceName: string; entry: ArazzoSourceEntry; targetId: string; outputs: Map<string, ast.SchemaNode> }
 
 export function resolveSubWorkflowTarget({
-  wf,
+  workflow,
   step,
   stepPointer,
   lookup,
-  subArazzoSources,
+  arazzoSources,
 }: {
-  wf: ArazzoWorkflow
+  workflow: ArazzoWorkflow
   step: NonNullable<ArazzoWorkflow['steps']>[number]
   stepPointer: string
-  lookup: Pick<BundleLookup, 'knownSubArazzoNames' | 'workflowIndexById' | 'defaultArazzoSourceName'>
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  lookup: Pick<BundleLookup, 'knownArazzoNames' | 'workflowIndexById' | 'defaultArazzoSourceName'>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
 }): SubWorkflowTarget {
   const subRef = step.workflowId!
-  const { sourceName, targetId } = parseOperationRef({ expr: subRef, defaultSourceName: '', knownSources: lookup.knownSubArazzoNames })
+  const { sourceName, targetId } = parseOperationRef({ expr: subRef, defaultSourceName: '', knownSources: lookup.knownArazzoNames })
 
   if (!sourceName && lookup.workflowIndexById.has(targetId)) {
-    return { kind: 'local', wfIndex: lookup.workflowIndexById.get(targetId)!, targetId }
+    return { kind: 'local', workflowIndex: lookup.workflowIndexById.get(targetId)!, targetId }
   }
 
   const resolvedName = sourceName || lookup.defaultArazzoSourceName
-  const entry = resolvedName ? subArazzoSources.get(resolvedName) : undefined
+  const entry = resolvedName ? arazzoSources.get(resolvedName) : undefined
   const outputs = entry?.bundle.workflowOutputSchemas.get(targetId)
   if (entry && outputs) {
     return { kind: 'remote', sourceName: resolvedName, entry, targetId, outputs }
@@ -413,7 +417,7 @@ export function resolveSubWorkflowTarget({
   throw new Diagnostics.Error({
     code: Diagnostics.code.refNotFound,
     severity: 'error',
-    message: `Workflow '${wf.workflowId}' step '${step.stepId}' references unknown sub-workflow '${subRef}'.`,
+    message: `Workflow '${workflow.workflowId}' step '${step.stepId}' references unknown sub-workflow '${subRef}'.`,
     help: 'Check that the `workflowId` exists in this document or in a referenced `arazzo` entry under `sourceDescriptions`.',
     location: { kind: 'operation', pointer: stepPointer },
   })
@@ -422,11 +426,11 @@ export function resolveSubWorkflowTarget({
 export function assertNotCyclicWorkflow({
   visiting,
   workflowId,
-  wfIndex,
+  workflowIndex,
 }: {
   visiting: ReadonlySet<string>
   workflowId: string | undefined
-  wfIndex: number
+  workflowIndex: number
 }): void {
   if (!workflowId || !visiting.has(workflowId)) return
   throw new Diagnostics.Error({
@@ -434,39 +438,39 @@ export function assertNotCyclicWorkflow({
     severity: 'error',
     message: `Circular sub-workflow reference involving "${workflowId}".`,
     help: 'Break the recursive `workflowId` loop between workflows.',
-    location: { kind: 'operation', pointer: `#/workflows/${wfIndex}` },
+    location: { kind: 'operation', pointer: `#/workflows/${workflowIndex}` },
   })
 }
 
 function validateStepTarget({
-  wf,
-  wfIndex,
+  workflow,
+  workflowIndex,
   step,
   stepIndex,
   doc,
   lookup,
-  subArazzoSources,
+  arazzoSources,
   oasSources,
   onLocalWorkflow,
 }: {
-  wf: ArazzoWorkflow
-  wfIndex: number
+  workflow: ArazzoWorkflow
+  workflowIndex: number
   step: NonNullable<ArazzoWorkflow['steps']>[number]
   stepIndex: number
   doc: ArazzoDocument
   lookup: BundleLookup
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
   oasSources: ReadonlyMap<string, OasSourceEntry>
-  onLocalWorkflow: (wfIndex: number) => void
+  onLocalWorkflow: (workflowIndex: number) => void
 }): { refError?: InstanceType<typeof Diagnostics.Error>; issue?: SpecIssue } {
-  const stepPointer = `#/workflows/${wfIndex}/steps/${stepIndex}`
+  const stepPointer = `#/workflows/${workflowIndex}/steps/${stepIndex}`
   try {
     if (step.workflowId) {
-      const target = resolveSubWorkflowTarget({ wf, step, stepPointer, lookup, subArazzoSources })
-      if (target.kind === 'local') onLocalWorkflow(target.wfIndex)
+      const target = resolveSubWorkflowTarget({ workflow, step, stepPointer, lookup, arazzoSources })
+      if (target.kind === 'local') onLocalWorkflow(target.workflowIndex)
     } else {
       resolveOasStepTarget({
-        wf,
+        workflow,
         step,
         stepPointer,
         doc,
@@ -497,36 +501,46 @@ function validateStepTarget({
 export function validateBundleWorkflows({
   doc,
   oasSources,
-  subArazzoSources,
+  arazzoSources,
   priorIssues = [],
 }: {
   doc: ArazzoDocument
   oasSources: ReadonlyMap<string, OasSourceEntry>
-  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+  arazzoSources: ReadonlyMap<string, ArazzoSourceEntry>
   priorIssues?: ReadonlyArray<SpecIssue>
 }): Array<SpecIssue> {
-  const structuralIssues = [...priorIssues, ...collectSpecIssues({ doc, subArazzoSources, skipPreLoad: true })]
+  const structuralIssues = [...priorIssues, ...collectSpecIssues({ doc, arazzoSources, skipPreLoad: true })]
   const refIssues: Array<SpecIssue> = []
   let firstRefError: InstanceType<typeof Diagnostics.Error> | undefined
 
-  const lookup = createBundleLookup({ doc, oasSources, subArazzoSources })
+  const lookup = createBundleLookup({ doc, oasSources, arazzoSources })
   const validated = new Set<number>()
   const visiting = new Set<string>()
 
-  const checkWorkflow = (wfIndex: number): void => {
-    if (validated.has(wfIndex)) return
-    const wf = doc.workflows[wfIndex]!
-    assertNotCyclicWorkflow({ visiting, workflowId: wf.workflowId, wfIndex })
-    if (wf.workflowId) visiting.add(wf.workflowId)
+  const checkWorkflow = (workflowIndex: number): void => {
+    if (validated.has(workflowIndex)) return
+    const workflow = doc.workflows[workflowIndex]!
+    assertNotCyclicWorkflow({ visiting, workflowId: workflow.workflowId, workflowIndex })
+    if (workflow.workflowId) visiting.add(workflow.workflowId)
     try {
-      for (const [stepIndex, step] of (wf.steps ?? []).entries()) {
-        const res = validateStepTarget({ wf, wfIndex, step, stepIndex, doc, lookup, subArazzoSources, oasSources, onLocalWorkflow: checkWorkflow })
+      for (const [stepIndex, step] of (workflow.steps ?? []).entries()) {
+        const res = validateStepTarget({
+          workflow,
+          workflowIndex,
+          step,
+          stepIndex,
+          doc,
+          lookup,
+          arazzoSources,
+          oasSources,
+          onLocalWorkflow: checkWorkflow,
+        })
         if (res.refError) firstRefError ??= res.refError
         if (res.issue) refIssues.push(res.issue)
       }
-      validated.add(wfIndex)
+      validated.add(workflowIndex)
     } finally {
-      if (wf.workflowId) visiting.delete(wf.workflowId)
+      if (workflow.workflowId) visiting.delete(workflow.workflowId)
     }
   }
 

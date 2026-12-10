@@ -42,7 +42,7 @@ export function pickExtensions(source: object | null | undefined): Record<string
   return Object.fromEntries(keys.map((key) => [key, (source as Record<string, unknown>)[key]]))
 }
 
-function invalidDocError(message: string, help: string, pointer?: string): InstanceType<typeof Diagnostics.Error> {
+function createInvalidDocError(message: string, help: string, pointer?: string): InstanceType<typeof Diagnostics.Error> {
   return new Diagnostics.Error({
     code: Diagnostics.code.invalidDocument,
     severity: 'error',
@@ -60,7 +60,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function assertArazzoDocument(doc: unknown, origin?: string): asserts doc is ArazzoDocument {
   const suffix = origin ? ` at ${origin}` : ''
   if (!isPlainRecord(doc)) {
-    throw invalidDocError(
+    throw createInvalidDocError(
       `Expected an Arazzo document${suffix}, but found empty or non-object content.`,
       'Point `input` at a valid Arazzo 1.0 or 1.1 specification in YAML or JSON.',
     )
@@ -68,18 +68,18 @@ function assertArazzoDocument(doc: unknown, origin?: string): asserts doc is Ara
 
   const candidate = doc as Partial<ArazzoDocument>
   if (typeof candidate.arazzo !== 'string' || !candidate.arazzo.startsWith('1.')) {
-    throw invalidDocError(
+    throw createInvalidDocError(
       `Expected an Arazzo 1.x document${suffix}, but received version '${String(candidate.arazzo)}'.`,
       'Set `arazzo` to a 1.x version string such as `"1.0.0"` or `"1.1.0"`.',
     )
   }
 
   if (!isPlainRecord(candidate.info)) {
-    throw invalidDocError(`Arazzo document${suffix} must declare an \`info\` object.`, 'Add an `info` block with `title` and `version`.', '#/info')
+    throw createInvalidDocError(`Arazzo document${suffix} must declare an \`info\` object.`, 'Add an `info` block with `title` and `version`.', '#/info')
   }
 
   if (!Array.isArray(candidate.workflows)) {
-    throw invalidDocError(
+    throw createInvalidDocError(
       `Arazzo document${suffix} must declare a \`workflows\` array.`,
       'Add a `workflows` array declaring at least one workflow.',
       '#/workflows',

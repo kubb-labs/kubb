@@ -261,11 +261,11 @@ function hasBodyContent(res: ast.ResponseNode): boolean {
 /**
  * Picks the primary 2xx response node from an operation, preferring responses that declare body content.
  */
-function pickSuccessResponse(op: ast.OperationNode): ast.ResponseNode | undefined {
+function pickSuccessResponse(operation: ast.OperationNode): ast.ResponseNode | undefined {
   let best: ast.ResponseNode | undefined
   let bestRank = 4
 
-  for (const res of op.responses) {
+  for (const res of operation.responses) {
     if (!res.statusCode.startsWith('2')) continue
     const isPreferred = res.statusCode === '200' || res.statusCode === '201'
     const rank = (hasBodyContent(res) ? 0 : 2) + (isPreferred ? 0 : 1)
@@ -282,22 +282,22 @@ function pickSuccessResponse(op: ast.OperationNode): ast.ResponseNode | undefine
 /**
  * Picks the primary 2xx success response schema from an operation node (preferring JSON media types).
  */
-function pickSuccessResponseSchema(op: ast.OperationNode): ast.SchemaNode | undefined {
-  const res = pickSuccessResponse(op)
+function pickSuccessResponseSchema(operation: ast.OperationNode): ast.SchemaNode | undefined {
+  const res = pickSuccessResponse(operation)
   return res ? findPreferredContent(res) : undefined
 }
 
 function inferResponseHeader({
   headerExpr,
-  currentOp,
+  operation,
   unknownType,
 }: {
   headerExpr: string
-  currentOp: ast.OperationNode | undefined
+  operation: ast.OperationNode | undefined
   unknownType: AdapterArazzoResolvedOptions['unknownType']
 }): ast.SchemaNode {
   const headerName = headerExpr.toLowerCase()
-  const successRes = currentOp ? pickSuccessResponse(currentOp) : undefined
+  const successRes = operation ? pickSuccessResponse(operation) : undefined
   const headerParam = successRes?.headers?.find((header) => header.name.toLowerCase() === headerName)
   return headerParam ? inlineResolvedSchema(headerParam.schema, unknownType) : ast.factory.createSchema({ type: 'string', primitive: 'string' })
 }
@@ -321,30 +321,30 @@ function inferStepOutputRef({
 
 function inferSubWorkflowOutputRef({
   expr,
-  currentSubWfOutputs,
+  subWorkflowOutputs,
   unknownType,
 }: {
   expr: string
-  currentSubWfOutputs: Map<string, ast.SchemaNode> | undefined
+  subWorkflowOutputs: Map<string, ast.SchemaNode> | undefined
   unknownType: AdapterArazzoResolvedOptions['unknownType']
 }): ast.SchemaNode {
   const afterPrefix = expr.slice('$outputs.'.length)
   const tailIdx = afterPrefix.search(/[.#]/)
   const outKey = tailIdx === -1 ? afterPrefix : afterPrefix.slice(0, tailIdx)
-  const found = outKey ? currentSubWfOutputs?.get(outKey) : undefined
+  const found = outKey ? subWorkflowOutputs?.get(outKey) : undefined
   return walkExprSuffix({ root: found, suffix: tailIdx === -1 ? '' : afterPrefix.slice(tailIdx), unknownType })
 }
 
 function inferResponseBodyExpr({
   clean,
-  currentOp,
+  operation,
   unknownType,
 }: {
   clean: string
-  currentOp: ast.OperationNode | undefined
+  operation: ast.OperationNode | undefined
   unknownType: AdapterArazzoResolvedOptions['unknownType']
 }): ast.SchemaNode {
-  const bodySchema = currentOp ? pickSuccessResponseSchema(currentOp) : undefined
+  const bodySchema = operation ? pickSuccessResponseSchema(operation) : undefined
   return walkExprSuffix({ root: bodySchema, suffix: clean.slice('$response.body'.length), unknownType })
 }
 
@@ -352,29 +352,29 @@ function inferPrefixedExpr(
   clean: string,
   {
     stepOutputMap,
-    currentOp,
-    currentSubWfOutputs,
+    operation,
+    subWorkflowOutputs,
     inputSchema,
     unknownType,
   }: {
     stepOutputMap: Map<string, Map<string, ast.SchemaNode>>
-    currentOp?: ast.OperationNode
-    currentSubWfOutputs?: Map<string, ast.SchemaNode>
+    operation?: ast.OperationNode
+    subWorkflowOutputs?: Map<string, ast.SchemaNode>
     inputSchema?: ast.SchemaNode
     unknownType: AdapterArazzoResolvedOptions['unknownType']
   },
 ): ast.SchemaNode {
   if (clean.startsWith('$response.header.')) {
-    return inferResponseHeader({ headerExpr: clean.slice('$response.header.'.length), currentOp, unknownType })
+    return inferResponseHeader({ headerExpr: clean.slice('$response.header.'.length), operation, unknownType })
   }
   if (/^\$response\.body(?:$|[#.])/.test(clean)) {
-    return inferResponseBodyExpr({ clean, currentOp, unknownType })
+    return inferResponseBodyExpr({ clean, operation, unknownType })
   }
   if (/^\$inputs(?:[.#]|$)/.test(clean)) {
     return walkExprSuffix({ root: inputSchema, suffix: clean.slice('$inputs'.length), unknownType })
   }
   if (clean.startsWith('$outputs.')) {
-    return inferSubWorkflowOutputRef({ expr: clean, currentSubWfOutputs, unknownType })
+    return inferSubWorkflowOutputRef({ expr: clean, subWorkflowOutputs, unknownType })
   }
   if (clean.startsWith('$steps.')) {
     return inferStepOutputRef({ expr: clean, stepOutputMap, unknownType })
@@ -388,22 +388,22 @@ function inferPrefixedExpr(
 export function inferExprSchema({
   expr,
   stepOutputMap,
-  currentOp,
-  currentSubWfOutputs,
+  operation,
+  subWorkflowOutputs,
   inputSchema,
   unknownType = 'unknown',
 }: {
   expr: string
   stepOutputMap: Map<string, Map<string, ast.SchemaNode>>
-  currentOp?: ast.OperationNode
-  currentSubWfOutputs?: Map<string, ast.SchemaNode>
+  operation?: ast.OperationNode
+  subWorkflowOutputs?: Map<string, ast.SchemaNode>
   inputSchema?: ast.SchemaNode
   unknownType?: AdapterArazzoResolvedOptions['unknownType']
 }): ast.SchemaNode {
   const clean = expr.trim()
   const wrapped = /^\{(\$[^}]+)\}$/.exec(clean)
   if (wrapped?.[1] && !wrapped[1].includes('{')) {
-    return inferExprSchema({ expr: wrapped[1], stepOutputMap, currentOp, currentSubWfOutputs, inputSchema, unknownType })
+    return inferExprSchema({ expr: wrapped[1], stepOutputMap, operation, subWorkflowOutputs, inputSchema, unknownType })
   }
 
   if (clean.includes('{') && clean.includes('}')) {
@@ -413,5 +413,5 @@ export function inferExprSchema({
     return ast.factory.createSchema({ type: 'integer', primitive: 'integer' })
   }
 
-  return inferPrefixedExpr(clean, { stepOutputMap, currentOp, currentSubWfOutputs, inputSchema, unknownType })
+  return inferPrefixedExpr(clean, { stepOutputMap, operation, subWorkflowOutputs, inputSchema, unknownType })
 }
