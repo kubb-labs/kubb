@@ -1,6 +1,6 @@
 {
   "name": "@kubb/build",
-  "version": "5.40.1",
+  "version": "5.41.0",
   "description": "Generates a Kubb project, packs it as an npm package, and publishes it to Kubb Studio as a build. Used by `kubb studio build`.",
   "keywords": [
     "build",
