@@ -13,7 +13,7 @@ navigation:
 
 # Give an assistant the Kubb docs
 
-An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, not an older version.
+An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5.
 
 ## Context7 {#context7}
 
