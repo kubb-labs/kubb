@@ -79,24 +79,26 @@ Open the CI runner's editor in Studio to read its latest unexpired package, comm
 
 ## Install the build
 
-Add the registry key to `.npmrc`, then run an install command from the build result. A release prints one command for its version and one for the latest release of the package. A pull request preview, or a build without a name or a version, prints one command. pnpm and Yarn use the same URLs and `.npmrc`.
-
-The latest URL serves the newest release of that package name in your organization. It never serves a pull request preview, so install a preview by its version URL. Use the version URL to install one fixed build.
+Studio serves builds as an npm registry. Add the registry for your package's scope and the registry key to `.npmrc`:
 
 ```ini [.npmrc]
+@acme:registry=https://kubb.studio/packages/
 //kubb.studio/:_authToken=${KUBB_REGISTRY_TOKEN}
 ```
 
-```shell [Terminal]
-# One version, such as @acme/api at 1.2.0
-npm i https://kubb.studio/packages/@acme/api/-/api-1.2.0.tgz
+Then install by name. `latest` is the newest release, and `preview` is the newest pull request preview:
 
-# The latest release
-npm i https://kubb.studio/packages/@acme/api.tgz
+```shell [Terminal]
+npm i @acme/api           # the latest release
+npm i @acme/api@1.2.0     # one version
+npm i @acme/api@preview   # the newest preview
 ```
 
-Yarn 1 also needs the registry for the package's scope, or the install fails with HTTP 403:
+pnpm and Yarn read the same `.npmrc`. Open `https://kubb.studio/packages/@acme/api` in a browser to see every version and its install command.
 
-```ini [.npmrc]
-@<scope>:registry=https://kubb.studio/
+A package without a scope installs by URL instead. The build result prints these commands:
+
+```shell [Terminal]
+npm i https://kubb.studio/packages/api/-/api-1.2.0.tgz  # one version
+npm i https://kubb.studio/packages/api.tgz              # the latest release
 ```
