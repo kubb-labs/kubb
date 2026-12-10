@@ -1347,9 +1347,13 @@ describe('adapterOas options', () => {
     )
     const discriminants = car?.members?.map((member) => ast.schema.narrow(ast.schema.narrow(member, 'intersection')?.members?.at(-1), 'object')?.properties[0])
 
-    // A copy named apart from the member's own enum, such as `TypeEnum`, is lifted into one shared enum
-    // that holds only the first value. Printed as a TypeScript enum, it also differs from `Sedan.type`.
     expect(node.schemas.map((schema) => schema.name)).not.toContain('TypeEnum')
+    if (enums === 'root') {
+      expect(node.schemas.filter((schema) => schema.name?.endsWith('TypeEnum'))).toMatchObject([
+        { name: 'SedanTypeEnum', enumValues: ['Sedan'] },
+        { name: 'SUVTypeEnum', enumValues: ['SUV'] },
+      ])
+    }
     expect(discriminants).toMatchObject(
       enums === 'root'
         ? [
@@ -1361,6 +1365,39 @@ describe('adapterOas options', () => {
             { name: 'type', required: true, schema: { type: 'enum', name: 'SUVTypeEnum', enumValues: ['SUV'] } },
           ],
     )
+  })
+
+  it('types the required discriminator of a renamed member with its own enum', async () => {
+    const child = (value: string) => ({
+      oneOf: [{ $ref: '#/components/schemas/Vehicle' }],
+      properties: { type: { type: 'string', enum: [value] } },
+    })
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          Vehicle: { type: 'object', required: ['type'], properties: { type: { type: 'string' } } },
+          Sedan: child('Sedan'),
+          sedan: child('sedan'),
+          Car: {
+            oneOf: [{ $ref: '#/components/schemas/Sedan' }, { $ref: '#/components/schemas/sedan' }],
+            discriminator: { propertyName: 'type', mapping: { Sedan: '#/components/schemas/Sedan', sedan: '#/components/schemas/sedan' } },
+          },
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
+    const car = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Car'),
+      'union',
+    )
+    const discriminants = car?.members?.map((member) => ast.schema.narrow(ast.schema.narrow(member, 'intersection')?.members?.at(-1), 'object')?.properties[0])
+
+    expect(node.schemas.filter((schema) => schema.name?.endsWith('TypeEnum'))).toMatchObject([
+      { name: 'SedanTypeEnum', enumValues: ['Sedan'] },
+      { name: 'Sedan2TypeEnum', enumValues: ['sedan'] },
+    ])
+    expect(discriminants).toMatchObject([{ schema: { type: 'ref', name: 'SedanTypeEnum' } }, { schema: { type: 'ref', name: 'Sedan2TypeEnum' } }])
   })
 
   it('applies enumSuffix to an inline enum on a parameter', async () => {

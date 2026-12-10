@@ -246,18 +246,28 @@ export function findEnumMemberOf({
     })
 }
 
+type RequireDiscriminatorOptions = {
+  node: ast.SchemaNode
+  propertyName: string
+  parse: ParseFn
+  refs: Refs
+}
+
 /**
  * Keeps the discriminator of a pinned member required. When the member declares it optional, the
  * member is intersected with the same property schema marked required, which never collapses to `never`.
  *
- * `definition` is the member's schema parsed under its own name. Its inline enum carries the name the
- * member's own type uses, such as `SedanTypeEnum`, so the copy prints as that same enum. A copy typed
- * with a TypeScript enum and intersected with a different enum or a literal would be `never`.
+ * A `$ref` member is parsed again under its emitted name, so the copy carries the name of the member's
+ * own enum, such as `SedanTypeEnum`, and prints as that enum.
  */
-function requireDiscriminator({ node, definition, propertyName }: { node: ast.SchemaNode; definition: ast.SchemaNode; propertyName: string }): ast.SchemaNode {
+function requireDiscriminator({ node, propertyName, parse, refs }: RequireDiscriminatorOptions): ast.SchemaNode {
   const properties = ast.schema.findProperties({ node, propertyName })
-  if (!properties.some((property) => ast.schema.getLiterals(property.schema).length > 0) || properties.some((property) => property.required)) return node
+  if (properties.some((property) => property.required)) return node
+  if (!properties.some((property) => ast.schema.getLiterals(property.schema).length > 0)) return node
 
+  const refNode = ast.schema.narrow(node, 'ref')
+  const target = refNode?.ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(refNode.ref, { report: false }) : null
+  const definition = target ? parse({ schema: target, name: ast.ref.getName(refNode) }) : node
   const pinned = ast.schema.findProperties({ node: definition, propertyName }).find((property) => ast.schema.getLiterals(property.schema).length > 0)
   if (!pinned) return node
 
@@ -268,7 +278,7 @@ function requireDiscriminator({ node, definition, propertyName }: { node: ast.Sc
       ast.factory.createSchema({
         type: 'object',
         primitive: 'object',
-        properties: [ast.factory.createProperty({ name: propertyName, schema: { ...pinned.schema, optional: undefined }, required: true })],
+        properties: [ast.factory.createProperty({ name: propertyName, schema: pinned.schema, required: true })],
       }),
     ],
   })
@@ -372,14 +382,6 @@ export function narrowUnionMembers({
     return pinned.length > 0 && pinned.every((value) => values.some((mapped) => mapped === value))
   }
 
-  // The component a member `$ref`s, parsed under its own name, so its inline enums carry the names its own type uses.
-  // An inline member has no such definition, so `fallback` is used.
-  function parseDefinition(ref: string | undefined, fallback: ast.SchemaNode): ast.SchemaNode {
-    const target = ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(ref, { report: false }) : null
-
-    return target ? parse({ schema: target, name: ast.ref.getName(ref!) }) : fallback
-  }
-
   const defaultRef = getDefaultMappingRef(discriminator)
 
   return unionMembers.map((s) => {
@@ -396,7 +398,7 @@ export function narrowUnionMembers({
       return memberNode
     }
     if (mappedValues.length > 0 && isPinnedToMapping({ node: memberNode, values: discriminatorValues })) {
-      return requireDiscriminator({ node: memberNode, definition: parseDefinition(ref, memberNode), propertyName: discriminator.propertyName })
+      return requireDiscriminator({ node: memberNode, propertyName: discriminator.propertyName, parse, refs })
     }
 
     const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })
