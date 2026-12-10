@@ -18,14 +18,14 @@ export type SubArazzoSourceEntry = {
   bundle: ParsedArazzoBundle
 }
 
-export const SOURCE_DESC_PREFIX = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.(.+)$/
+const SOURCE_DESC_PREFIX = /^\$sourceDescriptions\.([A-Za-z0-9_-]+)\.(.+)$/
 const SOURCE_PATH_EXPR = /^\{\$sourceDescriptions\.([A-Za-z0-9_-]+)\.url\}(#.*)$/
 
 /**
  * Parses an operation or workflow reference such as `$sourceDescriptions.oas.getPet`,
  * `oas.getPet`, or `getPet`, preserving dots inside the target identifier.
  */
-export function parseOperationRef(expr: string, defaultSourceName: string, knownSources?: ReadonlySet<string>): { sourceName: string; targetId: string } {
+function parseOperationRef(expr: string, defaultSourceName: string, knownSources?: ReadonlySet<string>): { sourceName: string; targetId: string } {
   const clean = expr.trim()
   const fullMatch = SOURCE_DESC_PREFIX.exec(clean)
   if (fullMatch?.[1] && fullMatch[2]) {
@@ -44,7 +44,7 @@ export function parseOperationRef(expr: string, defaultSourceName: string, known
   return { sourceName: defaultSourceName, targetId: clean }
 }
 
-export function safeDecodePointer(pointer: string): string {
+function safeDecodePointer(pointer: string): string {
   try {
     return decodeURIComponent(pointer)
   } catch {
@@ -56,7 +56,7 @@ export function safeDecodePointer(pointer: string): string {
  * Parses an Arazzo `operationPath` such as `{$sourceDescriptions.clinic.url}#/paths/~1pets/get`
  * or `#/paths/~1pets/get` into its source description name and JSON pointer.
  */
-export function parseOperationPathRef(expr: string, doc: ArazzoDocument, defaultSourceName: string): { sourceName: string; pointer: string } | null {
+function parseOperationPathRef(expr: string, doc: ArazzoDocument, defaultSourceName: string): { sourceName: string; pointer: string } | null {
   const clean = expr.trim()
   const exprMatch = SOURCE_PATH_EXPR.exec(clean)
   if (exprMatch?.[1] && exprMatch[2]) {
@@ -76,7 +76,7 @@ export function parseOperationPathRef(expr: string, doc: ArazzoDocument, default
   return matchedSource ? { sourceName: matchedSource.name, pointer } : null
 }
 
-export function findMatchingOasOperation(oasInput: ast.InputNode, targetId: string): ast.HttpOperationNode | undefined {
+function findMatchingOasOperation(oasInput: ast.InputNode, targetId: string): ast.HttpOperationNode | undefined {
   const exact = oasInput.operations.find((op) => op.operationId === targetId)
   if (exact && ast.isHttpOperationNode(exact)) return exact
   const insensitive = oasInput.operations.find((op) => op.operationId.toLowerCase() === targetId.toLowerCase())
@@ -303,6 +303,78 @@ export function collectSpecIssues(doc: ArazzoDocument, subArazzoSources: Readonl
   return issues
 }
 
+export type BundleLookup = {
+  knownOasNames: Set<string>
+  knownSubArazzoNames: Set<string>
+  defaultOasSourceName: string
+  defaultArazzoSourceName: string
+  workflowIndexById: Map<string, number>
+}
+
+export function createBundleLookup({
+  doc,
+  oasSources,
+  subArazzoSources,
+}: {
+  doc: ArazzoDocument
+  oasSources: ReadonlyMap<string, OasSourceEntry>
+  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+}): BundleLookup {
+  const workflowIndexById = new Map<string, number>()
+  doc.workflows.forEach((wf, index) => {
+    if (wf.workflowId && !workflowIndexById.has(wf.workflowId)) {
+      workflowIndexById.set(wf.workflowId, index)
+    }
+  })
+  return {
+    knownOasNames: new Set(oasSources.keys()),
+    knownSubArazzoNames: new Set(subArazzoSources.keys()),
+    defaultOasSourceName: doc.sourceDescriptions?.find((src) => src.type === 'openapi')?.name ?? '',
+    defaultArazzoSourceName: doc.sourceDescriptions?.find((src) => src.type === 'arazzo')?.name ?? '',
+    workflowIndexById,
+  }
+}
+
+export type SubWorkflowTarget =
+  | { kind: 'local'; wfIndex: number; targetId: string }
+  | { kind: 'remote'; sourceName: string; entry: SubArazzoSourceEntry; targetId: string; outputs: Map<string, ast.SchemaNode> }
+
+export function resolveSubWorkflowTarget({
+  wf,
+  step,
+  stepPointer,
+  lookup,
+  subArazzoSources,
+}: {
+  wf: ArazzoWorkflow
+  step: NonNullable<ArazzoWorkflow['steps']>[number]
+  stepPointer: string
+  lookup: Pick<BundleLookup, 'knownSubArazzoNames' | 'workflowIndexById' | 'defaultArazzoSourceName'>
+  subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
+}): SubWorkflowTarget {
+  const subRef = step.workflowId!
+  const { sourceName, targetId } = parseOperationRef(subRef, '', lookup.knownSubArazzoNames)
+
+  if (!sourceName && lookup.workflowIndexById.has(targetId)) {
+    return { kind: 'local', wfIndex: lookup.workflowIndexById.get(targetId)!, targetId }
+  }
+
+  const resolvedName = sourceName || lookup.defaultArazzoSourceName
+  const entry = resolvedName ? subArazzoSources.get(resolvedName) : undefined
+  const outputs = entry?.bundle.workflowOutputSchemas.get(targetId)
+  if (entry && outputs) {
+    return { kind: 'remote', sourceName: resolvedName, entry, targetId, outputs }
+  }
+
+  throw new Diagnostics.Error({
+    code: Diagnostics.code.refNotFound,
+    severity: 'error',
+    message: `Workflow '${wf.workflowId}' step '${step.stepId}' references unknown sub-workflow '${subRef}'.`,
+    help: 'Check that the `workflowId` exists in this document or in a referenced `arazzo` entry under `sourceDescriptions`.',
+    location: { kind: 'operation', pointer: stepPointer },
+  })
+}
+
 /**
  * Validates every workflow's structure, cycles, and step targets without constructing AST nodes.
  */
@@ -316,18 +388,7 @@ export function validateBundleWorkflows({
   subArazzoSources: ReadonlyMap<string, SubArazzoSourceEntry>
 }): Array<SpecIssue> {
   const issues = collectSpecIssues(doc, subArazzoSources)
-  const knownOasNames = new Set(oasSources.keys())
-  const knownSubArazzoNames = new Set(subArazzoSources.keys())
-  const defaultOasSourceName = doc.sourceDescriptions?.find((src) => src.type === 'openapi')?.name ?? ''
-  const defaultArazzoSourceName = doc.sourceDescriptions?.find((src) => src.type === 'arazzo')?.name ?? ''
-
-  const workflowIndexById = new Map<string, number>()
-  doc.workflows.forEach((wf, index) => {
-    if (wf.workflowId && !workflowIndexById.has(wf.workflowId)) {
-      workflowIndexById.set(wf.workflowId, index)
-    }
-  })
-
+  const lookup = createBundleLookup({ doc, oasSources, subArazzoSources })
   const validated = new Set<number>()
   const visiting = new Set<string>()
 
@@ -348,26 +409,19 @@ export function validateBundleWorkflows({
       for (const [stepIndex, step] of (wf.steps ?? []).entries()) {
         const stepPointer = `#/workflows/${wfIndex}/steps/${stepIndex}`
         if (step.workflowId) {
-          const { sourceName, targetId } = parseOperationRef(step.workflowId, '', knownSubArazzoNames)
-          const hasRemote = sourceName ? Boolean(subArazzoSources.get(sourceName)?.bundle.workflowOutputSchemas.has(targetId)) : false
-          const hasLocal = !sourceName && workflowIndexById.has(targetId)
-          if (hasLocal) {
-            checkWorkflow(workflowIndexById.get(targetId)!)
-          } else if (
-            !hasRemote &&
-            !(!sourceName && defaultArazzoSourceName && subArazzoSources.get(defaultArazzoSourceName)?.bundle.workflowOutputSchemas.has(targetId))
-          ) {
-            throw new Diagnostics.Error({
-              code: Diagnostics.code.refNotFound,
-              severity: 'error',
-              message: `Workflow '${wf.workflowId}' step '${step.stepId}' references unknown sub-workflow '${step.workflowId}'.`,
-              help: 'Check that the `workflowId` exists in this document or in a referenced `arazzo` entry under `sourceDescriptions`.',
-              location: { kind: 'operation', pointer: stepPointer },
-            })
-          }
+          const target = resolveSubWorkflowTarget({ wf, step, stepPointer, lookup, subArazzoSources })
+          if (target.kind === 'local') checkWorkflow(target.wfIndex)
           continue
         }
-        resolveOasStepTarget({ wf, step, stepPointer, doc, defaultOasSourceName, knownOasNames, oasSources })
+        resolveOasStepTarget({
+          wf,
+          step,
+          stepPointer,
+          doc,
+          defaultOasSourceName: lookup.defaultOasSourceName,
+          knownOasNames: lookup.knownOasNames,
+          oasSources,
+        })
       }
       validated.add(wfIndex)
     } finally {

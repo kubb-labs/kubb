@@ -5,7 +5,16 @@ import { inferExprSchema } from './infer.ts'
 import { claimUniqueName, parseWorkflowInputs } from './inputs.ts'
 import { pickExtensions } from './load.ts'
 import type { AdapterArazzoResolvedOptions, ArazzoDocument, ArazzoWorkflow, ResolvedArazzoStep, ResolvedWorkflowExtension } from './types.ts'
-import { collectSpecIssues, parseOperationRef, resolveOasStepTarget, type OasSourceEntry, type SpecIssue, type SubArazzoSourceEntry } from './validate.ts'
+import {
+  collectSpecIssues,
+  createBundleLookup,
+  resolveOasStepTarget,
+  resolveSubWorkflowTarget,
+  type BundleLookup,
+  type OasSourceEntry,
+  type SpecIssue,
+  type SubArazzoSourceEntry,
+} from './validate.ts'
 
 export type WorkflowResolutionContext = {
   doc: ArazzoDocument
@@ -29,19 +38,15 @@ type ResolvedWorkflowEntry = {
   operationNode: ast.OperationNode
 }
 
-type ResolverState = WorkflowResolutionContext & {
-  knownOasNames: Set<string>
-  knownSubArazzoNames: Set<string>
-  defaultOasSourceName: string
-  defaultArazzoSourceName: string
-  workflowBaseNames: ReadonlyArray<string>
-  takenSchemaNames: Set<string>
-  inputSchemas: Map<number, ast.SchemaNode>
-  workflowIndexById: Map<string, number>
-  workflowOutputSchemas: Map<string, Map<string, ast.SchemaNode>>
-  resolvedResults: Map<number, ResolvedWorkflowEntry>
-  resolving: Set<string>
-}
+type ResolverState = WorkflowResolutionContext &
+  BundleLookup & {
+    workflowBaseNames: ReadonlyArray<string>
+    takenSchemaNames: Set<string>
+    inputSchemas: Map<number, ast.SchemaNode>
+    workflowOutputSchemas: Map<string, Map<string, ast.SchemaNode>>
+    resolvedResults: Map<number, ResolvedWorkflowEntry>
+    resolving: Set<string>
+  }
 
 function buildResolvedStep(step: NonNullable<ArazzoWorkflow['steps']>[number], target: ResolvedArazzoStep['target']): ResolvedArazzoStep {
   return {
@@ -85,36 +90,27 @@ function resolveSubWorkflowStep({
   stepOutputSchemas: Map<string, Map<string, ast.SchemaNode>>
   state: ResolverState
 }): ResolvedArazzoStep {
-  const subRef = step.workflowId!
-  const { sourceName, targetId } = parseOperationRef(subRef, '', state.knownSubArazzoNames)
-  const explicitSubSource = sourceName ? state.subArazzoSources.get(sourceName) : undefined
-  let resolvedSourceName = sourceName
-  let subSlug = state.arazzoSpecSlug
+  const target = resolveSubWorkflowTarget({ wf, step, stepPointer, lookup: state, subArazzoSources: state.subArazzoSources })
+  let resolvedSourceName: string
+  let subSlug: string
   let subOutputs: Map<string, ast.SchemaNode> | undefined
 
-  if (sourceName) {
-    if (explicitSubSource) {
-      subSlug = explicitSubSource.slug
-      subOutputs = explicitSubSource.bundle.workflowOutputSchemas.get(targetId)
-    }
-  } else if (state.workflowIndexById.has(targetId)) {
+  if (target.kind === 'local') {
     resolvedSourceName = state.arazzoSpecSlug
-    resolveWorkflowAt(state.workflowIndexById.get(targetId)!, state)
-    subOutputs = state.workflowOutputSchemas.get(targetId)
-  } else if (state.defaultArazzoSourceName) {
-    const fallbackSource = state.subArazzoSources.get(state.defaultArazzoSourceName)
-    if (fallbackSource) {
-      resolvedSourceName = state.defaultArazzoSourceName
-      subSlug = fallbackSource.slug
-      subOutputs = fallbackSource.bundle.workflowOutputSchemas.get(targetId)
-    }
+    subSlug = state.arazzoSpecSlug
+    resolveWorkflowAt(target.wfIndex, state)
+    subOutputs = state.workflowOutputSchemas.get(target.targetId)
+  } else {
+    resolvedSourceName = target.sourceName
+    subSlug = target.entry.slug
+    subOutputs = target.outputs
   }
 
   if (!subOutputs) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.refNotFound,
       severity: 'error',
-      message: `Workflow '${wf.workflowId}' step '${step.stepId}' references unknown sub-workflow '${subRef}'.`,
+      message: `Workflow '${wf.workflowId}' step '${step.stepId}' references unknown sub-workflow '${step.workflowId}'.`,
       help: 'Check that the `workflowId` exists in this document or in a referenced `arazzo` entry under `sourceDescriptions`.',
       location: { kind: 'operation', pointer: stepPointer },
     })
@@ -134,8 +130,8 @@ function resolveSubWorkflowStep({
     kind: 'workflow',
     sourceName: resolvedSourceName,
     arazzoSpecSlug: subSlug,
-    workflowId: targetId,
-    fnName: camelCase(targetId),
+    workflowId: target.targetId,
+    fnName: camelCase(target.targetId),
   })
 }
 
@@ -342,23 +338,12 @@ export async function resolveBundleWorkflows(context: WorkflowResolutionContext)
   const workflowBaseNames = doc.workflows.map((wf) => claimUniqueName(pascalCase(wf.workflowId || 'workflow'), takenBases))
   const { inputSchemas, extraSchemas, takenNames } = await parseWorkflowInputs({ doc, workflowBaseNames, options, signal })
 
-  const workflowIndexById = new Map<string, number>()
-  doc.workflows.forEach((wf, index) => {
-    if (wf.workflowId && !workflowIndexById.has(wf.workflowId)) {
-      workflowIndexById.set(wf.workflowId, index)
-    }
-  })
-
   const state: ResolverState = {
     ...context,
-    knownOasNames: new Set(oasSources.keys()),
-    knownSubArazzoNames: new Set(subArazzoSources.keys()),
-    defaultOasSourceName: doc.sourceDescriptions?.find((src) => src.type === 'openapi')?.name ?? '',
-    defaultArazzoSourceName: doc.sourceDescriptions?.find((src) => src.type === 'arazzo')?.name ?? '',
+    ...createBundleLookup({ doc, oasSources, subArazzoSources }),
     workflowBaseNames,
     takenSchemaNames: takenNames,
     inputSchemas,
-    workflowIndexById,
     workflowOutputSchemas: new Map(),
     resolvedResults: new Map(),
     resolving: new Set(),

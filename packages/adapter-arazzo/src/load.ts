@@ -6,8 +6,6 @@ import type { AdapterSource, Harness } from '@kubb/kit'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import type { ArazzoDocument } from './types.ts'
 
-export { urlRegExp }
-
 const toDiagnosticError: CreateSourceErrorFn = (diagnostic) => new Diagnostics.Error(diagnostic as ConstructorParameters<typeof Diagnostics.Error>[0])
 
 /**
