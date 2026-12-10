@@ -1,6 +1,6 @@
 ---
-'@kubb/ast': minor
-'@kubb/kit': minor
+'@kubb/ast': patch
+'@kubb/kit': patch
 '@kubb/adapter-oas': patch
 ---
 
