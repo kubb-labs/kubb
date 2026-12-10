@@ -403,6 +403,7 @@ export function convertUnion(context: ConvertContext): ast.SchemaNode {
     const members = narrowUnionMembers({
       unionMembers,
       discriminator,
+      discriminatorMode: context.discriminatorMode,
       sharedPropertiesNode,
       parentType: discriminator && propertyTypeOf({ schema, propertyName: discriminator.propertyName, refs }),
       parse,

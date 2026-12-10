@@ -130,6 +130,29 @@ describe('narrowUnionMembers', () => {
     expect(narrowedValues(cat!, 'petType')).toStrictEqual(['Cat'])
     expect(narrowedValues(dog!, 'petType')).toBeNull()
   })
+
+  it.each([
+    { discriminatorMode: 'preserve', outcome: 'skips', expected: [null, ['dog']] },
+    { discriminatorMode: 'propagate', outcome: 'narrows', expected: [['cat'], ['dog']] },
+  ] as const)('$outcome a mapped member that already pins its mapped value in $discriminatorMode mode', ({ discriminatorMode, expected }) => {
+    const { refs, parse } = setup({
+      Cat: { type: 'object', properties: { petType: ref('CatType') } },
+      CatType: { type: 'string', enum: ['cat'] },
+      Dog: { type: 'object', properties: { petType: { type: 'string', enum: ['dog', 'puppy'] } } },
+    })
+
+    const members = narrowUnionMembers({
+      unionMembers: [ref('Cat'), ref('Dog')],
+      discriminator: { propertyName: 'petType', mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' } },
+      discriminatorMode,
+      sharedPropertiesNode: undefined,
+      parse,
+      name: 'Pet',
+      refs,
+    })
+
+    expect(members.map((member) => narrowedValues(member, 'petType'))).toStrictEqual(expected)
+  })
 })
 
 describe('extractDiscriminatedAllOfMembers', () => {

@@ -2,7 +2,7 @@ import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
 import { isDiscriminator, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
-import type { DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
+import type { AdapterOasResolvedOptions, DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
@@ -189,6 +189,45 @@ function isObjectLike(member: unknown, refs: Refs): boolean {
   return Array.isArray(type) ? type.includes('object') : type === 'object'
 }
 
+function literalValues(schema: SchemaObject): Array<unknown> | null {
+  if (schema.const !== undefined) return [schema.const]
+
+  return Array.isArray(schema.enum) ? schema.enum : null
+}
+
+/**
+ * Returns the values a schema, or a schema it composes, pins `propertyName` to, or `null` when the property stays open.
+ */
+function pinnedValues({
+  schema,
+  propertyName,
+  refs,
+  seen,
+}: {
+  schema: SchemaObject
+  propertyName: string
+  refs: Refs
+  seen: Set<string>
+}): Array<unknown> | null {
+  const prop = schema.properties?.[propertyName]
+  const resolved = prop && isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : (prop as SchemaObject | undefined)
+  // The OpenAPI 3.1 nullable form `anyOf: [{ enum }, { type: 'null' }]` pins the value, a plain `string` member does not.
+  const members = ((resolved?.anyOf ?? resolved?.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
+  const memberValues = members.length > 0 && members.every(literalValues) ? members.flatMap((member) => literalValues(member) ?? []) : null
+  const own = resolved ? (literalValues(resolved) ?? memberValues) : null
+  if (own) return own.filter((value) => value !== null)
+
+  for (const member of (schema.allOf ?? schema.oneOf ?? schema.anyOf ?? []) as Array<SchemaObject | ReferenceObject>) {
+    if (isReference(member) && seen.has(member.$ref)) continue
+    if (isReference(member)) seen.add(member.$ref)
+    const resolvedMember = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : member
+    const values = resolvedMember ? pinnedValues({ schema: resolvedMember, propertyName, refs, seen }) : null
+    if (values) return values
+  }
+
+  return null
+}
+
 /**
  * Narrows each `oneOf`/`anyOf` member with its discriminant value, intersecting the member's own
  * node with either the shared-properties slice carrying that value, or a synthetic discriminant
@@ -199,6 +238,7 @@ function isObjectLike(member: unknown, refs: Refs): boolean {
 export function narrowUnionMembers({
   unionMembers,
   discriminator,
+  discriminatorMode = 'preserve',
   sharedPropertiesNode,
   parentType,
   parse,
@@ -207,6 +247,7 @@ export function narrowUnionMembers({
 }: {
   unionMembers: Array<unknown>
   discriminator: DiscriminatorObject | undefined
+  discriminatorMode?: AdapterOasResolvedOptions['discriminator']
   sharedPropertiesNode: ast.SchemaNode | undefined
   parentType?: unknown
   parse: ParseFn
@@ -236,32 +277,19 @@ export function narrowUnionMembers({
     const variant = refs.resolve<SchemaObject>(member.$ref, { report: false })
     if (!variant) return null
 
-    const propertyName = discriminator.propertyName
     // Intersecting two different literals on the same property collapses it to `never`,
     // so skip folding the implicit name when the variant already pins the discriminator.
-    const seen = new Set([member.$ref])
+    return pinnedValues({ schema: variant, propertyName: discriminator.propertyName, refs, seen: new Set([member.$ref]) }) ? null : value
+  }
 
-    /** Whether the variant, or a schema it composes, pins the discriminator property to literal values. */
-    function constrains(v: SchemaObject): boolean {
-      const prop = v.properties?.[propertyName]
-      const resolved = prop && isReference(prop) ? refs.resolve<SchemaObject>(prop.$ref, { report: false }) : (prop as SchemaObject | undefined)
-      const pins = (candidate: SchemaObject) => Array.isArray(candidate.enum) || candidate.const !== undefined
-      // The OpenAPI 3.1 nullable form `anyOf: [{ enum }, { type: 'null' }]` pins the value, a plain `string` member does not.
-      const members = ((resolved?.anyOf ?? resolved?.oneOf ?? []) as Array<SchemaObject>).filter((member) => member.type !== 'null')
-      if (resolved && (pins(resolved) || (members.length > 0 && members.every(pins)))) return true
-      const composition = v.allOf ?? v.oneOf ?? v.anyOf
-      if (!composition) return false
+  // A named TypeScript enum intersected with the same literal is `never`, so preserve mode keeps a member that already pins its mapped values as is.
+  function pinsMappedValues(member: unknown, values: Array<DiscriminatorValue>): boolean {
+    if (discriminatorMode !== 'preserve' || !discriminator) return false
+    const schema = isReference(member) ? refs.resolve<SchemaObject>(member.$ref, { report: false }) : (member as SchemaObject | undefined)
+    const seen = new Set(isReference(member) ? [member.$ref] : [])
+    const pinned = schema ? pinnedValues({ schema, propertyName: discriminator.propertyName, refs, seen }) : null
 
-      return composition.some((m) => {
-        if (!isReference(m)) return constrains(m as SchemaObject)
-        if (seen.has(m.$ref)) return false
-        seen.add(m.$ref)
-        const r = refs.resolve<SchemaObject>(m.$ref, { report: false })
-        return r ? constrains(r) : false
-      })
-    }
-
-    return constrains(variant) ? null : value
+    return !!pinned?.length && pinned.every((value) => values.some((mapped) => mapped === value))
   }
 
   const defaultRef = getDefaultMappingRef(discriminator)
@@ -276,7 +304,7 @@ export function narrowUnionMembers({
     const discriminatorValues = typedKeys({ keys: mappedValues.length ? mappedValues : implicitValue ? [implicitValue] : [], propertyType })
     const memberNode = parse({ schema: s as SchemaObject, name })
 
-    if (!discriminatorValues.length || !discriminator || !isObjectLike(s, refs)) {
+    if (!discriminatorValues.length || !discriminator || !isObjectLike(s, refs) || (mappedValues.length > 0 && pinsMappedValues(s, discriminatorValues))) {
       return memberNode
     }
 

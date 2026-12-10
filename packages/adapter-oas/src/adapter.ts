@@ -129,7 +129,13 @@ class Adapter {
 
       const refs = createRefs(document)
       const { schemas, renames, pointers } = getSchemas(document, { contentType: this.#settings.contentType }, refs)
-      const parseSchema = createSchemaParser({ document, refs, renames, options: this.#parserOptions }).parse
+      const parseSchema = createSchemaParser({
+        document,
+        refs,
+        renames,
+        options: this.#parserOptions,
+        discriminatorMode: this.#settings.discriminator,
+      }).parse
 
       return groupUnsupportedFormats(() => this.#parseInput({ document, refs, schemas, pointers, parseSchema }))
     })().catch((error: unknown) => {
