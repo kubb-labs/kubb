@@ -61,10 +61,29 @@ export function buildDiscriminatorChildMap(schemas: Array<ast.SchemaNode>): Map<
  * the discriminant property).
  *
  * A child declared with `allOf` parses to an intersection rather than an object, so the
- * discriminant is intersected on as an extra member instead.
+ * discriminant is intersected on as an extra member instead. A child that is only an alias,
+ * such as a single-member `allOf: [$ref]`, parses to a ref, so it becomes an intersection of
+ * that ref and the discriminant, and the shared target stays as it is.
  */
 export function patchDiscriminatorNode(node: ast.SchemaNode, entry: { propertyName: string; enumValues: Array<string | number | boolean> }): ast.SchemaNode {
   const { propertyName, enumValues } = entry
+
+  const refNode = ast.schema.narrow(node, 'ref')
+  if (refNode?.ref) {
+    const { name, pointer, title, description, deprecated, ...target } = refNode
+    const intersectionNode = ast.factory.createSchema({
+      type: 'intersection',
+      name,
+      pointer,
+      title,
+      description,
+      deprecated,
+      members: [{ ...target, name: ast.ref.getName(refNode.ref) }],
+    })
+
+    return patchDiscriminatorNode(intersectionNode, entry)
+  }
+
   const enumSchema = ast.factory.createSchema({ type: 'enum', enumValues })
   const newProp = ast.factory.createProperty({ name: propertyName, required: true, schema: enumSchema })
 

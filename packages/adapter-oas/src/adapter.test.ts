@@ -598,6 +598,71 @@ describe('adapterOas options', () => {
     expect(cat?.properties[0]).toMatchObject({ name: 'petType', required: true, schema: { type: 'enum', enumValues: ['cat'] } })
   })
 
+  const aliasChildSpec = {
+    ...minimalSpec,
+    components: {
+      schemas: {
+        Union: {
+          oneOf: [{ $ref: '#/components/schemas/IntermediaryOne' }, { $ref: '#/components/schemas/IntermediaryTwo' }],
+          discriminator: {
+            propertyName: 'type',
+            mapping: { one: '#/components/schemas/IntermediaryOne', two: '#/components/schemas/IntermediaryTwo' },
+          },
+        },
+        IntermediaryOne: { allOf: [{ $ref: '#/components/schemas/Target' }, { required: ['value'] }] },
+        IntermediaryTwo: { allOf: [{ $ref: '#/components/schemas/Target' }] },
+        Unused: { allOf: [{ $ref: '#/components/schemas/Target' }] },
+        Target: { type: 'object', properties: { value: { type: 'string' } } },
+      },
+    },
+  }
+
+  it('pins the discriminator on a child that is a single-member allOf alias for discriminator: propagate', async () => {
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: aliasChildSpec })
+    const byName = (name: string) => node.schemas.find((schema) => schema.name === name)
+
+    const one = ast.schema.narrow(byName('IntermediaryOne'), 'intersection')
+    const two = ast.schema.narrow(byName('IntermediaryTwo'), 'intersection')
+
+    expect(one?.members?.at(-1)).toMatchObject({ type: 'object', properties: [{ name: 'type', schema: { type: 'enum', enumValues: ['one'] } }] })
+    expect(two?.members).toMatchObject([
+      { type: 'ref', name: 'Target', ref: '#/components/schemas/Target' },
+      { type: 'object', properties: [{ name: 'type', required: true, schema: { type: 'enum', enumValues: ['two'] } }] },
+    ])
+    // The shared target and an alias that no union maps to stay as they are.
+    expect(ast.schema.narrow(byName('Target'), 'object')?.properties.map((property) => property.name)).toStrictEqual(['value'])
+    expect(byName('Unused')?.type).toBe('ref')
+  })
+
+  it('merges the values of every union that maps to the same single-member allOf alias for discriminator: propagate', async () => {
+    const spec = {
+      ...aliasChildSpec,
+      components: {
+        schemas: {
+          ...aliasChildSpec.components.schemas,
+          Other: {
+            oneOf: [{ $ref: '#/components/schemas/IntermediaryTwo' }],
+            discriminator: { propertyName: 'type', mapping: { second: '#/components/schemas/IntermediaryTwo' } },
+          },
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, discriminator: 'propagate' }).parse({ type: 'data', data: spec })
+    const two = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'IntermediaryTwo'),
+      'intersection',
+    )
+
+    expect(two?.members).toHaveLength(2)
+    expect(two?.members?.at(-1)).toMatchObject({ properties: [{ name: 'type', schema: { enumValues: expect.arrayContaining(['two', 'second']) } }] })
+  })
+
+  it('keeps a single-member allOf alias child as a ref for discriminator: preserve', async () => {
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: aliasChildSpec })
+
+    expect(node.schemas.find((schema) => schema.name === 'IntermediaryTwo')).toMatchObject({ type: 'ref', ref: '#/components/schemas/Target' })
+  })
+
   it.each([
     { discriminator: 'preserve', outcome: 'keeps', members: ['ref', 'intersection'] },
     { discriminator: 'propagate', outcome: 'narrows', members: ['intersection', 'intersection'] },

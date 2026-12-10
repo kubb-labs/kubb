@@ -252,8 +252,10 @@ function resolveSchemaNodes({
     const aliasTarget = refAliasMap.get(name)?.name
     const aliased = aliasTarget ? parsedByName.get(aliasTarget) : undefined
     const parsed = parsedByName.get(name)!
-    const base = (discriminatorChildMap?.get(name) ?? []).reduce(patchDiscriminatorNode, parsed)
-    const resolved = aliased ? { ...aliased, name, pointer: parsed.pointer } : base
+    const discriminants = discriminatorChildMap?.get(name) ?? []
+    // A discriminator child that is only an alias keeps its patched node, so the alias target is not copied in its place.
+    const resolved =
+      aliased && !discriminants.length ? { ...aliased, name, pointer: parsed.pointer } : { ...discriminants.reduce(patchDiscriminatorNode, parsed), name }
     const node = isAliasCycle(name) ? createCycleNode(name, parsed.pointer) : resolved
 
     schemaNodes.push(promotedEnums ? refPromotedEnums(node, promotedEnums) : node)
