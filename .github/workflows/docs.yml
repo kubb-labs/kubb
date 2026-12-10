@@ -42,14 +42,25 @@ jobs:
       CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
     steps:
       # Skipped until the CONTEXT7_API_KEY secret is set.
-      - name: Trigger Context7 refresh
+      # Refreshes the library, and adds it again when Context7 no longer has it.
+      - name: Refresh or add the Context7 library
         if: env.CONTEXT7_API_KEY != ''
         continue-on-error: true
         env:
           REPOSITORY: ${{ github.repository }}
         run: |
-          jq -n --arg name "/$REPOSITORY" '{libraryName: $name}' |
-            curl -fsS -X POST https://context7.com/api/v1/refresh \
+          post() {
+            curl -sS -o response.json -w '%{http_code}' -X POST "https://context7.com/api$1" \
               -H "Content-Type: application/json" \
               -H "Authorization: Bearer ${CONTEXT7_API_KEY}" \
-              --data @-
+              --data "$2"
+          }
+          status=$(post /v1/refresh "$(jq -n --arg name "/$REPOSITORY" '{libraryName: $name}')")
+          if [ "$status" = 404 ]; then
+            status=$(post /v2/add/repo/github "$(jq -n --arg url "https://github.com/$REPOSITORY" '{docsRepoUrl: $url}')")
+          fi
+          cat response.json
+          if [ "$status" -ge 300 ]; then
+            echo "::warning title=Context7::Context7 answered $status for /$REPOSITORY. Check the library at https://context7.com/$REPOSITORY."
+            exit 1
+          fi
