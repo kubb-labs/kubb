@@ -77,6 +77,13 @@ Open the CI runner's editor in Studio to read its latest unexpired package, comm
 > [!NOTE]
 > Builds expire after seven days. If the default branch can go a week without a push, schedule a run.
 
+## Where builds go
+
+A build goes to one of two places:
+
+- **Kubb Studio**, the default. Studio stores the package, and you [install it from Studio](#install-the-build). On GitHub, Studio can also send each release to your workflow, so you [publish it yourself](/docs/5.x/integrations/github-actions#download-release-builds).
+- **Your own registry or bucket**, with `--publish`. Your command pushes the package to npm, S3, or Google Cloud Storage with your own credentials, and Studio records only [where it went](#publish-to-your-own-registry).
+
 ## Install the build
 
 Studio serves builds as an npm registry. Add the registry for your package's scope and the registry key to `.npmrc`:

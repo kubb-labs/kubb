@@ -134,6 +134,49 @@ Safe Chain shims each manager separately. Verify npm, npx, and the manager of yo
 - uses: kubb-labs/action@v0
 ```
 
+## Where builds go
+
+A build goes to one of two places:
+
+- **Kubb Studio**, the default. Studio stores the package, and you [install it from Studio](/docs/5.x/integrations/ci#install-the-build). Studio can also send each release to your workflow, so you [publish it yourself](#download-release-builds).
+- **Your own registry or bucket**, with the `publish` and `published-url` inputs. Your command pushes the package to npm, S3, or Google Cloud Storage with your own credentials, and Studio records only [where it went](#publish-to-your-own-registry).
+
+## Publish to your own registry
+
+Set `publish` to the command that pushes the build, and `published-url` to where it lands. Studio reserves the version and never receives the package or your credentials. This needs Kubb 5.41.0 or later.
+
+::code-group
+
+```yaml [npm]
+# Needs an npm token with publish rights in the NPM_TOKEN secret.
+- uses: actions/setup-node@v5
+  with:
+    node-version: 24
+    registry-url: https://registry.npmjs.org
+- uses: kubb-labs/action@v0
+  with:
+    publish: npm publish "$KUBB_TARBALL" --provenance --access public
+    published-url: https://www.npmjs.com/package/{name}/v/{version}
+  env:
+    NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+```
+
+```yaml [S3]
+# AWS_ROLE_ARN is an IAM role that trusts GitHub's OIDC provider and may write to the bucket.
+- uses: aws-actions/configure-aws-credentials@v5
+  with:
+    role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+    aws-region: eu-west-1
+- uses: kubb-labs/action@v0
+  with:
+    publish: aws s3 cp "$KUBB_TARBALL" "s3://acme-packages/$KUBB_PACKAGE_VERSION.tgz"
+    published-url: s3://acme-packages/{version}.tgz
+```
+
+::
+
+The command gets [the `KUBB_` variables](/docs/5.x/integrations/ci#publish-to-your-own-registry) in its environment. Read values from them, not from <code v-pre>${{ }}</code> expressions, so nothing is pasted into the command. The action sets the `published-url` output, and the pull request comment links to that URL.
+
 ## Download release builds
 
 After each release, Studio can start the trusted workflow with the inputs `build-id`, `version`, and `package-name`. The action then downloads that build instead of making one, and sets the `tarball` output to the `.tgz` path. Your next steps decide where the build goes.

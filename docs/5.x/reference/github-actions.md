@@ -54,6 +54,8 @@ See [GitHub Action runs](#github-action-runs).
 | `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off.                                                                                                       |
 | `package-version`   | `version` in `package.json`            | Exact version of the build. It must be new and higher than the last release. A pull request build gets a prerelease such as `1.0.29-pr.42.186` instead.                                                                           |
 | `bump`              |                                        | `patch`, `minor`, or `major`, when `package-version` is not set. Refused in a project with date versions.                                                                                                                         |
+| `publish`           |                                        | Command that pushes the build to your own registry or bucket, with `KUBB_TARBALL` in its environment. Needs `published-url` and Kubb 5.41.0 or later.                                                                             |
+| `published-url`     |                                        | Where `publish` puts the build. `{name}` and `{version}` are filled in. Needs `publish`.                                                                                                                                          |
 
 ### Outputs
 
@@ -64,6 +66,7 @@ See [GitHub Action runs](#github-action-runs).
 | `package-version`                               | The package version                                                                                               |
 | `tarball-url`                                   | The URL that installs the latest release of the package, or this version on a pull request preview                |
 | `tarball-version-url`                           | The URL that installs this version of the package. Needs Kubb 5.41.0 or later.                                    |
+| `published-url`                                 | Where `publish` put the build. Set instead of `tarball-url` and `tarball-version-url`.                            |
 | `integrity`                                     | The SHA-512 integrity of the tarball                                                                              |
 | `runner-url`                                    | The Studio URL of the CI runner that holds the build                                                              |
 | `editor-url`                                    | The read-only Studio editor for the output                                                                        |
@@ -101,7 +104,7 @@ When `install` is `true`, the action installs dependencies from the closest lock
 
 ### Pull request comment
 
-The comment shows the package name and version, the install commands, and the generated file changes against the base branch and since the previous build. On a release it gives one `npm i` command for this version, with `tarball-version-url`, and one for the latest release of the package, with `tarball-url`. A pull request preview, or a build without a version, gets one command.
+The comment shows the package name and version, the install commands, and the generated file changes against the base branch and since the previous build. On a release it gives one `npm i` command for this version, with `tarball-version-url`, and one for the latest release of the package, with `tarball-url`. A pull request preview, or a build without a version, gets one command. A build sent to `publish` gets a link to `published-url` instead.
 
 > [!TIP]
 > The base branch comparison needs a build of the base branch. Run the workflow on pushes to that branch too.
