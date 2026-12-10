@@ -1,6 +1,6 @@
 import { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { buildDiscriminatorChildMap } from './propagate.ts'
+import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './propagate.ts'
 
 function refSchema(name: string) {
   return ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
@@ -76,5 +76,29 @@ describe('buildDiscriminatorChildMap', () => {
 
     const map = buildDiscriminatorChildMap([unionA, unionB])
     expect(map.get('Pet')).toStrictEqual([{ propertyName: 'kind', enumValues: ['cat', 'kitten'] }])
+  })
+})
+
+describe('patchDiscriminatorNode', () => {
+  it('intersects a ref alias with the discriminant and keeps the annotations on the alias', () => {
+    const alias = ast.factory.createSchema({
+      type: 'ref',
+      name: 'Wrapper',
+      ref: '#/components/schemas/Target',
+      description: 'A wrapper',
+    })
+
+    const patched = patchDiscriminatorNode(alias, { propertyName: 'kind', enumValues: ['two'] })
+
+    expect(patched).toMatchObject({
+      type: 'intersection',
+      name: 'Wrapper',
+      description: 'A wrapper',
+      members: [
+        { type: 'ref', name: 'Target', ref: '#/components/schemas/Target' },
+        { type: 'object', properties: [{ name: 'kind', required: true, schema: { type: 'enum', enumValues: ['two'] } }] },
+      ],
+    })
+    expect(ast.schema.narrow(patched, 'intersection')?.members?.[0]).not.toHaveProperty('description')
   })
 })
