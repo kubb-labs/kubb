@@ -8,7 +8,7 @@ import runnerPackage from '../package.json' with { type: 'json' }
 import kubbPackage from 'kubb/package.json' with { type: 'json' }
 import { type ConfigLoader, createConfigLoader } from './utils/configLoader.ts'
 import { loadBuild } from './utils/loadBuild.ts'
-import { logger, maskToken } from './utils/logger.ts'
+import { logger, maskToken, redactUrls } from './utils/logger.ts'
 import { createRuntimeConfig, type RuntimeConfig } from './utils/runtimeConfig.ts'
 import { type CredentialStore, type Credentials, createCredentialStore } from './utils/storage.ts'
 
@@ -194,11 +194,13 @@ class Runner {
     hooks.hook('studio:error', ({ error }) =>
       logger.error('runner:connect', 'Kubb Studio connection error', { runnerSlug: this.#runnerSlug, message: error.message }),
     )
-    hooks.hook('studio:command', ({ command, info }) => logger.info('runner:rpc', 'Studio command finished', { runnerSlug: this.#runnerSlug, command, info }))
+    hooks.hook('studio:command', ({ command, info }) =>
+      logger.info('runner:rpc', 'Studio command finished', { runnerSlug: this.#runnerSlug, command, info: info && redactUrls(info) }),
+    )
     hooks.hook('kubb:error', ({ error }) =>
       logger.error('runner:rpc', 'Kubb error', {
         runnerSlug: this.#runnerSlug,
-        message: error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message,
+        message: redactUrls(error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message),
       }),
     )
   }

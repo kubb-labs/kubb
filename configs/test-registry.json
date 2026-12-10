@@ -12,6 +12,7 @@
   "internals/utils/src/isCIEnvironment.test.ts": "Small predicate, but the CI=false and CI=0 opt-out branch has no other test in the repo.",
   "internals/utils/src/openInBrowser.test.ts": "Pins the http(s)-or-absolute-path allowlist and the Windows rundll32 call, which keep a server-supplied URL away from a shell.",
   "internals/utils/src/promise.test.ts": "memo caching of a null value, the single-entry store, and inParallel worker hand-off are real logic.",
+  "internals/utils/src/url.test.ts": "Pins that redactUrl drops the query, fragment and credentials of http(s) URLs, so presigned input signatures never reach logs.",
   "internals/utils/src/renamer.test.ts": "Pins numbering, reserved names, same-owner reuse and emitted names, which back resolver names, URL params and inlined declarations.",
   "internals/utils/src/text.test.ts": "Pins blank-line handling in indent and dedent, which every printer relies on, and quote matching in unquote.",
   "internals/utils/src/time.test.ts": "Pins the formatMs rule passed to pretty-ms, one decimal under 10 seconds and none above, which every CLI and report duration prints with.",

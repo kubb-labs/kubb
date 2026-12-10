@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { maskToken } from './logger.ts'
+import { maskToken, redactUrls } from './logger.ts'
 
 beforeEach(() => {
   vi.resetModules()
@@ -35,5 +35,18 @@ describe('maskToken', () => {
 
   it('leaves a token of 12 characters or fewer as it is', () => {
     expect(maskToken({ message: 'Rejected short', token: 'short' })).toBe('Rejected short')
+  })
+})
+
+describe('redactUrls', () => {
+  it('drops the query string and fragment of every URL in a message', () => {
+    const message =
+      'Cannot parse https://bucket.s3.amazonaws.com/openapi.yaml?X-Amz-Signature=abc&X-Amz-Credential=key#top as JSON or YAML, nor https://u:p@example.com/a?sig=1'
+
+    expect(redactUrls(message)).toBe('Cannot parse https://bucket.s3.amazonaws.com/openapi.yaml as JSON or YAML, nor https://example.com/a')
+  })
+
+  it('leaves a message without URLs as it is', () => {
+    expect(redactUrls('Cannot read ./openapi.yaml?x=1')).toBe('Cannot read ./openapi.yaml?x=1')
   })
 })

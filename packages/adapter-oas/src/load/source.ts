@@ -1,4 +1,4 @@
-import { exists, getErrorMessage, read, toError } from '@internals/utils'
+import { exists, getErrorMessage, read, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents } from '../sourceLocator.ts'
@@ -74,7 +74,7 @@ async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadS
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputUnreachable,
       severity: 'error',
-      message: `Cannot reach ${url.href}: ${reason}`,
+      message: `Cannot reach ${redactUrl(url.href)}: ${reason}`,
       help: 'Check that the host is running and reachable from this machine. For a local server, start it and confirm the port matches the one in `input`.',
       location: { kind: 'config' },
       cause: error instanceof Error ? error : undefined,
@@ -95,7 +95,7 @@ async function readSource(sourcePath: string, options: ReadSourceOptions): Promi
       throw new Diagnostics.Error({
         code: Diagnostics.code.inputRequestFailed,
         severity: 'error',
-        message: `The server at ${url.href} answered with HTTP ${status} instead of the OpenAPI document.`,
+        message: `The server at ${redactUrl(url.href)} answered with HTTP ${status} instead of the OpenAPI document.`,
         help: helpForStatus(response.status),
         location: { kind: 'config' },
       })
@@ -122,7 +122,7 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
   const pathname = urlRegExp.test(sourcePath) ? new URL(sourcePath).pathname : sourcePath
 
   return parseYaml(data, {
-    origin: sourcePath,
+    origin: redactUrl(sourcePath),
     json: !/\.ya?ml$/i.test(pathname),
     help: 'Fix the syntax at the reported line, or check that `input` points at the spec and not an HTML page.',
     remember,

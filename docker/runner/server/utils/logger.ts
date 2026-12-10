@@ -58,3 +58,19 @@ export function maskToken({ message, token }: { message: string; token: string |
 
   return message.replaceAll(token, `${token.slice(0, 8)}…${token.slice(-4)}`)
 }
+
+/**
+ * Drops the query string and fragment from every http(s) URL in `text`. A presigned input URL carries its
+ * signature in the query string, so a message that names the input must not reach the log whole.
+ */
+export function redactUrls(text: string): string {
+  return text.replace(/https?:\/\/[^\s"'`<>]+/gi, (match) => {
+    if (!URL.canParse(match)) return match
+    const url = new URL(match)
+    url.username = ''
+    url.password = ''
+    url.search = ''
+    url.hash = ''
+    return url.href
+  })
+}
