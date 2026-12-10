@@ -607,7 +607,7 @@ describe('adapterOas options', () => {
       components: {
         schemas: {
           ...discriminatedSpec.components.schemas,
-          Cat: { type: 'object', properties: { petType: { $ref: '#/components/schemas/CatType' } } },
+          Cat: { type: 'object', required: ['petType'], properties: { petType: { $ref: '#/components/schemas/CatType' } } },
           CatType: { type: 'string', enum: ['cat'] },
         },
       },

@@ -206,7 +206,11 @@ export function memberValues(node: ast.SchemaNode, propertyName: string, seen = 
   if (seen.has(node)) return []
   seen.add(node)
   const target = node.type === 'ref' && node.schema ? node.schema : node
-  if (target.type === 'union') return [...new Set(target.members?.flatMap((member) => memberValues(member, propertyName, seen)))]
+  if (target.type === 'union') {
+    const values = (target.members ?? []).filter((member) => member.type !== 'null').map((member) => memberValues(member, propertyName, seen))
+    // An alternative that pins nothing allows any value, so the union pins nothing either.
+    return values.some((alternative) => alternative.length === 0) ? [] : [...new Set(values.flat())]
+  }
 
   return intersect(ast.schema.findProperties({ node, propertyName }).map((property) => [...ast.schema.getLiterals(property.schema)]))
 }
@@ -240,6 +244,28 @@ export function findEnumMemberOf({
       const literals = ref?.schema ? ast.schema.getLiterals(ref.schema) : []
       return values.every((value) => literals.includes(value))
     })
+}
+
+/**
+ * Keeps the discriminator of a pinned member required. When the member declares it optional, the
+ * member is intersected with the same property schema marked required, which never collapses to `never`.
+ */
+function requireDiscriminator(node: ast.SchemaNode, propertyName: string): ast.SchemaNode {
+  const properties = ast.schema.findProperties({ node, propertyName })
+  const pinned = properties.find((property) => ast.schema.getLiterals(property.schema).length > 0)
+  if (!pinned || properties.some((property) => property.required)) return node
+
+  return ast.factory.createSchema({
+    type: 'intersection',
+    members: [
+      node,
+      ast.factory.createSchema({
+        type: 'object',
+        primitive: 'object',
+        properties: [ast.factory.createProperty({ name: propertyName, schema: pinned.schema, required: true })],
+      }),
+    ],
+  })
 }
 
 // Every slice that pins values narrows the set, so only values they all allow count. Unpinned slices are ignored.
@@ -356,7 +382,7 @@ export function narrowUnionMembers({
       return memberNode
     }
     if (mappedValues.length > 0 && isPinnedToMapping({ node: memberNode, values: discriminatorValues })) {
-      return memberNode
+      return requireDiscriminator(memberNode, discriminator.propertyName)
     }
 
     const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })

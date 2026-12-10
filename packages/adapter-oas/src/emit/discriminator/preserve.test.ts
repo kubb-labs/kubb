@@ -137,13 +137,15 @@ describe('narrowUnionMembers', () => {
     petType,
     mapping = { cat: '#/components/schemas/Cat' },
     discriminatorMode = 'preserve',
+    required = true,
   }: {
     petType: unknown
     mapping?: Record<string, string>
     discriminatorMode?: 'preserve' | 'propagate'
+    required?: boolean
   }) {
     const { refs, parse } = setup({
-      Cat: { type: 'object', properties: { petType } },
+      Cat: { type: 'object', required: required ? ['petType'] : [], properties: { petType } },
       CatType: { type: 'string', enum: ['cat'] },
       PetType: { type: 'string', enum: ['cat', 'dog'] },
       BirdType: { type: 'string', enum: ['bird'] },
@@ -168,6 +170,32 @@ describe('narrowUnionMembers', () => {
     { pin: 'an allOf-wrapped enum $ref', petType: { allOf: [ref('CatType')], description: 'The kind of pet.' } },
   ])('keeps a member that pins its mapped value through $pin unchanged in preserve mode', ({ petType }) => {
     expect(narrowCat({ petType })).toMatchObject({ type: 'ref', name: 'Cat' })
+  })
+
+  it('keeps the discriminator of a pinned member required when the member declares it optional', () => {
+    const cat = ast.schema.narrow(narrowCat({ petType: ref('CatType'), required: false }), 'intersection')
+    const required = ast.schema.narrow(cat?.members?.[1], 'object')?.properties[0]
+
+    expect(cat?.members?.[0]).toMatchObject({ type: 'ref', name: 'Cat' })
+    expect(required).toMatchObject({ name: 'petType', required: true, schema: { type: 'ref', ref: '#/components/schemas/CatType' } })
+  })
+
+  it('narrows a member whose oneOf has an alternative that pins nothing', () => {
+    const { refs, parse } = setup({
+      Cat: { type: 'object', required: ['petType'], properties: { petType: { const: 'cat' } } },
+      Mixed: { oneOf: [{ type: 'object' }, ref('Cat')] },
+    })
+    const [mixed] = narrowUnionMembers({
+      unionMembers: [ref('Mixed')],
+      discriminator: { propertyName: 'petType', mapping: { cat: '#/components/schemas/Mixed' } },
+      discriminatorMode: 'preserve',
+      sharedPropertiesNode: undefined,
+      parse,
+      name: 'Pet',
+      refs,
+    })
+
+    expect(narrowedValues(mixed!, 'petType')).toStrictEqual(['cat'])
   })
 
   it('keeps a member that pins one of the two keys mapped to it unchanged in preserve mode', () => {
