@@ -412,6 +412,30 @@ describe('createBuild', () => {
       expect(JSON.parse(String(reportInit.body))).toStrictEqual({ version: '1.2.0', integrity, url: 'https://npm.pkg.github.com/@acme/api' })
     })
 
+    it.each([
+      ['a version with a path in it', { version: '1.0.0/../../x' }],
+      ['a name that is not an npm package name', { name: '../acme' }],
+    ])('refuses %s before packing', async (_, change) => {
+      using _fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: { ...reserved, ...change } }, { status: 201 }))
+      const push = vi.fn()
+
+      await expect(createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publishWith(push)).rejects.toThrow(
+        'Kubb Studio reserved an invalid package name or version',
+      )
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('names what it published when Studio fails to record it', async () => {
+      using _ = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({ build: reserved }, { status: 201 }))
+        .mockResolvedValueOnce(Response.json({ message: 'The reservation ended.' }, { status: 409 }))
+
+      await expect(
+        createBuild({ ...options, studioUrl: 'https://studio.test', configs: [projectConfig()] }).publishWith(async () => ({ url: 'gs://acme/1.2.0.tgz' })),
+      ).rejects.toThrow('Published @acme/api@1.2.0 to gs://acme/1.2.0.tgz, but Kubb Studio did not record it')
+    })
+
     it('reports nothing when the push fails', async () => {
       using fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ build: reserved }, { status: 201 }))
 

@@ -154,7 +154,7 @@ Each `--allow-*` flag grants one permission and is off by default. [Permissions]
 | `--package-version <version>` |          | Exact version. It must be valid semver, new, and higher than the last release. A prerelease such as `2.0.0-beta.1` works              |
 | `--bump <part>`               |          | `patch`, `minor`, or `major`: raises the last release                                                                                 |
 | `--publish <command>`         |          | Your own command that publishes the build. See [Publish to your own registry](/docs/5.x/integrations/ci#publish-to-your-own-registry) |
-| `--published-url <url>`       |          | Where `--publish` puts the build. Needed with `--publish`. `{name}` and `{version}` are replaced                                      |
+| `--published-url <url>`       |          | Required with `--publish`: where it puts the build, as `https://`, `s3://` or `gs://`. `{name}` and `{version}` are filled in         |
 | `--json`                      | `false`  | Prints the result as one JSON object                                                                                                  |
 
 Studio names the package after the project, so `build` reads no package name. It picks the version in this order:

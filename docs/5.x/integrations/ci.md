@@ -110,10 +110,10 @@ To keep builds in your own npm registry, S3 bucket, or Google Cloud Storage buck
 ```shell [Terminal]
 kubb studio build \
   --publish 'npm publish "$KUBB_TARBALL"' \
-  --published-url 'https://github.com/acme/api/pkgs/npm/{name}'
+  --published-url 'https://www.npmjs.com/package/{name}/v/{version}'
 ```
 
-The command runs in a shell with these variables:
+Keep the single quotes, so your shell leaves `$KUBB_TARBALL` for the command. The command runs in `/bin/sh`, or in `cmd.exe` on Windows, where you write `%KUBB_TARBALL%`. Set up the registry's credentials, such as an `.npmrc`, in an earlier step. The command gets these variables:
 
 | Variable               | Value                             |
 | ---------------------- | --------------------------------- |
@@ -122,6 +122,22 @@ The command runs in a shell with these variables:
 | `KUBB_PACKAGE_VERSION` | The version Studio reserved       |
 | `KUBB_INTEGRITY`       | The tarball's `sha512-` integrity |
 
-For a bucket, copy the file instead, such as `aws s3 cp "$KUBB_TARBALL" "s3://acme-builds/$KUBB_PACKAGE_VERSION.tgz"` or `gcloud storage cp "$KUBB_TARBALL" "gs://acme-builds/$KUBB_PACKAGE_VERSION.tgz"`, with `--published-url 's3://acme-builds/{version}.tgz'`.
+For a bucket, copy the file instead:
+
+::code-group
+
+```shell [S3]
+kubb studio build \
+  --publish 'aws s3 cp "$KUBB_TARBALL" "s3://acme-builds/$KUBB_PACKAGE_VERSION.tgz"' \
+  --published-url 's3://acme-builds/{version}.tgz'
+```
+
+```shell [Google Cloud Storage]
+kubb studio build \
+  --publish 'gcloud storage cp "$KUBB_TARBALL" "gs://acme-builds/$KUBB_PACKAGE_VERSION.tgz"' \
+  --published-url 'gs://acme-builds/{version}.tgz'
+```
+
+::
 
 When the command fails, `build` fails, and Studio frees the version after 15 minutes. A build published this way installs from your registry, not from Studio.

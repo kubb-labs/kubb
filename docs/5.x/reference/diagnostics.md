@@ -293,7 +293,7 @@ A JSX template returned something the renderer cannot use: text outside `<Code>`
 
 ### KUBB_STUDIO_BUILD_FAILED {#kubb-studio-build-failed}
 
-[`kubb studio build`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, the `dist` build failed, or the `--publish` command failed.
+[`kubb studio build`](/docs/5.x/reference/commands/studio) could not package the output: it is over the size limit, two files share a path, a path is too long, the `dist` build failed, the `--publish` command failed, or the installed `@kubb/build` is older than the CLI.
 
 **Fix:** Follow the fix in the message, such as generating fewer files with `include` or `exclude`.
 

@@ -26,7 +26,7 @@
     { "file": "packages/ast/src/deprecated.ts", "exports": ["*"] },
     // Each CLI command and runner file exports the same name by convention.
     { "file": "packages/cli/src/commands/**", "exports": ["command"] },
-    { "file": "packages/cli/src/runners/*/run.ts", "exports": ["run", "command"] }
+    { "file": "packages/cli/src/runners/*/run.ts", "exports": ["run"] }
   ],
   "workspaces": {
     "settings": {

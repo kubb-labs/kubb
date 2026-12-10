@@ -239,17 +239,33 @@ async function resolveVersion({
   return packageJsonVersion ? { packageJsonVersion } : {}
 }
 
-/** `--publish` and `--published-url` go together: Studio needs to know where the command put the build. */
+// The schemes Studio records, so a URL it would refuse fails before anything is published.
+const PUBLISHED_URL = /^(?:https?|s3|gs):\/\/\S+$/
+
+/**
+ * `--publish` and `--published-url` go together: Studio needs to know where the command put the build. The URL is
+ * checked here, before the command publishes anything.
+ */
 function resolvePublish(options: BuildOptions): { command: string; url: string } | undefined {
   if (!options.publish && !options.publishedUrl) return undefined
-  if (options.publish && options.publishedUrl) return { command: options.publish, url: options.publishedUrl }
+  if (!options.publish || !options.publishedUrl) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: options.publish ? '--publish needs --published-url' : '--published-url needs --publish',
+      help: "Pass both: the command that publishes the build, and where it puts it, such as --published-url 'https://www.npmjs.com/package/{name}/v/{version}'.",
+    })
+  }
+  if (!PUBLISHED_URL.test(options.publishedUrl)) {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.invalidArgument,
+      severity: 'error',
+      message: `--published-url must be an https://, http://, s3:// or gs:// URL, not ${options.publishedUrl}`,
+      help: 'Pass where the command puts the build, such as s3://acme-builds/{version}.tgz.',
+    })
+  }
 
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidArgument,
-    severity: 'error',
-    message: options.publish ? '--publish needs --published-url' : '--published-url needs --publish',
-    help: 'Pass both: the command that publishes the build, and where it puts it, such as --published-url "https://github.com/acme/api/pkgs/npm/{name}".',
-  })
+  return { command: options.publish, url: options.publishedUrl }
 }
 
 /**
@@ -259,7 +275,7 @@ function resolvePublish(options: BuildOptions): { command: string; url: string }
  * to stderr with `--json`, so stdout keeps the one JSON line.
  */
 function createPush({ command, url, json }: { command: string; url: string; json?: boolean }): PushBuild {
-  return async ({ tarball, name, version, integrity }) => {
+  return async ({ tarball, name, version, integrity }, { signal }) => {
     const folder = await mkdtemp(join(tmpdir(), 'kubb-build-'))
     try {
       const file = join(folder, `${name.split('/').at(-1)}-${version}.tgz`)
@@ -268,17 +284,18 @@ function createPush({ command, url, json }: { command: string; url: string; json
       const child = spawn(command, {
         shell: true,
         stdio: ['ignore', json ? 2 : 'inherit', 'inherit'],
+        signal,
         env: { ...process.env, KUBB_TARBALL: file, KUBB_PACKAGE_NAME: name, KUBB_PACKAGE_VERSION: version, KUBB_INTEGRITY: integrity },
       })
-      const code = await new Promise<number | null>((done, fail) => {
+      const [code, killedBy] = await new Promise<[number | null, NodeJS.Signals | null]>((done, fail) => {
         child.once('error', fail)
-        child.once('close', done)
+        child.once('close', (exitCode, exitSignal) => done([exitCode, exitSignal]))
       })
       if (code !== 0) {
         throw new Diagnostics.Error({
           code: Diagnostics.code.studioBuildFailed,
           severity: 'error',
-          message: `The --publish command failed${code === null ? '' : ` with exit code ${code}`}`,
+          message: `The --publish command failed${killedBy ? `, stopped by ${killedBy}` : ` with exit code ${code}`}`,
           help: 'Check the command and the credentials it uses. Studio frees the reserved version after 15 minutes.',
         })
       }
@@ -288,6 +305,39 @@ function createPush({ command, url, json }: { command: string; url: string; json
       await rm(folder, { recursive: true, force: true })
     }
   }
+}
+
+/**
+ * Publishes to Studio, or with the `--publish` command through `publishWith`. A project's `@kubb/build` older than the
+ * CLI has no `publishWith`, so that fails with an update hint.
+ */
+function publishBuild({
+  build,
+  publish,
+  json,
+}: {
+  build: { publish(): Promise<PublishedBuild>; publishWith?(push: PushBuild): Promise<PublishedBuild> }
+  publish: { command: string; url: string } | undefined
+  json?: boolean
+}): Promise<PublishedBuild> {
+  if (!publish) return build.publish()
+  if (typeof build.publishWith !== 'function') {
+    throw new Diagnostics.Error({
+      code: Diagnostics.code.studioBuildFailed,
+      severity: 'error',
+      message: 'The installed @kubb/build cannot publish a build itself',
+      help: 'Update @kubb/build to the version of the Kubb CLI.',
+    })
+  }
+
+  return build.publishWith(createPush({ ...publish, json }))
+}
+
+/** The summary's first line: the build's number and runner, and where CI published it when it did so itself. */
+function publishedLine({ result, runner, commit }: { result: BuildResult; runner: string; commit?: string }): string {
+  const build = `build ${result.number ? `#${result.number}` : result.id} for ${runner}${commit ? `@${commit.slice(0, 7)}` : ''}`
+
+  return result.publishedUrl ? `✓ Published ${result.publishedUrl} and recorded ${build}` : `✓ Published ${build}`
 }
 
 /**
@@ -336,23 +386,11 @@ export async function build(options: BuildOptions): Promise<void> {
       repository: ci.repository,
       pullRequestNumber: ci.pullRequestNumber,
     })
-    if (publish && typeof created.publishWith !== 'function') {
-      throw new Diagnostics.Error({
-        code: Diagnostics.code.studioBuildFailed,
-        severity: 'error',
-        message: 'The installed @kubb/build cannot publish a build itself',
-        help: 'Update @kubb/build to the version of the Kubb CLI.',
-      })
-    }
-    const published = publish ? await created.publishWith(createPush({ ...publish, json: options.json })) : await created.publish()
+    const published = await publishBuild({ build: created, publish, json: options.json })
     const result = toResult({ studioUrl: options.studioUrl, build: published, ci })
 
     step(`✓ Packed ${[result.name, result.version].filter(Boolean).join('@') || 'the build'}`)
-    step(
-      result.publishedUrl
-        ? `✓ Published ${result.publishedUrl} and recorded build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}`
-        : `✓ Published build ${result.number ? `#${result.number}` : result.id} for ${published.runner.name}${ci.commit ? `@${ci.commit.slice(0, 7)}` : ''}`,
-    )
+    step(publishedLine({ result, runner: published.runner.name, commit: ci.commit }))
 
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)

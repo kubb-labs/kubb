@@ -8,7 +8,7 @@ export const command = define({
     'kubb studio build',
     'kubb studio build --bump minor',
     'kubb studio build --package-version 2.0.0-beta.1',
-    'kubb studio build --publish "npm publish $KUBB_TARBALL" --published-url "https://github.com/acme/api/pkgs/npm/{name}"',
+    `kubb studio build --publish 'npm publish "$KUBB_TARBALL"' --published-url 'https://www.npmjs.com/package/{name}/v/{version}'`,
     'kubb studio build --json',
   ].join('\n'),
   toKebab: true,

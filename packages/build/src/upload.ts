@@ -207,6 +207,7 @@ function isPublishedBuild(value: unknown): value is PublishedBuild {
   if (!isPlainObject(value) || !isPlainObject(value.runner)) return false
   if (!isStringArray([value.id, value.url, value.buildIdUrl, value.expiresAt, value.runner.id])) return false
   if (value.webUrl !== undefined && typeof value.webUrl !== 'string') return false
+  if (value.publishedUrl != null && (typeof value.publishedUrl !== 'string' || !value.publishedUrl)) return false
 
   return isOptionalChanges(value.changes) && isOptionalChanges(value.branchChanges)
 }

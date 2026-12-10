@@ -469,7 +469,7 @@ describe('build --publish', () => {
     folder = await mkdtemp(join(tmpdir(), 'kubb-publish-test-'))
     // Runs the push like @kubb/build does, then answers the build Studio recorded.
     publishWithBuild.mockImplementation(async (_, push) => {
-      const { url } = await push(pkg)
+      const { url } = await push(pkg, {})
       return { ...recorded, publishedUrl: url, url }
     })
   })
@@ -490,6 +490,7 @@ describe('build --publish', () => {
           `import { readFileSync, writeFileSync } from 'node:fs'
 const { KUBB_TARBALL, KUBB_PACKAGE_NAME, KUBB_PACKAGE_VERSION, KUBB_INTEGRITY } = process.env
 writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ KUBB_TARBALL, KUBB_PACKAGE_NAME, KUBB_PACKAGE_VERSION, KUBB_INTEGRITY, content: readFileSync(KUBB_TARBALL, 'utf8') }))
+console.log('noise')
 `,
         ),
       command: `"${process.execPath}" "${script}"`,
@@ -507,6 +508,8 @@ writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ KUBB_TARBALL, KUBB_PACKA
     expect(basename(seen.KUBB_TARBALL!)).toBe('api-1.2.0.tgz')
     expect(existsSync(dirname(seen.KUBB_TARBALL!))).toBe(false)
     expect(publishBuild).not.toHaveBeenCalled()
+    // The command's own stdout goes to stderr, so stdout keeps one JSON line.
+    expect(vi.mocked(console.log)).toHaveBeenCalledOnce()
     expect(printedJson()).toMatchObject({ url: 'https://npm.pkg.github.com/@acme/api/v/1.2.0', publishedUrl: 'https://npm.pkg.github.com/@acme/api/v/1.2.0' })
     expect(printedJson()).not.toHaveProperty('versionUrl')
   })
@@ -520,19 +523,27 @@ writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ KUBB_TARBALL, KUBB_PACKA
         .mock.calls.map(([line]) => String(line))
         .join('\n'),
     )
-    expect(output).toContain('✓ Published https://npm.pkg.github.com/@acme/api and recorded build build-1 for acme/api#42')
+    expect(output).toContain('✓ Published https://npm.pkg.github.com/@acme/api and recorded build build-1 for acme/api#42@c4d7e10')
     expect(output).toContain('  Where   https://npm.pkg.github.com/@acme/api')
     expect(output).not.toContain('npm i')
   })
 
   it('fails with the exit code when the command fails, and removes the tarball', async () => {
-    await expect(build(baseOptions({ publish: 'exit 3', publishedUrl: 'gs://acme/{name}' }))).rejects.toThrow('The --publish command failed with exit code 3')
+    const push = recordingCommand()
+    await push.write()
+
+    await expect(build(baseOptions({ publish: `${push.command} && exit 3`, publishedUrl: 'gs://acme/{name}' }))).rejects.toThrow(
+      'The --publish command failed with exit code 3',
+    )
+    expect(existsSync(dirname((await push.seen()).KUBB_TARBALL!))).toBe(false)
   })
 
   it.each([
     [{ publish: 'npm publish "$KUBB_TARBALL"' }, '--publish needs --published-url'],
     [{ publishedUrl: 'gs://acme/{name}' }, '--published-url needs --publish'],
-  ])('refuses one flag without the other, before generating', async (options, message) => {
+    [{ publish: 'true', publishedUrl: 'acme/{name}' }, '--published-url must be an https://, http://, s3:// or gs:// URL'],
+    [{ publish: 'true', publishedUrl: 'javascript:alert(1)' }, '--published-url must be an https://, http://, s3:// or gs:// URL'],
+  ])('refuses %o before generating', async (options, message) => {
     await expect(build(baseOptions(options))).rejects.toThrow(message)
     expect(publishWithBuild).not.toHaveBeenCalled()
   })

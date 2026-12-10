@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { type BuildUploadMetadata, defaultStudioUrl, hashOf, publicApiUrl, type PublishedBuild } from '@internals/shared'
+import { getErrorMessage } from '@internals/utils'
 import { type Config, Diagnostics, type Hookable, type KubbHooks } from '@kubb/core'
 import { type GeneratedBuild, type GenerateOptions, generate } from './generate.ts'
 import { type BuildFiles, pack } from './pack.ts'
@@ -22,8 +23,13 @@ export type BuildOptions = Omit<BuildUploadMetadata, 'hashes' | 'peerDependencie
 // Studio writes the project's package name and the version it works out into the tarball.
 const PLACEHOLDER_PACKAGE = { name: 'kubb-build', version: '0.0.0' }
 
-type Fingerprint = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & { files: BuildFiles }
-type Packed = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'> & { tarball: Buffer }
+// Studio's answer names the tarball's file and package.json, so only an npm package name and a semver version pass.
+const PACKAGE_NAME = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+
+type Hashed = Pick<BuildUploadMetadata, 'hashes' | 'peerDependencies'>
+type Fingerprint = Hashed & { files: BuildFiles }
+type Packed = Hashed & { tarball: Buffer }
 
 /** A packed build with the name and version Studio reserved for it, for CI to publish itself. */
 export type ReservedPackage = {
@@ -35,7 +41,7 @@ export type ReservedPackage = {
 }
 
 /** Publishes a reserved package with CI's own credentials and answers where it is, such as an npm registry page or `gs://` URL. */
-export type PushBuild = (pkg: ReservedPackage) => Promise<{ url: string }>
+export type PushBuild = (pkg: ReservedPackage, options: { signal?: AbortSignal }) => Promise<{ url: string }>
 
 class Build {
   readonly #url: URL
@@ -83,8 +89,8 @@ class Build {
 
   /**
    * Publishes the build with CI's own credentials, such as to its own npm registry, S3, or Google Cloud Storage. Studio
-   * never receives the tarball. It reserves the next version, the tarball is packed with that name and version, `push`
-   * publishes it and answers where it is, and Studio records that. Resolves with the build Studio recorded. A
+   * never receives the tarball. Studio reserves the next version, this packs the tarball with that name and version,
+   * `push` publishes it and answers where it is, and Studio records that. Resolves with the build Studio recorded. A
    * reservation that is not reported within 15 minutes, such as when `push` throws, fails and frees its version.
    */
   async publishWith(push: PushBuild): Promise<PublishedBuild> {
@@ -92,20 +98,31 @@ class Build {
     const signal = this.#generateOptions.signal
     const reserved = await reserve({ url: this.#url, apiKey: this.#apiKey, metadata: { ...this.#metadata, hashes, peerDependencies }, signal })
     const { name, version } = reserved
-    if (!name || !version) {
+    if (!name || !version || !PACKAGE_NAME.test(name) || !SEMVER.test(version)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.inputRequestFailed,
         severity: 'error',
-        message: 'Kubb Studio reserved no package name or version',
+        message:
+          name && version ? `Kubb Studio reserved an invalid package name or version: ${name}@${version}` : 'Kubb Studio reserved no package name or version',
         help: 'Try again later.',
       })
     }
 
     const tarball = await pack({ files, packageInfo: { name, version, peerDependencies } })
     const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
-    const { url } = await push({ tarball, name, version, integrity })
+    const { url } = await push({ tarball, name, version, integrity }, { signal })
 
-    return report({ url: this.#url, apiKey: this.#apiKey, id: reserved.id, published: { version, integrity, url }, signal })
+    try {
+      return await report({ url: this.#url, apiKey: this.#apiKey, id: reserved.id, published: { version, integrity, url }, signal })
+    } catch (error) {
+      // The package is out already, so a later run that reserves the same version fails to publish it.
+      throw new Diagnostics.Error({
+        code: Diagnostics.code.inputRequestFailed,
+        severity: 'error',
+        message: `Published ${name}@${version} to ${url}, but Kubb Studio did not record it: ${getErrorMessage(error)}`,
+        help: 'Run the build again with a new version, or remove this version from your registry first.',
+      })
+    }
   }
 
   #fingerprinted(): Promise<Fingerprint> {
@@ -139,6 +156,7 @@ export type { Build }
  * Studio's builds route. `generate()` and `pack()` run one step each, and a later step reuses their result.
  * The project needs no tsdown: `@kubb/build` compiles the package's `dist` with its own.
  * Studio names the package after the project and works out the version from `version`, `bump` or `packageJsonVersion`.
+ * `publishWith(push)` publishes with CI's own credentials instead, and Studio only records where the build went.
  *
  * @example
  * ```ts
