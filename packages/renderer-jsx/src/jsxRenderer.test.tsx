@@ -179,6 +179,7 @@ describe('jsxRenderer', () => {
     const Foreign = () => ({ $$typeof: Symbol.for('react.transitional.element'), type: 'div', props: {} }) as never
 
     await expect(renderer.render(<Foreign />)).rejects.toThrow('element from another JSX runtime (Symbol(react.transitional.element))')
+    await expect(renderer.render(<Foreign />)).rejects.toMatchObject({ diagnostic: { help: expect.stringContaining('`kubb/jsx`') } })
   })
 
   it('renders nested files inline when File has no baseName', async () => {
