@@ -165,3 +165,22 @@ describe('assertInputExists', () => {
     }
   })
 })
+
+describe('Kubb Studio S3 input', () => {
+  const input = 's3+0b7e4c1a-2f3d-4e5f-8a9b-1c2d3e4f5a6b/specs/petstore.yaml'
+
+  it.each([
+    ['assertInputExists', () => assertInputExists(input)],
+    ['resolveSource', () => resolveSource(input)],
+    ['assertInputExists with a path core resolved', () => assertInputExists(`/home/me/app/${input}`)],
+  ])('%s explains that only Studio runs can read it', async (_name, run) => {
+    try {
+      await run()
+      expect.unreachable('expected an error')
+    } catch (error) {
+      expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
+      expect(Diagnostics.isError(error) && error.diagnostic.message).toContain('points at an S3 bucket in Kubb Studio')
+      expect(Diagnostics.isError(error) && error.diagnostic.help).toContain('Run it from Studio')
+    }
+  })
+})
