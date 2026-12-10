@@ -266,36 +266,85 @@ function createAllOfDiscriminants({
   })
 }
 
+const singleMemberAnnotations = ['title', 'description', 'deprecated', 'readOnly', 'writeOnly', 'pattern', 'format'] as const
+
+/**
+ * Converts a single-member `allOf`, such as `allOf: [$ref]` with a description, to that member with
+ * the outer annotations on top.
+ */
+function convertSingleMemberAllOf({ schema, name, nullable, parse }: Pick<ConvertContext, 'schema' | 'name' | 'nullable' | 'parse'>): ast.SchemaNode {
+  const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
+  const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
+  const { kind: _kind, ...memberNodeProps } = memberNode
+  const mergedNullable = nullable || memberNode.nullable || undefined
+  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
+
+  // The outer annotation wins, and the member's fills the gaps.
+  const annotations = Object.fromEntries(
+    singleMemberAnnotations.map((key) => [key, schema[key] ?? (memberNode as Partial<Record<(typeof singleMemberAnnotations)[number], unknown>>)[key]]),
+  )
+
+  return ast.factory.createSchema({
+    ...memberNodeProps,
+    ...annotations,
+    name,
+    nullable: mergedNullable,
+    default: mergedDefault,
+    examples: extractExamples(schema) ?? memberNode.examples,
+    extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
+    externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
+  } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
+}
+
+// An alias, a schema that is only a `$ref`, is followed to its target.
+function resolveAlias(item: SchemaObject | ReferenceObject, refs: Refs): SchemaObject | undefined {
+  const seen = new Set<string>()
+  let deref: SchemaObject | ReferenceObject | null | undefined = item
+  while (deref && isReference(deref) && !seen.has(deref.$ref)) {
+    seen.add(deref.$ref)
+    deref = refs.resolve<SchemaObject>(deref.$ref)
+  }
+  return deref && !isReference(deref) ? deref : undefined
+}
+
+/**
+ * Creates a required single-property member for each key in `required` that the outer `properties`
+ * leave out, taking the property schema from the first `allOf` member that declares it.
+ */
+function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertContext, 'schema' | 'name' | 'parse' | 'refs'>): Array<ast.SchemaNode> {
+  const outerKeys = new Set(Object.keys(schema.properties ?? {}))
+  const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !outerKeys.has(key))
+  if (!missingRequired.length) return []
+
+  const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => resolveAlias(item, refs) ?? [])
+
+  return missingRequired.flatMap((key) => {
+    const prop = resolvedMembers.find((resolved) => resolved.properties?.[key])?.properties?.[key]
+    const memberSchema: SchemaObject = { properties: { [key]: prop }, required: [key] }
+    return prop ? [parse({ schema: memberSchema, name })] : []
+  })
+}
+
+/**
+ * Parses the keywords `schema` declares next to `allOf` as one anonymous member. The parser reads the
+ * conditionals onto the intersection, so the member leaves them out. It stays unnamed so
+ * `mergeAdjacentObjectsLazy` can merge it with the adjacent synthetic object.
+ */
+function createOwnKeywordsMember({ schema, parse }: Pick<ConvertContext, 'schema' | 'parse'>): Array<ast.SchemaNode> {
+  if (!keepsOwnKeywords(schema)) return []
+  const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...ownKeywords } = schema
+
+  return [parse({ schema: ownKeywords })]
+}
+
 /**
  * Converts an `allOf` schema into a flattened node or an `IntersectionSchemaNode`.
  */
-export function convertAllOf({ schema: original, name, nullable, defaultValue, parse, refs, discriminatorMode }: ConvertContext): ast.SchemaNode {
-  const schema = mergeAnnotations(original)
+export function convertAllOf(context: ConvertContext): ast.SchemaNode {
+  const { name, nullable, defaultValue, parse, refs, discriminatorMode } = context
+  const schema = mergeAnnotations(context.schema)
 
-  if (isSingleMemberAllOf(schema)) {
-    const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
-    const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
-    const { kind: _kind, ...memberNodeProps } = memberNode
-    const mergedNullable = nullable || memberNode.nullable || undefined
-    const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
-
-    return ast.factory.createSchema({
-      ...memberNodeProps,
-      name,
-      title: schema.title ?? memberNode.title,
-      description: schema.description ?? memberNode.description,
-      deprecated: schema.deprecated ?? memberNode.deprecated,
-      nullable: mergedNullable,
-      readOnly: schema.readOnly ?? memberNode.readOnly,
-      writeOnly: schema.writeOnly ?? memberNode.writeOnly,
-      default: mergedDefault,
-      examples: extractExamples(schema) ?? memberNode.examples,
-      pattern: schema.pattern ?? ('pattern' in memberNode ? memberNode.pattern : undefined),
-      format: schema.format ?? memberNode.format,
-      extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
-      externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
-    } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
-  }
+  if (isSingleMemberAllOf(schema)) return convertSingleMemberAllOf({ schema, name, nullable, parse })
 
   const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
     allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
@@ -303,58 +352,17 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
     refs,
   })
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
-  const resolvedAllOf = discriminatedAllOf.map((s) => (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)))
-  const allOfMembers: Array<ast.SchemaNode> = resolvedAllOf.map((s) => parse({ schema: s as SchemaObject, name }))
-
-  const syntheticStart = allOfMembers.length
-
-  if (Array.isArray(schema.required) && schema.required.length) {
-    const outerKeys = schema.properties ? new Set(Object.keys(schema.properties)) : new Set<string>()
-    const missingRequired = schema.required.filter((key) => !outerKeys.has(key))
-
-    if (missingRequired.length) {
-      const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => {
-        if (!isReference(item)) return [item as SchemaObject]
-        // An alias, a schema that is only a `$ref`, is followed to its target.
-        const seen = new Set<string>()
-        let deref: SchemaObject | ReferenceObject | null | undefined = item
-        while (deref && isReference(deref) && !seen.has(deref.$ref)) {
-          seen.add(deref.$ref)
-          deref = refs.resolve<SchemaObject>(deref.$ref)
-        }
-        return deref && !isReference(deref) ? [deref] : []
-      })
-
-      for (const key of missingRequired) {
-        for (const resolved of resolvedMembers) {
-          const prop = resolved.properties?.[key]
-          if (prop) {
-            const raw = { properties: { [key]: prop }, required: [key] }
-            const memberSchema = raw as SchemaObject
-            allOfMembers.push(parse({ schema: memberSchema, name }))
-            break
-          }
-        }
-      }
-    }
-  }
-
-  if (keepsOwnKeywords(schema)) {
-    // The parser reads the conditionals of `schema` onto the intersection, so the member leaves them out.
-    const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...schemaWithoutAllOf } = schema
-    // Don't pass `name` here, the result must stay anonymous so it can be merged with the
-    // adjacent synthetic object in `mergeAdjacentObjectsLazy`. Nested enum qualification
-    // happens upstream via `convertObject`'s `setEnumName` propagation.
-    allOfMembers.push(parse({ schema: schemaWithoutAllOf }))
-  }
-
-  allOfMembers.push(...createAllOfDiscriminants({ discriminantValues, members: allOfMembers, discriminatorMode }))
+  const allOfMembers = discriminatedAllOf.map((s) =>
+    parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
+  )
+  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, parse })]
+  const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })
 
   return createNode(
     { schema, name, nullable, defaultValue },
     {
       type: ast.schema.types.intersection,
-      members: [...mergeAdjacentObjectsLazy(allOfMembers.slice(0, syntheticStart)), ...mergeAdjacentObjectsLazy(allOfMembers.slice(syntheticStart))],
+      members: [...mergeAdjacentObjectsLazy(allOfMembers), ...mergeAdjacentObjectsLazy([...syntheticMembers, ...discriminants])],
     },
   )
 }
