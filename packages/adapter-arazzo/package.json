@@ -1,0 +1,85 @@
+{
+  "name": "@kubb/adapter-arazzo",
+  "version": "5.41.0",
+  "description": "Arazzo workflow adapter for Kubb. Parses and validates Arazzo 1.0 and 1.1 specifications, resolves referenced OpenAPI descriptions, and converts workflows into a @kubb/ast InputNode for downstream code generation plugins.",
+  "keywords": [
+    "adapter",
+    "arazzo",
+    "codegen",
+    "kubb",
+    "meta-framework",
+    "openapi",
+    "typescript",
+    "workflow"
+  ],
+  "homepage": "https://kubb.dev/extensions/kubb-labs/adapter-arazzo",
+  "license": "MIT",
+  "author": "stijnvanhulle",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubb-labs/kubb.git",
+    "directory": "packages/adapter-arazzo"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/stijnvanhulle"
+    },
+    {
+      "type": "opencollective",
+      "url": "https://opencollective.com/kubb"
+    },
+    {
+      "type": "custom",
+      "url": "https://kubb.dev/sponsors"
+    }
+  ],
+  "files": [
+    "dist",
+    "kubb-extension.json",
+    "docs",
+    "!/**/**.test.**",
+    "!/**/__tests__/**",
+    "!/**/__snapshots__/**"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./kubb-extension.json": "./kubb-extension.json",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "start": "tsdown --watch",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@kubb/adapter-oas": "workspace:*",
+    "@kubb/core": "workspace:*",
+    "@kubb/kit": "workspace:*",
+    "js-yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@internals/utils": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.22"
+  }
+}

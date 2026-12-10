@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: Shared Order Components
+  version: 1.0.0
+paths: {}
+components:
+  parameters:
+    idempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema:
+        type: string
+    roleOverride:
+      in: header
+      name: X-Role-Override
+      required: false
+      schema:
+        $ref: '#/components/schemas/ActorRole'
+    ifMatch:
+      in: header
+      name: If-Match
+      required: true
+      schema:
+        type: string
+  schemas:
+    ActorRole:
+      type: string
+      enum:
+        - CUSTOMER
+        - AGENT
+        - ADMIN
+    ErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - errors
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'

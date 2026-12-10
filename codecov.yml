@@ -24,6 +24,10 @@ bundle_analysis:
 # configs/vitest.config.ts excludes packages/cli and packages/kubb from coverage, so they get no component.
 component_management:
   individual_components:
+    - component_id: adapter-arazzo
+      name: '@kubb/adapter-arazzo'
+      paths:
+        - packages/adapter-arazzo/**
     - component_id: adapter-oas
       name: '@kubb/adapter-oas'
       paths:

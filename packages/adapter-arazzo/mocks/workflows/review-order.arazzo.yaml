@@ -1,0 +1,106 @@
+arazzo: 1.1.0
+$self: https://specs.example.com/workflows/review-order.arazzo.yaml
+info:
+  title: Review & Approve Order
+  summary: Threads rotating ETag -> If-Match headers and recovers from 412 conflicts via goto.
+  version: 1.0.0
+
+sourceDescriptions:
+  - name: orders
+    url: ../orders.yaml
+    type: openapi
+
+workflows:
+  - workflowId: reviewAndApproveOrder
+    summary: Update order notes with optimistic locking and approve the order
+    inputs:
+      type: object
+      required:
+        - orderId
+        - note
+      properties:
+        orderId:
+          type: string
+        note:
+          type: string
+    steps:
+      - stepId: loadOrder
+        operationId: $sourceDescriptions.orders.GetOrder
+        parameters:
+          - name: order-id
+            in: path
+            value: $inputs.orderId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          etag: $response.header.etag
+
+      - stepId: saveNotes
+        operationId: $sourceDescriptions.orders.UpdateOrder
+        parameters:
+          - name: order-id
+            in: path
+            value: $inputs.orderId
+          - name: If-Match
+            in: header
+            value: $steps.loadOrder.outputs.etag
+          - name: X-Role-Override
+            in: header
+            value: AGENT
+        requestBody:
+          contentType: application/json
+          payload:
+            note: $inputs.note
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: refetchOnEtagConflict
+            type: goto
+            stepId: loadOrder
+            criteria:
+              - condition: $statusCode == 412
+        outputs:
+          notesEtag: $response.header.etag
+
+      - stepId: submitForReview
+        operationId: $sourceDescriptions.orders.SubmitOrder
+        parameters:
+          - name: order-id
+            in: path
+            value: $inputs.orderId
+          - name: If-Match
+            in: header
+            value: $steps.saveNotes.outputs.notesEtag
+          - name: X-Role-Override
+            in: header
+            value: AGENT
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/orderState == 'IN_REVIEW'
+        outputs:
+          reviewEtag: $response.header.etag
+
+      - stepId: approveOrder
+        operationId: $sourceDescriptions.orders.ApproveOrder
+        parameters:
+          - name: order-id
+            in: path
+            value: $inputs.orderId
+          - name: If-Match
+            in: header
+            value: $steps.submitForReview.outputs.reviewEtag
+          - name: X-Role-Override
+            in: header
+            value: ADMIN
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/orderState == 'APPROVED'
+        outputs:
+          finalState: $response.body#/orderState
+          finalEtag: $response.header.etag
+          approvedBy: $response.body#/approvedBy
+
+    outputs:
+      orderState: $steps.approveOrder.outputs.finalState
+      finalEtag: $steps.approveOrder.outputs.finalEtag
+      approvedBy: $steps.approveOrder.outputs.approvedBy

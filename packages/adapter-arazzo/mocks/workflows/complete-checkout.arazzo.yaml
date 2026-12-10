@@ -1,0 +1,162 @@
+arazzo: 1.1.0
+$self: https://specs.example.com/workflows/complete-checkout.arazzo.yaml
+info:
+  title: End-to-End Checkout & Shipment Tracking
+  summary: Runs the order setup sub-workflow, polls checkout readiness, chains step versions, and awaits shipment delivery.
+  version: 1.0.0
+
+sourceDescriptions:
+  - name: orderSetup
+    url: ./create-order.arazzo.yaml
+    type: arazzo
+  - name: checkout
+    url: ../checkout.yaml
+    type: openapi
+  - name: shipping
+    url: ../shipping.yaml
+    type: openapi
+
+workflows:
+  - workflowId: completeCheckout
+    summary: Full customer + order creation + async checkout and shipment completion
+    inputs:
+      type: object
+      required:
+        - customerName
+        - email
+        - companyName
+        - loyaltyPoints
+        - item
+        - paymentMethod
+        - prefix
+      properties:
+        customerName:
+          type: string
+        email:
+          type: string
+        companyName:
+          type: string
+        loyaltyPoints:
+          type: integer
+        item:
+          type: string
+        paymentMethod:
+          type: string
+        prefix:
+          type: string
+    steps:
+      - stepId: setupOrder
+        workflowId: $sourceDescriptions.orderSetup.createCustomerAndOrder
+        parameters:
+          - name: customerName
+            value: $inputs.customerName
+          - name: email
+            value: $inputs.email
+          - name: companyName
+            value: $inputs.companyName
+          - name: loyaltyPoints
+            value: $inputs.loyaltyPoints
+          - name: item
+            value: $inputs.item
+          - name: prefix
+            value: $inputs.prefix
+        outputs:
+          customerId: $outputs.customerId
+          orderId: $outputs.orderId
+
+      - stepId: startCheckout
+        operationId: $sourceDescriptions.checkout.StartCheckout
+        parameters:
+          - name: Idempotency-Key
+            in: header
+            value: '{$inputs.prefix}-checkout'
+        requestBody:
+          contentType: application/json
+          payload:
+            customerId: $steps.setupOrder.outputs.customerId
+            orderId: $steps.setupOrder.outputs.orderId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          checkoutId: $response.body#/id
+
+      - stepId: awaitCheckoutReady
+        operationId: $sourceDescriptions.checkout.GetCheckout
+        parameters:
+          - name: checkout-id
+            in: path
+            value: $steps.startCheckout.outputs.checkoutId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == 'WAITING_FOR_INPUT'
+        onFailure:
+          - name: pollUntilReady
+            type: retry
+            retryAfter: 0.05
+            retryLimit: 12
+        outputs:
+          v1: $response.body#/version
+
+      - stepId: submitPaymentStep
+        operationId: $sourceDescriptions.checkout.SubmitCheckoutStep
+        parameters:
+          - name: checkout-id
+            in: path
+            value: $steps.startCheckout.outputs.checkoutId
+          - name: step-id
+            in: path
+            value: payment
+        requestBody:
+          contentType: application/json
+          payload:
+            version: $steps.awaitCheckoutReady.outputs.v1
+            payload:
+              method: $inputs.paymentMethod
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          v2: $response.body#/version
+
+      - stepId: confirmCheckoutStep
+        operationId: $sourceDescriptions.checkout.SubmitCheckoutStep
+        parameters:
+          - name: checkout-id
+            in: path
+            value: $steps.startCheckout.outputs.checkoutId
+          - name: step-id
+            in: path
+            value: confirm
+        requestBody:
+          contentType: application/json
+          payload:
+            version: $steps.submitPaymentStep.outputs.v2
+            payload:
+              confirmed: true
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          shipmentId: $response.body#/shipmentId
+
+      - stepId: awaitShipment
+        operationId: $sourceDescriptions.shipping.GetShipment
+        parameters:
+          - name: shipment-id
+            in: path
+            value: $steps.confirmCheckoutStep.outputs.shipmentId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == 'DELIVERED'
+        onFailure:
+          - name: pollShipment
+            type: retry
+            retryAfter: 0.05
+            retryLimit: 12
+        outputs:
+          trackingNote: $response.body#/trackingNote
+
+    outputs:
+      customerId: $steps.setupOrder.outputs.customerId
+      orderId: $steps.setupOrder.outputs.orderId
+      checkoutId: $steps.startCheckout.outputs.checkoutId
+      shipmentId: $steps.confirmCheckoutStep.outputs.shipmentId
+      trackingNote: $steps.awaitShipment.outputs.trackingNote
