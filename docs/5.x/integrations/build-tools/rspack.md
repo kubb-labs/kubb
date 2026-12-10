@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Rspack
 
-`kubb/rspack` ships with `kubb` and generates code from your `kubb.config.ts` once, before `rspack build` continues.
+`kubb/rspack` runs your `kubb.config.ts` once, before `rspack build` continues. [Build tool plugins](/docs/5.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -20,8 +20,6 @@ navigation:
 Follow [Installation](/docs/5.x/introduction/installation).
 
 ## Add Kubb to `rspack.config.ts`
-
-Pass one config object as `config`, not an array or a function:
 
 ```typescript [rspack.config.ts]
 import kubb from 'kubb/rspack'
@@ -37,5 +35,3 @@ export default {
 Run `rspack build`.
 
 ::
-
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

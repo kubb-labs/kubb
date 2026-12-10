@@ -14,30 +14,33 @@ navigation:
 
 # kubb list
 
-`kubb list` shows the installed extensions, the version the registry pins for each, and whether an update exists. It takes no arguments or options.
+`kubb list` shows each `package.json` dependency that ships a valid [`kubb-extension.json`](/docs/5.x/reference/kit/manifest) or that the registry lists, with the version the registry pins. It takes no arguments or options. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
-Ids, versions, and project files work as in [Extension commands](/docs/5.x/reference/commands#extension-commands).
-
-```shell [Terminal]
+```shell [Usage]
 kubb list
 ```
+
+## Output
 
 ```text [Output]
 ID                    PACKAGE                    INSTALLED  REGISTRY  UPDATE
 kubb-labs/plugin-ts   @kubb/plugin-ts            5.4.2      5.4.4     yes
-kubb-labs/plugin-zod  @kubb/plugin-zod           5.4.4      5.4.4     no
 -                     @acme/kubb-plugin-graphql  1.0.0      -         no
 ```
 
-| Column      | What it shows                                                                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ID`        | The registry id, or `-` when the registry does not list the package.                                                                               |
-| `PACKAGE`   | The npm package name.                                                                                                                              |
-| `INSTALLED` | The installed version, or `-` when the package is not installed.                                                                                   |
-| `REGISTRY`  | The version the registry pins, or `-` when the registry does not list the package.                                                                 |
-| `UPDATE`    | `yes` when the installed version is older than the pinned one, or unknown. Run [`kubb update`](/docs/5.x/reference/commands/update) to install it. |
+## Output columns
 
-The list holds each `package.json` dependency that ships a valid [`kubb-extension.json`](/docs/5.x/reference/kit/manifest) or that the registry lists. When the registry cannot be read, it prints `Showing installed extensions only: <reason>` and lists the packages that ship a manifest. See [Command output](#command-output).
+| Column      | What it shows                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ID`        | The registry id, or `-` when the registry does not list the package.                                                                         |
+| `PACKAGE`   | The npm package name.                                                                                                                        |
+| `INSTALLED` | The installed version, or `-` when not installed.                                                                                            |
+| `REGISTRY`  | The pinned version, or `-` when the registry does not list the package.                                                                      |
+| `UPDATE`    | `yes` when the installed version is older than the pinned one, or unknown. [`kubb update`](/docs/5.x/reference/commands/update) installs it. |
+
+- When the registry cannot be read, it prints `Showing installed extensions only: <reason>` and lists the packages that ship a manifest.
+- Extensions bundled with `kubb`, such as `@kubb/adapter-oas`, appear only when `package.json` lists them.
+- With nothing found, it prints `No installed extensions found.`
 
 ## Exit codes {#exit-codes}
 
@@ -46,10 +49,3 @@ The list holds each `package.json` dependency that ships a valid [`kubb-extensio
 | `0`  | The list prints, also when the registry is unreachable or nothing is installed.                           |
 | `1`  | `KUBB_REGISTRY` is neither an `https://` URL nor an `http://` URL on `localhost`, `127.0.0.1` or `[::1]`. |
 | `2`  | A flag is unknown.                                                                                        |
-
-## Less common cases {#less-common-cases}
-
-### Command output {#command-output}
-
-- Extensions bundled with `kubb`, such as `@kubb/adapter-oas` and `@kubb/plugin-barrel`, appear only when `package.json` lists them.
-- When it finds nothing, it prints `No installed extensions found.`

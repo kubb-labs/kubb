@@ -11,74 +11,51 @@ navigation:
 
 # GitHub Actions
 
-`kubb-labs/action@v0` builds or downloads. A build run publishes a Studio build with `kubb studio build` and writes the result on the pull request. A `workflow_dispatch` run with a `build-id` input downloads that release build instead.
-
-[Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and its permissions.
-
-## Run flow
-
-```mermaid
-flowchart TD
-  event[Workflow run] --> sent{build-id input set?}
-  sent -- yes --> download[Download the release build]
-  download --> saved[Set the download outputs]
-  sent -- no --> fork{Pull request from a fork?}
-  fork -- yes --> skip[Skip: GitHub hides secrets from forks]
-  fork -- no --> closed{Pull request closed?}
-  closed -- yes --> release[Delete its CI runner]
-  closed -- no --> cfg{Config file exists?}
-  cfg -- no --> init[Open a kubb/init-* pull request, then stop]
-  cfg -- yes --> deps{install input is true, Kubb in package.json, and no node_modules?}
-  deps -- yes --> install[Install from the lockfile]
-  deps -- no --> build[kubb studio build]:::core
-  install --> build
-  build --> outputs[Set the outputs]
-  outputs --> comment[Write the pull request comment]
-```
+`kubb-labs/action@v0` publishes a Studio build with `kubb studio build` and comments on the pull request, or, in a `workflow_dispatch` run with a `build-id` input, downloads that release build. [Publish Kubb builds with GitHub Actions](/docs/5.x/integrations/github-actions) has the workflow and permissions.
 
 ## Build
 
-- Each pull request reuses one CI runner and one comment. Each branch push reuses one CI runner and writes no comment.
-- When the build fails, the comment shows the error and links the workflow run, and the step fails.
+1. Skip a pull request from a fork, because GitHub hides secrets from forks.
+2. On a closed pull request, delete its CI runner and stop. If that fails, the action logs a warning, and Studio's idle cleanup removes the runner later.
+3. Without a config file, open a `kubb/init-*` pull request and stop, unless one is already open.
+4. [Install dependencies](#dependency-install) when needed.
+5. Run `kubb studio build`, set the outputs, and write the [pull request comment](#pull-request-comment).
 
-See [GitHub Action runs](#github-action-runs).
+A pull request reuses one CI runner and one comment, and a branch push one runner and no comment. A failed build fails the step, and its comment shows the error and links the run.
 
 ### Inputs
 
-| Input               | Default                                | What it does                                                                                                                                                                                                                                                                                                                 |
-| ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `token`             |                                        | Optional. An organization CI API key. Without it, the job needs `id-token: write`: the action swaps a GitHub ID token for a one-hour key at Studio. The action masks either key in logs and passes it to the CLI as `KUBB_TOKEN`.                                                                                            |
-| `github-token`      | <code v-pre>${{ github.token }}</code> | Token that opens the init pull request and writes the comment.                                                                                                                                                                                                                                                               |
-| `working-directory` | `.`                                    | Folder that holds the Kubb config and `package.json`.                                                                                                                                                                                                                                                                        |
-| `config`            | `kubb.config.ts`                       | Config file path, relative to `working-directory`.                                                                                                                                                                                                                                                                           |
-| `install`           | `true`                                 | Installs dependencies from the lockfile when `package.json` lists Kubb and `node_modules` is missing. `false` turns it off.                                                                                                                                                                                                  |
-| `package-version`   |                                        | Exact version of the build. It must be new and higher than the last release. Without it, the version comes from `bump`, then `version` in `package.json`, then a patch bump of the last release, or `1.0.0` for the first one. A pull request build ignores it and `bump`, and gets a prerelease such as `1.0.29-pr.42.186`. |
-| `bump`              |                                        | `patch`, `minor`, or `major`, when `package-version` is not set. Refused in a project with date versions.                                                                                                                                                                                                                    |
+| Input               | Default                                | What it does                                                                                                                                                                                                                                        |
+| ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`             |                                        | Optional organization CI API key. Without it, the job needs `id-token: write`, and the action swaps a GitHub ID token for a one-hour key at Studio. Either key is masked in logs and passed to the CLI as `KUBB_TOKEN`.                             |
+| `github-token`      | <code v-pre>${{ github.token }}</code> | Opens the init pull request and writes the comment                                                                                                                                                                                                  |
+| `working-directory` | `.`                                    | Folder with the Kubb config and `package.json`                                                                                                                                                                                                      |
+| `config`            | `kubb.config.ts`                       | Config path, relative to `working-directory`                                                                                                                                                                                                        |
+| `install`           | `true`                                 | Runs the [dependency install](#dependency-install). `false` turns it off.                                                                                                                                                                           |
+| `package-version`   |                                        | Exact build version, new and higher than the last release. Otherwise `bump`, then `version` in `package.json`, then a patch bump of the last release, or `1.0.0`. Pull request builds ignore both and get a prerelease, such as `1.0.29-pr.42.186`. |
+| `bump`              |                                        | `patch`, `minor`, or `major`. Refused with date versions.                                                                                                                                                                                           |
 
 ### Outputs
 
-| Output                                          | Value                                                                                                             |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `build-id`                                      | The id Studio stores the build under                                                                              |
-| `package-name`                                  | The package name, which Studio takes from the project                                                             |
-| `package-version`                               | The package version                                                                                               |
-| `tarball-url`                                   | The URL that installs the latest release of the package, or this version on a pull request preview                |
-| `tarball-version-url`                           | The URL that installs this version of the package. Needs Kubb 5.41.0 or later.                                    |
-| `integrity`                                     | The SHA-512 integrity of the tarball                                                                              |
-| `runner-url`                                    | The Studio URL of the CI runner that holds the build                                                              |
-| `editor-url`                                    | The read-only Studio editor for the output                                                                        |
-| `files-added`, `files-changed`, `files-removed` | Generated files added, changed, and removed since the previous build on the pull request. `0` when there is none. |
+| Output                                          | Value                                                                              |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `build-id`                                      | The id Studio stores the build under                                               |
+| `package-name`, `package-version`               | The package name, from the project, and version                                    |
+| `tarball-url`                                   | Installs the latest release, or this version on a pull request preview             |
+| `tarball-version-url`                           | Installs this version. Needs Kubb 5.41.0 or later.                                 |
+| `integrity`                                     | The SHA-512 integrity of the tarball                                               |
+| `runner-url`, `editor-url`                      | The Studio CI runner that holds the build, and the read-only editor for the output |
+| `files-added`, `files-changed`, `files-removed` | Generated file counts since the previous build on the pull request, or `0`         |
 
 ### Kubb version
 
-The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. The build then uses the project's Kubb version, which must be 5.38.0 or later. Without a local install, the action runs `npx` with `@kubb/cli@^5.38.0`, `@kubb/studio@^5.38.0`, and `@kubb/build@^5.38.0`. When the project has a local Kubb but no `@kubb/build`, the action installs the `@kubb/build` that matches its Kubb version into a temporary folder and passes it as `KUBB_BUILD_PATH`, which Kubb 5.40.0 and later read. When that install fails, such as behind a registry guard with a minimum package age, add `@kubb/build` as a devDependency.
+The build needs Kubb 5.38.0 or later. The action runs `node_modules/.bin/kubb` from `working-directory`, or from the lockfile folder when a workspace hoists it. Without a local install, it runs `npx` with `@kubb/cli@^5.38.0`, `@kubb/studio@^5.38.0`, and `@kubb/build@^5.38.0`.
+
+With a local Kubb but no `@kubb/build`, the action installs the matching one into a temporary folder and passes it as `KUBB_BUILD_PATH`, which Kubb 5.40.0 and later read. When that fails, such as behind a registry guard with a minimum package age, add `@kubb/build` as a devDependency.
 
 ### Dependency install
 
-When `install` is `true`, the action installs dependencies from the closest lockfile, up to the repository root. It installs only when both are true:
-
-- `dependencies` or `devDependencies` lists `kubb` or an `@kubb/*` package, in the `package.json` of `working-directory` or the one next to the lockfile.
-- `node_modules` is missing.
+The action installs from the closest lockfile, up to the repository root, when `node_modules` is missing and `kubb` or an `@kubb/*` package is a dependency in the `package.json` of `working-directory` or next to the lockfile.
 
 | Lockfile                                   | Command                                       |
 | ------------------------------------------ | --------------------------------------------- |
@@ -88,79 +65,58 @@ When `install` is `true`, the action installs dependencies from the closest lock
 | `yarn.lock` without one                    | `yarn install --frozen-lockfile` (Yarn 1)     |
 | `bun.lock`, `bun.lockb`                    | `bun install --frozen-lockfile`               |
 
-- When a folder holds several lockfiles, the action picks the one for the manager that `packageManager` names.
-- After the install, the action runs the `kubb` the lockfile pins, including one a workspace hoists to its root.
-- pnpm, Yarn, and Bun come from `PATH`. When `packageManager` names pnpm or Yarn and it isn't on `PATH`, the action runs `corepack enable` for that manager. The shim stays for later steps.
+- With several lockfiles in a folder, `packageManager` picks one. Afterward, the action runs the `kubb` the lockfile pins.
+- Package managers run from `PATH`, so a shim such as Safe Chain [checks installs](/docs/5.x/integrations/github-actions#scan-installs-with-safe-chain). When `packageManager` names a missing pnpm or Yarn, the action runs `corepack enable`, which stays for later steps. Safe Chain does not check the release corepack downloads.
 - Yarn 2 and later need `nodeLinker: node-modules`, because Kubb does not load plugins through Plug'n'Play.
-- Package managers run by name from `PATH`, so shims such as [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) check the packages they install. The pnpm or Yarn release that corepack downloads is not checked.
-- When the install fails, the pull request comment shows the error, as it does for a failed build.
-- Without a lockfile, the step fails with a message to commit one or to install dependencies in an earlier step.
+- A failed install shows in the pull request comment. Without a lockfile, the step fails and asks you to commit one or install in an earlier step.
 
 > [!WARNING]
-> Install scripts run as the same user as the action. The action removes `INPUT_*` variables, such as `token` and `github-token`, and the `ACTIONS_*` token and URL variables from their environment. The rest of the step's environment, such as a `GITHUB_TOKEN` set in `env:`, still reaches them. Keep secrets out of the job's `env:`, or install in an earlier step when the install scripts are not trusted.
+> Install scripts run as the same user as the action. The action strips `INPUT_*` variables, such as `token` and `github-token`, and the `ACTIONS_*` token and URL variables, but the rest of the step's environment, such as a `GITHUB_TOKEN` in `env:`, still reaches them. Keep secrets out of the job's `env:`, or install in an earlier step when the scripts are not trusted.
 
 ### Pull request comment
 
-The comment shows the package name and version, the install commands, and the generated file changes against the base branch and since the previous build. On a release it gives one `npm i` command for this version, with `tarball-version-url`, and one for the latest release of the package, with `tarball-url`. A pull request preview, or a build without a version, gets one command.
+The comment shows the package name and version, install commands, download and editor links, the expiry date, and the source commit. A release gets two `npm i` commands, with `tarball-version-url` and `tarball-url`. A preview, or a build without a version, gets one.
+
+Two sections compare the generated files, each listing up to 50 files:
+
+- Changes against the base branch use the base branch's latest build from the `push` trigger and link its commit.
+- Changes since the previous build use the pull request's previous build and link its commit or show its date. A first build reports its file count.
 
 > [!TIP]
-> The base branch comparison needs a build of the base branch. Run the workflow on pushes to that branch too.
-
-See [Pull request comment details](#pull-request-comment-details).
+> The base branch comparison needs a build of the base branch, so run the workflow on pushes to that branch too.
 
 ## Download
 
-Studio starts a download run after each release when the project has **Send releases to GitHub** on. The run builds nothing and writes no comment. [Download release builds](/docs/5.x/integrations/github-actions#download-release-builds) has the setup and templates.
+With **Send releases to GitHub** on, Studio starts a download run after each release, which builds nothing and writes no comment. [Download release builds](/docs/5.x/integrations/github-actions#download-release-builds) has the setup.
 
-- The action gets its key from `token`, or swaps a GitHub ID token at Studio, as a build run does.
-- It downloads `GET /v1/builds/{build-id}/package` and checks its SHA-512 against the integrity Studio sends.
-- It writes the file to `RUNNER_TEMP` with the name `npm pack` gives it: `@acme/api` at `1.2.0` becomes `acme-api-1.2.0.tgz`.
+The action gets its key as a build run does, downloads `GET /v1/builds/{build-id}/package`, and checks its SHA-512 against the integrity Studio sends. It writes the file to `RUNNER_TEMP` with its `npm pack` name, such as `acme-api-1.2.0.tgz` for `@acme/api` at `1.2.0`.
 
 ### Inputs
 
-Studio sends these as `workflow_dispatch` inputs. The workflow must declare them.
+Studio sends these as `workflow_dispatch` inputs, which the workflow must declare.
 
-| Input          | What it holds                                      |
-| -------------- | -------------------------------------------------- |
-| `build-id`     | The build to download. Empty runs a build instead. |
-| `version`      | The version of that build, for your own steps      |
-| `package-name` | The package name of that build, for your own steps |
+| Input          | Holds                                        |
+| -------------- | -------------------------------------------- |
+| `build-id`     | The build to download. Empty runs a build.   |
+| `version`      | The build's version, for your own steps      |
+| `package-name` | The build's package name, for your own steps |
 
 ### Outputs
 
-`tarball` holds the path of the downloaded `.tgz`. `build-id`, `package-name`, `package-version`, and `integrity` hold the same values as on a build run.
+| Output                                                     | Value                             |
+| ---------------------------------------------------------- | --------------------------------- |
+| `tarball`                                                  | The path of the downloaded `.tgz` |
+| `build-id`, `package-name`, `package-version`, `integrity` | The same values as on a build run |
 
 ### Failures
 
 The step fails when:
 
-- `build-id` is not a valid build id.
-- Studio refuses the download, such as for a build of another repository.
-- Studio sends no package name, version, or integrity, or an invalid name or version.
-- The SHA-512 of the file does not match.
+1. `build-id` is invalid.
+2. Studio refuses the download, such as for another repository's build.
+3. The package name, version, or integrity is missing or invalid.
+4. The SHA-512 does not match.
 
 ## Environment variables
 
-| Variable          | Default               | What it does                            |
-| ----------------- | --------------------- | --------------------------------------- |
-| `KUBB_STUDIO_URL` | `https://kubb.studio` | Studio URL for a self-hosted deployment |
-
-## Less common cases {#less-common-cases}
-
-### GitHub Action runs {#github-action-runs}
-
-These cases apply when the action runs on a pull request.
-
-- Deleting a closed pull request's runner is best effort. When it fails, the action logs a warning, and Studio's idle cleanup removes the runner later.
-- When a `kubb/init-*` pull request is already open, the action stops without opening another.
-
-#### Pull request comment details
-
-Two sections compare the generated files, each with a collapsed list of up to 50 files:
-
-| Section                          | Compares with                                                                          | Without a base                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Changes against the base branch  | The base branch's latest build, from the `push` trigger. The heading links its commit. | Says to run the workflow on pushes to the base branch |
-| Changes since the previous build | The pull request's previous build. The heading links its commit, or shows its date.    | Reports a first build with its file count             |
-
-The comment ends with links to download the package and open the editor, the expiry date, and the source commit.
+`KUBB_STUDIO_URL` sets the Studio URL for a self-hosted deployment. Default: `https://kubb.studio`.

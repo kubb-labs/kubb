@@ -27,17 +27,25 @@ export default defineConfig({
 })
 ```
 
-## How Kubb loads a config
+## How Kubb loads a config {#how-kubb-loads-a-config}
 
-Kubb loads the `--config` file, or else the first `kubb.config.ts` or variant, such as `.kubbrc.ts`, in the working folder or a parent. See [Config loading](#config-loading).
+Kubb loads the `--config` file, or else the first match in the working folder or a parent.
+
+### Search order {#config-loading}
+
+- In each folder, `.kubbrc.*` comes before `kubb.config.*`, and the folder before its `.config/` and `configs/` subfolders.
+- Extensions are tried in the order `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`.
+- When nothing matches, the CLI stops and suggests `kubb init`.
+
+The extension commands, such as `kubb add`, search the same way. See [Project files](/docs/5.x/reference/commands#project-files).
 
 ## Config formats
 
-`defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these.
+`defineConfig` takes an object, a Promise of one, an array, or a function that returns any of these. Each entry becomes one config with the [defaults](#defaults) filled in.
 
 ### Config function
 
-Pass a function when the config depends on how Kubb runs, such as watch mode:
+A function can read how Kubb runs, such as watch mode:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -47,8 +55,6 @@ export default defineConfig(({ watch }) => ({
   output: { path: './src/gen', clean: !watch },
 }))
 ```
-
-The function gets the CLI context:
 
 | Field       | Type                                           | Value                                                                                                                             |
 | ----------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,41 +66,36 @@ The function gets the CLI context:
 
 ### Multiple configurations (array)
 
-Pass an array to generate from several specs in one run. A config function can return an array too. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array.
+An array, or a function that returns one, generates from several specs in one run, and [`shared`](#shared) generates their common schemas once. Kubb stops with `KUBB_INVALID_CONFIG` when the export, or what its function returns, is not a config object or a non-empty array.
 
-```typescript [kubb.config.ts]
+```typescript twoslash [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
 import { pluginTs } from '@kubb/plugin-ts'
 
+const shared = { path: './src/gen/common' }
+
 export default defineConfig([
-  { name: 'petStore', input: './petStore.yaml', output: { path: './src/gen/petStore' }, plugins: [pluginTs()] },
-  { name: 'stripe', input: './stripe.yaml', output: { path: './src/gen/stripe' }, plugins: [pluginTs()] },
+  { input: './animals.json', output: { path: './src/gen/animals' }, shared, plugins: [pluginTs()] },
+  { input: './fruits.json', output: { path: './src/gen/fruits' }, shared, plugins: [pluginTs()] },
 ])
 ```
 
-When the specs define the same schemas, set [`shared`](#shared) to generate those once.
-
 ## Defaults {#defaults}
 
-`defineConfig` from `kubb/config` and `createKubb` from `kubb` fill in these defaults for omitted options.
+`defineConfig` from `kubb/config` and `createKubb` from `kubb` fill these in. `createKubb` from `@kubb/core` applies only the rows marked core, with `root` as `process.cwd()` without a config file. [Build tool integrations](/docs/5.x/integrations/build-tools) apply all, but run only the summary reporter.
 
-| Option                 | Default                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| `input`                | None. Required with an adapter.                                                  |
-| `output.path`          | None. Required.                                                                  |
-| `output.clean`         | `false`                                                                          |
-| `output.format`        | `false`                                                                          |
-| `output.lint`          | `false`                                                                          |
-| `output.barrel`        | `false`, so no root `index.ts`                                                   |
-| `output.defaultBanner` | `'simple'`                                                                       |
-| `plugins`              | `pluginBarrel()`, appended when missing                                          |
-| `adapter`              | `adapterOas()`, the bundled [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) |
-| `parsers`              | `[parserTs(), parserTsx(), parserMd()]`                                          |
-| `storage`              | `fsStorage()`                                                                    |
-| `root`                 | The config file's folder, or the folder above `.config/` or `configs/`           |
-| `reporters`            | `[cli, json, file, html]`                                                        |
-
-`createKubb` from `@kubb/core` applies fewer defaults, and the build tool integrations run only the summary reporter. See [Config loading](#config-loading).
+| Option                          | Default                                                                | Core |
+| ------------------------------- | ---------------------------------------------------------------------- | ---- |
+| `input`, `output.path`          | None. Required (`input` only with an adapter).                         |      |
+| `output.clean`, `output.barrel` | `false`                                                                |      |
+| `output.format`, `output.lint`  | `false`                                                                | Yes  |
+| `output.defaultBanner`          | `'simple'`                                                             | Yes  |
+| `plugins`                       | `pluginBarrel()`, appended when missing                                |      |
+| `adapter`                       | `adapterOas()`                                                         |      |
+| `parsers`                       | `[parserTs(), parserTsx(), parserMd()]`                                |      |
+| `storage`                       | `fsStorage()`                                                          | Yes  |
+| `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
+| `reporters`                     | `[cli, json, file, html]`                                              |      |
 
 ## Top-level options
 
@@ -103,13 +104,13 @@ When the specs define the same schemas, set [`shared`](#shared) to generate thos
 ### `name`
 
 :::field{type="string"}
-The run heading the CLI prints before the input, such as `petStore ./petStore.yaml`. Unnamed configs show as `kubb`.
+The run heading before the input, such as `petStore ./petStore.yaml`. Default: none, shown as `kubb`.
 :::
 
 ### `input`
 
 :::field{type="string | Record<string, unknown>"}
-The spec to read. Required when an adapter is set, which `defineConfig` does by default. Kubb detects the kind:
+The spec to read. Required when an adapter is set, which `defineConfig` does by default. Default: none. Kubb detects the kind:
 
 | Value                                                                                       | Read as                                  |
 | ------------------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -119,68 +120,17 @@ The spec to read. Required when an adapter is set, which `defineConfig` does by 
 | A URL string                                                                                | A remote spec                            |
 | Any other string                                                                            | A file path, relative to [`root`](#root) |
 
-::::code-group
+A git input has the form `git+<repo>#<ref>:<path>`:
 
-```typescript [File path]
-import { defineConfig } from 'kubb/config'
+- `<ref>` is a branch, a tag, or a full commit SHA on hosts that fetch by SHA, such as GitHub and GitLab. Leave out `<ref>:` to use the default branch.
+- Kubb runs a shallow `git fetch` into a temporary folder, so it needs `git` on the `PATH`. A private repository uses the local git credentials.
 
-export default defineConfig({
-  input: './petStore.yaml',
-  output: { path: './src/gen' },
-})
-```
-
-```typescript [URL]
-import { defineConfig } from 'kubb/config'
-
-export default defineConfig({
-  input: 'https://petstore3.swagger.io/api/v3/openapi.json',
-  output: { path: './src/gen' },
-})
-```
-
-```typescript [Git]
-import { defineConfig } from 'kubb/config'
-
-export default defineConfig({
-  input: 'git+https://github.com/org/api.git#v2:specs/openapi.yaml',
-  output: { path: './src/gen' },
-})
-```
-
-```typescript [Inline YAML]
-import { defineConfig } from 'kubb/config'
-
-export default defineConfig({
-  input: `
-openapi: 3.1.0
-info:
-  title: Pet Store
-  version: 1.0.0
-paths: {}
-`,
-  output: { path: './src/gen' },
-})
-```
-
-```typescript [Object]
-import { defineConfig } from 'kubb/config'
-import spec from './petStore.json' with { type: 'json' }
-
-export default defineConfig({
-  input: spec,
-  output: { path: './src/gen' },
-})
-```
-
-::::
-
-See [Git input](#git-input) for the `git+<repo>#<ref>:<path>` format, and [External `$ref` files](#external-refs).
+See [Read the spec from a git repository](/docs/5.x/how-to/recipes#read-the-spec-from-a-git-repository), and [External `$ref` files](#external-refs).
 :::
 
 ### `output`
 
-Where and how Kubb writes files. `output.mode`, `output.banner`, and `output.footer` are [plugin options](/docs/5.x/reference/plugin-options#output) only.
+Where and how Kubb writes files. `output.mode`, `output.banner`, and `output.footer` exist only as [plugin options](/docs/5.x/reference/plugin-options#output).
 
 #### `output.path`
 
@@ -200,34 +150,22 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 #### `output.format`
 
 :::field{type="'auto' | 'prettier' | 'biome' | 'oxfmt' | false"}
-The formatter for the generated files. Default: `false`.
-
-`'auto'` runs the first installed of oxfmt, Biome, and Prettier. A tool name forces that tool, which reads its own config.
+The formatter for the generated files. `'auto'` runs the first installed of oxfmt, Biome, and Prettier. A tool name forces that tool, which reads its own config. Default: `false`.
 :::
 
 #### `output.lint`
 
 :::field{type="'auto' | 'eslint' | 'biome' | 'oxlint' | false"}
-The linter for the generated files. Default: `false`.
-
-`'auto'` runs the first installed of oxlint, Biome, and ESLint. A tool name forces that tool.
+The linter for the generated files. `'auto'` runs the first installed of oxlint, Biome, and ESLint. A tool name forces that tool. Default: `false`.
 :::
 
 #### `output.postGenerate`
 
 :::field{type="Array<string | { name?: string; command: string }>"}
-Commands to run in order from `root` after formatting and linting, such as a type check. `{ name, command }` labels a step in the CLI output.
+Commands to run in order from `root` after formatting and linting, such as a type check. `{ name, command }` labels a step in the CLI output. Default: none.
 
-```typescript [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-
-export default defineConfig({
-  input: './petStore.yaml',
-  output: {
-    path: './src/gen',
-    postGenerate: [{ name: 'types', command: 'npm run typecheck' }, 'biome check --write ./src/gen'],
-  },
-})
+```typescript
+postGenerate: [{ name: 'types', command: 'npm run typecheck' }, 'biome check --write ./src/gen']
 ```
 
 Kubb runs each command without a shell. Quotes group an argument, as in `--config="my config.json"`, but `&&`, pipes, `VAR=1 cmd`, and globs are plain text. To chain steps, run a package script with `npm run <script>`.
@@ -238,164 +176,89 @@ Format, lint, and `postGenerate` run only after a build without errors. A failin
 #### `output.barrel`
 
 :::field{type="{ type: 'all' | 'named' } | false"}
-The root `index.ts` at `output.path`: `{ type: 'named' }` or `{ type: 'all' }`, as on the plugin-level [`output.barrel`](/docs/5.x/reference/plugin-options#output-barrel). Default: `false`. A plugin without its own `output.barrel` inherits it. See [Add barrel files](/docs/5.x/how-to/recipes#barrel-files).
+The root `index.ts` at `output.path`, with the values of the plugin-level [`output.barrel`](/docs/5.x/reference/plugin-options#output-barrel). A plugin without its own `output.barrel` inherits it. Default: `false`, so no root `index.ts`. See [Add barrel files](/docs/5.x/how-to/recipes#barrel-files).
 :::
 
 #### `output.defaultBanner`
 
 :::field{type="'simple' | 'full' | false"}
-The notice Kubb writes at the top of each generated file. Default: `'simple'`. A plugin's [`output.banner`](/docs/5.x/reference/plugin-options#output-banner) replaces it.
+The notice at the top of each generated file. A plugin's [`output.banner`](/docs/5.x/reference/plugin-options#output-banner) replaces it. Default: `'simple'`.
+:::
 
-::::code-group
+:::field{name="'simple'"}
+A comment with `Generated by Kubb (https://kubb.dev/).` and `Do not edit manually.`
+:::
 
-```typescript [simple]
-/**
- * Generated by Kubb (https://kubb.dev/).
- * Do not edit manually.
- */
-```
+:::field{name="'full'"}
+Adds the `Source`, `Title`, and `OpenAPI spec version` lines, such as `Source: petStore.yaml`.
+:::
 
-```typescript [full]
-/**
- * Generated by Kubb (https://kubb.dev/).
- * Do not edit manually.
- * Source: petStore.yaml
- * Title: Pet Store
- * OpenAPI spec version: 1.0.0
- */
-```
-
-```typescript [false]
-// no banner
-```
-
-::::
-
+:::field{name="false"}
+Writes no banner.
 :::
 
 ### `shared`
 
 :::field{type="{ path: string }"}
-Directory for schemas that several configs of an [array](#multiple-configurations-array) define identically. Kubb writes each one once under `path`, resolved against [`root`](#root), and other generated files import it from there. Give every config the same value:
+Directory for schemas that several configs of an [array](#multiple-configurations-array) define identically. Kubb writes each one once under `path`, resolved against [`root`](#root), and other generated files import it from there. Give every config the same value. Default: none.
 
-```typescript twoslash [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-import { pluginTs } from '@kubb/plugin-ts'
-import { pluginZod } from '@kubb/plugin-zod'
+When `animals.json` and `fruits.json` in the [array example](#multiple-configurations-array) both define `Name`, Kubb writes `src/gen/common/types/Name.ts` once, and `src/gen/animals/types/Animal.ts` imports it.
 
-const shared = { path: './src/gen/common' }
-
-export default defineConfig([
-  {
-    input: './animals.json',
-    output: { path: './src/gen/animals' },
-    shared,
-    plugins: [pluginTs(), pluginZod()],
-  },
-  {
-    input: './fruits.json',
-    output: { path: './src/gen/fruits' },
-    shared,
-    plugins: [pluginTs(), pluginZod()],
-  },
-])
-```
-
-When `animals.json` and `fruits.json` both define `Name`, Kubb writes `src/gen/common/types/Name.ts` once, and `src/gen/animals/types/Animal.ts` imports it.
-
-- When configs define a schema differently, the largest matching group shares it, the others keep their own copy, and Kubb warns with its name.
+- A schema defined differently is shared by the largest matching group. The others keep a copy, and Kubb warns with its name.
 - A plugin with `output.mode: 'file'` or a custom `file.path` shares nothing. Neither does a managed Studio runner.
 - Barrels re-export the shared schemas a config defines. The shared directory gets no barrels.
 - [`output.format`](#outputformat), [`output.lint`](#outputlint) and [`output.clean`](#outputclean) apply to the shared directory too.
-- Keep `path` outside every `output.path`, and give the configs the same plugin options. When two configs write a shared file differently, Kubb warns and the last one wins.
+- Keep `path` outside every `output.path`, and give the configs the same plugin options, or the last write of a shared file wins, with a warning.
 :::
 
 ### `plugins`
 
 :::field{type="Array<Plugin>"}
-The plugins to run, in dependency order. Default: `[]`, with `pluginBarrel()` appended when missing. A missing required dependency fails with [`KUBB_MISSING_DEPENDENCY`](/docs/5.x/reference/diagnostics#kubb-missing-dependency). See [Shared plugin options](/docs/5.x/reference/plugin-options).
+The plugins to run, in dependency order. A missing required dependency fails with [`KUBB_MISSING_DEPENDENCY`](/docs/5.x/reference/diagnostics#kubb-missing-dependency). See [Shared plugin options](/docs/5.x/reference/plugin-options). Default: `[]`, with `pluginBarrel()` appended when missing.
 :::
 
 ### `adapter`
 
 :::field{type="Adapter"}
-Turns the input into Kubb's AST. Default: `adapterOas()`, bundled with `kubb`.
-
-To pass options, such as `adapterOas({ validate: true })`, install and import `@kubb/adapter-oas`, which `kubb` does not re-export. See the [adapter options](/extensions/kubb-labs/adapter-oas/options).
+Turns the input into Kubb's AST. For options, such as `adapterOas({ validate: true })`, install and import `@kubb/adapter-oas`, which `kubb` does not re-export. See the [adapter options](/extensions/kubb-labs/adapter-oas/options). Default: `adapterOas()`, the [OpenAPI adapter](/extensions/kubb-labs/adapter-oas) bundled with `kubb`.
 :::
 
 ### `parsers`
 
 :::field{type="Array<Parser>"}
-Turn file nodes into source text, each for the extensions in its `extNames`. Default: `[parserTs(), parserTsx(), parserMd()]`, bundled with `kubb`. A passed list replaces the default. See [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts).
-
-```typescript [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-import { parserTs, parserTsx } from '@kubb/parser-ts'
-
-export default defineConfig({
-  input: './petStore.yaml',
-  output: { path: './src/gen' },
-  parsers: [parserTs(), parserTsx()],
-})
-```
+Turn file nodes into source text, each for the extensions in its `extNames`. A passed list, such as `[parserTs(), parserTsx()]` from [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts), replaces the default. Default: `[parserTs(), parserTsx(), parserMd()]`, bundled with `kubb`.
 :::
 
 ### `storage`
 
 :::field{type="Storage"}
-Where generated files go. Default: `fsStorage()`, which writes to disk. `memoryStorage()` from `kubb/kit` keeps them in memory. See [Storage](/docs/5.x/introduction/architecture#storage) for a custom backend.
+Where generated files go, such as `memoryStorage()` from `kubb/kit`. See [Storage](/docs/5.x/introduction/architecture#storage) for a custom backend. Default: `fsStorage()`, which writes to disk.
 :::
 
 ### `root`
 
 :::field{type="string"}
-The project root that `input` and `output.path` resolve against. Default: the config file's folder, or the folder above `.config/` or `configs/`. A relative `root` resolves from that folder. See [Config loading](#config-loading) for `createKubb`.
+The project root that `input` and `output.path` resolve against. Default: the config file's folder, or the folder above `.config/` or `configs/`. A relative `root` resolves from that folder.
 :::
 
 ### `reporters`
 
 :::field{type="Array<Reporter>"}
-The reporters a run can use. Default: the built-in `cli`, `json`, `file`, and `html` reporters. The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) flag picks which ones run and defaults to `cli`, which prints [plain text](/docs/5.x/reference/commands/generate#plain-output) outside an interactive terminal, such as in CI or when an AI agent runs Kubb.
+The reporters a run can use. [`--reporter`](/docs/5.x/reference/commands/generate#reporters) picks which ones run, `cli` by default. Default: the built-in `cli`, `json`, `file`, and `html` reporters.
 :::
 
 ### `diagnostics`
 
 :::field{type="{ ignore?: Array<ProblemCode> }"}
-Diagnostic codes to hide, such as `'KUBB_UNSUPPORTED_FORMAT'`. `ignore` drops warnings and info with a listed code from the terminal, the reports, and `safeBuild().diagnostics`. Errors still show and still fail the run. See [Diagnostics](/docs/5.x/reference/diagnostics) for the codes.
-
-```ts [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-
-export default defineConfig({
-  input: './petStore.yaml',
-  output: { path: './src/gen' },
-  diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] },
-})
-```
+[Diagnostic codes](/docs/5.x/reference/diagnostics) to hide, such as `diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] }`. `ignore` drops listed warnings and info from the terminal, the reports, and `safeBuild().diagnostics`. Errors still show and fail the run. Default: none.
 :::
 
 ### `security`
 
 :::field{type="{ read?: boolean | { allow?: Array<string>; deny?: Array<string>; extensions?: Array<string> }; net?: boolean | { public?: boolean; allow?: Array<string>; deny?: Array<string>; proxy?: boolean; transport?: Transport } }"}
-Limits which local files and hosts a `$ref` may read: `read` sets the folders, and `net` sets the hosts. Without it, `kubb generate` reads every file and host. Once set, Kubb starts from the [built-in rules](/docs/5.x/reference/security#built-in): files inside `root`, public hosts only, and secret files such as `.env` always refused.
+Limits which local files (`read`) and hosts (`net`) a `$ref` may read, such as `security: { read: { allow: ['../shared-schemas'] } }`. Once set, Kubb starts from the [built-in rules](/docs/5.x/reference/security#built-in): files inside `root`, public hosts only, and secret files such as `.env` always refused. A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). Default: none, so `kubb generate` reads every file and host.
 
-```ts [kubb.config.ts]
-import { defineConfig } from 'kubb/config'
-
-export default defineConfig({
-  input: './petStore.yaml',
-  output: { path: './src/gen' },
-  security: {
-    // Also read ../shared-schemas, next to the project folder.
-    read: { allow: ['../shared-schemas'] },
-    // Also reach this internal host, next to public hosts.
-    net: { allow: ['specs.corp.internal'] },
-  },
-})
-```
-
-A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/reference/diagnostics#kubb-access-refused). [Security](/docs/5.x/reference/security) lists every setting and the built-in rules, and [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
+[Security](/docs/5.x/reference/security) lists every setting, and [Limit what a spec may read](/docs/5.x/how-to/recipes#security) has a config for each common case.
 :::
 
 ::
@@ -404,57 +267,6 @@ A refused file or host fails the run with [`KUBB_ACCESS_REFUSED`](/docs/5.x/refe
 ::
 
 ## Less common cases {#less-common-cases}
-
-### Config loading {#config-loading}
-
-Without `--config`, `kubb generate` searches for a config file and turns its default export into one config per entry.
-
-```mermaid
-flowchart TD
-  cli[kubb generate] --> flag{--config set?}
-  flag -- yes --> load[Load that file]
-  flag -- no --> search[Search the working folder, then each parent]
-  search --> load
-  load --> form{Default export}
-  form -- function --> fn[Call it with the CLI context]
-  form -- object or array --> list[One config per entry]
-  fn --> list
-  list --> defaults[defineConfig fills defaults]:::core
-  defaults --> rootdir[Resolve root]
-  rootdir --> gen[Generate each config]
-```
-
-- In each folder, `.kubbrc.*` comes before `kubb.config.*`, and the folder before its `.config/` and `configs/` subfolders.
-- Extensions are tried in the order `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`.
-- When nothing matches, the CLI stops and suggests `kubb init`.
-
-#### Root folder
-
-Without [`root`](#root), the root is the config file's folder, or its parent for a config in `.config/` or `configs/`. A relative `root` resolves from that folder. `createKubb` without a config file uses `process.cwd()`.
-
-#### Defaults outside the CLI
-
-Without `kubb generate`, fewer [defaults](#defaults) apply:
-
-- `createKubb` from `@kubb/core` applies only the `root`, `storage`, `output.format`, `output.lint`, and `output.defaultBanner` defaults.
-- [Build tool integrations](/docs/5.x/integrations/build-tools) apply the `defineConfig` defaults, but run only the summary reporter.
-
-#### Extension commands
-
-`kubb add`, `kubb update`, `kubb list`, and `kubb remove` find the config as `kubb generate` does. See [Project files](/docs/5.x/reference/commands#project-files) for which entry they edit.
-
-#### kubb validate
-
-`kubb validate` picks its adapter from the config it finds:
-
-| Situation                                       | Adapter                                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| A config is found or passed                     | Each entry's adapter. A local path resolves from the entry's `root`, or the current folder. |
-| A config entry has no adapter                   | None. The command fails.                                                                    |
-| No config, or a found config that fails to load | `@kubb/adapter-oas`. A `--config` file that fails to load fails the command.                |
-
-- An array config that repeats one adapter and input validates that pair once.
-- A URL or git input is passed unchanged. A git input is fetched into a temporary folder, validated, and deleted.
 
 ### External `$ref` files {#external-refs}
 
@@ -475,18 +287,13 @@ What a `$ref` may read depends on where Kubb runs:
 
 [Security](/docs/5.x/reference/security#net) defines a public host. Kubb checks each redirect against the same rules.
 
-To fix a refused `$ref`, move the file into the project, inline the schema, or, except on a hosted runner, allow its folder with `read` or its host with `net.allow` in [`security`](#security). [Limit what a spec may read](/docs/5.x/how-to/recipes#security) shows how.
+To fix a refused `$ref`, move the file into the project, inline the schema, or, except on a hosted runner, allow its folder with `read` or its host with `net.allow` in [`security`](#security).
 
-### Security rules {#security-rules}
+### kubb validate
 
-[Security](/docs/5.x/reference/security) lists the settings and what is always refused.
+Beyond [Which adapter runs](/docs/5.x/reference/commands/validate#which-adapter-runs), `kubb validate`:
 
-### Git input {#git-input}
-
-For a spec in a git repository, write `input` as `git+<repo>#<ref>:<path>`.
-
-- `<ref>` is a branch, a tag, or a full commit SHA on hosts that fetch by SHA, such as GitHub and GitLab.
-- Leave out `<ref>:` to use the default branch.
-- Kubb runs a shallow `git fetch` into a temporary folder, so it needs `git` on the `PATH`. A private repository uses the local git credentials.
-
-See [Read the spec from a git repository](/docs/5.x/how-to/recipes#read-the-spec-from-a-git-repository) for a config.
+- Fails when a config entry has no adapter.
+- Resolves a local path from the entry's `root`, or the current folder.
+- Validates an adapter and input pair once when an array config repeats it.
+- Passes a URL or git input unchanged. A git input is fetched into a temporary folder, validated, and deleted.

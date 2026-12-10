@@ -11,7 +11,7 @@ navigation:
 
 # Ecosystem
 
-Projects and articles from the Kubb community.
+Projects and articles from the Kubb community. Share yours on [GitHub Discussions](https://github.com/kubb-labs/kubb/discussions) to get it listed here.
 
 ## Production projects
 
@@ -67,7 +67,7 @@ Apidog benchmarks Kubb, Hey API, Orval, and openapi-typescript on GitHub's REST 
 
 ## Kubb Studio
 
-Articles and reviews that cover [Kubb Studio](https://kubb.studio), the hosted platform for Kubb.
+Articles and reviews of [Kubb Studio](https://kubb.studio), the hosted platform for Kubb.
 
 ::card-group
 
@@ -81,7 +81,3 @@ Nordic APIs reviews five SDK generators, Kubb Studio included.
 
 - [TanStack Query Community Projects](https://tanstack.com/query/v5/docs/framework/react/community/community-projects)
 - [Zod Ecosystem](https://zod.dev/ecosystem?id=x-to-zod) under "X to Zod" tools
-
-## Community
-
-Share a Kubb project on [GitHub Discussions](https://github.com/kubb-labs/kubb/discussions) to get it listed here.

@@ -13,46 +13,31 @@ navigation:
 
 # Kit API
 
-`kubb/kit` holds the APIs for writing plugins, adapters, parsers, and storage backends. It ships with `kubb`.
+`kubb/kit` ships with `kubb` and holds the APIs for writing extensions and storage backends. Import `createKubb` from `kubb`, `jsxRenderer` from `kubb/jsx`, and everything else from `kubb/kit`.
 
 ## Parts of the kit
 
-An adapter reads the spec into the AST. Templates turn the AST into files, and a resolver names them. Parsers print the files, and storage writes them.
+An adapter reads the spec into the AST, templates turn it into files, a resolver names them, parsers print them, and storage writes them.
 
-```mermaid
-flowchart LR
-  spec[Spec] --> adapter[Adapter]
-  adapter --> ast[AST]:::core
-  ast --> templates[Templates]
-  resolver[Resolver] -.->|names and paths| templates
-  templates --> renderer[Renderer]
-  templates --> files[FileNode]
-  renderer --> files
-  files --> parser[Parser]
-  parser --> storage[Storage]
-```
-
-| Part               | Entry points                                                        | Page                                                     |
-| ------------------ | ------------------------------------------------------------------- | -------------------------------------------------------- |
-| Plugins            | `defineExtension({ kind: 'plugin' })`, `addTemplate`, `setResolver` | [Plugins](/docs/5.x/reference/kit/plugins)               |
-| Adapters           | `defineExtension({ kind: 'adapter' })`                              | [Adapters](/docs/5.x/reference/kit/adapters)             |
-| Parsers            | `defineExtension({ kind: 'parser' })`                               | [Parsers](/docs/5.x/reference/kit/parsers)               |
-| Templates          | `defineTemplate`                                                    | [Templates](/docs/5.x/reference/kit/templates)           |
-| Resolvers          | `createResolver`, `Resolver`                                        | [Resolvers](/docs/5.x/reference/kit/resolvers)           |
-| AST                | `ast`, `createPrinter`, `defineMacro`                               | [AST and node builders](/docs/5.x/reference/kit/ast)     |
-| JSX renderer       | `jsxRenderer`, `createRenderer`                                     | [JSX renderer](/docs/5.x/reference/jsx)                  |
-| Storage            | `createStorage`, `fsStorage`, `memoryStorage`                       | [Storage](/docs/5.x/reference/kit/storage)               |
-| Engine             | `createKubb`, `Diagnostics`                                         | [Engine](/docs/5.x/reference/kit/engine)                 |
-| Lifecycle hooks    | `KubbHooks`, `Hookable`                                             | [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         |
-| Context            | `withContext`, `useKubb`, composables                               | [Context](/docs/5.x/reference/kit/context)               |
-| Extension manifest | `kubb-extension.json`, `isExtensionManifest`                        | [Extension manifest](/docs/5.x/reference/kit/manifest)   |
-| Extension docs     | `docs/` folder                                                      | [Extension docs](/docs/5.x/reference/kit/extension-docs) |
-
-Import `createKubb` from `kubb`, `jsxRenderer` from `kubb/jsx`, and everything else from `kubb/kit`.
+| Part                                                     | Entry points                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------- |
+| [Plugins](/docs/5.x/reference/kit/plugins)               | `defineExtension({ kind: 'plugin' })`, `addTemplate`, `setResolver` |
+| [Adapters](/docs/5.x/reference/kit/adapters)             | `defineExtension({ kind: 'adapter' })`                              |
+| [Parsers](/docs/5.x/reference/kit/parsers)               | `defineExtension({ kind: 'parser' })`                               |
+| [Templates](/docs/5.x/reference/kit/templates)           | `defineTemplate`                                                    |
+| [Resolvers](/docs/5.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                                        |
+| [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `createPrinter`, `defineMacro`                               |
+| [JSX renderer](/docs/5.x/reference/jsx)                  | `jsxRenderer`, `createRenderer`                                     |
+| [Storage](/docs/5.x/reference/kit/storage)               | `createStorage`, `fsStorage`, `memoryStorage`                       |
+| [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                                         |
+| [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                                             |
+| [Context](/docs/5.x/reference/kit/context)               | `withContext`, `useKubb`, composables                               |
+| [Extension manifest](/docs/5.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`                        |
+| [Extension docs](/docs/5.x/reference/kit/extension-docs) | `docs/` folder                                                      |
 
 ## Casing {#casing}
 
-`casing` turns spec names into identifiers and file names. Every helper except `capitalize` takes `{ prefix, suffix }` as a second argument and adds them before casing.
+`casing` turns spec names into identifiers and file names. Every helper but `capitalize` takes `{ prefix, suffix }`, added before casing: `casing.camel('tag', { prefix: 'create' })` is `'createTag'`.
 
 | Helper                  | Input             | Output          |
 | ----------------------- | ----------------- | --------------- |
@@ -62,40 +47,28 @@ Import `createKubb` from `kubb`, `jsxRenderer` from `kubb/jsx`, and everything e
 | `casing.screamingSnake` | `'helloWorld'`    | `'HELLO_WORLD'` |
 | `casing.capitalize`     | `'getPetById'`    | `'GetPetById'`  |
 
-```typescript [casing.ts]
-import { casing } from 'kubb/kit'
-
-casing.camel('tag', { prefix: 'create' }) // 'createTag'
-```
-
 ## Text {#text}
 
-`text` escapes and formats strings for any output language, so a quote or line break in a spec name cannot break the output.
+`text` escapes and formats strings, so a quote or line break in a spec name cannot break the output.
 
-| Helper                        | Returns                                                                    |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| `text.quote(value)`           | A single-quoted, escaped string literal. `''` for `null` or `undefined`.   |
-| `text.indent({ text, unit })` | `text` with each non-empty line indented by `unit`, two spaces by default. |
-| `text.dedent(text)`           | `text` without its common leading whitespace and surrounding blank lines.  |
-| `text.unquote(text)`          | `text` without one matching pair of `"`, `'`, or `` ` `` around it.        |
-
-```typescript [text.ts]
-import { text } from 'kubb/kit'
-
-const line = `method: ${text.quote("o'clock")}` // method: 'o\'clock'
-```
+| Helper                        | Returns                                                               |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `text.quote(value)`           | A single-quoted, escaped literal, or `''` for `null` and `undefined`. |
+| `text.indent({ text, unit })` | Each non-empty line indented by `unit`, two spaces by default.        |
+| `text.dedent(text)`           | `text` without common leading whitespace and surrounding blank lines. |
+| `text.unquote(text)`          | `text` without one matching pair of `"`, `'`, or `` ` `` around it.   |
 
 ## Unique names {#renamer}
 
-`createRenamer()` hands out names that do not clash. It adds 2, 3, and so on to a taken name, as in `Options2`. Use it when one file or scope declares names from several sources, such as one name per content type.
+`createRenamer()` hands out names that do not clash in one scope, adding 2, 3, and so on to a taken name.
 
-| Method                             | What it does                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `reserve({ name })`                | Keeps `name` from being assigned, such as a global the code uses.                           |
-| `bind({ name, owner })`            | Gives `name` to `owner` as it is, such as a name the file already imports.                  |
-| `assign({ name, owner?, emits? })` | Returns the first free name from `name`. The same `owner` may take a name it already holds. |
+| Method                             | What it does                                                            |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `reserve({ name })`                | Keeps `name` from being assigned, such as a global.                     |
+| `bind({ name, owner })`            | Gives `name` to `owner` as it is, such as an import.                    |
+| `assign({ name, owner?, emits? })` | The first free name from `name`. An `owner` may retake a name it holds. |
 
-`emits` returns every name one candidate claims, for a declaration that writes several, such as an enum value and its type. All of them must be free.
+`emits` returns every name one candidate claims, such as an enum value and its type. All must be free.
 
 ```typescript [renamer.ts]
 import { createRenamer } from 'kubb/kit'
@@ -103,5 +76,5 @@ import { createRenamer } from 'kubb/kit'
 const renamer = createRenamer()
 renamer.reserve({ name: 'Response' })
 renamer.assign({ name: 'Response' }) // 'Response2'
-renamer.assign({ name: 'Status', emits: (name) => [name, `${name}Key`] }) // claims 'Status' and 'StatusKey'
+renamer.assign({ name: 'Status', emits: (name) => [name, `${name}Key`] })
 ```

@@ -11,7 +11,7 @@ navigation:
 
 # Generate code from your API spec with Rolldown
 
-`kubb/rolldown` ships with `kubb` and generates code from your `kubb.config.ts` once, before the Rolldown build continues.
+`kubb/rolldown` runs your `kubb.config.ts` once, before the Rolldown build continues. [Build tool plugins](/docs/5.x/integrations/build-tools) covers the `config` option and how the build runs Kubb.
 
 ::steps{level="2"}
 
@@ -20,8 +20,6 @@ navigation:
 Follow [Installation](/docs/5.x/introduction/installation).
 
 ## Add Kubb to `rolldown.config.ts`
-
-Pass one config object as `config`, not an array or a function:
 
 ```typescript [rolldown.config.ts]
 import kubb from 'kubb/rolldown'
@@ -39,5 +37,3 @@ export default defineConfig({
 Run `rolldown -c`.
 
 ::
-
-[How the build runs Kubb](/docs/5.x/integrations/build-tools#how-the-build-runs-kubb) covers defaults, failures, reports, and watch rebuilds.

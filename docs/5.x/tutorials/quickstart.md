@@ -13,7 +13,7 @@ navigation:
 
 # Your first TypeScript client from an API spec
 
-You generate TypeScript types and an Axios client from a one-operation Petstore spec, then change the spec and run Kubb again. You need npm and a Node.js version from [Prerequisites](/docs/5.x/introduction/installation#prerequisites).
+You need npm and the Node.js version in [Prerequisites](/docs/5.x/introduction/installation#prerequisites).
 
 ::steps{level="2"}
 
@@ -28,19 +28,15 @@ npm install -D kubb typescript @kubb/plugin-ts @kubb/plugin-axios
 npm install axios
 ```
 
-The generated client calls `axios` at runtime, so it is a regular dependency.
-
 ## Add the spec {#_2-add-the-specification}
 
-Create `petStore.yaml` in the project root:
+Create `petStore.yaml`:
 
 ```yaml [petStore.yaml]
 openapi: 3.0.3
 info:
   title: Petstore
   version: 1.0.0
-servers:
-  - url: https://petstore.swagger.io/v2
 paths:
   /pet/{petId}:
     get:
@@ -72,7 +68,7 @@ components:
 
 ## Configure generation {#_3-configure-generation}
 
-Create `kubb.config.ts` beside the spec:
+Create `kubb.config.ts`:
 
 ```typescript [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
@@ -87,7 +83,7 @@ export default defineConfig({
 ```
 
 > [!WARNING]
-> `clean: true` empties `src/gen` before each run. Keep your own files elsewhere.
+> `clean: true` empties `src/gen` before each run.
 
 ## Generate the client {#_4-generate-the-client}
 
@@ -95,7 +91,7 @@ export default defineConfig({
 npx kubb generate
 ```
 
-Kubb writes this tree. `getPetById` in `src/gen/clients/getPetById.ts` takes a typed path parameter and returns a typed result.
+Kubb writes this tree:
 
 :::file-tree
 ---
@@ -122,18 +118,16 @@ tree:
 ---
 :::
 
-`.kubb` holds shared client and serialization helpers.
-
 ## Change the spec {#_5-regenerate-after-a-change}
 
-Add a `tag` property to `Pet` in `petStore.yaml`, next to `id` and `name`:
+Add a `tag` property to `Pet`, next to `id` and `name`:
 
 ```yaml [petStore.yaml]
 tag:
   type: string
 ```
 
-Run `npx kubb generate` again. `Pet` in `src/gen/models/Pet.ts` now has an optional `tag` field, since `required` does not list it.
+Run `npx kubb generate` again. `Pet` now has an optional `tag`.
 
 ::
 
@@ -142,15 +136,7 @@ Run `npx kubb generate` again. `Pet` in `src/gen/models/Pet.ts` now has an optio
 ::card-group
 
 :::card{title="Call generated operations" icon="i-iconoir-code" to="/extensions/kubb-labs/plugin-axios/guides/calling-operations"}
-Use the generated Axios client. [Set the base URL](/extensions/kubb-labs/plugin-axios/guides/configure-requests#set-the-base-url) for your API.
-:::
-
-:::card{title="Configure generation" icon="i-iconoir-settings" to="/docs/5.x/how-to/recipes"}
-Add React or Vue hooks, validation, and mocks.
-:::
-
-:::card{title="Configuration reference" icon="i-iconoir-bookmark" to="/docs/5.x/reference/configuration"}
-Look up spec versions, options, and config formats.
+[Set the base URL](/extensions/kubb-labs/plugin-axios/guides/configure-requests#set-the-base-url) of your API.
 :::
 
 ::

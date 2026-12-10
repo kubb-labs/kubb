@@ -13,47 +13,47 @@ navigation:
 
 # kubb validate
 
-`kubb validate` checks a spec with the adapter in the Kubb config and generates nothing. Use it in CI or before committing a spec change.
+`kubb validate` checks a spec with the adapter in the Kubb config and generates nothing.
 
-::terminal
----
-
-command: kubb validate ./petStore.yaml
-output:
-
-- ✓ Validation passed 84ms
-- ''
-- ' 1 specification validated'
-- ' Input ./petStore.yaml'
-- ' Adapter oas'
-
----
-
-::
-
-On failure, it prints the error with its code, fix, and docs link. When `@kubb/adapter-oas` is needed but missing, it prints the install command.
+```shell [Usage]
+kubb validate <input> [options]
+```
 
 ## Arguments
 
-| Argument  | Required | What it does                                                                                                                                                            |
-| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<input>` | Yes      | Path, URL, or git input of the spec, such as `https://petstore3.swagger.io/api/v3/openapi.json`. See [`input`](/docs/5.x/reference/configuration#input) for the format. |
+| Argument  | What it does                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| `<input>` | Required. Path, URL, or git input of the spec. See [`input`](/docs/5.x/reference/configuration#input). |
 
 ## Options
 
-| Flag                | Alias | Default | What it does                                                                                                      |
-| ------------------- | ----- | ------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--config <path>`   | `-c`  |         | Path to the Kubb config. Without it, Kubb searches like [`kubb generate`](/docs/5.x/reference/commands/generate). |
-| `--reporter <name>` |       | `cli`   | `cli` or `json`. See [Output](#output).                                                                           |
+| Flag                | Default | What it does                                                                                                      |
+| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--config`, `-c`    |         | Path to the Kubb config. Without it, Kubb searches like [`kubb generate`](/docs/5.x/reference/commands/generate). |
+| `--reporter <name>` | `cli`   | `cli` or `json`. See [Output](#output).                                                                           |
+
+## Examples
 
 ```shell [Terminal]
+kubb validate ./petStore.yaml
 kubb validate ./schema.graphql --config ./kubb.config.ts
-kubb validate ./openapi.yaml --reporter json
 ```
+
+## Which adapter runs
+
+| Situation                                                                       | Adapter                                       |
+| ------------------------------------------------------------------------------- | --------------------------------------------- |
+| A config is [found](/docs/5.x/reference/configuration#config-loading) or passed | Each config entry's adapter.                  |
+| No config, or a found config fails to load                                      | `@kubb/adapter-oas`, for OpenAPI and Swagger. |
+| A `--config` file fails to load                                                 | None. The command stops.                      |
+
+When `@kubb/adapter-oas` is needed but missing, Kubb prints the install command.
 
 ## Output {#output}
 
-`--reporter json` prints one JSON object on stdout:
+Outside an interactive terminal, the `cli` reporter prints [plain output](/docs/5.x/reference/commands/generate#plain-output): a `✓ kubb validate` or `✗ kubb validate failed` line, then `at:`, `why:`, `fix:`, and `docs:` rows per problem.
+
+`--reporter json` prints one object on stdout, with the diagnostic fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output):
 
 ```json [Result]
 {
@@ -61,31 +61,9 @@ kubb validate ./openapi.yaml --reporter json
   "input": "./openapi.yaml",
   "adapters": ["oas"],
   "durationMs": 88,
-  "diagnostics": [
-    {
-      "code": "KUBB_INVALID_SPEC",
-      "severity": "error",
-      "message": "API definition schema validation failed.",
-      "title": "Invalid spec",
-      "cause": "The document does not pass OpenAPI schema validation. Kubb still generates from it, but the output can be incomplete or wrong.",
-      "help": "Fix each problem listed in the spec, then validate again.",
-      "docsUrl": "https://kubb.dev/docs/5.x/reference/diagnostics#kubb-invalid-spec"
-    }
-  ]
+  "diagnostics": [{ "code": "KUBB_INVALID_SPEC", "severity": "error", "message": "API definition schema validation failed." }]
 }
 ```
-
-Each diagnostic has the fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output). Outside an interactive terminal, such as in CI, in a pipe, or when an AI agent runs `kubb validate`, the `cli` reporter prints them as plain text: a `✓ kubb validate` or `✗ kubb validate failed` line, then each problem on labeled `at:`, `why:`, `fix:`, and `docs:` rows.
-
-## Which adapter runs
-
-| Situation                    | Adapter                                                                                            |
-| ---------------------------- | -------------------------------------------------------------------------------------------------- |
-| A config is found or passed  | The adapter of each config entry.                                                                  |
-| No config                    | `@kubb/adapter-oas`, for OpenAPI and Swagger documents.                                            |
-| A found config fails to load | `@kubb/adapter-oas`. A config passed with `--config` that fails to load stops the command instead. |
-
-See [Config loading](/docs/5.x/reference/configuration#config-loading).
 
 ## Exit codes
 

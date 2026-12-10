@@ -13,110 +13,89 @@ navigation:
 
 # Contributing
 
-Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requests](https://github.com/kubb-labs/kubb/pulls) first, and open an issue before an opinion-driven change. Each repository's `CONTRIBUTING.md` has the full rules: [kubb-labs/kubb](https://github.com/kubb-labs/kubb/blob/main/CONTRIBUTING.md) and [kubb-labs/plugins](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md).
+Check open [issues](https://github.com/kubb-labs/kubb/issues) first, open one before an opinion-driven change, and ask on [Discord](https://discord.gg/shfBFeczrm) when stuck. Each repository's `CONTRIBUTING.md` has the full rules: [kubb](https://github.com/kubb-labs/kubb/blob/main/CONTRIBUTING.md) and [plugins](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md).
 
 ## What lives where
 
-| Repository                                                  | Holds                                                                      |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [kubb-labs/kubb](https://github.com/kubb-labs/kubb)         | The `kubb` and `@kubb/*` core packages, and these docs in `docs/`          |
-| [kubb-labs/plugins](https://github.com/kubb-labs/plugins)   | The official `@kubb/plugin-*` packages, and runnable examples in `examples/` |
-| [kubb-labs/platform](https://github.com/kubb-labs/platform) | The kubb.dev site, its blog, and Kubb Studio                               |
+| Repository                                                  | Holds                                           |
+| ----------------------------------------------------------- | ----------------------------------------------- |
+| [kubb-labs/kubb](https://github.com/kubb-labs/kubb)         | Core `kubb` and `@kubb/*` packages, `docs/`     |
+| [kubb-labs/plugins](https://github.com/kubb-labs/plugins)   | Official `@kubb/plugin-*` packages, `examples/` |
+| [kubb-labs/platform](https://github.com/kubb-labs/platform) | kubb.dev, its blog, and Kubb Studio             |
 
 ### Kubb core {#kubb-core}
 
 | Path                                | Holds                                                         |
 | ----------------------------------- | ------------------------------------------------------------- |
+| `packages/kubb/`                    | Public APIs and `defineConfig`                                |
 | `packages/core/`                    | Plugin runtime, build loop, `defineExtension`, `createKubb`   |
-| `packages/kit/`                     | Authoring toolkit behind `kubb/kit`                           |
+| `packages/kit/`                     | Toolkit behind `kubb/kit`                                     |
 | `packages/ast/`                     | Universal AST and visitors                                    |
 | `packages/adapter-oas/`             | OpenAPI 2.0 and 3.x adapter                                   |
-| `packages/parser-ts/`, `parser-md/` | AST to TypeScript, TSX, and Markdown source                   |
+| `packages/parser-ts/`, `parser-md/` | AST to TypeScript, TSX, and Markdown                          |
 | `packages/plugin-barrel/`           | Barrel file plugin                                            |
 | `packages/renderer-jsx/`            | JSX renderer                                                  |
 | `packages/cli/`                     | The `kubb` CLI                                                |
-| `packages/studio/`                  | The Studio connection behind `kubb studio`                    |
+| `packages/studio/`                  | Studio connection behind `kubb studio`                        |
 | `packages/unplugin-kubb/`           | [Build tool integrations](/docs/5.x/integrations/build-tools) |
-| `packages/kubb/`                    | The main package: public APIs and `defineConfig`              |
 
 ## Workflow
 
-Both repositories need Node.js 22.22 or later, pnpm 11 or later, and Git. Run `corepack enable` to get the pnpm version the repository pins.
+You need Node.js 22.22 or later, pnpm 11 or later (`corepack enable` gets the pinned version), and Git.
 
 ::steps{level="3"}
 
 ### Fork and clone {#_1-fork-and-clone}
 
-:::code-group
-
-```shell [kubb]
-gh repo fork kubb-labs/kubb --clone
+```shell [Terminal]
+gh repo fork kubb-labs/kubb --clone   # or kubb-labs/plugins
 cd kubb
 ```
-
-```shell [plugins]
-gh repo fork kubb-labs/plugins --clone
-cd plugins
-```
-
-:::
 
 ### Install dependencies {#_2-install-dependencies}
 
 ```shell [Terminal]
 pnpm install
-pnpm build
-```
-
-`pnpm build` compiles every package so local packages resolve each other. Rerun it after you change package source.
-
-### Create a branch {#_3-create-a-branch}
-
-```shell [Terminal]
-git checkout -b feat/your-feature-name
+pnpm build   # rerun after changing package source
 ```
 
 ### Iterate {#_4-iterate}
 
 ```shell [Terminal]
-pnpm -F @kubb/core start                                          # rebuild one package on change
+pnpm -F @kubb/core start                                          # rebuild on change
 pnpm vitest run --config ./configs/vitest.config.ts packages/core # test one package
 ```
 
-Put each test next to its source file, and list a new test file in `configs/test-registry.json` with one sentence on what it covers. In `kubb-labs/plugins`, test a folder such as `packages/plugin-ts`, and run `pnpm generate` after a plugin change.
+Put tests next to their source, and list new test files in `configs/test-registry.json` with one sentence each.
 
 ### Add a changeset {#commits-and-changesets}
 
-Run `pnpm changeset` when the change ships in a published package, including a package's `docs/` folder, which kubb.dev reads from the published version. Changes to `docs/5.x`, CI, and tests need none. Write [Conventional Commits](https://www.conventionalcommits.org/), such as `feat:` or `fix:`.
+Run `pnpm changeset` when the change ships in a published package, including its `docs/` folder. Changes to `docs/5.x`, CI, and tests need none. Write [Conventional Commits](https://www.conventionalcommits.org/), such as `feat:`.
 
 ### Open a pull request {#opening-a-pull-request}
 
-Push to your fork and open a pull request against `main`. Fill in the template, link the issue, and re-request review after each round of changes.
+Target `main`, fill in the template, and link the issue.
 
 ::
 
 ## Quality gates
 
-Run these before you push. CI runs them on every pull request that changes code.
+Run these before you push. CI runs them on code changes.
 
-| Command                   | Checks                                                                      | CI job                                                                 |
-| ------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm build`              | Every package builds                                                        | Build                                                                  |
-| `pnpm typecheck`          | Types in every package                                                      | Typecheck                                                              |
-| `pnpm test`               | The Vitest suites                                                           | Tests                                                                  |
-| `pnpm lint`               | oxlint rules                                                                | Linting                                                                |
-| `pnpm test:registry`      | Every test file has a registry entry, and no entry points at a deleted file | Linting                                                                |
-| `pnpm format`             | oxfmt formatting                                                            | autofix.ci formats the pull request                                    |
-| `pnpm typecheck:examples` | Plugins only: the examples type-check                                       | Typecheck                                                              |
-| `pnpm generate`           | Plugins only: generates the examples                                        | Update generated examples, which opens a pull request with the changes |
+| Command                   | Checks                                | CI job                                       |
+| ------------------------- | ------------------------------------- | -------------------------------------------- |
+| `pnpm build`              | Every package builds                  | Build                                        |
+| `pnpm typecheck`          | Types                                 | Typecheck                                    |
+| `pnpm test`               | Vitest suites                         | Tests                                        |
+| `pnpm lint`               | oxlint rules                          | Linting                                      |
+| `pnpm test:registry`      | Registry entries match the test files | Linting                                      |
+| `pnpm format`             | oxfmt formatting                      | autofix.ci                                   |
+| `pnpm typecheck:examples` | Plugins only: examples type-check     | Typecheck                                    |
+| `pnpm generate`           | Plugins only: regenerates examples    | Update generated examples, as a pull request |
 
 ## Write a plugin {#kubb-plugins}
 
-| Kind             | Where                                                                    | How                                                                                                                                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Community plugin | Your repository, on npm under a name you own                             | [Create a Kubb plugin](/docs/5.x/tutorials/creating-plugins), then [Publish a plugin](/docs/5.x/how-to/publish-a-plugin). Copy the layout of [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios). |
-| Official plugin  | `packages/plugin-<name>/` in kubb-labs/plugins, as `@kubb/plugin-<name>` | [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name, then follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin).                   |
-
-## Getting help
-
-Open an [issue](https://github.com/kubb-labs/kubb/issues) or ask on [Discord](https://discord.gg/shfBFeczrm).
+| Kind      | Where                                        | How                                                                                                                                                                                                               |
+| --------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Community | Your repository, on npm under a name you own | [Create](/docs/5.x/tutorials/creating-plugins) and [publish](/docs/5.x/how-to/publish-a-plugin) it, copying [`plugin-axios`](https://github.com/kubb-labs/plugins/tree/main/packages/plugin-axios)                |
+| Official  | `@kubb/plugin-<name>` in kubb-labs/plugins   | [Open an issue](https://github.com/kubb-labs/plugins/issues/new/choose) to agree on scope and name, then follow [Adding a plugin](https://github.com/kubb-labs/plugins/blob/main/CONTRIBUTING.md#adding-a-plugin) |

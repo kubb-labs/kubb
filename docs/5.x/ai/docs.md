@@ -13,37 +13,30 @@ navigation:
 
 # Give an assistant the Kubb docs
 
-An assistant that reads the current Kubb docs writes a `kubb.config.ts` for Kubb v5, not for an older version. Give it the docs through Context7 or the `llms.txt` files.
-
-| Option                  | Works with                                       | Context it loads                       |
-| ----------------------- | ------------------------------------------------ | -------------------------------------- |
-| [Context7](#context7)   | Assistants with the Context7 MCP server or skill | The pages that match your prompt       |
-| [`llms.txt`](#llms-txt) | Any assistant that reads URLs or pasted text     | An index, or the full docs in one file |
+An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, not an older version.
 
 ## Context7 {#context7}
 
-[Context7](https://context7.com) indexes the Kubb docs in two libraries:
+[Context7](https://context7.com) loads the pages that match your prompt from two libraries:
 
-| Library ID           | Holds                                                     |
-| -------------------- | --------------------------------------------------------- |
-| `/kubb-labs/kubb`    | The core docs: configuration, CLI, and the `kubb/kit` API |
-| `/kubb-labs/plugins` | The overview, options, and guides of each official plugin |
+| Library ID           | Holds                                     |
+| -------------------- | ----------------------------------------- |
+| `/kubb-labs/kubb`    | Core docs: configuration, CLI, `kubb/kit` |
+| `/kubb-labs/plugins` | Each official plugin's options and guides |
 
 ::steps{level="3"}
 
 ### Set up Context7
 
-Run the setup and select your assistant:
+Run the setup, pick your assistant, and choose MCP or the docs skill:
 
 ```shell [Terminal]
 npx ctx7 setup
 ```
 
-The setup connects Context7 through MCP or installs its docs skill, as you choose.
-
 ### Ask with Context7
 
-Include `use context7` in your prompt. The library IDs skip the library search:
+Include `use context7` in your prompt. Naming the library IDs skips the search:
 
 ```text [Prompt]
 Create a kubb.config.ts that generates TypeScript types, a Fetch client, and React Query hooks
@@ -53,23 +46,17 @@ from ./petStore.yaml. Use Context7 libraries /kubb-labs/kubb and /kubb-labs/plug
 ::
 
 > [!TIP]
-> Add a rule to your assistant's instructions to use Context7 for every Kubb question.
+> Add a rule to your assistant's instructions to use Context7 for Kubb questions.
 
 ## llms.txt {#llms-txt}
 
-| File                                                               | Holds                                                    |
-| ------------------------------------------------------------------ | -------------------------------------------------------- |
-| [`https://kubb.dev/llms.txt`](https://kubb.dev/llms.txt)           | A table of contents with a one-line description per page |
-| [`https://kubb.dev/llms-full.txt`](https://kubb.dev/llms-full.txt) | The complete docs in one file                            |
+Any assistant that reads URLs can use these files:
 
-For complete coverage, use the full file:
+| File                                                               | Holds                                        |
+| ------------------------------------------------------------------ | -------------------------------------------- |
+| [`https://kubb.dev/llms-full.txt`](https://kubb.dev/llms-full.txt) | The complete docs in one file                |
+| [`https://kubb.dev/llms.txt`](https://kubb.dev/llms.txt)           | One line per page, for small context windows |
 
 ```text [Prompt]
 Read https://kubb.dev/llms-full.txt and answer questions about Kubb.
-```
-
-For a small context window, use the index so the assistant fetches pages on demand:
-
-```text [Prompt]
-Use https://kubb.dev/llms.txt to find relevant pages, then read them.
 ```

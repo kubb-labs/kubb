@@ -11,24 +11,7 @@ navigation:
 
 # Build tool plugins
 
-`unplugin-kubb` ships with `kubb` and runs your `kubb.config.ts` when a build starts. Import it from `kubb/<tool>`.
-
-```mermaid
-sequenceDiagram
-  participant B as Build tool
-  participant U as unplugin-kubb
-  participant K as Kubb
-  B->>U: build starts
-  U->>U: load kubb.config.ts
-  U->>K: generate
-  K-->>U: files written
-  U-->>B: build continues
-```
-
-> [!IMPORTANT]
-> Vite, Nuxt, and Astro generate in builds only, not in their dev servers. Run `kubb generate` before you start a dev server.
-
-Without a `config` option, the plugin finds `kubb.config.ts` like the CLI does and builds every config in it that has an `input`.
+`unplugin-kubb` ships with `kubb` and runs your `kubb.config.ts` when a build starts.
 
 | Tool                                                    | Import          | Config file          |
 | ------------------------------------------------------- | --------------- | -------------------- |
@@ -42,23 +25,30 @@ Without a `config` option, the plugin finds `kubb.config.ts` like the CLI does a
 | [Nuxt](/docs/5.x/integrations/build-tools/nuxt)         | `kubb/nuxt`     | `nuxt.config.ts`     |
 | [Astro](/docs/5.x/integrations/build-tools/astro)       | `kubb/astro`    | `astro.config.mjs`   |
 
+> [!IMPORTANT]
+> Kubb does not run in the Vite, Nuxt, or Astro dev server. Run `kubb generate` before starting one.
+
+## The `config` option
+
+::field-group
+
+:::field{name="config" type="UserConfig"}
+One config object, not an array or a function. Without it, the plugin loads `kubb.config.ts` like the CLI and builds each config that has an `input`.
+:::
+
+::
+
 ## How the build runs Kubb
 
-- The plugin applies the same [defaults](/docs/5.x/reference/configuration#defaults) as `defineConfig` and runs `output.format`, `output.lint`, and `output.postGenerate`.
-- It prints the run summary, not the `json`, `file`, or `html` reports. Use `kubb generate` for those.
-- Watch rebuilds reuse the first output. Restart the build after you change the spec or `kubb.config.ts`.
-- If Kubb fails, the build fails.
+- It applies the `defineConfig` [defaults](/docs/5.x/reference/configuration#defaults) and runs `output.format`, `lint`, and `postGenerate`.
+- It prints only the summary, not `json`, `file`, or `html` reports.
+- Watch rebuilds reuse the first output, so restart after changing the spec or config.
+- A Kubb failure fails the build.
 
 ## Import a spec as a module {#import-a-spec}
 
-Import a config's `input` file, or any `*.openapi.yaml` or `*.openapi.yml` file, to get every plugin's output as one module. Kubb writes no files for it, and it also works in the Vite dev server.
+Importing a config's `input` or any `*.openapi.yaml`/`.yml` file returns every plugin's output as one module, without files, even in the Vite dev server.
 
-```ts [src/pets.ts]
-import { type Pet, petStatusEnum } from './petStore.openapi.yaml'
-```
-
-- The import uses the config whose `input` is that spec, or else the first config without an `input`. A config without `input` only serves imports.
-- Code a plugin writes to a separate file, such as a bundled client runtime, is not part of the module.
-- A config's `input` file loads whatever its name, such as `./my-api.openapi.json`. openapi-import gives no types for a `.json` import, because a TypeScript content mapper cannot register `.json`.
-
-For types in `tsc` and your editor, add [openapi-import](/docs/5.x/integrations/openapi-import).
+- It uses the config whose `input` is that spec, else the first config without `input`.
+- Code a plugin writes to a separate file, such as a client runtime, is excluded.
+- An `input` file loads whatever its name, such as `api.openapi.json`, but [openapi-import](/docs/5.x/integrations/openapi-import) cannot type a `.json` import.
