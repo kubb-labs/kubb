@@ -364,8 +364,12 @@ describe('build', () => {
     expect(output).toContain('  Latest  npm i http://localhost:3000/packages/@acme/api.tgz')
   })
 
-  it('prints one install command for a build without a version', async () => {
-    vi.mocked(publishBuild).mockResolvedValue({ ...published, version: null, url: '/packages/build-1/build.tgz' })
+  it.each([
+    ['a version', { version: null }, 'http://localhost:3000/packages/@acme/api.tgz'],
+    // Studio answers the build id URL for a build without a name.
+    ['a name', { name: null, url: '/packages/build-1/build.tgz' }, 'http://localhost:3000/packages/build-1/build.tgz'],
+  ])('prints one install command and no version URL for a build without %s', async (_, change, url) => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, ...change })
 
     await build(baseOptions())
 
@@ -375,8 +379,24 @@ describe('build', () => {
         .mock.calls.map(([line]) => String(line))
         .join('\n'),
     )
-    expect(output).toContain('  Use     npm i http://localhost:3000/packages/build-1/build.tgz')
+    expect(output).toContain(`  Use     npm i ${url}`)
     expect(output).not.toContain('Latest')
+
+    vi.mocked(console.log).mockClear()
+    await build(baseOptions({ json: true }))
+
+    expect(printedJson()).not.toHaveProperty('versionUrl')
+  })
+
+  it.each([
+    ['an unscoped name', { name: 'api' }, 'http://localhost:3000/packages/api/-/api-1.0.0.tgz'],
+    ['a prerelease with build metadata', { version: '1.2.0-beta.1+sha.abc' }, 'http://localhost:3000/packages/@acme/api/-/api-1.2.0-beta.1+sha.abc.tgz'],
+  ])('builds the version URL for %s', async (_, change, versionUrl) => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, ...change })
+
+    await build(baseOptions({ json: true }))
+
+    expect(printedJson()).toMatchObject({ versionUrl })
   })
 
   it('reports a failed publish and passes its error on', async () => {

@@ -69,9 +69,12 @@ function absoluteUrl(studioUrl: string, path: string): string {
   return new URL(path, `${studioUrl}/`).toString()
 }
 
-/** Studio's URL of one version of a package, in the npm registry's tarball layout: `/packages/@acme/api/-/api-1.2.0.tgz`. */
+/**
+ * Studio's path to one version of a package, in the npm registry's tarball layout: `/packages/@acme/api/-/api-1.2.0.tgz`.
+ * Studio does not send this path, so the CLI builds it. A Studio that predates the route answers 404 on it.
+ */
 function versionPath({ name, version }: { name: string; version: string }): string {
-  return `/packages/${encodeURI(name)}/-/${encodeURI(`${name.split('/').at(-1)}-${version}`)}.tgz`
+  return `/packages/${name}/-/${name.split('/').at(-1)}-${version}.tgz`
 }
 
 type BuildResult = {
@@ -81,7 +84,7 @@ type BuildResult = {
   name: string | null
   version: string | null
   integrity: string | null
-  /** Installs the latest build of the package. */
+  /** Installs the latest build of the package, or this build by its id when it has no name. */
   url: string
   /** Installs this version of the package. Absent on a build without a name or a version. */
   versionUrl?: string
