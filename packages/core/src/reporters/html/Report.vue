@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatMs } from '@internals/utils'
 import { computed, ref } from 'vue'
 import type { ReporterPluginFiles } from '../../createReporter.ts'
 import type { Report } from '../report.ts'
@@ -37,7 +38,6 @@ const pluginActivity = computed(() => {
   return [...plugins].map(([plugin, details]) => ({ plugin, ...details }))
 })
 
-const formatMs = (value: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)}ms`
 const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
 
 function toggleTheme() {

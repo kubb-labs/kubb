@@ -147,7 +147,7 @@ export function getIntro({
  * ```ts
  * formatMsWithColor(200)  // '\x1b[32m200ms\x1b[39m'
  * formatMsWithColor(800)  // '\x1b[33m800ms\x1b[39m'
- * formatMsWithColor(1500) // '\x1b[31m1.50s\x1b[39m'
+ * formatMsWithColor(1500) // '\x1b[31m1.5s\x1b[39m'
  * ```
  */
 export function formatMsWithColor(ms: number): string {

@@ -1,3 +1,5 @@
+import prettyMs from 'pretty-ms'
+
 /**
  * Calculates elapsed time in milliseconds from a high-resolution `process.hrtime` start time.
  * Rounds to 2 decimal places for sub-millisecond precision without noise.
@@ -16,24 +18,17 @@ export function getElapsedMs(hrStart: [number, number]): number {
 }
 
 /**
- * Converts a millisecond duration into a human-readable string (`ms`, `s`, or `m s`).
+ * Converts a millisecond duration into a human-readable string in the largest fitting unit.
+ * Keeps one decimal under 10 seconds and none above.
  *
  * @example
  * ```ts
- * formatMs(250)   // '250ms'
- * formatMs(1500)  // '1.50s'
- * formatMs(90000) // '1m 30.0s'
+ * formatMs(250)     // '250ms'
+ * formatMs(1500)    // '1.5s'
+ * formatMs(90000)   // '1m 30s'
+ * formatMs(3723000) // '1h 2m 3s'
  * ```
  */
 export function formatMs(ms: number): string {
-  if (ms >= 60000) {
-    const mins = Math.floor(ms / 60000)
-    const secs = ((ms % 60000) / 1000).toFixed(1)
-    return `${mins}m ${secs}s`
-  }
-
-  if (ms >= 1000) {
-    return `${(ms / 1000).toFixed(2)}s`
-  }
-  return `${Math.round(ms)}ms`
+  return prettyMs(ms, { secondsDecimalDigits: ms < 10_000 ? 1 : 0 })
 }
