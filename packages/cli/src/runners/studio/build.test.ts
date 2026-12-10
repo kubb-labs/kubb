@@ -36,7 +36,7 @@ const published: PublishedBuild = {
   version: '1.0.0',
   integrity: 'sha512-abc',
   runner: { id: 'runner-1', name: 'acme/api#42', slug: 'brave-otter' },
-  url: '/packages/brave-otter/%40acme%2Fapi.tgz',
+  url: '/packages/@acme/api.tgz',
   buildIdUrl: '/packages/build-1/build.tgz',
   createdAt: '2026-01-01T00:00:00.000Z',
   expiresAt: '2026-01-08T00:00:00.000Z',
@@ -220,7 +220,8 @@ describe('build', () => {
 
     expect(vi.mocked(console.log)).toHaveBeenCalledOnce()
     expect(printedJson()).toMatchObject({
-      url: 'http://localhost:3000/packages/brave-otter/%40acme%2Fapi.tgz',
+      url: 'http://localhost:3000/packages/@acme/api.tgz',
+      versionUrl: 'http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz',
       buildIdUrl: 'http://localhost:3000/packages/build-1/build.tgz',
       runnerUrl: 'http://localhost:3000/runners/brave-otter',
       changes: published.changes,
@@ -359,7 +360,23 @@ describe('build', () => {
     expect(output).toContain('✓ Published build #182 for acme/api#42@c4d7e10')
     expect(output).toContain('  View    http://localhost:3000/kubb-labs/petstore/182')
     expect(output).toContain('  Diff    1 added · 1 modified  vs #181')
-    expect(output).toContain('  Use     npm i http://localhost:3000/packages/brave-otter/%40acme%2Fapi.tgz')
+    expect(output).toContain('  Use     npm i http://localhost:3000/packages/@acme/api/-/api-1.0.0.tgz')
+    expect(output).toContain('  Latest  npm i http://localhost:3000/packages/@acme/api.tgz')
+  })
+
+  it('prints one install command for a build without a version', async () => {
+    vi.mocked(publishBuild).mockResolvedValue({ ...published, version: null, url: '/packages/build-1/build.tgz' })
+
+    await build(baseOptions())
+
+    const output = stripVTControlCharacters(
+      vi
+        .mocked(console.log)
+        .mock.calls.map(([line]) => String(line))
+        .join('\n'),
+    )
+    expect(output).toContain('  Use     npm i http://localhost:3000/packages/build-1/build.tgz')
+    expect(output).not.toContain('Latest')
   })
 
   it('reports a failed publish and passes its error on', async () => {

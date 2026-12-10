@@ -69,6 +69,11 @@ function absoluteUrl(studioUrl: string, path: string): string {
   return new URL(path, `${studioUrl}/`).toString()
 }
 
+/** Studio's URL of one version of a package, in the npm registry's tarball layout: `/packages/@acme/api/-/api-1.2.0.tgz`. */
+function versionPath({ name, version }: { name: string; version: string }): string {
+  return `/packages/${encodeURI(name)}/-/${encodeURI(`${name.split('/').at(-1)}-${version}`)}.tgz`
+}
+
 type BuildResult = {
   id: string
   /** Sequence number on the CI runner, when Studio sends one. */
@@ -76,7 +81,10 @@ type BuildResult = {
   name: string | null
   version: string | null
   integrity: string | null
+  /** Installs the latest build of the package. */
   url: string
+  /** Installs this version of the package. Absent on a build without a name or a version. */
+  versionUrl?: string
   buildIdUrl: string
   /** Studio page of the build, when Studio sends one. */
   webUrl?: string
@@ -96,6 +104,7 @@ function toResult({ studioUrl, build, ci }: { studioUrl: string; build: Publishe
     version: build.version,
     integrity: build.integrity,
     url: absoluteUrl(studioUrl, build.url),
+    versionUrl: build.name && build.version ? absoluteUrl(studioUrl, versionPath({ name: build.name, version: build.version })) : undefined,
     buildIdUrl: absoluteUrl(studioUrl, build.buildIdUrl),
     webUrl: build.webUrl ? absoluteUrl(studioUrl, build.webUrl) : undefined,
     expiresAt: build.expiresAt,
@@ -143,7 +152,8 @@ function printSummary(result: BuildResult): void {
       ...(result.webUrl ? [row('View', styleText('cyan', result.webUrl))] : []),
       ...(result.changes ? [row('Diff', formatChanges(result.changes))] : []),
       ...(result.branchChanges ? [row('Branch', formatBranchChanges(result.branchChanges))] : []),
-      row('Use', `npm i ${result.url}`),
+      ...(result.versionUrl ? [row('Use', `npm i ${result.versionUrl}`)] : []),
+      row(result.versionUrl ? 'Latest' : 'Use', `npm i ${result.url}`),
       row('Expires', result.expiresAt.slice(0, 10)),
     ].join('\n'),
   )
