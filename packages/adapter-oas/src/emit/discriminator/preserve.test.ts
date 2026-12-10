@@ -145,6 +145,8 @@ describe('narrowUnionMembers', () => {
     const { refs, parse } = setup({
       Cat: { type: 'object', properties: { petType } },
       CatType: { type: 'string', enum: ['cat'] },
+      PetType: { type: 'string', enum: ['cat', 'dog'] },
+      BirdType: { type: 'string', enum: ['bird'] },
     })
     const [cat] = narrowUnionMembers({
       unionMembers: [ref('Cat')],
@@ -178,6 +180,24 @@ describe('narrowUnionMembers', () => {
     const petType = { type: 'string', enum: ['cat', 'kitten'] }
 
     expect(narrowedValues(narrowCat({ petType }), 'petType')).toStrictEqual(['cat'])
+  })
+
+  /** The `memberOf` link of a narrowed member's discriminant, or `undefined` when it has none. */
+  function memberOf(node: ast.SchemaNode) {
+    const literal = ast.schema.narrow(ast.schema.narrow(node, 'intersection')?.members?.at(-1), 'object')
+    return ast.schema.narrow(literal?.properties.find((prop) => prop.name === 'petType')?.schema, 'enum')?.memberOf?.ref
+  }
+
+  it('links the discriminant of a member typed with a shared enum to that enum in preserve mode', () => {
+    expect(memberOf(narrowCat({ petType: ref('PetType') }))).toBe('#/components/schemas/PetType')
+  })
+
+  it.each([
+    { name: 'an inline enum', petType: { type: 'string', enum: ['cat', 'kitten'] }, discriminatorMode: 'preserve' as const },
+    { name: 'an enum $ref without the mapped value', petType: ref('BirdType'), discriminatorMode: 'preserve' as const },
+    { name: 'a shared enum $ref in propagate mode', petType: ref('PetType'), discriminatorMode: 'propagate' as const },
+  ])('leaves the discriminant unlinked for $name', ({ petType, discriminatorMode }) => {
+    expect(memberOf(narrowCat({ petType, discriminatorMode }))).toBeUndefined()
   })
 
   it('narrows a member that pins its mapped value in propagate mode', () => {

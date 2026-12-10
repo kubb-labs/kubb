@@ -65,7 +65,15 @@ export function propertyTypeOf({
  * // -> { type: 'object', properties: [{ name: 'type', required: true, schema: enum('dog') }] }
  * ```
  */
-export function createDiscriminantNode({ propertyName, values }: { propertyName: string; values: Array<DiscriminatorValue> }): ast.SchemaNode {
+export function createDiscriminantNode({
+  propertyName,
+  values,
+  memberOf,
+}: {
+  propertyName: string
+  values: Array<DiscriminatorValue>
+  memberOf?: ast.RefSchemaNode
+}): ast.SchemaNode {
   return ast.factory.createSchema({
     type: 'object',
     primitive: 'object',
@@ -76,6 +84,7 @@ export function createDiscriminantNode({ propertyName, values }: { propertyName:
           type: 'enum',
           primitive: enumPrimitive(values),
           enumValues: values,
+          memberOf,
         }),
         required: true,
       }),
@@ -287,6 +296,22 @@ export function narrowUnionMembers({
     return constrains(variant) ? null : value
   }
 
+  /**
+   * The enum `$ref` a member types the discriminator property with, when it allows every narrowed value.
+   * Only `preserve` mode links it, `propagate` patches the child itself.
+   */
+  function findMemberOf({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): ast.RefSchemaNode | undefined {
+    if (discriminatorMode !== 'preserve' || !discriminator) return undefined
+
+    return ast.schema
+      .findProperties({ node, propertyName: discriminator.propertyName })
+      .map((property) => ast.schema.narrow(property.schema, 'ref'))
+      .find((ref): ref is ast.RefSchemaNode => {
+        const literals = ref?.ref && ref.schema?.type === 'enum' ? ast.schema.getLiterals(ref.schema) : []
+        return values.every((value) => literals.includes(value))
+      })
+  }
+
   function isPinnedToMapping({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): boolean {
     if (discriminatorMode !== 'preserve' || !discriminator) return false
     const pinned = memberValues(node, discriminator.propertyName).filter((value) => value !== null)
@@ -313,9 +338,10 @@ export function narrowUnionMembers({
       return memberNode
     }
 
+    const memberOf = findMemberOf({ node: memberNode, values: discriminatorValues })
     const narrowedDiscriminatorNode = sharedPropertiesNode
       ? pickDiscriminatorPropertyNode(
-          ast.macro.apply(sharedPropertiesNode, [macroDiscriminatorEnum({ propertyName: discriminator.propertyName, values: discriminatorValues })], {
+          ast.macro.apply(sharedPropertiesNode, [macroDiscriminatorEnum({ propertyName: discriminator.propertyName, values: discriminatorValues, memberOf })], {
             depth: 'shallow',
           }),
           discriminator.propertyName,
@@ -330,6 +356,7 @@ export function narrowUnionMembers({
           createDiscriminantNode({
             propertyName: discriminator.propertyName,
             values: discriminatorValues,
+            memberOf,
           }),
       ],
     })
