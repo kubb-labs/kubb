@@ -30,14 +30,18 @@ function resolveMapSchema(mapSchema: unknown, { options, parse }: Pick<ConvertCo
   return parse({ schema: mapSchema as SchemaObject })
 }
 
+const typedKeywords = ['type', '$ref', 'allOf', 'anyOf', 'oneOf', 'not', 'const', 'enum'] as const
+
 /**
- * Object keys are always strings, so a `propertyNames` schema without a type describes a string key.
+ * Object keys are always strings, so a `true` or typeless `propertyNames` schema describes a string key.
  */
 function resolvePropertyNames(propertyNames: unknown, context: Pick<ConvertContext, 'options' | 'parse'>): ast.SchemaNode {
-  const node = resolveMapSchema(propertyNames, context)
-  if (node.type !== context.options.unknownType || typeof propertyNames !== 'object' || propertyNames === null) return node
-  const stringSchema: SchemaObject = { ...propertyNames, type: 'string' }
-  return context.parse({ schema: stringSchema })
+  if (propertyNames === true) return context.parse({ schema: { type: 'string' } })
+  if (typeof propertyNames === 'object' && propertyNames !== null && !typedKeywords.some((keyword) => keyword in propertyNames)) {
+    const stringSchema: SchemaObject = { ...propertyNames, type: 'string' }
+    return context.parse({ schema: stringSchema })
+  }
+  return resolveMapSchema(propertyNames, context)
 }
 
 /**

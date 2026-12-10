@@ -42,14 +42,28 @@ describe('object', () => {
   })
 
   it.each([
-    { propertyNames: { description: 'Language code' }, expected: { type: 'string' } },
+    { propertyNames: true, expected: { type: 'string' } },
+    { propertyNames: false, expected: { type: 'never' } },
     { propertyNames: {}, expected: { type: 'string' } },
+    { propertyNames: { description: 'Language code' }, expected: { type: 'string' } },
     { propertyNames: { pattern: '^[a-z]{2}$' }, expected: { type: 'string', pattern: '^[a-z]{2}$' } },
     { propertyNames: { type: 'string', maxLength: 2 }, expected: { type: 'string', max: 2 } },
-  ])('maps propertyNames $propertyNames to a string key', ({ propertyNames, expected }) => {
+    { propertyNames: { enum: ['en', 'zh'] }, expected: { type: 'enum' } },
+  ])('maps propertyNames $propertyNames', ({ propertyNames, expected }) => {
     const node = parse({ type: 'object', propertyNames, additionalProperties: { type: 'string' } } as SchemaObject, 'Pet', { unknownType: 'unknown' })
     expect(ast.schema.narrow(node, 'object')?.propertyNames).toMatchObject(expected)
   })
+
+  it.each([{ propertyNames: {} }, { propertyNames: { description: 'Language code' } }])(
+    'maps propertyNames $propertyNames to a string key when emptySchemaType differs from unknownType',
+    ({ propertyNames }) => {
+      const node = parse({ type: 'object', propertyNames, additionalProperties: { type: 'string' } } as SchemaObject, 'Pet', {
+        unknownType: 'unknown',
+        emptySchemaType: 'any',
+      })
+      expect(ast.schema.narrow(node, 'object')?.propertyNames).toMatchObject({ type: 'string' })
+    },
+  )
 
   it('pins the discriminator property to the typed mapping keys', () => {
     const node = parse({
