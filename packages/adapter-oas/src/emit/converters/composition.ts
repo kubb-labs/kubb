@@ -250,6 +250,22 @@ function isSingleMemberAllOf(schema: SchemaObject): boolean {
   )
 }
 
+// In `preserve` mode, each discriminant links the enum `$ref` the child types its property with.
+function createAllOfDiscriminants({
+  discriminantValues,
+  members,
+  discriminatorMode,
+}: {
+  discriminantValues: ReturnType<typeof extractDiscriminatedAllOfMembers>['discriminantValues']
+  members: Array<ast.SchemaNode>
+  discriminatorMode: ConvertContext['discriminatorMode']
+}): Array<ast.SchemaNode> {
+  return discriminantValues.map(({ propertyName, values }) => {
+    const memberOf = discriminatorMode === 'preserve' ? findEnumMemberOf({ nodes: members, propertyName, values }) : undefined
+    return createDiscriminantNode({ propertyName, values, memberOf })
+  })
+}
+
 /**
  * Converts an `allOf` schema into a flattened node or an `IntersectionSchemaNode`.
  */
@@ -332,10 +348,7 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
     allOfMembers.push(parse({ schema: schemaWithoutAllOf }))
   }
 
-  for (const { propertyName, values } of discriminantValues) {
-    const memberOf = discriminatorMode === 'preserve' ? findEnumMemberOf({ nodes: allOfMembers, propertyName, values }) : undefined
-    allOfMembers.push(createDiscriminantNode({ propertyName, values, memberOf }))
-  }
+  allOfMembers.push(...createAllOfDiscriminants({ discriminantValues, members: allOfMembers, discriminatorMode }))
 
   return createNode(
     { schema, name, nullable, defaultValue },
