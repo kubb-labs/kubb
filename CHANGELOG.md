@@ -1,5 +1,20 @@
 # Changelog
 
+## v5.41.1 — Dec 10, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Errors about a URL `input` no longer include its query string or fragment, so the signature of a presigned URL, such as the one Kubb Studio gives a runner, stays out of logs. Kubb still fetches the full URL. ([#4988](https://github.com/kubb-labs/kubb/pull/4988), [`ab2553e`](https://github.com/kubb-labs/kubb/commit/ab2553e6e1efb37f3ef2b2e08e13052f5e1aadba))
+- Running `kubb` locally with a Kubb Studio S3 `input` (`s3+<bucket id>/<key>`) now fails with a clear error. That input only works in runs Studio starts, so run it from Studio or point `input` at a file or URL. ([#4990](https://github.com/kubb-labs/kubb/pull/4990), [`b2db17e`](https://github.com/kubb-labs/kubb/commit/b2db17e14e3bff303447c2d3cbde7399b79c400c))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.0 — Dec 10, 2026
 
 ### @kubb/adapter-oas
