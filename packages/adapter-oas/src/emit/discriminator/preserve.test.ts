@@ -188,8 +188,12 @@ describe('narrowUnionMembers', () => {
     return ast.schema.narrow(literal?.properties.find((prop) => prop.name === 'petType')?.schema, 'enum')?.memberOf?.ref
   }
 
-  it('links the discriminant of a member typed with a shared enum to that enum in preserve mode', () => {
-    expect(memberOf(narrowCat({ petType: ref('PetType') }))).toBe('#/components/schemas/PetType')
+  it.each([
+    { name: 'a shared enum $ref', petType: ref('PetType') },
+    { name: 'a nullable shared enum $ref', petType: { anyOf: [ref('PetType'), { type: 'null' }] } },
+    { name: 'an allOf-wrapped shared enum $ref', petType: { allOf: [ref('PetType')], description: 'The kind of pet.' } },
+  ])('links the discriminant of a member typed with $name to that enum in preserve mode', ({ petType }) => {
+    expect(memberOf(narrowCat({ petType }))).toBe('#/components/schemas/PetType')
   })
 
   it.each([

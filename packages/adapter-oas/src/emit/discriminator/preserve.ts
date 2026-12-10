@@ -211,6 +211,37 @@ export function memberValues(node: ast.SchemaNode, propertyName: string, seen = 
   return intersect(ast.schema.findProperties({ node, propertyName }).map((property) => [...ast.schema.getLiterals(property.schema)]))
 }
 
+// The enum `$ref` a property is typed with, also through a nullable `anyOf` or an `allOf` wrapper.
+function toEnumRef(node: ast.SchemaNode): ast.RefSchemaNode | undefined {
+  if (node.type === 'ref') return node.ref && node.schema?.type === 'enum' ? node : undefined
+  if (node.type === 'intersection') return node.members?.map(toEnumRef).find(Boolean)
+  const nonNull = node.type === 'union' ? node.members?.filter((member) => member.type !== 'null') : undefined
+
+  return nonNull?.length === 1 ? toEnumRef(nonNull[0]!) : undefined
+}
+
+/**
+ * Returns the enum `$ref` typing `propertyName` in `nodes` when it holds every one of `values`, the
+ * `memberOf` link of a discriminant literal.
+ */
+export function findEnumMemberOf({
+  nodes,
+  propertyName,
+  values,
+}: {
+  nodes: Array<ast.SchemaNode>
+  propertyName: string
+  values: Array<DiscriminatorValue>
+}): ast.RefSchemaNode | undefined {
+  return nodes
+    .flatMap((node) => ast.schema.findProperties({ node, propertyName }))
+    .map((property) => toEnumRef(property.schema))
+    .find((ref): ref is ast.RefSchemaNode => {
+      const literals = ref?.schema ? ast.schema.getLiterals(ref.schema) : []
+      return values.every((value) => literals.includes(value))
+    })
+}
+
 // Every slice that pins values narrows the set, so only values they all allow count. Unpinned slices are ignored.
 function intersect(slices: Array<Array<DiscriminatorValue | null>>): Array<DiscriminatorValue | null> {
   const pinned = slices.filter((values) => values.length > 0)
@@ -296,17 +327,10 @@ export function narrowUnionMembers({
     return constrains(variant) ? null : value
   }
 
-  /** The enum `$ref` typing the member's discriminator property, when it holds every narrowed value. */
   function findMemberOf({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): ast.RefSchemaNode | undefined {
     if (discriminatorMode !== 'preserve' || !discriminator) return undefined
 
-    return ast.schema
-      .findProperties({ node, propertyName: discriminator.propertyName })
-      .map((property) => ast.schema.narrow(property.schema, 'ref'))
-      .find((ref): ref is ast.RefSchemaNode => {
-        const literals = ref?.ref && ref.schema?.type === 'enum' ? ast.schema.getLiterals(ref.schema) : []
-        return values.every((value) => literals.includes(value))
-      })
+    return findEnumMemberOf({ nodes: [node], propertyName: discriminator.propertyName, values })
   }
 
   function isPinnedToMapping({ node, values }: { node: ast.SchemaNode; values: Array<DiscriminatorValue> }): boolean {

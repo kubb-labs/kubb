@@ -6,6 +6,7 @@ import type { ReferenceObject, SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
 import {
   createDiscriminantNode,
+  findEnumMemberOf,
   getDefaultMappingRef,
   removeInheritedDiscriminator,
   extractDiscriminatedAllOfMembers,
@@ -252,7 +253,7 @@ function isSingleMemberAllOf(schema: SchemaObject): boolean {
 /**
  * Converts an `allOf` schema into a flattened node or an `IntersectionSchemaNode`.
  */
-export function convertAllOf({ schema: original, name, nullable, defaultValue, parse, refs }: ConvertContext): ast.SchemaNode {
+export function convertAllOf({ schema: original, name, nullable, defaultValue, parse, refs, discriminatorMode }: ConvertContext): ast.SchemaNode {
   const schema = mergeAnnotations(original)
 
   if (isSingleMemberAllOf(schema)) {
@@ -332,7 +333,8 @@ export function convertAllOf({ schema: original, name, nullable, defaultValue, p
   }
 
   for (const { propertyName, values } of discriminantValues) {
-    allOfMembers.push(createDiscriminantNode({ propertyName, values }))
+    const memberOf = discriminatorMode === 'preserve' ? findEnumMemberOf({ nodes: allOfMembers, propertyName, values }) : undefined
+    allOfMembers.push(createDiscriminantNode({ propertyName, values, memberOf }))
   }
 
   return createNode(
