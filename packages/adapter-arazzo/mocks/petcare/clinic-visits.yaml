@@ -1,0 +1,435 @@
+openapi: 3.0.3
+info:
+  title: PetCare Clinic Visits API
+  description: Manages polymorphic Pet profiles and optimistic-locked Clinic Visit lifecycles.
+  version: 1.0.0
+paths:
+  /v1/pets:
+    post:
+      summary: Register a new Dog or Cat patient
+      operationId: RegisterPet
+      parameters:
+        - $ref: ./shared-components.yaml#/components/parameters/idempotencyKey
+        - $ref: ./shared-components.yaml#/components/parameters/roleOverride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePetRequest'
+      responses:
+        '201':
+          description: Pet patient registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Invalid pet payload.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - pets.write
+
+  /v1/pets/{pet-id}:
+    get:
+      summary: Retrieve a registered Pet patient by ID
+      operationId: RetrievePet
+      parameters:
+        - in: path
+          name: pet-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Found pet patient.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          description: Pet not found.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - visits.read
+
+  /v1/visits:
+    post:
+      summary: Open a new clinic visit for a pet
+      operationId: CreateVisit
+      parameters:
+        - $ref: ./shared-components.yaml#/components/parameters/idempotencyKey
+        - $ref: ./shared-components.yaml#/components/parameters/roleOverride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVisitRequest'
+      responses:
+        '201':
+          description: Clinic visit created.
+          headers:
+            ETag:
+              description: Initial optimistic lock tag (e.g. v1).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitRecord'
+      security:
+        - petcareAuth:
+            - visits.write
+
+  /v1/visits/{visit-id}:
+    get:
+      summary: Retrieve a clinic visit with its current ETag header
+      operationId: RetrieveVisit
+      parameters:
+        - in: path
+          name: visit-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current visit state.
+          headers:
+            ETag:
+              description: Current optimistic lock tag.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitRecord'
+        '404':
+          description: Visit not found.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - visits.read
+
+  /v1/visits/{visit-id}/notes:
+    patch:
+      summary: Update vet treatment notes and diagnosis (optimistic concurrency via If-Match)
+      operationId: UpdateVisitNotes
+      parameters:
+        - in: path
+          name: visit-id
+          required: true
+          schema:
+            type: string
+        - $ref: ./shared-components.yaml#/components/parameters/ifMatch
+        - $ref: ./shared-components.yaml#/components/parameters/roleOverride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVisitNotesRequest'
+      responses:
+        '200':
+          description: Treatment notes updated and ETag rotated.
+          headers:
+            ETag:
+              description: Rotated optimistic lock tag.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitRecord'
+        '412':
+          description: Precondition Failed — stale If-Match ETag.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - visits.write
+
+  /v1/visits/{visit-id}/send-to-discharge:
+    post:
+      summary: Transition visit from VET_NOTES to DISCHARGE_REVIEW
+      operationId: SendVisitToDischarge
+      parameters:
+        - in: path
+          name: visit-id
+          required: true
+          schema:
+            type: string
+        - $ref: ./shared-components.yaml#/components/parameters/ifMatch
+        - $ref: ./shared-components.yaml#/components/parameters/roleOverride
+      responses:
+        '200':
+          description: Transitioned to DISCHARGE_REVIEW.
+          headers:
+            ETag:
+              description: Rotated optimistic lock tag.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitRecord'
+        '412':
+          description: Precondition Failed — stale If-Match ETag.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - visits.write
+
+  /v1/visits/{visit-id}/approve-discharge:
+    post:
+      summary: Lead vet final sign-off transitioning DISCHARGE_REVIEW to DISCHARGED
+      operationId: ApproveVisitDischarge
+      parameters:
+        - in: path
+          name: visit-id
+          required: true
+          schema:
+            type: string
+        - $ref: ./shared-components.yaml#/components/parameters/ifMatch
+        - $ref: ./shared-components.yaml#/components/parameters/roleOverride
+      responses:
+        '200':
+          description: Visit discharged.
+          headers:
+            ETag:
+              description: Final ETag after discharge.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitRecord'
+        '403':
+          description: Requires LEAD_VET role.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+        '409':
+          description: Lab results still pending or visit not in DISCHARGE_REVIEW.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+        '412':
+          description: Precondition Failed — stale If-Match ETag.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - visits.approve
+
+components:
+  schemas:
+    PetSpecies:
+      type: string
+      enum:
+        - DOG
+        - CAT
+
+    # Pre-fixed inheritance discriminator pattern (BasePet + Pet oneOf + Dog/Cat allOf BasePet)
+    BasePet:
+      type: object
+      required:
+        - id
+        - name
+        - ownerName
+        - weightGrams
+        - species
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        ownerName:
+          type: string
+        weightGrams:
+          type: integer
+          format: int64
+        species:
+          $ref: '#/components/schemas/PetSpecies'
+
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/BasePet'
+        - type: object
+          required:
+            - breed
+            - kennelClubRegistered
+          properties:
+            breed:
+              type: string
+            kennelClubRegistered:
+              type: boolean
+
+    Cat:
+      allOf:
+        - $ref: '#/components/schemas/BasePet'
+        - type: object
+          required:
+            - indoorOnly
+          properties:
+            indoorOnly:
+              type: boolean
+            coatPattern:
+              type: string
+
+    Pet:
+      oneOf:
+        - $ref: '#/components/schemas/Dog'
+        - $ref: '#/components/schemas/Cat'
+      discriminator:
+        propertyName: species
+        mapping:
+          DOG: '#/components/schemas/Dog'
+          CAT: '#/components/schemas/Cat'
+
+    BaseCreatePetRequest:
+      type: object
+      required:
+        - name
+        - ownerName
+        - weightGrams
+        - species
+      properties:
+        name:
+          type: string
+        ownerName:
+          type: string
+        weightGrams:
+          type: integer
+          format: int64
+        species:
+          $ref: '#/components/schemas/PetSpecies'
+
+    CreateDogRequest:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreatePetRequest'
+        - type: object
+          required:
+            - breed
+            - kennelClubRegistered
+          properties:
+            breed:
+              type: string
+            kennelClubRegistered:
+              type: boolean
+
+    CreateCatRequest:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreatePetRequest'
+        - type: object
+          required:
+            - indoorOnly
+          properties:
+            indoorOnly:
+              type: boolean
+            coatPattern:
+              type: string
+
+    CreatePetRequest:
+      oneOf:
+        - $ref: '#/components/schemas/CreateDogRequest'
+        - $ref: '#/components/schemas/CreateCatRequest'
+      discriminator:
+        propertyName: species
+        mapping:
+          DOG: '#/components/schemas/CreateDogRequest'
+          CAT: '#/components/schemas/CreateCatRequest'
+
+    VisitState:
+      type: string
+      enum:
+        - VET_NOTES
+        - DISCHARGE_REVIEW
+        - DISCHARGED
+
+    VisitLabStatus:
+      type: string
+      enum:
+        - NONE
+        - PENDING
+        - COMPLETED
+
+    CreateVisitRequest:
+      type: object
+      required:
+        - petId
+        - reason
+      properties:
+        petId:
+          type: string
+        reason:
+          type: string
+
+    UpdateVisitNotesRequest:
+      type: object
+      required:
+        - treatmentNotes
+      properties:
+        treatmentNotes:
+          type: string
+        diagnosisCode:
+          type: string
+
+    VisitRecord:
+      type: object
+      required:
+        - id
+        - petId
+        - petName
+        - reason
+        - visitState
+        - labStatus
+        - treatmentNotes
+        - version
+        - updatedAt
+      properties:
+        id:
+          type: string
+        petId:
+          type: string
+        petName:
+          type: string
+        reason:
+          type: string
+        visitState:
+          $ref: '#/components/schemas/VisitState'
+        labStatus:
+          $ref: '#/components/schemas/VisitLabStatus'
+        labSummary:
+          type: string
+        treatmentNotes:
+          type: string
+        diagnosisCode:
+          type: string
+        dischargedBy:
+          type: string
+        version:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time

@@ -1,0 +1,177 @@
+arazzo: 1.1.0
+$self: https://specs.petcare.local/workflows/walk-in-check-in.arazzo.yaml
+info:
+  title: End-to-End Walk-In Check-In & Async Lab Diagnostics
+  summary: Composes the pet-setup sub-workflow, polls async intake readiness, chains step versions, and awaits lab completion.
+  version: 1.0.0
+
+sourceDescriptions:
+  - name: petSetup
+    url: ./register-pet-visit.arazzo.yaml
+    type: arazzo
+  - name: intakeFlow
+    url: ../intake-flow.yaml
+    type: openapi
+  - name: labDiagnostics
+    url: ../lab-diagnostics.yaml
+    type: openapi
+
+workflows:
+  - workflowId: completeWalkInCheckIn
+    summary: Full reception + owner check-in wizard + async bloodwork completion
+    inputs:
+      type: object
+      required:
+        - petName
+        - ownerName
+        - breed
+        - weightGrams
+        - reason
+        - temperatureCelsius
+        - heartRateBpm
+        - idempotencyPrefix
+      properties:
+        petName:
+          type: string
+        ownerName:
+          type: string
+        breed:
+          type: string
+        weightGrams:
+          type: integer
+        reason:
+          type: string
+        temperatureCelsius:
+          type: number
+        heartRateBpm:
+          type: integer
+        idempotencyPrefix:
+          type: string
+    steps:
+      - stepId: setupPetAndVisit
+        description: Reuse register-pet-visit sub-workflow
+        workflowId: $sourceDescriptions.petSetup.registerPetAndOpenVisit
+        parameters:
+          - name: petName
+            value: $inputs.petName
+          - name: ownerName
+            value: $inputs.ownerName
+          - name: breed
+            value: $inputs.breed
+          - name: weightGrams
+            value: $inputs.weightGrams
+          - name: reason
+            value: $inputs.reason
+          - name: idempotencyPrefix
+            value: $inputs.idempotencyPrefix
+        outputs:
+          petId: $outputs.petId
+          visitId: $outputs.visitId
+
+      - stepId: startCheckIn
+        description: Start async check-in session (returns 200 OK in INITIALIZING state)
+        operationId: $sourceDescriptions.intakeFlow.StartCheckIn
+        parameters:
+          - name: Idempotency-Key
+            in: header
+            value: '{$inputs.idempotencyPrefix}-checkin'
+        requestBody:
+          contentType: application/json
+          payload:
+            petId: $steps.setupPetAndVisit.outputs.petId
+            visitId: $steps.setupPetAndVisit.outputs.visitId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          checkInId: $response.body#/id
+
+      - stepId: awaitCheckInReady
+        description: Poll RetrieveCheckIn until 200 OK status transitions from INITIALIZING to WAITING_FOR_INPUT
+        operationId: $sourceDescriptions.intakeFlow.RetrieveCheckIn
+        parameters:
+          - name: check-in-id
+            in: path
+            value: $steps.startCheckIn.outputs.checkInId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == 'WAITING_FOR_INPUT'
+        onFailure:
+          - name: pollUntilInteractive
+            type: retry
+            retryAfter: 0.05
+            retryLimit: 12
+        outputs:
+          v1: $response.body#/version
+
+      - stepId: submitVitalsStep
+        description: Submit triage vitals with session version v1 and capture incremented version v2
+        operationId: $sourceDescriptions.intakeFlow.SubmitCheckInStep
+        parameters:
+          - name: check-in-id
+            in: path
+            value: $steps.startCheckIn.outputs.checkInId
+          - name: step-id
+            in: path
+            value: triage-vitals
+        requestBody:
+          contentType: application/json
+          payload:
+            version: $steps.awaitCheckInReady.outputs.v1
+            payload:
+              stepKind: VITALS
+              temperatureCelsius: $inputs.temperatureCelsius
+              heartRateBpm: $inputs.heartRateBpm
+              symptoms: $inputs.reason
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          v2: $response.body#/version
+
+      - stepId: submitLabConsentStep
+        description: Submit lab consent with chained version v2 (triggers async blood panel order)
+        operationId: $sourceDescriptions.intakeFlow.SubmitCheckInStep
+        parameters:
+          - name: check-in-id
+            in: path
+            value: $steps.startCheckIn.outputs.checkInId
+          - name: step-id
+            in: path
+            value: lab-consent
+        requestBody:
+          contentType: application/json
+          payload:
+            version: $steps.submitVitalsStep.outputs.v2
+            payload:
+              stepKind: LAB_CONSENT
+              consentedByOwner: true
+              requestedPanel: BLOOD_PANEL
+              fastingConfirmed: true
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          labOrderId: $response.body#/labOrderId
+
+      - stepId: awaitLabResults
+        description: Poll lab-gateway until blood panel transitions QUEUED -> ANALYZING -> COMPLETED
+        operationId: $sourceDescriptions.labDiagnostics.RetrieveLabOrder
+        parameters:
+          - name: lab-order-id
+            in: path
+            value: $steps.submitLabConsentStep.outputs.labOrderId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == 'COMPLETED'
+        onFailure:
+          - name: pollLabAnalyzer
+            type: retry
+            retryAfter: 0.05
+            retryLimit: 12
+        outputs:
+          labSummary: $response.body#/resultSummary
+
+    outputs:
+      petId: $steps.setupPetAndVisit.outputs.petId
+      visitId: $steps.setupPetAndVisit.outputs.visitId
+      checkInId: $steps.startCheckIn.outputs.checkInId
+      labOrderId: $steps.submitLabConsentStep.outputs.labOrderId
+      labSummary: $steps.awaitLabResults.outputs.labSummary

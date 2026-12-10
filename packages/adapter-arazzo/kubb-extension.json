@@ -1,0 +1,165 @@
+{
+  "$schema": "https://kubb.dev/schemas/kubb-extension.json",
+  "kind": "adapter",
+  "name": "arazzo",
+  "export": "adapterArazzo",
+  "displayName": "Arazzo",
+  "description": "Reads an Arazzo 1.0 or 1.1 workflow spec, resolves referenced OpenAPI descriptions, and converts workflows into the AST that Kubb plugins generate from.",
+  "category": "workflow",
+  "tags": ["arazzo", "workflow", "api-spec", "parser", "openapi"],
+  "docs": "https://kubb.dev/extensions/kubb-labs/adapter-arazzo",
+  "maintainers": [{ "name": "Stijn Van Hulle", "github": "stijnvanhulle" }],
+  "compatibility": {
+    "kubb": ">=5.41.0",
+    "node": ">=22.22"
+  },
+  "options": [
+    {
+      "key": "validate",
+      "path": ["validate"],
+      "label": "Validate",
+      "description": "Check the Arazzo workflow specification while generating and report structural problems as warnings, without stopping the build.",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "dateType",
+      "path": ["dateType"],
+      "label": "Date Type",
+      "description": "How date-time, date, and time schemas are represented.",
+      "type": "select",
+      "default": "string",
+      "choices": [
+        {
+          "label": "string (ISO 8601)",
+          "value": "string"
+        },
+        {
+          "label": "stringOffset (with timezone offset)",
+          "value": "stringOffset"
+        },
+        {
+          "label": "stringLocal (without timezone)",
+          "value": "stringLocal"
+        },
+        {
+          "label": "date (JavaScript Date)",
+          "value": "date"
+        },
+        {
+          "label": "false (plain string, no validation)",
+          "value": false
+        }
+      ]
+    },
+    {
+      "key": "integerType",
+      "path": ["integerType"],
+      "label": "Integer Type",
+      "description": "How int64 and uint64 schemas map to TypeScript. Other integers stay numbers.",
+      "type": "select",
+      "default": "bigint",
+      "choices": [
+        {
+          "label": "bigint (exact for 64-bit IDs)",
+          "value": "bigint"
+        },
+        {
+          "label": "number (fits most JSON APIs)",
+          "value": "number"
+        }
+      ]
+    },
+    {
+      "key": "unknownType",
+      "path": ["unknownType"],
+      "label": "Unknown Type",
+      "description": "Type used when a schema's type or output expression cannot be inferred.",
+      "type": "select",
+      "default": "unknown",
+      "choices": [
+        {
+          "label": "unknown",
+          "value": "unknown"
+        },
+        {
+          "label": "any",
+          "value": "any"
+        },
+        {
+          "label": "void",
+          "value": "void"
+        }
+      ]
+    },
+    {
+      "key": "emptySchemaType",
+      "path": ["emptySchemaType"],
+      "label": "Empty Schema Type",
+      "description": "Type used for empty schemas ({}). Follows Unknown Type when unset.",
+      "type": "select",
+      "choices": [
+        {
+          "label": "same as Unknown Type",
+          "value": null
+        },
+        {
+          "label": "unknown",
+          "value": "unknown"
+        },
+        {
+          "label": "any",
+          "value": "any"
+        },
+        {
+          "label": "void",
+          "value": "void"
+        }
+      ]
+    },
+    {
+      "key": "enumSuffix",
+      "path": ["enumSuffix"],
+      "label": "Enum Suffix",
+      "description": "Suffix for enum names Kubb derives, such as PetStatusEnum.",
+      "type": "text",
+      "default": "enum"
+    },
+    {
+      "key": "discriminator",
+      "path": ["discriminator"],
+      "label": "Discriminator",
+      "description": "How discriminator fields on referenced OpenAPI oneOf and anyOf schemas are interpreted.",
+      "type": "select",
+      "default": "preserve",
+      "choices": [
+        {
+          "label": "preserve (keep child schemas as written)",
+          "value": "preserve"
+        },
+        {
+          "label": "propagate (add the literal value to each child)",
+          "value": "propagate"
+        }
+      ]
+    },
+    {
+      "key": "enums",
+      "path": ["enums"],
+      "label": "Enums",
+      "description": "Where inline enums live.",
+      "type": "select",
+      "default": "inline",
+      "choices": [
+        {
+          "label": "inline (on the property)",
+          "value": "inline"
+        },
+        {
+          "label": "root (reusable top-level schema)",
+          "value": "root"
+        }
+      ]
+    }
+  ]
+}

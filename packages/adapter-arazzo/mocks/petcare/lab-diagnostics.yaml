@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info:
+  title: PetCare Lab Diagnostics Gateway API
+  description: Asynchronous veterinary lab panel & imaging gateway.
+  version: 1.0.0
+paths:
+  /v1/lab-orders/{lab-order-id}:
+    get:
+      summary: Poll diagnostic lab order progress and results
+      operationId: RetrieveLabOrder
+      parameters:
+        - in: path
+          name: lab-order-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current lab order status (transitions QUEUED -> ANALYZING -> COMPLETED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '404':
+          description: Lab order not found.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - labs.execute
+
+components:
+  schemas:
+    LabPanelType:
+      type: string
+      enum:
+        - BLOOD_PANEL
+        - XRAY
+
+    LabOrderStatus:
+      type: string
+      enum:
+        - QUEUED
+        - ANALYZING
+        - COMPLETED
+
+    LabOrder:
+      type: object
+      required:
+        - id
+        - petId
+        - visitId
+        - panelType
+        - status
+      properties:
+        id:
+          type: string
+        petId:
+          type: string
+        visitId:
+          type: string
+        panelType:
+          $ref: '#/components/schemas/LabPanelType'
+        status:
+          $ref: '#/components/schemas/LabOrderStatus'
+        resultSummary:
+          type: string

@@ -1,0 +1,215 @@
+openapi: 3.0.3
+info:
+  title: PetCare Walk-In Intake Flow API
+  description: Stateful step-by-step walk-in check-in workflow with async polling and step version locks.
+  version: 1.0.0
+paths:
+  /v1/check-ins:
+    post:
+      summary: Start an asynchronous pet walk-in check-in session
+      operationId: StartCheckIn
+      parameters:
+        - $ref: ./shared-components.yaml#/components/parameters/idempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartCheckInRequest'
+      responses:
+        '200':
+          description: Check-in session created (starts in INITIALIZING while intake worker warms up).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSession'
+      security:
+        - petcareAuth:
+            - checkins.execute
+
+  /v1/check-ins/{check-in-id}:
+    get:
+      summary: Poll or retrieve the current check-in session state
+      operationId: RetrieveCheckIn
+      parameters:
+        - in: path
+          name: check-in-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current check-in session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSession'
+        '404':
+          description: Session not found.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - checkins.execute
+
+  /v1/check-ins/{check-in-id}/steps/{step-id}:
+    post:
+      summary: Submit data for the active check-in step (requires matching session version)
+      operationId: SubmitCheckInStep
+      parameters:
+        - in: path
+          name: check-in-id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: step-id
+          required: true
+          schema:
+            $ref: '#/components/schemas/CheckInStepId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitCheckInStepRequest'
+      responses:
+        '200':
+          description: Step accepted and session version incremented.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInSession'
+        '412':
+          description: Stale step version — client is out of sync with session version.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared-components.yaml#/components/schemas/ErrorResponse
+      security:
+        - petcareAuth:
+            - checkins.execute
+
+components:
+  schemas:
+    CheckInStatus:
+      type: string
+      enum:
+        - INITIALIZING
+        - RUNNING_INTERSTITIAL
+        - WAITING_FOR_INPUT
+        - COMPLETED
+
+    CheckInStepId:
+      type: string
+      enum:
+        - triage-vitals
+        - lab-consent
+        - complete
+
+    StartCheckInRequest:
+      type: object
+      required:
+        - petId
+        - visitId
+      properties:
+        petId:
+          type: string
+        visitId:
+          type: string
+
+    StepPayloadKind:
+      type: string
+      enum:
+        - VITALS
+        - LAB_CONSENT
+
+    BaseStepPayload:
+      type: object
+      required:
+        - stepKind
+      properties:
+        stepKind:
+          $ref: '#/components/schemas/StepPayloadKind'
+
+    VitalsStepPayload:
+      allOf:
+        - $ref: '#/components/schemas/BaseStepPayload'
+        - type: object
+          required:
+            - temperatureCelsius
+            - heartRateBpm
+          properties:
+            temperatureCelsius:
+              type: number
+            heartRateBpm:
+              type: integer
+            symptoms:
+              type: string
+
+    LabConsentStepPayload:
+      allOf:
+        - $ref: '#/components/schemas/BaseStepPayload'
+        - type: object
+          required:
+            - consentedByOwner
+            - requestedPanel
+          properties:
+            consentedByOwner:
+              type: boolean
+            requestedPanel:
+              type: string
+              enum:
+                - BLOOD_PANEL
+                - XRAY
+            fastingConfirmed:
+              type: boolean
+
+    StepSubmissionPayload:
+      oneOf:
+        - $ref: '#/components/schemas/VitalsStepPayload'
+        - $ref: '#/components/schemas/LabConsentStepPayload'
+      discriminator:
+        propertyName: stepKind
+        mapping:
+          VITALS: '#/components/schemas/VitalsStepPayload'
+          LAB_CONSENT: '#/components/schemas/LabConsentStepPayload'
+
+    SubmitCheckInStepRequest:
+      type: object
+      required:
+        - version
+        - payload
+      properties:
+        version:
+          type: integer
+          description: Optimistic concurrency version from the current CheckInSession.
+        payload:
+          $ref: '#/components/schemas/StepSubmissionPayload'
+
+    CheckInSession:
+      type: object
+      required:
+        - id
+        - petId
+        - visitId
+        - status
+        - currentStepId
+        - version
+      properties:
+        id:
+          type: string
+        petId:
+          type: string
+        visitId:
+          type: string
+        status:
+          $ref: '#/components/schemas/CheckInStatus'
+        currentStepId:
+          $ref: '#/components/schemas/CheckInStepId'
+        version:
+          type: integer
+        labOrderId:
+          type: string

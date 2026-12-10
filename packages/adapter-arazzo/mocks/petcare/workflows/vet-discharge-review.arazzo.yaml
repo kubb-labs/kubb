@@ -1,0 +1,114 @@
+arazzo: 1.1.0
+$self: https://specs.petcare.local/workflows/vet-discharge-review.arazzo.yaml
+info:
+  title: Vet Notes, 412 Conflict Recovery & Lead Vet Discharge Sign-Off
+  summary: Threads rotating ETag -> If-Match headers across 4 steps and recovers automatically from 412 Precondition Failed via goto.
+  version: 1.0.0
+
+sourceDescriptions:
+  - name: clinicVisits
+    url: ../clinic-visits.yaml
+    type: openapi
+
+workflows:
+  - workflowId: reviewAndDischargeVisit
+    summary: Update vet notes with ETag optimistic locking, send to discharge review, and complete LEAD_VET sign-off
+    inputs:
+      type: object
+      required:
+        - visitId
+        - treatmentNotes
+        - diagnosisCode
+      properties:
+        visitId:
+          type: string
+        treatmentNotes:
+          type: string
+        diagnosisCode:
+          type: string
+    steps:
+      - stepId: loadVisit
+        description: Fetch latest visit record and current ETag header
+        operationId: $sourceDescriptions.clinicVisits.RetrieveVisit
+        parameters:
+          - name: visit-id
+            in: path
+            value: $inputs.visitId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          etag: $response.header.etag
+
+      - stepId: saveVetNotes
+        description: Patch treatment notes with If-Match; on 412 concurrent modification, jump back to loadVisit
+        operationId: $sourceDescriptions.clinicVisits.UpdateVisitNotes
+        parameters:
+          - name: visit-id
+            in: path
+            value: $inputs.visitId
+          - name: If-Match
+            in: header
+            value: $steps.loadVisit.outputs.etag
+          - name: X-Role-Override
+            in: header
+            value: VET
+        requestBody:
+          contentType: application/json
+          payload:
+            treatmentNotes: $inputs.treatmentNotes
+            diagnosisCode: $inputs.diagnosisCode
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: refetchOnEtagConflict
+            type: goto
+            stepId: loadVisit
+            criteria:
+              - condition: $statusCode == 412
+        outputs:
+          notesEtag: $response.header.etag
+
+      - stepId: sendToDischarge
+        description: Transition visit to DISCHARGE_REVIEW using the rotated notesEtag
+        operationId: $sourceDescriptions.clinicVisits.SendVisitToDischarge
+        parameters:
+          - name: visit-id
+            in: path
+            value: $inputs.visitId
+          - name: If-Match
+            in: header
+            value: $steps.saveVetNotes.outputs.notesEtag
+          - name: X-Role-Override
+            in: header
+            value: VET
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/visitState == 'DISCHARGE_REVIEW'
+        outputs:
+          reviewEtag: $response.header.etag
+
+      - stepId: approveDischarge
+        description: Final LEAD_VET sign-off using rotated reviewEtag
+        operationId: $sourceDescriptions.clinicVisits.ApproveVisitDischarge
+        parameters:
+          - name: visit-id
+            in: path
+            value: $inputs.visitId
+          - name: If-Match
+            in: header
+            value: $steps.sendToDischarge.outputs.reviewEtag
+          - name: X-Role-Override
+            in: header
+            value: LEAD_VET
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/visitState == 'DISCHARGED'
+        outputs:
+          finalState: $response.body#/visitState
+          finalEtag: $response.header.etag
+          dischargedBy: $response.body#/dischargedBy
+
+    outputs:
+      visitState: $steps.approveDischarge.outputs.finalState
+      finalEtag: $steps.approveDischarge.outputs.finalEtag
+      dischargedBy: $steps.approveDischarge.outputs.dischargedBy
