@@ -69,10 +69,7 @@ function absoluteUrl(studioUrl: string, path: string): string {
   return new URL(path, `${studioUrl}/`).toString()
 }
 
-/**
- * Studio's path to one version of a package, in the npm registry's tarball layout: `/packages/@acme/api/-/api-1.2.0.tgz`.
- * Studio does not send this path, so the CLI builds it. A Studio that predates the route answers 404 on it.
- */
+/** Studio's npm-style tarball path for one version, such as `/packages/@acme/api/-/api-1.2.0.tgz`. */
 function versionPath({ name, version }: { name: string; version: string }): string {
   return `/packages/${name}/-/${name.split('/').at(-1)}-${version}.tgz`
 }
@@ -84,10 +81,7 @@ type BuildResult = {
   name: string | null
   version: string | null
   integrity: string | null
-  /**
-   * Installs the latest release of the package on a kept build, this build's version on a preview, or this build by its
-   * id when it has no name.
-   */
+  /** Installs the latest release, or this version on a preview, or this build by id when it has no name. */
   url: string
   /** Installs this version of the package. Absent on a build without a name or a version. */
   versionUrl?: string
@@ -159,7 +153,6 @@ function printSummary(result: BuildResult): void {
       ...(result.changes ? [row('Diff', formatChanges(result.changes))] : []),
       ...(result.branchChanges ? [row('Branch', formatBranchChanges(result.branchChanges))] : []),
       row('Use', `npm i ${result.versionUrl ?? result.url}`),
-      // A preview's url is its version URL, so it has no separate latest command.
       ...(result.versionUrl && result.versionUrl !== result.url ? [row('Latest', `npm i ${result.url}`)] : []),
       row('Expires', result.expiresAt.slice(0, 10)),
     ].join('\n'),
