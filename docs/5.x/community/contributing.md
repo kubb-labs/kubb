@@ -20,7 +20,7 @@ Check the open [issues](https://github.com/kubb-labs/kubb/issues) and [pull requ
 | Repository                                                  | Holds                                                                      |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [kubb-labs/kubb](https://github.com/kubb-labs/kubb)         | The `kubb` and `@kubb/*` core packages, and these docs in `docs/`          |
-| [kubb-labs/plugins](https://github.com/kubb-labs/plugins)   | The official `@kubb/plugin-*` packages, with a runnable example per plugin |
+| [kubb-labs/plugins](https://github.com/kubb-labs/plugins)   | The official `@kubb/plugin-*` packages, and runnable examples in `examples/` |
 | [kubb-labs/platform](https://github.com/kubb-labs/platform) | The kubb.dev site, its blog, and Kubb Studio                               |
 
 ### Kubb core {#kubb-core}
@@ -119,4 +119,4 @@ Run these before you push. CI runs them on every pull request that changes code.
 
 ## Getting help
 
-Open an [issue](https://github.com/kubb-labs/kubb/issues) or ask on [Discord](https://discord.gg/4dQjA6vrWX).
+Open an [issue](https://github.com/kubb-labs/kubb/issues) or ask on [Discord](https://discord.gg/shfBFeczrm).

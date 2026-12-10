@@ -99,13 +99,22 @@ In Kubb v6, a template's `ctx.printer` is typed as possibly `undefined`, as it a
 
 ## @kubb/renderer-jsx {#kubb-renderer-jsx}
 
-| Deprecated                                      | Use instead                                                          |
-| ----------------------------------------------- | -------------------------------------------------------------------- |
-| `File.Source`                                   | `Code` or `Raw`, or `Const`, `Type` or `Function` directly in `File` |
-| `inline` prop on `Const`, `Type` and `Function` | `inline` on the `File`                                               |
+| Deprecated                                                         | Use instead                                                          |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `File.Source`                                                      | `Code` or `Raw`, or `Const`, `Type` or `Function` directly in `File` |
+| `inline` prop on `Const`, `Type`, `Function`, and `Function.Arrow` | `inline` on the `File`                                               |
+| `JSDoc` type                                                       | `JSDocNode` from `@kubb/ast`                                         |
 
 ## @kubb/parser-ts {#kubb-parser-ts}
 
 | Deprecated                                  | Use instead     |
 | ------------------------------------------- | --------------- |
 | `TsNode` (compiler nodes passed to `print`) | Printed strings |
+
+The first `print` call with a compiler node emits a Node.js `DeprecationWarning` with the code `KUBB_PRINT_TS_NODE`.
+
+## unplugin-kubb {#unplugin-kubb}
+
+| Deprecated     | Use instead           |
+| -------------- | --------------------- |
+| `Options` type | `UnpluginKubbOptions` |

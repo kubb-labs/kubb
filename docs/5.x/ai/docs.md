@@ -13,7 +13,7 @@ navigation:
 
 # Give an assistant the Kubb docs
 
-An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, not an older version.
+An assistant that reads the current Kubb docs writes a `kubb.config.ts` for Kubb v5, not for an older version. Give it the docs through Context7 or the `llms.txt` files.
 
 | Option                  | Works with                                       | Context it loads                       |
 | ----------------------- | ------------------------------------------------ | -------------------------------------- |
@@ -22,7 +22,12 @@ An assistant that reads the current docs writes a `kubb.config.ts` for Kubb v5, 
 
 ## Context7 {#context7}
 
-[Context7](https://context7.com) indexes the Kubb docs under the library ID `/kubb-labs/kubb`.
+[Context7](https://context7.com) indexes the Kubb docs in two libraries:
+
+| Library ID           | Holds                                                     |
+| -------------------- | --------------------------------------------------------- |
+| `/kubb-labs/kubb`    | The core docs: configuration, CLI, and the `kubb/kit` API |
+| `/kubb-labs/plugins` | The overview, options, and guides of each official plugin |
 
 ::steps{level="3"}
 
@@ -34,15 +39,15 @@ Run the setup and select your assistant:
 npx ctx7 setup
 ```
 
-It connects Context7 through MCP or installs its docs skill, as you choose.
+The setup connects Context7 through MCP or installs its docs skill, as you choose.
 
 ### Ask with Context7
 
-Include `use context7` in your prompt. The library ID skips the library search:
+Include `use context7` in your prompt. The library IDs skip the library search:
 
 ```text [Prompt]
 Create a kubb.config.ts that generates TypeScript types, a Fetch client, and React Query hooks
-from ./petStore.yaml. Use Context7 library /kubb-labs/kubb.
+from ./petStore.yaml. Use Context7 libraries /kubb-labs/kubb and /kubb-labs/plugins.
 ```
 
 ::

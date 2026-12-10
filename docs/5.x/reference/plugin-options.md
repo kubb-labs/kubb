@@ -1,7 +1,7 @@
 ---
 layout: doc
-title: Shared plugin options
-description: The output, group, include, exclude, override, resolver, and macros options every Kubb plugin that writes files accepts, with types, defaults, and precedence.
+title: Shared plugin options - Output, filters, and resolvers
+description: The output, group, include, exclude, override, resolver, and macros options of every Kubb plugin that writes files, with types and defaults.
 outline:
   - 2
   - 3
@@ -230,7 +230,7 @@ pluginTs({
 
 ::field-group
 
-:::field{type="Array<Include>"}
+:::field{type="Array<Filter>"}
 Generates only the operations and schemas that match an entry. Default: everything.
 :::
 
@@ -255,8 +255,10 @@ Generates only the operations and schemas that match an entry. Default: everythi
 
 Without a `schemaName` entry, `include` keeps only the schemas its operations use. A `schemaName` entry also keeps the schemas the matched schemas reference. See [Filters](#filters).
 
+`Include` and `Exclude` are deprecated aliases of `Filter`.
+
 ```typescript [Type definition]
-export type Include =
+export type Filter =
   | { type: 'tag' | 'operationId' | 'path' | 'contentType' | 'schemaName'; pattern: string | RegExp }
   | { type: 'method'; pattern: HttpMethod | RegExp }
   | { type: 'extension'; key: `x-${string}`; value?: unknown }
@@ -290,7 +292,7 @@ flowchart LR
 
 ::field-group
 
-:::field{type="Array<Exclude>"}
+:::field{type="Array<Filter>"}
 Skips every operation or schema that matches an entry. Entries match as in [How filters match](#how-filters-match), and `exclude` wins. Default: `[]`.
 :::
 
@@ -323,7 +325,7 @@ Gives matching operations or schemas other plugin options. Entries match as in [
 A `schemaName` entry also applies to the schemas the matched schemas reference. See [Filters](#filters).
 
 ```typescript [Type definition]
-export type Override = Include & {
+export type Override = Filter & {
   options: Omit<Partial<ResolvedOptions>, 'override'>
 }
 ```
@@ -341,7 +343,7 @@ pluginTs({
       pattern: 'admin',
       options: {
         output: { path: 'admin' },
-        enum: { type: 'enum', constCasing: 'camelCase', typeSuffix: 'Key', keyCasing: 'none' },
+        enum: { type: 'asConst', constCasing: 'camelCase', typeSuffix: 'Key', keyCasing: 'none' },
       },
     },
   ],
@@ -352,8 +354,8 @@ pluginTs({
 
 ::field-group
 
-:::field{type="ResolverPatch<Resolver>"}
-Changes how the plugin names generated files and symbols. Omitted members keep the plugin's behavior. Default: the plugin's resolver.
+:::field{type="ResolverInput<Resolver>"}
+Changes how the plugin names generated files and symbols. Pass a patch, a full resolver, or an array of them, which Kubb merges left to right. Omitted members keep the plugin's behavior. Default: the plugin's resolver.
 :::
 
 ::
@@ -364,8 +366,9 @@ Every resolver has these members. A plugin's options page lists its own, such as
 type ResolverPatch = {
   name?(name: string): string // the identifier for a name
   file?: {
+    name?(node: SchemaNode | OperationNode, exportName?: string): string | undefined // the file name before casing, undefined keeps the default
     baseName?(params: { name: string; extname: string }): string // the file name, extension included
-    path?(params: { baseName: string; output: Output }): string // the full path, which skips output.path and group
+    path?(params: { baseName: string; output: Output }): string // the full path, resolved against the root output.path, which skips the plugin's output.path and group
   }
   imports?(options: ResolveImportsOptions): Array<ImportNode> // the imports for the $ref schemas a node uses
 }

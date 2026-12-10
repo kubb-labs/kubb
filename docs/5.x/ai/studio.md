@@ -18,14 +18,14 @@ The Kubb Studio connector is a remote [Model Context Protocol](https://modelcont
 Kubb still runs on your machine. The runner generates from the `kubb.config.ts` in its own checkout.
 
 > [!NOTE]
-> The connector needs a Kubb Studio account. Without one, let your editor's agent run the `kubb` CLI, which prints [plain output](/docs/5.x/reference/commands/generate#plain-output).
+> The connector needs a Kubb Studio organization on the Pro plan. Without one, let your editor's agent run the `kubb` CLI, which prints [plain output](/docs/5.x/reference/commands/generate#plain-output).
 
 ## Before you connect
 
 You need:
 
-- A [Kubb Studio](https://kubb.studio) account. It is free to start.
-- A project with a `kubb.config.ts` and Kubb 5.30.1 or later. A dry run and a lookup by tag need Kubb 5.31.0.
+- A [Kubb Studio](https://kubb.studio) organization on the Pro plan. On a lower plan, every tool answers an error that links to the billing page.
+- A project with a `kubb.config.ts` and Kubb 5.31.0 or later. Studio refuses runners on older versions.
 - One runner paired with Studio. Run [`kubb studio start`](/docs/5.x/integrations/studio) in the project, or let the client pair its own runner with [`kubb_pair_runner`](#tools).
 
 ## Add the connector {#connect}
@@ -77,11 +77,11 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 | `kubb_list_builds`         | Lists the organization's unexpired [build packages](/docs/5.x/integrations/ci) with their install line. Filters by project, runner, or pull request.                                                                                                | No           |
 | `kubb_get_run`             | Waits for a run and returns its status, changed files, diagnostics, and build.                                                                                                                                                                      | No           |
 | `kubb_pair_runner`         | Returns a one-time pairing code, valid 5 minutes, and a `kubb studio start` command. Run the command in the client's sandbox or on your machine: it pairs the runner, then connects in the background.                                              | Yes          |
-| `kubb_start_runner`        | Starts a runner. A Docker runner starts in Studio. For one on your machine it returns the `kubb studio start` command, with a pairing code when the folder has no runner yet.                                                                       | Yes          |
-| `kubb_stop_runner`         | Stops an online runner. It exits and keeps its pairing, so `kubb_start_runner` starts it again. Needs Kubb 5.34.0 or later on the runner.                                                                                                           | Yes          |
+| `kubb_start_runner`        | Returns the `kubb studio start` command that starts the runner the client paired, with a pairing code when it has none yet. Start other runners from Studio or on their own machine.                                                              | Yes          |
+| `kubb_stop_runner`         | Stops an online runner the client paired. It exits and keeps its pairing, so `kubb_start_runner` starts it again. Needs Kubb 5.34.0 or later on the runner.                                                                                                           | Yes          |
 | `kubb_generate`            | Starts a run on a runner. `dryRun` previews the changes and writes nothing.                                                                                                                                                                         | Yes          |
 | `kubb_build`               | Builds a runner's project and publishes it as a new [build package](/docs/5.x/integrations/ci), like **Build** in the Studio editor. Takes `bump` or `version`, or neither for the next version.                                                    | Yes          |
-| `kubb_save_config`         | Changes an option in `kubb.config.ts` with `set`, and regenerates. `input` points the config at another public spec URL.                                                                                                                            | Yes          |
+| `kubb_edit_config`         | Changes an option in `kubb.config.ts` with `set`, and regenerates. `input` points the config at another public spec URL.                                                                                                                            | Yes          |
 | `kubb_add_extensions`      | Installs the registry extensions in `ids`, such as `plugin-zod` or a community `owner/slug`, adds them to `kubb.config.ts`, and regenerates. Adds the HTTP client you pick, or `plugin-fetch`, when a plugin such as `plugin-react-query` has none. | Yes          |
 | `kubb_update_extensions`   | Updates the extensions in `ids`, or the ones you pick, to the registry's pinned version, and regenerates.                                                                                                                                           | Yes          |
 | `kubb_remove_extensions`   | Removes the extensions in `ids` from `kubb.config.ts`, uninstalls them, and regenerates. Extensions that ship with `kubb` stay.                                                                                                                     | Yes          |
@@ -90,9 +90,9 @@ Studio shows the same steps with copy buttons under **Settings**, **Organization
 
 `kubb_generate` overwrites the generated files in the runner's checkout. When a call names no runner, Claude asks you to pick one and approve the run. The tool waits up to 50 seconds, so the answer usually holds the changed files.
 
-`kubb_build` publishes a new version of the runner's project and never overwrites one. When a call names no runner, Claude asks you to pick a managed, Docker, or CLI runner and approve the build. It follows the rules of **Build** in the editor: the organization needs the Basic plan or higher, and only owners and admins can build. Once the package is published, the answer holds its `npm i` line. A longer build answers with its run, which `kubb_get_run` follows.
+`kubb_build` publishes a new version of the runner's project and never overwrites one. When a call names no runner, Claude asks you to pick a managed, Docker, or CLI runner and approve the build. It follows the rules of **Build** in the editor: only owners and admins can build. Once the package is published, the answer holds its `npm i` line. A longer build answers with its run, which `kubb_get_run` follows.
 
-`kubb_save_config`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on a runner the client paired itself with `kubb_pair_runner`. For a runner you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
+`kubb_edit_config`, `kubb_add_extensions`, `kubb_update_extensions`, and `kubb_remove_extensions` work only on a runner the client paired itself with `kubb_pair_runner`. For a runner you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
 
 ### Pick what a call leaves open {#pick}
 
@@ -101,9 +101,9 @@ A tool asks you to choose when the call leaves a choice open:
 - `kubb_add_extensions` or `kubb_remove_extensions` without `ids`: you pick as many as you like. `kubb_add_extensions` offers the official and community extensions you have not installed. `kubb_remove_extensions` offers the installed ones except adapters. Neither lists the extensions that ship with `kubb`.
 - `kubb_update_extensions` without `ids`: you pick from the extensions that have a newer version. A major version starts unselected, as in `kubb update`, since it can break the generated code. A client without the picker applies every update except majors, without asking which.
 - `kubb_add_extensions` with a plugin that needs an HTTP client, such as `plugin-react-query`: you pick the client, `plugin-fetch` by default.
-- `kubb_save_config` with an option but no value: you pick one of the option's choices.
-- A `kubb.config.ts` with several entries, when the call names none: `kubb_save_config` and the extension tools ask which entry to use.
-- Several runners the client paired online: `kubb_search_options`, `kubb_save_config`, `kubb_list_extensions`, and the extension tools ask which runner to use.
+- `kubb_edit_config` with an option but no value: you pick one of the option's choices.
+- A `kubb.config.ts` with several entries, when the call names none: `kubb_edit_config` and the extension tools ask which entry to use.
+- Several runners the client paired online: `kubb_search_options`, `kubb_edit_config`, `kubb_list_extensions`, and the extension tools ask which runner to use.
 
 A client that supports MCP form elicitation shows a picker with a section for the official extensions and one for the community ones, each sorted by id. It shows each extension as `kubb add`, `kubb remove`, and `kubb update` do, such as `plugin-zod · Zod schemas from your spec` or `plugin-zod · 1.0.0 → 2.0.0 · major`. Other clients get the choices as text, and Claude asks you in the chat.
 
@@ -130,7 +130,7 @@ The approval page lists the permissions the client asks for. Before you approve,
 | Permission        | Lets the client                                                                                                                   | Default      |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | `runner:generate` | Run generations on your runners.                                                                                                  | On, required |
-| `runner:create`   | Pair its own Kubb runners, then change their `kubb.config.ts` and add or remove plugins on them. They run only for that client.   | On           |
+| `runner:pair`     | Pair its own Kubb runners, then change their `kubb.config.ts` and add or remove plugins on them. They run only for that client.   | On           |
 | `runner:read`     | List your runners, projects, and runs, see which runners are connected, and read run results and the index of the generated code. | On           |
 | `build:read`      | List the organization's build packages.                                                                                           | On           |
 | `build:create`    | Start builds with `kubb_build`. Only owners and admins get it.                                                                    | On           |
@@ -170,7 +170,7 @@ To remove the connector from Claude as well, delete it under **Settings**, **Con
 - 100 requests a minute per connected client.
 - A run's result, file hashes, and code index stay available for one hour. After that, start a new run.
 - `kubb_list_runs` lists runs for 90 days.
-- `kubb_generate` runs the first entry of a config with several, unless the call names one with `config`. The other tools ask which entry to use, see [Pick what a call leaves open](#pick).
+- `kubb_generate` runs the first entry of a config with several, unless the call names one with `entry`. The other tools ask which entry to use, see [Pick what a call leaves open](#pick).
 
 ## FAQ
 
@@ -192,7 +192,7 @@ Studio does not store your spec or the content of your generated files. Your run
 
 A run writes only to the output folders of the runner's `kubb.config.ts`, and only with `--allow-write`. The exception is `--allow-exec`: the runner then also runs your `output.postGenerate` commands, which can change other files. A dry run shows the generated changes first.
 
-`kubb_save_config` edits `kubb.config.ts`. The extension tools also change `package.json` and the lockfile and run your package manager, whose install scripts can change any file. These tools work only on a runner the client paired with `kubb_pair_runner`.
+`kubb_edit_config` edits `kubb.config.ts`. The extension tools also change `package.json` and the lockfile and run your package manager, whose install scripts can change any file. These tools work only on a runner the client paired with `kubb_pair_runner`.
 
 :::
 

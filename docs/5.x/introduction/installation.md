@@ -11,7 +11,7 @@ navigation:
 
 # Install Kubb with npm, pnpm, Yarn, or Bun
 
-Add Kubb to an existing project. To learn with a sample spec first, follow [Generate your first client](/docs/5.x/tutorials/quickstart).
+Add Kubb to an existing project with the `kubb init` wizard or by hand. To learn with a sample spec first, follow [Generate your first client](/docs/5.x/tutorials/quickstart).
 
 ## Prerequisites
 
@@ -74,6 +74,8 @@ bun add -d kubb @kubb/plugin-ts typescript
 
 ### Verify the installation
 
+Check that the CLI runs and prints its version:
+
 :::code-group{sync="package-manager"}
 
 ```shell [pnpm]
@@ -99,6 +101,8 @@ bunx kubb --version
 Write `kubb.config.ts` in the project root with your spec as `input`, an `output.path`, and your plugins. Start from [Pick a stack](/docs/5.x/how-to/recipes#pick-a-stack), or see [Configuration](/docs/5.x/reference/configuration).
 
 ### Generate
+
+Run Kubb against your config:
 
 :::code-group{sync="package-manager"}
 

@@ -117,7 +117,6 @@ tree:
     - name: models
       type: dir
       children:
-      - name: GetPetById.ts
       - name: Pet.ts
 
 ---

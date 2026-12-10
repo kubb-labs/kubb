@@ -75,17 +75,17 @@ When Studio later rejects the token of a runner paired with a code, the CLI forg
 
 The first argument picks the action. Without one, `kubb studio` runs `run`.
 
-| Action        | What it does                                                                                                |
-| ------------- | ----------------------------------------------------------------------------------------------------------- |
-| `start`       | Pairs when needed, resolves permissions, then connects in the background. `--attach` stays in the terminal. |
-| `run`         | Like `start`, but stays in the terminal. `--detach` runs it in the background.                              |
-| `stop`        | Stops the background worker and keeps its pairing                                                           |
-| `pair`        | Pairs this machine again without a session. Saved permissions reset.                                        |
-| `unpair`      | Stops the worker and forgets this project's token                                                           |
-| `list`        | Lists every project on this machine paired with Studio, with its runner, Studio URL, and background worker  |
-| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                             |
-| `build`       | Generates, packs, and uploads a build, then exits. See [Publish builds from CI](/docs/5.x/integrations/ci). |
-| `push`        | Pushes an OpenAPI spec to a connected runner, which saves it and generates from it. See [Push](#push).      |
+| Action        | What it does                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `start`       | Pairs when needed, resolves permissions, then connects in the background. `--attach` stays in the terminal.                      |
+| `run`         | Like `start`, but stays in the terminal. `--detach` runs it in the background.                                                   |
+| `stop`        | Stops the background worker and keeps its pairing.                                                                               |
+| `pair`        | Pairs this machine again without a session. Saved permissions carry over only when Studio pairs the same runner at the same URL. |
+| `unpair`      | Stops the worker and forgets this project's token.                                                                               |
+| `list`        | Lists every project on this machine paired with Studio, with its runner, Studio URL, and background worker.                      |
+| `permissions` | Changes saved permissions without pairing again. Needs an interactive terminal.                                                  |
+| `build`       | Generates, packs, and uploads a build, then exits. See [Publish builds from CI](/docs/5.x/integrations/ci).                      |
+| `push`        | Pushes an OpenAPI spec to a connected runner, which saves it and generates from it. See [Push](#push).                           |
 
 Studio can stop a runner too, from the runner page, the `kubb_stop_runner` MCP tool, or `POST /api/runners/{id}/stop`. The runner exits, keeps its pairing, and `start` connects it again. This needs Kubb 5.34.0 or later.
 
@@ -120,20 +120,21 @@ PROJECT          RUNNER    ORG   STUDIO                   WORKER     PID    UPTI
 ~/code/shop      runner-2  -     http://localhost:3000    stopped    -      -
 ```
 
-A `-` marks a value Kubb does not know, such as the folder of a project paired before Kubb 5.35.0 that has no saved permissions. When no project is paired, it prints `No projects are paired with Kubb Studio.`
+A `-` marks a value Kubb does not know, such as the folder of a project paired before Kubb 5.35.0 that has no saved permissions. When no project is paired, it prints ``No projects are paired with Kubb Studio. Run `kubb studio start` in a project to pair it.``
 
 > [!WARNING]
 > Flags only add permissions. To turn one off, run `kubb studio permissions`, then restart without that `--allow-*` flag. A running connection keeps the old permissions until it restarts.
 
 ## Options
 
-`start` and `pair` take the connection and permission flags. `list` takes none, and `build` and `push` each have their own set.
+`start`, `run`, and `pair` take the connection and permission flags. `stop`, `unpair`, `list`, and `permissions` take none, and `build` and `push` each have their own set.
 
 ### Connection
 
 | Flag                  | Alias | Default                                                        | What it does                                                                          |
 | --------------------- | ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `--attach`            | `-a`  |                                                                | `start` only. Stays in this terminal instead of starting the background worker.       |
+| `--detach`            | `-d`  |                                                                | `run` only. Starts the background worker instead of staying in this terminal.         |
 | `--config <path>`     | `-c`  |                                                                | Config file path, such as `./kubb.staging.ts`                                         |
 | `--url <url>`         |       | The Studio the project paired with, else `https://kubb.studio` | Studio URL. Plain `http://` works only for `localhost`, `127.0.0.1`, or `[::1]`.      |
 | `--no-open`           |       |                                                                | Skips opening the approval page. A [pairing code](#pair-with-a-code) never opens one. |

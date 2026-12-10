@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: AI assistants - Claude Code, MCP, and llms.txt
-description: Every way to use Kubb from an AI assistant, from the CLI's plain output and Kubb Studio to Context7 and llms.txt documentation feeds.
+description: Use Kubb from an AI assistant through the CLI's plain output, the Kubb Studio connector, Context7, or the llms.txt documentation feeds.
 outline: [2, 3]
 order: 7
 navigation:

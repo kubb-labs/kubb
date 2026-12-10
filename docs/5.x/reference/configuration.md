@@ -361,11 +361,15 @@ The reporters a run can use. Default: the built-in `cli`, `json`, `file`, and `h
 
 ### `diagnostics`
 
-:::field{type="{ ignore?: Array<string> }"}
-Diagnostic codes to hide. `ignore` drops warnings and info with a listed code from the terminal, the reports, and `safeBuild().diagnostics`. Errors still show and still fail the run. See [Diagnostics](/docs/5.x/reference/diagnostics) for the codes.
+:::field{type="{ ignore?: Array<ProblemCode> }"}
+Diagnostic codes to hide, such as `'KUBB_UNSUPPORTED_FORMAT'`. `ignore` drops warnings and info with a listed code from the terminal, the reports, and `safeBuild().diagnostics`. Errors still show and still fail the run. See [Diagnostics](/docs/5.x/reference/diagnostics) for the codes.
 
 ```ts [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+
 export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen' },
   diagnostics: { ignore: ['KUBB_UNSUPPORTED_FORMAT'] },
 })
 ```
@@ -373,13 +377,15 @@ export default defineConfig({
 
 ### `security`
 
-:::field{type="{ read?: boolean | { allow?: string[]; deny?: string[] }; net?: boolean | { allow?: string[]; deny?: string[] } }"}
+:::field{type="{ read?: boolean | { allow?: Array<string>; deny?: Array<string>; extensions?: Array<string> }; net?: boolean | { public?: boolean; allow?: Array<string>; deny?: Array<string>; proxy?: boolean; transport?: Transport } }"}
 Limits which local files and hosts a `$ref` may read: `read` sets the folders, and `net` sets the hosts. Without it, `kubb generate` reads every file and host. Once set, Kubb starts from the [built-in rules](/docs/5.x/reference/security#built-in): files inside `root`, public hosts only, and secret files such as `.env` always refused.
 
 ```ts [kubb.config.ts]
 import { defineConfig } from 'kubb/config'
 
 export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen' },
   security: {
     // Also read ../shared-schemas, next to the project folder.
     read: { allow: ['../shared-schemas'] },

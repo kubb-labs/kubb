@@ -76,7 +76,7 @@ bun add -d kubb @kubb/adapter-oas @kubb/plugin-ts
 
 :::
 
-Change your `generate` script to `kubb generate` and run it. Keep `schema.d.ts` until the last step, since `openapi-fetch` reads it. If you pause before then, run both commands in the script, so that file keeps following the spec:
+Change your `generate` script to `kubb generate` and run it. Keep `schema.d.ts` until the last step, since `openapi-fetch` reads it. If you pause before then, use `openapi-typescript ./openapi.yaml -o ./src/schema.d.ts && kubb generate`, so that file keeps following the spec:
 
 :::code-group
 
@@ -100,7 +100,7 @@ Change your `generate` script to `kubb generate` and run it. Keep `schema.d.ts` 
 
 ## Replace the type lookups
 
-Kubb exports each type by name, named after the schema or the `operationId`:
+Kubb exports each type by name, named after the schema or the `operationId`. A response type is named after its status, such as `GetPetByIdStatus200`. When the response has more than one media type, as `getPetById` has JSON and XML in the Petstore spec, each one gets its own type with a suffix, such as `GetPetByIdStatus200Json`:
 
 :::code-group
 

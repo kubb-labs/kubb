@@ -2,7 +2,7 @@
 layout: doc
 title: kubb remove - Remove plugins or parsers
 description: The remove command deletes plugins or parsers from kubb.config.ts
-  and uninstalls their packages.
+  and uninstalls their packages. It refuses a plugin that another plugin still needs.
 outline:
   - 2
   - 3

@@ -136,7 +136,7 @@ The extensions the plugin uses when present, or needs only for some option value
 ### `provides`
 
 :::field{type="Array<{ name: string; when?: Record<string, JSONValue> }>"}
-What the extension gives the other extensions in the config. `@kubb/plugin-ts` provides `types`, the operation types that client and query plugins use. `when` lists the option values the capability depends on, by option `key`. Every entry must hold, and an unset option counts as its `default`. Entries with the same `name` are alternatives: the extension provides the capability when the `when` of any one holds. A capability name uses lowercase letters, digits, and single hyphens, at most 64 characters. Each `when` key must be the `key` of an entry in `options`, and `when` cannot be empty. Otherwise the manifest is invalid and Kubb skips the extension.
+What the extension gives the other extensions in the config. `@kubb/plugin-ts` provides `types`, the operation types that client and query plugins use. `when` lists the option values the capability depends on, by option `key`. Every entry must hold, and an unset option counts as its `default`. Entries with the same `name` are alternatives: the extension provides the capability when the `when` of any one holds. A capability name starts with a lowercase letter and uses lowercase letters, digits, and single hyphens, at most 64 characters. Each `when` key must be the `key` of an entry in `options`, and `when` cannot be empty. Otherwise the manifest is invalid and Kubb skips the extension.
 
 ```json
 "provides": [{ "name": "types", "when": { "inferred": true } }]

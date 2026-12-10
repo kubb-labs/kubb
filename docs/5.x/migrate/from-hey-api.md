@@ -152,7 +152,7 @@ Change your `generate` script to `kubb generate` and run it. Keep `src/client` u
 
 :::
 
-Then replace the type imports. Schema types keep their names. Kubb exports each part of a request by name and names a response after its status and media type:
+Then replace the type imports. Schema types keep their names. Kubb exports each part of a request by name and names a response after its status. When a response has more than one media type, as `getPetById` has JSON and XML in the Petstore spec, each type also gets a suffix such as `Json`, and `GetPetByIdStatus200` is their union:
 
 :::code-group
 
@@ -210,7 +210,7 @@ plugins: [
 ],
 ```
 
-`throwOnErrorDefault: false` keeps the HeyAPI behavior: an error status resolves with `error` set instead of throwing. Unlike HeyAPI, Kubb does not read the base URL from the spec's `servers`, so set `baseURL`. Run `kubb generate`, then replace each import. The calls keep their shape:
+`throwOnErrorDefault: false` keeps the HeyAPI behavior: an error status resolves with `error` set instead of throwing. Unlike HeyAPI, Kubb does not read the base URL from the spec's top-level `servers`, so set `baseURL`. Run `kubb generate`, then replace each import. The calls keep their shape:
 
 :::code-group
 
@@ -246,7 +246,7 @@ Three things differ:
 
 - The result also has `status`, and a check on it narrows `data` and `error`.
 - With `throwOnError: true` on a call, HeyAPI throws the error body. Kubb throws a `ResponseError` with the body in `error.data`. See [Handle errors](/extensions/kubb-labs/plugin-fetch/guides/error-handling).
-- When an operation lists several security schemes, HeyAPI sends the token to each. Kubb sends the first one that `auth` returns a token for, so return the right credential per scheme:
+- When an operation lists several security schemes, HeyAPI sends the token to each. Kubb sends the first security requirement whose schemes all get a token from `auth`, so return the right credential per scheme:
 
 ```typescript
 client.setConfig({ auth: (scheme) => (scheme.type === 'apiKey' ? apiKey : token) })
