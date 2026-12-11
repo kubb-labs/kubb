@@ -138,13 +138,13 @@ const stringKeys = new Set(['minLength', 'maxLength', 'pattern'])
 const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
 
 /** The keywords a format node keeps, by the type `getFormatType` gives the format. */
-const keptByFormatType: Record<string, Set<string>> = {
+const keptByFormatType = {
   email: lengthKeys,
   url: lengthKeys,
   uuid: lengthKeys,
   number: numericKeys,
   integer: numericKeys,
-}
+} as const satisfies Record<string, Set<string>>
 
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
@@ -195,13 +195,12 @@ function parseNarrowed({
 }: Pick<ConvertContext, 'name' | 'parse' | 'refs'> & { member: unknown; keywords: SchemaObject }): ast.SchemaNode | undefined {
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
-  // A new `format` node drops the narrowing keywords next to it that it does not keep, such as `pattern` on an email.
-  const format = usage.find(([key]) => key === 'format')?.[1]
-  if (typeof format === 'string' && usage.some(([key]) => key !== 'format' && narrowingKeys.has(key) && !formatKeeps({ format, type: 'string' }).has(key)))
-    return undefined
 
   const { ref, target } = resolveAliasTarget({ member, refs })
-  if (!isNarrowable(target) || !usage.every(([key, value]) => canMerge({ target, key, value }))) return undefined
+  if (!isNarrowable(target)) return undefined
+
+  const format = keywords.format ?? target.format
+  if (!usage.every(([key, value]) => canMerge({ target, format, key, value }))) return undefined
 
   const parseMerged = () => parse({ schema: mergeKeywords({ target, usage }), name })
   if (!ref) return parseMerged()
@@ -241,11 +240,11 @@ function isOverride(key: string): boolean {
   return annotationKeys.has(key) || key === 'nullable' || key.startsWith('x-')
 }
 
-/** Whether a keyword next to a `$ref` merges into the target without changing how the target parses. */
-function canMerge({ target, key, value }: { target: SchemaObject; key: string; value: unknown }): boolean {
+/** Whether a keyword next to a `$ref` merges into the target without changing how the merge parses as `format`. */
+function canMerge({ target, format, key, value }: { target: SchemaObject; format: unknown; key: string; value: unknown }): boolean {
   if (isOverride(key)) return true
-  // A format node drops the keywords it does not keep, even one the target already has.
-  if (typeof target.format === 'string' && key !== 'format' && !formatKeeps({ format: target.format, type: target.type }).has(key)) return false
+  // A format node drops the keywords it does not keep, such as `pattern` on an email.
+  if (typeof format === 'string' && key !== 'format' && !formatKeeps({ format, type: target.type }).has(key)) return false
   const own = (target as Record<string, unknown>)[key]
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
@@ -261,7 +260,7 @@ function formatKeeps({ format, type }: { format: string; type: SchemaObject['typ
   const formatType = getFormatType(format)
   if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
 
-  return (formatType && keptByFormatType[formatType]) ?? new Set()
+  return (formatType && formatType in keptByFormatType && keptByFormatType[formatType as keyof typeof keptByFormatType]) || new Set()
 }
 
 /** The target with the keywords next to a `$ref` on top. */
