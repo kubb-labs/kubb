@@ -805,12 +805,6 @@ describe('parseSchema constraints', () => {
   })
 
   it.each([
-    {
-      title: 'a boolean exclusiveMinimum (OAS 3.0 style) on a number',
-      schema: { type: 'number', exclusiveMinimum: true },
-      type: 'number',
-      keys: ['exclusive', 'exclusiveMinimum'],
-    },
     { title: 'minimum and maximum on a uuid string', schema: { type: 'string', format: 'uuid', minimum: 0, maximum: 1 }, type: 'uuid', keys: ['min', 'max'] },
   ] satisfies Array<{ title: string; schema: SchemaObject; type: string; keys: Array<string> }>)('ignores $title', ({ schema, type, keys }) => {
     const node = parseSchema(emptyCtx, { schema }) as unknown as Record<string, unknown>
@@ -885,6 +879,39 @@ describe('parseSchema allOf', () => {
     { title: 'additionalProperties', schema: { allOf: [{ $ref: '#/components/schemas/Foo' }], additionalProperties: false } },
   ] satisfies Array<{ title: string; schema: SchemaObject }>)('produces an intersection when a single-member allOf has a sibling $title', ({ schema }) => {
     expect(parseSchema(emptyCtx, { schema }).type).toBe('intersection')
+  })
+
+  it('falls through the one-member allOf rule to an intersection when a property sits next to it', async () => {
+    const root = await parseOas({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+      paths: {},
+      components: {
+        schemas: {
+          Pet: { type: 'object', properties: { id: { type: 'integer' } } },
+          Wrapped: { allOf: [{ $ref: '#/components/schemas/Pet' }], properties: { tag: { type: 'string' } } },
+        },
+      },
+    })
+
+    expect(findSchema(root, 'Wrapped')?.type).toBe('intersection')
+  })
+
+  it('keeps a conditional member out of the narrowing and parses the one-member allOf as its target', async () => {
+    const root = await parseOas({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+      paths: {},
+      components: {
+        schemas: {
+          Str: { type: 'string' },
+          Wrapped: { allOf: [{ $ref: '#/components/schemas/Str' }, { if: { minLength: 1 }, then: { maxLength: 2 } }], minLength: 3 },
+        },
+      },
+    })
+
+    expect(findSchema(root, 'Wrapped')).toMatchObject({ type: 'ref', conditionals: [{ if: { type: 'string' } }] })
+    expect(findSchema(root, 'Wrapped')).not.toHaveProperty('min')
   })
 
   it.each([

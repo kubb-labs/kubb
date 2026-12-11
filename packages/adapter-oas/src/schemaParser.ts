@@ -1,5 +1,5 @@
 import { ast } from '@kubb/kit'
-import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
+import { arrayKeywords, DEFAULT_PARSER_OPTIONS } from './constants.ts'
 import { acceptAnyValue, isAnnotationMember } from './emit/converters/composition.ts'
 import { createNode } from './emit/createNode.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
@@ -38,8 +38,6 @@ function hasUnevaluatedSiblings(schema: SchemaObject): boolean {
   if (schema.unevaluatedProperties === undefined && schema.unevaluatedItems === undefined) return false
   return [schema.allOf, schema.anyOf, schema.oneOf, schema.if, schema.dependentSchemas, schema.$ref].some((value) => value !== undefined)
 }
-
-const arrayKeywords = ['minItems', 'maxItems', 'uniqueItems', 'contains'] as const
 
 function isKeyList(value: unknown): value is Array<string> {
   return Array.isArray(value) && value.length > 0 && value.every((name) => typeof name === 'string')
@@ -96,7 +94,7 @@ export class SchemaParser {
 
   #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
     const options = this.#options
-    const nullable = isNullable(schema, this.#document) || undefined
+    const nullable = isNullable(schema) || undefined
     const defaultValue = schema.default === null && nullable ? undefined : schema.default
     const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
 

@@ -73,7 +73,7 @@ export function convertObject({ schema, name, nullable, defaultValue, options, p
     ? Object.entries(schema.properties).map(([propName, propSchema]) => {
         const required = requiredNames ? requiredNames.has(propName) : !!schema.required
         const resolvedPropSchema = propSchema as SchemaObject
-        const propNullable = isNullable(resolvedPropSchema, document)
+        const propNullable = isNullable(resolvedPropSchema)
 
         const resolvedChildName = childName(name, propName)
         const propNode = parse({ schema: resolvedPropSchema, name: resolvedChildName })

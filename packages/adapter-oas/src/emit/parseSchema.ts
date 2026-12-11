@@ -3,7 +3,7 @@ import { enumExtensionKeys, getFormatType } from '../constants.ts'
 import { isBinary, isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
 import type { AdapterOasResolvedOptions, Document, SchemaObject } from '../types.ts'
-import { convertAllOf, convertMultiType, convertNarrowedAllOf, convertNarrowedRef, convertNot, convertRef, convertUnion } from './converters/composition.ts'
+import { convertAllOf, convertMultiType, convertSingleAllOf, convertNarrowedRef, convertNot, convertRef, convertUnion } from './converters/composition.ts'
 import {
   convertBlob,
   convertConst,
@@ -101,7 +101,7 @@ export const schemaRules: Array<SchemaRule> = [
     match: ({ schema }) => isReference(schema) && !('const' in schema && schema.const !== undefined),
     convert: (context) => convertNarrowedRef(context) ?? convertRef(context),
   },
-  { match: ({ schema }) => !!schema.allOf?.length, convert: (context) => convertNarrowedAllOf(context) ?? convertAllOf(context) },
+  { match: ({ schema }) => !!schema.allOf?.length, convert: (context) => convertSingleAllOf(context) ?? convertAllOf(context) },
   { match: ({ schema }) => !!(schema.oneOf?.length || schema.anyOf?.length), convert: convertUnion },
   { match: ({ schema }) => 'const' in schema && schema.const !== undefined, convert: convertConst },
   { match: ({ schema }) => Array.isArray(schema.type) && schema.type.filter((t) => t !== 'null').length > 1, convert: convertMultiType },

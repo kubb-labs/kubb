@@ -56,6 +56,25 @@ describe('refs.resolve', () => {
     )
   })
 
+  it.each([
+    { title: 'an alias', member: { $ref: '#/components/schemas/PetAlias' } },
+    { title: 'a $ref with a description', member: { $ref: '#/components/schemas/Pet', description: 'the pet' } },
+  ])('takes the property of a required key from $title in an allOf member', async ({ member }) => {
+    const { Order } = await parseSchemas({ PetAlias: { $ref: '#/components/schemas/Pet' }, Order: { allOf: [member], required: ['name'] } })
+
+    expect(Order).toMatchObject({ type: 'intersection', members: [{ type: 'ref' }, { type: 'object', properties: [{ name: 'name', required: true }] }] })
+  })
+
+  it('reports an allOf member $ref that cannot be resolved while looking for a required key', async () => {
+    const reported: Array<Diagnostic> = []
+    await Diagnostics.scope(
+      (diagnostic) => reported.push(diagnostic),
+      () => parseSchemas({ Order: { allOf: [{ $ref: '#/components/schemas/Missing' }, { type: 'object' }], required: ['id'] } }),
+    )
+
+    expect(reported).toContainEqual(expect.objectContaining({ code: 'KUBB_REF_NOT_FOUND', severity: 'error' }))
+  })
+
   it('resolves a $ref to a boolean `false` schema as never, without a diagnostic', async () => {
     const reported: Array<Diagnostic> = []
     const { Order } = await Diagnostics.scope(

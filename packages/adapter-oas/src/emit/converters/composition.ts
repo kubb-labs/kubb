@@ -1,6 +1,6 @@
 import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getFormatType, numericFormats, SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { getExternalDocs, isDiscriminator, isLegacyDocument, isNullable, isReference, pickExtensions } from '../../oas.ts'
+import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats, numericKeys, SCHEMA_REF_PREFIX, stringKeys } from '../../constants.ts'
+import { getExternalDocs, isDiscriminator, isLegacyDocument, isReference, pickExtensions } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
@@ -117,26 +117,6 @@ function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<stri
   return next
 }
 
-/** Keywords that narrow a string, number or array value. */
-const narrowingKeys = new Set([
-  'format',
-  'minLength',
-  'maxLength',
-  'pattern',
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'multipleOf',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-])
-
-const lengthKeys = new Set(['minLength', 'maxLength'])
-const stringKeys = new Set(['minLength', 'maxLength', 'pattern'])
-const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
-
 /** The keywords a format node keeps, by the type `getFormatType` gives the format. */
 const keptByFormatType = {
   email: lengthKeys,
@@ -144,7 +124,7 @@ const keptByFormatType = {
   uuid: lengthKeys,
   number: numericKeys,
   integer: numericKeys,
-} as const satisfies Record<string, Set<string>>
+} as const satisfies Record<string, ReadonlySet<string>>
 
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
@@ -172,14 +152,50 @@ export function convertNarrowedRef({ schema, name, parse, refs, document }: Conv
 }
 
 /**
- * Parses `{ allOf: [member], ...keywords }` with the keywords merged into the member's target, or returns `undefined`.
+ * Converts `{ allOf: [member], ...keywords }`, or returns `undefined` when `allOf` has several members or the
+ * parent adds structure. Keywords that narrow a plain string, number or array target merge into it. Otherwise the
+ * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description.
  */
-export function convertNarrowedAllOf({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
-  const hasConditionalMember = schema.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
-  if (hasConditionalMember) return undefined
-  const { allOf, ...keywords } = mergeAnnotations(schema)
+export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs, document }: ConvertContext): ast.SchemaNode | undefined {
+  const schema = mergeAnnotations(declared)
+  const [member, ...others] = schema.allOf ?? []
+  if (!member || others.length) return undefined
 
-  return allOf?.length === 1 ? parseNarrowed({ member: allOf[0], keywords, name, parse, refs }) : undefined
+  const hasConditionalMember = declared.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
+  if (!hasConditionalMember) {
+    const { allOf: _allOf, ...keywords } = schema
+    const narrowed = parseNarrowed({ member, keywords, name, parse, refs })
+    if (narrowed) return narrowed
+  }
+  if (!isSingleMemberAllOf(schema)) return undefined
+
+  const narrowBase = !isLegacyDocument(document)
+  if (
+    narrowBase &&
+    extractDiscriminatedAllOfMembers({ allOfMembers: [member as SchemaObject | ReferenceObject], name, refs, narrowBase }).discriminantValues.length
+  )
+    return undefined
+
+  const memberNode = parse({ schema: member as SchemaObject, name })
+  const { kind: _kind, ...memberNodeProps } = memberNode
+  const mergedNullable = nullable || memberNode.nullable || undefined
+  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
+
+  // The outer annotation wins, and the member's fills the gaps.
+  const annotations = Object.fromEntries(
+    singleMemberAnnotations.map((key) => [key, schema[key] ?? (memberNode as Partial<Record<(typeof singleMemberAnnotations)[number], unknown>>)[key]]),
+  )
+
+  return ast.factory.createSchema({
+    ...memberNodeProps,
+    ...annotations,
+    name,
+    nullable: mergedNullable,
+    default: mergedDefault,
+    examples: extractExamples(schema) ?? memberNode.examples,
+    extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
+    externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
+  } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
 }
 
 /**
@@ -196,7 +212,7 @@ function parseNarrowed({
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
 
-  const { ref, target } = resolveAliasTarget({ member, refs })
+  const { ref, target } = resolveAlias({ member, refs, bareOnly: true })
   if (!isNarrowable(target)) return undefined
 
   const format = keywords.format ?? target.format
@@ -209,17 +225,21 @@ function parseNarrowed({
 }
 
 /**
- * Follows aliases, schemas that are only a `$ref`, to the schema they end at. A `$ref` with keywords of its own ends the walk.
- * `ref` is the last `$ref` in the chain, since an alias adds no keywords of its own.
+ * Follows aliases, schemas that are only a `$ref`, to the schema they end at. `ref` is the last `$ref` in the chain.
+ * With `bareOnly`, a `$ref` with keywords of its own ends the walk, since an alias adds no keywords of its own.
+ * `report` makes a `$ref` that does not resolve a diagnostic.
  */
-function resolveAliasTarget({ member, refs }: { member: unknown; refs: Refs }): { ref: string | undefined; target: unknown } {
+function resolveAlias({ member, refs, bareOnly = false, report = false }: { member: unknown; refs: Refs; bareOnly?: boolean; report?: boolean }): {
+  ref: string | undefined
+  target: unknown
+} {
   const seen = new Set<string>()
   let ref: string | undefined
   let target = member
-  while (isReference(target) && Object.keys(target).length === 1 && !seen.has(target.$ref)) {
+  while (isReference(target) && (!bareOnly || Object.keys(target).length === 1) && !seen.has(target.$ref)) {
     ref = target.$ref
     seen.add(ref)
-    target = refs.resolve(ref, { report: false })
+    target = refs.resolve(ref, { report })
   }
 
   return { ref, target }
@@ -254,7 +274,7 @@ function canMerge({ target, format, key, value }: { target: SchemaObject; format
 }
 
 /** The keywords the node for `format` on a `type` schema keeps, matching what `convertFormat` builds. */
-function formatKeeps({ format, type }: { format: string; type: SchemaObject['type'] }): Set<string> {
+function formatKeeps({ format, type }: { format: string; type: SchemaObject['type'] }): ReadonlySet<string> {
   if (type === 'string' && numericFormats.has(format)) return stringKeys
   const formatType = format === 'int64' || format === 'uint64' ? 'integer' : getFormatType(format)
   if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
@@ -362,7 +382,7 @@ export function convertNot({ schema, name, nullable, defaultValue, parse }: Conv
 /**
  * Keywords that describe a schema or conditionally constrain it, but add no structure.
  */
-const annotationKeys = new Set(['description', 'title', 'example', 'examples', 'default', 'deprecated', 'readOnly', 'writeOnly', 'if', 'then', 'else'])
+const annotationKeys = new Set([...metaDataKeys, 'if', 'then', 'else'])
 
 /**
  * Moves `allOf` members that hold only annotations or `if`/`then`/`else` onto the parent, so they do
@@ -423,45 +443,6 @@ function createAllOfDiscriminants({
 const singleMemberAnnotations = ['title', 'description', 'deprecated', 'readOnly', 'writeOnly', 'pattern', 'format'] as const
 
 /**
- * Converts a single-member `allOf`, such as `allOf: [$ref]` with a description, to that member with
- * the outer annotations on top.
- */
-function convertSingleMemberAllOf({ schema, name, nullable, parse }: Pick<ConvertContext, 'schema' | 'name' | 'nullable' | 'parse'>): ast.SchemaNode {
-  const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
-  const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
-  const { kind: _kind, ...memberNodeProps } = memberNode
-  const mergedNullable = nullable || memberNode.nullable || undefined
-  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
-
-  // The outer annotation wins, and the member's fills the gaps.
-  const annotations = Object.fromEntries(
-    singleMemberAnnotations.map((key) => [key, schema[key] ?? (memberNode as Partial<Record<(typeof singleMemberAnnotations)[number], unknown>>)[key]]),
-  )
-
-  return ast.factory.createSchema({
-    ...memberNodeProps,
-    ...annotations,
-    name,
-    nullable: mergedNullable,
-    default: mergedDefault,
-    examples: extractExamples(schema) ?? memberNode.examples,
-    extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
-    externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
-  } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
-}
-
-// An alias, a schema that is only a `$ref`, is followed to its target.
-function resolveAlias(item: SchemaObject | ReferenceObject, refs: Refs): SchemaObject | undefined {
-  const seen = new Set<string>()
-  let deref: SchemaObject | ReferenceObject | null | undefined = item
-  while (deref && isReference(deref) && !seen.has(deref.$ref)) {
-    seen.add(deref.$ref)
-    deref = refs.resolve<SchemaObject>(deref.$ref)
-  }
-  return deref && !isReference(deref) ? deref : undefined
-}
-
-/**
  * Creates a required single-property member for each key in `required` that the outer `properties`
  * leave out, taking the property schema from the first `allOf` member that declares it.
  */
@@ -470,7 +451,10 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
   const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !outerKeys.has(key))
   if (!missingRequired.length) return []
 
-  const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => resolveAlias(item, refs) ?? [])
+  const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => {
+    const { target } = resolveAlias({ member: item, refs, report: true })
+    return target && !isReference(target) ? (target as SchemaObject) : []
+  })
 
   return missingRequired.flatMap((key) => {
     const prop = resolvedMembers.find((resolved) => resolved.properties?.[key])?.properties?.[key]
@@ -506,8 +490,6 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
     refs,
     narrowBase,
   })
-
-  if (isSingleMemberAllOf(schema) && !(narrowBase && discriminantValues.length)) return convertSingleMemberAllOf({ schema, name, nullable, parse })
 
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
   const allOfMembers = discriminatedAllOf.map((s) =>
@@ -550,14 +532,8 @@ function inheritScalarType(members: Array<unknown>, { schema, type }: Pick<Conve
 export function convertUnion(context: ConvertContext): ast.SchemaNode {
   if (context.schema.enum?.length) {
     const { enum: values, ...union } = context.schema
-    // A sibling `enum` restricts the union too. A 3.0 `nullable: true`, which the upgrade turns into a `null` member, keeps `null` allowed.
-    const nullable =
-      context.nullable ||
-      [...(union.oneOf ?? []), ...(union.anyOf ?? [])].some((member) => {
-        const resolved = isReference(member) ? context.refs.resolve<SchemaObject>(member.$ref, { report: false }) : (member as SchemaObject)
-        return !!resolved && !isReference(resolved) && isNullable(resolved, context.document)
-      })
-    const enumSchema: SchemaObject = { type: union.type, enum: nullable && isLegacyDocument(context.document) ? [...values, null] : values }
+    // A sibling `enum` restricts the union too.
+    const enumSchema: SchemaObject = { type: union.type, enum: values }
     const members = [convertUnion({ ...context, schema: union }), context.parse({ schema: enumSchema })]
     return createNode(context, { type: ast.schema.types.intersection, members })
   }

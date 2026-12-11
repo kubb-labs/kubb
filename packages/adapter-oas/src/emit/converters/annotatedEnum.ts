@@ -1,9 +1,10 @@
 import type { ast } from '@kubb/kit'
+import { metaDataKeys } from '../../constants.ts'
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 
-const ANNOTATIONS = new Set(['title', 'description', 'default', 'deprecated', 'readOnly', 'writeOnly', 'example', 'examples', 'xml', 'externalDocs'])
+const ANNOTATIONS = new Set([...metaDataKeys, 'xml', 'externalDocs'])
 const UNION_KEYS = new Set([...ANNOTATIONS, 'type', 'nullable', 'oneOf', 'anyOf'])
 const MEMBER_KEYS = new Set([...ANNOTATIONS, 'type', 'const'])
 

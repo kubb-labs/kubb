@@ -7,14 +7,20 @@ import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
-import { markLegacyDocument } from '../oas.ts'
-import { createRefs } from '../refs.ts'
+import { isReference, markLegacyDocument } from '../oas.ts'
+import { createRefs, type Refs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
 import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp } from './source.ts'
 
 type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
+
+type NormalizeContext = {
+  legacy: boolean
+  getRefs: () => Refs
+  visited: WeakSet<object>
+}
 
 // The scan of each document returned unbundled, so a later step can skip a walk it answers.
 const scans = new WeakMap<object, DocumentScan>()
@@ -281,6 +287,94 @@ export async function parseFromConfig(
   return upgradeDocument(raw, { pathRefs: scans.get(raw)?.pathRefs ?? true })
 }
 
+// Their values are data, not schemas: an `enum` or `const` can hold an object that looks like a schema.
+const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const', 'links'])
+
+const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
+
+function isDataKey(key: string): boolean {
+  return dataKeys.has(key) || key.startsWith('x-')
+}
+
+function hasNullType(type: unknown): boolean {
+  return type === 'null' || (Array.isArray(type) && type.includes('null'))
+}
+
+function isArrayOnly(type: unknown): boolean {
+  return Array.isArray(type) && type.every((member) => member === 'array' || member === 'null')
+}
+
+function allowsNull(schema: unknown): boolean {
+  if (!schema || typeof schema !== 'object' || isReference(schema)) return false
+  const { nullable, type, 'x-nullable': extensionNullable } = schema as Record<string, unknown>
+
+  return (nullable ?? extensionNullable) === true || hasNullType(type)
+}
+
+/**
+ * Whether a schema upgraded from 3.0 allows `null` next to an `enum` that leaves it out. In 3.0 `nullable`
+ * allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a member is.
+ * An array-only type is left out, since the converter moves its `enum` into `items` and `null` would make the items nullable.
+ */
+function isNullableEnum(schema: Record<string, unknown>, { getRefs }: NormalizeContext): boolean {
+  if (hasNullType(schema.type)) return !isArrayOnly(schema.type)
+  const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
+  if (!members.length) return false
+  if (allowsNull(schema)) return true
+
+  return members.some((member) => allowsNull(isReference(member) ? getRefs().resolve(member.$ref, { report: false }) : member))
+}
+
+/**
+ * Rewrites one schema to what the converters read.
+ *
+ * A boolean `exclusiveMinimum` or `exclusiveMaximum` is dropped: the upgrade turns the 3.0 form into a
+ * number, so a boolean left over comes from a 3.1 document, where it means nothing.
+ *
+ * In a document upgraded from 3.0, a nullable `enum` gains `null`, so the 3.1 reading of an `enum` without it
+ * does not apply. The `allOf` fragments of a nullable schema gain it too, since they merge into one enum.
+ */
+function normalizeSchema(schema: Record<string, unknown>, context: NormalizeContext): void {
+  if (typeof schema.exclusiveMinimum === 'boolean') delete schema.exclusiveMinimum
+  if (typeof schema.exclusiveMaximum === 'boolean') delete schema.exclusiveMaximum
+  if (!context.legacy) return
+
+  if (isNullableEnum(schema, context)) addNullToEnum(schema)
+  if (hasNullType(schema.type) && Array.isArray(schema.allOf)) {
+    for (const fragment of schema.allOf) addNullToEnum(fragment)
+  }
+}
+
+function addNullToEnum(schema: unknown): void {
+  if (!schema || typeof schema !== 'object') return
+
+  const record = schema as Record<string, unknown>
+  if (Array.isArray(record.enum) && !record.enum.includes(null)) record.enum = [...record.enum, null]
+}
+
+/**
+ * Walks the schemas of `node` in place, once per object, leaving examples, defaults, enum values, links and `x-`
+ * extensions alone. `inMap` is true while `node` is a map whose keys are names the author chose.
+ */
+function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {
+  if (!node || typeof node !== 'object' || context.visited.has(node)) return
+  context.visited.add(node)
+  if (!Array.isArray(node) && !inMap) normalizeSchema(node as Record<string, unknown>, context)
+
+  for (const [child, childIsMap] of childNodes(node, inMap)) normalizeKeywords(child, context, childIsMap)
+}
+
+function childNodes(node: object, inMap: boolean): Array<[unknown, boolean]> {
+  if (Array.isArray(node)) return node.map((item) => [item, false])
+
+  const record = node as Record<string, unknown>
+  if (inMap) return Object.values(record).map((value) => [value, false])
+
+  return Object.keys(record)
+    .filter((key) => !isDataKey(key))
+    .map((key) => [record[key], mapKeys.has(key)])
+}
+
 /** Upgrades Swagger 2.0 or OpenAPI 3.0 to 3.1. `pathRefs: false` skips the `#/paths/` ref walk. */
 function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolean } = {}): Document {
   // Unquoted `swagger: 2.0` parses as the number 2, which `upgrade` does not recognise as a version.
@@ -304,6 +398,8 @@ function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolea
   const legacy = declared !== undefined && /^(2|3\.0)(\.|$)/.test(String(declared))
   try {
     const document = upgrade(raw, '3.1') as Document
+    let refs: Refs | undefined
+    normalizeKeywords(document, { legacy, getRefs: () => (refs ??= createRefs(document)), visited: new WeakSet() })
     if (legacy) markLegacyDocument(document)
     return document
   } catch (error) {
