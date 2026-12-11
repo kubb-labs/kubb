@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { createSchemaParser } from '../../schemaParser.ts'
 import { createRefs } from '../../refs.ts'
 import type { Document, SchemaObject } from '../../types.ts'
-import { extractDiscriminatedAllOfMembers, findDiscriminators, getDefaultMappingRef, getMappingKeys, narrowUnionMembers, typedKeys } from './preserve.ts'
+import {
+  extractDiscriminatedAllOfMembers,
+  findDiscriminators,
+  getDefaultMappingRef,
+  getMappingKeys,
+  includeOwnName,
+  narrowUnionMembers,
+  typedKeys,
+} from './preserve.ts'
 
 function setup(schemas: Record<string, unknown>) {
   const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas } } as Document
@@ -253,5 +261,85 @@ describe('extractDiscriminatedAllOfMembers', () => {
       members: [inline],
       discriminantValues: [{ propertyName: 'kind', values: ['cat'] }],
     })
+  })
+
+  describe('with narrowBase', () => {
+    const shapes = {
+      Base: {
+        type: 'object',
+        properties: { kind: { type: 'string' } },
+        discriminator: {
+          propertyName: 'kind',
+          mapping: { circle: '#/components/schemas/Circle', round: '#/components/schemas/Circle', box: '#/components/schemas/Box' },
+        },
+      },
+      Circle: { allOf: [ref('Base'), { type: 'object' }] },
+    }
+    const inline = { type: 'object' } as SchemaObject
+
+    it('keeps the base member and collects every key mapped to the child', () => {
+      const { refs } = setup(shapes)
+
+      expect(extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Circle', refs, narrowBase: true })).toStrictEqual({
+        members: [ref('Base'), inline],
+        discriminantValues: [{ propertyName: 'kind', values: ['circle', 'round'] }],
+      })
+    })
+
+    it('collects no values without narrowBase', () => {
+      const { refs } = setup(shapes)
+
+      expect(extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Circle', refs }).discriminantValues).toStrictEqual([])
+    })
+
+    it('collects no values for a child the mapping does not name', () => {
+      const { refs } = setup(shapes)
+
+      expect(
+        extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Square', refs, narrowBase: true }).discriminantValues,
+      ).toStrictEqual([])
+    })
+
+    it('stops at a child that maps back to its own parent', () => {
+      const { refs } = setup({
+        Base: {
+          type: 'object',
+          properties: { kind: { type: 'string' } },
+          discriminator: { propertyName: 'kind', mapping: { loop: '#/components/schemas/Loop' } },
+        },
+        Loop: {
+          allOf: [ref('Base'), { type: 'object', discriminator: { propertyName: 'kind', mapping: { again: '#/components/schemas/Base' } } }],
+        },
+      })
+
+      expect(extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Loop', refs, narrowBase: true }).discriminantValues).toStrictEqual([
+        { propertyName: 'kind', values: ['loop', 'again'] },
+      ])
+    })
+  })
+})
+
+describe('includeOwnName', () => {
+  const base = { type: 'object', properties: { kind: { type: 'string' } } } as SchemaObject
+  const document = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, paths: {}, components: { schemas: { Base: base } } } as Document
+
+  it('adds the component name to the keys', () => {
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
+  })
+
+  it('keeps the keys when the property type is not a string', () => {
+    expect(includeOwnName({ keys: ['1'], propertyType: 'integer', schema: base, name: 'Base', document })).toStrictEqual(['1'])
+  })
+
+  it('keeps the keys for an unnamed schema', () => {
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: null, document })).toStrictEqual(['circle'])
+  })
+
+  it('keeps the keys for an inline schema that shares a component name', () => {
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: { ...base }, name: 'Base', document })).toStrictEqual(['circle'])
+  })
+
+  it('keeps the keys when the mapping already holds the name', () => {
+    expect(includeOwnName({ keys: ['Base', 'circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['Base', 'circle'])
   })
 })

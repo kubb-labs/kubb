@@ -18,6 +18,13 @@ export function isLegacyDocument(document: Document | undefined): boolean {
 }
 
 /**
+ * Returns `true` when `schema` is the component schema registered under `name`.
+ */
+export function isComponentSchema({ document, name, schema }: { document: Document; name: string | null | undefined; schema: SchemaObject }): boolean {
+  return !!name && document.components?.schemas?.[name] === schema
+}
+
+/**
  * Returns `true` when a schema should be treated as nullable.
  *
  * Recognizes all nullable signals across OAS versions: `nullable: true` (OAS 3.0),

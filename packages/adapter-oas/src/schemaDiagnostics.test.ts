@@ -246,6 +246,13 @@ describe('schema diagnostics during parse', () => {
           Document: { contentMediaType: 'text/plain' },
           Typed: { type: 'string', minLength: 2 },
           Holder: { type: 'object', properties: { inline: { maxLength: 4 } } },
+          Count: { type: 'integer' },
+          Sibling: { $ref: '#/components/schemas/Count', minimum: 0 },
+          SiblingAllOf: { allOf: [{ $ref: '#/components/schemas/Count' }], maximum: 5 },
+          Wrapper: {
+            type: 'object',
+            properties: { low: { $ref: '#/components/schemas/Count', minimum: 0 }, high: { $ref: '#/components/schemas/Count', maximum: 5 } },
+          },
         },
       },
     } as const
@@ -276,10 +283,17 @@ describe('schema diagnostics during parse', () => {
       expect(messages.some((message) => message.includes('"Typed"'))).toBe(false)
     })
 
-    it('names a nested schema by its parent property name', async () => {
+    it('stays quiet for keywords next to a $ref', async () => {
       const messages = (await inferred()).map((diagnostic) => diagnostic.message)
 
-      expect(messages).toContain('Schema "HolderInline" has no `type`, so Kubb reads it as a string from its keywords.')
+      expect(messages).toHaveLength(4)
+      expect(messages.some((message) => /Sibling|Wrapper/.test(message))).toBe(false)
+    })
+
+    it('names a nested schema as inline', async () => {
+      const messages = (await inferred()).map((diagnostic) => diagnostic.message)
+
+      expect(messages).toContain('Inline schema "HolderInline" has no `type`, so Kubb reads it as a string from its keywords.')
     })
   })
 })

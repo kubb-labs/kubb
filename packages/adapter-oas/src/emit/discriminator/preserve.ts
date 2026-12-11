@@ -1,6 +1,6 @@
 import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
-import { isDiscriminator, isReference } from '../../oas.ts'
+import { isComponentSchema, isDiscriminator, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { AdapterOasResolvedOptions, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
@@ -27,6 +27,7 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
 /**
  * Adds the schema's own name to the mapping keys when it is a named component with a string
  * discriminator property, since a base without a child is valid on its own.
+ * The caller skips documents upgraded from Swagger 2.0 or OpenAPI 3.0.
  */
 export function includeOwnName({
   keys,
@@ -41,7 +42,7 @@ export function includeOwnName({
   name: string | null | undefined
   document: Document
 }): Array<string> {
-  if (!name || keys.includes(name) || document.components?.schemas?.[name] !== schema) return keys
+  if (!name || keys.includes(name) || !isComponentSchema({ document, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
 
   return [...keys, name]
@@ -510,6 +511,12 @@ export function extractDiscriminatedAllOfMembers({
   allOfMembers: Array<SchemaObject | ReferenceObject>
   name: string | null | undefined
   refs: Refs
+  /**
+   * Also collects the child's discriminant values when the parent is a plain discriminated object, and keeps that parent in `members`.
+   * The caller leaves it off for documents upgraded from Swagger 2.0 or OpenAPI 3.0.
+   *
+   * @default false
+   */
   narrowBase?: boolean
 }): {
   members: Array<SchemaObject | ReferenceObject>
@@ -530,7 +537,7 @@ export function extractDiscriminatedAllOfMembers({
         const own = Object.entries(discriminator.mapping ?? {}).filter(([, value]) => toMappingRef(value) === childRef)
         const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs })
         const propertyType = propertyTypeOf({ schema: deref, propertyName: discriminator.propertyName, refs })
-        if (keys.length) discriminantValues.push({ propertyName: discriminator.propertyName, values: typedKeys({ keys, propertyType }) })
+        if (keys.length) discriminantValues.push({ propertyName: discriminator.propertyName, values: typedKeys({ keys: [...new Set(keys)], propertyType }) })
       }
 
       return true

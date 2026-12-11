@@ -1,6 +1,6 @@
 import { ast, Diagnostics } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX, enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
-import { pickExtensions } from '../../oas.ts'
+import { isComponentSchema, pickExtensions } from '../../oas.ts'
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
 import type { ConvertContext } from '../parseSchema.ts'
@@ -325,9 +325,9 @@ export function inferType(schema: SchemaObject): 'string' | 'number' | undefined
  */
 export function convertInferred(context: ConvertContext): ast.SchemaNode {
   const { schema, name, document } = context
-  const type = inferType(schema)!
-  const isComponent = !!name && document.components?.schemas?.[name] === schema
-  const subject = name ? `Schema "${name}"` : 'An inline schema'
+  const type = inferType(schema) ?? 'string'
+  const isComponent = isComponentSchema({ document, name, schema })
+  const subject = isComponent ? `Schema "${name}"` : name ? `Inline schema "${name}"` : 'An inline schema'
 
   Diagnostics.report({
     code: Diagnostics.code.inferredType,
