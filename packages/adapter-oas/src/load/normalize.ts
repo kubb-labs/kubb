@@ -335,12 +335,16 @@ function normalizeSchema(schema: Record<string, unknown>, context: NormalizeCont
   if (!context.legacy) return
 
   if (isNullableEnum(schema, context)) addNullToEnum(schema)
-  if (hasNullType(schema.type) && Array.isArray(schema.allOf)) schema.allOf.forEach(addNullToEnum)
+  if (hasNullType(schema.type) && Array.isArray(schema.allOf)) {
+    for (const fragment of schema.allOf) addNullToEnum(fragment)
+  }
 }
 
 function addNullToEnum(schema: unknown): void {
-  const values = (schema as Record<string, unknown> | null)?.enum
-  if (Array.isArray(values) && !values.includes(null)) (schema as Record<string, unknown>).enum = [...values, null]
+  if (!schema || typeof schema !== 'object') return
+
+  const record = schema as Record<string, unknown>
+  if (Array.isArray(record.enum) && !record.enum.includes(null)) record.enum = [...record.enum, null]
 }
 
 /**
@@ -350,15 +354,20 @@ function addNullToEnum(schema: unknown): void {
 function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {
   if (!node || typeof node !== 'object' || context.visited.has(node)) return
   context.visited.add(node)
-  if (Array.isArray(node)) return node.forEach((item) => normalizeKeywords(item, context))
+  if (!Array.isArray(node) && !inMap) normalizeSchema(node as Record<string, unknown>, context)
+
+  for (const [child, childIsMap] of childNodes(node, inMap)) normalizeKeywords(child, context, childIsMap)
+}
+
+function childNodes(node: object, inMap: boolean): Array<[unknown, boolean]> {
+  if (Array.isArray(node)) return node.map((item) => [item, false])
 
   const record = node as Record<string, unknown>
-  if (inMap) return Object.values(record).forEach((value) => normalizeKeywords(value, context))
+  if (inMap) return Object.values(record).map((value) => [value, false])
 
-  normalizeSchema(record, context)
-  for (const key of Object.keys(record)) {
-    if (!isDataKey(key)) normalizeKeywords(record[key], context, mapKeys.has(key))
-  }
+  return Object.keys(record)
+    .filter((key) => !isDataKey(key))
+    .map((key) => [record[key], mapKeys.has(key)])
 }
 
 /** Upgrades Swagger 2.0 or OpenAPI 3.0 to 3.1. `pathRefs: false` skips the `#/paths/` ref walk. */
