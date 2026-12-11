@@ -17,11 +17,20 @@ export function isLegacyDocument(document: Document | undefined): boolean {
   return !!document && legacyDocuments.has(document)
 }
 
+const schemaOrigins = new WeakMap<object, SchemaObject>()
+
 /**
- * Returns `true` when `schema` is the component schema registered under `name`.
+ * Records that `copy` is a rewritten copy of `source`, so {@link isComponentSchema} still finds the component behind it.
+ */
+export function trackSchemaCopy({ copy, source }: { copy: SchemaObject; source: SchemaObject }): void {
+  schemaOrigins.set(copy, schemaOrigins.get(source) ?? source)
+}
+
+/**
+ * Returns `true` when `schema`, or the schema it was copied from, is the component schema registered under `name`.
  */
 export function isComponentSchema({ document, name, schema }: { document: Document; name: string | null | undefined; schema: SchemaObject }): boolean {
-  return !!name && document.components?.schemas?.[name] === schema
+  return !!name && document.components?.schemas?.[name] === (schemaOrigins.get(schema) ?? schema)
 }
 
 /**

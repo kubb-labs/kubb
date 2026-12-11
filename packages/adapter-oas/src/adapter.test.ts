@@ -1664,6 +1664,18 @@ describe('discriminator base type', () => {
     expect(circleNode.type).toBe('intersection')
   })
 
+  it.each(['preserve', 'propagate'] as const)('adds the base name when the base also has an annotation-only allOf with %s', async (discriminator) => {
+    const spec = shapeSpec('3.1.0')
+    ;(spec.components.schemas.Base as Record<string, unknown>).allOf = [{ description: 'Base details' }]
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: spec })
+    const base = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Base')!,
+      'object',
+    )
+
+    expect(ast.schema.narrow(base!.properties.find((property) => property.name === 'kind')!.schema, 'enum')?.enumValues).toStrictEqual(['circle', 'Base'])
+  })
+
   it.each(['preserve', 'propagate'] as const)('keeps a child that only references the base as a reference in OpenAPI 3.0 with %s', async (discriminator) => {
     const { circleNode } = await parseShapes({ openapi: '3.0.3', discriminator, circleAllOf: [] })
 

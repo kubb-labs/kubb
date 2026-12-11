@@ -4,7 +4,7 @@ import { acceptAnyValue, isAnnotationMember } from './emit/converters/compositio
 import { createNode } from './emit/createNode.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
 import { flattenSchema } from './emit/schemaShape.ts'
-import { isNullable } from './oas.ts'
+import { isNullable, trackSchemaCopy } from './oas.ts'
 import type { Refs } from './refs.ts'
 import type { AdapterOasResolvedOptions, Document, SchemaObject } from './types.ts'
 import type { ParserOptions } from './parserOptions.ts'
@@ -82,10 +82,12 @@ export class SchemaParser {
     if (flattenedSchema !== schema) {
       // `flattenSchema` keeps the first value of each keyword, so the conditionals of the schema and of every member are read on their own.
       const { if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...shape } = flattenedSchema
+      trackSchemaCopy({ copy: shape, source: schema })
       return this.#withConditionals(this.parse({ schema: shape, name }), [schema, ...(schema.allOf as Array<SchemaObject>)])
     }
     if (hasUnevaluatedSiblings(schema)) {
       const { unevaluatedProperties: _properties, unevaluatedItems: _items, ...open } = schema
+      trackSchemaCopy({ copy: open, source: schema })
       return this.parse({ schema: open, name })
     }
 
