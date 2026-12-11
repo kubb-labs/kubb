@@ -9,6 +9,73 @@ outline: 2
 
 # Changelog
 
+## v5.41.3 — Dec 11, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- In `preserve` mode, a union member whose discriminator is optional now makes it required with the member's own enum, such as `Sedan & { type: SedanTypeEnum }` for `enums: 'root'`. Since 5.41.0, every member shared one `TypeEnum` that held only the first member's value, and with plugin-ts `enum: { type: 'enum' }` the copy was `never`. A member that already requires the discriminator, for example through a base schema, prints as itself, so `Car` is `Sedan | SUV`. ([#4994](https://github.com/kubb-labs/kubb/pull/4994))
+- With `enums: 'root'`, an enum declared next to `allOf`, such as `type: { enum: [SUV] }` on a schema that extends `Vehicle`, is named after its schema (`SUVTypeEnum`). Before, every such schema shared one `TypeEnum` that held only the first value, so `SUV` accepted only `'Sedan'`. ([#4994](https://github.com/kubb-labs/kubb/pull/4994))
+- A `propertyNames` schema without a `type` parses as a string key, so plugin-zod prints `z.record(z.string(), …)` instead of `z.record(z.unknown(), …)`, which fails Zod 4 type checking. ([#4994](https://github.com/kubb-labs/kubb/pull/4994))
+
+## v5.41.2 — Dec 10, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- With `discriminator: 'propagate'`, a discriminator child that is only a single-member `allOf`, such as `allOf: [{ $ref: Target }]`, now gets its discriminant. plugin-ts prints it as `Target & { type: 'two' }` instead of a plain `Target` alias. ([#4992](https://github.com/kubb-labs/kubb/pull/4992))
+
+## v5.41.1 — Dec 10, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Errors about a URL `input` leave out its query string and fragment, so the signature of a presigned URL stays out of logs. Kubb still fetches the full URL. ([#4988](https://github.com/kubb-labs/kubb/pull/4988))
+- Running `kubb` locally with a Kubb Studio S3 `input` (`s3+<bucket id>/<key>`) fails with a clear error. That input only works in runs Studio starts. ([#4990](https://github.com/kubb-labs/kubb/pull/4990))
+
+## v5.41.0 — Dec 10, 2026
+
+### @kubb/core
+
+#### Features
+
+- `kubb-extension.json` takes `provides` and `requires`. An extension lists the capabilities it gives other extensions in `provides`, such as `[{ "name": "types" }]`, with an optional `when` for the options they depend on. An extension that needs a capability from any provider lists it in `requires`. ([#4971](https://github.com/kubb-labs/kubb/pull/4971))
+
+#### Bug Fixes
+
+- Durations in the CLI output, the reporters, and the HTML report read in the largest fitting unit, such as `1.5s` or `2m 34s`. ([#4978](https://github.com/kubb-labs/kubb/pull/4978))
+- The `KUBB_RENDER_FAILED` help says to set `jsxImportSource` to `kubb/jsx`, or to `@kubb/renderer-jsx` without the `kubb` package. ([#4983](https://github.com/kubb-labs/kubb/pull/4983))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb init`, `kubb add`, and `kubb remove` read `requires` and `provides`. `kubb init` reports a required capability that no chosen plugin provides, `kubb add` offers a plugin that provides it, and `kubb remove` refuses to remove the only plugin that provides a capability another plugin requires. ([#4972](https://github.com/kubb-labs/kubb/pull/4972))
+- `kubb studio build` prints two install commands: `Use` for the build's version and `Latest` for the latest release. The `--json` output adds `versionUrl`. ([#4979](https://github.com/kubb-labs/kubb/pull/4979))
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- In `preserve` mode, a union member whose schema already pins the discriminator to its mapped values is no longer intersected with the same literal, so `Pet` prints as `Cat | Dog`. With plugin-ts `enum: { type: 'enum' }`, that intersection was `never`. ([#4985](https://github.com/kubb-labs/kubb/pull/4985))
+
+### @kubb/ast
+
+#### Features
+
+- An enum node can name the enum its values belong to through `memberOf`, and `macroDiscriminatorEnum` in `@kubb/kit` takes a `memberOf` option. plugin-ts uses it to print a discriminant as `PetType.cat`. ([#4985](https://github.com/kubb-labs/kubb/pull/4985))
+
+## v5.40.1 — Dec 9, 2026
+
+### @kubb/sandbox
+
+#### Bug Fixes
+
+- A second `kubb add` in the browser sandbox no longer fails with `npm error code E503`. The runner serves the npm registry on guest port 7002 and forwards each request without its headers. ([#4969](https://github.com/kubb-labs/kubb/pull/4969))
+
 ## v5.40.0 — Dec 9, 2026
 
 ### @kubb/cli
