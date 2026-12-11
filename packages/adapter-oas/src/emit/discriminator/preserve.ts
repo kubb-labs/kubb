@@ -71,9 +71,10 @@ function ownDiscriminantValues({
   const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs })
   if (!keys.length) return undefined
 
-  const propertyType = propertyTypeOf({ schema: deref, propertyName: discriminator.propertyName, refs })
+  const { propertyName } = discriminator
+  const propertyType = propertyTypeOf({ schema: deref, propertyName, refs }) ?? propertyTypeOf({ schema: { $ref: childRef }, propertyName, refs })
 
-  return { propertyName: discriminator.propertyName, values: typedKeys({ keys: [...new Set(keys)], propertyType }) }
+  return { propertyName, values: typedKeys({ keys: [...new Set(keys)], propertyType }) }
 }
 
 /**
@@ -593,7 +594,7 @@ export function extractDiscriminatedAllOfMembers({
 
   const members = allOfMembers.filter((item) => {
     if (!isReference(item) || !name) return true
-    const deref = refs.resolve<SchemaObject>(item.$ref)
+    const deref = refs.resolve<SchemaObject>(item.$ref, { report: false })
     const discriminator = deref && getDiscriminator(deref)
     const parentUnion = deref?.oneOf ?? deref?.anyOf
     if (!deref || !discriminator) return true

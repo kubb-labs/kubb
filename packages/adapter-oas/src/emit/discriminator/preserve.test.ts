@@ -300,6 +300,23 @@ describe('extractDiscriminatedAllOfMembers', () => {
       ).toStrictEqual([])
     })
 
+    it('reads the property type from the child when the parent declares none', () => {
+      const { refs } = setup({
+        Base: { type: 'object', required: ['kind'], discriminator: { propertyName: 'kind', mapping: { '1': '#/components/schemas/Child' } } },
+        Child: { allOf: [ref('Base'), { type: 'object', properties: { kind: { type: 'integer' } } }] },
+      })
+
+      expect(extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Base'), inline], name: 'Child', refs, narrowBase: true }).discriminantValues).toStrictEqual(
+        [{ propertyName: 'kind', values: [1] }],
+      )
+    })
+
+    it('leaves a missing reference to the caller instead of throwing', () => {
+      const { refs } = setup({})
+
+      expect(() => extractDiscriminatedAllOfMembers({ allOfMembers: [ref('Missing')], name: 'Child', refs, narrowBase: true })).not.toThrow()
+    })
+
     it('stops at a child that maps back to its own parent', () => {
       const { refs } = setup({
         Base: {
