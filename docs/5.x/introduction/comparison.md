@@ -20,17 +20,17 @@ navigation:
 
 ## Speed, CPU time, and memory
 
-Each tool generates types, Zod schemas, and a fetch client from specs of 0.1 to 29.7 MB. With one file per generator, Kubb is fastest and leanest on every spec: 1.9 to 2.3× faster than HeyAPI and 1.3 to 5.9× faster than orval. With multiple files, Kubb leads on speed and memory, but HeyAPI and orval use less CPU on the 1.1 MB spec, and HeyAPI on the 10.6 MB one.
+Each tool generates types, Zod schemas, and a fetch client from specs of 0.1 to 31 MB. Kubb is fastest on every spec, with one file per generator or several, and ties HeyAPI on the 1.1 MB spec with multiple files. It is 1.3 to 1.9× faster than HeyAPI, up to 3.4× faster than orval, and uses up to 2.3× less memory than HeyAPI. orval keeps up on one file: within 2% of Kubb on the 1.1 MB and 31 MB specs, with slightly less CPU time and memory on the 31 MB one. With multiple files, orval also uses less CPU on the 1.1 MB spec.
 
 ::tool-benchmark
 ::
 
-::collapsible{name="how we measured, in November 2026"}
+::collapsible{name="how we measured, in December 2026"}
 
 - Median of five runs (three on the two largest specs), Node 22, Linux x64, 4 cores.
-- kubb 5.20.1 (`plugin-ts` 5.5.3, `plugin-zod` 5.9.3, `plugin-fetch` 6.0.3), `@hey-api/openapi-ts` 0.99.0, orval 8.47.0.
+- kubb 5.41.5 (`plugin-ts` 6.0.14, `plugin-zod` 5.14.2, `plugin-fetch` 6.9.1), `@hey-api/openapi-ts` 0.99.0, orval 8.52.0.
 - Synthetic OpenAPI 3.0 specs with 10 to 2,800 resources, validation off in every tool.
-- Multiple files: Kubb groups by tag, orval uses `tags-split`, and HeyAPI cannot split output.
+- Multiple files: Kubb groups by tag, orval uses `tags-split`, and HeyAPI cannot split output, so its multiple-file numbers repeat its one-file run.
 
 ::
 
