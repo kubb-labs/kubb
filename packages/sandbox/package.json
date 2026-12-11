@@ -1,6 +1,6 @@
 {
   "name": "@kubb/sandbox",
-  "version": "5.41.3",
+  "version": "5.41.4",
   "description": "Restores Kubb's browser sandbox in a browser tab: a Linux machine with the Kubb runner already running, as Kubb Studio uses it.",
   "keywords": [
     "codegen",
