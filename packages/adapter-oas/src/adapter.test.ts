@@ -912,12 +912,15 @@ describe('adapterOas options', () => {
     expect(values).toStrictEqual([[1], [2]])
   })
 
-  it('keeps a nested discriminator in an allOf child from collapsing to never', async () => {
+  it.each([
+    { openapi: '3.1.0', fooValues: ['FooBar', 'BarQux', 'FooBaz', 'Foo'], barValues: ['string', ['FooBar', 'BarQux']] },
+    { openapi: '3.0.3', fooValues: ['FooBar', 'BarQux', 'FooBaz'], barValues: ['string'] },
+  ])('keeps a nested discriminator in an allOf child from collapsing to never in OpenAPI $openapi', async ({ openapi, fooValues: expectedFoo, barValues }) => {
     const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
     const { node } = await adapterOas({ validate: false }).parse({
       type: 'data',
       data: {
-        openapi: '3.1.0',
+        openapi,
         info: { title: 'r', version: '1' },
         paths: {},
         components: {
@@ -962,8 +965,8 @@ describe('adapterOas options', () => {
     )
     const fooValues = ast.schema.narrow(foo!.properties[0]!.schema, 'enum')?.enumValues
 
-    expect(fooValues).toStrictEqual(['FooBar', 'BarQux', 'FooBaz'])
-    expect(typeValues('Bar')).toStrictEqual(['string'])
+    expect(fooValues).toStrictEqual(expectedFoo)
+    expect(typeValues('Bar')).toStrictEqual(barValues)
     expect(typeValues('Qux')).toStrictEqual([['BarQux']])
   })
 
@@ -1615,5 +1618,102 @@ describe('nullable array with an enum', () => {
 
     expect(lists?.nullable).toBe(true)
     expect(lists?.items?.[0]?.nullable).not.toBe(true)
+  })
+})
+
+describe('discriminator base type', () => {
+  const shapeSpec = (openapi: string, circleAllOf: Array<object> = [{ type: 'object', properties: { radius: { type: 'number' } } }]) => ({
+    openapi,
+    info: { title: 'Shapes', version: '1' },
+    paths: {},
+    components: {
+      schemas: {
+        Base: {
+          type: 'object',
+          required: ['kind'],
+          properties: { kind: { type: 'string' } },
+          discriminator: { propertyName: 'kind', mapping: { circle: '#/components/schemas/Circle' } },
+        },
+        Circle: { allOf: [{ $ref: '#/components/schemas/Base' }, ...circleAllOf] },
+      },
+    },
+  })
+
+  async function parseShapes({
+    openapi,
+    discriminator,
+    circleAllOf,
+  }: {
+    openapi: string
+    discriminator: 'preserve' | 'propagate'
+    circleAllOf?: Array<object>
+  }) {
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: shapeSpec(openapi, circleAllOf) })
+    const base = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Base')!,
+      'object',
+    )
+    const circle = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Circle')!,
+      'intersection',
+    )
+    const circleNode = node.schemas.find((schema) => schema.name === 'Circle')!
+    const pinned = circle?.members
+      ?.flatMap((member) => ast.schema.narrow(member, 'object')?.properties ?? [])
+      .filter((property) => property.name === 'kind')
+      .map((property) => ast.schema.narrow(property.schema, 'enum')?.enumValues)
+
+    return { values: ast.schema.narrow(base!.properties[0]!.schema, 'enum')?.enumValues, pinned, circleNode }
+  }
+
+  it.each(['preserve', 'propagate'] as const)('adds the base name to the mapped values in OpenAPI 3.1 with %s', async (discriminator) => {
+    expect((await parseShapes({ openapi: '3.1.0', discriminator })).values).toStrictEqual(['circle', 'Base'])
+  })
+
+  it.each(['preserve', 'propagate'] as const)('keeps only the mapped values in OpenAPI 3.0 with %s', async (discriminator) => {
+    const { values, pinned } = await parseShapes({ openapi: '3.0.3', discriminator })
+
+    expect(values).toStrictEqual(['circle'])
+    expect(pinned).toStrictEqual([])
+  })
+
+  it.each(['preserve', 'propagate'] as const)('narrows a child that only references the base in OpenAPI 3.1 with %s', async (discriminator) => {
+    const { circleNode } = await parseShapes({ openapi: '3.1.0', discriminator, circleAllOf: [] })
+
+    expect(circleNode.type).toBe('intersection')
+  })
+
+  it.each(['preserve', 'propagate'] as const)('adds the base name when the base also has an annotation-only allOf with %s', async (discriminator) => {
+    const spec = shapeSpec('3.1.0')
+    ;(spec.components.schemas.Base as Record<string, unknown>).allOf = [{ description: 'Base details' }]
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: spec })
+    const base = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Base')!,
+      'object',
+    )
+
+    expect(ast.schema.narrow(base!.properties.find((property) => property.name === 'kind')!.schema, 'enum')?.enumValues).toStrictEqual(['circle', 'Base'])
+  })
+
+  it.each(['preserve', 'propagate'] as const)('keeps the declared enum of the discriminator property in OpenAPI 3.1 with %s', async (discriminator) => {
+    const spec = shapeSpec('3.1.0')
+    ;(spec.components.schemas.Base.properties.kind as Record<string, unknown>).enum = ['circle']
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: spec })
+    const base = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Base')!,
+      'object',
+    )
+
+    expect(ast.schema.narrow(base!.properties.find((property) => property.name === 'kind')!.schema, 'enum')?.enumValues).toStrictEqual(['circle'])
+  })
+
+  it.each(['preserve', 'propagate'] as const)('keeps a child that only references the base as a reference in OpenAPI 3.0 with %s', async (discriminator) => {
+    const { circleNode } = await parseShapes({ openapi: '3.0.3', discriminator, circleAllOf: [] })
+
+    expect(circleNode.type).toBe('ref')
+  })
+
+  it.each(['preserve', 'propagate'] as const)('narrows the child to its own value in OpenAPI 3.1 with %s', async (discriminator) => {
+    expect((await parseShapes({ openapi: '3.1.0', discriminator })).pinned).toStrictEqual([['circle']])
   })
 })

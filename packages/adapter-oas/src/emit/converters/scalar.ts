@@ -1,6 +1,6 @@
-import { ast } from '@kubb/kit'
-import { enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
-import { pickExtensions } from '../../oas.ts'
+import { ast, Diagnostics } from '@kubb/kit'
+import { SCHEMA_REF_PREFIX, enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
+import { isComponentSchema, pickExtensions } from '../../oas.ts'
 import type { SchemaObject } from '../../types.ts'
 import { createNode } from '../createNode.ts'
 import type { ConvertContext } from '../parseSchema.ts'
@@ -304,4 +304,38 @@ export function convertNumeric(context: ConvertContext, type: 'number' | 'intege
     primitive: type,
     ...getNumericConstraints(context.schema),
   })
+}
+
+/**
+ * Infers the type of a schema without `type` from its keywords: `string` from `contentMediaType`,
+ * `contentSchema`, `minLength`, `maxLength`, or `pattern`, and `number` from `minimum` or `maximum`.
+ * Content keywords do not count next to an `enum`.
+ */
+export function inferType(schema: SchemaObject): 'string' | 'number' | undefined {
+  const hasContent = !schema.enum?.length && (schema.contentMediaType !== undefined || schema.contentSchema !== undefined)
+  const hasStringKeyword = schema.minLength !== undefined || schema.maxLength !== undefined || schema.pattern !== undefined
+  if (hasContent || hasStringKeyword) return 'string'
+
+  return schema.minimum !== undefined || schema.maximum !== undefined ? 'number' : undefined
+}
+
+/**
+ * Converts a schema without `type` to the type {@link inferType} reads from its keywords, and reports
+ * `KUBB_INFERRED_TYPE` naming the schema.
+ */
+export function convertInferred(context: ConvertContext): ast.SchemaNode {
+  const { schema, name, document } = context
+  const type = inferType(schema) ?? 'string'
+  const isComponent = isComponentSchema({ document, name, schema })
+  const subject = isComponent ? `Schema "${name}"` : name ? `Inline schema "${name}"` : 'An inline schema'
+
+  Diagnostics.report({
+    code: Diagnostics.code.inferredType,
+    severity: 'warning',
+    message: `${subject} has no \`type\`, so Kubb reads it as a ${type} from its keywords.`,
+    help: `Add \`type: ${type}\` to the schema.`,
+    ...(isComponent && { location: { kind: 'schema', pointer: `${SCHEMA_REF_PREFIX}${name}` } }),
+  })
+
+  return type === 'string' ? convertString(context) : convertNumeric(context, 'number')
 }

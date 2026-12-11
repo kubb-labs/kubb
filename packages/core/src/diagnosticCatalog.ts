@@ -157,6 +157,12 @@ const diagnosticCatalog = {
     cause: 'A schema uses a `format` Kubb does not map to a specific type, so it falls back to the base type.',
     fix: 'Use a format Kubb supports, or handle the custom format with a parser or plugin.',
   },
+  inferredType: {
+    code: 'KUBB_INFERRED_TYPE',
+    title: 'Inferred type',
+    cause: 'A schema has no `type`, so Kubb reads it as a string or number from keywords such as `minLength`, `pattern`, `minimum`, or `contentMediaType`.',
+    fix: 'Add `type` to the schema so the type does not depend on its keywords.',
+  },
   aliasCycle: {
     code: 'KUBB_ALIAS_CYCLE',
     title: 'Alias cycle',
