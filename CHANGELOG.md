@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.41.4 — Dec 11, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Keep `format`, length, range and item-count keywords next to a `$ref`, or next to a one-member `allOf` around one, when the target is a plain string, number or array schema. The keywords merge into the target, as they already do for a component that is a `$ref` with keywords, so plugins such as `@kubb/plugin-zod` print them instead of dropping them. This follows the spec: OpenAPI 3.1 applies keywords next to a `$ref`, and every version applies them next to `allOf`. In Swagger 2.0 and OpenAPI 3.0 documents, keywords next to a bare `$ref` stay ignored.
+  
+  ```diff
+  - name: textSchema.optional(),
+  + name: z.string().max(10).regex(/^[a-z]+$/).optional(),
+  ``` ([#4999](https://github.com/kubb-labs/kubb/pull/4999), [`c0f86ed`](https://github.com/kubb-labs/kubb/commit/c0f86ed223c89afadcb54bfd6d4b44a8a43b51a1))
+- Fix `Maximum call stack size exceeded` in 5.41.3 for a discriminated union whose member includes the same union, such as an `And` filter whose `matches` lists every filter. In `preserve` mode, a member that refers back to a definition that is still being read keeps its schema as written. ([#4997](https://github.com/kubb-labs/kubb/pull/4997), [`aef7369`](https://github.com/kubb-labs/kubb/commit/aef7369262f0cf5cefa22a734a4eb172371bec3a))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.3 — Dec 11, 2026
 
 ### @kubb/adapter-oas
