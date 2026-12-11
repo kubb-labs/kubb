@@ -178,6 +178,8 @@ function parseNarrowed(
 ): ast.SchemaNode | undefined {
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
+  // A new `format` node drops other narrowing keywords next to it, such as `pattern`.
+  if (usage.some(([key]) => key === 'format') && usage.some(([key]) => key !== 'format' && narrowingKeys.has(key))) return undefined
 
   const { ref, target } = resolveAliasTarget(member, refs)
   if (!isNarrowable(target) || !usage.every(([key, value]) => canMerge(target, key, value))) return undefined

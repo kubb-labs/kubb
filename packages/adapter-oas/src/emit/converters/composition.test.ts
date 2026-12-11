@@ -315,6 +315,7 @@ describe('keywords next to a $ref', () => {
       { title: 'an object', target: 'Pet', keywords: { maxLength: 2 } },
       { title: 'a target with another bound', target: 'Short', keywords: { maxLength: 30 } },
       { title: 'a pattern a new format would drop', target: 'CompanyMail', keywords: { format: 'email' } },
+      { title: 'a pattern next to it that a new format would drop', target: 'Text', keywords: { format: 'email', pattern: '@x$' } },
       { title: 'items the usage would replace', target: 'Switches', keywords: { maxItems: 3, items: { type: 'string' as const } } },
       { title: 'a boolean schema', target: 'Anything', keywords: { maxLength: 2 } },
       {
