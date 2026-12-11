@@ -288,7 +288,7 @@ export async function parseFromConfig(
 }
 
 // Their values are data, not schemas: an `enum` or `const` can hold an object that looks like a schema.
-const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const'])
+const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const', 'links'])
 
 const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
 
@@ -327,20 +327,24 @@ function isNullableEnum(schema: Record<string, unknown>, { getRefs }: NormalizeC
  * number, so a boolean left over comes from a 3.1 document, where it means nothing.
  *
  * In a document upgraded from 3.0, a nullable `enum` gains `null`, so the 3.1 reading of an `enum` without it
- * does not apply.
+ * does not apply. The `allOf` fragments of a nullable schema gain it too, since they merge into one enum.
  */
 function normalizeSchema(schema: Record<string, unknown>, context: NormalizeContext): void {
   if (typeof schema.exclusiveMinimum === 'boolean') delete schema.exclusiveMinimum
   if (typeof schema.exclusiveMaximum === 'boolean') delete schema.exclusiveMaximum
   if (!context.legacy) return
 
-  const values = schema.enum
-  if (!Array.isArray(values) || values.includes(null) || !isNullableEnum(schema, context)) return
-  schema.enum = [...values, null]
+  if (isNullableEnum(schema, context)) addNullToEnum(schema)
+  if (hasNullType(schema.type) && Array.isArray(schema.allOf)) schema.allOf.forEach(addNullToEnum)
+}
+
+function addNullToEnum(schema: unknown): void {
+  const values = (schema as Record<string, unknown> | null)?.enum
+  if (Array.isArray(values) && !values.includes(null)) (schema as Record<string, unknown>).enum = [...values, null]
 }
 
 /**
- * Walks the schemas of `node` in place, once per object, leaving examples, defaults, enum values and `x-`
+ * Walks the schemas of `node` in place, once per object, leaving examples, defaults, enum values, links and `x-`
  * extensions alone. `inMap` is true while `node` is a map whose keys are names the author chose.
  */
 function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {

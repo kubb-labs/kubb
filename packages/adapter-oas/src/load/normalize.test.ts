@@ -263,6 +263,21 @@ describe('parseFromConfig nullable enums', () => {
     expect((doc.components?.schemas?.['Lists'] as SchemaObject).enum).toStrictEqual([['a'], null])
   })
 
+  it('adds null to an enum of a mixed type that lists the array first', async () => {
+    const doc = await parseFromConfig({ type: 'data', data: document('3.0.3', { Mixed: { type: ['array', 'string', 'null'], enum: ['red'] } }) })
+
+    expect((doc.components?.schemas?.['Mixed'] as SchemaObject).enum).toStrictEqual(['red', null])
+  })
+
+  it('adds null to the enum fragments of a nullable allOf in OpenAPI 3.0, and leaves them alone in 3.1', async () => {
+    const schema = { type: 'string', nullable: true, allOf: [{ enum: ['a'] }] }
+    const legacy = await parseFromConfig({ type: 'data', data: document('3.0.3', { Merged: structuredClone(schema) }) })
+    const current = await parseFromConfig({ type: 'data', data: document('3.1.0', { Merged: { type: ['string', 'null'], allOf: [{ enum: ['a'] }] } }) })
+
+    expect((legacy.components?.schemas?.['Merged'] as SchemaObject).allOf).toStrictEqual([{ enum: ['a', null] }])
+    expect((current.components?.schemas?.['Merged'] as SchemaObject).allOf).toStrictEqual([{ enum: ['a'] }])
+  })
+
   it('adds null to the enum of a union with a nullable member in OpenAPI 3.0, and leaves a 3.1 union alone', async () => {
     const schemas = {
       NullableColor: { ...colors, nullable: true },
@@ -343,6 +358,21 @@ describe('parseFromConfig walk', () => {
     expect(mixed['x-extra']).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
     expect(mixed.default).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
     expect(mixed.enum).toStrictEqual([{ minimum: 1, exclusiveMinimum: true }])
+  })
+
+  it('leaves the literal payload of a response link alone', async () => {
+    const payload = { requestBody: { exclusiveMinimum: true }, parameters: { limit: { exclusiveMaximum: true } } }
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: {
+        openapi: '3.1.0',
+        info,
+        paths: { '/a': { get: { responses: { '200': { description: 'ok', links: { next: structuredClone(payload) } } } } } },
+      },
+    })
+    const responses = doc.paths?.['/a']?.get?.responses as Record<string, { links: Record<string, unknown> }>
+
+    expect(responses['200']?.links['next']).toStrictEqual(payload)
   })
 
   it('reaches a nullable enum in a default response and in a path parameter', async () => {
