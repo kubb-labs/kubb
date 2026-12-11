@@ -30,6 +30,20 @@ function resolveMapSchema(mapSchema: unknown, { options, parse }: Pick<ConvertCo
   return parse({ schema: mapSchema as SchemaObject })
 }
 
+const typedKeywords = ['type', '$ref', 'allOf', 'anyOf', 'oneOf', 'not', 'const', 'enum'] as const
+
+/**
+ * Object keys are always strings, so a `true` or typeless `propertyNames` schema describes a string key.
+ */
+function resolvePropertyNames(propertyNames: unknown, context: Pick<ConvertContext, 'options' | 'parse'>): ast.SchemaNode {
+  if (propertyNames === true) return context.parse({ schema: { type: 'string' } })
+  if (typeof propertyNames === 'object' && propertyNames !== null && !typedKeywords.some((keyword) => keyword in propertyNames)) {
+    const stringSchema: SchemaObject = { ...propertyNames, type: 'string' }
+    return context.parse({ schema: stringSchema })
+  }
+  return resolveMapSchema(propertyNames, context)
+}
+
 /**
  * Names the inline enums on a property's schema, and on each item when the property is a tuple, from
  * the parent and property name. Wraps `macroEnumName` at the property construction site.
@@ -88,7 +102,8 @@ export function convertObject({ schema, name, nullable, defaultValue, options, p
   const patternProperties = rawPatternProperties
     ? Object.fromEntries(Object.entries(rawPatternProperties).map(([pattern, patternSchema]) => [pattern, resolveMapSchema(patternSchema, { options, parse })]))
     : undefined
-  const propertyNames = 'propertyNames' in schema && schema.propertyNames !== undefined ? resolveMapSchema(schema.propertyNames, { options, parse }) : undefined
+  const propertyNames =
+    'propertyNames' in schema && schema.propertyNames !== undefined ? resolvePropertyNames(schema.propertyNames, { options, parse }) : undefined
 
   const objectNode: ast.SchemaNode = createNode(
     { schema, name, nullable, defaultValue },

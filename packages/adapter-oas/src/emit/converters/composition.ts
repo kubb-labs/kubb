@@ -327,14 +327,15 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
 
 /**
  * Parses the keywords `schema` declares next to `allOf` as one anonymous member. The parser reads the
- * conditionals onto the intersection, so the member leaves them out. It stays unnamed so
- * `mergeAdjacentObjectsLazy` can merge it with the adjacent synthetic object.
+ * conditionals onto the intersection, so the member leaves them out. It parses under `name`, so an
+ * enum it declares is named after the schema, such as `SedanTypeEnum`, and not a shared `TypeEnum`.
+ * The member itself stays unnamed so `mergeAdjacentObjectsLazy` can merge it with the adjacent synthetic object.
  */
-function createOwnKeywordsMember({ schema, parse }: Pick<ConvertContext, 'schema' | 'parse'>): Array<ast.SchemaNode> {
+function createOwnKeywordsMember({ schema, name, parse }: Pick<ConvertContext, 'schema' | 'name' | 'parse'>): Array<ast.SchemaNode> {
   if (!keepsOwnKeywords(schema)) return []
   const { allOf: _allOf, if: _if, then: _then, else: _else, dependentRequired: _required, dependentSchemas: _schemas, ...ownKeywords } = schema
 
-  return [parse({ schema: ownKeywords })]
+  return [{ ...parse({ schema: ownKeywords, name }), name: undefined }]
 }
 
 /**
@@ -355,7 +356,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   const allOfMembers = discriminatedAllOf.map((s) =>
     parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),
   )
-  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, parse })]
+  const syntheticMembers = [...createRequiredKeyMembers({ schema, name, parse, refs }), ...createOwnKeywordsMember({ schema, name, parse })]
   const discriminants = createAllOfDiscriminants({ discriminantValues, members: [...allOfMembers, ...syntheticMembers], discriminatorMode })
 
   return createNode(
