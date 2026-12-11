@@ -331,6 +331,16 @@ describe('includeOwnName', () => {
     expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
   })
 
+  it('keeps the keys when the property declares an enum or const', () => {
+    const discriminator = { propertyName: 'kind' }
+    const withEnum = { ...base, discriminator, properties: { kind: { type: 'string', enum: ['circle'] } } } as SchemaObject
+    const withConst = { ...base, discriminator, properties: { kind: { const: 'circle' } } } as SchemaObject
+    const doc = { ...document, components: { schemas: { Base: withEnum, Other: withConst } } } as Document
+
+    expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: withEnum, name: 'Base', document: doc })).toStrictEqual(['circle'])
+    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: withConst, name: 'Other', document: doc })).toStrictEqual(['circle'])
+  })
+
   it('keeps the keys when the property type is not a string', () => {
     expect(includeOwnName({ keys: ['1'], propertyType: 'integer', schema: base, name: 'Base', document })).toStrictEqual(['1'])
   })

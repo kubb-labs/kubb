@@ -1603,7 +1603,7 @@ describe('adapterOas ref targetName', () => {
 })
 
 describe('discriminator base type', () => {
-  const shapeSpec = (openapi: string) => ({
+  const shapeSpec = (openapi: string, circleAllOf: Array<object> = [{ type: 'object', properties: { radius: { type: 'number' } } }]) => ({
     openapi,
     info: { title: 'Shapes', version: '1' },
     paths: {},
@@ -1615,13 +1615,21 @@ describe('discriminator base type', () => {
           properties: { kind: { type: 'string' } },
           discriminator: { propertyName: 'kind', mapping: { circle: '#/components/schemas/Circle' } },
         },
-        Circle: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: 'object', properties: { radius: { type: 'number' } } }] },
+        Circle: { allOf: [{ $ref: '#/components/schemas/Base' }, ...circleAllOf] },
       },
     },
   })
 
-  async function parseShapes({ openapi, discriminator }: { openapi: string; discriminator: 'preserve' | 'propagate' }) {
-    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: shapeSpec(openapi) })
+  async function parseShapes({
+    openapi,
+    discriminator,
+    circleAllOf,
+  }: {
+    openapi: string
+    discriminator: 'preserve' | 'propagate'
+    circleAllOf?: Array<object>
+  }) {
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: shapeSpec(openapi, circleAllOf) })
     const base = ast.schema.narrow(
       node.schemas.find((schema) => schema.name === 'Base')!,
       'object',
@@ -1630,12 +1638,13 @@ describe('discriminator base type', () => {
       node.schemas.find((schema) => schema.name === 'Circle')!,
       'intersection',
     )
+    const circleNode = node.schemas.find((schema) => schema.name === 'Circle')!
     const pinned = circle?.members
       ?.flatMap((member) => ast.schema.narrow(member, 'object')?.properties ?? [])
       .filter((property) => property.name === 'kind')
       .map((property) => ast.schema.narrow(property.schema, 'enum')?.enumValues)
 
-    return { values: ast.schema.narrow(base!.properties[0]!.schema, 'enum')?.enumValues, pinned }
+    return { values: ast.schema.narrow(base!.properties[0]!.schema, 'enum')?.enumValues, pinned, circleNode }
   }
 
   it.each(['preserve', 'propagate'] as const)('adds the base name to the mapped values in OpenAPI 3.1 with %s', async (discriminator) => {
@@ -1647,6 +1656,18 @@ describe('discriminator base type', () => {
 
     expect(values).toStrictEqual(['circle'])
     expect(pinned).toStrictEqual([])
+  })
+
+  it.each(['preserve', 'propagate'] as const)('narrows a child that only references the base in OpenAPI 3.1 with %s', async (discriminator) => {
+    const { circleNode } = await parseShapes({ openapi: '3.1.0', discriminator, circleAllOf: [] })
+
+    expect(circleNode.type).toBe('intersection')
+  })
+
+  it.each(['preserve', 'propagate'] as const)('keeps a child that only references the base as a reference in OpenAPI 3.0 with %s', async (discriminator) => {
+    const { circleNode } = await parseShapes({ openapi: '3.0.3', discriminator, circleAllOf: [] })
+
+    expect(circleNode.type).toBe('ref')
   })
 
   it.each(['preserve', 'propagate'] as const)('narrows the child to its own value in OpenAPI 3.1 with %s', async (discriminator) => {

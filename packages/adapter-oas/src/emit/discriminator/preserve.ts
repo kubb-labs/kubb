@@ -24,9 +24,13 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
   })
 }
 
+function declaresValues(property: unknown): boolean {
+  return !!property && typeof property === 'object' && ('enum' in property || 'const' in property)
+}
+
 /**
  * Adds the schema's own name to the mapping keys when it is a named component whose discriminator
- * property is a string or has no declared type, since a base without a child is valid on its own.
+ * property is a string or has no declared type and no `enum` or `const`, since a base without a child is valid on its own.
  * The caller skips documents upgraded from Swagger 2.0 or OpenAPI 3.0.
  */
 export function includeOwnName({
@@ -44,6 +48,7 @@ export function includeOwnName({
 }): Array<string> {
   if (!name || keys.includes(name) || !isComponentSchema({ document, name, schema })) return keys
   if (propertyType !== undefined && propertyType !== 'string') return keys
+  if (declaresValues(schema.properties?.[schema.discriminator?.propertyName as string])) return keys
 
   return [...keys, name]
 }
