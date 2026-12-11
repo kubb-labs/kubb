@@ -172,14 +172,42 @@ export function convertNarrowedRef({ schema, name, parse, refs, document }: Conv
 }
 
 /**
- * Parses `{ allOf: [member], ...keywords }` with the keywords merged into the member's target, or returns `undefined`.
+ * Converts `{ allOf: [member], ...keywords }`, or returns `undefined` when `allOf` has several members or the
+ * parent adds structure. Keywords that narrow a plain string, number or array target merge into it. Otherwise the
+ * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description.
  */
-export function convertNarrowedAllOf({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
-  const hasConditionalMember = schema.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
-  if (hasConditionalMember) return undefined
-  const { allOf, ...keywords } = mergeAnnotations(schema)
+export function convertNarrowedAllOf({ schema: declared, name, nullable, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
+  const schema = mergeAnnotations(declared)
+  if (schema.allOf?.length !== 1) return undefined
 
-  return allOf?.length === 1 ? parseNarrowed({ member: allOf[0], keywords, name, parse, refs }) : undefined
+  const hasConditionalMember = declared.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
+  if (!hasConditionalMember) {
+    const { allOf, ...keywords } = schema
+    const narrowed = parseNarrowed({ member: allOf![0], keywords, name, parse, refs })
+    if (narrowed) return narrowed
+  }
+  if (!isSingleMemberAllOf(schema)) return undefined
+
+  const memberNode = parse({ schema: schema.allOf![0] as SchemaObject, name })
+  const { kind: _kind, ...memberNodeProps } = memberNode
+  const mergedNullable = nullable || memberNode.nullable || undefined
+  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
+
+  // The outer annotation wins, and the member's fills the gaps.
+  const annotations = Object.fromEntries(
+    singleMemberAnnotations.map((key) => [key, schema[key] ?? (memberNode as Partial<Record<(typeof singleMemberAnnotations)[number], unknown>>)[key]]),
+  )
+
+  return ast.factory.createSchema({
+    ...memberNodeProps,
+    ...annotations,
+    name,
+    nullable: mergedNullable,
+    default: mergedDefault,
+    examples: extractExamples(schema) ?? memberNode.examples,
+    extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
+    externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
+  } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
 }
 
 /**
@@ -196,7 +224,7 @@ function parseNarrowed({
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
 
-  const { ref, target } = resolveAliasTarget({ member, refs })
+  const { ref, target } = resolveAlias({ member, refs, bareOnly: true })
   if (!isNarrowable(target)) return undefined
 
   const format = keywords.format ?? target.format
@@ -209,17 +237,21 @@ function parseNarrowed({
 }
 
 /**
- * Follows aliases, schemas that are only a `$ref`, to the schema they end at. A `$ref` with keywords of its own ends the walk.
- * `ref` is the last `$ref` in the chain, since an alias adds no keywords of its own.
+ * Follows aliases, schemas that are only a `$ref`, to the schema they end at. `ref` is the last `$ref` in the chain.
+ * With `bareOnly`, a `$ref` with keywords of its own ends the walk, since an alias adds no keywords of its own.
+ * `report` makes a `$ref` that does not resolve a diagnostic.
  */
-function resolveAliasTarget({ member, refs }: { member: unknown; refs: Refs }): { ref: string | undefined; target: unknown } {
+function resolveAlias({ member, refs, bareOnly = false, report = false }: { member: unknown; refs: Refs; bareOnly?: boolean; report?: boolean }): {
+  ref: string | undefined
+  target: unknown
+} {
   const seen = new Set<string>()
   let ref: string | undefined
   let target = member
-  while (isReference(target) && Object.keys(target).length === 1 && !seen.has(target.$ref)) {
+  while (isReference(target) && (!bareOnly || Object.keys(target).length === 1) && !seen.has(target.$ref)) {
     ref = target.$ref
     seen.add(ref)
-    target = refs.resolve(ref, { report: false })
+    target = refs.resolve(ref, { report })
   }
 
   return { ref, target }
@@ -423,45 +455,6 @@ function createAllOfDiscriminants({
 const singleMemberAnnotations = ['title', 'description', 'deprecated', 'readOnly', 'writeOnly', 'pattern', 'format'] as const
 
 /**
- * Converts a single-member `allOf`, such as `allOf: [$ref]` with a description, to that member with
- * the outer annotations on top.
- */
-function convertSingleMemberAllOf({ schema, name, nullable, parse }: Pick<ConvertContext, 'schema' | 'name' | 'nullable' | 'parse'>): ast.SchemaNode {
-  const [memberSchema] = schema.allOf as Array<SchemaObject | ReferenceObject>
-  const memberNode = parse({ schema: memberSchema! as SchemaObject, name })
-  const { kind: _kind, ...memberNodeProps } = memberNode
-  const mergedNullable = nullable || memberNode.nullable || undefined
-  const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
-
-  // The outer annotation wins, and the member's fills the gaps.
-  const annotations = Object.fromEntries(
-    singleMemberAnnotations.map((key) => [key, schema[key] ?? (memberNode as Partial<Record<(typeof singleMemberAnnotations)[number], unknown>>)[key]]),
-  )
-
-  return ast.factory.createSchema({
-    ...memberNodeProps,
-    ...annotations,
-    name,
-    nullable: mergedNullable,
-    default: mergedDefault,
-    examples: extractExamples(schema) ?? memberNode.examples,
-    extensions: pickExtensions({ ...memberNode.extensions, ...schema }),
-    externalDocs: getExternalDocs(schema.externalDocs) ?? memberNode.externalDocs,
-  } as ast.DistributiveOmit<ast.SchemaNode, 'kind'>)
-}
-
-// An alias, a schema that is only a `$ref`, is followed to its target.
-function resolveAlias(item: SchemaObject | ReferenceObject, refs: Refs): SchemaObject | undefined {
-  const seen = new Set<string>()
-  let deref: SchemaObject | ReferenceObject | null | undefined = item
-  while (deref && isReference(deref) && !seen.has(deref.$ref)) {
-    seen.add(deref.$ref)
-    deref = refs.resolve<SchemaObject>(deref.$ref)
-  }
-  return deref && !isReference(deref) ? deref : undefined
-}
-
-/**
  * Creates a required single-property member for each key in `required` that the outer `properties`
  * leave out, taking the property schema from the first `allOf` member that declares it.
  */
@@ -470,12 +463,17 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
   const missingRequired = (Array.isArray(schema.required) ? schema.required : []).filter((key) => !outerKeys.has(key))
   if (!missingRequired.length) return []
 
-  const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => resolveAlias(item, refs) ?? [])
+  const resolvedMembers = (schema.allOf as Array<SchemaObject | ReferenceObject>).flatMap((item) => {
+    const { target } = resolveAlias({ member: item, refs, report: true })
+    return target && !isReference(target) ? (target as SchemaObject) : []
+  })
 
   return missingRequired.flatMap((key) => {
     const prop = resolvedMembers.find((resolved) => resolved.properties?.[key])?.properties?.[key]
+    if (!prop) return []
     const memberSchema: SchemaObject = { properties: { [key]: prop }, required: [key] }
-    return prop ? [parse({ schema: memberSchema, name })] : []
+
+    return [parse({ schema: memberSchema, name })]
   })
 }
 
@@ -498,8 +496,6 @@ function createOwnKeywordsMember({ schema, name, parse }: Pick<ConvertContext, '
 export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   const { name, nullable, defaultValue, parse, refs, discriminatorMode } = context
   const schema = mergeAnnotations(context.schema)
-
-  if (isSingleMemberAllOf(schema)) return convertSingleMemberAllOf({ schema, name, nullable, parse })
 
   const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
     allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
