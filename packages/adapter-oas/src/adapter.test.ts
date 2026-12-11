@@ -1431,6 +1431,34 @@ describe('adapterOas options', () => {
     expect(discriminants).toMatchObject([{ schema: { type: 'ref', name: 'SedanTypeEnum' } }, { schema: { type: 'ref', name: 'Sedan2TypeEnum' } }])
   })
 
+  it('stops at a member that includes the union it belongs to', async () => {
+    const names = ['Equal', 'And']
+    const filter = {
+      oneOf: names.map((name) => ({ $ref: `#/components/schemas/${name}` })),
+      discriminator: { propertyName: 'type', mapping: Object.fromEntries(names.map((name) => [name.toLowerCase(), `#/components/schemas/${name}`])) },
+    }
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          Equal: { type: 'object', properties: { type: { type: 'string', const: 'equal' }, field: { type: 'string' } } },
+          And: { type: 'object', properties: { type: { type: 'string', const: 'and' }, matches: { type: 'array', items: filter } } },
+          Filter: filter,
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data: spec })
+    const members = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Filter'),
+      'union',
+    )?.members
+
+    expect(members?.map((member) => ast.schema.findProperties({ node: member, propertyName: 'type' }).at(-1))).toMatchObject([
+      { required: true, schema: { type: 'enum', enumValues: ['equal'] } },
+      { required: true, schema: { type: 'enum', enumValues: ['and'] } },
+    ])
+  })
+
   it('names an enum declared next to allOf after its schema', async () => {
     const child = (value: string) => ({
       allOf: [{ $ref: '#/components/schemas/Vehicle' }],
