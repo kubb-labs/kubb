@@ -312,6 +312,33 @@ describe('parseFromConfig walk', () => {
     expect(shared).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
   })
 
+  it('reaches schemas inside arrays and skips x- extensions, default and enum data', async () => {
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: {
+        openapi: '3.0.3',
+        info,
+        paths: {},
+        components: {
+          schemas: {
+            Mixed: {
+              allOf: [{ type: 'integer', minimum: 1, exclusiveMinimum: true }],
+              'x-extra': { type: 'integer', minimum: 1, exclusiveMinimum: true },
+              default: { type: 'integer', minimum: 1, exclusiveMinimum: true },
+              enum: [{ minimum: 1, exclusiveMinimum: true }],
+            },
+          },
+        },
+      },
+    })
+    const mixed = doc.components?.schemas?.['Mixed'] as SchemaObject & Record<string, unknown>
+
+    expect(mixed.allOf).toStrictEqual([{ type: 'integer', exclusiveMinimum: 1 }])
+    expect(mixed['x-extra']).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
+    expect(mixed.default).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
+    expect(mixed.enum).toStrictEqual([{ minimum: 1, exclusiveMinimum: true }])
+  })
+
   it('reaches a nullable enum in a default response and in a path parameter', async () => {
     const colors = { type: 'string', nullable: true, enum: ['red'] }
     const doc = await parseFromConfig({
