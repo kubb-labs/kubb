@@ -292,12 +292,12 @@ const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const'])
 
 const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
 
-function hasNullType(type: unknown): boolean {
-  return type === 'null' || (Array.isArray(type) && type.includes('null'))
+function isDataKey(key: string): boolean {
+  return dataKeys.has(key) || key.startsWith('x-')
 }
 
-function getMainType(type: unknown): unknown {
-  return Array.isArray(type) ? (type.find((entry) => entry !== 'null') ?? type[0]) : type
+function hasNullType(type: unknown): boolean {
+  return type === 'null' || (Array.isArray(type) && type.includes('null'))
 }
 
 function allowsNull(schema: unknown): boolean {
@@ -312,7 +312,7 @@ function allowsNull(schema: unknown): boolean {
  * allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a member is.
  */
 function isNullableEnum(schema: Record<string, unknown>, { getRefs }: NormalizeContext): boolean {
-  if (hasNullType(schema.type)) return getMainType(schema.type) !== 'array'
+  if (hasNullType(schema.type)) return true
   const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
   if (!members.length) return false
   if (allowsNull(schema)) return true
@@ -344,19 +344,16 @@ function normalizeSchema(schema: Record<string, unknown>, context: NormalizeCont
  * extensions alone. `inMap` is true while `node` is a map whose keys are names the author chose.
  */
 function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {
-  if (!node || typeof node !== 'object') return
-  if (context.visited.has(node)) return
+  if (!node || typeof node !== 'object' || context.visited.has(node)) return
   context.visited.add(node)
-  if (Array.isArray(node)) {
-    for (const item of node) normalizeKeywords(item, context)
-    return
-  }
+  if (Array.isArray(node)) return node.forEach((item) => normalizeKeywords(item, context))
 
   const record = node as Record<string, unknown>
-  if (!inMap) normalizeSchema(record, context)
+  if (inMap) return Object.values(record).forEach((value) => normalizeKeywords(value, context))
+
+  normalizeSchema(record, context)
   for (const key of Object.keys(record)) {
-    if (!inMap && (dataKeys.has(key) || key.startsWith('x-'))) continue
-    normalizeKeywords(record[key], context, !inMap && mapKeys.has(key))
+    if (!isDataKey(key)) normalizeKeywords(record[key], context, mapKeys.has(key))
   }
 }
 
