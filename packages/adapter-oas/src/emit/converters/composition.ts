@@ -156,19 +156,20 @@ export function convertNarrowedRef({ schema, name, parse, refs, document }: Conv
  * parent adds structure. Keywords that narrow a plain string, number or array target merge into it. Otherwise the
  * member parses with the parent's annotations on top, such as `allOf: [$ref]` with a description.
  */
-export function convertNarrowedAllOf({ schema: declared, name, nullable, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
+export function convertSingleAllOf({ schema: declared, name, nullable, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
   const schema = mergeAnnotations(declared)
-  if (schema.allOf?.length !== 1) return undefined
+  const [member, ...others] = schema.allOf ?? []
+  if (!member || others.length) return undefined
 
   const hasConditionalMember = declared.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
   if (!hasConditionalMember) {
-    const { allOf, ...keywords } = schema
-    const narrowed = parseNarrowed({ member: allOf![0], keywords, name, parse, refs })
+    const { allOf: _allOf, ...keywords } = schema
+    const narrowed = parseNarrowed({ member, keywords, name, parse, refs })
     if (narrowed) return narrowed
   }
   if (!isSingleMemberAllOf(schema)) return undefined
 
-  const memberNode = parse({ schema: schema.allOf![0] as SchemaObject, name })
+  const memberNode = parse({ schema: member as SchemaObject, name })
   const { kind: _kind, ...memberNodeProps } = memberNode
   const mergedNullable = nullable || memberNode.nullable || undefined
   const mergedDefault = schema.default === null && mergedNullable ? undefined : (schema.default ?? memberNode.default)
@@ -450,10 +451,8 @@ function createRequiredKeyMembers({ schema, name, parse, refs }: Pick<ConvertCon
 
   return missingRequired.flatMap((key) => {
     const prop = resolvedMembers.find((resolved) => resolved.properties?.[key])?.properties?.[key]
-    if (!prop) return []
     const memberSchema: SchemaObject = { properties: { [key]: prop }, required: [key] }
-
-    return [parse({ schema: memberSchema, name })]
+    return prop ? [parse({ schema: memberSchema, name })] : []
   })
 }
 

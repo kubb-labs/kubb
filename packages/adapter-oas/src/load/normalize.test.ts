@@ -289,6 +289,56 @@ describe('parseFromConfig nullable enums', () => {
   })
 })
 
+describe('parseFromConfig walk', () => {
+  const info = { title: 't', version: '1' }
+
+  it('rewrites an empty enum of a nullable schema to hold null', async () => {
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: { openapi: '3.0.3', info, paths: {}, components: { schemas: { Empty: { type: 'string', nullable: true, enum: [] } } } },
+    })
+
+    expect((doc.components?.schemas?.['Empty'] as SchemaObject).enum).toStrictEqual([null])
+  })
+
+  it('normalizes a schema shared by two places once and leaves the data object as passed in', async () => {
+    const shared = { type: 'integer', minimum: 1, exclusiveMinimum: true }
+    const data = { openapi: '3.1.0', info, paths: {}, components: { schemas: { A: shared, B: { type: 'object', properties: { a: shared } } } } }
+
+    const doc = await parseFromConfig({ type: 'data', data })
+
+    expect(doc.components?.schemas?.['A']).toStrictEqual({ type: 'integer', minimum: 1 })
+    expect((doc.components?.schemas?.['B'] as SchemaObject).properties?.['a']).toBe(doc.components?.schemas?.['A'])
+    expect(shared).toStrictEqual({ type: 'integer', minimum: 1, exclusiveMinimum: true })
+  })
+
+  it('reaches a nullable enum in a default response and in a path parameter', async () => {
+    const colors = { type: 'string', nullable: true, enum: ['red'] }
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: {
+        openapi: '3.0.3',
+        info,
+        paths: {
+          '/colors': {
+            get: {
+              parameters: [{ name: 'color', in: 'query', schema: structuredClone(colors) }],
+              responses: { default: { description: 'ok', content: { 'application/json': { schema: structuredClone(colors) } } } },
+            },
+          },
+        },
+      },
+    })
+    const operation = doc.paths?.['/colors']?.get as {
+      parameters: Array<{ schema: SchemaObject }>
+      responses: Record<string, { content: Record<string, { schema: SchemaObject }> }>
+    }
+
+    expect(operation.parameters[0]?.schema.enum).toStrictEqual(['red', null])
+    expect(operation.responses['default']?.content['application/json']?.schema.enum).toStrictEqual(['red', null])
+  })
+})
+
 describe('validateDocument', () => {
   const invalidSchema: Document = {
     openapi: '3.0.3',

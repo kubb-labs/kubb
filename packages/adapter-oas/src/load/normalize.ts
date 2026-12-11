@@ -16,6 +16,12 @@ import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp
 
 type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
+type NormalizeContext = {
+  legacy: boolean
+  getRefs: () => Refs
+  visited: WeakSet<object>
+}
+
 // The scan of each document returned unbundled, so a later step can skip a walk it answers.
 const scans = new WeakMap<object, DocumentScan>()
 
@@ -281,14 +287,10 @@ export async function parseFromConfig(
   return upgradeDocument(raw, { pathRefs: scans.get(raw)?.pathRefs ?? true })
 }
 
+// Their values are data, not schemas: an `enum` or `const` can hold an object that looks like a schema.
 const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const'])
 
 const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
-
-type NormalizeContext = {
-  legacy: boolean
-  getRefs: () => Refs
-}
 
 function hasNullType(type: unknown): boolean {
   return type === 'null' || (Array.isArray(type) && type.includes('null'))
@@ -334,16 +336,17 @@ function normalizeSchema(schema: Record<string, unknown>, context: NormalizeCont
 
   const values = schema.enum
   if (!Array.isArray(values) || values.includes(null) || !isNullableEnum(schema, context)) return
-  if (values.length) schema.enum = [...values, null]
-  else delete schema.enum
+  schema.enum = [...values, null]
 }
 
 /**
- * Walks the schemas of `node` in place, leaving examples, defaults, enum values and `x-` extensions alone.
- * `inMap` is true while `node` is a map whose keys are names the author chose.
+ * Walks the schemas of `node` in place, once per object, leaving examples, defaults, enum values and `x-`
+ * extensions alone. `inMap` is true while `node` is a map whose keys are names the author chose.
  */
 function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {
   if (!node || typeof node !== 'object') return
+  if (context.visited.has(node)) return
+  context.visited.add(node)
   if (Array.isArray(node)) {
     for (const item of node) normalizeKeywords(item, context)
     return
@@ -381,7 +384,7 @@ function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolea
   try {
     const document = upgrade(raw, '3.1') as Document
     let refs: Refs | undefined
-    normalizeKeywords(document, { legacy, getRefs: () => (refs ??= createRefs(document)) })
+    normalizeKeywords(document, { legacy, getRefs: () => (refs ??= createRefs(document)), visited: new WeakSet() })
     if (legacy) markLegacyDocument(document)
     return document
   } catch (error) {

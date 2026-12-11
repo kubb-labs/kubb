@@ -75,7 +75,7 @@ export const stringKeys: ReadonlySet<string> = new Set([...lengthKeys, 'pattern'
 /** The 2020-12 validation keywords for a number. */
 export const numericKeys: ReadonlySet<string> = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
 
-/** The 2020-12 validation keywords that limit the items of an array. */
+/** The 2020-12 validation keywords that limit the items of an array. An array, not a set, so callers index a schema with the typed keys. */
 export const arrayLimitKeys = ['minItems', 'maxItems', 'uniqueItems'] as const
 
 /** The keywords that only apply to an array: its limits and `contains`. */

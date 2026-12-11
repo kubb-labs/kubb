@@ -881,6 +881,39 @@ describe('parseSchema allOf', () => {
     expect(parseSchema(emptyCtx, { schema }).type).toBe('intersection')
   })
 
+  it('falls through the one-member allOf rule to an intersection when a property sits next to it', async () => {
+    const root = await parseOas({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+      paths: {},
+      components: {
+        schemas: {
+          Pet: { type: 'object', properties: { id: { type: 'integer' } } },
+          Wrapped: { allOf: [{ $ref: '#/components/schemas/Pet' }], properties: { tag: { type: 'string' } } },
+        },
+      },
+    })
+
+    expect(findSchema(root, 'Wrapped')?.type).toBe('intersection')
+  })
+
+  it('keeps a conditional member out of the narrowing and parses the one-member allOf as its target', async () => {
+    const root = await parseOas({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+      paths: {},
+      components: {
+        schemas: {
+          Str: { type: 'string' },
+          Wrapped: { allOf: [{ $ref: '#/components/schemas/Str' }, { if: { minLength: 1 }, then: { maxLength: 2 } }], minLength: 3 },
+        },
+      },
+    })
+
+    expect(findSchema(root, 'Wrapped')).toMatchObject({ type: 'ref', conditionals: [{ if: { type: 'string' } }] })
+    expect(findSchema(root, 'Wrapped')).not.toHaveProperty('min')
+  })
+
   it.each([
     { title: 'in every member', schema: { type: 'string', allOf: [{ pattern: '^[a-z]*$' }, { pattern: '^[^q]*$' }] }, patterns: ['^[a-z]*$', '^[^q]*$'] },
     { title: 'on the parent and the member', schema: { type: 'string', pattern: '^a', allOf: [{ pattern: '^[a-z]*$' }] }, patterns: ['^[a-z]*$', '^a'] },
