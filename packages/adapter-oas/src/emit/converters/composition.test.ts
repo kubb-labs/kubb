@@ -237,6 +237,131 @@ describe('parseSchema enum next to a nullable type or a union', () => {
   })
 })
 
+describe('keywords next to a $ref', () => {
+  const document = {
+    openapi: '3.1.0',
+    info: { title: 'Ref keywords', version: '1' },
+    paths: {},
+    components: {
+      schemas: {
+        Text: { type: 'string' },
+        Count: { type: 'integer' },
+        Tags: { type: 'array', items: { type: 'string' } },
+        NullableText: { type: ['string', 'null'] },
+        TextAlias: { $ref: '#/components/schemas/Text' },
+        Short: { type: 'string', maxLength: 20 },
+        Status: { type: 'string', enum: ['on', 'off'] },
+        TextOrCount: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
+        Pet: { type: 'object', properties: { id: { type: 'string' } } },
+        CompanyMail: { type: 'string', pattern: '@example[.]com$' },
+        Switches: { type: 'array', items: { type: 'string', enum: ['on', 'off'] } },
+        Anything: true,
+        Positive: { type: 'number', minimum: 0 },
+        Sampled: { type: 'string', examples: ['base'] },
+        NotNullText: { type: 'string', nullable: false },
+      },
+    },
+  } as unknown as Document
+  const ctx: SchemaParserOptions = { document, refs: createRefs(document) }
+  const usages: Array<[string, (ref: string, keywords: SchemaObject) => SchemaObject]> = [
+    ['$ref', (ref, keywords) => ({ $ref: ref, ...keywords })],
+    ['one-member allOf', (ref, keywords) => ({ allOf: [{ $ref: ref }], ...keywords })],
+  ]
+
+  it('keeps the reference when another allOf member holds if/then', () => {
+    const ref = '#/components/schemas/Text'
+    const schema = { allOf: [{ $ref: ref }, { if: { maxLength: 1 }, then: { pattern: '^a$' } }], maxLength: 2 } as SchemaObject
+
+    expect(parseSchema(ctx, { schema })).not.toMatchObject({ type: 'string', max: 2 })
+  })
+
+  describe.each(usages)('beside a %s', (_usage, toSchema) => {
+    it.each([
+      {
+        title: 'maxLength and pattern to a string',
+        target: 'Text',
+        keywords: { maxLength: 10, pattern: '^[a-z]+$' },
+        expected: { type: 'string', max: 10, pattern: '^[a-z]+$' },
+      },
+      {
+        title: 'a format to a string',
+        target: 'Text',
+        keywords: { format: 'email', description: 'Contact' },
+        expected: { type: 'email', description: 'Contact' },
+      },
+      { title: 'maximum to an integer', target: 'Count', keywords: { maximum: 5 }, expected: { type: 'integer', max: 5 } },
+      { title: 'maxItems to an array', target: 'Tags', keywords: { maxItems: 3 }, expected: { type: 'array', max: 3, items: [{ type: 'string' }] } },
+      { title: 'minLength to a nullable string', target: 'NullableText', keywords: { minLength: 1 }, expected: { type: 'string', min: 1, nullable: true } },
+      { title: 'minLength through an alias', target: 'TextAlias', keywords: { minLength: 1 }, expected: { type: 'string', min: 1 } },
+      {
+        title: 'an example over the examples of the target',
+        target: 'Sampled',
+        keywords: { maxLength: 10, example: 'usage' },
+        expected: { type: 'string', max: 10, examples: ['usage'] },
+      },
+      {
+        title: 'an x-nullable over the nullable of the target',
+        target: 'NotNullText',
+        keywords: { maxLength: 10, 'x-nullable': true },
+        expected: { type: 'string', max: 10, nullable: true },
+      },
+    ])('applies $title', ({ target, keywords, expected }) => {
+      expect(parseSchema(ctx, { schema: toSchema(`#/components/schemas/${target}`, keywords) })).toMatchObject(expected)
+    })
+
+    it.each([
+      { title: 'an enum', target: 'Status', keywords: { maxLength: 2 } },
+      { title: 'a union', target: 'TextOrCount', keywords: { maximum: 5 } },
+      { title: 'an object', target: 'Pet', keywords: { maxLength: 2 } },
+      { title: 'a target with another bound', target: 'Short', keywords: { maxLength: 30 } },
+      { title: 'a pattern a new format would drop', target: 'CompanyMail', keywords: { format: 'email' } },
+      { title: 'items the usage would replace', target: 'Switches', keywords: { maxItems: 3, items: { type: 'string' as const } } },
+      { title: 'a boolean schema', target: 'Anything', keywords: { maxLength: 2 } },
+      {
+        title: 'a target a union next to it would drop',
+        target: 'Positive',
+        keywords: {
+          maximum: 10,
+          anyOf: [
+            { type: 'integer' as const, multipleOf: 2 },
+            { type: 'integer' as const, multipleOf: 3 },
+          ],
+        },
+      },
+    ])('keeps the reference to $title', ({ target, keywords }) => {
+      const ref = `#/components/schemas/${target}`
+
+      expect(parseSchema(ctx, { schema: toSchema(ref, keywords) })).toMatchObject({ type: 'ref', ref })
+    })
+
+    it('keeps a reference where the target refers back to itself', () => {
+      const ref = '#/components/schemas/Tree'
+      const tree = { type: 'array', items: toSchema(ref, { maxItems: 3 }) } as SchemaObject
+      const treeDocument = { ...document, components: { schemas: { Tree: tree } } } as Document
+
+      expect(parseSchema({ document: treeDocument, refs: createRefs(treeDocument) }, { schema: tree })).toMatchObject({
+        type: 'array',
+        items: [{ type: 'array', max: 3, items: [{ type: 'ref', ref }] }],
+      })
+    })
+
+    it('parses a target that several positions share once', () => {
+      const ref = (level: number) => `#/components/schemas/Level${level}`
+      const schemas: Record<string, SchemaObject> = { Level0: { type: 'array', items: { type: 'string' } } }
+      for (let level = 1; level <= 3; level++) {
+        schemas[`Level${level}`] = { type: 'array', prefixItems: Array.from({ length: 10 }, () => toSchema(ref(level - 1), { minItems: 1 })) }
+      }
+      const levelsDocument = { ...document, components: { schemas } } as Document
+      const node = parseSchema({ document: levelsDocument, refs: createRefs(levelsDocument) }, { schema: toSchema(ref(3), { minItems: 1 }) })
+      const [first, ...rest] = ast.schema.narrow(node, 'tuple')!.items!
+      const [inner, ...innerRest] = ast.schema.narrow(first, 'tuple')!.items!
+
+      expect(rest.every((item) => item === first)).toBe(true)
+      expect(innerRest.every((item) => item === inner)).toBe(true)
+    })
+  })
+})
+
 describe('collectSiblingProperties', () => {
   it('keeps an own `__proto__` property from an allOf member and from the outer properties', () => {
     const member = JSON.parse('{ "properties": { "__proto__": { "type": "string" }, "name": { "type": "string" } } }') as SchemaObject
