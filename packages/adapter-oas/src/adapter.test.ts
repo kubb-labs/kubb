@@ -1431,6 +1431,35 @@ describe('adapterOas options', () => {
     expect(discriminants).toMatchObject([{ schema: { type: 'ref', name: 'SedanTypeEnum' } }, { schema: { type: 'ref', name: 'Sedan2TypeEnum' } }])
   })
 
+  it('names an enum declared next to allOf after its schema', async () => {
+    const child = (value: string) => ({
+      allOf: [{ $ref: '#/components/schemas/Vehicle' }],
+      properties: { type: { type: 'string', enum: [value] } },
+    })
+    const spec = {
+      ...minimalSpec,
+      components: {
+        schemas: {
+          Vehicle: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] },
+          Sedan: child('Sedan'),
+          SUV: child('SUV'),
+        },
+      },
+    }
+    const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({ type: 'data', data: spec })
+    const typeOf = (name: string) =>
+      ast.schema.findProperties({ node: node.schemas.find((schema) => schema.name === name)!, propertyName: 'type' }).at(-1)?.schema
+
+    expect(node.schemas.filter((schema) => schema.name?.endsWith('TypeEnum'))).toMatchObject([
+      { name: 'SedanTypeEnum', enumValues: ['Sedan'] },
+      { name: 'SUVTypeEnum', enumValues: ['SUV'] },
+    ])
+    expect([typeOf('Sedan'), typeOf('SUV')]).toMatchObject([
+      { type: 'ref', name: 'SedanTypeEnum' },
+      { type: 'ref', name: 'SUVTypeEnum' },
+    ])
+  })
+
   it('applies enumSuffix to an inline enum on a parameter', async () => {
     const spec = {
       openapi: '3.0.3',
