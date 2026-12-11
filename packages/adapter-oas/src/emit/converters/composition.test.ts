@@ -300,6 +300,7 @@ describe('keywords next to a $ref', () => {
         keywords: { maxLength: 10, example: 'usage' },
         expected: { type: 'string', max: 10, examples: ['usage'] },
       },
+      { title: 'maxLength to an email', target: 'Email', keywords: { maxLength: 10 }, expected: { type: 'email', max: 10 } },
       {
         title: 'an x-nullable over the nullable of the target',
         target: 'NotNullText',

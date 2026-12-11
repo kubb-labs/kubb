@@ -1,5 +1,5 @@
 import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { SCHEMA_REF_PREFIX } from '../../constants.ts'
+import { getFormatType, SCHEMA_REF_PREFIX } from '../../constants.ts'
 import { getExternalDocs, isDiscriminator, isLegacyDocument, isNullable, isReference, pickExtensions } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
@@ -210,8 +210,7 @@ function resolveAliasTarget(member: unknown, refs: Refs): { ref: string | undefi
 /** Whether the target is one plain string, number or array schema. */
 function isNarrowable(target: unknown): target is SchemaObject {
   if (!target || typeof target !== 'object' || isReference(target)) return false
-  // A format node keeps only some keywords, which differ per format, so a formatted target keeps the reference.
-  if (Object.keys(target).some((key) => compositionKeys.has(key) || key === 'format')) return false
+  if (Object.keys(target).some((key) => compositionKeys.has(key))) return false
   const { type } = target as SchemaObject
   const types = (Array.isArray(type) ? type : [type]).filter((entry) => entry !== 'null')
 
@@ -230,8 +229,21 @@ function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
   if (key === 'format') return target.type === 'string' && Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
+  if (typeof target.format === 'string') return formatKeeps(target.format).has(key)
 
   return narrowingKeys.has(key)
+}
+
+const lengthKeys = new Set(['minLength', 'maxLength'])
+const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
+
+/** The keywords the node for `format` keeps: lengths for an email, URL or UUID, bounds for a numeric format, none otherwise. */
+function formatKeeps(format: string): Set<string> {
+  const type = getFormatType(format)
+  if (type === 'email' || type === 'url' || type === 'uuid') return lengthKeys
+  if (type === 'number' || type === 'integer') return numericKeys
+
+  return new Set()
 }
 
 /** The target with the keywords next to a `$ref` on top. */
