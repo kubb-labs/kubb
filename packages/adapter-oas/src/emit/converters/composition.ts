@@ -133,6 +133,19 @@ const narrowingKeys = new Set([
   'uniqueItems',
 ])
 
+const lengthKeys = new Set(['minLength', 'maxLength'])
+const stringKeys = new Set(['minLength', 'maxLength', 'pattern'])
+const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
+
+/** The keywords a format node keeps, by the type `getFormatType` gives the format. */
+const keptByFormatType: Record<string, Set<string>> = {
+  email: lengthKeys,
+  url: lengthKeys,
+  uuid: lengthKeys,
+  number: numericKeys,
+  integer: numericKeys,
+}
+
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
 /** Keywords that make a schema a composition or a fixed set of values. */
@@ -155,7 +168,7 @@ export function convertNarrowedRef({ schema, name, parse, refs, document }: Conv
   if (isLegacyDocument(document)) return undefined
   const { $ref, ...keywords } = schema
 
-  return parseNarrowed({ $ref: $ref! }, keywords, { name, parse, refs })
+  return parseNarrowed({ member: { $ref: $ref! }, keywords, name, parse, refs })
 }
 
 /**
@@ -166,29 +179,31 @@ export function convertNarrowedAllOf({ schema, name, parse, refs }: ConvertConte
   if (hasConditionalMember) return undefined
   const { allOf, ...keywords } = mergeAnnotations(schema)
 
-  return allOf?.length === 1 ? parseNarrowed(allOf[0], keywords, { name, parse, refs }) : undefined
+  return allOf?.length === 1 ? parseNarrowed({ member: allOf[0], keywords, name, parse, refs }) : undefined
 }
 
 /**
  * Follows `member` through aliases to a plain string, number or array target, checks that every keyword next to it
  * can merge, and parses the merge once per target and keywords. A target already being parsed keeps the reference.
  */
-function parseNarrowed(
-  member: unknown,
-  keywords: SchemaObject,
-  { name, parse, refs }: { name: ConvertContext['name']; parse: ConvertContext['parse']; refs: Refs },
-): ast.SchemaNode | undefined {
+function parseNarrowed({
+  member,
+  keywords,
+  name,
+  parse,
+  refs,
+}: Pick<ConvertContext, 'name' | 'parse' | 'refs'> & { member: unknown; keywords: SchemaObject }): ast.SchemaNode | undefined {
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
   // A new `format` node drops the narrowing keywords next to it that it does not keep, such as `pattern` on an email.
   const format = usage.find(([key]) => key === 'format')?.[1]
-  if (typeof format === 'string' && usage.some(([key]) => key !== 'format' && narrowingKeys.has(key) && !formatKeeps(format, 'string').has(key)))
+  if (typeof format === 'string' && usage.some(([key]) => key !== 'format' && narrowingKeys.has(key) && !formatKeeps({ format, type: 'string' }).has(key)))
     return undefined
 
-  const { ref, target } = resolveAliasTarget(member, refs)
-  if (!isNarrowable(target) || !usage.every(([key, value]) => canMerge(target, key, value))) return undefined
+  const { ref, target } = resolveAliasTarget({ member, refs })
+  if (!isNarrowable(target) || !usage.every(([key, value]) => canMerge({ target, key, value }))) return undefined
 
-  const parseMerged = () => parse({ schema: mergeKeywords(target, usage), name })
+  const parseMerged = () => parse({ schema: mergeKeywords({ target, usage }), name })
   if (!ref) return parseMerged()
 
   return refs.resolveMergedNode(ref, JSON.stringify([ref, name ?? null, usage]), parseMerged) ?? undefined
@@ -198,7 +213,7 @@ function parseNarrowed(
  * Follows aliases, schemas that are only a `$ref`, to the schema they end at. A `$ref` with keywords of its own ends the walk.
  * `ref` is the last `$ref` in the chain, since an alias adds no keywords of its own.
  */
-function resolveAliasTarget(member: unknown, refs: Refs): { ref: string | undefined; target: unknown } {
+function resolveAliasTarget({ member, refs }: { member: unknown; refs: Refs }): { ref: string | undefined; target: unknown } {
   const seen = new Set<string>()
   let ref: string | undefined
   let target = member
@@ -227,10 +242,10 @@ function isOverride(key: string): boolean {
 }
 
 /** Whether a keyword next to a `$ref` merges into the target without changing how the target parses. */
-function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
+function canMerge({ target, key, value }: { target: SchemaObject; key: string; value: unknown }): boolean {
   if (isOverride(key)) return true
   // A format node drops the keywords it does not keep, even one the target already has.
-  if (typeof target.format === 'string' && key !== 'format' && !formatKeeps(target.format, target.type).has(key)) return false
+  if (typeof target.format === 'string' && key !== 'format' && !formatKeeps({ format: target.format, type: target.type }).has(key)) return false
   const own = (target as Record<string, unknown>)[key]
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
@@ -239,24 +254,18 @@ function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   return narrowingKeys.has(key)
 }
 
-const lengthKeys = new Set(['minLength', 'maxLength'])
-const stringKeys = new Set(['minLength', 'maxLength', 'pattern'])
-const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
-
 /** The keywords the node for `format` on a `type` schema keeps, matching what `convertFormat` builds. */
-function formatKeeps(format: string, type: SchemaObject['type']): Set<string> {
+function formatKeeps({ format, type }: { format: string; type: SchemaObject['type'] }): Set<string> {
   if (type === 'string' && numericFormats.has(format)) return stringKeys
   if (format === 'int64' || format === 'uint64') return numericKeys
   const formatType = getFormatType(format)
-  if (formatType === 'email' || formatType === 'url' || formatType === 'uuid') return lengthKeys
-  if (formatType === 'number' || formatType === 'integer') return numericKeys
   if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
 
-  return new Set()
+  return (formatType && keptByFormatType[formatType]) ?? new Set()
 }
 
 /** The target with the keywords next to a `$ref` on top. */
-function mergeKeywords(target: SchemaObject, usage: Array<[string, unknown]>): SchemaObject {
+function mergeKeywords({ target, usage }: { target: SchemaObject; usage: Array<[string, unknown]> }): SchemaObject {
   const keys = new Set(usage.map(([key]) => key))
   const replaced = new Set(spellings.filter((group) => group.some((key) => keys.has(key))).flat())
   const kept = Object.entries(target).filter(([key]) => !replaced.has(key))
