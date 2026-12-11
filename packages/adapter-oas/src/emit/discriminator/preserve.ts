@@ -54,6 +54,13 @@ export function includeOwnName({
 }
 
 /**
+ * Reads the discriminator property type from the parent, then from the child when the parent declares none.
+ */
+function discriminantTypeOf({ deref, propertyName, childRef, refs }: { deref: SchemaObject; propertyName: string; childRef: string; refs: Refs }): unknown {
+  return propertyTypeOf({ schema: deref, propertyName, refs }) ?? propertyTypeOf({ schema: { $ref: childRef }, propertyName, refs })
+}
+
+/**
  * Reads the values a plain discriminated parent maps to `childRef`, or `undefined` when none map to it.
  */
 function ownDiscriminantValues({
@@ -72,7 +79,7 @@ function ownDiscriminantValues({
   if (!keys.length) return undefined
 
   const { propertyName } = discriminator
-  const propertyType = propertyTypeOf({ schema: deref, propertyName, refs }) ?? propertyTypeOf({ schema: { $ref: childRef }, propertyName, refs })
+  const propertyType = discriminantTypeOf({ deref, propertyName, childRef, refs })
 
   return { propertyName, values: typedKeys({ keys: [...new Set(keys)], propertyType }) }
 }
@@ -94,7 +101,7 @@ function mappedDiscriminantValues({
   refs: Refs
 }): { propertyName: string; values: Array<DiscriminatorValue> } {
   const { propertyName } = discriminator
-  const propertyType = propertyTypeOf({ schema: deref, propertyName, refs }) ?? propertyTypeOf({ schema: { $ref: childRef }, propertyName, refs })
+  const propertyType = discriminantTypeOf({ deref, propertyName, childRef, refs })
 
   return { propertyName, values: typedKeys({ keys: values, propertyType }) }
 }
