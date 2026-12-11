@@ -3,7 +3,7 @@ import { enumExtensionKeys, getFormatType } from '../constants.ts'
 import { isBinary, isReference } from '../oas.ts'
 import type { Refs } from '../refs.ts'
 import type { AdapterOasResolvedOptions, Document, SchemaObject } from '../types.ts'
-import { convertAllOf, convertMultiType, convertNot, convertRef, convertUnion } from './converters/composition.ts'
+import { convertAllOf, convertMultiType, convertNarrowedAllOf, convertNarrowedRef, convertNot, convertRef, convertUnion } from './converters/composition.ts'
 import {
   convertBlob,
   convertConst,
@@ -95,8 +95,11 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
 export const schemaRules: Array<SchemaRule> = [
   // `not: true` rejects every value. `not: false` rejects none, so it is left out.
   { match: ({ schema }) => schema.not === true || (typeof schema.not === 'object' && schema.not !== null), convert: convertNot },
-  { match: ({ schema }) => isReference(schema) && !('const' in schema && schema.const !== undefined), convert: convertRef },
-  { match: ({ schema }) => !!schema.allOf?.length, convert: convertAllOf },
+  {
+    match: ({ schema }) => isReference(schema) && !('const' in schema && schema.const !== undefined),
+    convert: (context) => convertNarrowedRef(context) ?? convertRef(context),
+  },
+  { match: ({ schema }) => !!schema.allOf?.length, convert: (context) => convertNarrowedAllOf(context) ?? convertAllOf(context) },
   { match: ({ schema }) => !!(schema.oneOf?.length || schema.anyOf?.length), convert: convertUnion },
   { match: ({ schema }) => 'const' in schema && schema.const !== undefined, convert: convertConst },
   { match: ({ schema }) => Array.isArray(schema.type) && schema.type.filter((t) => t !== 'null').length > 1, convert: convertMultiType },
