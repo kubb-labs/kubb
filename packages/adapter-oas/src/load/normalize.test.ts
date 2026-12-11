@@ -227,6 +227,68 @@ describe('parseFromConfig exclusive bounds', () => {
   })
 })
 
+describe('parseFromConfig nullable enums', () => {
+  const colors = { type: 'string', enum: ['red', 'green'] }
+  const document = (openapi: string, schemas: Record<string, unknown>) => ({ openapi, info: { title: 't', version: '1' }, paths: {}, components: { schemas } })
+
+  it.each([
+    { version: 'OpenAPI 3.0 with nullable', openapi: '3.0.3', schema: { ...colors, nullable: true }, expected: ['red', 'green', null] },
+    { version: 'OpenAPI 3.1 with a null type', openapi: '3.1.0', schema: { type: ['string', 'null'], enum: ['red', 'green'] }, expected: ['red', 'green'] },
+  ])('reads the enum of a nullable string in $version', async ({ openapi, schema, expected }) => {
+    const doc = await parseFromConfig({ type: 'data', data: document(openapi, { Plain: schema }) })
+
+    expect((doc.components?.schemas?.['Plain'] as SchemaObject).enum).toStrictEqual(expected)
+  })
+
+  it('adds null to a Swagger 2.0 enum marked x-nullable or typed with null', async () => {
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: {
+        swagger: '2.0',
+        info: { title: 't', version: '1' },
+        paths: {},
+        definitions: { Marked: { ...colors, 'x-nullable': true }, Typed: { type: ['string', 'null'], enum: ['red'] } },
+      },
+    })
+    const schemas = doc.components?.schemas as Record<string, SchemaObject>
+
+    expect(schemas['Marked']?.type).toStrictEqual(['string', 'null'])
+    expect(schemas['Marked']?.enum).toStrictEqual(['red', 'green', null])
+    expect(schemas['Typed']?.enum).toStrictEqual(['red', null])
+  })
+
+  it('adds null to the enum of a union with a nullable member in OpenAPI 3.0, and leaves a 3.1 union alone', async () => {
+    const schemas = {
+      NullableColor: { ...colors, nullable: true },
+      Union: { oneOf: [{ $ref: '#/components/schemas/NullableColor' }], enum: ['red'] },
+      Plain: { oneOf: [{ $ref: '#/components/schemas/Color' }], enum: ['red'] },
+      Color: colors,
+    }
+    const legacy = await parseFromConfig({ type: 'data', data: document('3.0.3', structuredClone(schemas)) })
+    const native = await parseFromConfig({
+      type: 'data',
+      data: document('3.1.0', { ...structuredClone(schemas), NullableColor: { type: ['string', 'null'], enum: ['red', 'green'] } }),
+    })
+
+    expect((legacy.components?.schemas?.['Union'] as SchemaObject).enum).toStrictEqual(['red', null])
+    expect((legacy.components?.schemas?.['Plain'] as SchemaObject).enum).toStrictEqual(['red'])
+    expect((native.components?.schemas?.['Union'] as SchemaObject).enum).toStrictEqual(['red'])
+  })
+
+  it('leaves an enum, a default and an example of a nullable schema alone as values', async () => {
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: document('3.0.3', {
+        Item: { type: 'object', properties: { enum: { type: 'string', nullable: true, enum: ['a'], example: { enum: ['x'], nullable: true } } } },
+      }),
+    })
+    const property = (doc.components?.schemas?.['Item'] as SchemaObject).properties?.['enum'] as SchemaObject
+
+    expect(property.enum).toStrictEqual(['a', null])
+    expect(property.examples).toStrictEqual([{ enum: ['x'], nullable: true }])
+  })
+})
+
 describe('validateDocument', () => {
   const invalidSchema: Document = {
     openapi: '3.0.3',

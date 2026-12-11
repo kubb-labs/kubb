@@ -7,8 +7,8 @@ import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
 import { bundle } from 'api-ref-bundler'
 import { namedEntryKeys } from '../constants.ts'
-import { markLegacyDocument } from '../oas.ts'
-import { createRefs } from '../refs.ts'
+import { isReference, markLegacyDocument } from '../oas.ts'
+import { createRefs, type Refs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
 import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
@@ -285,31 +285,75 @@ const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const'])
 
 const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
 
+type NormalizeContext = {
+  legacy: boolean
+  getRefs: () => Refs
+}
+
+function hasNullType(type: unknown): boolean {
+  return type === 'null' || (Array.isArray(type) && type.includes('null'))
+}
+
+function getMainType(type: unknown): unknown {
+  return Array.isArray(type) ? (type.find((entry) => entry !== 'null') ?? type[0]) : type
+}
+
+function allowsNull(schema: unknown): boolean {
+  if (!schema || typeof schema !== 'object' || isReference(schema)) return false
+  const { nullable, type, 'x-nullable': extensionNullable } = schema as Record<string, unknown>
+
+  return (nullable ?? extensionNullable) === true || hasNullType(type)
+}
+
 /**
- * Drops a boolean `exclusiveMinimum` or `exclusiveMaximum` from one schema. The upgrade turns the
- * 3.0 form into a number, so a boolean left over comes from a 3.1 document, where it means nothing.
+ * Whether a schema upgraded from 3.0 allows `null` next to an `enum` that leaves it out. In 3.0 `nullable`
+ * allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a member is.
  */
-function normalizeSchema(schema: Record<string, unknown>): void {
+function isNullableEnum(schema: Record<string, unknown>, { getRefs }: NormalizeContext): boolean {
+  if (hasNullType(schema.type)) return getMainType(schema.type) !== 'array'
+  const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
+  if (!members.length) return false
+  if (allowsNull(schema)) return true
+
+  return members.some((member) => allowsNull(isReference(member) ? getRefs().resolve(member.$ref, { report: false }) : member))
+}
+
+/**
+ * Rewrites one schema to what the converters read.
+ *
+ * A boolean `exclusiveMinimum` or `exclusiveMaximum` is dropped: the upgrade turns the 3.0 form into a
+ * number, so a boolean left over comes from a 3.1 document, where it means nothing.
+ *
+ * In a document upgraded from 3.0, a nullable `enum` gains `null`, so the 3.1 reading of an `enum` without it
+ * does not apply.
+ */
+function normalizeSchema(schema: Record<string, unknown>, context: NormalizeContext): void {
   if (typeof schema.exclusiveMinimum === 'boolean') delete schema.exclusiveMinimum
   if (typeof schema.exclusiveMaximum === 'boolean') delete schema.exclusiveMaximum
+  if (!context.legacy) return
+
+  const values = schema.enum
+  if (!Array.isArray(values) || values.includes(null) || !isNullableEnum(schema, context)) return
+  if (values.length) schema.enum = [...values, null]
+  else delete schema.enum
 }
 
 /**
  * Walks the schemas of `node` in place, leaving examples, defaults, enum values and `x-` extensions alone.
  * `inMap` is true while `node` is a map whose keys are names the author chose.
  */
-function normalizeKeywords(node: unknown, inMap = false): void {
+function normalizeKeywords(node: unknown, context: NormalizeContext, inMap = false): void {
   if (!node || typeof node !== 'object') return
   if (Array.isArray(node)) {
-    for (const item of node) normalizeKeywords(item)
+    for (const item of node) normalizeKeywords(item, context)
     return
   }
 
   const record = node as Record<string, unknown>
-  if (!inMap) normalizeSchema(record)
+  if (!inMap) normalizeSchema(record, context)
   for (const key of Object.keys(record)) {
     if (!inMap && (dataKeys.has(key) || key.startsWith('x-'))) continue
-    normalizeKeywords(record[key], !inMap && mapKeys.has(key))
+    normalizeKeywords(record[key], context, !inMap && mapKeys.has(key))
   }
 }
 
@@ -336,7 +380,8 @@ function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolea
   const legacy = declared !== undefined && /^(2|3\.0)(\.|$)/.test(String(declared))
   try {
     const document = upgrade(raw, '3.1') as Document
-    normalizeKeywords(document)
+    let refs: Refs | undefined
+    normalizeKeywords(document, { legacy, getRefs: () => (refs ??= createRefs(document)) })
     if (legacy) markLegacyDocument(document)
     return document
   } catch (error) {

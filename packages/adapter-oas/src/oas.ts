@@ -4,7 +4,7 @@ import type { DiscriminatorObject, Document, ReferenceObject, SchemaObject } fro
 const legacyDocuments = new WeakSet<Document>()
 
 /**
- * Marks a document upgraded from Swagger 2.0 or OpenAPI 3.0, so its enums keep the loose `nullable` reading.
+ * Marks a document upgraded from Swagger 2.0 or OpenAPI 3.0, which ignores keywords next to a `$ref`.
  */
 export function markLegacyDocument(document: Document): void {
   legacyDocuments.add(document)
@@ -22,15 +22,16 @@ export function isLegacyDocument(document: Document | undefined): boolean {
  *
  * Recognizes all nullable signals across OAS versions: `nullable: true` (OAS 3.0),
  * `x-nullable: true` (vendor extension), `type: 'null'`, and `type: ['null', ...]` (OAS 3.1).
- * A sibling `enum` without `null` makes the schema non-nullable, except in documents upgraded from 3.0.
+ * A sibling `enum` without `null` makes the schema non-nullable. The loader adds `null` to the enum of a
+ * schema upgraded from 3.0, where `nullable` allows `null` next to an `enum` without it.
  */
-export function isNullable(schema?: SchemaObject & { 'x-nullable'?: boolean }, document?: Document): boolean {
+export function isNullable(schema?: SchemaObject & { 'x-nullable'?: boolean }): boolean {
   const explicitNullable = schema?.nullable ?? schema?.['x-nullable']
   if (explicitNullable === true) return true
 
   const schemaType = schema?.type
   const typeAllowsNull = schemaType === 'null' || (Array.isArray(schemaType) && schemaType.includes('null'))
-  if (typeAllowsNull && Array.isArray(schema?.enum) && !schema.enum.includes(null)) return isLegacyDocument(document)
+  if (typeAllowsNull && Array.isArray(schema?.enum) && !schema.enum.includes(null)) return false
 
   return typeAllowsNull
 }

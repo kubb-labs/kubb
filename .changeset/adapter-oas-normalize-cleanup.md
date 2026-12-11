@@ -2,4 +2,4 @@
 '@kubb/adapter-oas': patch
 ---
 
-Clean up how `@kubb/adapter-oas` reads older specs. The loader now removes a boolean `exclusiveMinimum` or `exclusiveMaximum` from a loaded document, so the schema converters read only the numeric OpenAPI 3.1 form. Generated output does not change.
+Clean up how `@kubb/adapter-oas` reads older specs. The loader now removes a boolean `exclusiveMinimum` or `exclusiveMaximum` from a loaded document, and adds `null` to the `enum` of a nullable schema from a Swagger 2.0 or OpenAPI 3.0 document. The schema converters no longer carry those cases themselves. Generated output does not change.

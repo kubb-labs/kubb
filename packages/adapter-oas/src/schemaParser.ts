@@ -94,7 +94,7 @@ export class SchemaParser {
 
   #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
     const options = this.#options
-    const nullable = isNullable(schema, this.#document) || undefined
+    const nullable = isNullable(schema) || undefined
     const defaultValue = schema.default === null && nullable ? undefined : schema.default
     const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
 
