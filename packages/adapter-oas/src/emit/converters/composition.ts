@@ -210,7 +210,8 @@ function resolveAliasTarget(member: unknown, refs: Refs): { ref: string | undefi
 /** Whether the target is one plain string, number or array schema. */
 function isNarrowable(target: unknown): target is SchemaObject {
   if (!target || typeof target !== 'object' || isReference(target)) return false
-  if (Object.keys(target).some((key) => compositionKeys.has(key))) return false
+  // A format node keeps only some keywords, which differ per format, so a formatted target keeps the reference.
+  if (Object.keys(target).some((key) => compositionKeys.has(key) || key === 'format')) return false
   const { type } = target as SchemaObject
   const types = (Array.isArray(type) ? type : [type]).filter((entry) => entry !== 'null')
 
@@ -228,7 +229,7 @@ function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   const own = (target as Record<string, unknown>)[key]
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
-  if (key === 'format') return Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
+  if (key === 'format') return target.type === 'string' && Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
 
   return narrowingKeys.has(key)
 }

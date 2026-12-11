@@ -257,6 +257,7 @@ describe('keywords next to a $ref', () => {
         Switches: { type: 'array', items: { type: 'string', enum: ['on', 'off'] } },
         Anything: true,
         Positive: { type: 'number', minimum: 0 },
+        Email: { type: 'string', format: 'email' },
         Sampled: { type: 'string', examples: ['base'] },
         NotNullText: { type: 'string', nullable: false },
       },
@@ -316,6 +317,9 @@ describe('keywords next to a $ref', () => {
       { title: 'a target with another bound', target: 'Short', keywords: { maxLength: 30 } },
       { title: 'a pattern a new format would drop', target: 'CompanyMail', keywords: { format: 'email' } },
       { title: 'a pattern next to it that a new format would drop', target: 'Text', keywords: { format: 'email', pattern: '@x$' } },
+      { title: 'a formatted target that would drop the pattern', target: 'Email', keywords: { pattern: '^a' } },
+      { title: 'a number a new format would turn into a string', target: 'Count', keywords: { format: 'email' } },
+      { title: 'an array a new format would turn into a string', target: 'Tags', keywords: { format: 'email' } },
       { title: 'items the usage would replace', target: 'Switches', keywords: { maxItems: 3, items: { type: 'string' as const } } },
       { title: 'a boolean schema', target: 'Anything', keywords: { maxLength: 2 } },
       {
