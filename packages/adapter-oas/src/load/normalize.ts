@@ -281,6 +281,38 @@ export async function parseFromConfig(
   return upgradeDocument(raw, { pathRefs: scans.get(raw)?.pathRefs ?? true })
 }
 
+const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const'])
+
+const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
+
+/**
+ * Drops a boolean `exclusiveMinimum` or `exclusiveMaximum` from one schema. The upgrade turns the
+ * 3.0 form into a number, so a boolean left over comes from a 3.1 document, where it means nothing.
+ */
+function normalizeSchema(schema: Record<string, unknown>): void {
+  if (typeof schema.exclusiveMinimum === 'boolean') delete schema.exclusiveMinimum
+  if (typeof schema.exclusiveMaximum === 'boolean') delete schema.exclusiveMaximum
+}
+
+/**
+ * Walks the schemas of `node` in place, leaving examples, defaults, enum values and `x-` extensions alone.
+ * `inMap` is true while `node` is a map whose keys are names the author chose.
+ */
+function normalizeKeywords(node: unknown, inMap = false): void {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) {
+    for (const item of node) normalizeKeywords(item)
+    return
+  }
+
+  const record = node as Record<string, unknown>
+  if (!inMap) normalizeSchema(record)
+  for (const key of Object.keys(record)) {
+    if (!inMap && (dataKeys.has(key) || key.startsWith('x-'))) continue
+    normalizeKeywords(record[key], !inMap && mapKeys.has(key))
+  }
+}
+
 /** Upgrades Swagger 2.0 or OpenAPI 3.0 to 3.1. `pathRefs: false` skips the `#/paths/` ref walk. */
 function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolean } = {}): Document {
   // Unquoted `swagger: 2.0` parses as the number 2, which `upgrade` does not recognise as a version.
@@ -304,6 +336,7 @@ function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolea
   const legacy = declared !== undefined && /^(2|3\.0)(\.|$)/.test(String(declared))
   try {
     const document = upgrade(raw, '3.1') as Document
+    normalizeKeywords(document)
     if (legacy) markLegacyDocument(document)
     return document
   } catch (error) {

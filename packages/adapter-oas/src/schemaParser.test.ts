@@ -805,12 +805,6 @@ describe('parseSchema constraints', () => {
   })
 
   it.each([
-    {
-      title: 'a boolean exclusiveMinimum (OAS 3.0 style) on a number',
-      schema: { type: 'number', exclusiveMinimum: true },
-      type: 'number',
-      keys: ['exclusive', 'exclusiveMinimum'],
-    },
     { title: 'minimum and maximum on a uuid string', schema: { type: 'string', format: 'uuid', minimum: 0, maximum: 1 }, type: 'uuid', keys: ['min', 'max'] },
   ] satisfies Array<{ title: string; schema: SchemaObject; type: string; keys: Array<string> }>)('ignores $title', ({ schema, type, keys }) => {
     const node = parseSchema(emptyCtx, { schema }) as unknown as Record<string, unknown>

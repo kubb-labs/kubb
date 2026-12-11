@@ -180,6 +180,53 @@ describe('parseFromConfig', () => {
   })
 })
 
+describe('parseFromConfig exclusive bounds', () => {
+  const schema = { type: 'integer', minimum: 1, exclusiveMinimum: true, maximum: 9, exclusiveMaximum: false }
+
+  it.each([
+    {
+      version: 'Swagger 2.0',
+      data: { swagger: '2.0', info: { title: 't', version: '1' }, paths: {}, definitions: { Count: schema } },
+      expected: { type: 'integer', exclusiveMinimum: 1, maximum: 9 },
+    },
+    {
+      version: 'OpenAPI 3.0',
+      data: { openapi: '3.0.3', info: { title: 't', version: '1' }, paths: {}, components: { schemas: { Count: schema } } },
+      expected: { type: 'integer', exclusiveMinimum: 1, maximum: 9 },
+    },
+    {
+      version: 'OpenAPI 3.1',
+      data: { openapi: '3.1.0', info: { title: 't', version: '1' }, paths: {}, components: { schemas: { Count: schema } } },
+      expected: { type: 'integer', minimum: 1, maximum: 9 },
+    },
+  ])('reads a boolean bound in $version as $expected', async ({ data, expected }) => {
+    const doc = await parseFromConfig({ type: 'data', data: structuredClone(data) })
+
+    expect(doc.components?.schemas?.['Count']).toStrictEqual(expected)
+  })
+
+  it('keeps a numeric bound, a property named like a bound, and an example that looks like one', async () => {
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: {
+        openapi: '3.1.0',
+        info: { title: 't', version: '1' },
+        paths: {},
+        components: {
+          schemas: { Count: { type: 'integer', exclusiveMinimum: 0, example: { exclusiveMinimum: true }, properties: { exclusiveMinimum: true } } },
+        },
+      },
+    })
+
+    expect(doc.components?.schemas?.['Count']).toStrictEqual({
+      type: 'integer',
+      exclusiveMinimum: 0,
+      example: { exclusiveMinimum: true },
+      properties: { exclusiveMinimum: true },
+    })
+  })
+})
+
 describe('validateDocument', () => {
   const invalidSchema: Document = {
     openapi: '3.0.3',

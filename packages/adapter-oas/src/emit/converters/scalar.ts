@@ -35,12 +35,11 @@ function getPrimitiveType(type: string | undefined): ast.PrimitiveSchemaType {
   return 'string'
 }
 
-/** Shared by number, integer and bigint nodes; the exclusive bounds keep only the OAS 3.1 numeric form. */
+/** Shared by number, integer and bigint nodes. */
 function getNumericConstraints(
   schema: SchemaObject,
 ): Pick<ast.NumberSchemaNode, 'min' | 'max' | 'exclusive' | 'exclusiveMinimum' | 'exclusiveMaximum' | 'multipleOf'> {
-  const exclusiveMinimum = typeof schema.exclusiveMinimum === 'number' ? schema.exclusiveMinimum : undefined
-  const exclusiveMaximum = typeof schema.exclusiveMaximum === 'number' ? schema.exclusiveMaximum : undefined
+  const { exclusiveMinimum, exclusiveMaximum } = schema as { exclusiveMinimum?: number; exclusiveMaximum?: number }
   const hasExclusive = exclusiveMinimum !== undefined || exclusiveMaximum !== undefined
   return {
     min: schema.minimum,
