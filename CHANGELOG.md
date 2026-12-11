@@ -1,5 +1,27 @@
 # Changelog
 
+## v5.41.5 — Dec 11, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- In OpenAPI 3.1, a base schema with a `discriminator` mapping now types its discriminator property as the mapped values plus its own schema name, such as `'circle' | 'Base'`. The base stays valid on its own. Children that extend it through `allOf` stay narrowed to their own values. Output for Swagger 2.0 and OpenAPI 3.0 documents does not change. ([#5000](https://github.com/kubb-labs/kubb/pull/5000), [`81af40a`](https://github.com/kubb-labs/kubb/commit/81af40a64871bc637104892592caf512b592a1ca))
+- Clean up how `@kubb/adapter-oas` reads older specs. The loader now removes a boolean `exclusiveMinimum` or `exclusiveMaximum` from a loaded document, and adds `null` to the `enum` of a nullable schema from a Swagger 2.0 or OpenAPI 3.0 document. The schema converters no longer check the document version for enums. Generated output does not change, except for an empty `enum` on a nullable schema in such a document, which now holds `null`. ([#5001](https://github.com/kubb-labs/kubb/pull/5001), [`f6110e1`](https://github.com/kubb-labs/kubb/commit/f6110e13d0cc43e7c5576994ec4e4fdccb5abcec))
+- Kubb now reports the `KUBB_INFERRED_TYPE` warning, with the schema name, when a schema has no `type` and Kubb infers a string or number from keywords such as `minLength`, `pattern`, `minimum`, or `contentMediaType`. Add `type` to the schema to silence it. ([#5000](https://github.com/kubb-labs/kubb/pull/5000), [`81af40a`](https://github.com/kubb-labs/kubb/commit/81af40a64871bc637104892592caf512b592a1ca))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Kubb now reports the `KUBB_INFERRED_TYPE` warning, with the schema name, when a schema has no `type` and Kubb infers a string or number from keywords such as `minLength`, `pattern`, `minimum`, or `contentMediaType`. Add `type` to the schema to silence it. ([#5000](https://github.com/kubb-labs/kubb/pull/5000), [`81af40a`](https://github.com/kubb-labs/kubb/commit/81af40a64871bc637104892592caf512b592a1ca))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.4 — Dec 11, 2026
 
 ### @kubb/adapter-oas
