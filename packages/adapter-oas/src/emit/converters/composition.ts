@@ -1,5 +1,5 @@
 import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getFormatType, numericFormats, SCHEMA_REF_PREFIX } from '../../constants.ts'
+import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats, numericKeys, SCHEMA_REF_PREFIX, stringKeys } from '../../constants.ts'
 import { getExternalDocs, isDiscriminator, isLegacyDocument, isReference, pickExtensions } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
@@ -117,26 +117,6 @@ function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<stri
   return next
 }
 
-/** Keywords that narrow a string, number or array value. */
-const narrowingKeys = new Set([
-  'format',
-  'minLength',
-  'maxLength',
-  'pattern',
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'multipleOf',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-])
-
-const lengthKeys = new Set(['minLength', 'maxLength'])
-const stringKeys = new Set(['minLength', 'maxLength', 'pattern'])
-const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
-
 /** The keywords a format node keeps, by the type `getFormatType` gives the format. */
 const keptByFormatType = {
   email: lengthKeys,
@@ -144,7 +124,7 @@ const keptByFormatType = {
   uuid: lengthKeys,
   number: numericKeys,
   integer: numericKeys,
-} as const satisfies Record<string, Set<string>>
+} as const satisfies Record<string, ReadonlySet<string>>
 
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
@@ -286,7 +266,7 @@ function canMerge({ target, format, key, value }: { target: SchemaObject; format
 }
 
 /** The keywords the node for `format` on a `type` schema keeps, matching what `convertFormat` builds. */
-function formatKeeps({ format, type }: { format: string; type: SchemaObject['type'] }): Set<string> {
+function formatKeeps({ format, type }: { format: string; type: SchemaObject['type'] }): ReadonlySet<string> {
   if (type === 'string' && numericFormats.has(format)) return stringKeys
   const formatType = format === 'int64' || format === 'uint64' ? 'integer' : getFormatType(format)
   if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
@@ -394,7 +374,7 @@ export function convertNot({ schema, name, nullable, defaultValue, parse }: Conv
 /**
  * Keywords that describe a schema or conditionally constrain it, but add no structure.
  */
-const annotationKeys = new Set(['description', 'title', 'example', 'examples', 'default', 'deprecated', 'readOnly', 'writeOnly', 'if', 'then', 'else'])
+const annotationKeys = new Set([...metaDataKeys, 'if', 'then', 'else'])
 
 /**
  * Moves `allOf` members that hold only annotations or `if`/`then`/`else` onto the parent, so they do

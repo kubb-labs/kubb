@@ -1,4 +1,5 @@
 import type { ast } from '@kubb/kit'
+import { metaDataKeys } from './constants.ts'
 import type { DiscriminatorObject, Document, ReferenceObject, SchemaObject } from './types.ts'
 
 const legacyDocuments = new WeakSet<Document>()
@@ -99,7 +100,7 @@ export function isBinary(schema: SchemaObject): boolean {
 /**
  * Keywords that only annotate a schema. A schema with nothing else does not constrain the value.
  */
-const annotationKeywords = new Set(['title', 'description', 'default', 'example', 'examples', 'deprecated', 'readOnly', 'writeOnly', 'externalDocs'])
+const annotationKeywords = new Set([...metaDataKeys, 'externalDocs'])
 
 /**
  * Returns the binary schema for a non-JSON entry the OAS 3.1 upgrade emptied out, or `undefined`

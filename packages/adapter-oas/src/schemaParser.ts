@@ -1,5 +1,5 @@
 import { ast } from '@kubb/kit'
-import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
+import { arrayKeywords, DEFAULT_PARSER_OPTIONS } from './constants.ts'
 import { acceptAnyValue, isAnnotationMember } from './emit/converters/composition.ts'
 import { createNode } from './emit/createNode.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
@@ -38,8 +38,6 @@ function hasUnevaluatedSiblings(schema: SchemaObject): boolean {
   if (schema.unevaluatedProperties === undefined && schema.unevaluatedItems === undefined) return false
   return [schema.allOf, schema.anyOf, schema.oneOf, schema.if, schema.dependentSchemas, schema.$ref].some((value) => value !== undefined)
 }
-
-const arrayKeywords = ['minItems', 'maxItems', 'uniqueItems', 'contains'] as const
 
 function isKeyList(value: unknown): value is Array<string> {
   return Array.isArray(value) && value.length > 0 && value.every((name) => typeof name === 'string')

@@ -63,6 +63,27 @@ export const SUPPORTED_METHODS: ReadonlySet<string> = new Set(['get', 'put', 'po
  */
 export const structuralKeys = new Set(['properties', 'items', 'additionalProperties', 'oneOf', 'anyOf', 'allOf', 'not'] as const)
 
+/** The 2020-12 meta-data vocabulary plus the OpenAPI `example`: keywords that describe a schema and constrain nothing. */
+export const metaDataKeys: ReadonlySet<string> = new Set(['title', 'description', 'default', 'deprecated', 'readOnly', 'writeOnly', 'examples', 'example'])
+
+/** The 2020-12 validation keywords for the length of a string. */
+export const lengthKeys: ReadonlySet<string> = new Set(['minLength', 'maxLength'])
+
+/** The 2020-12 validation keywords for a string: its length and `pattern`. */
+export const stringKeys: ReadonlySet<string> = new Set([...lengthKeys, 'pattern'])
+
+/** The 2020-12 validation keywords for a number. */
+export const numericKeys: ReadonlySet<string> = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
+
+/** The 2020-12 validation keywords that limit the items of an array. */
+export const arrayLimitKeys = ['minItems', 'maxItems', 'uniqueItems'] as const
+
+/** The keywords that only apply to an array: its limits and `contains`. */
+export const arrayKeywords = [...arrayLimitKeys, 'contains'] as const
+
+/** Keywords that narrow a string, number or array value, so a `$ref` or one-member `allOf` can merge them into its target. */
+export const narrowingKeys: ReadonlySet<string> = new Set(['format', ...stringKeys, ...numericKeys, ...arrayLimitKeys])
+
 /**
  * Formats `convertFormat` maps to a dedicated type without going through `formatMap`:
  * `int64`, `uint64` and the date/time family. Keep this in sync with the `convertFormat`
