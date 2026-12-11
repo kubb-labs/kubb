@@ -23,10 +23,23 @@ navigation:
 
 | Key      | Store it as                                        | Used for                                 |
 | -------- | -------------------------------------------------- | ---------------------------------------- |
-| CI       | `KUBB_TOKEN`, a secret only trusted pipelines read | Publishing builds                        |
+| CI       | `KUBB_TOKEN`, a secret only trusted pipelines read | [Publishing builds](#publish-a-build)    |
 | Registry | `KUBB_REGISTRY_TOKEN`, read by `.npmrc`            | [Installing a build](#install-the-build) |
 
 [kubb-labs/action](/docs/5.x/integrations/github-actions#add-the-repository-in-studio) needs no CI key for a repository added in Studio, but a job calling `kubb studio build` directly does.
+
+## Publish a build
+
+Add a job that installs your dependencies and runs `kubb studio build` with the CI key in `KUBB_TOKEN`:
+
+```shell [Terminal]
+npm ci
+KUBB_TOKEN=<ci-key> npx kubb studio build
+```
+
+Run the job on pull requests and on their base branch, such as `main`. The base branch build is what a pull request build is compared with. Skip the job when `KUBB_TOKEN` is not set, so forks and untrusted branches do not fail. A missing `KUBB_TOKEN` exits with code `2`.
+
+Each run uploads one package to the project the CI key belongs to. [Supported providers](#supported-providers) links the setup for each CI, and [Build versions](#build-versions) says which version the build gets.
 
 ## Supported providers
 
