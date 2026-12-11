@@ -1676,6 +1676,18 @@ describe('discriminator base type', () => {
     expect(ast.schema.narrow(base!.properties.find((property) => property.name === 'kind')!.schema, 'enum')?.enumValues).toStrictEqual(['circle', 'Base'])
   })
 
+  it.each(['preserve', 'propagate'] as const)('keeps the declared enum of the discriminator property in OpenAPI 3.1 with %s', async (discriminator) => {
+    const spec = shapeSpec('3.1.0')
+    ;(spec.components.schemas.Base.properties.kind as Record<string, unknown>).enum = ['circle']
+    const { node } = await adapterOas({ validate: false, discriminator }).parse({ type: 'data', data: spec })
+    const base = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Base')!,
+      'object',
+    )
+
+    expect(ast.schema.narrow(base!.properties.find((property) => property.name === 'kind')!.schema, 'enum')?.enumValues).toStrictEqual(['circle'])
+  })
+
   it.each(['preserve', 'propagate'] as const)('keeps a child that only references the base as a reference in OpenAPI 3.0 with %s', async (discriminator) => {
     const { circleNode } = await parseShapes({ openapi: '3.0.3', discriminator, circleAllOf: [] })
 
