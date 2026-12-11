@@ -225,11 +225,12 @@ function isOverride(key: string): boolean {
 /** Whether a keyword next to a `$ref` merges into the target without changing how the target parses. */
 function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   if (isOverride(key)) return true
+  // A format node drops the keywords it does not keep, even one the target already has.
+  if (typeof target.format === 'string' && key !== 'format' && !formatKeeps(target.format).has(key)) return false
   const own = (target as Record<string, unknown>)[key]
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
   if (key === 'format') return target.type === 'string' && Object.keys(target).every((targetKey) => targetKey === 'type' || isOverride(targetKey))
-  if (typeof target.format === 'string') return formatKeeps(target.format).has(key)
 
   return narrowingKeys.has(key)
 }
