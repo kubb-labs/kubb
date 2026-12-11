@@ -33,6 +33,31 @@ describe('getOperationId', () => {
   })
 })
 
+describe('getOperations path item $ref', () => {
+  it('resolves a $ref to components.pathItems into its operations', () => {
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'Test', version: '1.0.0' },
+      paths: { '/things': { $ref: '#/components/pathItems/Things' } },
+      components: {
+        pathItems: {
+          Things: {
+            get: { operationId: 'listThings', responses },
+            post: { operationId: 'createThing', responses },
+          },
+        },
+      },
+    } as unknown as Document
+
+    const operations = parseOperations(document)
+
+    expect(operations).toMatchObject([
+      { operationId: 'listThings', method: 'GET', path: '/things' },
+      { operationId: 'createThing', method: 'POST', path: '/things' },
+    ])
+  })
+})
+
 describe('getParameters', () => {
   const limit = { name: 'limit', in: 'query', schema: { type: 'integer' } }
   const petId = { name: 'petId', in: 'path', required: true, schema: { type: 'string' } }

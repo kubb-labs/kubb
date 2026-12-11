@@ -499,13 +499,16 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
   const { name, nullable, defaultValue, parse, refs, discriminatorMode } = context
   const schema = mergeAnnotations(context.schema)
 
-  if (isSingleMemberAllOf(schema)) return convertSingleMemberAllOf({ schema, name, nullable, parse })
-
+  const narrowBase = !isLegacyDocument(context.document)
   const { members: discriminatedAllOf, discriminantValues } = extractDiscriminatedAllOfMembers({
     allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
     name,
     refs,
+    narrowBase,
   })
+
+  if (isSingleMemberAllOf(schema) && !(narrowBase && discriminantValues.length)) return convertSingleMemberAllOf({ schema, name, nullable, parse })
+
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
   const allOfMembers = discriminatedAllOf.map((s) =>
     parse({ schema: (isReference(s) ? s : resolveUnionSchema(s as SchemaObject, siblingProperties)) as SchemaObject, name }),

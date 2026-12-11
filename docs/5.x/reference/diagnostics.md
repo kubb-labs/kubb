@@ -341,6 +341,12 @@ Operations share an `operationId` or generated name, such as `get-pets` and `get
 
 **Fix:** Give each operation its own `operationId`.
 
+### KUBB_INFERRED_TYPE {#kubb-inferred-type}
+
+A schema has no `type`, so Kubb reads it as a string or number from keywords such as `minLength`, `pattern`, `minimum`, or `contentMediaType`.
+
+**Fix:** Add `type` to the schema.
+
 ### KUBB_INVALID_SPEC {#kubb-invalid-spec}
 
 The spec fails OpenAPI schema validation, so output can be wrong. `kubb generate` checks only with the adapter's [`validate: true`](/extensions/kubb-labs/adapter-oas/options#validate), off by default.

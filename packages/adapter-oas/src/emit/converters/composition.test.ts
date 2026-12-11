@@ -259,6 +259,7 @@ describe('keywords next to a $ref', () => {
         Positive: { type: 'number', minimum: 0 },
         Email: { type: 'string', format: 'email' },
         BigCount: { type: 'integer', format: 'int64' },
+        SmallCount: { type: 'integer', format: 'int32' },
         Bytes: { type: 'string', format: 'byte' },
         PatternEmail: { type: 'string', format: 'email', pattern: '^a' },
         Sampled: { type: 'string', examples: ['base'] },
@@ -332,6 +333,12 @@ describe('keywords next to a $ref', () => {
       },
       { title: 'maxLength to an email', target: 'Email', keywords: { maxLength: 10 }, expected: { type: 'email', max: 10 } },
       { title: 'a format and maxLength to a string', target: 'Text', keywords: { format: 'email', maxLength: 10 }, expected: { type: 'email', max: 10 } },
+      {
+        title: 'maximum to an int32 that shares its format',
+        target: 'SmallCount',
+        keywords: { format: 'int32', maximum: 5 },
+        expected: { primitive: 'integer', format: 'int32', max: 5 },
+      },
       { title: 'maximum to an int64', target: 'BigCount', keywords: { maximum: 5 }, expected: { primitive: 'integer', max: 5 } },
       { title: 'maxLength to a byte string', target: 'Bytes', keywords: { maxLength: 10 }, expected: { type: 'string', max: 10 } },
       {
