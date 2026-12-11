@@ -327,6 +327,10 @@ describe('includeOwnName', () => {
     expect(includeOwnName({ keys: ['circle'], propertyType: 'string', schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
   })
 
+  it('adds the name when the property type is not declared', () => {
+    expect(includeOwnName({ keys: ['circle'], propertyType: undefined, schema: base, name: 'Base', document })).toStrictEqual(['circle', 'Base'])
+  })
+
   it('keeps the keys when the property type is not a string', () => {
     expect(includeOwnName({ keys: ['1'], propertyType: 'integer', schema: base, name: 'Base', document })).toStrictEqual(['1'])
   })

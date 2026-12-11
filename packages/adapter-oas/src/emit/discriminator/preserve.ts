@@ -25,8 +25,8 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
 }
 
 /**
- * Adds the schema's own name to the mapping keys when it is a named component with a string
- * discriminator property, since a base without a child is valid on its own.
+ * Adds the schema's own name to the mapping keys when it is a named component whose discriminator
+ * property is a string or has no declared type, since a base without a child is valid on its own.
  * The caller skips documents upgraded from Swagger 2.0 or OpenAPI 3.0.
  */
 export function includeOwnName({
