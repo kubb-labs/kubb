@@ -257,10 +257,13 @@ describe('parseFromConfig nullable enums', () => {
     expect(schemas['Typed']?.enum).toStrictEqual(['red', null])
   })
 
-  it('adds null to the enum of a nullable array in OpenAPI 3.0', async () => {
-    const doc = await parseFromConfig({ type: 'data', data: document('3.0.3', { Lists: { type: 'array', nullable: true, enum: [['a']] } }) })
+  it('leaves the enum of a nullable array alone in OpenAPI 3.0', async () => {
+    const doc = await parseFromConfig({
+      type: 'data',
+      data: document('3.0.3', { Lists: { type: 'array', nullable: true, items: { type: 'string' }, enum: ['a'] } }),
+    })
 
-    expect((doc.components?.schemas?.['Lists'] as SchemaObject).enum).toStrictEqual([['a'], null])
+    expect((doc.components?.schemas?.['Lists'] as SchemaObject).enum).toStrictEqual(['a'])
   })
 
   it('adds null to an enum of a mixed type that lists the array first', async () => {

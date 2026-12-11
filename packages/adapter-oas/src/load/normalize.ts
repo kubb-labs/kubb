@@ -300,6 +300,10 @@ function hasNullType(type: unknown): boolean {
   return type === 'null' || (Array.isArray(type) && type.includes('null'))
 }
 
+function isArrayOnly(type: unknown): boolean {
+  return Array.isArray(type) && type.every((member) => member === 'array' || member === 'null')
+}
+
 function allowsNull(schema: unknown): boolean {
   if (!schema || typeof schema !== 'object' || isReference(schema)) return false
   const { nullable, type, 'x-nullable': extensionNullable } = schema as Record<string, unknown>
@@ -310,9 +314,10 @@ function allowsNull(schema: unknown): boolean {
 /**
  * Whether a schema upgraded from 3.0 allows `null` next to an `enum` that leaves it out. In 3.0 `nullable`
  * allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a member is.
+ * An array-only type is left out, since the converter moves its `enum` into `items` and `null` would make the items nullable.
  */
 function isNullableEnum(schema: Record<string, unknown>, { getRefs }: NormalizeContext): boolean {
-  if (hasNullType(schema.type)) return true
+  if (hasNullType(schema.type)) return !isArrayOnly(schema.type)
   const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
   if (!members.length) return false
   if (allowsNull(schema)) return true

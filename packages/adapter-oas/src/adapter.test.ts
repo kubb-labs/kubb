@@ -1598,3 +1598,22 @@ describe('adapterOas ref targetName', () => {
     expect(ast.ref.getName(responseRef)).toBe('OrderSchema')
   })
 })
+
+describe('nullable array with an enum', () => {
+  it('keeps the items non-nullable in OpenAPI 3.0', async () => {
+    const data = {
+      openapi: '3.0.3',
+      info: { title: 'Lists', version: '1' },
+      paths: {},
+      components: { schemas: { Lists: { type: 'array', nullable: true, items: { type: 'string' }, enum: ['a'] } } },
+    }
+    const { node } = await adapterOas({ validate: false }).parse({ type: 'data', data })
+    const lists = ast.schema.narrow(
+      node.schemas.find((schema) => schema.name === 'Lists')!,
+      'array',
+    )
+
+    expect(lists?.nullable).toBe(true)
+    expect(lists?.items?.[0]?.nullable).not.toBe(true)
+  })
+})
