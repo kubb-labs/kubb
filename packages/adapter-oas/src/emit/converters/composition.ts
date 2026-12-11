@@ -1,5 +1,5 @@
 import { ast, macroDedupeUnion, mergeAdjacentObjectsLazy } from '@kubb/kit'
-import { getFormatType, SCHEMA_REF_PREFIX } from '../../constants.ts'
+import { getFormatType, numericFormats, SCHEMA_REF_PREFIX } from '../../constants.ts'
 import { getExternalDocs, isDiscriminator, isLegacyDocument, isNullable, isReference, pickExtensions } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
@@ -150,7 +150,9 @@ const spellings: Array<ReadonlyArray<string>> = [
 /**
  * Parses `{ $ref, ...keywords }` with the keywords merged into the target, or returns `undefined` to keep the reference.
  */
-export function convertNarrowedRef({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
+export function convertNarrowedRef({ schema, name, parse, refs, document }: ConvertContext): ast.SchemaNode | undefined {
+  // Swagger 2.0 and OpenAPI 3.0 ignore keywords next to a `$ref`. OpenAPI 3.1 follows JSON Schema, which applies them.
+  if (isLegacyDocument(document)) return undefined
   const { $ref, ...keywords } = schema
 
   return parseNarrowed({ $ref: $ref! }, keywords, { name, parse, refs })
@@ -178,8 +180,10 @@ function parseNarrowed(
 ): ast.SchemaNode | undefined {
   const usage = Object.entries(keywords).filter(([key]) => !conditionalKeys.has(key))
   if (!usage.some(([key]) => narrowingKeys.has(key))) return undefined
-  // A new `format` node drops other narrowing keywords next to it, such as `pattern`.
-  if (usage.some(([key]) => key === 'format') && usage.some(([key]) => key !== 'format' && narrowingKeys.has(key))) return undefined
+  // A new `format` node drops the narrowing keywords next to it that it does not keep, such as `pattern` on an email.
+  const format = usage.find(([key]) => key === 'format')?.[1]
+  if (typeof format === 'string' && usage.some(([key]) => key !== 'format' && narrowingKeys.has(key) && !formatKeeps(format, 'string').has(key)))
+    return undefined
 
   const { ref, target } = resolveAliasTarget(member, refs)
   if (!isNarrowable(target) || !usage.every(([key, value]) => canMerge(target, key, value))) return undefined
@@ -226,7 +230,7 @@ function isOverride(key: string): boolean {
 function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   if (isOverride(key)) return true
   // A format node drops the keywords it does not keep, even one the target already has.
-  if (typeof target.format === 'string' && key !== 'format' && !formatKeeps(target.format).has(key)) return false
+  if (typeof target.format === 'string' && key !== 'format' && !formatKeeps(target.format, target.type).has(key)) return false
   const own = (target as Record<string, unknown>)[key]
   if (own !== undefined) return own === value
   // A new `format` parses the merge as that format, whose node can drop the target's other keywords, such as `pattern`.
@@ -236,13 +240,17 @@ function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
 }
 
 const lengthKeys = new Set(['minLength', 'maxLength'])
+const stringKeys = new Set(['minLength', 'maxLength', 'pattern'])
 const numericKeys = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
 
-/** The keywords the node for `format` keeps: lengths for an email, URL or UUID, bounds for a numeric format, none otherwise. */
-function formatKeeps(format: string): Set<string> {
-  const type = getFormatType(format)
-  if (type === 'email' || type === 'url' || type === 'uuid') return lengthKeys
-  if (type === 'number' || type === 'integer') return numericKeys
+/** The keywords the node for `format` on a `type` schema keeps, matching what `convertFormat` builds. */
+function formatKeeps(format: string, type: SchemaObject['type']): Set<string> {
+  if (type === 'string' && numericFormats.has(format)) return stringKeys
+  if (format === 'int64' || format === 'uint64') return numericKeys
+  const formatType = getFormatType(format)
+  if (formatType === 'email' || formatType === 'url' || formatType === 'uuid') return lengthKeys
+  if (formatType === 'number' || formatType === 'integer') return numericKeys
+  if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
 
   return new Set()
 }

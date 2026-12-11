@@ -258,6 +258,8 @@ describe('keywords next to a $ref', () => {
         Anything: true,
         Positive: { type: 'number', minimum: 0 },
         Email: { type: 'string', format: 'email' },
+        BigCount: { type: 'integer', format: 'int64' },
+        Bytes: { type: 'string', format: 'byte' },
         PatternEmail: { type: 'string', format: 'email', pattern: '^a' },
         Sampled: { type: 'string', examples: ['base'] },
         NotNullText: { type: 'string', nullable: false },
@@ -275,6 +277,33 @@ describe('keywords next to a $ref', () => {
     const schema = { allOf: [{ $ref: ref }, { if: { maxLength: 1 }, then: { pattern: '^a$' } }], maxLength: 2 } as SchemaObject
 
     expect(parseSchema(ctx, { schema })).not.toMatchObject({ type: 'string', max: 2 })
+  })
+
+  it.each([
+    { openapi: '3.0.3', name: { type: 'ref' }, title: { type: 'string', max: 20 } },
+    { openapi: '3.1.0', name: { type: 'string', max: 10 }, title: { type: 'string', max: 20 } },
+  ])('follows OpenAPI $openapi for keywords next to a bare reference and a one-member allOf', async ({ openapi, name, title }) => {
+    const root = await parseOas({
+      openapi,
+      info: { title: 'Ref keywords', version: '1' },
+      paths: {},
+      components: {
+        schemas: {
+          Text: { type: 'string' },
+          Item: {
+            type: 'object',
+            properties: {
+              name: { $ref: '#/components/schemas/Text', maxLength: 10 },
+              title: { allOf: [{ $ref: '#/components/schemas/Text' }], maxLength: 20 },
+            },
+          },
+        },
+      },
+    })
+    const item = findSchema(root, 'Item') as ast.ObjectSchemaNode
+
+    expect(item.properties.find((property) => property.name === 'name')?.schema).toMatchObject(name)
+    expect(item.properties.find((property) => property.name === 'title')?.schema).toMatchObject(title)
   })
 
   describe.each(usages)('beside a %s', (_usage, toSchema) => {
@@ -302,6 +331,9 @@ describe('keywords next to a $ref', () => {
         expected: { type: 'string', max: 10, examples: ['usage'] },
       },
       { title: 'maxLength to an email', target: 'Email', keywords: { maxLength: 10 }, expected: { type: 'email', max: 10 } },
+      { title: 'a format and maxLength to a string', target: 'Text', keywords: { format: 'email', maxLength: 10 }, expected: { type: 'email', max: 10 } },
+      { title: 'maximum to an int64', target: 'BigCount', keywords: { maximum: 5 }, expected: { primitive: 'integer', max: 5 } },
+      { title: 'maxLength to a byte string', target: 'Bytes', keywords: { maxLength: 10 }, expected: { type: 'string', max: 10 } },
       {
         title: 'an x-nullable over the nullable of the target',
         target: 'NotNullText',
