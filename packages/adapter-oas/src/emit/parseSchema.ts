@@ -10,9 +10,11 @@ import {
   convertEnum,
   convertFormat,
   convertFormattedEnum,
+  convertInferred,
   convertNumeric,
   convertString,
   createNullNode,
+  inferType,
 } from './converters/scalar.ts'
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
 import { createNode } from './createNode.ts'
@@ -111,18 +113,7 @@ export const schemaRules: Array<SchemaRule> = [
   },
   { match: matchesFormat, convert: convertFormat },
   { match: ({ schema }) => isBinary(schema), convert: convertBlob },
-  {
-    match: ({ schema, type }) => !type && !schema.enum?.length && (schema.contentMediaType !== undefined || schema.contentSchema !== undefined),
-    convert: convertString,
-  },
-  {
-    match: ({ schema, type }) => !type && (schema.minLength !== undefined || schema.maxLength !== undefined || schema.pattern !== undefined),
-    convert: convertString,
-  },
-  {
-    match: ({ schema, type }) => !type && (schema.minimum !== undefined || schema.maximum !== undefined),
-    convert: (ctx) => convertNumeric(ctx, 'number'),
-  },
+  { match: ({ schema, type }) => !type && inferType(schema) !== undefined, convert: convertInferred },
   { match: ({ schema }) => !!schema.enum?.length, convert: convertEnum },
   {
     match: ({ schema, type }) =>

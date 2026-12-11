@@ -505,6 +505,7 @@ export function convertAllOf(context: ConvertContext): ast.SchemaNode {
     allOfMembers: removeInheritedDiscriminator({ members: schema.allOf as Array<SchemaObject | ReferenceObject>, refs }),
     name,
     refs,
+    narrowBase: !isLegacyDocument(context.document),
   })
   const siblingProperties = collectSiblingProperties(schema.allOf as Array<SchemaObject | ReferenceObject>, refs, schema.properties)
   const allOfMembers = discriminatedAllOf.map((s) =>

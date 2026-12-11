@@ -233,4 +233,53 @@ describe('schema diagnostics during parse', () => {
       expect(await duplicates(spec)).toHaveLength(0)
     })
   })
+
+  describe('KUBB_INFERRED_TYPE', () => {
+    const inferredSpec = {
+      openapi: '3.1.0',
+      info: { title: 'Inferred', version: '1' },
+      paths: {},
+      components: {
+        schemas: {
+          Code: { minLength: 2, pattern: '^[A-Z]+$' },
+          Score: { minimum: 0, maximum: 10 },
+          Document: { contentMediaType: 'text/plain' },
+          Typed: { type: 'string', minLength: 2 },
+          Holder: { type: 'object', properties: { inline: { maxLength: 4 } } },
+        },
+      },
+    } as const
+
+    async function inferred(data: unknown = inferredSpec) {
+      return (await collect(data)).filter((diagnostic) => diagnostic.code === 'KUBB_INFERRED_TYPE')
+    }
+
+    it('warns with the schema name and the inferred type', async () => {
+      const diagnostics = await inferred()
+
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({
+          severity: 'warning',
+          message: 'Schema "Code" has no `type`, so Kubb reads it as a string from its keywords.',
+          location: { kind: 'schema', pointer: '#/components/schemas/Code' },
+        }),
+      )
+      expect(diagnostics).toContainEqual(expect.objectContaining({ message: 'Schema "Score" has no `type`, so Kubb reads it as a number from its keywords.' }))
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({ message: 'Schema "Document" has no `type`, so Kubb reads it as a string from its keywords.' }),
+      )
+    })
+
+    it('stays quiet for a schema that declares its type', async () => {
+      const messages = (await inferred()).map((diagnostic) => diagnostic.message)
+
+      expect(messages.some((message) => message.includes('"Typed"'))).toBe(false)
+    })
+
+    it('names a nested schema by its parent property name', async () => {
+      const messages = (await inferred()).map((diagnostic) => diagnostic.message)
+
+      expect(messages).toContain('Schema "HolderInline" has no `type`, so Kubb reads it as a string from its keywords.')
+    })
+  })
 })

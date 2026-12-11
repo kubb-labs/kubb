@@ -2,7 +2,7 @@ import { ast, enumPrimitive, macroDiscriminatorEnum } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX } from '../../constants.ts'
 import { isDiscriminator, isReference } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
-import type { AdapterOasResolvedOptions, DiscriminatorObject, ReferenceObject, SchemaObject } from '../../types.ts'
+import type { AdapterOasResolvedOptions, DiscriminatorObject, Document, ReferenceObject, SchemaObject } from '../../types.ts'
 import type { ParseFn } from '../parseSchema.ts'
 
 export type DiscriminatorValue = string | number | boolean
@@ -22,6 +22,29 @@ export function typedKeys({ keys, propertyType }: { keys: Array<string>; propert
     }
     return key
   })
+}
+
+/**
+ * Adds the schema's own name to the mapping keys when it is a named component with a string
+ * discriminator property, since a base without a child is valid on its own.
+ */
+export function includeOwnName({
+  keys,
+  propertyType,
+  schema,
+  name,
+  document,
+}: {
+  keys: Array<string>
+  propertyType: unknown
+  schema: SchemaObject
+  name: string | null | undefined
+  document: Document
+}): Array<string> {
+  if (!name || keys.includes(name) || document.components?.schemas?.[name] !== schema) return keys
+  if (propertyType !== undefined && propertyType !== 'string') return keys
+
+  return [...keys, name]
 }
 
 /**
@@ -482,10 +505,12 @@ export function extractDiscriminatedAllOfMembers({
   allOfMembers,
   name,
   refs,
+  narrowBase = false,
 }: {
   allOfMembers: Array<SchemaObject | ReferenceObject>
   name: string | null | undefined
   refs: Refs
+  narrowBase?: boolean
 }): {
   members: Array<SchemaObject | ReferenceObject>
   discriminantValues: Array<{ propertyName: string; values: Array<DiscriminatorValue> }>
@@ -497,9 +522,20 @@ export function extractDiscriminatedAllOfMembers({
     const deref = refs.resolve<SchemaObject>(item.$ref)
     const discriminator = deref && getDiscriminator(deref)
     const parentUnion = deref?.oneOf ?? deref?.anyOf
-    if (!deref || !discriminator || (isDiscriminator(deref) && !parentUnion)) return true
+    if (!deref || !discriminator) return true
 
     const childRef = `${SCHEMA_REF_PREFIX}${name}`
+    if (isDiscriminator(deref) && !parentUnion) {
+      if (narrowBase) {
+        const own = Object.entries(discriminator.mapping ?? {}).filter(([, value]) => toMappingRef(value) === childRef)
+        const keys = getMappingKeys({ discriminator: { propertyName: discriminator.propertyName, mapping: Object.fromEntries(own) }, refs })
+        const propertyType = propertyTypeOf({ schema: deref, propertyName: discriminator.propertyName, refs })
+        if (keys.length) discriminantValues.push({ propertyName: discriminator.propertyName, values: typedKeys({ keys, propertyType }) })
+      }
+
+      return true
+    }
+
     // The default child accepts every value outside `mapping`, so it drops the parent like a mapped child but gets no discriminant.
     const isDefault = childRef === getDefaultMappingRef(discriminator)
     const values = isDefault ? [] : findDiscriminators({ mapping: discriminator.mapping, ref: childRef })
