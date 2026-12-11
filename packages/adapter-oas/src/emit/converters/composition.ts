@@ -256,11 +256,10 @@ function canMerge({ target, format, key, value }: { target: SchemaObject; format
 /** The keywords the node for `format` on a `type` schema keeps, matching what `convertFormat` builds. */
 function formatKeeps({ format, type }: { format: string; type: SchemaObject['type'] }): Set<string> {
   if (type === 'string' && numericFormats.has(format)) return stringKeys
-  if (format === 'int64' || format === 'uint64') return numericKeys
-  const formatType = getFormatType(format)
+  const formatType = format === 'int64' || format === 'uint64' ? 'integer' : getFormatType(format)
   if (formatType === 'string') return type === 'integer' || type === 'number' ? numericKeys : stringKeys
 
-  return (formatType && formatType in keptByFormatType && keptByFormatType[formatType as keyof typeof keptByFormatType]) || new Set()
+  return keptByFormatType[formatType as keyof typeof keptByFormatType] ?? new Set()
 }
 
 /** The target with the keywords next to a `$ref` on top. */
