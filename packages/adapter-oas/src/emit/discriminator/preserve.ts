@@ -271,6 +271,25 @@ function requiresProperty(node: ast.SchemaNode, propertyName: string, visiting =
   }
 }
 
+/** Refs whose definition is being parsed again, so a union that includes its own member stops there. */
+const reparsing = new Set<string>()
+
+function reparse({
+  ref,
+  name,
+  parse,
+  refs,
+}: { ref: string; name: string | null } & Pick<RequireDiscriminatorOptions, 'parse' | 'refs'>): ast.SchemaNode | null {
+  const target = refs.resolve<SchemaObject>(ref, { report: false })
+  if (!target) return null
+  reparsing.add(ref)
+  try {
+    return parse({ schema: target, name })
+  } finally {
+    reparsing.delete(ref)
+  }
+}
+
 type RequireDiscriminatorOptions = {
   node: ast.SchemaNode
   propertyName: string
@@ -290,8 +309,10 @@ function requireDiscriminator({ node, propertyName, parse, refs }: RequireDiscri
   if (!ast.schema.findProperties({ node, propertyName }).some((property) => ast.schema.getLiterals(property.schema).length > 0)) return node
 
   const refNode = ast.schema.narrow(node, 'ref')
-  const target = refNode?.ref?.startsWith(SCHEMA_REF_PREFIX) ? refs.resolve<SchemaObject>(refNode.ref, { report: false }) : null
-  const definition = target ? parse({ schema: target, name: ast.ref.getName(refNode) }) : node
+  const ref = refNode?.ref?.startsWith(SCHEMA_REF_PREFIX) ? refNode.ref : undefined
+  if (ref && reparsing.has(ref)) return node
+  const definition = ref ? reparse({ ref, name: ast.ref.getName(refNode), parse, refs }) : node
+  if (!definition) return node
   const pinned = ast.schema.findProperties({ node: definition, propertyName }).find((property) => ast.schema.getLiterals(property.schema).length > 0)
   if (!pinned) return node
 
