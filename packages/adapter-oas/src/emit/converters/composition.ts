@@ -117,9 +117,7 @@ function resolveUnionSchema(schema: SchemaObject, siblingProperties: Record<stri
   return next
 }
 
-/**
- * Keywords that narrow a string, number or array value.
- */
+/** Keywords that narrow a string, number or array value. */
 const narrowingKeys = new Set([
   'format',
   'minLength',
@@ -137,19 +135,13 @@ const narrowingKeys = new Set([
 
 const narrowableTypes = new Set(['string', 'number', 'integer', 'array'])
 
-/**
- * Keywords that make a schema a composition or a fixed set of values.
- */
+/** Keywords that make a schema a composition or a fixed set of values. */
 const compositionKeys = new Set(['allOf', 'anyOf', 'oneOf', 'not', 'enum', 'const'])
 
-/**
- * The parser reads these into `conditionals` from the schema it was called with, so a merged copy leaves them out.
- */
+/** The parser reads these into `conditionals` from the schema it was called with, so a merged copy leaves them out. */
 const conditionalKeys = new Set(['if', 'then', 'else', 'dependentRequired', 'dependentSchemas'])
 
-/**
- * Spellings of one keyword: any of them next to a `$ref` replaces all of the target's.
- */
+/** Spellings of one keyword: any of them next to a `$ref` replaces all of the target's. */
 const spellings: Array<ReadonlyArray<string>> = [
   ['example', 'examples'],
   ['nullable', 'x-nullable'],
@@ -168,7 +160,6 @@ export function convertNarrowedRef({ schema, name, parse, refs }: ConvertContext
  * Parses `{ allOf: [member], ...keywords }` with the keywords merged into the member's target, or returns `undefined`.
  */
 export function convertNarrowedAllOf({ schema, name, parse, refs }: ConvertContext): ast.SchemaNode | undefined {
-  // The parser reads `if`/`then`/`else` only from the schema it was called with, so a member holding them keeps the reference.
   const hasConditionalMember = schema.allOf?.some((member) => isAnnotationMember(member) && Object.keys(member).some((key) => conditionalKeys.has(key)))
   if (hasConditionalMember) return undefined
   const { allOf, ...keywords } = mergeAnnotations(schema)
@@ -214,9 +205,7 @@ function resolveAliasTarget(member: unknown, refs: Refs): { ref: string | undefi
   return { ref, target }
 }
 
-/**
- * Whether the target is one plain string, number or array schema.
- */
+/** Whether the target is one plain string, number or array schema. */
 function isNarrowable(target: unknown): target is SchemaObject {
   if (!target || typeof target !== 'object' || isReference(target)) return false
   if (Object.keys(target).some((key) => compositionKeys.has(key))) return false
@@ -226,16 +215,12 @@ function isNarrowable(target: unknown): target is SchemaObject {
   return types.length === 1 && narrowableTypes.has(types[0]!)
 }
 
-/**
- * Whether a keyword next to a `$ref` replaces the target's: an annotation, `nullable` or an `x-` extension.
- */
+/** Whether a keyword next to a `$ref` replaces the target's: an annotation, `nullable` or an `x-` extension. */
 function isOverride(key: string): boolean {
   return annotationKeys.has(key) || key === 'nullable' || key.startsWith('x-')
 }
 
-/**
- * Whether a keyword next to a `$ref` merges into the target without changing how the target parses.
- */
+/** Whether a keyword next to a `$ref` merges into the target without changing how the target parses. */
 function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   if (isOverride(key)) return true
   const own = (target as Record<string, unknown>)[key]
@@ -246,9 +231,7 @@ function canMerge(target: SchemaObject, key: string, value: unknown): boolean {
   return narrowingKeys.has(key)
 }
 
-/**
- * The target with the keywords next to a `$ref` on top.
- */
+/** The target with the keywords next to a `$ref` on top. */
 function mergeKeywords(target: SchemaObject, usage: Array<[string, unknown]>): SchemaObject {
   const keys = new Set(usage.map(([key]) => key))
   const replaced = new Set(spellings.filter((group) => group.some((key) => keys.has(key))).flat())
