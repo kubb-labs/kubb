@@ -114,7 +114,7 @@ jobs:
 
       # The npm publish above makes this version available for the runner image.
       # Keep the runtime pin update, image smoke test, and publish in this approved release job.
-      # The pin is not committed: main requires a pull request, so the image is built from the updated working tree.
+      # Build from the updated working tree, then sync the runtime pins through a pull request.
       - name: Resolve runner Kubb version
         if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         id: runner-version
@@ -131,14 +131,9 @@ jobs:
             echo "::warning::Updating the runner runtime across Kubb major versions: $current to $version"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$version" == "$current" ]]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Update runner runtime pins
-        if: ${{ steps.runner-version.outputs.changed == 'true' }}
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
         working-directory: docker/runner/data
         env:
           VERSION: ${{ steps.runner-version.outputs.version }}
@@ -252,6 +247,22 @@ jobs:
           repository: kubblabs/kubb-runner
           readme-filepath: ./docker/runner/README.md
           short-description: Runs Kubb on your own machine and connects it to Kubb Studio.
+
+      - name: Sync runner runtime pins
+        if: ${{ steps.promote.outputs.approved == 'true' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: main
+          branch: ci/runner-runtime-pins
+          delete-branch: true
+          add-paths: |
+            docker/runner/data/package.json
+            docker/runner/data/package-lock.json
+          commit-message: 'chore(runner): update runtime dependencies'
+          title: 'chore(runner): update runtime dependencies'
+          body: Sync runner runtime dependencies with the latest approved Kubb release.
 
   # The browser sandbox of Kubb Studio holds the same Kubb version as the release and the runner image.
   sandbox:
