@@ -29,7 +29,6 @@ kubb <command> [options]
 | [`kubb search <query>`](/docs/5.x/reference/commands/search)     | Find extensions in the registry.              |
 | [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)    | Remove plugins or parsers and uninstall them. |
 | [`kubb studio [action]`](/docs/5.x/reference/commands/studio)    | Connect the project to Kubb Studio.           |
-| [`kubb self-update`](/docs/5.x/reference/commands/self-update)   | Update the Kubb CLI.                          |
 
 ## Extension commands {#extension-commands}
 

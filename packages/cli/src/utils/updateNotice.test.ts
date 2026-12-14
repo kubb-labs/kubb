@@ -18,14 +18,16 @@ function stubTerminal(isTTY: boolean) {
 }
 
 describe('startUpdateNotice', () => {
-  it('points to kubb self-update when npm has a newer version', async () => {
+  it('says how to update when npm has a newer version', async () => {
     stubTerminal(true)
     vi.spyOn(updateCheck, 'getLatestVersion').mockResolvedValue('5.34.0')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await startUpdateNotice({ current: '5.14.2' }).print()
 
-    expect(stripVTControlCharacters(error.mock.calls.flat().join(''))).toBe('\nUpdate available: v5.14.2 → v5.34.0. Run kubb self-update to update.')
+    expect(stripVTControlCharacters(error.mock.calls.flat().join(''))).toBe(
+      '\nUpdate available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.',
+    )
   })
 
   it('prints nothing when the running version is the latest', async () => {

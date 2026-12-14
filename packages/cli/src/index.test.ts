@@ -65,8 +65,6 @@ describe('run', () => {
   it.each([
     [['--version'], true],
     [['list', '--help'], true],
-    [['self-update', '--nope'], false],
-    [['self-update', '--help'], false],
     [['generate', '--nope'], false],
     [['--nope'], false],
     [['--version', '--json'], false],
@@ -83,7 +81,7 @@ describe('run', () => {
       Object.defineProperty(process.stderr, 'isTTY', { value: isTTY, configurable: true })
     }
 
-    const notice = stderr.join('\n').includes('Run kubb self-update to update.')
+    const notice = stderr.join('\n').includes('Update the kubb package, then run kubb update.')
     expect(notice).toBe(expected)
   })
 })

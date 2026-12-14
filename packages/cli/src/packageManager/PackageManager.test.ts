@@ -47,20 +47,6 @@ describe('PackageManager.install', () => {
   })
 })
 
-describe('PackageManager.installGlobal', () => {
-  it.each([
-    { name: 'npm', command: 'npm', args: ['i', '-g', 'kubb@latest'] },
-    { name: 'pnpm', command: 'pnpm', args: ['add', '-g', 'kubb@latest'] },
-    { name: 'yarn', command: 'yarn', args: ['global', 'add', 'kubb@latest'] },
-    { name: 'bun', command: 'bun', args: ['add', '-g', 'kubb@latest'] },
-  ] as const)('installs globally with $name', async ({ name, command, args }) => {
-    vi.mocked(x).mockReturnValueOnce(proc(0, []))
-    await new PackageManager({ name, cwd: '/repo' }).installGlobal({ packages: ['kubb@latest'] })
-
-    expect(x).toHaveBeenLastCalledWith(command, args, expect.anything())
-  })
-})
-
 describe('PackageManager.uninstall', () => {
   it('removes the packages with the package manager', async () => {
     vi.mocked(x).mockReturnValueOnce(proc(0, []))
@@ -77,49 +63,6 @@ describe('PackageManager.uninstall', () => {
 describe('PackageManager.command', () => {
   it('prints the command a person would type', () => {
     expect(pnpm.command('run', ['generate', '--watch'])).toBe('pnpm run generate --watch')
-    expect(pnpm.command('global', ['kubb@latest'])).toBe('pnpm add -g kubb@latest')
-  })
-})
-
-describe('workspace roots', () => {
-  let cwd: string
-
-  beforeEach(() => {
-    cwd = mkdtempSync(join(tmpdir(), 'kubb-pm-'))
-  })
-
-  afterEach(() => {
-    rmSync(cwd, { recursive: true, force: true })
-  })
-
-  it('adds -w at a pnpm workspace root', async () => {
-    writeFileSync(join(cwd, 'pnpm-workspace.yaml'), 'packages: [packages/*]')
-    const packageManager = new PackageManager({ name: 'pnpm', cwd })
-
-    expect(await packageManager.installCommand({ packages: ['kubb@latest'], workspaceRoot: true })).toBe('pnpm add -D -w kubb@latest')
-    expect(await packageManager.installCommand({ packages: ['kubb@latest'] })).toBe('pnpm add -D kubb@latest')
-
-    vi.mocked(x).mockReturnValueOnce(proc(0, []))
-    await packageManager.install({ packages: ['kubb@latest'], workspaceRoot: true })
-    expect(x).toHaveBeenLastCalledWith('pnpm', ['add', '-D', '-w', 'kubb@latest'], expect.anything())
-  })
-
-  it('adds nothing in a pnpm project that is not a workspace', async () => {
-    expect(await new PackageManager({ name: 'pnpm', cwd }).workspaceRootFlag()).toBeUndefined()
-  })
-
-  it('adds -W at a Yarn 1 workspace root and nothing for Yarn 2 and later', async () => {
-    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))
-
-    expect(await new PackageManager({ name: 'yarn', agent: 'yarn', cwd }).workspaceRootFlag()).toBe('-W')
-    expect(await new PackageManager({ name: 'yarn', agent: 'yarn@berry', cwd }).workspaceRootFlag()).toBeUndefined()
-  })
-
-  it('adds nothing for npm and bun', async () => {
-    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))
-
-    expect(await new PackageManager({ name: 'npm', cwd }).workspaceRootFlag()).toBeUndefined()
-    expect(await new PackageManager({ name: 'bun', cwd }).workspaceRootFlag()).toBeUndefined()
   })
 })
 

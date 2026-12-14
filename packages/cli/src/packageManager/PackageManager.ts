@@ -1,5 +1,3 @@
-import { access, readFile } from 'node:fs/promises'
-import path from 'node:path'
 import process from 'node:process'
 import { type Agent, type AgentName, detect, resolveCommand } from 'package-manager-detector'
 import { x } from 'tinyexec'
@@ -12,7 +10,7 @@ export type PackageManagerName = Extract<AgentName, 'npm' | 'pnpm' | 'yarn' | 'b
 export type InstallMode = 'dev' | 'prod'
 
 /** The commands {@link PackageManager.command} can print. */
-export type PackageManagerCommand = 'add' | 'uninstall' | 'global' | 'run'
+export type PackageManagerCommand = 'add' | 'uninstall' | 'run'
 
 export type InstallOptions = {
   packages: Array<string>
@@ -21,12 +19,6 @@ export type InstallOptions = {
    * @default 'dev'
    */
   mode?: InstallMode
-  /**
-   * Adds the flag pnpm and Yarn 1 need to add a dependency to a workspace root, where they refuse it otherwise.
-   * Nothing is added outside a workspace root or for a package manager that needs no flag.
-   * @default false
-   */
-  workspaceRoot?: boolean
   /** Receives each output line while the install runs. */
   onLine?: (line: string) => void
 }
@@ -47,14 +39,8 @@ const initCommands: Record<PackageManagerName, ReadonlyArray<string>> = { npm: [
 const OUTPUT_LINES = 20
 const RUN_TIMEOUT_MS = 5 * 60_000
 
-const exists = (file: string): Promise<boolean> =>
-  access(file).then(
-    () => true,
-    () => false,
-  )
-
 /**
- * A project's package manager, with the commands every Kubb command shares: install, global install, uninstall,
+ * A project's package manager, with the commands every Kubb command shares: install, uninstall,
  * `package.json` creation, and the text of a command for a dry run or a hint. Make one with {@link createPackageManager}.
  *
  * @example
@@ -75,30 +61,10 @@ export class PackageManager {
     this.cwd = cwd
   }
 
-  /** The command a person would type, such as `pnpm add -g kubb@latest`. */
+  /** The command a person would type, such as `pnpm run generate`. */
   command(command: PackageManagerCommand, args: Array<string>): string {
     const resolved = resolveCommand(this.agent, command, args)!
     return [resolved.command, ...resolved.args].join(' ')
-  }
-
-  /**
-   * The flag that adds a dependency to the workspace root at `cwd`: `-w` for a pnpm workspace, `-W` for a Yarn 1 workspace.
-   * `undefined` when `cwd` is not a workspace root, or the package manager needs no flag, as Yarn 2 and later.
-   */
-  async workspaceRootFlag(): Promise<string | undefined> {
-    if (this.name === 'pnpm') return (await exists(path.join(this.cwd, 'pnpm-workspace.yaml'))) ? '-w' : undefined
-    // `yarn` is Yarn 1; Yarn 2 and later add to a workspace root without a flag.
-    if (this.agent === 'yarn') {
-      const manifest = await readFile(path.join(this.cwd, 'package.json'), 'utf8')
-        .then((text) => JSON.parse(text) as { workspaces?: unknown })
-        .catch(() => undefined)
-      return manifest?.workspaces ? '-W' : undefined
-    }
-    return undefined
-  }
-
-  async installCommand(options: Omit<InstallOptions, 'onLine'>): Promise<string> {
-    return this.command('add', await this.#addArgs(options))
   }
 
   /**
@@ -106,11 +72,7 @@ export class PackageManager {
    * `dependencies`. A failed install keeps the end of the output in the error.
    */
   async install(options: InstallOptions): Promise<void> {
-    await this.#run('add', await this.#addArgs(options), options.onLine)
-  }
-
-  installGlobal({ packages, onLine }: { packages: Array<string>; onLine?: (line: string) => void }): Promise<void> {
-    return this.#run('global', packages, onLine)
+    await this.#run('add', this.#addArgs(options), options.onLine)
   }
 
   uninstall({ packages, onLine }: { packages: Array<string>; onLine?: (line: string) => void }): Promise<void> {
@@ -130,9 +92,8 @@ export class PackageManager {
     return this.agent.startsWith('npm') || this.agent.startsWith('pnpm') ? ['--save-prod'] : []
   }
 
-  async #addArgs({ packages, mode = 'dev', workspaceRoot = false }: Omit<InstallOptions, 'onLine'>): Promise<Array<string>> {
-    const flag = workspaceRoot ? await this.workspaceRootFlag() : undefined
-    return [...(mode === 'dev' ? ['-D'] : this.#saveProd()), ...(flag ? [flag] : []), ...packages]
+  #addArgs({ packages, mode = 'dev' }: Omit<InstallOptions, 'onLine'>): Array<string> {
+    return [...(mode === 'dev' ? ['-D'] : this.#saveProd()), ...packages]
   }
 
   async #run(command: PackageManagerCommand, args: Array<string>, onLine?: (line: string) => void): Promise<void> {
