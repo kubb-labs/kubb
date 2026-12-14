@@ -30,10 +30,10 @@ export function startUpdateNotice({ current }: { current: string }): UpdateNotic
   return {
     async print() {
       const timer = new AbortController()
-      const found = await Promise.race([latest, delay(NOTICE_WAIT_MS, undefined, { signal: timer.signal }).catch(() => undefined)])
-      timer.abort()
-      // Aborting settles a request still in flight, so the process can exit.
-      controller.abort()
+      const found = await Promise.race([latest, delay(NOTICE_WAIT_MS, undefined, { signal: timer.signal }).catch(() => undefined)]).finally(() => {
+        timer.abort()
+        controller.abort()
+      })
       if (found && isOutdated({ installed: current, latest: found })) console.error(`\n${updateNotice({ current, latest: found })}`)
     },
   }
