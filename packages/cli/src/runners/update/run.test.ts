@@ -1,12 +1,9 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import { rm } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
-import type { FileNode } from '@kubb/ast'
-import { fsStorage, Harness } from '@kubb/core'
+import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
-import { generate } from '../generate/run.ts'
 import { PackageManager } from '../../packageManager/PackageManager.ts'
 import { run } from './run.ts'
 
@@ -14,11 +11,9 @@ vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'npm', cwd }) }
 })
-vi.mock('../generate/run.ts', () => ({ generate: vi.fn(async () => true) }))
 vi.mock('@clack/prompts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@clack/prompts')>()),
   multiselect: vi.fn(async () => ['acme/plugin-x']),
-  confirm: vi.fn(async () => true),
 }))
 
 const pluginX = registryEntry({ name: 'plugin-x', version: '1.1.0' })
@@ -49,7 +44,6 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.mocked(clack.multiselect).mockClear()
-  vi.mocked(generate).mockClear()
   process.exitCode = undefined
   await rm(cwd, { recursive: true, force: true })
 })
@@ -94,8 +88,6 @@ describe('kubb update', () => {
     await run({ ids: [], dryRun: false, yes: true })
 
     expect(clack.multiselect).not.toHaveBeenCalled()
-    expect(clack.confirm).not.toHaveBeenCalled()
-    expect(generate).not.toHaveBeenCalled()
     expect(install).toHaveBeenCalledWith({
       packages: ['@acme/kubb-plugin-x@1.1.0'],
       onLine: expect.any(Function),
@@ -103,46 +95,7 @@ describe('kubb update', () => {
     })
     expect(output.join('\n')).toContain('✓ Update complete')
     expect(output.join('\n')).toContain('Packages  1 installed with npm')
-    expect(output.join('\n')).toContain('Regeneration not run')
-  })
-
-  it('regenerates in this process after the install and lists the changed files', async () => {
-    const gen = path.join(cwd, 'gen')
-    await mkdir(gen)
-    await writeFile(path.join(gen, 'kept.ts'), 'same')
-    await writeFile(path.join(gen, 'changed.ts'), 'old')
-    await writeFile(path.join(gen, 'removed.ts'), 'old')
-    await writeFile(
-      path.join(cwd, 'kubb.config.ts'),
-      `export default { root: ${JSON.stringify(cwd)}, input: './spec.yaml', output: { path: './gen', clean: true } }\n`,
-    )
-    // Writes the way core does, with the hooks the reporters read the changes from.
-    vi.mocked(generate).mockImplementationOnce(async ({ configs: [loaded], hooks }) => {
-      const config = { ...loaded!, storage: fsStorage() }
-      await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
-      await writeFile(path.join(gen, 'changed.ts'), 'new')
-      await writeFile(path.join(gen, 'added.ts'), 'new')
-      await rm(path.join(gen, 'removed.ts'))
-      const sources = { 'kept.ts': 'same', 'changed.ts': 'new', 'added.ts': 'new' }
-      const files = Object.keys(sources).map((name) => ({ path: path.join(gen, name) }) as FileNode)
-      for (const [name, source] of Object.entries(sources)) {
-        await hooks.callHook('kubb:file:processed', { file: { path: path.join(gen, name) } as FileNode, source })
-      }
-      await hooks.callHook('kubb:files:processing:end', { files, unchanged: [] })
-      await hooks.callHook('kubb:generation:end', { config, storage: config.storage, status: 'success' })
-      return true
-    })
-
-    await run({ ids: [], dryRun: false, yes: false })
-
-    expect(generate).toHaveBeenCalledTimes(1)
-    const printed = output.join('\n')
-    expect(printed).toContain('Generated: 3 files changed')
-    expect(printed).toContain('Files     1 added · 1 modified · 1 deleted')
-    expect(printed).not.toContain('Regeneration not run')
-    expect(printed).not.toContain('A gen/added.ts')
-    expect(await readFile(path.join(gen, 'kept.ts'), 'utf8')).toBe('same')
+    expect(output.join('\n')).toContain('Next: run kubb generate to regenerate with the new versions.')
   })
 
   it('installs the runtime libraries a new version lists and the project lacks', async () => {
