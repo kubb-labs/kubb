@@ -78,7 +78,7 @@ export class ExtensionsStore {
     const archiveUrl = this.#archiveUrl({ extension, position: index.length })
     await cache.put(archiveUrl, new Response(archive, { headers: { 'content-type': 'application/gzip' } }))
     await cache.put(this.#indexUrl, Response.json([...index, extension]))
-    await dropOtherFolders({ cache, folder: this.folder })
+    await deleteEntries(cache, (url) => !url.startsWith(`${this.folder}/`))
   }
 
   /** Forgets every kept extension of this Kubb version. */
@@ -86,8 +86,7 @@ export class ExtensionsStore {
     const cache = await openCache(CACHE_NAME)
     if (!cache) return
 
-    const keys = await cache.keys()
-    await Promise.all(keys.filter(({ url }) => url.startsWith(`${this.folder}/`)).map((request) => cache.delete(request)))
+    await deleteEntries(cache, (url) => url.startsWith(`${this.folder}/`))
   }
 }
 
@@ -103,7 +102,7 @@ function isSavedExtension(value: unknown): value is SavedExtension {
   return typeof name === 'string' && typeof version === 'string'
 }
 
-async function dropOtherFolders({ cache, folder }: { cache: Cache; folder: string }): Promise<void> {
+async function deleteEntries(cache: Cache, matches: (url: string) => boolean): Promise<void> {
   const keys = await cache.keys()
-  await Promise.all(keys.filter(({ url }) => !url.startsWith(`${folder}/`)).map((request) => cache.delete(request)))
+  await Promise.all(keys.filter(({ url }) => matches(url)).map((request) => cache.delete(request)))
 }
