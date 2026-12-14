@@ -25,7 +25,6 @@ const colors: Record<string, number> = {
  * 2 × 2 block becomes one terminal cell, so a block holds at most two colors.
  */
 function pixels(): Array<string> {
-
   // prettier-ignore
   return [
     '....OOOOOOOOOO....',

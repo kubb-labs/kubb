@@ -38,4 +38,3 @@ export function wantsMascot({ commandPath, values }: { commandPath: ReadonlyArra
 export function getBanner(version: string, command: string): string {
   return canDrawMascot(version, command) ? `\n${bannerIntro(version, command)}` : `Kubb CLI v${version}`
 }
-
