@@ -39,6 +39,13 @@ export type MdMeta = {
  * })
  * ```
  */
+function joinSections(parts: Array<string | undefined | null>): string {
+  return parts
+    .filter((part): part is string => Boolean(part))
+    .map((part) => part.trimEnd())
+    .join('\n\n')
+}
+
 export const parserMd = defineExtension({
   kind: 'parser',
   meta: { name: 'markdown', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
@@ -47,18 +54,11 @@ export const parserMd = defineExtension({
       extNames: ['.md', '.markdown'],
       print: (...parts: Array<string>) => parts.filter(Boolean).join('\n\n'),
       parse(file) {
-        const body = file.sources
-          .map((source) => ast.node.getText(source.nodes))
-          .filter(Boolean)
-          .map((text) => text.trimEnd())
-          .join('\n\n')
+        const body = joinSections(file.sources.map((source) => ast.node.getText(source.nodes)))
 
         const envelope = toFrontmatter({ data: (file.meta as MdMeta | undefined)?.frontmatter, stringify })
 
-        return [file.banner, envelope, body, file.footer]
-          .filter((segment): segment is string => Boolean(segment))
-          .map((segment) => segment.trimEnd())
-          .join('\n\n')
+        return joinSections([file.banner, envelope, body, file.footer])
       },
     }
   },
