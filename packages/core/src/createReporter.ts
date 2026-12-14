@@ -22,19 +22,8 @@ export const logLevel = {
  * - `cli` renders the per-config summary to the terminal (the default), in plain text for an AI coding agent.
  * - `json` writes a machine-readable report to stdout, for CI.
  * - `file` writes a config's diagnostics to `.kubb/kubb-<name>-<timestamp>.log`.
- * - `html` writes a browsable report directory to `.kubb/kubb-<name>-<timestamp>/`.
  */
-export type ReporterName = 'cli' | 'json' | 'file' | 'html'
-
-/**
- * Files attributed to the plugin that first added them.
- */
-export type ReporterPluginFiles = Array<{
-  /** Plugin name. */
-  plugin: string
-  /** Generated file paths. */
-  files: Array<string>
-}>
+export type ReporterName = 'cli' | 'json' | 'file'
 
 /**
  * How many files a run added, modified, and deleted, and how many lines it added and deleted across them.
@@ -128,10 +117,6 @@ export type GenerationResult = {
    * `process.hrtime()` snapshot taken when this config started generating.
    */
   hrStart: [number, number]
-  /**
-   * Files attributed to the plugin that first added them, when requested by a reporter.
-   */
-  pluginFiles?: ReporterPluginFiles
 }
 
 /**
@@ -170,10 +155,6 @@ export type Reporter = {
    * `kubb:lifecycle:start`, so a reporter reused in a long-lived process starts each run empty.
    */
   reset?: () => void
-  /**
-   * Whether the host should collect files from `kubb:plugin:end` hooks.
-   */
-  needsPluginFiles?: boolean
 }
 
 /**
@@ -183,10 +164,6 @@ export type Reporter = {
  */
 export type UserReporter<T = void> = {
   name: LiteralUnion<ReporterName>
-  /**
-   * Whether the host should collect files from `kubb:plugin:end` hooks.
-   */
-  needsPluginFiles?: boolean
   report: (result: GenerationResult, context: ReporterContext) => T | Promise<T>
   drain?: (context: ReporterContext, reports: Array<T>) => void | Promise<void>
 }
@@ -213,11 +190,10 @@ export type UserReporter<T = void> = {
  * ```
  */
 export function createReporter<T = void>(reporter: UserReporter<T>): Reporter {
-  const { name, needsPluginFiles, drain } = reporter
+  const { name, drain } = reporter
   const reports: Array<T> = []
   return {
     name,
-    needsPluginFiles,
     async report(result, context) {
       const report = await reporter.report(result, context)
       if (drain) reports.push(report)

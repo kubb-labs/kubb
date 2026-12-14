@@ -109,19 +109,19 @@ npx kubb generate
 
 #### Options
 
-| Flag                  | Short | Type    | Default | Description                                                                                                 |
-| --------------------- | ----- | ------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `[input]`             |       | string  |         | OpenAPI file path or URL that overrides `input` in the config                                               |
-| `--config <path>`     | `-c`  | string  |         | Path to the Kubb config file                                                                                |
-| `--log-level <level>` | `-l`  | string  | `info`  | Log level: `silent`, `info`, or `verbose`                                                                   |
-| `--watch`             | `-w`  | boolean | `false` | Re-generate whenever the input file changes                                                                 |
-| `--dry-run`           |       | boolean | `false` | Preview the run without writing files                                                                       |
-| `--check`             |       | boolean | `false` | Compare the output with the files on disk and write nothing. Exits `1` when a file is out of date           |
-| `--force`             |       | boolean | `false` | Generate even when `kubb-lock.json` says the output is up to date                                           |
-| `--no-lockfile`       |       | boolean |         | Generate without reading or writing `kubb-lock.json`                                                        |
-| `--verbose`           |       | boolean | `false` | Override log level to `verbose`                                                                             |
-| `--silent`            | `-s`  | boolean | `false` | Override log level to `silent`                                                                              |
-| `--reporter <names>`  |       | string  | `cli`   | Reporters that render the run, comma-separated: `cli`, `json`, `file`, `html`. Overrides `config.reporters` |
+| Flag                  | Short | Type    | Default | Description                                                                                         |
+| --------------------- | ----- | ------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `[input]`             |       | string  |         | OpenAPI file path or URL that overrides `input` in the config                                       |
+| `--config <path>`     | `-c`  | string  |         | Path to the Kubb config file                                                                        |
+| `--log-level <level>` | `-l`  | string  | `info`  | Log level: `silent`, `info`, or `verbose`                                                           |
+| `--watch`             | `-w`  | boolean | `false` | Re-generate whenever the input file changes                                                         |
+| `--dry-run`           |       | boolean | `false` | Preview the run without writing files                                                               |
+| `--check`             |       | boolean | `false` | Compare the output with the files on disk and write nothing. Exits `1` when a file is out of date   |
+| `--force`             |       | boolean | `false` | Generate even when `kubb-lock.json` says the output is up to date                                   |
+| `--no-lockfile`       |       | boolean |         | Generate without reading or writing `kubb-lock.json`                                                |
+| `--verbose`           |       | boolean | `false` | Override log level to `verbose`                                                                     |
+| `--silent`            | `-s`  | boolean | `false` | Override log level to `silent`                                                                      |
+| `--reporter <names>`  |       | string  | `cli`   | Reporters that render the run, comma-separated: `cli`, `json`, `file`. Overrides `config.reporters` |
 
 #### Examples
 
@@ -146,9 +146,6 @@ npx kubb generate --check
 
 # Write a JSON run report alongside the CLI output
 npx kubb generate --reporter cli,json
-
-# Write an HTML run report
-npx kubb generate --reporter html
 ```
 
 ---

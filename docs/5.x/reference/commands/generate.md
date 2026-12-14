@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: kubb generate - Generate code from your API spec
-description: Run the code generation in kubb.config.ts with kubb generate. Watch the spec, preview a dry run, fail CI when the output is stale, and pick from four reporters.
+description: Run the code generation in kubb.config.ts with kubb generate. Watch the spec, preview a dry run, fail CI when the output is stale, and pick from three reporters.
 outline:
   - 2
   - 3
@@ -31,7 +31,7 @@ kubb generate [input] [options]
 | --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `--config`, `-c <path>`     |         | Path to a config file, such as `./kubb.staging.ts`.                                                              |
 | `--log-level`, `-l <level>` | `info`  | `silent`, `info`, or `verbose`. `verbose` shows plugin timings. `--silent` (`-s`) and `--verbose` are shortcuts. |
-| `--reporter <names>`        | `cli`   | Comma-separated [reporters](#reporters): `cli`, `json`, `file`, `html`.                                          |
+| `--reporter <names>`        | `cli`   | Comma-separated [reporters](#reporters): `cli`, `json`, `file`.                                                  |
 | `--watch`, `-w`             | `false` | Generate again when the local `input` file changes. See [Watch mode](#watch-mode).                               |
 | `--dry-run`                 | `false` | Preview the run. Writes no files and skips formatting, linting, and `output.postGenerate`.                       |
 | `--check`                   | `false` | Write nothing, and exit with `1` when a generated file is out of date. See [Check mode](#check-mode).            |
@@ -42,21 +42,20 @@ kubb generate [input] [options]
 
 ```shell [Terminal]
 kubb generate ./petStore.yaml       # this spec instead of the config's
-kubb generate --reporter cli,html   # run two reporters
+kubb generate --reporter cli,file   # run two reporters
 ```
 
 For `--check` in a pipeline, see [Check generated code in CI](/docs/5.x/how-to/recipes#check-generated-code-in-ci).
 
 ## Reporters
 
-[`reporters`](/docs/5.x/reference/configuration#reporters) registers all four by default, and `--reporter` picks which run. Reporters write once, when watching ends, so `--watch --reporter json` prints one JSON document covering every build.
+[`reporters`](/docs/5.x/reference/configuration#reporters) registers all three by default, and `--reporter` picks which run. Reporters write once, when watching ends, so `--watch --reporter json` prints one JSON document covering every build.
 
 | Reporter | Output                                                                                                                             |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `cli`    | The [run summary](#run-summary) in an interactive terminal, else [plain output](#plain-output).                                    |
 | `json`   | A [machine-readable report](/docs/5.x/reference/diagnostics#machine-readable-output) on stdout, with the run log on stderr.        |
 | `file`   | The summary, plugin timings, and problems in `.kubb/kubb[-<name>]-<timestamp>.log`, where `<name>` is the config's `name`, if set. |
-| `html`   | A browsable report of the generated files and diagnostics in `.kubb/kubb[-<name>]-<timestamp>/index.html`.                         |
 
 ### Run summary {#run-summary}
 

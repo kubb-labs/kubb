@@ -41,7 +41,7 @@ One config object, not an array or a function. Without it, the plugin loads `kub
 ## How the build runs Kubb
 
 - It applies the `defineConfig` [defaults](/docs/5.x/reference/configuration#defaults) and runs `output.format`, `lint`, and `postGenerate`.
-- It prints only the summary, not `json`, `file`, or `html` reports.
+- It prints only the summary, not `json` or `file` reports.
 - Watch rebuilds reuse the first output, so restart after changing the spec or config.
 - A Kubb failure fails the build.
 

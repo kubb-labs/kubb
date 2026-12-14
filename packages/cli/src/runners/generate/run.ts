@@ -12,7 +12,6 @@ import {
   Diagnostics,
   fileReporter,
   getInputKind,
-  htmlReporter,
   jsonReporter,
   Kubb,
   LOCKFILE_NAME,
@@ -488,7 +487,7 @@ function outputMode({ requestedNames, logLevel }: { requestedNames: ReadonlyArra
  * `requestedNames`.
  */
 function pickReporters({ configs, requestedNames }: { configs: Array<Config>; requestedNames: Array<ReporterName> }): Array<Reporter> {
-  const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter, htmlReporter]
+  const configured = configs[0]?.reporters?.length ? configs[0].reporters : [cliReporter, jsonReporter, fileReporter]
 
   return selectReporters(configured, requestedNames)
 }
