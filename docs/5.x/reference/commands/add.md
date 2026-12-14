@@ -26,16 +26,16 @@ kubb add [ids...] [options]
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `[ids...]` | The [registry ids](/docs/5.x/reference/commands#ids). Without ids, the CLI asks you to [pick extensions](#add-search). |
 
-Several ids are added in turn, each after the plugins it needs, with its own preview, questions, install, and summary. Other ids keep your order. Answering no skips that id, and a later id that needs it does not ask again. Ctrl+C or Esc stops the run.
+Several ids are added in turn, each after the plugins it needs, with its own preview, question, install, and summary. Other ids keep your order. Answering no skips that id. Ctrl+C or Esc stops the run.
 
 ## Options {#options}
 
-| Flag             | Default | What it does                                                     |
-| ---------------- | ------- | ---------------------------------------------------------------- |
-| `--config`, `-c` |         | Path to the Kubb config to edit.                                 |
-| `--yes`, `-y`    | `false` | Skip the confirmation and add the required plugins. Needs an id. |
-| `--no-install`   |         | Edit the config only. A plugin or parser is still added.         |
-| `--dry-run`      | `false` | Show what the command would install or write, then stop.         |
+| Flag             | Default | What it does                                             |
+| ---------------- | ------- | -------------------------------------------------------- |
+| `--config`, `-c` |         | Path to the Kubb config to edit.                         |
+| `--yes`, `-y`    | `false` | Skip the confirmation. Needs an id.                      |
+| `--no-install`   |         | Edit the config only. A plugin or parser is still added. |
+| `--dry-run`      | `false` | Show what the command would install or write, then stop. |
 
 ## Examples
 
@@ -69,9 +69,9 @@ Without ids, `kubb add` lists the registry extensions the project has not instal
 
 ## Required plugins {#add-required-plugins}
 
-The CLI asks to add the manifest's `dependencies` that the config lacks, and a plugin for each [`requires`](/docs/5.x/reference/kit/manifest#requires) capability no configured plugin provides, an official one first, with default options. `--yes` adds them. Answering `Only <name>` adds the extension alone, and `kubb generate` fails until the rest are added.
+`kubb add` adds only the ids you pass. The preview's `Needs` line lists the manifest's `dependencies` and a plugin for each [`requires`](/docs/5.x/reference/kit/manifest#requires) capability. Each one is marked `✓ installed` when the config calls it, or `missing`. A plugin the config calls that provides the capability under any option counts.
 
-When a configured plugin provides the capability only with an option, the preview marks it `✓ installed, needs an option` and adds nothing. When no plugin provides it, the preview says `no plugin provides it`.
+When something is missing, the summary says `Plugin configured; dependencies missing` and names it. Add it with `kubb add`. To add both at once, pass both ids, such as `kubb add plugin-ts plugin-zod`.
 
 ## Runtime libraries {#add-runtime-dependencies}
 
@@ -114,6 +114,6 @@ The summary lists the packages, the added calls, the next step, and the options 
 | `Plugin configured`                                      | Configured with `--no-install`.                                            |
 | `Plugin already configured`                              | Already in the config.                                                     |
 | `Plugin needs configuration`                             | Installed, but the snippet must be added by hand.                          |
-| `Plugin configured; dependencies missing`                | Required plugins were declined, or none provides a required capability.    |
+| `Plugin configured; dependencies missing`                | A required plugin, or a provider of a required capability, is missing.     |
 | `Plugin configured; runtime libraries missing`           | Configured, but the runtime library install failed.                        |
 | `Adapter needs configuration; runtime libraries missing` | The snippet must be added by hand, and the runtime library install failed. |

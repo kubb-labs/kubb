@@ -1,7 +1,7 @@
 import { Diagnostics, Harness, isRegistryEntry } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extensionOption, fetchRegistryIndex, inDependencyOrder, isOutdated, registryUrl, summarize, toRegistryId } from './registry.ts'
-import { registryEntry } from './registryFixture.ts'
+import { registryEntry } from '../__tests__/registryFixture.ts'
 
 afterEach(() => {
   delete process.env.KUBB_REGISTRY

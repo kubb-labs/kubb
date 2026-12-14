@@ -96,18 +96,16 @@ error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/P
 
 `--watch` watches only a local `input` file, and a URL or git input generates once. After a failed first build, Kubb keeps watching. To turn off `clean` during incremental runs, read `watch` in a [config function](/docs/5.x/reference/configuration#config-function).
 
-### Keys and signals {#watch-mode-details}
+### Signals {#watch-mode-details}
 
-| Input                 | What happens                                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `r`                   | Rebuild.                                                                                                           |
-| A rebuild ends        | In an interactive terminal, prints its duration, the schemas and operations gained or lost, and the changed files. |
-| `q`                   | Quit with exit code `0`.                                                                                           |
-| Ctrl+C                | Quit with exit code `130`.                                                                                         |
-| `SIGINT` or `SIGTERM` | Stop watching, write the reports, and exit with `130` or `143`.                                                    |
+| Input                 | What happens                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| A rebuild ends        | In an interactive terminal, prints its duration and the changed files.               |
+| Ctrl+C or `SIGINT`    | Stop watching, write the reports, and exit with `130`.                               |
+| `SIGTERM`             | Stop watching, write the reports, and exit with `143`.                               |
 
 > [!WARNING]
-> Kubb does not watch files the input references with `$ref` or an adapter's [`sources`](/docs/5.x/reference/kit/adapters). After editing one, press `r`.
+> Kubb does not watch files the input references with `$ref` or an adapter's [`sources`](/docs/5.x/reference/kit/adapters). After editing one, save the `input` file again or restart `kubb generate --watch`.
 
 ## Check mode {#check-mode}
 

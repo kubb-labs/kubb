@@ -14,7 +14,7 @@ navigation:
 
 # kubb update
 
-`kubb update` moves installed extensions to their pinned registry version, then offers to generate again. It never changes `kubb.config.ts` and never downgrades. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
+`kubb update` moves installed extensions to their pinned registry version. Run `kubb generate` afterward to regenerate. It never changes `kubb.config.ts` and never downgrades. See [Extension commands](/docs/5.x/reference/commands#extension-commands).
 
 ```shell [Usage]
 kubb update [ids...] [options]
@@ -28,10 +28,10 @@ kubb update [ids...] [options]
 
 ## Options {#options}
 
-| Flag          | Default | What it does                                                                                        |
-| ------------- | ------- | --------------------------------------------------------------------------------------------------- |
-| `--yes`, `-y` | `false` | Skip the prompts. Installs every update except majors that were not named, and does not regenerate. |
-| `--dry-run`   | `false` | List the updates, then stop.                                                                        |
+| Flag          | Default | What it does                                                               |
+| ------------- | ------- | -------------------------------------------------------------------------- |
+| `--yes`, `-y` | `false` | Skip the prompts. Installs every update except majors that were not named. |
+| `--dry-run`   | `false` | List the updates, then stop.                                               |
 
 ## Examples
 
@@ -58,11 +58,10 @@ An extension is outdated when it is older than the pinned version, or listed in 
 
 ## Less common cases {#less-common-cases}
 
-The summary lists installed and skipped packages and changed files. Its title marks exceptions:
+The summary lists installed and skipped packages. Its title marks exceptions:
 
 | Summary title                                   | When                                                                                                    |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `Some extensions not updated`                   | A named id matched nothing installed. Kubb also prints `<id> is not installed, or not in the registry.` |
 | `Already up to date`                            | Nothing is outdated.                                                                                    |
-| `Extensions updated; generation failed`         | The generation after the install failed.                                                                |
 | `Extensions updated; runtime libraries missing` | The runtime library install failed. It names the libraries to add.                                      |

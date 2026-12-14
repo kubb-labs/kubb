@@ -37,8 +37,7 @@ import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
 import { isRichOutput, nameProcess } from '../../utils/env.ts'
 import { exitCode } from '../../utils/exitCode.ts'
-import { type BuildDiff, type BuildSnapshot, createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
-import { CTRL_C, createKeyListener } from '../../utils/keys.ts'
+import { startWatcher } from './utils.ts'
 
 /** The formatter names from `Config['output'].format`, without `'auto'` (detection, not a tool) and `false` (skip). */
 type FormatterName = Exclude<NonNullable<Config['output']['format']>, 'auto' | false>
@@ -145,22 +144,9 @@ async function checkForUpdate({ hooks, latestVersion }: { hooks: Hookable<KubbHo
   }
 }
 
-/** Prints `Rebuilt in 1.2s · +1 schema -2 operations`, without the names part when the spec kept the same names. */
-function logRebuild({ diff: { schemas, operations }, durationMs }: { diff: BuildDiff; durationMs: number }): void {
-  const specChange = [
-    schemas.added && styleText('green', `+${pluralize(schemas.added, 'schema')}`),
-    schemas.removed && styleText('red', `-${pluralize(schemas.removed, 'schema')}`),
-    operations.added && styleText('green', `+${pluralize(operations.added, 'operation')}`),
-    operations.removed && styleText('red', `-${pluralize(operations.removed, 'operation')}`),
-  ]
-    .filter(Boolean)
-    .join(' ')
-  logStep([`Rebuilt in ${formatMs(durationMs)}`, specChange].filter(Boolean).join(styleText('dim', ' · ')))
-}
-
 /**
  * Generates the configs, then again whenever a local `input` file changes. Resolves only once
- * watching ends, on `q`, Ctrl+C, `SIGINT`, or `SIGTERM`, so the caller ends the lifecycle and drains
+ * watching ends, on Ctrl+C (`SIGINT`) or `SIGTERM`, so the caller ends the lifecycle and drains
  * the reporters once. A signal sets the exit code to 130 or 143. Returns whether the build succeeded
  * when there is no file to watch.
  */
@@ -183,8 +169,7 @@ async function watch({
 
   const watched = watchPaths.map((watchPath) => path.relative(process.cwd(), watchPath)).join(', ')
   const label = styleText('yellow', `Watching ${watched}`)
-  const tracker = createBuildTracker(hooks)
-  let previous: BuildSnapshot | undefined
+  let first = true
   // Don't removeAll() between builds, that would also drop logger and lifecycle
   // listeners. Plugin listeners are already disposed by safeBuild's dispose()
   // in its finally block, so re-running generate() on the same hooks emitter is safe.
@@ -194,15 +179,12 @@ async function watch({
     // Every config builds again, since an edited spec can change what the configs share.
     const succeeded = await generate({ configs, hooks, lockfile, track: !tracked })
     tracked = true
-    const snapshot = tracker.take()
-    const first = !previous
-    if (previous && !quiet) logRebuild({ diff: diffBuilds(previous, snapshot), durationMs: getElapsedMs(hrStart) })
-    previous = snapshot
+    if (!first && !quiet) logStep(`Rebuilt in ${formatMs(getElapsedMs(hrStart))}`)
 
     // `json` owns stdout, so the step line and the tip stay out. Plain output names the watched files once.
-    if (!quiet) logStep(armKeys ? `${label}  ${styleText('dim', 'r rebuild · q quit')}` : label)
+    if (!quiet) logStep(label)
     else if (first && announces) console.log(`watching: ${watched}`)
-    armKeys?.()
+    first = false
     if (succeeded && !quiet) {
       logSpacer()
       logTip()
@@ -223,8 +205,6 @@ async function watch({
     return queue
   }
   const { promise: ended, resolve: end } = Promise.withResolvers<number>()
-  const keys = quiet ? undefined : createKeyListener({ keys: { r: () => void rebuild(), q: () => end(0), [CTRL_C]: () => end(exitCode.sigint) } })
-  const armKeys = keys?.arm
   const onInterrupt = () => end(exitCode.sigint)
   const onTerminate = () => end(exitCode.sigterm)
   process.once('SIGINT', onInterrupt)
@@ -235,8 +215,6 @@ async function watch({
     await rebuild()
     const stopWatching = await startWatcher(watchPaths, rebuild, { info: logInfo, error: logError })
     const code = await ended
-    // Keys stop first, so a late `r` cannot queue a build after the drain below.
-    keys?.restore()
     await stopWatching()
     // A build that is still running finishes, so its report is part of the final drain.
     await queue
@@ -245,7 +223,6 @@ async function watch({
   } finally {
     process.off('SIGINT', onInterrupt)
     process.off('SIGTERM', onTerminate)
-    keys?.restore()
   }
 }
 

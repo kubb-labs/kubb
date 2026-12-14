@@ -1,15 +1,14 @@
-import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
 import * as clack from '@clack/prompts'
-import { findConfigFile, RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
+import { RUNTIME_LIBRARIES_MISSING } from '@internals/shared'
 import { getErrorMessage, pascalCase } from '@internals/utils'
-import { Hookable, logLevel as logLevelMap, readInstalledPackages } from '@kubb/core'
-import type { FileChanges, KubbHooks, RegistryEntry, Reporter } from '@kubb/core'
+import { readInstalledPackages } from '@kubb/core'
+import type { RegistryEntry } from '@kubb/core'
 import { pluralize } from '../../ui/text.ts'
 import { isInteractiveRun, logIntro } from '../../ui/intro.ts'
 import { logBlock, logError, logStep, logWarn } from '../../ui/log.ts'
-import { createSpinner, withSpinner } from '../../ui/spinner.ts'
+import { withSpinner } from '../../ui/spinner.ts'
 import { createSummary } from '../../ui/summary.ts'
 import { formatTable } from '../../ui/table.ts'
 import {
@@ -41,44 +40,8 @@ export type UpdateOptions = {
   yes: boolean
 }
 
-/**
- * Generates every config in this process, the way `kubb generate` does, and returns the counts of
- * output files it changed. Runs after the install, so the config loads the new versions.
- * `undefined` when the config fails to load or a build fails.
- */
-async function regenerate({ cwd, configPath }: { cwd: string; configPath: string }): Promise<{ changes: FileChanges; output: string } | undefined> {
-  const spinner = createSpinner()
-  spinner.start('Generating with the new versions')
-  try {
-    // Imported here, so the config loader and the generate path never slow down `kubb --help`.
-    const [{ loadConfigs }, { generate }, { default: installReporters }] = await Promise.all([
-      import('../../config.ts'),
-      import('../generate/run.ts'),
-      import('../../loggers/reporters.ts'),
-    ])
-    const { configs } = await loadConfigs({ configPath })
-    const hooks = new Hookable<KubbHooks>()
-    const changes: FileChanges = { added: 0, modified: 0, deleted: 0, additions: 0, deletions: 0 }
-    const collect: Reporter = {
-      name: 'update',
-      report: ({ fileChanges }) => {
-        for (const key of Object.keys(changes) as Array<keyof FileChanges>) changes[key] += fileChanges?.[key] ?? 0
-      },
-    }
-    installReporters({ hooks, logLevel: logLevelMap.info, reporters: [collect], fileChanges: true })
-    if (!(await generate({ configs, hooks }))) throw new Error('Generation failed')
-    const changed = changes.added + changes.modified + changes.deleted
-    spinner.stop(changed ? `Generated: ${pluralize(changed, 'file')} changed` : 'Generated: no files changed')
-    return { changes, output: configs.map((config) => path.relative(cwd, path.resolve(config.root ?? cwd, config.output.path)) || '.').join(', ') }
-  } catch (error) {
-    spinner.error(`Generation failed: ${getErrorMessage(error)}`)
-    return undefined
-  }
-}
-
 /** The title of the closing summary: the first problem the user has to act on, or `Update complete`. */
-function summaryTitle({ generationFailed, namedFailed, runtimeFailed }: { generationFailed: boolean; namedFailed: boolean; runtimeFailed: boolean }): string {
-  if (generationFailed) return 'Extensions updated; generation failed'
+function summaryTitle({ namedFailed, runtimeFailed }: { namedFailed: boolean; runtimeFailed: boolean }): string {
   // Checked before the runtime libraries, so Studio never reads a skipped named id as a successful update
   if (namedFailed) return 'Some extensions not updated'
   if (runtimeFailed) return `Extensions updated; ${RUNTIME_LIBRARIES_MISSING}`
@@ -88,10 +51,9 @@ function summaryTitle({ generationFailed, namedFailed, runtimeFailed }: { genera
 
 /**
  * Moves installed extensions to the version the registry pins. Shows each version change with its
- * bump, asks which to install with majors left out, installs them, and regenerates to show which
- * files changed. After the extensions, installs the `runtimeDependencies` of the new versions that the
- * project lacks as regular dependencies. When that install fails, it warns, still regenerates, and sets
- * exit code 1. With `dryRun`, only lists the updates and installs nothing.
+ * bump, asks which to install with majors left out, and installs them. After the extensions, installs
+ * the `runtimeDependencies` of the new versions that the project lacks as regular dependencies. When
+ * that install fails, it warns and sets exit code 1. With `dryRun`, only lists the updates and installs nothing.
  */
 export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
   const cwd = process.cwd()
@@ -205,21 +167,12 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     const runtimeFailed = !(await installRuntimeDependencies({ runtime, installer }))
     if (!runtimeFailed) installedPackages.push(...runtime.keys())
 
-    // Regenerating rewrites output files, so it is asked for. `--yes` only accepts the install.
-    const foundConfig = findConfigFile(cwd)
-    const regenerateNow =
-      foundConfig && !yes && (await clack.confirm({ message: 'Regenerate now? This rewrites the generated files.', initialValue: true })) === true
-    const configPath = regenerateNow ? foundConfig : undefined
-    const changed = configPath ? await regenerate({ cwd, configPath }) : undefined
-
-    const generationFailed = Boolean(configPath && !changed)
     const namedFailed = notUpdated.length > 0
-    summary(summaryTitle({ generationFailed, namedFailed, runtimeFailed }), generationFailed || namedFailed || runtimeFailed ? 'warning' : 'success', [
+    summary(summaryTitle({ namedFailed, runtimeFailed }), namedFailed || runtimeFailed ? 'warning' : 'success', [
       `  Packages  ${installedPackages.length} installed with ${installer.packageManager.name}${skipped.length ? ` · ${skipped.length} skipped` : ''}`,
       ...skipped,
-      ...(changed ? [`  Files     ${changed.changes.added} added · ${changed.changes.modified} modified · ${changed.changes.deleted} deleted`] : []),
-      ...(!configPath ? ['  Regeneration not run'] : []),
-      ...(generationFailed ? ['', 'Fix the generation error, then run kubb generate.'] : []),
+      '',
+      'Next: run kubb generate to regenerate with the new versions.',
       ...(runtimeFailed ? ['', `Add ${toRuntimeSpecs(runtime).join(' ')} to your app's dependencies.`] : []),
     ])
   } catch (error) {

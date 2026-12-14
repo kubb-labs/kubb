@@ -53,10 +53,8 @@ describe('studio start flags', () => {
 
   it('parses the new flag names onto the runner permissions', () => {
     const values = parse(['--allow-read-input', '--allow-add', '--allow-input-edit', '--no-open', '--url', 'https://kubb.studio'])
-    const warn = vi.fn()
-
     expect(values).toMatchObject({ allowReadInput: true, allowAdd: true, allowInputEdit: true, open: false, attach: false, url: 'https://kubb.studio' })
-    expect(toRunnerPermissions(values, warn)).toStrictEqual({
+    expect(toRunnerPermissions(values)).toStrictEqual({
       allowRead: false,
       allowReadInput: true,
       allowWrite: false,
@@ -67,45 +65,6 @@ describe('studio start flags', () => {
       allowInputEdit: true,
       allowExec: false,
     })
-    expect(warn).not.toHaveBeenCalled()
-  })
-
-  it('still grants the old flag names, with one deprecation warning each', () => {
-    const values = parse([
-      '--allow-write',
-      '--allow-read',
-      '--allow-read-ast',
-      '--allow-config-edit',
-      '--allow-install',
-      '--allow-remove',
-      '--allow-update',
-      '--allow-save-input',
-    ])
-    const warn = vi.fn()
-
-    expect(toRunnerPermissions(values, warn)).toStrictEqual({
-      allowRead: true,
-      allowReadInput: true,
-      allowWrite: true,
-      allowConfigEdit: true,
-      allowAdd: true,
-      allowUpdate: true,
-      allowRemove: true,
-      allowInputEdit: true,
-      allowExec: false,
-    })
-    expect(warn.mock.calls.map(([message]) => message)).toStrictEqual([
-      '--allow-install is deprecated and will be removed in a future version. Use --allow-add instead.',
-      '--allow-save-input is deprecated and will be removed in a future version. Use --allow-input-edit instead.',
-      '--allow-read-ast is deprecated and will be removed in a future version. Use --allow-read-input instead.',
-    ])
-  })
-
-  it('hides the old flag names from help', () => {
-    const args = startCommand.args as Record<string, { hidden?: boolean }>
-
-    expect([args.allowInstall?.hidden, args.allowSaveInput?.hidden, args.allowReadAst?.hidden]).toStrictEqual([true, true, true])
-    expect([args.allowAdd?.hidden, args.allowInputEdit?.hidden, args.allowReadInput?.hidden]).toStrictEqual([undefined, undefined, undefined])
   })
 
   it('names the flag for a refused permission', () => {

@@ -5,7 +5,7 @@ import type { DryRunExtension } from '@gunshi/plugin-dryrun'
 import * as clack from '@clack/prompts'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
+import { registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
 import { PackageManager } from '../../packageManager/PackageManager.ts'
 import { run } from './run.ts'
 

@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createProject, registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
+import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
 import { searchExtensions } from './run.ts'
 
 let cwd: string | undefined

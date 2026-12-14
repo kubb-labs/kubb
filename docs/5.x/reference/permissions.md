@@ -35,7 +35,7 @@ npx kubb studio start --allow-read --allow-write
 | `--allow-input-edit`  | Save the spec it sends, from `kubb studio push` or the editor, and point `input` at it                         |
 | `--allow-exec`        | Run the formatter, the linter, and `output.postGenerate`                                                       |
 
-Each permission covers the config change its action needs. The old flags `--allow-install`, `--allow-save-input`, and `--allow-read-ast` still work, with a warning that names the new flag.
+Each permission covers the config change its action needs.
 
 `--allow-input-edit` saves a pasted document to `openapi.yaml`, or `openapi.json` for JSON (`openapi-<entry>` for a later config entry). A URL or git file goes into `input` as is. Kubb refuses a private host, such as `localhost`.
 

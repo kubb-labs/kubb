@@ -58,28 +58,14 @@ const studioPermissionFlags = {
   allowExec: 'Run the formatter, the linter, and output.postGenerate after a generation',
 } as const satisfies Record<RunnerPermission, string>
 
-/**
- * Old permission names, with the name that replaced each. The old flags still work, hidden from help,
- * and answers saved under an old name still count.
- */
-export const renamedStudioPermissions = {
-  allowInstall: 'allowAdd',
-  allowSaveInput: 'allowInputEdit',
-  allowReadAst: 'allowReadInput',
-} as const satisfies Record<string, RunnerPermission>
-
-export type BooleanFlag = { type: 'boolean'; description: string; default: false; toKebab: true; hidden?: true }
+export type BooleanFlag = { type: 'boolean'; description: string; default: false; toKebab: true }
 
 /**
- * One `--allow-*` boolean flag per {@link RunnerPermission}, off by default, plus the hidden old names.
+ * One `--allow-*` boolean flag per {@link RunnerPermission}, off by default.
  */
-export const studioPermissionArgs = Object.fromEntries([
-  ...Object.entries(studioPermissionFlags).map(([key, description]) => [key, { type: 'boolean', description, default: false, toKebab: true }]),
-  ...Object.entries(renamedStudioPermissions).map(([key, current]) => [
-    key,
-    { type: 'boolean', description: `Deprecated, use ${toFlag(current)}`, default: false, toKebab: true, hidden: true },
-  ]),
-]) as Record<RunnerPermission | keyof typeof renamedStudioPermissions, BooleanFlag>
+export const studioPermissionArgs = Object.fromEntries(
+  Object.entries(studioPermissionFlags).map(([key, description]) => [key, { type: 'boolean', description, default: false, toKebab: true }]),
+) as Record<RunnerPermission, BooleanFlag>
 
 /** The flag for a runner permission or other camelCase key, such as `allowReadInput` → `--allow-read-input`. */
 export function toFlag(key: string): string {
@@ -87,15 +73,11 @@ export function toFlag(key: string): string {
 }
 
 /**
- * Maps the parsed `--allow-*` flags onto the runner permissions. An old flag still grants its
- * permission, and `warn` gets one message for each old flag in use.
+ * Maps the parsed `--allow-*` flags onto the runner permissions.
  */
-export function toRunnerPermissions(values: Partial<Record<string, unknown>>, warn: (message: string) => void): Record<RunnerPermission, boolean> {
-  const granted = new Set<string>(Object.keys(studioPermissionFlags).filter((flag) => values[flag] === true))
-  for (const [old, current] of Object.entries(renamedStudioPermissions)) {
-    if (values[old] !== true) continue
-    warn(`${toFlag(old)} is deprecated and will be removed in a future version. Use ${toFlag(current)} instead.`)
-    granted.add(current)
-  }
-  return Object.fromEntries(Object.keys(studioPermissionFlags).map((permission) => [permission, granted.has(permission)])) as Record<RunnerPermission, boolean>
+export function toRunnerPermissions(values: Partial<Record<string, unknown>>): Record<RunnerPermission, boolean> {
+  return Object.fromEntries(Object.keys(studioPermissionFlags).map((permission) => [permission, values[permission] === true])) as Record<
+    RunnerPermission,
+    boolean
+  >
 }

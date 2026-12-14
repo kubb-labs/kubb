@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RegistryEntry } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { registryEntry } from '../../utils/registryFixture.ts'
+import { registryEntry } from '../../__tests__/registryFixture.ts'
 import { addGenerateScript, findSpecFiles, missingPluginDependencies, parsePluginsFlag, readSpecInfo } from './utils.ts'
 
 describe('missingPluginDependencies', () => {

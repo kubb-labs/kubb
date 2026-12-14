@@ -2,7 +2,6 @@ import * as prompts from '@clack/prompts'
 import { KUBB_CONFIG_FILENAME } from '@internals/shared'
 import { isCIEnvironment } from '@internals/utils'
 import { RunnerPermission } from '@kubb/studio/protocol'
-import { renamedStudioPermissions } from '../../commands/shared.ts'
 import { canUseTTY } from '../../utils/env.ts'
 import { type Credentials, getProjectRoot, updateCredentials } from './credentials.ts'
 import type { StudioOptions } from './run.ts'
@@ -59,7 +58,7 @@ export async function resolvePermissions(
   { edit = false }: { edit?: boolean } = {},
 ): Promise<Record<RunnerPermission, boolean>> {
   const project = getProjectRoot()
-  const remembered = withRenamedPermissions(credentials.projects?.[project])
+  const remembered = credentials.projects?.[project]
   const granted = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, options.permission[key] || remembered?.[key] === true])) as Record<
     RunnerPermission,
     boolean
@@ -86,20 +85,8 @@ export async function resolvePermissions(
   // Merged into the stored record, so a token refreshed by a running connection is kept.
   await updateCredentials((stored) => {
     const current = stored ?? credentials
-    return { ...current, projects: { ...current.projects, [project]: { ...withRenamedPermissions(current.projects?.[project]), ...answers } } }
+    return { ...current, projects: { ...current.projects, [project]: { ...current.projects?.[project], ...answers } } }
   })
 
   return { ...granted, ...answers }
-}
-
-/** Moves answers saved under an old permission name, such as `allowInstall`, to the current name. */
-function withRenamedPermissions(saved: Partial<Record<string, boolean>> | undefined): Partial<Record<RunnerPermission, boolean>> | undefined {
-  if (!saved) return saved
-  const current: Partial<Record<string, boolean>> = { ...saved }
-  for (const [old, name] of Object.entries(renamedStudioPermissions)) {
-    if (!(old in current)) continue
-    current[name] ??= current[old]
-    delete current[old]
-  }
-  return current as Partial<Record<RunnerPermission, boolean>>
 }
