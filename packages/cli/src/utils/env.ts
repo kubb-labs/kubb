@@ -43,5 +43,5 @@ export function isAgent(): boolean {
  * setter costs about 10 ms, which a one-shot run would pay for a name nobody sees.
  */
 export function nameProcess(): void {
-  process.title = 'Kubb'
+  if (process.title !== 'Kubb') process.title = 'Kubb'
 }
