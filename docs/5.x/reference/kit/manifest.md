@@ -204,7 +204,6 @@ A `blueprint` records what an extension is built and tested from: an input, the 
     "input": "fixtures/input/petStore.yaml",
     "reference": "plugin-swr",
     "plugins": [{ "name": "plugin-fetch", "options": { "output": { "path": "./clients" }, "group": { "type": "tag" } } }],
-    "holdout": "updatePet",
     "fixtures": [{ "expected": "fixtures/expected/stores/pet/useGetPetByIdStore.ts", "operationId": "getPetById", "covers": "GET with a path param" }],
     "rules": ["`run` never throws. It stores the error and returns `undefined`."]
   }
@@ -235,12 +234,6 @@ The `meta.name` of the official extension to read first.
 
 :::field{type="Array<ExtensionBlueprintEntry>"}
 The plugins the fixtures were generated with, in config order, each a `name` and its `options`.
-:::
-
-### `holdout` {#blueprint-holdout}
-
-:::field{type="string"}
-An `operationId` or schema name with no fixture, so a test can check the extension reads the input.
 :::
 
 ### `fixtures` {#blueprint-fixtures}

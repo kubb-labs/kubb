@@ -164,7 +164,6 @@
           "description": "The plugins the fixtures were generated with, in config order, each with its options.",
           "items": { "$ref": "#/definitions/blueprintExtension" }
         },
-        "holdout": { "type": "string", "minLength": 1, "description": "An operationId or schema name in `input` with no fixture, so a test can check that the extension reads the input." },
         "fixtures": {
           "type": "array",
           "minItems": 1,

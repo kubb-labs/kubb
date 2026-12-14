@@ -78,8 +78,6 @@ export type ExtensionBlueprint = {
   reference?: string | Array<string>
   /** The plugins the fixtures were generated with, in config order, each with its options. */
   plugins?: Array<ExtensionBlueprintEntry>
-  /** An `operationId` or schema name in `input` with no fixture, so a test can check that the extension reads the input. */
-  holdout?: string
   /** Hand-written files the extension must generate. A blueprint has `fixtures`, `cases`, or both. */
   fixtures?: Array<ExtensionBlueprintFixture>
   /** Configs whose whole output is compared with a folder, one build per case. */
