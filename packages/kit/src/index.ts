@@ -84,6 +84,7 @@ export type {
   Exclude,
   ExtensionBlueprint,
   ExtensionBlueprintCase,
+  ExtensionBlueprintEntry,
   ExtensionBlueprintFixture,
   ExtensionDependencies,
   ExtensionDependency,

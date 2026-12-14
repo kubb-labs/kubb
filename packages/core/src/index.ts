@@ -87,6 +87,7 @@ export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems }
 export type {
   ExtensionBlueprint,
   ExtensionBlueprintCase,
+  ExtensionBlueprintEntry,
   ExtensionBlueprintFixture,
   ExtensionManifest,
   ExtensionManifestCapability,

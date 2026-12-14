@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import schema from '../schemas/kubb-extension.json'
 import { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
-import type { ExtensionManifest } from './manifest.ts'
+import type { ExtensionBlueprintFixture, ExtensionManifest } from './manifest.ts'
 
 const manifest = { kind: 'plugin', name: 'plugin-zod', export: 'pluginZod', displayName: 'Zod', description: 'Generates Zod schemas.' }
 const select = {
@@ -66,6 +66,13 @@ describe('isExtensionManifest', () => {
 
   it('accepts a beta flag', () => {
     expect(isExtensionManifest({ ...manifest, beta: true })).toBe(true)
+  })
+
+  it('types a fixture with exactly one source, as the JSON Schema does', () => {
+    // @ts-expect-error A fixture names one of operationId, schemaName and input.
+    const fixture: ExtensionBlueprintFixture = { expected: 'fixtures/expected/a.ts', covers: 'x', operationId: 'getPet', schemaName: 'Pet' }
+
+    expect(fixture.covers).toBe('x')
   })
 
   it('accepts a blueprint, valid or not, since Kubb never reads it', () => {
@@ -186,9 +193,12 @@ describe('the blueprint path pattern in the JSON Schema', () => {
     expect(pattern.test(path)).toBe(true)
   })
 
-  it.each(['', '/etc/passwd', '../secret.ts', 'fixtures/../../secret.ts', 'fixtures/..', 'fixtures\\expected\\a.ts'])('rejects %j', (path) => {
-    expect(pattern.test(path)).toBe(false)
-  })
+  it.each(['', '/etc/passwd', '../secret.ts', 'fixtures/../../secret.ts', 'fixtures/..', 'fixtures\\expected\\a.ts', 'x\n/../../outside.yaml'])(
+    'rejects %j',
+    (path) => {
+      expect(pattern.test(path)).toBe(false)
+    },
+  )
 
   it('lets only an input leave the package', () => {
     const input = new RegExp(schema.definitions.inputPath.pattern)

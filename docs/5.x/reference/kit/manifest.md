@@ -211,18 +211,59 @@ A `blueprint` records what an extension is built and tested from: an input, the 
 }
 ```
 
-| Key         | Type                                        | Required | Description                                                                                         |
-| ----------- | ------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `why`       | `string`                                    | No       | Why no existing extension or option is enough.                                                      |
-| `input`     | `string`                                    | No       | The input the fixtures were written for.                                                            |
-| `reference` | `string \| Array<string>`                   | No       | The `meta.name` of the official extension to read first.                                            |
-| `plugins`   | `Array<{ name: string; options?: object }>` | No       | The plugins the fixtures were generated with, in config order.                                      |
-| `holdout`   | `string`                                    | No       | An `operationId` or schema name with no fixture, so a test can check the extension reads the input. |
-| `fixtures`  | `Array<ExtensionBlueprintFixture>`          | No       | Each has `expected`, `covers`, and one of `operationId`, `schemaName`, or `input`.                  |
-| `cases`     | `Array<ExtensionBlueprintCase>`             | No       | Configs whose whole output is compared with a folder of expected files.                             |
-| `rules`     | `Array<string>`                             | No       | What the fixtures cannot show, such as naming, and what happens on an error.                        |
+::field-group
 
-A blueprint has `fixtures`, `cases`, or both. Paths are relative to the package root and use forward slashes. Only an `input` may contain `..`, so a monorepo can share its specs. `expected` lies under `fixtures/expected/`, laid out like the generated folder. A plugin fixture names an `operationId` or a `schemaName`. An adapter or parser fixture names its `input` file, and its `expected` can be a folder.
+### `why` {#blueprint-why}
+
+:::field{type="string"}
+Why no existing extension or option is enough.
+:::
+
+### `input` {#blueprint-input}
+
+:::field{type="string"}
+The input the fixtures were written for.
+:::
+
+### `reference` {#blueprint-reference}
+
+:::field{type="string | Array<string>"}
+The `meta.name` of the official extension to read first.
+:::
+
+### `plugins` {#blueprint-plugins}
+
+:::field{type="Array<ExtensionBlueprintEntry>"}
+The plugins the fixtures were generated with, in config order, each a `name` and its `options`.
+:::
+
+### `holdout` {#blueprint-holdout}
+
+:::field{type="string"}
+An `operationId` or schema name with no fixture, so a test can check the extension reads the input.
+:::
+
+### `fixtures` {#blueprint-fixtures}
+
+:::field{type="Array<ExtensionBlueprintFixture>"}
+Each has `expected`, `covers`, and one of `operationId`, `schemaName`, or `input`.
+:::
+
+### `cases` {#blueprint-cases}
+
+:::field{type="Array<ExtensionBlueprintCase>"}
+Configs whose whole output is compared with a folder of expected files.
+:::
+
+### `rules` {#blueprint-rules}
+
+:::field{type="Array<string>"}
+What the fixtures cannot show, such as naming, and what happens on an error.
+:::
+
+::
+
+A blueprint has `fixtures`, `cases`, or both. Paths are relative to the package root and use forward slashes. Only an `input` may contain `..`, so a monorepo can share its specs. Put `expected` under `fixtures/expected/`, laid out like the generated folder. A plugin fixture names an `operationId` or a `schemaName`. An adapter or parser fixture names its `input` file, and its `expected` can be a folder.
 
 A case is one whole build. It has a `name`, an `input`, the `plugins`, and an `expected` folder, plus `adapter` (defaults to `adapter-oas`) and the config's `output` options other than `path`. The case must generate exactly the files in `expected`, within the top-level folders it holds, so a missing or extra file fails as well as a changed one:
 

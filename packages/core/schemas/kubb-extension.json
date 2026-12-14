@@ -184,13 +184,13 @@
   "definitions": {
     "relativePath": {
       "type": "string",
-      "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\]+$",
-      "description": "A path relative to the package root, with forward slashes and no '..' segment."
+      "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\\\r\\n]+$",
+      "description": "A path relative to the package root on one line, with forward slashes and no '..' segment."
     },
     "inputPath": {
       "type": "string",
-      "pattern": "^(?!/)[^\\\\]+$",
-      "description": "A path relative to the package root, with forward slashes. It may leave the package, e.g. '../../schemas/petStore.yaml'."
+      "pattern": "^(?!/)[^\\\\\\r\\n]+$",
+      "description": "A path relative to the package root on one line, with forward slashes. It may leave the package, e.g. '../../schemas/petStore.yaml'."
     },
     "blueprintExtension": {
       "type": "object",

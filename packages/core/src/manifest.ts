@@ -43,9 +43,14 @@ export type ExtensionBlueprintFixture = {
   expected: string
   /** The case the fixture covers, such as `GET with a path param`. */
   covers: string
-} & ({ operationId: string } | { schemaName: string } | { input: string })
+} & (
+  | { operationId: string; schemaName?: never; input?: never }
+  | { schemaName: string; operationId?: never; input?: never }
+  | { input: string; operationId?: never; schemaName?: never }
+)
 
-type BlueprintExtension = { name: string; options?: { [key: string]: JSONValue } }
+/** A plugin or adapter in a blueprint: its `meta.name` and the options passed to its factory. */
+export type ExtensionBlueprintEntry = { name: string; options?: { [key: string]: JSONValue } }
 
 /** One config in a `blueprint` and the folder of files it must generate. */
 export type ExtensionBlueprintCase = {
@@ -54,11 +59,11 @@ export type ExtensionBlueprintCase = {
   /** The input to generate from. It may leave the package, such as a shared spec. */
   input: string
   /** The adapter's `meta.name` and options. Defaults to `adapter-oas`. */
-  adapter?: BlueprintExtension
+  adapter?: ExtensionBlueprintEntry
   /** The config's `output` options other than `path`, such as `{ barrel: false }`. */
   output?: { [key: string]: JSONValue }
   /** The plugins, in config order, each with its options. */
-  plugins: Array<BlueprintExtension>
+  plugins: Array<ExtensionBlueprintEntry>
   /** A folder laid out like the generated output. The case generates exactly its files, in the folders it holds. */
   expected: string
 }
@@ -72,7 +77,7 @@ export type ExtensionBlueprint = {
   /** The `meta.name` of the official extension to read first, or a list of them, such as `plugin-swr`. */
   reference?: string | Array<string>
   /** The plugins the fixtures were generated with, in config order, each with its options. */
-  plugins?: Array<BlueprintExtension>
+  plugins?: Array<ExtensionBlueprintEntry>
   /** An `operationId` or schema name in `input` with no fixture, so a test can check that the extension reads the input. */
   holdout?: string
   /** Hand-written files the extension must generate. A blueprint has `fixtures`, `cases`, or both. */
