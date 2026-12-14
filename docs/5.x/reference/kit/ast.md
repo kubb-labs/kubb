@@ -183,22 +183,6 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | `ast.file.getRelativePath` | The `./`- or `../`-prefixed module specifier that imports one file path from another                                                                                 |
 | `ast.file.inline`          | Deprecated. `{ files, virtualPaths, problems }`, with virtual-file imports inlined. Give the [parser](/docs/5.x/reference/kit/parsers) an `inline` function instead. |
 
-## `ast.json` {#ast-json}
-
-`ast.json` serializes a parsed spec to cache it or send it to another thread or process. Unlike plain `JSON.stringify(root)`, it writes each ref target once. A `FileNode` holds no refs, so plain `JSON` is enough for files.
-
-| Helper               | Returns                                                                    |
-| -------------------- | -------------------------------------------------------------------------- |
-| `ast.json.stringify` | JSON text for an `InputNode`                                               |
-| `ast.json.parse`     | The `InputNode` from that text. Refs to one schema share one object again. |
-
-`ast.json.parse` throws `Cannot read this AST JSON` for:
-
-- Another format version.
-- An `input` that is not an `Input` node with `schemas` and `operations` arrays.
-- `targets` that is not an array of objects.
-- A ref to a missing target.
-
 ## `ast.mediaType` and `ast.http` {#ast-media-type}
 
 | Helper                  | Returns                                                                                |
