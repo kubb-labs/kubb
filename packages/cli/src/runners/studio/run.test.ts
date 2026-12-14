@@ -311,25 +311,6 @@ describe('resolvePermissions', () => {
     expect(project.write).toHaveBeenCalledWith(expect.objectContaining({ projects: { '/project': expect.objectContaining({ allowRead: true }) } }))
   })
 
-  it('reads answers saved under the old permission names', async () => {
-    using _project = stubProject()
-    const remembered = {
-      allowRead: true,
-      allowReadAst: true,
-      allowWrite: false,
-      allowConfigEdit: false,
-      allowInstall: true,
-      allowUpdate: false,
-      allowRemove: false,
-      allowSaveInput: false,
-      allowExec: false,
-    }
-    const stored = { ...credentials, projects: { [process.cwd()]: remembered } } as Credentials
-
-    await expect(resolvePermissions(options, stored)).resolves.toMatchObject({ allowReadInput: true, allowAdd: true, allowInputEdit: false })
-    expect(multiselect).not.toHaveBeenCalled()
-  })
-
   it('asks every permission again on edit, with the saved ones checked, and replaces them', async () => {
     using project = stubProject()
     const stored: Credentials = { ...credentials, projects: { [process.cwd()]: { ...options.permission, allowRead: true, allowWrite: true } } }

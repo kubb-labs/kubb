@@ -205,8 +205,6 @@ in CI, the CLI shows no checklist, so pass the `--allow-*` flags the run needs. 
 | `--no-open`           |       | boolean |                       | Do not open the approval page in a browser while pairing                                                                           |
 | `--log-level <level>` | `-l`  | string  | `info`                | Log level: `silent`, `info`, or `verbose`                                                                                          |
 
-The old flags `--allow-install`, `--allow-save-input`, and `--allow-read-ast` still work, but print a deprecation warning.
-
 #### Examples
 
 ```bash

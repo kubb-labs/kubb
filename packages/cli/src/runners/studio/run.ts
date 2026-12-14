@@ -513,13 +513,12 @@ export async function runStudio(
   { block = false, json = false }: { block?: boolean; json?: boolean } = {},
 ): Promise<void> {
   nameProcess()
-  const deprecations: Array<string> = []
   const options: StudioOptions = {
     version,
     configPath: values.config,
     // Without `--url`, a project keeps talking to the Studio it paired with.
     studioUrl: values.url ?? (await readPairedStudioUrl()) ?? defaultStudioUrl,
-    permission: toRunnerPermissions(values, (message) => deprecations.push(message)),
+    permission: toRunnerPermissions(values),
     autoOpen: values.open ?? true,
     logLevel: values.logLevel,
   }
@@ -532,7 +531,6 @@ export async function runStudio(
         block,
       })
     }
-    if (options.logLevel !== 'silent') for (const message of deprecations) console.warn(styleText('yellow', `⚠ ${message}`))
 
     await action(options)
 
