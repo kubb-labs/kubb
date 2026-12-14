@@ -207,26 +207,23 @@ describe('update notice', () => {
 })
 
 describe('banner', () => {
-  /** Stands in for the banner: it plays until `run` cuts it, then logs that it did. */
   function spyOnBanner() {
-    return vi
-      .spyOn(mascot, 'logBanner')
-      .mockImplementation(({ signal }) => new Promise((resolve) => signal?.addEventListener('abort', () => resolve(console.log('banner cut')))))
+    return vi.spyOn(mascot, 'getBanner').mockReturnValue('banner')
   }
 
-  it('cuts the banner once the config loads, before anything else prints', async () => {
+  it('prints the banner before loading the config', async () => {
     using _banner = spyOnBanner()
     const lines = await bootstrap({ rich: true })
 
-    expect(lines[0]).toBe('banner cut')
+    expect(lines[0]).toBe('banner')
     expect(lines).toContain('Loaded kubb.config.ts')
   })
 
-  it('cuts the banner, then prints the error and exits with 1 when the config fails during it', async () => {
+  it('prints the banner, then reports a config failure', async () => {
     using _banner = spyOnBanner()
     const lines = await bootstrap({ fail: true, rich: true })
 
-    expect(lines[0]).toBe('banner cut')
+    expect(lines[0]).toBe('banner')
     expect(lines).toContain('✗ Config failed loading')
     expect(lines.at(-1)).toBe('exit 1')
   })

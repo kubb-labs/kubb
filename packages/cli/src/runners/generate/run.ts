@@ -21,7 +21,7 @@ import { pluralize } from '../../ui/text.ts'
 import { installSummary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
-import { logBanner } from '../../ui/mascot.ts'
+import { getBanner } from '../../ui/mascot.ts'
 import { createSpinner } from '../../ui/spinner.ts'
 import { loadConfigs } from '../../config.ts'
 import { isOutdated } from '../../utils/registry.ts'
@@ -342,9 +342,9 @@ async function reportConfigFailure({
 }
 
 /**
- * Loads the configs while the banner plays. A failure is reported through the summary, and the result is `undefined`.
+ * Loads the configs after printing the banner. A failure is reported through the summary, and the result is `undefined`.
  */
-async function loadConfigsWithBanner({
+async function loadGenerationConfigs({
   configPath,
   input,
   watchMode,
@@ -363,23 +363,14 @@ async function loadConfigsWithBanner({
   quiet: boolean
   plain: boolean
 }): Promise<Array<Config> | undefined> {
-  // Once the config settles the banner jumps to its last frame, so no frame lands between log lines.
-  const bannerCut = new AbortController()
-  const banner = quiet ? undefined : logBanner({ version, signal: bannerCut.signal })
-  const loading = loadConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'] })
-  // Handles a rejection here too, so it does not count as unhandled while the banner plays.
-  void loading.then(
-    () => bannerCut.abort(),
-    () => bannerCut.abort(),
-  )
-  await banner
+  if (!quiet) console.log(getBanner(version, 'generate'))
 
   if (!quiet) logIntro({ title: 'Configuration' })
 
   const configSpinner = createSpinner()
   try {
     if (!quiet) configSpinner.start('Loading config')
-    const loaded = await loading
+    const loaded = await loadConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'] })
     if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
     return loaded.configs
   } catch (error) {
@@ -431,7 +422,7 @@ export async function run({
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
-  const configs = await loadConfigsWithBanner({ configPath, input, watchMode, logLevelKey, hooks, logLevel, quiet, plain })
+  const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, hooks, logLevel, quiet, plain })
   if (!configs) {
     updateCheck.abort()
     process.exitCode = failureExitCode
