@@ -50,17 +50,9 @@ function walkElement(element: unknown, onText: OnText, onHost: OnHost): void {
     const { type } = element
     const props = element.props as HostProps
 
-    if (type === Fragment) {
-      walkElement(props['children'], onText, onHost)
-      return
-    }
-    if (typeof type === 'function') {
-      walkElement((type as (p: unknown) => unknown)(props), onText, onHost)
-      return
-    }
-    if (typeof type === 'string') {
-      onHost({ type, props } as HostElement)
-    }
+    if (type === Fragment) walkElement(props['children'], onText, onHost)
+    else if (typeof type === 'function') walkElement((type as (p: unknown) => unknown)(props), onText, onHost)
+    else if (typeof type === 'string') onHost({ type, props } as HostElement)
     return
   }
 
