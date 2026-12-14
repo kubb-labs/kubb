@@ -25,7 +25,7 @@ To hide a warning or info code, list it in [`diagnostics.ignore`](/docs/5.x/refe
 
 ## Crashes {#crashes}
 
-`KUBB_ADAPTER_FAILED`, `KUBB_PARSER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. Report it with the stack, from the plain format, `--verbose`, or `--reporter json`, and a reproducing spec fragment. An extension with [`meta.issues`](/docs/5.x/reference/kit/extensions#meta) gets a `report:` link.
+`KUBB_ADAPTER_FAILED`, `KUBB_PARSER_FAILED`, `KUBB_PLUGIN_FAILED`, `KUBB_INTERNAL_ERROR`, and `KUBB_UNKNOWN` mark a crash. Report it with the stack, from the plain output or `--verbose`, and a reproducing spec fragment. An extension with [`meta.issues`](/docs/5.x/reference/kit/extensions#meta) gets a `report:` link.
 
 ## Errors
 
@@ -319,7 +319,7 @@ The [`kubb studio start`](/docs/5.x/reference/commands/studio#background-connect
 
 An error without a Kubb code, such as a plain `Error` from a plugin or adapter. It has no docs link.
 
-**Fix:** Read the `--verbose` stack, or the `.kubb/` log from `--reporter file`. Check that extension's options, or report it with the `Environment:` block.
+**Fix:** Read the `--verbose` stack. Check that extension's options, or report it with the `Environment:` block.
 
 ## Warnings
 
@@ -393,13 +393,13 @@ The spec uses a `deprecated` schema. Generation is unchanged.
 
 ### KUBB_PERFORMANCE {#kubb-performance}
 
-A plugin's generation time, without config loading, format, lint, and post-generate, shown with `--verbose` and as [JSON](#machine-readable-output) `timings`.
+A plugin's generation time, without config loading, format, lint, and post-generate, shown with `--verbose`.
 
 **Fix:** None needed.
 
 ### KUBB_PLUGIN_INFO {#kubb-plugin-info}
 
-A plugin called `ctx.info`, shown in the summary and JSON report. Authors can add a code with `Diagnostics.report`.
+A plugin called `ctx.info`, shown in the summary. Authors can add a code with `Diagnostics.report`.
 
 **Fix:** None needed.
 
@@ -409,31 +409,8 @@ npm has a newer Kubb. See [Update check](#update-check).
 
 **Fix:** Update the `kubb` package with your package manager, then run [`kubb update`](/docs/5.x/reference/commands/update).
 
-## Machine-readable output
-
-`kubb generate --reporter json` prints a JSON array to stdout, one report per config. A config that does not load gives one entry with `name`, `status: "failed"`, `counts`, and `diagnostics`. An error exits with code 1, or 2 under `--check`.
-
-| Field                                                 | Holds                                                                                                                            |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `name`, `status`, `output`                            | The config `name` or `""`, `"success"` or `"failed"`, and the output folder                                                      |
-| `plugins`                                             | `{ passed, failed, total }`, with `failed` as plugin names                                                                       |
-| `counts`                                              | Diagnostics by severity, without timings: `errors`, `warnings`, `infos`                                                          |
-| `filesCreated`, `filesUnchanged`, `filesFromLockfile` | File counts                                                                                                                      |
-| `dryRun`, `durationMs`                                | The `--dry-run` flag, and the run's duration                                                                                     |
-| `versions`                                            | The Kubb version, and each installed package with a `kubb-extension.json`                                                        |
-| `timings`                                             | Per-plugin durations, slowest first                                                                                              |
-| `fileChanges`, `files`                                | When collected, the file and line changes, and each changed file as `{ path, status, additions, deletions }` relative to `root`  |
-| `check.changed`, `check.files`                        | With [`--check`](/docs/5.x/reference/commands/generate#check-mode): whether the output is out of date, and each out-of-date file |
-| `check.lockfile`                                      | With `--check`: `missing` or `disabled`, when formatted files cannot be compared                                                 |
-| `diagnostics[].code`, `.severity`, `.message`         | The code, `error`, `warning`, or `info`, and the message                                                                         |
-| `diagnostics[].title`, `.cause`, `.help`              | The catalog entry, and its own fix or the catalog fix                                                                            |
-| `diagnostics[].location`, `.position`                 | The spec location, such as `{ kind: "schema", pointer }`, and `{ file, line, column }` in a local file when known                |
-| `diagnostics[].plugin`, `.issues`                     | The reporting plugin, and a crashed extension's issue tracker                                                                    |
-| `diagnostics[].causes`, `.stack`                      | Wrapped error messages, and a [crash](#crashes) stack                                                                            |
-| `diagnostics[].docsUrl`                               | This page's entry. `KUBB_UNKNOWN` has none.                                                                                      |
-
 ## Update check {#update-check}
 
 At most once every 24 hours, even when npm does not answer, Kubb checks npm for a newer version and caches the answer in `KUBB_HOME` (default `~/.kubb`).
 
-`kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available). Other commands print `Update available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The line stays off when stderr is not a terminal, for an AI agent, and with `--json` or `--reporter json`.
+`kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available). Other commands print `Update available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The line stays off when stderr is not a terminal, for an AI agent, and with `--json`.

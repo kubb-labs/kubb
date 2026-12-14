@@ -58,8 +58,8 @@ class Generation {
       spinner.stop()
       progress.stop()
       printer.state.diagnostics = diagnostics
-      // The plain summary lists the problems itself, so they wait for it. A summary that never renders, such as after
-      // a reporter before `cli` threw, leaves them to the next flush.
+      // The plain summary lists the problems itself, so they wait for it. A summary that never renders leaves them to
+      // the next flush.
       if (!ctx.human) {
         return
       }
@@ -121,7 +121,7 @@ class Generation {
     ctx.writer.groupEnd(status === 'failed' ? styleText('red', printer.failedTitle()) : styleText('green', done))
   }
 
-  // An arrow function, because the `cli` reporter calls it without the instance.
+  // An arrow function, because `printSummary` calls it without the instance.
   renderSummary: SummaryRenderer = (lines, { status }) => {
     const { ctx, printer } = this.#options
     if (ctx.silent || !ctx.groupOpen) {

@@ -31,8 +31,8 @@ export function serializeConfig(config: Config): string | null {
   try {
     // An adapter keeps the document it parsed, which is the spec and not the config.
     const adapter = config.adapter && { name: config.adapter.name, options: config.adapter.options }
-    // `root`, `storage` and `reporters` differ per run and per machine, and say nothing about what is generated.
-    const { root: _root, storage: _storage, reporters: _reporters, ...rest } = config
+    // `root` and `storage` differ per run and per machine, and say nothing about what is generated.
+    const { root: _root, storage: _storage, ...rest } = config
     const text = JSON.stringify({ ...rest, adapter }, (_key, raw: unknown) => {
       const value = toSerializable(raw)
       if (typeof value !== 'object' || value === null) return value

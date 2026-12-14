@@ -101,7 +101,7 @@ async function runPostGenerate({
 /**
  * Runs `output.format`, `output.lint` and `output.postGenerate` over the generated output and
  * returns the diagnostics they produced. Each failure is emitted through `Diagnostics.emit` and
- * returned, so it reaches the summary, the reporters and the exit code; the passes keep going so
+ * returned, so it reaches the summary and the exit code; the passes keep going so
  * one failing tool does not hide the next. `Kubb.generate()` runs this after an error-free build
  * unless the host passes its own `processOutput`.
  *

@@ -69,7 +69,7 @@ Run `kubb generate` and type-check. Fix [renamed imports](#renamed-output) first
 | `input: { path }` or `input: { data }` | The path, URL, spec string, or object itself. The wrapper fails with `KUBB_LEGACY_INPUT`               |
 | `output.storage`                       | Top-level `storage`, with helpers from `kubb/kit`                                                      |
 | `hooks.done`, `KUBB_HOOK_FAILED`       | `output.postGenerate` (strings or `{ name, command }` objects), `KUBB_POST_GENERATE_FAILED`            |
-| `--debug`, `--log-level debug`         | `--reporter file`, `--log-level verbose`, or a [reporter](/docs/5.x/reference/configuration#reporters) |
+| `--debug`, `--log-level debug`         | `--log-level verbose`                                                                                  |
 
 ### OpenAPI adapter {#adapter-oas}
 

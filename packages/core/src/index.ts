@@ -5,10 +5,8 @@ export { DiagnosticError, Diagnostics } from './diagnostics.ts'
 export type { DiagnosticFormatOptions, DiagnosticPosition, SerializedDiagnostic } from './formatDiagnostic.ts'
 export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb, hasOutputPasses, Kubb } from './kubb.ts'
-export { createReporter, logLevel } from './createReporter.ts'
-export { type CliReporterOptions, cliReporter, createCliReporter } from './reporters/cliReporter.ts'
-export { fileReporter } from './reporters/fileReporter.ts'
-export { jsonReporter } from './reporters/jsonReporter.ts'
+export { logLevel } from './generationResult.ts'
+export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
 export { createRenderer } from './createRenderer.ts'
 export { createStorage } from './createStorage.ts'
 export { defineParser } from './defineParser.ts'
@@ -55,20 +53,10 @@ export type {
   UpdateDiagnostic,
 } from './diagnostics.ts'
 export type { CreateKubbOptions, KubbOptions, GenerateConfigsOptions, ConfigGenerateResult, GenerateOptions, GenerateResult } from './kubb.ts'
-export type {
-  FileChange,
-  FileChanges,
-  FileStatus,
-  GenerationResult,
-  Reporter,
-  ReporterContext,
-  ReporterName,
-  UserReporter,
-  Versions,
-} from './createReporter.ts'
-export { formatFileRow } from './reporters/plainSummary.ts'
-export type { SummaryRenderer } from './reporters/summary.ts'
-export { buildFailedReport, type Report } from './reporters/report.ts'
+export type { FileChange, FileChanges, FileStatus, GenerationResult, Versions } from './generationResult.ts'
+export { formatFileRow } from './summary/plainSummary.ts'
+export type { SummaryRenderer } from './summary/summary.ts'
+export type { Report } from './summary/report.ts'
 export type { Renderer, RendererFactory } from './createRenderer.ts'
 export type { Storage } from './createStorage.ts'
 export type { InputKind } from './input.ts'

@@ -13,8 +13,6 @@ export type LoadConfigsOptions = {
   watch?: boolean
   /** Log level forwarded to the user's `defineConfig` function. */
   logLevel?: CLIOptions['logLevel']
-  /** Reporters selected with `--reporter`, forwarded to the user's `defineConfig` function. */
-  reporters?: CLIOptions['reporters']
 }
 
 export type LoadConfigsResult = {
@@ -25,7 +23,7 @@ export type LoadConfigsResult = {
 }
 
 /** Discovers the Kubb config and resolves it into normalized configs, each guaranteed to have a `plugins` array. */
-export async function loadConfigs({ configPath, input, watch, logLevel, reporters }: LoadConfigsOptions): Promise<LoadConfigsResult> {
+export async function loadConfigs({ configPath, input, watch, logLevel }: LoadConfigsOptions): Promise<LoadConfigsResult> {
   const file = configPath ? resolve(configPath) : findConfigFile()
   if (!file) {
     throw new Diagnostics.Error({
@@ -41,7 +39,7 @@ export async function loadConfigs({ configPath, input, watch, logLevel, reporter
   try {
     configs = await loadConfigFile<Config>({
       file,
-      cli: { config: configPath, input, watch, logLevel, reporters: reporters && [...reporters] } satisfies CLIOptions,
+      cli: { config: configPath, input, watch, logLevel } satisfies CLIOptions,
     })
   } catch (error) {
     throw new Diagnostics.Error({

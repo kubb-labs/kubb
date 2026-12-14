@@ -5,14 +5,10 @@ import { join } from 'node:path'
 import { ast } from '@kubb/ast'
 import {
   Hookable,
-  cliReporter,
   type Config,
   createKubb,
-  createReporter,
   Diagnostics,
   fsStorage,
-  type GenerationResult,
-  jsonReporter,
   type KubbHooks,
   logLevel,
   memoryStorage,
@@ -24,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../__tests__/richLines.ts'
 import * as env from '../utils/env.ts'
 import * as versions from './versions.ts'
-import installReporters from './reporters.ts'
+import { installSummary } from './summary.ts'
 import { createPlainWriter } from './plainWriter.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
@@ -57,7 +53,7 @@ async function writeFiles({
   return files
 }
 
-/** Runs one generation over `output` with the `cli` reporter and returns the summary it printed. */
+/** Runs one generation over `output` and returns the summary it printed. */
 async function summarize({
   root,
   output,
@@ -73,7 +69,7 @@ async function summarize({
   const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean }, storage }).config
   const hooks = new Hookable<KubbHooks>()
   const lines: Array<string> = []
-  installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createRichLines((line) => lines.push(line)) })
+  installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)) })
   await hooks.callHook('kubb:generation:start', { config })
   await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
   if (clean) await storage.empty(output)
@@ -82,23 +78,7 @@ async function summarize({
   return stripVTControlCharacters(lines.join('\n'))
 }
 
-describe('installReporters', () => {
-  it('drops the reports of an earlier run that never drained when a new lifecycle starts', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const drained: Array<Array<string | undefined>> = []
-    const reporter = createReporter({ name: 'names', report: (result) => result.config.name, drain: (_context, reports) => void drained.push(reports) })
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [reporter] })
-    for (const name of ['aborted', 'next']) {
-      const { config } = createKubb({ name, root: '/tmp', input: './spec.yaml', output: { path: './gen' }, storage: memoryStorage() })
-      await hooks.callHook('kubb:lifecycle:start', { version: '0.0.0' })
-      await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:generation:end', { config, storage: memoryStorage(), filesCreated: 0 })
-    }
-    await hooks.callHook('kubb:lifecycle:end')
-
-    expect(drained).toStrictEqual([['next']])
-  })
-
+describe('installSummary', () => {
   it.each([false, true])('reports content changes across cleaning, including plugin output outside the main folder (dry run: %s)', async (dryRun) => {
     const root = await mkdtemp(join(tmpdir(), 'kubb-summary-report-'))
     try {
@@ -121,11 +101,9 @@ describe('installReporters', () => {
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output, clean: true }, storage }).config
       const hooks = new Hookable<KubbHooks>()
       const lines: Array<string> = []
-      const reports: Array<GenerationResult> = []
-      installReporters({
+      installSummary({
         hooks,
         logLevel: logLevel.info,
-        reporters: [cliReporter, createReporter({ name: 'custom', report: (result) => void reports.push(result) })],
         dryRun,
         writer: createRichLines((line) => lines.push(line)),
       })
@@ -148,9 +126,6 @@ describe('installReporters', () => {
       // A deletion is a change too, so four files change.
       expect(text).toContain(dryRun ? '◇ Dry run: 4 files would change · 1 unchanged' : '✓ Generated 4 files · 1 unchanged')
       expect(text).toContain('1 added · 2 modified · 1 deleted · +3 −3')
-      expect(reports).toHaveLength(1)
-      expect(reports[0]).toMatchObject({ filesCreated: files.length, filesUnchanged: 0 })
-      expect(reports[0]?.fileChanges).toBeUndefined()
       if (dryRun) {
         expect(text).toContain('Nothing was written.')
         expect(await readFile(stale, 'utf8')).toBe('gone')
@@ -204,7 +179,7 @@ describe('installReporters', () => {
   ] as const)('shows the write progress, naming each file, only in %s output', async (_mode, createWriter, shown) => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createWriter((line) => lines.push(line)) })
+    installSummary({ hooks, logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
     const config = createKubb({ root: '/tmp', input: './spec.yaml', output: { path: './gen' }, storage: memoryStorage() }).config
     const files = (['a.ts', 'b.ts'] as const).map((name) => ast.factory.createFile({ path: `/tmp/gen/${name}`, baseName: name }))
     await hooks.callHook('kubb:generation:start', { config })
@@ -227,15 +202,10 @@ describe('installReporters', () => {
       root = undefined
     })
 
-    // Generates an edited `pet.ts` and a new `tag.ts` with `reporter` installed, and returns what it wrote to stdout. `plain`
-    // draws through the plain writer.
-    async function generateWith({ reporter, plain = false }: { reporter: typeof jsonReporter; plain?: boolean }): Promise<string> {
+    // Generates an edited `pet.ts` and a new `tag.ts`, and returns what the plain writer printed.
+    async function generatePlain(): Promise<string> {
       root = await mkdtemp(join(tmpdir(), 'kubb-changed-files-'))
       const writes: Array<string> = []
-      using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-        writes.push(String(chunk))
-        return true
-      })
       const output = join(root, 'gen')
       const pet = join(output, 'pet.ts')
       const tag = join(output, 'tag.ts')
@@ -244,8 +214,7 @@ describe('installReporters', () => {
       const storage = fsStorage()
       const config = createKubb({ root, input: './openapi.yaml', output: { path: output }, storage }).config
       const hooks = new Hookable<KubbHooks>()
-      const writer = plain ? createPlainWriter((line) => writes.push(`${line}\n`)) : undefined
-      installReporters({ hooks, logLevel: logLevel.info, reporters: [reporter], writer })
+      installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
       await hooks.callHook('kubb:generation:start', { config })
       await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
       const files = await writeFiles({
@@ -261,86 +230,13 @@ describe('installReporters', () => {
       return writes.join('')
     }
 
-    it('hands the json reporter each changed file with its status and line counts', async () => {
-      const text = await generateWith({ reporter: jsonReporter })
-
-      expect((JSON.parse(text) as Array<{ files: unknown }>)[0]?.files).toStrictEqual([
-        { path: 'gen/pet.ts', status: 'modified', additions: 2, deletions: 1 },
-        { path: 'gen/tag.ts', status: 'added', additions: 1, deletions: 0 },
-      ])
-    })
-
     it('hands the plain summary each changed file with its status and line counts', async () => {
-      const text = await generateWith({ reporter: cliReporter, plain: true })
+      const text = await generatePlain()
 
       expect(text).toMatch(/^✓ kubb generate · 2 files changed · \+3 -1/)
       expect(text).toContain('modified  gen/pet.ts  +2 -1')
       expect(text).toContain('added     gen/tag.ts  +1 -0')
     })
-  })
-
-  it('drops cli next to json, which owns stdout', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const called: Array<string> = []
-    const spied = [cliReporter, jsonReporter].map((reporter) => ({ ...reporter, report: async () => void called.push(reporter.name) }))
-
-    installReporters({ hooks, logLevel: logLevel.info, reporters: spied, writer: createPlainWriter(() => {}) })
-    await hooks.callHook('kubb:generation:end', {
-      config: { root: '/tmp', output: { path: 'gen' }, plugins: [] } as unknown as Config,
-      storage: memoryStorage(),
-      filesCreated: 0,
-      status: 'success',
-      hrStart: process.hrtime(),
-    })
-
-    expect(called).toStrictEqual(['json'])
-  })
-
-  it('lets json own stdout without installing the live logger when json is selected', async () => {
-    const hooks = new Hookable<KubbHooks>()
-
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [jsonReporter] })
-
-    expect(hooks.listenerCount('kubb:hook:line')).toBe(0)
-    expect(hooks.listenerCount('kubb:command:line')).toBe(0)
-    expect(hooks.listenerCount('kubb:generation:end')).toBeGreaterThan(0)
-  })
-
-  it('holds the json output until lifecycle end, then writes one array for every config', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const writes: Array<string> = []
-    using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-      writes.push(String(chunk))
-      return true
-    })
-
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [jsonReporter] })
-
-    await hooks.callHook('kubb:generation:end', {
-      config: { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config,
-      storage: {} as Storage,
-      diagnostics: [{ code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'missing Pet', plugin: '@kubb/plugin-zod' }],
-      filesCreated: 3,
-      status: 'failed',
-      hrStart: process.hrtime(),
-    })
-    await hooks.callHook('kubb:generation:end', {
-      config: { name: 'orders', root: '/tmp', output: { path: 'src/gen' }, plugins: [{}] } as unknown as Config,
-      storage: {} as Storage,
-      diagnostics: [],
-      filesCreated: 5,
-      status: 'success',
-      hrStart: process.hrtime(),
-    })
-    expect(writes).toStrictEqual([])
-
-    await hooks.callHook('kubb:lifecycle:end')
-
-    expect(writes).toHaveLength(1)
-    const reports = JSON.parse(writes[0]!) as Array<unknown>
-    expect(reports).toHaveLength(2)
-    expect(reports[0]).toMatchObject({ name: 'petstore', status: 'failed', counts: { errors: 1 } })
-    expect(reports[1]).toMatchObject({ name: 'orders', status: 'success' })
   })
 
   /** A usable terminal outside CI, so only the agent decides which logger `isRichOutput` picks. */
@@ -370,7 +266,7 @@ describe('installReporters', () => {
     using _log = vi.spyOn(console, 'log').mockImplementation((line = '') => void lines.push(stripVTControlCharacters(String(line))))
     const config = { name: 'petstore', root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config
 
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter] })
+    installSummary({ hooks, logLevel: logLevel.info })
     await hooks.callHook('kubb:generation:start', { config })
     await hooks.callHook('kubb:generation:end', { config, storage: memoryStorage(), filesCreated: 0, status: 'success', hrStart: process.hrtime() })
 
@@ -391,7 +287,7 @@ describe('installReporters', () => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     const writer = createRichLines((line) => lines.push(line))
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer })
+    installSummary({ hooks, logLevel: logLevel.info, writer })
     const config = (name: string) => ({ name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() }) as unknown as Config
 
     await hooks.callHook('kubb:generation:start', { config: config('first') })
@@ -411,11 +307,11 @@ describe('plain output', () => {
     return { name, root: '/tmp', output: { path: 'src/gen' }, plugins: [], storage: memoryStorage() } as unknown as Config
   }
 
-  /** Installs the `cli` reporter with the plain writer, and returns the blocks it printed. */
+  /** Installs the summary with the plain writer, and returns the blocks it printed. */
   function installPlain() {
     const hooks = new Hookable<KubbHooks>()
     const blocks: Array<string> = []
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [cliReporter], writer: createPlainWriter((block) => blocks.push(block)) })
+    installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((block) => blocks.push(block)) })
 
     return { hooks, blocks }
   }
@@ -497,26 +393,6 @@ describe('plain output', () => {
     expect(blocks[0]).toMatch(/^✗ kubb generate failed\nconfig: first\n\nerror \w+: parser crashed/)
   })
 
-  it('prints the problems of a config whose summary never rendered at the end of the run', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const blocks: Array<string> = []
-    const failing = createReporter({
-      name: 'file',
-      report() {
-        throw new Error('disk full')
-      },
-    })
-    installReporters({ hooks, logLevel: logLevel.info, reporters: [failing, cliReporter], writer: createPlainWriter((block) => blocks.push(block)) })
-    const config = plainConfig('petstore')
-
-    await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:diagnostic', { diagnostic: problem })
-    await expect(end({ hooks, config, diagnostics: [problem] })).rejects.toThrow()
-    await hooks.callHook('kubb:lifecycle:end')
-
-    expect(blocks).toStrictEqual([expect.stringMatching(/^✗ kubb generate failed\nconfig: petstore\n\nerror KUBB_REF_NOT_FOUND: missing Pet/)])
-  })
-
   it('prints the warnings of a build after its summary, without color', async () => {
     const { hooks, blocks } = installPlain()
     const config = plainConfig('petstore')
@@ -592,7 +468,7 @@ describe('studio session events', () => {
     const lines: Array<string> = []
     using _log = vi.spyOn(console, 'log').mockImplementation((line) => void lines.push(String(line)))
 
-    installReporters({ hooks, logLevel: level, reporters: [cliReporter] })
+    installSummary({ hooks, logLevel: level })
     await emit(hooks)
 
     return lines

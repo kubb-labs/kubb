@@ -6,18 +6,15 @@ import { adapterOas } from '@kubb/adapter-oas'
 import { ast } from '@kubb/ast'
 import {
   type Config,
-  createReporter,
   defineExtension,
   Diagnostics,
   fsStorage,
   Harness,
   Hookable,
-  jsonReporter,
   Kubb,
   type KubbHooks,
   memoryStorage,
   type PostGenerateCommand,
-  type ReporterName,
   resolveMeta,
   type UserConfig,
 } from '@kubb/core'
@@ -60,7 +57,6 @@ type BootstrapOptions = {
    * Reject the config load, with this error or a plain one, so the group has a failure to report.
    */
   fail?: boolean | Error
-  reporters?: Array<ReporterName>
   /** Runs as on an interactive terminal, with the banner, steps, and the human summary. */
   rich?: boolean
   logLevel?: 'silent' | 'info'
@@ -80,7 +76,6 @@ type BootstrapOptions = {
  */
 async function bootstrap({
   fail = false,
-  reporters,
   rich = false,
   logLevel = 'info',
   configs = [],
@@ -91,7 +86,7 @@ async function bootstrap({
   watch = false,
 }: BootstrapOptions = {}) {
   const lines: Array<string> = []
-  // What reached stdout alone, since `json` keeps it for the report.
+  // What reached stdout alone.
   const stdout: Array<string> = []
   using _rich = rich ? useRichOutput() : vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
   using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
@@ -113,23 +108,12 @@ async function bootstrap({
         : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
     )
 
-  await run({ logLevel, watch, reporters, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
+  await run({ logLevel, watch, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
   // A failed build sets `exitCode` instead of calling `exit()`, so telemetry can finish; record it the same way.
   if (process.exitCode) lines.push(`exit ${process.exitCode}`)
   process.exitCode = undefined
 
   return Object.assign(lines, { stdout, fetchCalls: _fetch.mock.calls.length })
-}
-
-/** Runs `bootstrap` and returns what the `json` reporter wrote to stdout directly too. */
-async function bootstrapWritten(options: BootstrapOptions) {
-  const written: Array<string> = []
-  using _write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-    written.push(String(chunk))
-    return true
-  })
-  const lines = await bootstrap(options)
-  return Object.assign(lines, { written: written.join('') })
 }
 
 describe('bootstrap configuration group', () => {
@@ -165,23 +149,6 @@ describe('bootstrap configuration group', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
-  it('writes a config failure to stderr, not stdout, when json owns stdout', async () => {
-    const lines = await bootstrap({ fail: new Error('Config failed loading: kubb.config.ts', { cause: new Error('boom') }), reporters: ['json'] })
-
-    expect(lines.stdout).toStrictEqual([])
-    expect(lines.some((line) => line.includes('Config failed loading: kubb.config.ts'))).toBe(true)
-    expect(lines.some((line) => line.includes('caused by: boom'))).toBe(true)
-  })
-
-  it('prints a failed json report when the config cannot load', async () => {
-    const lines = await bootstrapWritten({ fail: new Error('Config failed loading: kubb.config.ts', { cause: new Error('boom') }), reporters: ['json'] })
-
-    const [report] = JSON.parse(lines.written) as Array<{ diagnostics: Array<unknown> }>
-    expect(report).toMatchObject({ status: 'failed', counts: { errors: 1 } })
-    expect(report?.diagnostics[0]).toMatchObject({ severity: 'error', message: 'boom' })
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
   it('prints only a headline and the error in plain output when the config cannot load', async () => {
     const lines = await bootstrap({ fail: new Error('Config failed loading: kubb.config.ts', { cause: new Error('boom') }) })
 
@@ -198,12 +165,6 @@ describe('bootstrap configuration group', () => {
     expect(lines.stdout.join('\n')).toContain('caused by: boom')
     expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
     expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('writes nothing of its own when json owns stdout', async () => {
-    const lines = await bootstrap({ reporters: ['json'] })
-
-    expect([...lines]).toStrictEqual([])
   })
 })
 
@@ -271,7 +232,7 @@ describe('banner', () => {
   })
 })
 
-describe('reporters', () => {
+describe('summary output', () => {
   const config = {
     root: process.cwd(),
     input: './does-not-exist.yaml',
@@ -281,7 +242,7 @@ describe('reporters', () => {
   } satisfies UserConfig
 
   it('reports a failure for a config written without defineConfig', async () => {
-    // `loadConfigs` hands the exported object through as a `Config`, without `reporters`.
+    // `loadConfigs` hands the exported object through as a `Config`, without the defaults `defineConfig` adds.
     const lines = await bootstrap({ configs: [config as unknown as Config], rich: true })
 
     expect(lines.some((line) => line.includes('✗ Generation failed · 1 error'))).toBe(true)
@@ -316,23 +277,6 @@ describe('reporters', () => {
     expect(lines.stdout.join('\n').match(/^error KUBB_/gm)).toHaveLength(1)
   })
 
-  it('prints no summary for a config whose reporters leave out cli, as in an interactive terminal', async () => {
-    const lines = await bootstrap({ configs: [{ ...config, reporters: [jsonReporter] } as unknown as Config] })
-
-    expect(lines.stdout).toStrictEqual([])
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('prints nothing of its own in plain output when only another reporter runs', async () => {
-    const report = vi.fn()
-    const file = createReporter({ name: 'file', report })
-
-    const lines = await bootstrap({ configs: [{ ...config, reporters: [file] } as unknown as Config], reporters: ['file'] })
-
-    expect(report).toHaveBeenCalledOnce()
-    expect(lines.stdout).toStrictEqual([])
-  })
-
   it('prints only the error rows in plain output at silent', async () => {
     const lines = await bootstrap({ configs: [config as unknown as Config], logLevel: 'silent' })
     const stdout = lines.stdout.join('\n')
@@ -340,13 +284,6 @@ describe('reporters', () => {
     expect(stdout).toMatch(/^error KUBB_/)
     expect(stdout.match(/^error KUBB_/gm)).toHaveLength(1)
     expect(stdout).not.toMatch(/^. kubb generate/m)
-  })
-
-  it('lets json own stdout outside an interactive terminal', async () => {
-    const lines = await bootstrapWritten({ configs: [config as unknown as Config], reporters: ['json'] })
-
-    expect(lines.stdout).toStrictEqual([])
-    expect(JSON.parse(lines.written)).toMatchObject([{ status: 'failed' }])
   })
 
   it('starts the plain output with the failed headline when generation throws', async () => {
@@ -372,29 +309,6 @@ describe('reporters', () => {
     expect(lines.stdout.join('\n')).toContain('lockfile write failed')
     expect(lines.stdout.join('\n')).not.toContain('kubb generate failed')
     expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('prints only the failed json report when an error ends a run of several configs early', async () => {
-    const generate = Kubb.generate.bind(Kubb)
-    using _generate = vi.spyOn(Kubb, 'generate').mockImplementation(async function* (configs, options) {
-      yield* generate(configs.slice(0, 1), options)
-      throw new Error('second config crashed')
-    })
-
-    const lines = await bootstrapWritten({ configs: [config, config] as unknown as Array<Config>, reporters: ['json'] })
-
-    // The json reporter drains at `kubb:lifecycle:end`, which the error skips, so the first config's report is lost.
-    const reports = JSON.parse(lines.written) as Array<{ status: string; diagnostics: Array<{ message: string }> }>
-    expect(reports).toHaveLength(1)
-    expect(reports[0]).toMatchObject({ status: 'failed', diagnostics: [{ message: 'second config crashed' }] })
-    expect(lines.at(-1)).toBe('exit 1')
-  })
-
-  it('writes the run log to stderr, not stdout, when json owns stdout', async () => {
-    const lines = await bootstrap({ configs: [config as unknown as Config], reporters: ['json'] })
-
-    expect(lines.stdout).toStrictEqual([])
-    expect(lines.some((line) => line.includes('✗ kubb generate failed · 1 error'))).toBe(true)
   })
 })
 
@@ -721,17 +635,6 @@ describe('check', () => {
     expect(lines.at(-1)).toBe('exit 1')
   })
 
-  it('keeps the missing kubb-lock.json warning out of stdout for the json reporter', async () => {
-    const { config, root } = await generated()
-    rmSync(join(root, 'kubb-lock.json'))
-    using _stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-
-    const lines = await bootstrap({ configs: [config], check: true, reporters: ['json'] })
-
-    expect(lines.some((line) => line.includes('No readable kubb-lock.json found'))).toBe(true)
-    expect(lines.stdout.some((line) => line.includes('No readable kubb-lock.json found'))).toBe(false)
-  })
-
   it('generates without writing kubb-lock.json with --no-lockfile', async () => {
     const { config, root, file } = project()
 
@@ -812,12 +715,9 @@ describe('check', () => {
         'the spec changed',
         ({ spec }: { spec: string }) => void writeFileSync(spec, JSON.stringify({ openapi: '3.0.3', info: { title: 'pets', version: '2' }, paths: {} })),
       ],
-      ['another reporter needs the results', () => ({ reporters: ['cli', 'json'] as Array<'cli' | 'json'> })],
     ])('generates again when %s', async (_name, change) => {
       const target = await fromSpecFile()
       const options = change(target) ?? {}
-      // The `json` reporter prints its report to stdout.
-      using _stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
 
       const lines = await bootstrap({ configs: [target.config()], ...options })
 
@@ -850,24 +750,22 @@ describe('check', () => {
     expect(snapshot()).toStrictEqual(before)
   })
 
-  it('keeps the report of each config when two configs share an output folder', async () => {
+  it('keeps the summary of each config when two configs share an output folder', async () => {
     const { config } = await generated()
-    using stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
 
-    await bootstrap({ configs: ['first', 'second'].map((name) => ({ ...config, name })), check: true, reporters: ['json'] })
+    const lines = await bootstrap({ configs: ['first', 'second'].map((name) => ({ ...config, name })), check: true })
 
-    expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject([
-      { name: 'first', check: { changed: false } },
-      { name: 'second', check: { changed: false } },
-    ])
+    const stdout = lines.stdout.join('\n')
+    expect(stdout).toContain('config: first')
+    expect(stdout).toContain('config: second')
+    expect(lines.at(-1)).not.toMatch(/^exit /)
   })
 
-  it('keeps watching until SIGTERM, then drains the json reporter once and exits 143', async () => {
+  it('keeps watching until SIGTERM, then exits 143', async () => {
     const target = project()
     const spec = join(target.root, 'openapi.json')
     writeFileSync(spec, JSON.stringify(target.config.input))
     const watched = { ...target.config, input: spec } as Config
-    using stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
     using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
@@ -875,23 +773,20 @@ describe('check', () => {
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
     let settled = false
-    const running = run({ logLevel: 'info', watch: true, reporters: ['json'], lockfile: true }).finally(() => {
+    const running = run({ logLevel: 'info', watch: true, lockfile: true }).finally(() => {
       settled = true
     })
 
     await vi.waitFor(() => expect(existsSync(target.file('pet.ts'))).toBe(true), { timeout: 10_000 })
     await new Promise((resolve) => setTimeout(resolve, 50))
-    // The watcher is still running, so nothing is reported yet.
+    // The watcher is still running.
     expect(settled).toBe(false)
-    expect(stdout).not.toHaveBeenCalled()
 
     process.emit('SIGTERM')
     await running
 
     expect(process.exitCode).toBe(143)
     process.exitCode = undefined
-    expect(stdout).toHaveBeenCalledOnce()
-    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toHaveLength(1)
   })
 
   it('names the watched file once in plain output', async () => {
@@ -942,7 +837,7 @@ describe('check', () => {
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
-    const running = run({ logLevel: 'info', watch: true, reporters: ['json'], lockfile: true })
+    const running = run({ logLevel: 'info', watch: true, lockfile: true })
 
     await vi.waitFor(() => expect(rebuilt).toBeDefined(), { timeout: 10_000 })
     await rebuilt
@@ -952,18 +847,6 @@ describe('check', () => {
 
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledTimes(1)
-  })
-
-  it('adds the files and the check outcome to the json report', async () => {
-    const { config, file } = await generated()
-    writeFileSync(file('pet.ts'), 'export const pet = { name: "dog", tags: [1, 2] };\n')
-    using stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-
-    await bootstrap({ configs: [config], check: true, reporters: ['json'] })
-
-    expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject([
-      { check: { changed: true, files: [{ path: 'src/gen/pet.ts', status: 'modified', additions: 1, deletions: 1 }] } },
-    ])
   })
 
   it('exits 2 with KUBB_INVALID_CONFIG for an unknown output.format tool', async () => {

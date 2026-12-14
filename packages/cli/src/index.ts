@@ -46,9 +46,8 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   // Already loaded above, so this import only reads the module cache.
   const args = name === 'studio' ? (await import('./commands/studio/index.ts')).routeStudioFlags(argv) : argv
   const isQuietFlag = args.some((arg) => QUIET_FLAGS.has(arg))
-  // `--reporter json` and `--json` own stdout, so the header must not land there.
-  const isJsonOutput =
-    args.includes('--json') || args.some((arg, index) => /^--reporter=.*\bjson\b/.test(arg) || (arg === '--reporter' && /\bjson\b/.test(args[index + 1] ?? '')))
+  // `--json` owns stdout, so the header must not land there.
+  const isJsonOutput = args.includes('--json')
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
   if (!isTelemetryDisabled() && !isQuietFlag && !isAgent()) {

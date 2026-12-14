@@ -77,7 +77,7 @@ function buildConfig({ inputPath, outputPath, plugins }: Choices): string {
   return source
 }
 
-/** Generates from the config at `configPath` without reporters, and returns how many files it wrote. */
+/** Generates from the config at `configPath` without a summary, and returns how many files it wrote. */
 async function firstRun(configPath: string): Promise<number> {
   const { configs } = await loadConfigs({ configPath })
   let files = 0

@@ -4,7 +4,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
-import { cliReporter, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import {
   connectRunner,
   defaultStudioUrl,
@@ -19,7 +19,7 @@ import type { RunnerPermission } from '@kubb/studio/protocol'
 import { type studioPermissionArgs, toRunnerPermissions } from '../../commands/shared.ts'
 import { trackRun } from '../../telemetry.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
-import installReporters from '../../loggers/reporters.ts'
+import { installSummary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logTip } from '../../ui/intro.ts'
 import { logBlock, logStep } from '../../ui/log.ts'
 import { createSpinner } from '../../ui/spinner.ts'
@@ -378,10 +378,9 @@ export async function connect(
     // The background worker writes to a log file, so it gets the plain logger rather than the
     // animated one. The logger also covers the `studio:*` events and each generation run.
     const hooks = new Hookable<KubbHooks>()
-    installReporters({
+    installSummary({
       hooks,
       logLevel: logLevelMap[options.logLevel ?? 'info'],
-      reporters: [cliReporter],
       ...(context.onState ? { writer: createPlainWriter((line) => console.log(line)) } : {}),
     })
     // `b` hands the session to the background worker; only a foreground run in a terminal listens.

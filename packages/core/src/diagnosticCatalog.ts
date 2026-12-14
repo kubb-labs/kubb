@@ -275,7 +275,7 @@ const diagnosticCatalog = {
     code: 'KUBB_INTERNAL_ERROR',
     title: 'Internal error',
     cause: 'Kubb hit a state it does not expect. This is a bug in Kubb, not in your config.',
-    fix: 'Rerun with `--reporter json` or `--verbose` to get the stack. Then report it at https://github.com/kubb-labs/kubb/issues with the spec and config that trigger it.',
+    fix: 'Rerun with `--verbose` to get the stack. Then report it at https://github.com/kubb-labs/kubb/issues with the spec and config that trigger it.',
   },
   studioRefused: {
     code: 'KUBB_STUDIO_REFUSED',

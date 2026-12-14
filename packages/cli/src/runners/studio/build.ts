@@ -5,11 +5,11 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { getConfigFolder } from '@internals/shared'
 import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
-import { cliReporter, type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
-import installReporters from '../../loggers/reporters.ts'
+import { installSummary } from '../../loggers/summary.ts'
 import { type CiContext, detectCi } from './ci.ts'
 import { loadBuild } from './loadBuild.ts'
 import { type BuildOptions, loadProjectConfigs, runStudio } from './run.ts'
@@ -237,10 +237,9 @@ export async function build(options: BuildOptions): Promise<void> {
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const hooks = new Hookable<KubbHooks>()
   // The steps below are the CI log. The run's summary and warnings show with --log-level verbose, its errors always.
-  installReporters({
+  installSummary({
     hooks,
     logLevel: logLevel > logLevelMap.info ? logLevel : logLevelMap.silent,
-    reporters: [cliReporter],
     writer: createPlainWriter(write),
   })
   const step = (message: string) => {

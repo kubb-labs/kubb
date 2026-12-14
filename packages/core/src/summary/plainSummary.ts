@@ -1,5 +1,5 @@
 import { formatMs } from '@internals/utils'
-import type { FileChange, GenerationResult } from '../createReporter.ts'
+import type { FileChange, GenerationResult } from '../generationResult.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import { buildReport, type Report } from './report.ts'
 import { displayPath, lockfileNote, plural } from './summary.ts'
@@ -90,7 +90,7 @@ function nextLine(report: Report): string | undefined {
 /**
  * Renders one config's result as plain text: a headline, the config, output, and versions, the changed files, then up
  * to {@link PLAIN_MAX_DIAGNOSTICS} problems, errors first, on labeled `at:`, `why:`, `fix:`, and `docs:` rows, and the
- * next command to run. No color, spinner, or box drawing, so the reader gets only the result. The `cli` reporter prints
+ * next command to run. No color, spinner, or box drawing, so the reader gets only the result. The CLI prints
  * it outside an interactive terminal, such as in CI, a pipe, or an AI coding agent. `verbose` adds the plugin times and
  * every stack frame.
  */

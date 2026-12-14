@@ -27,7 +27,6 @@ function resolveConfig(userConfig: UserConfig): Config {
       ...userConfig.output,
     },
     storage: userConfig.storage ?? fsStorage(),
-    reporters: userConfig.reporters ?? [],
     plugins: userConfig.plugins ?? [],
   }
 }
@@ -368,7 +367,7 @@ export class Kubb {
 
   // Runs setup and then `kubb:setup:end` even when setup failed, so a listener that opened a phase on
   // start can close it. Every error becomes a diagnostic, so a listener's failure never hides the
-  // setup's, and reporters still get a failed `kubb:generation:end` for this config.
+  // setup's, and the summary still gets a failed `kubb:generation:end` for this config.
   async #setupAndBuild({ lockfile }: { lockfile?: boolean }): Promise<Pick<BuildOutput, 'files' | 'diagnostics' | 'input' | 'document' | 'sources'>> {
     const signal = this.#signal
     try {
@@ -403,7 +402,7 @@ export class Kubb {
     const { hooks, config } = this
     const hrStart = process.hrtime()
 
-    // Checked before `kubb:generation:start`, since its listeners, such as the CLI reporter, read `output.path`.
+    // Checked before `kubb:generation:start`, since its listeners, such as the CLI summary, read `output.path`.
     const problem = configProblem(config.output)
     if (problem) {
       const { diagnostic } = invalidConfigError(problem)

@@ -22,7 +22,6 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     input: './petStore.yaml',
     output: { path: './gen' },
     parsers: [],
-    reporters: [],
     adapter: createMockedAdapter(),
     plugins: [],
     storage: memoryStorage(),
