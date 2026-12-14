@@ -22,7 +22,7 @@ import {
 import { createMockedPlugin } from '@kubb/core/mocks'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createRichLines } from '../mocks.ts'
+import { createRichLines } from '../__tests__/richLines.ts'
 import * as env from '../utils/env.ts'
 import * as versions from './versions.ts'
 import installReporters from './reporters.ts'

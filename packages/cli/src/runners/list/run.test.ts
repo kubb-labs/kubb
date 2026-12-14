@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { Harness } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createProject, registryEntry, registryIndex, stubFetch } from '../../utils/registryFixture.ts'
+import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
 import { listExtensions } from './run.ts'
 
 const manifest = { kind: 'plugin', name: 'plugin-local', export: 'pluginLocal', displayName: 'Local', description: 'A local plugin.' }

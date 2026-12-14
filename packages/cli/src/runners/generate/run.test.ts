@@ -24,7 +24,7 @@ import {
 } from '@kubb/core'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../config.ts'
-import { createRichLines } from '../../mocks.ts'
+import { createRichLines } from '../../__tests__/richLines.ts'
 import * as telemetry from '../../telemetry.ts'
 import * as log from '../../ui/log.ts'
 import * as mascot from '../../ui/mascot.ts'
