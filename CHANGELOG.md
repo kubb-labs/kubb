@@ -1,5 +1,153 @@
 # Changelog
 
+## v5.41.6 — Dec 14, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+- Read a `oneOf` or `anyOf` of `const` and `title` members as a named enum in OpenAPI 3.2 documents too. ([#5007](https://github.com/kubb-labs/kubb/pull/5007), [`f46f6ed`](https://github.com/kubb-labs/kubb/commit/f46f6ed0e34b6e73935a711fe9f3a814cca7dbf2))
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- Remove the unused `ast.json` namespace and its `@kubb/ast/json` export. ([#5007](https://github.com/kubb-labs/kubb/pull/5007), [`f46f6ed`](https://github.com/kubb-labs/kubb/commit/f46f6ed0e34b6e73935a711fe9f3a814cca7dbf2))
+
+### @kubb/build
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Make `kubb add` add only the ids you pass, and warn about a required plugin the config lacks instead of adding it.
+  
+  ```diff
+  - kubb add plugin-zod             # also added plugin-ts
+  + kubb add plugin-ts plugin-zod   # name both
+  ``` ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+- Remove the `html` reporter. `--reporter` now takes `cli`, `json`, and `file`.
+  
+  - Remove `needsPluginFiles` from `createReporter` and `pluginFiles` from `GenerationResult`, which only the `html` reporter used. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [`c2218a7`](https://github.com/kubb-labs/kubb/commit/c2218a7ec6c6c63ac8a8b80f0719089ffd7e4cd2))
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+  
+  - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
+  - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
+  - To upgrade, drop `reporters` from your config and `--reporter` from your scripts.
+  
+  ```diff
+    export default defineConfig({
+      input: './openapi.yaml',
+  -   reporters: [],
+    })
+  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
+- Remove the `kubb self-update` command. Update Kubb with your own package manager instead.
+  
+  ```diff
+  - Update available: v5.40.0 → v5.41.5. Run kubb self-update to update.
+  + Update available: v5.40.0 → v5.41.5. Update the kubb package, then run kubb update.
+  ``` ([#5009](https://github.com/kubb-labs/kubb/pull/5009), [`498708c`](https://github.com/kubb-labs/kubb/commit/498708ca40ed3d32e9153116f740f673cdb68932))
+- Name `kubb_start_runner` as the MCP tool that gives a new Kubb Studio pairing code, in the help for an expired code and in the diagnostic's fix. Kubb Studio folded `kubb_pair_runner` into it. ([#5013](https://github.com/kubb-labs/kubb/pull/5013), [`c347fff`](https://github.com/kubb-labs/kubb/commit/c347fffd4b252c0c3d754b0f1c68dd34ca7ca75d))
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+- Make `kubb remove` refuse only a plugin that another plugin lists in `dependencies`, not the only provider of a capability. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+- Remove the deprecated `--allow-install`, `--allow-save-input`, and `--allow-read-ast` flags from `kubb studio`.
+  
+  ```diff
+  - kubb studio --allow-install --allow-save-input --allow-read-ast
+  + kubb studio --allow-add --allow-input-edit --allow-read-input
+  ``` ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+- Stop `kubb update` from offering to regenerate after the install. Run `kubb generate` afterward. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+- Simplify `kubb generate --watch`: a rebuild prints its time, and Ctrl+C stops watching instead of the `r` and `q` keys. ([#5010](https://github.com/kubb-labs/kubb/pull/5010), [`9c0756e`](https://github.com/kubb-labs/kubb/commit/9c0756e4c7f615b7405c00fab71feb21e8ea9e50))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- Remove the `html` reporter. `--reporter` now takes `cli`, `json`, and `file`.
+  
+  - Remove `needsPluginFiles` from `createReporter` and `pluginFiles` from `GenerationResult`, which only the `html` reporter used. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [`c2218a7`](https://github.com/kubb-labs/kubb/commit/c2218a7ec6c6c63ac8a8b80f0719089ffd7e4cd2))
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+  
+  - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
+  - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
+  - To upgrade, drop `reporters` from your config and `--reporter` from your scripts.
+  
+  ```diff
+    export default defineConfig({
+      input: './openapi.yaml',
+  -   reporters: [],
+    })
+  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
+- Remove the `kubb self-update` command. Update Kubb with your own package manager instead.
+  
+  ```diff
+  - Update available: v5.40.0 → v5.41.5. Run kubb self-update to update.
+  + Update available: v5.40.0 → v5.41.5. Update the kubb package, then run kubb update.
+  ``` ([#5009](https://github.com/kubb-labs/kubb/pull/5009), [`498708c`](https://github.com/kubb-labs/kubb/commit/498708ca40ed3d32e9153116f740f673cdb68932))
+- Name `kubb_start_runner` as the MCP tool that gives a new Kubb Studio pairing code, in the help for an expired code and in the diagnostic's fix. Kubb Studio folded `kubb_pair_runner` into it. ([#5013](https://github.com/kubb-labs/kubb/pull/5013), [`c347fff`](https://github.com/kubb-labs/kubb/commit/c347fffd4b252c0c3d754b0f1c68dd34ca7ca75d))
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+
+### kubb
+
+#### Bug Fixes
+
+- Remove the `html` reporter. `--reporter` now takes `cli`, `json`, and `file`.
+  
+  - Remove `needsPluginFiles` from `createReporter` and `pluginFiles` from `GenerationResult`, which only the `html` reporter used. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [`c2218a7`](https://github.com/kubb-labs/kubb/commit/c2218a7ec6c6c63ac8a8b80f0719089ffd7e4cd2))
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+  
+  - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
+  - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
+  - To upgrade, drop `reporters` from your config and `--reporter` from your scripts.
+  
+  ```diff
+    export default defineConfig({
+      input: './openapi.yaml',
+  -   reporters: [],
+    })
+  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Remove reporters. Kubb prints a rich view in a terminal and plain text in CI and for AI agents.
+  
+  - Remove `--reporter` from `kubb generate` and `kubb validate`, with the JSON report and the `.kubb` log file.
+  - Remove `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types from `@kubb/core`. `printSummary` prints one config's summary.
+  - To upgrade, drop `reporters` from your config and `--reporter` from your scripts.
+  
+  ```diff
+    export default defineConfig({
+      input: './openapi.yaml',
+  -   reporters: [],
+    })
+  ``` ([#5012](https://github.com/kubb-labs/kubb/pull/5012), [`986a14c`](https://github.com/kubb-labs/kubb/commit/986a14c512afb3ffe52c5bba36739840c497e6fe))
+- Update `@readme/openapi-parser` to 12, and other runtime dependencies to their latest minor and patch versions. ([#5014](https://github.com/kubb-labs/kubb/pull/5014), [`2e6b6be`](https://github.com/kubb-labs/kubb/commit/2e6b6be1ffbc82852d1e1e674a4317e0c26eb6e4))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.5 — Dec 11, 2026
 
 ### @kubb/adapter-oas
