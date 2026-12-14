@@ -1,7 +1,6 @@
 import { relative } from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import type { Hookable, KubbHooks } from '@kubb/core'
 
 /** Glob pattern for paths the file watcher ignores. */
 const WATCHER_IGNORED_PATHS = '**/{.git,node_modules}/**' as const
@@ -53,68 +52,5 @@ export async function startWatcher(
   return async () => {
     if (debounceTimer) clearTimeout(debounceTimer)
     await watcher.close()
-  }
-}
-
-/**
- * What one build produced: the schema and operation names the plugins generated.
- */
-export type BuildSnapshot = {
-  schemas: Set<string>
-  operations: Set<string>
-}
-
-function createSnapshot(): BuildSnapshot {
-  return { schemas: new Set(), operations: new Set() }
-}
-
-/**
- * Collects a {@link BuildSnapshot} from the hooks while a build runs. `take` hands back the finished
- * build's snapshot and starts the next one.
- */
-class BuildTracker {
-  #current = createSnapshot()
-
-  constructor(hooks: Hookable<KubbHooks>) {
-    hooks.hook('kubb:generate:schema', (node) => {
-      if (node.name) this.#current.schemas.add(node.name)
-    })
-    hooks.hook('kubb:generate:operation', (node) => {
-      this.#current.operations.add(node.operationId)
-    })
-  }
-
-  take(): BuildSnapshot {
-    const snapshot = this.#current
-    this.#current = createSnapshot()
-    return snapshot
-  }
-}
-
-export function createBuildTracker(hooks: Hookable<KubbHooks>): BuildTracker {
-  return new BuildTracker(hooks)
-}
-
-export type NameChange = { added: number; removed: number }
-
-/**
- * How a rebuild differs from the build before it: the spec's added and removed schemas and operations.
- */
-export type BuildDiff = {
-  schemas: NameChange
-  operations: NameChange
-}
-
-function diffNames(previous: Set<string>, next: Set<string>): NameChange {
-  return { added: [...next].filter((name) => !previous.has(name)).length, removed: [...previous].filter((name) => !next.has(name)).length }
-}
-
-/**
- * Compares two {@link BuildSnapshot}s by name.
- */
-export function diffBuilds(previous: BuildSnapshot, next: BuildSnapshot): BuildDiff {
-  return {
-    schemas: diffNames(previous.schemas, next.schemas),
-    operations: diffNames(previous.operations, next.operations),
   }
 }

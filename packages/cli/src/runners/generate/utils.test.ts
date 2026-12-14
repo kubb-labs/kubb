@@ -2,10 +2,8 @@ import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import type { OperationNode, SchemaNode } from '@kubb/ast'
-import { Hookable, type KubbHooks } from '@kubb/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createBuildTracker, diffBuilds, startWatcher } from './utils.ts'
+import { startWatcher } from './utils.ts'
 
 describe('startWatcher', () => {
   let dir: string
@@ -46,28 +44,5 @@ describe('startWatcher', () => {
     expect(builds).toStrictEqual([[file]])
     expect(messages.length).toBeGreaterThan(0)
     expect(messages.every((message) => stripVTControlCharacters(message).endsWith(`${relative(process.cwd(), file)} changed`))).toBe(true)
-  })
-})
-
-describe('createBuildTracker and diffBuilds', () => {
-  const ctx = {} as KubbHooks['kubb:generate:schema'][1]
-
-  async function build(hooks: Hookable<KubbHooks>, { schemas, operations }: { schemas: Array<string>; operations: Array<string> }) {
-    for (const name of schemas) await hooks.callHook('kubb:generate:schema', { name } as SchemaNode, ctx)
-    for (const operationId of operations) await hooks.callHook('kubb:generate:operation', { operationId } as OperationNode, ctx)
-  }
-
-  it('reports the schema and operation names added and removed since the last build', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const tracker = createBuildTracker(hooks)
-
-    await build(hooks, { schemas: ['Pet', 'Order'], operations: ['getPet'] })
-    const previous = tracker.take()
-    await build(hooks, { schemas: ['Pet', 'Pet', 'Tag'], operations: ['getPet', 'addPet', 'deletePet'] })
-
-    expect(diffBuilds(previous, tracker.take())).toStrictEqual({
-      schemas: { added: 1, removed: 1 },
-      operations: { added: 2, removed: 0 },
-    })
   })
 })
