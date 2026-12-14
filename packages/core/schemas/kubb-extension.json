@@ -143,9 +143,66 @@
       "type": "array",
       "description": "Form fields Kubb Studio renders. Each field edits the value at `path` inside the options object passed to the factory.",
       "items": { "$ref": "#/definitions/option" }
+    },
+    "blueprint": {
+      "type": "object",
+      "description": "How the extension is built from hand-written fixtures. A coding agent reads it, guided by Kubb Studio's kubb-extension skill, and the extension's own tests read it. Kubb ignores it, and the fixtures it names do not ship with the package.",
+      "required": ["fixtures"],
+      "additionalProperties": false,
+      "properties": {
+        "why": { "type": "string", "description": "Why no existing extension or option is enough." },
+        "input": { "allOf": [{ "$ref": "#/definitions/relativePath" }], "description": "The input the fixtures were written for, e.g. 'fixtures/input/petStore.yaml'." },
+        "reference": {
+          "description": "The meta.name of the official extension to read first, or a list of them, e.g. 'plugin-swr'.",
+          "anyOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "plugins": {
+          "type": "array",
+          "description": "The plugins the fixtures were generated with, in config order, each with its options.",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "description": "The plugin's meta.name, e.g. 'plugin-fetch'." },
+              "options": { "type": "object", "description": "The options passed to the plugin's factory." }
+            }
+          }
+        },
+        "holdout": { "type": "string", "minLength": 1, "description": "An operationId or schema name in `input` with no fixture, so a test can check that the extension reads the input." },
+        "fixtures": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Hand-written files the extension must generate.",
+          "items": { "$ref": "#/definitions/blueprintFixture" }
+        },
+        "rules": { "type": "array", "description": "What the fixtures cannot show, such as naming, and what happens on an error.", "items": { "type": "string" } }
+      }
     }
   },
   "definitions": {
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\]+$",
+      "description": "A path relative to the package root, with forward slashes and no '..' segment."
+    },
+    "blueprintFixture": {
+      "type": "object",
+      "description": "One hand-written file and the part of the input it comes from: an operationId or schemaName for a plugin, an input file for an adapter or parser.",
+      "required": ["expected", "covers"],
+      "additionalProperties": false,
+      "properties": {
+        "expected": { "allOf": [{ "$ref": "#/definitions/relativePath" }], "description": "The expected file under fixtures/expected/, laid out like the generated folder. A folder for an adapter, which expects many files." },
+        "operationId": { "type": "string", "minLength": 1, "description": "Plugins: the operation the file comes from." },
+        "schemaName": { "type": "string", "minLength": 1, "description": "Plugins: the schema the file comes from." },
+        "input": { "allOf": [{ "$ref": "#/definitions/relativePath" }], "description": "Adapters and parsers: the input file the expected output comes from." },
+        "covers": { "type": "string", "minLength": 1, "description": "The case the fixture covers, e.g. 'GET with a path param'." }
+      },
+      "oneOf": [{ "required": ["operationId"] }, { "required": ["schemaName"] }, { "required": ["input"] }]
+    },
     "httpsUrl": {
       "type": "string",
       "format": "uri",

@@ -85,6 +85,8 @@ export { checkCompatibility, defineExtension, resolveMeta } from './defineExtens
 export { type InstalledPackage, readInstalledPackages } from './installedPackages.ts'
 export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
 export type {
+  ExtensionBlueprint,
+  ExtensionBlueprintFixture,
   ExtensionManifest,
   ExtensionManifestCapability,
   ExtensionManifestOption,

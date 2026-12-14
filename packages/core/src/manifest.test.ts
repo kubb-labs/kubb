@@ -68,6 +68,17 @@ describe('isExtensionManifest', () => {
     expect(isExtensionManifest({ ...manifest, beta: true })).toBe(true)
   })
 
+  // Kubb never reads `blueprint`, so a malformed one must not make `kubb add` skip the extension.
+  it('accepts a blueprint, valid or not', () => {
+    const blueprint = {
+      input: 'fixtures/input/petStore.yaml',
+      fixtures: [{ expected: 'fixtures/expected/models/Pet.ts', schemaName: 'Pet', covers: 'a schema' }],
+    }
+
+    expect(isExtensionManifest({ ...manifest, blueprint })).toBe(true)
+    expect(isExtensionManifest({ ...manifest, blueprint: 'not an object' })).toBe(true)
+  })
+
   it.each([
     ['an unknown kind', { ...manifest, kind: 'theme' }],
     ['a missing export', { ...manifest, export: undefined }],
@@ -166,6 +177,18 @@ describe('the runtimeDependencies pattern in the JSON Schema', () => {
     'https://example.com/zod.tgz',
   ])('rejects %j, as the CLI does', (range) => {
     expect(pattern.test(range)).toBe(false)
+  })
+})
+
+describe('the blueprint path pattern in the JSON Schema', () => {
+  const pattern = new RegExp(schema.definitions.relativePath.pattern)
+
+  it.each(['fixtures/input/petStore.yaml', 'fixtures/expected/stores/pet/useGetPetByIdStore.ts', 'a..b/c.ts'])('accepts %j', (path) => {
+    expect(pattern.test(path)).toBe(true)
+  })
+
+  it.each(['', '/etc/passwd', '../secret.ts', 'fixtures/../../secret.ts', 'fixtures/..', 'fixtures\\expected\\a.ts'])('rejects %j', (path) => {
+    expect(pattern.test(path)).toBe(false)
   })
 })
 

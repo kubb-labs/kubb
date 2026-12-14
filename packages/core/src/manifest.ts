@@ -38,6 +38,38 @@ export type ExtensionManifestCapability = {
 }
 
 /**
+ * One hand-written file in a `blueprint`, and the part of the input it comes from: an `operationId` or
+ * `schemaName` for a plugin, an `input` file for an adapter or parser.
+ */
+export type ExtensionBlueprintFixture = {
+  /** The expected file under `fixtures/expected/`, laid out like the generated folder. A folder for an adapter. */
+  expected: string
+  /** The case the fixture covers, such as `GET with a path param`. */
+  covers: string
+} & ({ operationId: string } | { schemaName: string } | { input: string })
+
+/**
+ * How an extension is built from hand-written fixtures. A coding agent reads it, guided by Kubb Studio's
+ * `kubb-extension` skill, and the extension's own tests read it. Kubb ignores it at runtime.
+ */
+export type ExtensionBlueprint = {
+  /** Why no existing extension or option is enough. */
+  why?: string
+  /** The input the fixtures were written for, relative to the package root, such as `fixtures/input/petStore.yaml`. */
+  input?: string
+  /** The `meta.name` of the official extension to read first, or a list of them, such as `plugin-swr`. */
+  reference?: string | Array<string>
+  /** The plugins the fixtures were generated with, in config order, each with its options. */
+  plugins?: Array<{ name: string; options?: { [key: string]: JSONValue } }>
+  /** An `operationId` or schema name in `input` with no fixture, so a test can check that the extension reads the input. */
+  holdout?: string
+  /** Hand-written files the extension must generate. */
+  fixtures: Array<ExtensionBlueprintFixture>
+  /** What the fixtures cannot show, such as naming, and what happens on an error. */
+  rules?: Array<string>
+}
+
+/**
  * The `kubb-extension.json` file an extension package ships at its root. Studio, the kubb.dev
  * registry, and `kubb add` read it.
  */
@@ -78,6 +110,8 @@ export type ExtensionManifest = {
   /** The extension is in beta: it works, but its options and output can still change in a minor release. */
   beta?: boolean
   options?: Array<ExtensionManifestOption>
+  /** How the extension is built from hand-written fixtures. Kubb never reads it, so `isExtensionManifest` does not check it. */
+  blueprint?: ExtensionBlueprint
 }
 
 /** What `kubb add` installs: a reviewed npm version, or a GitHub release tag and the commit it points to. */

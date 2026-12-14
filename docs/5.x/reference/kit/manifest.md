@@ -167,6 +167,12 @@ Plugins only. `client` ships the HTTP client runtime, like `@kubb/plugin-fetch`.
 The [form fields](#option-entries) Studio shows. Studio builds a form for every kind and lets users toggle plugins.
 :::
 
+### `blueprint`
+
+:::field{type="ExtensionBlueprint"}
+How the extension is built from [hand-written fixtures](#blueprint). A coding agent reads it, and the extension's own tests read it. Kubb ignores it, so a malformed `blueprint` never makes Kubb skip the extension.
+:::
+
 ::
 
 ## Option entries {#option-entries}
@@ -186,6 +192,36 @@ Each entry is a Studio form field editing the value at `path` in the factory's o
 | `falseValue`  | any JSON value                                          | No, for `boolean` | Written for `false`. Defaults to `false`.                                                              |
 | `item`        | any JSON value                                          | No, for `list`    | A template per entry, where each `"$item"` string becomes the entry. Without it, entries are strings.  |
 | `itemCase`    | `'upper'`                                               | No, for `list`    | Uppercases each entry.                                                                                 |
+
+## Blueprint {#blueprint}
+
+A `blueprint` records what an extension is built from: an input, the plugin config, and hand-written files the extension must generate. Kubb Studio's `kubb-extension` skill guides a coding agent from it, and a Vitest test in the package compares every generated file with its fixture. Keep the fixtures in the repository: they do not ship with the package.
+
+```json [kubb-extension.json]
+{
+  "blueprint": {
+    "why": "No official plugin generates zustand stores.",
+    "input": "fixtures/input/petStore.yaml",
+    "reference": "plugin-swr",
+    "plugins": [{ "name": "plugin-fetch", "options": { "output": { "path": "./clients" }, "group": { "type": "tag" } } }],
+    "holdout": "updatePet",
+    "fixtures": [{ "expected": "fixtures/expected/stores/pet/useGetPetByIdStore.ts", "operationId": "getPetById", "covers": "GET with a path param" }],
+    "rules": ["`run` never throws. It stores the error and returns `undefined`."]
+  }
+}
+```
+
+| Key         | Type                                        | Required | Description                                                                                         |
+| ----------- | ------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `why`       | `string`                                    | No       | Why no existing extension or option is enough.                                                      |
+| `input`     | `string`                                    | No       | The input the fixtures were written for.                                                            |
+| `reference` | `string \| Array<string>`                   | No       | The `meta.name` of the official extension to read first.                                            |
+| `plugins`   | `Array<{ name: string; options?: object }>` | No       | The plugins the fixtures were generated with, in config order.                                      |
+| `holdout`   | `string`                                    | No       | An `operationId` or schema name with no fixture, so a test can check the extension reads the input. |
+| `fixtures`  | `Array<ExtensionBlueprintFixture>`          | Yes      | At least one. Each has `expected`, `covers`, and one of `operationId`, `schemaName`, or `input`.    |
+| `rules`     | `Array<string>`                             | No       | What the fixtures cannot show, such as naming, and what happens on an error.                        |
+
+Paths are relative to the package root, use forward slashes, and have no `..` segment. `expected` lies under `fixtures/expected/`, laid out like the generated folder. A plugin fixture names an `operationId` or a `schemaName`. An adapter or parser fixture names its `input` file, and its `expected` can be a folder.
 
 ## Import `compatibility` into `meta` {#import-compatibility-into-meta}
 

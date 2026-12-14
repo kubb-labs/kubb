@@ -82,6 +82,8 @@ export type {
   Config,
   Diagnostic,
   Exclude,
+  ExtensionBlueprint,
+  ExtensionBlueprintFixture,
   ExtensionDependencies,
   ExtensionDependency,
   ExtensionDependencyRecord,
