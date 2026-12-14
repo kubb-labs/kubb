@@ -19,7 +19,6 @@ import {
   type ProblemDiagnostic,
   type Storage,
 } from '@kubb/core'
-import { createMockedPlugin } from '@kubb/core/mocks'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRichLines } from '../__tests__/richLines.ts'
@@ -84,47 +83,6 @@ async function summarize({
 }
 
 describe('installReporters', () => {
-  it('attributes each file to its first plugin for every reporter and resets between configs', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const results: Array<{ name: string; files: GenerationResult['pluginFiles'] }> = []
-    const drained: Array<string> = []
-    const reporters = ['first', 'second', 'withoutFiles'].map((name) =>
-      createReporter({
-        name,
-        needsPluginFiles: name !== 'withoutFiles',
-        report(result) {
-          results.push({ name, files: result.pluginFiles })
-        },
-        drain() {
-          drained.push(name)
-        },
-      }),
-    )
-    installReporters({ hooks, logLevel: logLevel.info, reporters })
-    const file = ast.factory.createFile({ path: '/gen/shared.ts', baseName: 'shared.ts' })
-    for (const name of ['one', 'two']) {
-      const kubb = createKubb({ name, root: '/tmp', input: './spec.yaml', output: { path: './gen' }, storage: memoryStorage() })
-      const config = kubb.config
-      const plugin = createMockedPlugin({ name: `plugin-${name}`, options: { output: { path: './gen' }, exclude: [], override: [] } })
-      const completion = { config, plugin, files: [file], upsertFile: vi.fn(), duration: 0, success: true }
-      await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugin:end', completion)
-      await hooks.callHook('kubb:plugin:end', { ...completion, plugin: { ...plugin, name: 'duplicate' } })
-      await hooks.callHook('kubb:generation:end', { config, storage: memoryStorage(), filesCreated: 1 })
-    }
-    await hooks.callHook('kubb:lifecycle:end')
-
-    expect(results).toStrictEqual([
-      { name: 'first', files: [{ plugin: 'plugin-one', files: ['/gen/shared.ts'] }] },
-      { name: 'second', files: [{ plugin: 'plugin-one', files: ['/gen/shared.ts'] }] },
-      { name: 'withoutFiles', files: undefined },
-      { name: 'first', files: [{ plugin: 'plugin-two', files: ['/gen/shared.ts'] }] },
-      { name: 'second', files: [{ plugin: 'plugin-two', files: ['/gen/shared.ts'] }] },
-      { name: 'withoutFiles', files: undefined },
-    ])
-    expect(drained).toStrictEqual(['first', 'second', 'withoutFiles'])
-  })
-
   it('drops the reports of an earlier run that never drained when a new lifecycle starts', async () => {
     const hooks = new Hookable<KubbHooks>()
     const drained: Array<Array<string | undefined>> = []

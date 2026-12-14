@@ -74,8 +74,7 @@
     "verkit": "^0.5.0"
   },
   "devDependencies": {
-    "@internals/utils": "workspace:*",
-    "vue": "^3.5.47"
+    "@internals/utils": "workspace:*"
   },
   "engines": {
     "node": ">=22.22"

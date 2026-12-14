@@ -2,7 +2,7 @@ import { defineWithTypes } from 'gunshi'
 import { Diagnostics, type ReporterName } from '@kubb/core'
 import { configArg, dryRunId, type DryRunExtensions, logLevelArg } from './shared.ts'
 
-const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file', 'html']
+const REPORTER_NAMES: Array<ReporterName> = ['cli', 'json', 'file']
 
 /**
  * Splits and validates the comma-separated `--reporter` value against the known reporter names.
@@ -18,8 +18,8 @@ export function parseReporters(value: string): Array<ReporterName> {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidArgument,
         severity: 'error',
-        message: `must be one of cli, json, file, html (got "${name}")`,
-        help: 'Use one of cli, json, file, html.',
+        message: `must be one of ${REPORTER_NAMES.join(', ')} (got "${name}")`,
+        help: `Use one of ${REPORTER_NAMES.join(', ')}.`,
       })
     }
   }
@@ -49,7 +49,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     'kubb generate --dry-run           # preview the run without writing files',
     'kubb generate --check             # exit 1 when the generated files on disk are out of date',
     'kubb generate --no-lockfile       # generate without reading or writing kubb-lock.json',
-    'kubb generate --reporter html     # write an HTML run report',
+    'kubb generate --reporter file     # write the run summary to a .kubb log file',
     'kubb studio                       # connect this project to Kubb Studio and generate from the browser',
     'kubb studio --allow-write         # let Studio write the generated files to disk',
     'kubb studio pair                  # pair this machine with Studio without connecting',
@@ -99,7 +99,7 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
     reporter: {
       type: 'custom',
       description:
-        'Reporters that render the run: cli, json, file, html. Comma-separated. Defaults to cli, which prints plain text outside an interactive terminal. Overrides config.reporters',
+        'Reporters that render the run: cli, json, file. Comma-separated. Defaults to cli, which prints plain text outside an interactive terminal. Overrides config.reporters',
       metavar: 'cli|json|file|html',
       parse: parseReporters,
     },

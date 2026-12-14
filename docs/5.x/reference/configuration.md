@@ -95,7 +95,7 @@ export default defineConfig([
 | `parsers`                       | `[parserTs(), parserTsx(), parserMd()]`                                |      |
 | `storage`                       | `fsStorage()`                                                          | Yes  |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
-| `reporters`                     | `[cli, json, file, html]`                                              |      |
+| `reporters`                     | `[cli, json, file]`                                                    |      |
 
 ## Top-level options
 
@@ -244,7 +244,7 @@ The project root that `input` and `output.path` resolve against. Default: the co
 ### `reporters`
 
 :::field{type="Array<Reporter>"}
-The reporters a run can use. [`--reporter`](/docs/5.x/reference/commands/generate#reporters) picks which ones run, `cli` by default. Default: the built-in `cli`, `json`, `file`, and `html` reporters.
+The reporters a run can use. [`--reporter`](/docs/5.x/reference/commands/generate#reporters) picks which ones run, `cli` by default. Default: the built-in `cli`, `json`, and `file` reporters.
 :::
 
 ### `diagnostics`
