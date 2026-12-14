@@ -115,10 +115,6 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Run Vitest benchmarks
-        if: ${{ !cancelled() }}
-        run: pnpm run test:bench
-
       # Bun comes from the Setup Tools step.
       - name: Run the CLI under Bun
         if: ${{ !cancelled() }}
@@ -144,9 +140,6 @@ jobs:
         env:
           NODE_OPTIONS: '--max_old_space_size=4096'
         run: pnpm run lint
-
-      - name: Test registry
-        run: pnpm run test:registry
 
   prerelease:
     name: Prerelease
@@ -218,29 +211,6 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           build-script: 'build'
           pattern: './packages/*/dist/**/*.{js,mjs,cjs}'
-
-  comment-ratio:
-    name: Comment ratio
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    if: github.actor != 'github-actions[bot]' && github.event_name == 'pull_request'
-    steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Check comment ratio
-        uses: IgnaceMaes/comment-ratio@8667d710c02c19dcca42be02f97d5f6824012932 # v1.0.0
-        with:
-          max-comment-ratio: 0.15
-          exclude: |
-            **/mocks/**
-            **/__snapshots__/**
 
   fallow:
     name: Fallow

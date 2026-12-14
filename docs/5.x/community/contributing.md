@@ -66,7 +66,7 @@ pnpm -F @kubb/core start                                          # rebuild on c
 pnpm vitest run --config ./configs/vitest.config.ts packages/core # test one package
 ```
 
-Put tests next to their source, and list new test files in `configs/test-registry.json` with one sentence each.
+Put tests next to their source.
 
 ### Add a changeset {#commits-and-changesets}
 
@@ -88,7 +88,6 @@ Run these before you push. CI runs them on code changes.
 | `pnpm typecheck`          | Types                                 | Typecheck                                    |
 | `pnpm test`               | Vitest suites                         | Tests                                        |
 | `pnpm lint`               | oxlint rules                          | Linting                                      |
-| `pnpm test:registry`      | Registry entries match the test files | Linting                                      |
 | `pnpm format`             | oxfmt formatting                      | autofix.ci                                   |
 | `pnpm typecheck:examples` | Plugins only: examples type-check     | Typecheck                                    |
 | `pnpm generate`           | Plugins only: regenerates examples    | Update generated examples, as a pull request |
