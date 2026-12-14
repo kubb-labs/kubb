@@ -21,45 +21,17 @@ const colors: Record<string, number> = {
 }
 
 /**
- * The two pixel rows of the face around the eyes, for each expression.
- */
-const eyes = {
-  open: ['FFFFFFFFFF', 'FFKFFFFKFF'],
-  left: ['FFFFFFFFFF', 'FKFFFFKFFF'],
-  right: ['FFFFFFFFFF', 'FFFKFFFFKF'],
-  blink: ['FFFFFFFFFF', 'FKKFFFFKKF'],
-  happy: ['FFKFFFFKFF', 'FKFKFFKFKF'],
-} as const
-
-export type Expression = keyof typeof eyes
-
-/**
- * The frames the mascot plays when the CLI starts, each with how long it stays on screen. It ends on
- * open eyes, which stay.
- */
-export const wakeUp: ReadonlyArray<readonly [Expression, number]> = [
-  ['blink', 100],
-  ['open', 180],
-  ['left', 140],
-  ['right', 140],
-  ['open', 80],
-  ['happy', 220],
-  ['open', 0],
-]
-
-/**
  * The kid in the orange hoodie from the Kubb logo, one letter per pixel and `.` for none. Each
  * 2 × 2 block becomes one terminal cell, so a block holds at most two colors.
  */
-function pixels(expression: Expression): Array<string> {
-  const [top, bottom] = eyes[expression]
+function pixels(): Array<string> {
 
   // prettier-ignore
   return [
     '....OOOOOOOOOO....',
     '..OORRRRRRRRRROO..',
-    `..OO${top}OO..`,
-    `OOFF${bottom}FFOO`,
+    '..OOFFFFFFFFFFOO..',
+    'OOFFFFKFFFFKFFFFOO',
     'OOFFBBFFMMFFBBFFOO',
     '..OOOOFFFFFFOOOO..',
   ]
@@ -75,8 +47,8 @@ const quadrants = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'
  * Draws each 2 × 2 block of pixels as one quadrant glyph. The glyph's filled quarters take the first
  * color in the block and the rest take the other.
  */
-function drawHead(expression: Expression): Array<string> {
-  const rows = pixels(expression)
+function drawHead(): Array<string> {
+  const rows = pixels()
   const lines: Array<string> = []
 
   for (let y = 0; y < rows.length; y += 2) {
@@ -104,14 +76,13 @@ function drawHead(expression: Expression): Array<string> {
  *
  * @example
  * ```ts
- * console.log(getIntro({ title: 'kubb.config.ts', description: 'generating…', version: '5.0.0', expression: 'open' }))
+ * console.log(getIntro({ title: 'kubb.config.ts', description: 'generating…', version: '5.0.0' }))
  * ```
  */
 export function getIntro({
   title,
   description,
   version,
-  expression,
 }: {
   /**
    * Name of the active configuration or tool being started.
@@ -125,16 +96,12 @@ export function getIntro({
    * Kubb version string rendered in the header.
    */
   version: string
-  /**
-   * Which face the mascot makes.
-   */
-  expression: Expression
 }): string {
   // The hoodie's fixed code, so the title is Kubb orange whatever the terminal theme does to `yellow`.
   const brand = (value: string, bold = false) => `\x1b[${bold ? '1;' : ''}38;5;${colors.O}m${value}\x1b[0m`
   const text = [brand(`KUBB v${version}`, true), styleText('gray', title), `${brand('➜')} ${styleText('white', description)}`]
 
-  return drawHead(expression)
+  return drawHead()
     .map((line, index) => `  ${line}  ${text[index]}`)
     .join('\n')
 }
