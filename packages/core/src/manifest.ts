@@ -45,20 +45,40 @@ export type ExtensionBlueprintFixture = {
   covers: string
 } & ({ operationId: string } | { schemaName: string } | { input: string })
 
-/** How an extension is built from hand-written fixtures. A coding agent and the extension's own tests read it. */
+type BlueprintExtension = { name: string; options?: { [key: string]: JSONValue } }
+
+/** One config in a `blueprint` and the folder of files it must generate. */
+export type ExtensionBlueprintCase = {
+  /** A name unique in the blueprint, such as `queryDisabled`. */
+  name: string
+  /** The input to generate from. It may leave the package, such as a shared spec. */
+  input: string
+  /** The adapter's `meta.name` and options. Defaults to `adapter-oas`. */
+  adapter?: BlueprintExtension
+  /** The config's `output` options other than `path`, such as `{ barrel: false }`. */
+  output?: { [key: string]: JSONValue }
+  /** The plugins, in config order, each with its options. */
+  plugins: Array<BlueprintExtension>
+  /** A folder laid out like the generated output. The case generates exactly its files, in the folders it holds. */
+  expected: string
+}
+
+/** How an extension is built and tested from hand-written files. A coding agent and the extension's own tests read it. */
 export type ExtensionBlueprint = {
   /** Why no existing extension or option is enough. */
   why?: string
-  /** The input the fixtures were written for, relative to the package root, such as `fixtures/input/petStore.yaml`. */
+  /** The input the fixtures were written for, such as `fixtures/input/petStore.yaml`. It may leave the package. */
   input?: string
   /** The `meta.name` of the official extension to read first, or a list of them, such as `plugin-swr`. */
   reference?: string | Array<string>
   /** The plugins the fixtures were generated with, in config order, each with its options. */
-  plugins?: Array<{ name: string; options?: { [key: string]: JSONValue } }>
+  plugins?: Array<BlueprintExtension>
   /** An `operationId` or schema name in `input` with no fixture, so a test can check that the extension reads the input. */
   holdout?: string
-  /** Hand-written files the extension must generate. */
-  fixtures: Array<ExtensionBlueprintFixture>
+  /** Hand-written files the extension must generate. A blueprint has `fixtures`, `cases`, or both. */
+  fixtures?: Array<ExtensionBlueprintFixture>
+  /** Configs whose whole output is compared with a folder, one build per case. */
+  cases?: Array<ExtensionBlueprintCase>
   /** What the fixtures cannot show, such as naming, and what happens on an error. */
   rules?: Array<string>
 }

@@ -195,7 +195,7 @@ Each entry is a Studio form field editing the value at `path` in the factory's o
 
 ## Blueprint {#blueprint}
 
-A `blueprint` records what an extension is built from: an input, the plugin config, and hand-written files the extension must generate. Kubb Studio's `kubb-extension` skill guides a coding agent from it, and a Vitest test in the package compares every generated file with its fixture. Keep the fixtures in the repository: they do not ship with the package.
+A `blueprint` records what an extension is built and tested from: an input, the plugin config, and hand-written files the extension must generate. Kubb Studio's `kubb-extension` skill guides a coding agent from it, and a Vitest test in the package compares every generated file with its fixture. Keep these files in the repository: they do not ship with the package.
 
 ```json [kubb-extension.json]
 {
@@ -218,10 +218,30 @@ A `blueprint` records what an extension is built from: an input, the plugin conf
 | `reference` | `string \| Array<string>`                   | No       | The `meta.name` of the official extension to read first.                                            |
 | `plugins`   | `Array<{ name: string; options?: object }>` | No       | The plugins the fixtures were generated with, in config order.                                      |
 | `holdout`   | `string`                                    | No       | An `operationId` or schema name with no fixture, so a test can check the extension reads the input. |
-| `fixtures`  | `Array<ExtensionBlueprintFixture>`          | Yes      | At least one. Each has `expected`, `covers`, and one of `operationId`, `schemaName`, or `input`.    |
+| `fixtures`  | `Array<ExtensionBlueprintFixture>`          | No       | Each has `expected`, `covers`, and one of `operationId`, `schemaName`, or `input`.                  |
+| `cases`     | `Array<ExtensionBlueprintCase>`             | No       | Configs whose whole output is compared with a folder of expected files.                             |
 | `rules`     | `Array<string>`                             | No       | What the fixtures cannot show, such as naming, and what happens on an error.                        |
 
-Paths are relative to the package root, use forward slashes, and have no `..` segment. `expected` lies under `fixtures/expected/`, laid out like the generated folder. A plugin fixture names an `operationId` or a `schemaName`. An adapter or parser fixture names its `input` file, and its `expected` can be a folder.
+A blueprint has `fixtures`, `cases`, or both. Paths are relative to the package root and use forward slashes. Only an `input` may contain `..`, so a monorepo can share its specs. `expected` lies under `fixtures/expected/`, laid out like the generated folder. A plugin fixture names an `operationId` or a `schemaName`. An adapter or parser fixture names its `input` file, and its `expected` can be a folder.
+
+A case is one whole build. It has a `name`, an `input`, the `plugins`, and an `expected` folder, plus `adapter` (defaults to `adapter-oas`) and the config's `output` options other than `path`. The case must generate exactly the files in `expected`, within the top-level folders it holds, so a missing or extra file fails as well as a changed one:
+
+```json [kubb-extension.json]
+{
+  "blueprint": {
+    "cases": [
+      {
+        "name": "queryDisabled",
+        "input": "../../schemas/3.0.x/petStore.yaml",
+        "adapter": { "name": "adapter-oas", "options": { "validate": false } },
+        "output": { "barrel": false },
+        "plugins": [{ "name": "plugin-ts" }, { "name": "plugin-swr", "options": { "query": false } }],
+        "expected": "fixtures/expected/queryDisabled"
+      }
+    ]
+  }
+}
+```
 
 ## Import `compatibility` into `meta` {#import-compatibility-into-meta}
 

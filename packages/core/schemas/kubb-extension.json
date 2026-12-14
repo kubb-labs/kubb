@@ -146,12 +146,12 @@
     },
     "blueprint": {
       "type": "object",
-      "description": "How the extension is built from hand-written fixtures. A coding agent reads it, guided by Kubb Studio's kubb-extension skill, and the extension's own tests read it. Kubb ignores it, and the fixtures it names do not ship with the package.",
-      "required": ["fixtures"],
+      "description": "How the extension is built and tested from hand-written files. A coding agent reads it, guided by Kubb Studio's kubb-extension skill, and the extension's own tests read it. Kubb ignores it, and the files it names do not ship with the package.",
+      "anyOf": [{ "required": ["fixtures"] }, { "required": ["cases"] }],
       "additionalProperties": false,
       "properties": {
         "why": { "type": "string", "description": "Why no existing extension or option is enough." },
-        "input": { "allOf": [{ "$ref": "#/definitions/relativePath" }], "description": "The input the fixtures were written for, e.g. 'fixtures/input/petStore.yaml'." },
+        "input": { "allOf": [{ "$ref": "#/definitions/inputPath" }], "description": "The input the fixtures were written for, e.g. 'fixtures/input/petStore.yaml'." },
         "reference": {
           "description": "The meta.name of the official extension to read first, or a list of them, e.g. 'plugin-swr'.",
           "anyOf": [
@@ -162,15 +162,7 @@
         "plugins": {
           "type": "array",
           "description": "The plugins the fixtures were generated with, in config order, each with its options.",
-          "items": {
-            "type": "object",
-            "required": ["name"],
-            "additionalProperties": false,
-            "properties": {
-              "name": { "type": "string", "minLength": 1, "description": "The plugin's meta.name, e.g. 'plugin-fetch'." },
-              "options": { "type": "object", "description": "The options passed to the plugin's factory." }
-            }
-          }
+          "items": { "$ref": "#/definitions/blueprintExtension" }
         },
         "holdout": { "type": "string", "minLength": 1, "description": "An operationId or schema name in `input` with no fixture, so a test can check that the extension reads the input." },
         "fixtures": {
@@ -178,6 +170,12 @@
           "minItems": 1,
           "description": "Hand-written files the extension must generate.",
           "items": { "$ref": "#/definitions/blueprintFixture" }
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Configs whose whole output is compared with a folder of expected files, one build per case.",
+          "items": { "$ref": "#/definitions/blueprintCase" }
         },
         "rules": { "type": "array", "description": "What the fixtures cannot show, such as naming, and what happens on an error.", "items": { "type": "string" } }
       }
@@ -188,6 +186,37 @@
       "type": "string",
       "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\]+$",
       "description": "A path relative to the package root, with forward slashes and no '..' segment."
+    },
+    "inputPath": {
+      "type": "string",
+      "pattern": "^(?!/)[^\\\\]+$",
+      "description": "A path relative to the package root, with forward slashes. It may leave the package, e.g. '../../schemas/petStore.yaml'."
+    },
+    "blueprintExtension": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The extension's meta.name, e.g. 'plugin-fetch'." },
+        "options": { "type": "object", "description": "The options passed to the extension's factory." }
+      }
+    },
+    "blueprintCase": {
+      "type": "object",
+      "description": "One config and the folder of files it must generate.",
+      "required": ["name", "input", "plugins", "expected"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$", "description": "A name unique in the blueprint, e.g. 'queryDisabled'." },
+        "input": { "allOf": [{ "$ref": "#/definitions/inputPath" }], "description": "The input to generate from." },
+        "adapter": { "allOf": [{ "$ref": "#/definitions/blueprintExtension" }], "description": "The adapter and its options. Defaults to adapter-oas." },
+        "output": { "type": "object", "not": { "required": ["path"] }, "description": "The config's output options other than path, e.g. { \"barrel\": false }." },
+        "plugins": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/blueprintExtension" }, "description": "The plugins, in config order, each with its options." },
+        "expected": {
+          "allOf": [{ "$ref": "#/definitions/relativePath" }],
+          "description": "A folder laid out like the generated output. The case must generate exactly these files in the top-level folders it holds."
+        }
+      }
     },
     "blueprintFixture": {
       "type": "object",

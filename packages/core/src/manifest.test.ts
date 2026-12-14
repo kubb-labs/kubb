@@ -189,6 +189,14 @@ describe('the blueprint path pattern in the JSON Schema', () => {
   it.each(['', '/etc/passwd', '../secret.ts', 'fixtures/../../secret.ts', 'fixtures/..', 'fixtures\\expected\\a.ts'])('rejects %j', (path) => {
     expect(pattern.test(path)).toBe(false)
   })
+
+  it('lets only an input leave the package', () => {
+    const input = new RegExp(schema.definitions.inputPath.pattern)
+
+    expect(input.test('../../schemas/3.0.x/petStore.yaml')).toBe(true)
+    expect(input.test('/schemas/petStore.yaml')).toBe(false)
+    expect(pattern.test('../../schemas/3.0.x/petStore.yaml')).toBe(false)
+  })
 })
 
 describe('isRegistryEntry', () => {

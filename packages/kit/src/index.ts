@@ -83,6 +83,7 @@ export type {
   Diagnostic,
   Exclude,
   ExtensionBlueprint,
+  ExtensionBlueprintCase,
   ExtensionBlueprintFixture,
   ExtensionDependencies,
   ExtensionDependency,

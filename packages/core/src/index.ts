@@ -86,6 +86,7 @@ export { type InstalledPackage, readInstalledPackages } from './installedPackage
 export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
 export type {
   ExtensionBlueprint,
+  ExtensionBlueprintCase,
   ExtensionBlueprintFixture,
   ExtensionManifest,
   ExtensionManifestCapability,
