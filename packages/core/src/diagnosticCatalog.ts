@@ -282,7 +282,7 @@ const diagnosticCatalog = {
     title: 'Kubb Studio refused the runner',
     cause:
       'Kubb Studio did not accept the pairing code or the runner token. A code works once and for 5 minutes, and a token stops working once it expires or is revoked.',
-    fix: 'A runner an MCP client paired needs a new code from the `kubb_pair_runner` tool. Any other runner pairs again with `kubb studio pair`.',
+    fix: 'A runner an MCP client paired needs a new code from the `kubb_start_runner` tool. Any other runner pairs again with `kubb studio pair`.',
   },
   configNotFound: {
     code: 'KUBB_CONFIG_NOT_FOUND',

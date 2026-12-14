@@ -307,7 +307,7 @@ Studio answered a pairing or token request without required fields.
 
 Studio refused a pairing code, which works once for 5 minutes, or an expired or revoked runner token.
 
-**Fix:** Pair again with [`kubb studio pair`](/docs/5.x/reference/commands/studio). For an MCP-paired runner, get a new code from its `kubb_pair_runner` tool.
+**Fix:** Pair again with [`kubb studio pair`](/docs/5.x/reference/commands/studio). For an MCP-paired runner, get a new code from its `kubb_start_runner` tool.
 
 ### KUBB_STUDIO_WORKER_FAILED {#kubb-studio-worker-failed}
 

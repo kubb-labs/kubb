@@ -72,7 +72,7 @@ When the project has no pairing, `start` shows a pairing code and opens the appr
 
 ### Pair with a code {#pair-with-a-code}
 
-A runner that an MCP client starts pairs without a person approving it. The [`kubb_pair_runner`](/docs/5.x/ai/studio#tools) MCP tool returns a one-time code and this command:
+A runner that an MCP client starts pairs without a person approving it. The [`kubb_start_runner`](/docs/5.x/ai/studio#tools) MCP tool returns a one-time code and this command:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-input --allow-config-edit --allow-add --allow-remove --allow-update --allow-input-edit --no-open --url https://kubb.studio

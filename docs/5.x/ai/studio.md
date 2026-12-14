@@ -19,7 +19,7 @@ The Kubb Studio connector is a remote [Model Context Protocol](https://modelcont
 
 - A [Kubb Studio](https://kubb.studio) organization on the Pro plan. On a lower plan, every tool answers an error that links to the billing page. Without Pro, let your editor's agent run the `kubb` CLI and read its [plain output](/docs/5.x/reference/commands/generate#plain-output).
 - A project with a `kubb.config.ts` and Kubb 5.31.0 or later. Studio refuses runners on older versions.
-- One runner paired with Studio. Until then, `kubb_list_runners` returns an empty list. Run [`kubb studio start`](/docs/5.x/integrations/studio) in the project, or let the client pair its own runner with [`kubb_pair_runner`](#tools).
+- One runner paired with Studio. Until then, `kubb_list_runners` returns an empty list. Run [`kubb studio start`](/docs/5.x/integrations/studio) in the project, or let the client pair its own runner with [`kubb_start_runner`](#tools).
 
 ## Add the connector {#connect}
 
@@ -77,17 +77,14 @@ These tools change data:
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kubb_generate`          | Starts a run that overwrites the generated files in the runner's checkout, or writes nothing with `dryRun`. Waits up to 50 seconds for the changed files.                                                              |
 | `kubb_build`             | Publishes a new [build package](/docs/5.x/integrations/ci) version of the runner's project, like **Build** in the editor. Takes `bump`, `version`, or neither. Owners and admins only.                                 |
-| `kubb_pair_runner`       | Returns a pairing code, valid 5 minutes, and the `kubb studio start` command that pairs a runner in the client's sandbox or on your machine.                                                                           |
-| `kubb_start_runner`      | Returns the command that starts the runner the client paired. Start other runners from Studio or on their machine.                                                                                                     |
+| `kubb_start_runner`      | Returns the command that starts the runner the client paired. With no runner yet, or with `newRunner`, it also returns a pairing code, valid 5 minutes, that pairs a runner in the client's sandbox or on your machine. Start other runners from Studio or on their machine. |
 | `kubb_stop_runner`       | Stops a runner the client paired, keeping its pairing. Needs Kubb 5.34.0 or later on the runner.                                                                                                                       |
 | `kubb_edit_config`       | Sets an option in `kubb.config.ts` and regenerates. `input` points the config at another public spec URL.                                                                                                              |
-| `kubb_add_extensions`    | Installs the registry extensions in `ids`, such as `plugin-zod` or a community `owner/slug`, adds them to `kubb.config.ts`, and regenerates. Adds an HTTP client when a plugin such as `plugin-react-query` needs one. |
-| `kubb_update_extensions` | Updates the extensions in `ids` to the registry's pinned version and regenerates.                                                                                                                                      |
-| `kubb_remove_extensions` | Removes the extensions in `ids` from `kubb.config.ts`, uninstalls them, and regenerates. Bundled extensions stay.                                                                                                      |
+| `kubb_change_extensions` | Changes the registry extensions in `ids`, such as `plugin-zod` or a community `owner/slug`, then regenerates. `action: add` installs them and adds them to `kubb.config.ts`, with an HTTP client when a plugin such as `plugin-react-query` needs one. `update` moves them to the registry's pinned version. `remove` uninstalls them and takes them out of `kubb.config.ts`; bundled extensions stay. |
 
 - When `kubb_generate` or `kubb_build` names no runner, Claude asks you to pick one and approve. A longer build answers with its run, which `kubb_get_run` follows.
-- `kubb_edit_config` and the three extension tools work only on a runner the client paired with `kubb_pair_runner`. For a runner you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
-- An extension tool changes up to three extensions per call, so Claude calls it again for the rest.
+- `kubb_edit_config` and `kubb_change_extensions` work only on a runner the client paired with `kubb_start_runner`. For a runner you paired with `kubb studio start`, use the Studio editor or edit `kubb.config.ts`.
+- `kubb_change_extensions` changes up to three extensions per call, so Claude calls it again for the rest.
 - `kubb_get_run_log` feeds the run card in Claude and Claude Desktop. The model does not call it.
 
 ### Pick what a call leaves open {#pick}
@@ -96,13 +93,13 @@ A client with MCP form elicitation shows a picker, with official and community e
 
 | Call                                                    | You pick                                                                                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `kubb_add_extensions` without `ids`                     | Any number of official and community extensions you have not installed                                                    |
-| `kubb_remove_extensions` without `ids`                  | Any number of installed extensions, except adapters                                                                       |
-| `kubb_update_extensions` without `ids`                  | Extensions with a newer version. Majors start unselected. A client without the picker applies every update except majors. |
-| `kubb_add_extensions` with a plugin that needs a client | The HTTP client, `plugin-fetch` by default                                                                                |
+| `kubb_change_extensions` `add` without `ids`            | Any number of official and community extensions you have not installed                                                    |
+| `kubb_change_extensions` `remove` without `ids`         | Any number of installed extensions, except adapters                                                                       |
+| `kubb_change_extensions` `update` without `ids`         | Extensions with a newer version. Majors start unselected. A client without the picker applies every update except majors. |
+| `kubb_change_extensions` `add`, for a plugin that needs a client | The HTTP client, `plugin-fetch` by default                                                                                |
 | `kubb_edit_config` with an option but no value          | One of the option's choices                                                                                               |
-| A config with several entries and none named            | The entry, for `kubb_edit_config` and the extension tools                                                                 |
-| Several online runners the client paired                | The runner, for `kubb_search_options`, `kubb_edit_config`, `kubb_list_extensions`, and the extension tools                |
+| A config with several entries and none named            | The entry, for `kubb_edit_config` and `kubb_change_extensions`                                                            |
+| Several online runners the client paired                | The runner, for `kubb_search_options`, `kubb_edit_config`, `kubb_list_extensions`, and `kubb_change_extensions`           |
 
 The add and remove pickers never list extensions that ship with `kubb`.
 
@@ -130,7 +127,7 @@ The runner's own [permissions](/docs/5.x/integrations/studio#permissions) decide
 - Without `--allow-write`, a run leaves your output folder unchanged. With it, a run writes only to the config's output folders.
 - With `--allow-exec` and `--allow-write`, a run without errors also runs your formatter, linter, and [`output.postGenerate`](/docs/5.x/reference/configuration#outputpostgenerate), which can change other files.
 
-A runner paired with `kubb_pair_runner` starts with `--allow-write`, `--allow-read`, `--allow-read-input`, `--allow-config-edit`, `--allow-add`, `--allow-remove`, `--allow-update`, and `--allow-input-edit`, but not `--allow-exec`. The extension tools change `package.json` and the lockfile and run your package manager, whose install scripts can change any file.
+A runner paired with `kubb_start_runner` starts with `--allow-write`, `--allow-read`, `--allow-read-input`, `--allow-config-edit`, `--allow-add`, `--allow-remove`, `--allow-update`, and `--allow-input-edit`, but not `--allow-exec`. `kubb_change_extensions` changes `package.json` and the lockfile and run your package manager, whose install scripts can change any file.
 
 > [!WARNING]
 > A community extension comes from its author, not from Kubb. Its install scripts and its code run on your runner with the same access as Kubb. Add one only from an author you trust.

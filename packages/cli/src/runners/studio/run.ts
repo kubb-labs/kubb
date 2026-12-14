@@ -190,7 +190,7 @@ export async function login({ studioUrl, autoOpen }: StudioOptions, { signal, pr
 }
 
 /**
- * The environment variable an MCP client sets to a one-time pairing code from `kubb_pair_runner`.
+ * The environment variable an MCP client sets to a one-time pairing code from `kubb_start_runner`.
  * It is read from the environment, so the code never shows in the process list.
  */
 export const PAIRING_CODE_ENV = 'KUBB_STUDIO_PAIRING_CODE'
@@ -209,7 +209,7 @@ export function takePairingCode(): string | undefined {
       code: Diagnostics.code.invalidArgument,
       severity: 'error',
       message: `${PAIRING_CODE_ENV} is not a Kubb Studio pairing code. Codes start with \`${PAIRING_CODE_PREFIX}\`.`,
-      help: 'Ask the MCP client for a new code with the kubb_pair_runner tool.',
+      help: 'Ask the MCP client for a new code with the kubb_start_runner tool.',
     })
   }
   return code

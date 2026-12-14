@@ -412,7 +412,7 @@ function toExpiresIn(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
 
-/** Prefix of a one-time pairing code from the `kubb_pair_runner` MCP tool. */
+/** Prefix of a one-time pairing code from the `kubb_start_runner` MCP tool. */
 export const PAIRING_CODE_PREFIX = 'kubb_pair_'
 
 /**
