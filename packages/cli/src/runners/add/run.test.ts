@@ -74,10 +74,6 @@ const schemasProvider = {
   }),
   id: 'kubb-labs/plugin-schemas',
 }
-const communityProvider = {
-  ...registryEntry({ name: 'plugin-types-x', version: '1.0.0', manifest: { export: 'pluginTypesX', provides: [{ name: 'types' }] } }),
-  id: 'acme/plugin-types-x',
-}
 const pluginFetch = {
   ...registryEntry({ name: 'plugin-fetch', version: '5.1.0', manifest: { export: 'pluginFetch', requires: ['types'] } }),
   id: 'kubb-labs/plugin-fetch',
@@ -152,8 +148,8 @@ describe('kubb add', () => {
     stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
     await run({ ids: ['plugin-zod'], yes: false, install: true, dryRun: true })
 
-    expect(clack.select).not.toHaveBeenCalled()
-    expect(output.join('\n')).toContain('Installs  @acme/kubb-plugin-ts@5.0.0  @acme/kubb-plugin-zod@5.2.0')
+    expect(output.join('\n')).toContain('Needs     plugin-ts missing')
+    expect(output.join('\n')).toContain('Installs  @acme/kubb-plugin-zod@5.2.0')
     expect(install).not.toHaveBeenCalled()
   })
 
@@ -239,35 +235,32 @@ describe('kubb add', () => {
     expect(output.slice(output.findIndex((line) => line.includes('✓ Plugin ready')))).toContain('plugin-zod')
   })
 
-  it('adds the official plugin that provides a required capability by default, and not one that needs an option', async () => {
-    stubFetch({ body: registryIndex([schemasProvider, communityProvider, typesProvider, pluginFetch]) })
+  it('warns about a required capability no plugin in the config provides, and adds no provider', async () => {
+    stubFetch({ body: registryIndex([typesProvider, pluginFetch]) })
 
     await run({ ids: ['plugin-fetch'], yes: true, install: true })
 
-    expect(install).toHaveBeenCalledWith({
-      packages: ['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-fetch@5.1.0'],
-      onLine: expect.any(Function),
-      mode: 'dev',
-    })
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginTs(), pluginFetch()]')
+    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-fetch@5.1.0']])
+    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain('plugins: [pluginFetch()]')
+    const printed = output.join('\n')
+    expect(printed).toContain('Needs     a plugin that provides types missing')
+    expect(printed).toContain('Plugin configured; dependencies missing')
+    expect(printed).toContain('Missing  a plugin that provides types. Add them with kubb add.')
   })
 
-  it('adds no provider when a plugin in the config can provide the capability', async () => {
+  it('counts a plugin in the config that can provide the capability under an option', async () => {
     stubFetch({ body: registryIndex([schemasProvider, typesProvider, pluginFetch]) })
 
     await run({ ids: ['plugin-schemas', 'plugin-fetch'], yes: true, install: true })
 
     expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-schemas@1.0.0'], ['@acme/kubb-plugin-fetch@5.1.0']])
-    expect(output.join('\n')).toContain('Needs     plugin-schemas ✓ installed, needs an option')
+    expect(output.join('\n')).toContain('Needs     plugin-schemas ✓ installed')
+    expect(output.join('\n')).not.toContain('dependencies missing')
   })
 
   it.each([
     { label: 'counts an installed plugin the config calls as the provider of a capability', called: true, packages: [['@acme/kubb-plugin-fetch@5.1.0']] },
-    {
-      label: 'adds a provider when the installed plugin that provides the capability is not in the config',
-      called: false,
-      packages: [['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-fetch@5.1.0']],
-    },
+    { label: 'does not count an installed provider that the config does not call', called: false, packages: [['@acme/kubb-plugin-fetch@5.1.0']] },
   ])('$label', async ({ called, packages }) => {
     const dir = path.join(cwd, 'node_modules', 'plugin-private')
     await mkdir(dir, { recursive: true })
@@ -295,48 +288,7 @@ describe('kubb add', () => {
 
     expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual(packages)
     expect(output.join('\n').includes('Needs     plugin-private ✓ installed')).toBe(called)
-    expect(output.join('\n')).not.toContain('needs an option')
-  })
-
-  it('reports a required capability that no plugin provides by default', async () => {
-    stubFetch({ body: registryIndex([schemasProvider, pluginFetch]) })
-
-    await run({ ids: ['plugin-fetch'], yes: true, install: true })
-
-    expect(output.join('\n')).toContain('Needs     types no plugin provides it')
-    expect(output.join('\n')).toContain('Plugin configured; dependencies missing')
-  })
-
-  it.each([
-    {
-      label: 'an incompatible plugin',
-      registry: [
-        { ...typesProvider, id: 'kubb-labs/plugin-old', manifest: { ...typesProvider.manifest, name: 'plugin-old', compatibility: { kubb: '>=99.0.0' } } },
-      ],
-    },
-    {
-      label: 'an adapter',
-      registry: [
-        { ...typesProvider, id: 'kubb-labs/adapter-types', kind: 'adapter', manifest: { ...typesProvider.manifest, name: 'adapter-types', kind: 'adapter' } },
-      ],
-    },
-    { label: 'the plugin itself', registry: [], fetch: { ...pluginFetch, manifest: { ...pluginFetch.manifest, provides: [{ name: 'types' }] } } },
-  ])('never picks $label as the provider of a capability', async ({ registry, fetch = pluginFetch }) => {
-    stubFetch({ body: registryIndex([...registry, typesProvider, fetch]) })
-
-    await run({ ids: ['plugin-fetch'], yes: true, install: true })
-
-    expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-fetch@5.1.0']])
-  })
-
-  it('prefers a plugin in the config that provides the capability by default over one that needs an option', async () => {
-    await writeFile(path.join(cwd, 'kubb.config.ts'), configSource.replace('plugins: []', 'plugins: [pluginSchemas(), pluginTs()]'))
-    stubFetch({ body: registryIndex([schemasProvider, typesProvider, pluginFetch]) })
-
-    await run({ ids: ['plugin-fetch'], yes: true, install: true })
-
-    expect(output.join('\n')).toContain('Needs     plugin-ts ✓ installed')
-    expect(output.join('\n')).not.toContain('needs an option')
+    expect(output.join('\n').includes('a plugin that provides types missing')).toBe(!called)
   })
 
   it('keeps exit code 1 when one id fails, and still adds the ids after it', async () => {
@@ -350,15 +302,15 @@ describe('kubb add', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('does not ask again about a plugin declined earlier in the run', async () => {
+  it('adds only the named plugin and warns about a plugin it needs that the config lacks', async () => {
     stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
-    vi.mocked(clack.confirm).mockResolvedValueOnce(false)
 
-    await run({ ids: ['plugin-zod', 'plugin-ts'], yes: false, install: true })
+    await run({ ids: ['plugin-zod'], yes: false, install: true })
 
     expect(clack.select).not.toHaveBeenCalled()
     expect(install.mock.calls.map(([options]) => options.packages)).toStrictEqual([['@acme/kubb-plugin-zod@5.2.0']])
-    expect(output.join('\n')).toContain('Missing plugins  plugin-ts')
+    expect(output.join('\n')).toContain('Needs     plugin-ts missing')
+    expect(output.join('\n')).toContain('Missing  plugin-ts. Add them with kubb add.')
   })
 
   it('stops the run when a question is canceled', async () => {
@@ -383,37 +335,16 @@ describe('kubb add', () => {
     expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toBe(configSource)
   })
 
-  it.each([
-    {
-      label: 'adds both with --yes',
-      yes: true,
-      answer: true,
-      installs: ['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-zod@5.2.0'],
-      plugins: 'plugins: [pluginTs(), pluginZod()]',
-    },
-    { label: 'adds only the extension when told to', yes: false, answer: false, installs: ['@acme/kubb-plugin-zod@5.2.0'], plugins: 'plugins: [pluginZod()]' },
-  ])('$label when a required plugin is missing from the config', async ({ yes, answer, installs, plugins }) => {
-    stubFetch({ body: registryIndex([pluginTs, pluginZod]) })
-    if (!yes) vi.mocked(clack.select).mockResolvedValueOnce(answer)
-
-    await run({ ids: ['plugin-zod'], yes, install: true })
-
-    expect(vi.mocked(clack.select).mock.calls.length).toBe(yes ? 0 : 1)
-    expect(install).toHaveBeenCalledWith({ packages: installs, onLine: expect.any(Function), mode: 'dev' })
-    expect(await readFile(path.join(cwd, 'kubb.config.ts'), 'utf8')).toContain(plugins)
-    if (!answer) expect(output.join('\n')).toContain('Plugin configured; dependencies missing')
-  })
-
   it('installs the runtime dependencies as dependencies, after the plugins', async () => {
-    stubFetch({ body: registryIndex([pluginTs, withRuntime({ entry: pluginZod, runtimeDependencies: { zod: '^4.0.0' } })]) })
+    stubFetch({ body: registryIndex([withRuntime({ entry: pluginX, runtimeDependencies: { zod: '^4.0.0' } })]) })
 
-    await run({ ids: ['plugin-zod'], yes: true, install: true })
+    await run({ ids: ['acme/plugin-x'], yes: true, install: true })
 
     expect(install.mock.calls.map(([options]) => [options.packages, options.mode])).toStrictEqual([
-      [['@acme/kubb-plugin-ts@5.0.0', '@acme/kubb-plugin-zod@5.2.0'], 'dev'],
+      [['@acme/kubb-plugin-x@1.2.0'], 'dev'],
       [['zod@^4.0.0'], 'prod'],
     ])
-    expect(output.join('\n')).toContain('Packages  3 installed with pnpm')
+    expect(output.join('\n')).toContain('Packages  2 installed with pnpm')
   })
 
   it('skips a runtime dependency the project lists in dependencies or devDependencies', async () => {
@@ -448,38 +379,6 @@ describe('kubb add', () => {
     expect(printed).not.toContain('Runtime   ')
     expect(printed).toContain('Install @acme/kubb-plugin-x@1.2.0 to use it.')
     expect(printed).toContain("Add zod@^4.0.0 to your app's dependencies.")
-  })
-
-  it.each([
-    { first: '^4.0.0', second: '^4.2.0', installed: '^4.2.0' },
-    { first: '^4.2.0', second: '^4.0.0', installed: '^4.2.0' },
-    { first: '>=4.1.5', second: '~4.1.0', installed: '>=4.1.5 ~4.1.0' },
-    { first: '4.0.0 - 4.5.0', second: '>=4.2.0', installed: '>=4.0.0 <=4.5.0 >=4.2.0' },
-  ])('installs zod@$installed when the plugins list $first and $second', async ({ first, second, installed }) => {
-    stubFetch({
-      body: registryIndex([
-        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: first } }),
-        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: second } }),
-      ]),
-    })
-
-    await run({ ids: ['plugin-zod'], yes: true, install: true })
-
-    expect(install.mock.calls.at(-1)?.[0]).toMatchObject({ packages: [`zod@${installed}`], mode: 'prod' })
-  })
-
-  it("installs the requested plugin's range and warns when two ranges do not overlap", async () => {
-    stubFetch({
-      body: registryIndex([
-        withRuntime({ entry: pluginTs, runtimeDependencies: { zod: '^3.0.0' } }),
-        withRuntime({ entry: pluginZod, runtimeDependencies: { zod: '^4.0.0' } }),
-      ]),
-    })
-
-    await run({ ids: ['plugin-zod'], yes: true, install: true })
-
-    expect(install.mock.calls.at(-1)?.[0]).toMatchObject({ packages: ['zod@^4.0.0'], mode: 'prod' })
-    expect(output.join('\n')).toContain('zod@^3.0.0 and zod@^4.0.0 do not overlap. Installing zod@^4.0.0 for plugin-zod.')
   })
 
   it('keeps an installed version outside the range, and warns', async () => {

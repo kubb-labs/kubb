@@ -134,7 +134,7 @@ Capabilities for other extensions, such as `types` from `@kubb/plugin-ts` for cl
 ### `requires`
 
 :::field{type="Array<string>"}
-Capabilities the extension needs from any other extension, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Each name follows the same format as in `provides`. `kubb init` reports a capability that no chosen plugin provides by default, `kubb add` offers a plugin that does, `kubb remove` keeps the only plugin that can, and Studio warns when no enabled extension does.
+Capabilities the extension needs from any other extension, such as `["types"]`. Use it over `dependencies` when more than one extension can fill the need. Each name follows the same format as in `provides`. `kubb init` reports a capability that no chosen plugin provides by default, `kubb add` warns when no plugin in the config provides it, and Studio warns when no enabled extension does.
 :::
 
 ### `runtimeDependencies`
