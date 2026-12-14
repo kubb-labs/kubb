@@ -37,10 +37,7 @@ export type ExtensionManifestCapability = {
   when?: Record<string, JSONValue>
 }
 
-/**
- * One hand-written file in a `blueprint`, and the part of the input it comes from: an `operationId` or
- * `schemaName` for a plugin, an `input` file for an adapter or parser.
- */
+/** One hand-written file in a `blueprint`, and the `operationId`, `schemaName` or `input` file it comes from. */
 export type ExtensionBlueprintFixture = {
   /** The expected file under `fixtures/expected/`, laid out like the generated folder. A folder for an adapter. */
   expected: string
@@ -48,10 +45,7 @@ export type ExtensionBlueprintFixture = {
   covers: string
 } & ({ operationId: string } | { schemaName: string } | { input: string })
 
-/**
- * How an extension is built from hand-written fixtures. A coding agent reads it, guided by Kubb Studio's
- * `kubb-extension` skill, and the extension's own tests read it. Kubb ignores it at runtime.
- */
+/** How an extension is built from hand-written fixtures. A coding agent and the extension's own tests read it. */
 export type ExtensionBlueprint = {
   /** Why no existing extension or option is enough. */
   why?: string

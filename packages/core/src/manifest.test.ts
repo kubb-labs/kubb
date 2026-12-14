@@ -68,8 +68,7 @@ describe('isExtensionManifest', () => {
     expect(isExtensionManifest({ ...manifest, beta: true })).toBe(true)
   })
 
-  // Kubb never reads `blueprint`, so a malformed one must not make `kubb add` skip the extension.
-  it('accepts a blueprint, valid or not', () => {
+  it('accepts a blueprint, valid or not, since Kubb never reads it', () => {
     const blueprint = {
       input: 'fixtures/input/petStore.yaml',
       fixtures: [{ expected: 'fixtures/expected/models/Pet.ts', schemaName: 'Pet', covers: 'a schema' }],
