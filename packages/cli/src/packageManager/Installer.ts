@@ -29,8 +29,6 @@ export type InstallRequest = {
    * @default 'dev'
    */
   mode?: InstallMode
-  /** See {@link PackageManager.install}. */
-  workspaceRoot?: boolean
 }
 
 type Task = { message: (line: string) => void; error: (text: string) => void; success: (text: string) => void }
@@ -69,16 +67,12 @@ export class Installer {
     this.#plain = plain
   }
 
-  install({ packages, names, mode = 'dev', workspaceRoot }: InstallRequest): Promise<void> {
+  install({ packages, names, mode = 'dev' }: InstallRequest): Promise<void> {
     return this.#track({
       names,
       packages,
-      run: (onLine) => this.packageManager.install({ packages, mode, workspaceRoot, onLine }),
+      run: (onLine) => this.packageManager.install({ packages, mode, onLine }),
     })
-  }
-
-  installGlobal({ packages, names }: Pick<InstallRequest, 'packages' | 'names'>): Promise<void> {
-    return this.#track({ names, packages, run: (onLine) => this.packageManager.installGlobal({ packages, onLine }) })
   }
 
   async uninstall({ packages, names }: Pick<InstallRequest, 'packages' | 'names'>): Promise<void> {

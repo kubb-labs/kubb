@@ -395,7 +395,7 @@ export class Diagnostics {
       kind: 'update',
       code: diagnosticCode.updateAvailable,
       severity: 'info',
-      message: `Update available: v${currentVersion} → v${latestVersion}. Run \`kubb self-update\` to update.`,
+      message: `Update available: v${currentVersion} → v${latestVersion}. Update the \`kubb\` package, then run \`kubb update\`.`,
       currentVersion,
       latestVersion,
     }

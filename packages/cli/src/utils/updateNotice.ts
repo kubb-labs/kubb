@@ -13,7 +13,7 @@ export type UpdateNotice = { print: () => Promise<void> }
 
 /** The line printed when a newer Kubb is on npm. */
 function updateNotice({ current, latest }: { current: string; latest: string }): string {
-  return `${styleText('yellow', 'Update available:')} v${current} → ${styleText('green', `v${latest}`)}. Run ${styleText('cyan', 'kubb self-update')} to update.`
+  return `${styleText('yellow', 'Update available:')} v${current} → ${styleText('green', `v${latest}`)}. Update the ${styleText('cyan', 'kubb')} package, then run ${styleText('cyan', 'kubb update')}.`
 }
 
 /**

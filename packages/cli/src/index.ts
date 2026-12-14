@@ -18,7 +18,6 @@ const commandLoaders = {
   remove: () => import('./commands/remove.ts'),
   list: () => import('./commands/list.ts'),
   search: () => import('./commands/search.ts'),
-  'self-update': () => import('./commands/selfUpdate.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders
@@ -58,9 +57,9 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
     )
   }
 
-  // `generate` prints its own update notice, and `self-update` is the answer to it.
+  // `generate` prints its own update notice.
   const printsOnly = args.some((arg) => PRINT_FLAGS.has(arg))
-  const wantsUpdateNotice = !isJsonOutput && name !== 'self-update' && (printsOnly || Object.hasOwn(commandLoaders, name))
+  const wantsUpdateNotice = !isJsonOutput && (printsOnly || Object.hasOwn(commandLoaders, name))
   const updateNotice = wantsUpdateNotice ? (await import('./utils/updateNotice.ts')).startUpdateNotice({ current: version }) : undefined
 
   // gunshi rethrows the error after `onErrorCommand`, which already printed it, so `bin/kubb.js` must not print it again.

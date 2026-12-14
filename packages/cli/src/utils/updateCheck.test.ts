@@ -113,15 +113,6 @@ describe('getLatestVersion', () => {
     expect(await getLatestVersion(new AbortController().signal)).toBe('8.1.0')
   })
 
-  it('skips a stored answer and the CI check when fresh is set', async () => {
-    vi.stubEnv('CI', '1')
-    store({ version: '8.1.0', checkedAt: NOW })
-    const fetch = mockRegistry('9.0.0')
-
-    expect(await getLatestVersion(new AbortController().signal, { fresh: true })).toBe('9.0.0')
-    expect(fetch).toHaveBeenCalledOnce()
-  })
-
   it('asks the registry again when the stored version is not valid semver', async () => {
     store({ version: 'not-a-version', checkedAt: NOW })
     const fetch = mockRegistry('9.0.0')

@@ -407,7 +407,7 @@ A plugin called `ctx.info`, shown in the summary and JSON report. Authors can ad
 
 npm has a newer Kubb. See [Update check](#update-check).
 
-**Fix:** Run [`kubb self-update`](/docs/5.x/reference/commands/self-update), then [`kubb update`](/docs/5.x/reference/commands/update).
+**Fix:** Update the `kubb` package with your package manager, then run [`kubb update`](/docs/5.x/reference/commands/update).
 
 ## Machine-readable output
 
@@ -436,4 +436,4 @@ npm has a newer Kubb. See [Update check](#update-check).
 
 At most once every 24 hours, even when npm does not answer, Kubb checks npm for a newer version and caches the answer in `KUBB_HOME` (default `~/.kubb`).
 
-`kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available). Other commands, except `self-update`, print `Update available: v5.14.2 → v5.34.0. Run kubb self-update to update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The line stays off when stderr is not a terminal, for an AI agent, and with `--json` or `--reporter json`.
+`kubb generate` reports [`KUBB_UPDATE_AVAILABLE`](#kubb-update-available). Other commands print `Update available: v5.14.2 → v5.34.0. Update the kubb package, then run kubb update.` to stderr, as do `kubb --version` and `kubb --help`. CI, detected from variables such as `CI` or `GITHUB_ACTIONS`, skips the check. The line stays off when stderr is not a terminal, for an AI agent, and with `--json` or `--reporter json`.
