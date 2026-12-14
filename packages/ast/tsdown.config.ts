@@ -10,7 +10,6 @@ export default defineConfig(
       file: 'src/file/index.ts',
       graph: 'src/graph/index.ts',
       http: 'src/http/index.ts',
-      json: 'src/json/index.ts',
       macro: 'src/macro/index.ts',
       mediaType: 'src/mediaType/index.ts',
       node: 'src/node/index.ts',

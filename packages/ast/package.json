@@ -92,16 +92,6 @@
         "default": "./dist/http.cjs"
       }
     },
-    "./json": {
-      "import": {
-        "types": "./dist/json.d.ts",
-        "default": "./dist/json.js"
-      },
-      "require": {
-        "types": "./dist/json.d.cts",
-        "default": "./dist/json.cjs"
-      }
-    },
     "./macro": {
       "import": {
         "types": "./dist/macro.d.ts",

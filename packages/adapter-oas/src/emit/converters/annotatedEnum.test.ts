@@ -58,6 +58,11 @@ describe('annotated enums', () => {
     expect(result.schemas[0]?.type).toBe('enum')
   })
 
+  it('recognizes const unions in OpenAPI 3.2', async () => {
+    const result = await parse({ oneOf: members }, '3.2.0')
+    expect(result.schemas[0]?.type).toBe('enum')
+  })
+
   it('preserves string wire values without using titles as serialized values', async () => {
     const result = await parse({
       type: 'string',

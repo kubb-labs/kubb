@@ -66,7 +66,7 @@ outline: 2
 
 #### Features
 
-- An enum node can name the enum its values belong to through `memberOf`, and `macroDiscriminatorEnum` in `@kubb/kit` takes a `memberOf` option. plugin-ts uses it to print a discriminant as `PetType.cat`. ([#4985](https://github.com/kubb-labs/kubb/pull/4985))
+- An enum node can name the enum its values belong to through `memberOf`, and `macroDiscriminatorEnum` in `@kubb/kit` takes a `memberOf` option. A printer can use it to print a discriminant as `PetType.cat`. ([#4985](https://github.com/kubb-labs/kubb/pull/4985))
 
 ## v5.40.1 — Dec 9, 2026
 
