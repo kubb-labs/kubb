@@ -38,24 +38,19 @@ class ProjectRefresher {
     this.#run = run
   }
 
-  get #stampFile(): string {
-    return path.join(this.#root, 'node_modules', '.kubb-image')
-  }
-
   /** Runs on every start, and installs the image's core packages only when the image changed. */
   refresh(): void {
     // The stamp is a copy of the lockfile the project was last refreshed from.
     const lock = readFileSync(path.join(this.#image, 'package-lock.json'), 'utf8')
-    const isRefreshed = existsSync(this.#stampFile) && readFileSync(this.#stampFile, 'utf8') === lock
-
-    if (isRefreshed) return
+    const stamp = path.join(this.#root, 'node_modules', '.kubb-image')
+    if (existsSync(stamp) && readFileSync(stamp, 'utf8') === lock) return
 
     try {
       const core = this.#corePackages(lock)
 
       console.log(`[kubb-runner] The image changed since this project was installed; installing ${core.join(' ')}`)
       this.#run({ command: 'npm', args: ['install', ...core, '--legacy-peer-deps', '--no-audit', '--no-fund'], cwd: this.#root })
-      writeFileSync(this.#stampFile, lock)
+      writeFileSync(stamp, lock)
     } catch (error) {
       // Starting on the old packages beats not starting. The next start tries again.
       console.error('[kubb-runner] Could not refresh the project packages:', error instanceof Error ? error.message : error)
