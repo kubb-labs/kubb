@@ -211,8 +211,8 @@ catalogs:
       specifier: ^7.0.2
       version: 7.0.2
     unkernel:
-      specifier: 0.3.0-261211-8c60aa6
-      version: 0.3.0-261211-8c60aa6
+      specifier: 0.3.0-261208-e33fa0c
+      version: 0.3.0-261208-e33fa0c
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
@@ -624,7 +624,7 @@ importers:
     dependencies:
       unkernel:
         specifier: 'catalog:'
-        version: 0.3.0-261211-8c60aa6
+        version: 0.3.0-261208-e33fa0c
     devDependencies:
       tsdown:
         specifier: 'catalog:'
@@ -735,7 +735,7 @@ importers:
     devDependencies:
       unkernel:
         specifier: 'catalog:'
-        version: 0.3.0-261211-8c60aa6
+        version: 0.3.0-261208-e33fa0c
 
 packages:
 
@@ -3617,9 +3617,9 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
-  unkernel@0.3.0-261211-8c60aa6:
-    resolution: {integrity: sha512-jT9F0JIsmmdXmi2217tgIWDaE5HtquEUkrlj8mhFLBdKhTqlXebkZUqVgoavG6YUThvKMOQB9dnZreEOrpn+8g==}
-    engines: {node: '>=24.20'}
+  unkernel@0.3.0-261208-e33fa0c:
+    resolution: {integrity: sha512-6+to7Y3fOcTYrIeR5dzPgK3lRAcPTcl1NeNhL39yTIuWvCXGcv9DSfIYG0dAMlgvGYcsYO5afTVQcGSrYNs0CQ==}
+    engines: {node: '>=24'}
     hasBin: true
 
   unpipe@1.0.0:
@@ -6171,7 +6171,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unkernel@0.3.0-261211-8c60aa6: {}
+  unkernel@0.3.0-261208-e33fa0c: {}
 
   unpipe@1.0.0: {}
 
