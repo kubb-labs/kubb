@@ -57,7 +57,7 @@
     "@kubb/plugin-barrel": "workspace:*",
     "@types/node": "catalog:",
     "jiti": "^2.7.0",
-    "yuku": "^0.30.0"
+    "yuku": "^0.30.1"
   },
   "peerDependencies": {
     "@kubb/adapter-oas": "workspace:*",
