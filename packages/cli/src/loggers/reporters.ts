@@ -96,8 +96,6 @@ function withChanges({
 class Reporters {
   readonly #selected: Array<Reporter>
   readonly #ctx: ReporterContext
-  readonly #pluginFiles: Map<string, Array<string>> | undefined
-  readonly #seen = new Set<string>()
   readonly #outputCheck: ReportersOptions['outputCheck']
   // An array config often shares one root, so its `node_modules` is read once.
   readonly #lookups: ReportLookups
@@ -124,26 +122,10 @@ class Reporters {
     })
     this.#ctx = { logLevel }
     this.#outputCheck = outputCheck
-    const pluginFiles = this.#selected.some((reporter) => reporter.needsPluginFiles) ? memo.create<string, Array<string>>() : undefined
-    this.#pluginFiles = pluginFiles
-    if (pluginFiles) {
-      hooks.hook('kubb:plugin:end', ({ plugin, files }) => {
-        for (const file of files) {
-          if (this.#seen.has(file.path)) continue
-          this.#seen.add(file.path)
-          memo(pluginFiles, plugin.name, () => []).push(file.path)
-        }
-      })
-    }
-
     const countsChanges = this.#selected.some((reporter) => CHANGE_REPORTERS.has(reporter.name))
     const trackChanges = (fileChanges || countsChanges) && logLevel > logLevelMap.silent
     // A check compares the output itself, so the tracker only collects the paths it generated.
     const tracker = createFileChangeTracker({ hooks, enabled: trackChanges && !outputCheck, dryRun, lockfile })
-    hooks.hook('kubb:generation:start', () => {
-      this.#pluginFiles?.clear()
-      this.#seen.clear()
-    })
     // A Studio command can install a plugin, so the next run reads the versions again.
     hooks.hook('studio:command', () => lookups.versions.clear())
 
@@ -185,10 +167,8 @@ class Reporters {
   }
 
   async #report({ result, cliResult, changesForAll }: { result: GenerationResult; cliResult: GenerationResult; changesForAll: boolean }): Promise<void> {
-    const pluginFiles = this.#pluginFiles
     for (const reporter of this.#selected) {
-      const grouped = reporter.needsPluginFiles && pluginFiles?.size ? [...pluginFiles].map(([plugin, files]) => ({ plugin, files: [...files] })) : undefined
-      await reporter.report({ ...(CHANGE_REPORTERS.has(reporter.name) || changesForAll ? cliResult : result), pluginFiles: grouped }, this.#ctx)
+      await reporter.report(CHANGE_REPORTERS.has(reporter.name) || changesForAll ? cliResult : result, this.#ctx)
     }
   }
 
