@@ -3,17 +3,7 @@ import { resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { findConfigFile } from '@internals/shared'
 import { formatMs, getElapsedMs, toError } from '@internals/utils'
-import {
-  type Config,
-  checkoutGitInput,
-  createHarness,
-  type Diagnostic,
-  type DiagnosticPosition,
-  Diagnostics,
-  getInputKind,
-  type Harness,
-  type SerializedDiagnostic,
-} from '@kubb/core'
+import { type Config, checkoutGitInput, createHarness, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type Harness } from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
@@ -28,24 +18,6 @@ export type ValidateOptions = {
    */
   input: string
   configPath?: string
-  /**
-   * How to print the result: the `cli` summary, as plain text outside an interactive terminal, or one `json` object on
-   * stdout.
-   * @default 'cli'
-   */
-  reporter?: 'cli' | 'json'
-}
-
-/** How the result prints: the `cli` summary, one `json` object, or plain text outside an interactive terminal. */
-type ResultFormat = 'cli' | 'json' | 'plain'
-
-/** The `--reporter json` output of `kubb validate`. */
-type ValidateReport = {
-  status: 'success' | 'failed'
-  input: string
-  adapters: Array<string>
-  durationMs: number
-  diagnostics: Array<SerializedDiagnostic>
 }
 
 type Target = { adapter: Config['adapter']; input: string; root: string; harness?: Harness }
@@ -169,9 +141,9 @@ function printFailed({
  * Validates `input` with the configured adapters, falling back to OpenAPI when no config exists.
  * Exits the process with code 1 on validation failure or missing dependency.
  */
-export async function run({ input, configPath, reporter = 'cli' }: ValidateOptions): Promise<void> {
+export async function run({ input, configPath }: ValidateOptions): Promise<void> {
   const hrStart = process.hrtime()
-  const format: ResultFormat = reporter === 'cli' && !isRichOutput() ? 'plain' : reporter
+  const plain = !isRichOutput()
   const report = trackRun({ command: 'validate', hrStart })
   let current: Target | undefined
 
@@ -189,12 +161,12 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
     }
     await report({ status: 'success' })
 
-    if (format === 'cli') {
+    if (!plain) {
       printPassed({ input, targets, hrStart })
       return
     }
     const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
-    printResult({ format, status: 'success', input, adapters, hrStart, diagnostics: [] })
+    printPlainResult({ status: 'success', input, adapters, hrStart, diagnostics: [] })
   } catch (error) {
     await report({ status: 'failed' })
     // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
@@ -206,15 +178,15 @@ export async function run({ input, configPath, reporter = 'cli' }: ValidateOptio
       root: current?.root ?? process.cwd(),
       diagnostics: [diagnostic],
     })
-    if (format === 'cli') {
+    if (!plain) {
       printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
       return
     }
-    printResult({ format, status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
+    printPlainResult({ status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
   }
 }
 
-// A missing fallback adapter gets the install command as its fix, so `json` and the plain text show it too.
+// A missing fallback adapter gets the install command as its fix, so the plain text shows it too.
 function describeFailure({ error, current }: { error: unknown; current: Target | undefined }): {
   diagnostic: Diagnostic
   adapterName: string | undefined
@@ -227,9 +199,8 @@ function describeFailure({ error, current }: { error: unknown; current: Target |
   return { diagnostic, adapterName: current?.adapter?.name, missingAdapter }
 }
 
-/** Prints the result as one `json` object, or as plain text, on stdout. */
-function printResult({
-  format,
+/** Prints the result as plain text on stdout, for CI, a pipe, or an AI coding agent. */
+function printPlainResult({
   status,
   input,
   adapters,
@@ -237,7 +208,6 @@ function printResult({
   diagnostics,
   positions,
 }: {
-  format: Exclude<ResultFormat, 'cli'>
   status: 'success' | 'failed'
   input: string
   adapters: Array<string>
@@ -246,17 +216,6 @@ function printResult({
   positions?: ReadonlyMap<Diagnostic, DiagnosticPosition>
 }): void {
   const durationMs = getElapsedMs(hrStart)
-  if (format === 'json') {
-    const result: ValidateReport = {
-      status,
-      input,
-      adapters,
-      durationMs,
-      diagnostics: diagnostics.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: positions?.get(diagnostic) })),
-    }
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
-    return
-  }
   const head = status === 'success' ? '✓ kubb validate' : '✗ kubb validate failed'
   const lines = [[head, input, adapters.join(', ') || undefined, formatMs(durationMs)].filter(Boolean).join(' · ')]
   for (const diagnostic of diagnostics) {

@@ -435,7 +435,7 @@ export function assertDocument(document: Document): void {
   })
 }
 
-/** Where a validation problem sits in the spec, so a reporter can print its line. */
+/** Where a validation problem sits in the spec, so the summary can print its line. */
 function locationOf({ pointer, ref }: SpecError): DiagnosticLocation | undefined {
   if (!pointer) return undefined
   return ref ? { kind: 'schema', pointer, ref } : { kind: 'document', pointer }
@@ -472,7 +472,7 @@ export async function validateDocument(document: Document, { throwOnError = fals
 
 function throwResult(result: WorkerResult): void {
   if ('valid' in result && result.valid) return
-  // The message lists every problem; the location is the first one a reporter can place in the spec.
+  // The message lists every problem; the location is the first one the summary can place in the spec.
   const located = 'errors' in result ? result.errors.find((error) => error.pointer) : undefined
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidSpec,

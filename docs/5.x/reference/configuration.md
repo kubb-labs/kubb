@@ -61,7 +61,6 @@ export default defineConfig(({ watch }) => ({
 | `input`     | `string \| undefined`                          | The [`kubb generate <input>`](/docs/5.x/reference/commands/generate#arguments) argument, which overrides [`config.input`](#input) |
 | `watch`     | `boolean \| undefined`                         | `true` in [watch mode](/docs/5.x/reference/commands/generate#watch-mode)                                                          |
 | `logLevel`  | `'silent' \| 'info' \| 'verbose' \| undefined` | The current [`--log-level`](/docs/5.x/reference/commands/generate#options)                                                        |
-| `reporters` | `Array<ReporterName> \| undefined`             | The [`--reporter`](/docs/5.x/reference/commands/generate#reporters) names, such as `['json']`                                     |
 | `config`    | `string \| undefined`                          | The [`--config`](/docs/5.x/reference/commands/generate#options) value, or `undefined`                                             |
 
 ### Multiple configurations (array)
@@ -82,7 +81,7 @@ export default defineConfig([
 
 ## Defaults {#defaults}
 
-`defineConfig` from `kubb/config` and `createKubb` from `kubb` fill these in. `createKubb` from `@kubb/core` applies only the rows marked core, with `root` as `process.cwd()` without a config file. [Build tool integrations](/docs/5.x/integrations/build-tools) apply all, but run only the summary reporter.
+`defineConfig` from `kubb/config` and `createKubb` from `kubb` fill these in. `createKubb` from `@kubb/core` applies only the rows marked core, with `root` as `process.cwd()` without a config file. [Build tool integrations](/docs/5.x/integrations/build-tools) apply all, and print only the run summary.
 
 | Option                          | Default                                                                | Core |
 | ------------------------------- | ---------------------------------------------------------------------- | ---- |
@@ -95,7 +94,6 @@ export default defineConfig([
 | `parsers`                       | `[parserTs(), parserTsx(), parserMd()]`                                |      |
 | `storage`                       | `fsStorage()`                                                          | Yes  |
 | `root`                          | The config file's folder, or the folder above `.config/` or `configs/` | Yes  |
-| `reporters`                     | `[cli, json, file]`                                                    |      |
 
 ## Top-level options
 
@@ -239,12 +237,6 @@ Where generated files go, such as `memoryStorage()` from `kubb/kit`. See [Storag
 
 :::field{type="string"}
 The project root that `input` and `output.path` resolve against. Default: the config file's folder, or the folder above `.config/` or `configs/`. A relative `root` resolves from that folder.
-:::
-
-### `reporters`
-
-:::field{type="Array<Reporter>"}
-The reporters a run can use. [`--reporter`](/docs/5.x/reference/commands/generate#reporters) picks which ones run, `cli` by default. Default: the built-in `cli`, `json`, and `file` reporters.
 :::
 
 ### `diagnostics`

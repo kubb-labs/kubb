@@ -109,7 +109,7 @@ export type ProblemDiagnostic = {
 
 /**
  * A per-plugin performance record, built with {@link Diagnostics.performance}. The `performance`
- * kind keeps it out of the problem list. It feeds the per-plugin timing bars, and reporters sum
+ * kind keeps it out of the problem list. It feeds the per-plugin timing bars, and the summary sums
  * these into the run total.
  */
 export type PerformanceDiagnostic = {
@@ -374,7 +374,7 @@ export class Diagnostics {
   }
 
   /**
-   * Builds a per-plugin performance record. Reporters sum these into the run total.
+   * Builds a per-plugin performance record. The summary sums these into the run total.
    */
   static performance({ plugin, duration }: { plugin: string; duration: number }): PerformanceDiagnostic {
     return {

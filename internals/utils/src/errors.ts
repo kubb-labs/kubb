@@ -47,7 +47,7 @@ export function getErrorChain(error: unknown): Array<Error> {
 /**
  * Builds an error that `Diagnostics.isError` from `@kubb/core` reads as a `Diagnostics.Error` with
  * `code`, without importing `@kubb/core` at run time. Use it in packages that only take core as a
- * type or peer dependency, so reporters show the code and `help` instead of `KUBB_UNKNOWN`.
+ * type or peer dependency, so the CLI shows the code and `help` instead of `KUBB_UNKNOWN`.
  *
  * @example
  * ```ts

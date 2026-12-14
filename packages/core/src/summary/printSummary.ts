@@ -1,5 +1,6 @@
 import { styleText } from 'node:util'
-import { createReporter, logLevel as logLevelMap, type Reporter } from '../createReporter.ts'
+import type { ValueOf } from '@internals/utils'
+import { type GenerationResult, logLevel as logLevelMap } from '../generationResult.ts'
 import type { DiagnosticFormatOptions } from '../formatDiagnostic.ts'
 import { formatPlainSummary } from './plainSummary.ts'
 import { buildReport } from './report.ts'
@@ -24,7 +25,12 @@ const plainRenderer: SummaryRenderer = (lines) => {
   console.log(lines.join('\n'))
 }
 
-export type CliReporterOptions = {
+export type PrintSummaryOptions = {
+  /**
+   * Output verbosity. Use the `logLevel` constants exported from `@kubb/core`. Prints nothing at `silent`, and adds the
+   * per-plugin timings, and every stack frame in plain output, at `verbose`.
+   */
+  logLevel: ValueOf<typeof logLevelMap>
   /**
    * Sends the summary through output the host already owns, so it lands inside that host's grouping instead of
    * alongside it. Omit it for plain `console.log` lines: a colored title for a person, the bare lines for plain output.
@@ -39,33 +45,25 @@ export type CliReporterOptions = {
 }
 
 /**
- * Builds a `cli` reporter that renders the {@link Report} for each config as it finishes.
- * Suppressed at `silent`. The `verbose` level adds the per-plugin timings, and every stack frame in plain output.
+ * Prints the summary of one config's {@link GenerationResult}: the files it changed, its problems, and, at `verbose`,
+ * the per-plugin timings.
  *
  * @example
  * ```ts
- * const reporter = createCliReporter({ render: (lines) => lines.forEach((line) => clack.log.message(line)) })
+ * printSummary(result, { logLevel: logLevel.info, render: (lines) => lines.forEach((line) => clack.log.message(line)) })
  * ```
  */
-export function createCliReporter({ audience = 'human', render = audience === 'agent' ? plainRenderer : consoleRenderer }: CliReporterOptions = {}): Reporter {
-  return createReporter({
-    name: 'cli',
-    report(result, { logLevel }) {
-      if (logLevel <= logLevelMap.silent) {
-        return
-      }
+export function printSummary(
+  result: GenerationResult,
+  { logLevel, audience = 'human', render = audience === 'agent' ? plainRenderer : consoleRenderer }: PrintSummaryOptions,
+): void {
+  if (logLevel <= logLevelMap.silent) {
+    return
+  }
 
-      const report = buildReport(result)
-      const verbose = logLevel >= logLevelMap.verbose
-      const lines = audience === 'agent' ? formatPlainSummary(result, { verbose }) : formatSummary(report, { showTimings: verbose })
+  const report = buildReport(result)
+  const verbose = logLevel >= logLevelMap.verbose
+  const lines = audience === 'agent' ? formatPlainSummary(result, { verbose }) : formatSummary(report, { showTimings: verbose })
 
-      render(lines, { title: report.name, status: report.status })
-    },
-  })
+  render(lines, { title: report.name, status: report.status })
 }
-
-/**
- * The default `cli` reporter, writing its summary straight to the console. Independent of the live
- * logger view.
- */
-export const cliReporter = createCliReporter()

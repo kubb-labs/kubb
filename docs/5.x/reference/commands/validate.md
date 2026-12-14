@@ -30,7 +30,6 @@ kubb validate <input> [options]
 | Flag                | Default | What it does                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
 | `--config`, `-c`    |         | Path to the Kubb config. Without it, Kubb searches like [`kubb generate`](/docs/5.x/reference/commands/generate). |
-| `--reporter <name>` | `cli`   | `cli` or `json`. See [Output](#output).                                                                           |
 
 ## Examples
 
@@ -51,19 +50,7 @@ When `@kubb/adapter-oas` is needed but missing, Kubb prints the install command.
 
 ## Output {#output}
 
-Outside an interactive terminal, the `cli` reporter prints [plain output](/docs/5.x/reference/commands/generate#plain-output): a `✓ kubb validate` or `✗ kubb validate failed` line, then `at:`, `why:`, `fix:`, and `docs:` rows per problem.
-
-`--reporter json` prints one object on stdout, with the diagnostic fields of the [`kubb generate` report](/docs/5.x/reference/diagnostics#machine-readable-output):
-
-```json [Result]
-{
-  "status": "failed",
-  "input": "./openapi.yaml",
-  "adapters": ["oas"],
-  "durationMs": 88,
-  "diagnostics": [{ "code": "KUBB_INVALID_SPEC", "severity": "error", "message": "API definition schema validation failed." }]
-}
-```
+Outside an interactive terminal, Kubb prints [plain output](/docs/5.x/reference/commands/generate#plain-output): a `✓ kubb validate` or `✗ kubb validate failed` line, then `at:`, `why:`, `fix:`, and `docs:` rows per problem.
 
 ## Exit codes
 

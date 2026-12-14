@@ -26,9 +26,9 @@ describe('serializeConfig', () => {
     expect(serializeConfig(makeConfig(change as never))).not.toBe(serializeConfig(base))
   })
 
-  it('is the same on another machine: the root, the storage and the reporters are left out', () => {
+  it('is the same on another machine: the root and the storage are left out', () => {
     const here = makeConfig({ root: '/home/a/project', input: '/home/a/project/openapi.yaml', storage: { name: 'fs' } as never })
-    const there = makeConfig({ root: '/srv/b', input: '/srv/b/openapi.yaml', reporters: [{ name: 'cli' }] as never })
+    const there = makeConfig({ root: '/srv/b', input: '/srv/b/openapi.yaml' })
 
     expect(serializeConfig(here)).toBe(serializeConfig(there))
   })

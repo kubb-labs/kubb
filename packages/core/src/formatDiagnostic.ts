@@ -81,7 +81,7 @@ export const crashCodes: ReadonlySet<DiagnosticCode> = new Set([
 
 /**
  * A {@link Diagnostic} reduced to its JSON-safe fields plus a `docsUrl`, for
- * machine-readable output (the `--reporter json` report, the MCP tools). Replaces the
+ * machine-readable output, such as the MCP tools. Replaces the
  * non-serializable `cause` with its message chain and drops the `kind`/`duration` bookkeeping.
  */
 export type SerializedDiagnostic = {

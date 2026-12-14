@@ -46,7 +46,6 @@ async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0
     input: './petStore.yaml',
     output: { path: './gen' },
     parsers: [],
-    reporters: [],
     adapter: adapter(meta),
     plugins,
     storage: memoryStorage(),

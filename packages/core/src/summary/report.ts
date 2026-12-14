@@ -1,23 +1,9 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 import { getElapsedMs } from '@internals/utils'
-import { host } from '../host.ts'
-import type { FileChange, GenerationResult } from '../createReporter.ts'
-import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
+import type { FileChange, GenerationResult } from '../generationResult.ts'
+import { Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
-import { resolveKubbDir } from '../storages/kubbStorage.ts'
-import type { Config } from '../types.ts'
 import { getOutputDir } from '../outputPaths.ts'
-
-/**
- * The `.kubb` folder and file name a reporter writes to; the sanitized name keeps the file inside the folder.
- */
-export function reportTarget(config: Config): { dir: string; name: string } {
-  const name = config.name?.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
-  return {
-    dir: resolveKubbDir(resolve(host.cwd(), '.kubb')),
-    name: ['kubb', name, Date.now()].filter(Boolean).join('-'),
-  }
-}
 
 /**
  * One plugin's elapsed time, derived from a `performance` diagnostic.
@@ -28,9 +14,7 @@ export type ReportTiming = {
 }
 
 /**
- * The normalized result of generating one config, shared by every reporter. Each reporter renders
- * the same {@link Report} in its own format (the `cli` summary, the `json` document, the `file`
- * log), so they always agree on the numbers. Build it with {@link buildReport}.
+ * The normalized result of generating one config, which the CLI summary renders. Build it with {@link buildReport}.
  */
 export type Report = {
   /**
@@ -95,7 +79,7 @@ function toReportFiles({ files, root }: { files: ReadonlyArray<FileChange>; root
 /**
  * Builds the normalized {@link Report} for one config from its {@link GenerationResult}. Splits the
  * diagnostics into problems and per-plugin timings (slowest first) and derives the plugin and issue
- * counts, so every reporter renders the same data.
+ * counts.
  */
 export function buildReport(result: GenerationResult): Report {
   const { config, diagnostics, filesCreated, filesUnchanged = 0, filesFromLockfile = 0, status, hrStart } = result
@@ -127,25 +111,5 @@ export function buildReport(result: GenerationResult): Report {
     output: getOutputDir(config),
     timings,
     diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: result.diagnosticPositions?.get(diagnostic) })),
-  }
-}
-
-/**
- * The {@link Report} of a run that failed before any config generated, such as a config that does not load, so a
- * `json` consumer reads the same shape as for a generated config: empty counts and plugins, and `diagnostic`.
- */
-export function buildFailedReport(diagnostic: Diagnostic): Report {
-  return {
-    name: '',
-    status: 'failed',
-    plugins: { passed: 0, failed: [], total: 0 },
-    counts: Diagnostics.count([diagnostic]),
-    filesCreated: 0,
-    filesUnchanged: 0,
-    filesFromLockfile: 0,
-    durationMs: 0,
-    output: '',
-    timings: [],
-    diagnostics: Diagnostics.isProblem(diagnostic) ? [Diagnostics.serialize(diagnostic)] : [],
   }
 }

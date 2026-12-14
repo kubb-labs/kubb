@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { GenerationResult } from '../createReporter.ts'
+import type { GenerationResult } from '../generationResult.ts'
 import { type Diagnostic, Diagnostics } from '../diagnostics.ts'
 import type { Config } from '../types.ts'
 import { PLAIN_MAX_DIAGNOSTICS, PLAIN_MAX_FILES, formatFileRow, formatPlainSummary } from './plainSummary.ts'

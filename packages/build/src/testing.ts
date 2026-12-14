@@ -36,7 +36,6 @@ export function projectConfig({
     input: 'https://example.com/openapi.json',
     output: { path: 'src/gen', clean: false },
     parsers: [],
-    reporters: [],
     adapter: createMockedAdapter(),
     plugins: [plugin],
     storage: projectRoot ? fsStorage() : memoryStorage(),

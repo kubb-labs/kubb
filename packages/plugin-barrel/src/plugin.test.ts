@@ -77,7 +77,6 @@ async function build({
     output: { path: 'src/gen', barrel },
     shared,
     parsers: [],
-    reporters: [],
     plugins: [...plugins, pluginBarrel()] as unknown as Array<Plugin>,
     storage: memoryStorage(),
   } satisfies Config

@@ -1,7 +1,6 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
 import type { Adapter } from './createAdapter.ts'
-import type { Reporter, ReporterName } from './createReporter.ts'
 import type { Storage } from './createStorage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
 import type { Parser } from './defineParser.ts'
@@ -236,24 +235,6 @@ export type Config<TInput = Input> = {
    */
   plugins: Array<Plugin>
   /**
-   * The reporters available to the run, registered as instances. The host
-   * (the CLI via `--reporter`) selects which ones to trigger by `name` with {@link selectReporters}.
-   * `defineConfig` from the `kubb` package registers the built-in `cli`, `json`, and `file`
-   * reporters by default.
-   *
-   * - `cli` writes the end-of-run summary to the terminal.
-   * - `json` writes a machine-readable report to stdout, for CI.
-   * - `file` writes a debug log to `.kubb/<name>-<timestamp>.log`.
-   *
-   * @example
-   * ```ts
-   * import { cliReporter, jsonReporter } from '@kubb/core'
-   *
-   * reporters: [cliReporter, jsonReporter, myReporter]
-   * ```
-   */
-  reporters: Array<Reporter>
-  /**
    * Which local files and hosts the spec may make Kubb read. A `$ref` to a target the rules refuse
    * fails with `KUBB_ACCESS_REFUSED`. Unset, `kubb generate` reads every file and host.
    *
@@ -299,7 +280,7 @@ export type Config<TInput = Input> = {
  * })
  * ```
  */
-export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'parsers' | 'adapter' | 'storage' | 'reporters'> & {
+export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins' | 'parsers' | 'adapter' | 'storage'> & {
   /**
    * Project root directory, absolute or relative to the config file location.
    * When loaded from a config file, it defaults to that file's folder, or the folder above
@@ -326,12 +307,6 @@ export type UserConfig<TInput = Input> = Omit<Config<TInput>, 'root' | 'plugins'
    * @default fsStorage()
    */
   storage?: Storage
-  /**
-   * Reporters available to the run. `defineConfig` registers the built-in `cli`, `json`, and `file`
-   * reporters when omitted.
-   * @default [cliReporter, jsonReporter, fileReporter]  // applied by `defineConfig` from the `kubb` package
-   */
-  reporters?: Array<Reporter>
 }
 
 declare global {
@@ -779,10 +754,6 @@ export type CLIOptions = {
    * @default 'info'
    */
   logLevel?: 'silent' | 'info' | 'verbose'
-  /**
-   * Reporters selected on the CLI via `--reporter`, overriding `config.reporters`.
-   */
-  reporters?: Array<ReporterName>
 }
 
 /**

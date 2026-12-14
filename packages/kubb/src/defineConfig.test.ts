@@ -1,4 +1,4 @@
-import type { CLIOptions, Parser, Reporter, UserConfig } from '@kubb/core'
+import type { CLIOptions, Parser, UserConfig } from '@kubb/core'
 import { createMockedAdapter, createMockedPlugin } from '@kubb/core/mocks'
 import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
 import { describe, expect, expectTypeOf, test } from 'vitest'
@@ -23,10 +23,6 @@ async function settle(config: ConfigShape): Promise<Array<UserConfig>> {
 }
 
 describe('defineConfig', () => {
-  test('registers the built-in reporters when not set', () => {
-    expect(resolve().reporters?.map((reporter) => reporter.name)).toStrictEqual(['cli', 'json', 'file'])
-  })
-
   test('does not append pluginBarrel when already in plugins list', () => {
     expect(resolve({ plugins: [pluginBarrel()] }).plugins?.map((plugin) => plugin.name)).toStrictEqual([pluginBarrelName])
   })
@@ -40,14 +36,12 @@ describe('defineConfig', () => {
 
   const adapter = createMockedAdapter()
   const parsers = [{ name: 'custom' } as Parser]
-  const reporters = [{ name: 'custom' } as Reporter]
   const barrel = { type: 'all' } as const
 
   const explicitFields: Array<ExplicitFieldRow> = [
     { field: 'root', partial: { root: '/custom/root' }, pick: (config) => config.root, value: '/custom/root' },
     { field: 'adapter', partial: { adapter }, pick: (config) => config.adapter, value: adapter },
     { field: 'parsers', partial: { parsers }, pick: (config) => config.parsers, value: parsers },
-    { field: 'reporters', partial: { reporters }, pick: (config) => config.reporters, value: reporters },
     { field: 'output.barrel', partial: { output: { path: './gen', barrel } }, pick: (config) => config.output.barrel, value: barrel },
   ]
 

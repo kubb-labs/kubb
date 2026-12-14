@@ -82,7 +82,7 @@ Rounding out the package are the option and hook types every plugin, template, a
 
 ## Why a separate package from `@kubb/core`
 
-`@kubb/core` also runs the build engine: the plugin driver, the file manager, and the CLI reporters. None of that is part of authoring a plugin. `@kubb/kit` keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and the JSX renderer from the engine that drives them.
+`@kubb/core` also runs the build engine: the plugin driver, the file manager, and the CLI summary. None of that is part of authoring a plugin. `@kubb/kit` keeps the two apart, the same way the surrounding `kubb/ast` and `kubb/jsx` subpaths separate the AST layer and the JSX renderer from the engine that drives them.
 
 ## Supporting Kubb
 

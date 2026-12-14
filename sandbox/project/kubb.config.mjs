@@ -8,6 +8,5 @@ export default defineConfig({
     path: './src/gen',
     clean: true,
   },
-  reporters: [],
   plugins: [],
 })

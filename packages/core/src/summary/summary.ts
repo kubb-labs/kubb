@@ -2,7 +2,7 @@ import { isAbsolute, relative } from 'node:path'
 import { styleText } from 'node:util'
 import { formatMs } from '@internals/utils'
 import { host } from '../host.ts'
-import type { FileChanges } from '../createReporter.ts'
+import type { FileChanges } from '../generationResult.ts'
 import { LOCKFILE_NAME } from '../lockfile.ts'
 import type { Report } from './report.ts'
 

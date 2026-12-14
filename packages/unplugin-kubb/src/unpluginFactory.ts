@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { createCliReporter, type Diagnostic, Diagnostics, Hookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, type UserConfig } from '@kubb/core'
+import { type Diagnostic, Diagnostics, Hookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, printSummary, type UserConfig } from '@kubb/core'
 import { findConfigFile, loadConfigFile } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
@@ -36,10 +36,8 @@ const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModul
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
   const name = 'unplugin-kubb' as const
   const hooks = new Hookable<KubbHooks>()
-  const reporter = createCliReporter()
-
   hooks.hook('kubb:generation:end', ({ config, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) =>
-    reporter.report({ config, diagnostics, filesCreated, status, hrStart }, { logLevel: logLevel.info }),
+    printSummary({ config, diagnostics, filesCreated, status, hrStart }, { logLevel: logLevel.info }),
   )
 
   // The summary only lists a build's diagnostics, so a warning raised outside one, such as schemas the configs define differently, prints here.
