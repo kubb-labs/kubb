@@ -40,11 +40,11 @@
     "@kubb/studio": "workspace:*",
     "jiti": "2.7.0",
     "kubb": "workspace:*",
-    "tinyexec": "1.4.0"
+    "tinyexec": "1.5.1"
   },
   "devDependencies": {
     "tsdown": "catalog:",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "engines": {
     "node": ">=22.22"
