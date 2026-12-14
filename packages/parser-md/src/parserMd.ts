@@ -40,7 +40,10 @@ export type MdMeta = {
  * ```
  */
 function joinSections(parts: Array<string | undefined | null>): string {
-  return parts.filter((part): part is string => Boolean(part)).map((part) => part.trimEnd()).join('\n\n')
+  return parts
+    .filter((part): part is string => Boolean(part))
+    .map((part) => part.trimEnd())
+    .join('\n\n')
 }
 
 export const parserMd = defineExtension({
