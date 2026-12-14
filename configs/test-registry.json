@@ -44,7 +44,6 @@
   "packages/adapter-oas/src/sourceLocator.test.ts": "Branchy YAML and JSON locator used for CLI spec frames; packages/cli specFrame.test.ts mocks locate.",
   "packages/ast/src/createPrinter.test.ts": "Plugin-author surface: handler dispatch, overrides with this.base, this.transform recursion and per-instance imports.",
   "packages/ast/src/defineMacro.test.ts": "Macro ordering (pre and post), match skipping and deep rewrites are branchy and public.",
-  "packages/ast/src/json/json.test.ts": "Only check of the ast.json format: a ref target written once, refs to it sharing one object after parse, a self-referencing target, and the version and missing-target errors.",
   "packages/ast/src/mediaType/mediaType.test.ts": "One list of JSON, stream and form media types for the adapter and plugins, including the +json and +json-seq suffix branches.",
   "packages/ast/src/nodes/file.test.ts": "Regression: self-import and consolidated-output import dropping in createFile, with the comment explaining the bug.",
   "packages/ast/src/nodes/property.test.ts": "Only test of the required-omitted default in createProperty (required false, optional true); schemaParser.test.ts always passes required.",
