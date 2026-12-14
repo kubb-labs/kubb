@@ -12,7 +12,7 @@ function resolveLogLevel({ verbose, silent, logLevel }: { verbose: boolean; sile
 
 export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   name: 'generate',
-  // The runner plays the animated mascot itself, so the shared header would print it twice.
+  // The runner prints the mascot itself, so the shared header would print it twice.
   rendering: { header: null },
   description: 'Generate types, clients, hooks, and schemas from an OpenAPI specification.',
   examples: [
