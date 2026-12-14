@@ -161,9 +161,9 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
   const problems = new Map<string, { code: string; severity: string; plugin?: string; count: number }>()
   for (const diagnostic of diagnostics.filter(Diagnostics.isProblem)) {
     const key = `${diagnostic.code}\0${diagnostic.severity}\0${diagnostic.plugin ?? ''}`
-    const entry = problems.get(key) ?? { code: diagnostic.code, severity: diagnostic.severity, plugin: diagnostic.plugin, count: 0 }
-    entry.count++
-    problems.set(key, entry)
+    const entry = problems.get(key)
+    if (entry) entry.count++
+    else problems.set(key, { code: diagnostic.code, severity: diagnostic.severity, plugin: diagnostic.plugin, count: 1 })
   }
   const events = [...problems.values()].map(({ code, severity, plugin, count }) => ({
     name: 'kubb.diagnostic',
@@ -233,9 +233,7 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => (body += chunk)).on('end
  * A detached process sends the request, so the CLI exits without waiting on the network.
  */
 export async function sendTelemetry(payload: OtlpPayload): Promise<void> {
-  if (isDisabled()) {
-    return
-  }
+  if (isDisabled()) return
 
   try {
     const child = spawn(process.execPath, ['-e', SENDER_SCRIPT], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
