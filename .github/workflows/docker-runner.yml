@@ -13,6 +13,7 @@ on:
       - 'docker/runner/data/**'
       - 'docker/runner/server/**'
       - 'configs/base.json'
+      - '.github/workflows/docker-runner.yml'
   # Builds and smoke tests the image without pushing it.
   pull_request:
     paths:
@@ -44,6 +45,8 @@ jobs:
     name: Build and smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      runtime-version: ${{ steps.runtime.outputs.version }}
     permissions:
       contents: read
     steps:
@@ -57,6 +60,26 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      # The checked-in pins are a development fixture. Resolve once and reuse the exact
+      # published runtime in the smoke and publish jobs, even when main has moved on.
+      - name: Resolve released Kubb version
+        id: runtime
+        run: |
+          version="$(npm view kubb@latest version)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a stable kubb version: $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Pin the released runner runtime
+        working-directory: docker/runner/data
+        env:
+          VERSION: ${{ steps.runtime.outputs.version }}
+        run: |
+          npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
+            "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
 
       - name: Build Runner
         run: pnpm --filter kubb.runner build
@@ -92,12 +115,18 @@ jobs:
             node --input-type=module -e "import config from \"./kubb.config.ts\"; if (config.plugins.some(({ name }) => name !== \"plugin-barrel\")) process.exit(1)"
             node node_modules/kubb/bin/kubb.js generate
           '
+          timeout 60s docker run --rm --network none --env KUBB_DISABLE_TELEMETRY=1 \
+            --workdir /kubb/runner/data --entrypoint node \
+            --volume "$PWD/docker/runner/smoke-build.mjs:/kubb/runner/data/smoke-build.mjs:ro" \
+            kubb-runner:smoke smoke-build.mjs
           docker run --detach --name runner --publish 3000:3000 --env KUBB_STUDIO_URL=http://127.0.0.1:9 --env KUBB_RUNNER_TOKEN=smoke kubb-runner:smoke
           curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:3000/api/health || { docker logs runner; exit 1; }
 
   build-and-push:
     needs: smoke
-    if: github.repository == 'kubb-labs/kubb' && github.event_name != 'pull_request'
+    # release.yml owns automatic publication of main/latest and versioned stable images.
+    # A Docker-only push to main must never overwrite that release with development pins.
+    if: github.repository == 'kubb-labs/kubb' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -122,6 +151,24 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Validate manual tag
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [[ "$TAG" == latest || "$TAG" == main ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+              echo "::error::Stable runner tags can only be published from main"
+              exit 1
+            fi
+          fi
+
+      - name: Pin the released runner runtime
+        working-directory: docker/runner/data
+        env:
+          VERSION: ${{ needs.smoke.outputs.runtime-version }}
+        run: |
+          npm install --package-lock-only --save-exact --no-audit --no-fund --ignore-scripts \
+            "kubb@$VERSION" "@kubb/core@$VERSION" "@kubb/renderer-jsx@$VERSION" "@kubb/studio@$VERSION" "@kubb/build@$VERSION"
 
       - name: Build Runner
         run: pnpm --filter kubb.runner build
@@ -150,7 +197,6 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix={{branch}}-
-            type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ env.TAG }},enable=${{ github.event_name == 'workflow_dispatch' }}
 
       - name: Build and push Docker image
