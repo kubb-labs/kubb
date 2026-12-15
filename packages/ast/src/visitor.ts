@@ -8,7 +8,7 @@ import type { PropertyNode } from './nodes/property.ts'
 import type { ResponseNode } from './nodes/response.ts'
 import type { SchemaNode } from './nodes/schema.ts'
 import { getEmbeddedJson } from './schema/embeddedJson.ts'
-import { isRecord } from './utils/isRecord.ts'
+import { isRecord } from '@internals/utils'
 
 /**
  * Traversal depth for AST visitor utilities.

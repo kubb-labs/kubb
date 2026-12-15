@@ -1,5 +1,5 @@
 import { defaultStudioUrl, isPlainObject, publicApiUrl } from '@internals/shared'
-import { wait } from '@internals/utils'
+import { retryAfterMs, wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
 
@@ -117,10 +117,10 @@ async function sendPush({
 
 /** The wait `Retry-After` asks for, at least a second. A push resends the whole document, so it never retries sooner than asked. */
 function retryDelay(headers: Headers): number {
-  const retryAfter = headers.get('retry-after')?.trim()
-  if (!retryAfter || !/^\d+$/.test(retryAfter)) return DEFAULT_RETRY_MS
+  const ms = retryAfterMs(headers)
+  if (ms === undefined) return DEFAULT_RETRY_MS
 
-  return Math.max(Number(retryAfter) * 1000, 1_000)
+  return Math.max(ms, 1_000)
 }
 
 function pushRefusal({ status, message, upgradeUrl }: { status: number; message?: string; upgradeUrl?: string }): Error {

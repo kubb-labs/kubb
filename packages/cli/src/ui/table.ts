@@ -1,12 +1,17 @@
-import { styleText } from 'node:util'
+import { stripVTControlCharacters, styleText } from 'node:util'
 import { logBlock } from './log.ts'
+
+/** The width a cell takes on screen: color codes from `styleText` take none. */
+const visibleWidth = (cell: string): number => stripVTControlCharacters(cell).length
 
 /** Pads each column to its widest cell, one line per row. */
 export function formatTable(rows: ReadonlyArray<ReadonlyArray<string>>): Array<string> {
-  const widths = Array.from({ length: Math.max(0, ...rows.map((row) => row.length)) }, (_, index) => Math.max(...rows.map((row) => row[index]?.length ?? 0)))
+  const widths = Array.from({ length: Math.max(0, ...rows.map((row) => row.length)) }, (_, index) =>
+    Math.max(...rows.map((row) => visibleWidth(row[index] ?? ''))),
+  )
   return rows.map((row) =>
     row
-      .map((cell, index) => cell.padEnd(widths[index]!))
+      .map((cell, index) => cell + ' '.repeat(widths[index]! - visibleWidth(cell)))
       .join('  ')
       .trimEnd(),
   )

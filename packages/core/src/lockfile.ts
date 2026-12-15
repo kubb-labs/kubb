@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { inParallel, isPathInside, toPosixPath } from '@internals/utils'
+import { inParallel, isPathInside, isRecord, toPosixPath } from '@internals/utils'
 import type { Storage } from './createStorage.ts'
 import { FILE_CONCURRENCY } from './fileManager.ts'
 import { digest, type LockfileInputs } from './lockfileInputs.ts'
@@ -28,8 +28,6 @@ export type LockfileObject = {
 }
 
 export type LockfileOptions = { storage: Storage; root: string }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isEntry = (value: unknown): value is LockfileEntry => isRecord(value) && typeof value.source === 'string' && typeof value.output === 'string'
 
