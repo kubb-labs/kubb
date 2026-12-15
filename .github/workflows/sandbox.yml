@@ -74,6 +74,8 @@ jobs:
       - name: Build the sandbox files
         env:
           KUBB_VERSION: ${{ steps.version.outputs.version }}
+          # A pull request uploads nothing, so it may build a release with an Unkernel that release does not restore with.
+          SANDBOX_UNKERNEL_CHECK: ${{ github.event_name == 'pull_request' && '0' || '1' }}
         run: sandbox/build.sh "$RUNNER_TEMP/sandbox"
 
       - name: Warn that no bucket is set

@@ -19,7 +19,8 @@ ALPINE_VERSION="${ALPINE_VERSION:-3.24}"
 # The `unkernel` catalog entry, which @kubb/sandbox restores the snapshot with too.
 UNKERNEL_VERSION="$(node -p "require(process.argv[1]).version" "$here/node_modules/unkernel/package.json")"
 # A rebuild of a released version must use the Unkernel that version's @kubb/sandbox restores with. Only a package that
-# is not on npm yet skips the check: any other failure stops the build.
+# is not on npm yet skips the check: any other failure stops the build. A pull request that updates Unkernel sets
+# SANDBOX_UNKERNEL_CHECK=0, because it builds the latest release with the new Unkernel and uploads nothing.
 npm_error="$(mktemp)"
 if ! released="$(npm view "@kubb/sandbox@$KUBB_VERSION" dependencies.unkernel 2>"$npm_error")"; then
   if ! grep -q E404 "$npm_error"; then
@@ -30,7 +31,7 @@ if ! released="$(npm view "@kubb/sandbox@$KUBB_VERSION" dependencies.unkernel 2>
   released=""
 fi
 rm -f "$npm_error"
-if [ -n "$released" ] && [ "$released" != "$UNKERNEL_VERSION" ]; then
+if [ "${SANDBOX_UNKERNEL_CHECK:-1}" != 0 ] && [ -n "$released" ] && [ "$released" != "$UNKERNEL_VERSION" ]; then
   echo "@kubb/sandbox $KUBB_VERSION restores with Unkernel $released, and this checkout has $UNKERNEL_VERSION. Build from that release's commit." >&2
   exit 1
 fi
