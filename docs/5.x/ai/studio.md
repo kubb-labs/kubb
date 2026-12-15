@@ -63,8 +63,8 @@ These tools only read:
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `kubb_find_generated_code` | Where Kubb generated a schema or operation, and which operations use a schema. Also lists a route or tag.                    |
 | `kubb_search_options`      | A plugin, adapter, or parser option with its default, choices, and current value.                                            |
-| `kubb_search_extensions`   | Registry plugins, adapters, and parsers that match a `query`, like [`kubb search`](/docs/5.x/reference/commands/search).     |
-| `kubb_list_extensions`     | A runner's installed extensions and the registry update for each, like [`kubb list`](/docs/5.x/reference/commands/list).     |
+| `kubb_search_extensions`   | Registry plugins, adapters, and parsers that match a `query`.                                                                |
+| `kubb_list_extensions`     | A runner's installed extensions and the registry update for each.                                                            |
 | `kubb_list_runners`        | The runners the client may use and whether each is online, plus each project's runners and newest run.                       |
 | `kubb_list_runs`           | Past runs, with who started each and through which client.                                                                   |
 | `kubb_list_builds`         | Unexpired [build packages](/docs/5.x/integrations/ci) with their install line, filtered by project, runner, or pull request. |

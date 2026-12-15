@@ -64,7 +64,7 @@ describe('run', () => {
 
   it.each([
     [['--version'], true],
-    [['list', '--help'], true],
+    [['add', '--help'], true],
     [['generate', '--nope'], false],
     [['--nope'], false],
     [['--version', '--json'], false],

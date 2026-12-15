@@ -25,14 +25,12 @@ kubb <command> [options]
 | [`kubb validate <input>`](/docs/5.x/reference/commands/validate) | Check a spec without generating.              |
 | [`kubb add [ids...]`](/docs/5.x/reference/commands/add)          | Install extensions from the registry.         |
 | [`kubb update [ids...]`](/docs/5.x/reference/commands/update)    | Update extensions to the pinned version.      |
-| [`kubb list`](/docs/5.x/reference/commands/list)                 | List installed extensions and updates.        |
-| [`kubb search <query>`](/docs/5.x/reference/commands/search)     | Find extensions in the registry.              |
 | [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)    | Remove plugins or parsers and uninstall them. |
 | [`kubb studio [action]`](/docs/5.x/reference/commands/studio)    | Connect the project to Kubb Studio.           |
 
 ## Extension commands {#extension-commands}
 
-`add`, `update`, `list`, and `remove` share these rules. `search` reads the same files.
+`add`, `update`, and `remove` share these rules.
 
 ### Registry ids {#ids}
 

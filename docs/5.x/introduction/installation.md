@@ -94,7 +94,5 @@ Manage [registry](/extensions) extensions once `kubb.config.ts` exists:
 | Command                                                         | What it does                                                             |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | [`kubb add plugin-zod`](/docs/5.x/reference/commands/add)       | Installs the plugin at its pinned version and adds it to the config      |
-| [`kubb search zod`](/docs/5.x/reference/commands/search)        | Searches the registry                                                    |
-| [`kubb list`](/docs/5.x/reference/commands/list)                | Lists installed extensions and available updates                         |
 | [`kubb update`](/docs/5.x/reference/commands/update)            | Moves extensions to pinned versions, regenerates, and summarizes changes |
 | [`kubb remove plugin-zod`](/docs/5.x/reference/commands/remove) | Removes and uninstalls the plugin                                        |

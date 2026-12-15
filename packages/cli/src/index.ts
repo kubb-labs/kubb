@@ -16,8 +16,6 @@ const commandLoaders = {
   add: () => import('./commands/add.ts'),
   update: () => import('./commands/update.ts'),
   remove: () => import('./commands/remove.ts'),
-  list: () => import('./commands/list.ts'),
-  search: () => import('./commands/search.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders
@@ -36,7 +34,7 @@ const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, '--json'])
  * flag is passed, or an AI coding agent runs it, then runs the given command, or `generate` when none is given.
  */
 export async function run(argv: Array<string> = process.argv.slice(2)): Promise<void> {
-  // gunshi reads the command from the first argument that is not a flag, so `kubb -s list` runs `list`.
+  // gunshi reads the command from the first argument that is not a flag, so `kubb -s add` runs `add`.
   const name = argv.find((arg) => !arg.startsWith('-')) ?? ''
   // The named subcommand alone; every one for the root help; none otherwise, since an unknown first argument falls back to `generate`.
   let names: Array<CommandName> = []
