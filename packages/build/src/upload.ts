@@ -1,5 +1,5 @@
 import { type BuildUploadMetadata, isPlainObject, type PublishedBuild } from '@internals/shared'
-import { wait } from '@internals/utils'
+import { retryAfterMs, wait } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import { ofetch } from 'ofetch'
 
@@ -44,10 +44,10 @@ export async function upload({ url, apiKey, metadata, tarball, signal }: UploadO
 
 /** The wait a `Retry-After` header in seconds asks for, kept between one and 30 seconds. Two seconds without one. */
 function pollDelay(headers: Headers): number {
-  const retryAfter = headers.get('retry-after')?.trim()
-  if (!retryAfter || !/^\d+$/.test(retryAfter)) return POLL_INTERVAL_MS
+  const ms = retryAfterMs(headers)
+  if (ms === undefined) return POLL_INTERVAL_MS
 
-  return Math.min(Math.max(Number(retryAfter) * 1000, MIN_POLL_INTERVAL_MS), MAX_POLL_INTERVAL_MS)
+  return Math.min(Math.max(ms, MIN_POLL_INTERVAL_MS), MAX_POLL_INTERVAL_MS)
 }
 
 /**

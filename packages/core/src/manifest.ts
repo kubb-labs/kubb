@@ -1,3 +1,4 @@
+import { isRecord } from '@internals/utils'
 import { isValid, isValidRange } from 'verkit'
 import type { ExtensionKind } from './defineExtension.ts'
 
@@ -141,7 +142,6 @@ const SEMVER_RANGE = /^[0-9xX*<>=~^v](?:[0-9A-Za-z.+*<>=~^| -]*[0-9A-Za-z*-])?$/
 /** Option path segments that would reach an object's prototype when Studio writes the value by path. */
 const UNSAFE_KEYS = new Set<unknown>(['__proto__', 'constructor', 'prototype'])
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isOptionalString = (value: unknown) => value === undefined || typeof value === 'string'
 /** True when `value` is missing, or an array whose every item passes `check`. */
 const isOptionalArrayOf = (value: unknown, check: (item: unknown) => boolean) => value === undefined || (Array.isArray(value) && value.every(check))
@@ -150,7 +150,7 @@ const matches = (pattern: RegExp, value: unknown) => typeof value === 'string' &
 /** Serializes with sorted object keys, so equal JSON values give equal strings whatever their key order. */
 const canonicalJSON = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) =>
-    isObject(item)
+    isRecord(item)
       ? Object.fromEntries(
           Object.keys(item)
             .sort()
@@ -170,7 +170,7 @@ export function isPackageName(name: unknown): name is string {
 
 function isMaintainer(value: unknown): boolean {
   return (
-    isObject(value) &&
+    isRecord(value) &&
     Object.keys(value).every((key) => key === 'name' || key === 'github') &&
     isFilledString(value.name) &&
     (value.github === undefined || isFilledString(value.github))
@@ -182,10 +182,10 @@ const isCapabilityName = (value: unknown) => typeof value === 'string' && value.
 /** Checks the shape of one `provides` entry. `manifestProblems` checks that its `when` keys are options. */
 function isCapability(value: unknown): value is ExtensionManifestCapability {
   return (
-    isObject(value) &&
+    isRecord(value) &&
     Object.keys(value).every((key) => key === 'name' || key === 'when') &&
     isCapabilityName(value.name) &&
-    (value.when === undefined || (isObject(value.when) && Object.keys(value.when).length > 0))
+    (value.when === undefined || (isRecord(value.when) && Object.keys(value.when).length > 0))
   )
 }
 
@@ -200,7 +200,7 @@ function isRuntimeDependency([name, range]: [string, unknown]): boolean {
 
 /** Checks the shape of one manifest option, including that its path cannot reach a prototype. */
 function isOption(value: unknown): value is ExtensionManifestOption {
-  if (!isObject(value)) return false
+  if (!isRecord(value)) return false
   const { key, path, label, description, type, choices, itemCase } = value
   return (
     isFilledString(key) &&
@@ -210,7 +210,7 @@ function isOption(value: unknown): value is ExtensionManifestOption {
     isFilledString(label) &&
     isOptionalString(description) &&
     OPTION_TYPES.has(type) &&
-    (choices === undefined || (Array.isArray(choices) && choices.every((choice) => isObject(choice) && 'value' in choice && isOptionalString(choice.label)))) &&
+    (choices === undefined || (Array.isArray(choices) && choices.every((choice) => isRecord(choice) && 'value' in choice && isOptionalString(choice.label)))) &&
     (itemCase === undefined || itemCase === 'upper')
   )
 }
@@ -250,7 +250,7 @@ export function manifestProblems({ options = [], runtimeDependencies = {}, provi
  * and `manifestProblems`. A malformed manifest is skipped instead of trusted.
  */
 export function isExtensionManifest(value: unknown): value is ExtensionManifest {
-  if (!isObject(value)) return false
+  if (!isRecord(value)) return false
   const {
     kind,
     name,
@@ -280,9 +280,9 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
     isOptionalArrayOf(optionalDependencies, isPackageName) &&
     isOptionalArrayOf(provides, isCapability) &&
     isOptionalArrayOf(requires, isCapabilityName) &&
-    (runtimeDependencies === undefined || (isObject(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
+    (runtimeDependencies === undefined || (isRecord(runtimeDependencies) && Object.entries(runtimeDependencies).every(isRuntimeDependency))) &&
     (compatibility === undefined ||
-      (isObject(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&
+      (isRecord(compatibility) && Object.entries(compatibility).every(([key, range]) => (key === 'kubb' || key === 'node') && typeof range === 'string'))) &&
     (role === undefined || role === 'client' || role === 'consumer') &&
     (beta === undefined || typeof beta === 'boolean') &&
     isOptionalArrayOf(options, isOption) &&
@@ -292,7 +292,7 @@ export function isExtensionManifest(value: unknown): value is ExtensionManifest 
 
 /** Checks that no artifact field can reach a package manager as a flag or path, and that a GitHub tag names the version. */
 function isRegistryArtifact(value: unknown): value is RegistryArtifact {
-  if (!isObject(value) || !isPackageName(value.package) || typeof value.version !== 'string' || !isValid(value.version)) return false
+  if (!isRecord(value) || !isPackageName(value.package) || typeof value.version !== 'string' || !isValid(value.version)) return false
   if (value.kind === 'npm') return true
   return (
     value.kind === 'github' &&
@@ -308,7 +308,7 @@ function isRegistryArtifact(value: unknown): value is RegistryArtifact {
  * an npm or GitHub artifact pinned to a valid version, and a valid manifest of the entry's kind.
  */
 export function isRegistryEntry(value: unknown): value is RegistryEntry {
-  if (!isObject(value)) return false
+  if (!isRecord(value)) return false
   const { id, kind, type, artifact, manifest } = value
   return (
     typeof id === 'string' &&
