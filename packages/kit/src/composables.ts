@@ -80,8 +80,8 @@ export function getResolver<TName extends PluginName | ProvideName>(pluginName: 
   return resolver as ResolverFor<TName>
 }
 
-// Returns the setup context of a plugin defined with kit's `defineExtension`, the only kind that runs kit's visitor.
-function kitContext(caller: string): KubbPluginSetupContext {
+// Returns the KitSetup kit's `defineExtension` stored for the plugin being set up, the only kind that runs kit's visitor.
+function useKitSetup(caller: string): KitSetup {
   const ctx = useKubb<KubbContext>()
   if (!isSetupContext(ctx)) {
     throw new Diagnostics.Error({
@@ -92,7 +92,9 @@ function kitContext(caller: string): KubbPluginSetupContext {
       help: `Call \`${caller}()\` inside \`setup\` or \`kubb:plugin:setup\`, including in code that setup awaits.`,
     })
   }
-  if (ctx.memo.get(slot.kit(ctx.plugin.name))) return ctx
+  // Not `instanceof`: the ESM and CommonJS builds of kit each have their own KitSetup class.
+  const kit = ctx.memo.get(slot.kit(ctx.plugin.name)) as KitSetup | undefined
+  if (kit) return kit
 
   throw new Diagnostics.Error({
     code: Diagnostics.code.noContext,
@@ -246,7 +248,7 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
   template: Template<TFactory, TElement>,
   options: { renderer?: RendererFactory<TElement> | null } = {},
 ): void {
-  createKitSetup(kitContext('addTemplate')).addTemplate(template, options)
+  useKitSetup('addTemplate').addTemplate(template, options)
 }
 
 // One template per handler. `match` gates `schema` and `operation`, not `operations`, as it did for generators.
@@ -271,7 +273,7 @@ function fromGenerator(generator: Generator): Array<RegisteredTemplate> {
  * `addGenerator(typeGenerator, enumGenerator)`
  */
 export function addGenerator<TFactory extends PluginType = PluginType, TElement = unknown>(...generators: Array<Generator<TFactory, TElement>>): void {
-  createKitSetup(kitContext('addGenerator')).addGenerator(...generators)
+  useKitSetup('addGenerator').addGenerator(...generators)
 }
 
 /**
@@ -280,7 +282,7 @@ export function addGenerator<TFactory extends PluginType = PluginType, TElement 
  * @deprecated Use `ctx.setResolver(resolver)` on the setup context. Removed in Kubb v6.
  */
 export function setResolver<TResolver extends Resolver = Resolver>(resolver: ResolverInput<TResolver>): void {
-  createKitSetup(kitContext('setResolver')).setResolver(resolver)
+  useKitSetup('setResolver').setResolver(resolver)
 }
 
 /**
@@ -289,7 +291,7 @@ export function setResolver<TResolver extends Resolver = Resolver>(resolver: Res
  * @deprecated Use `ctx.addMacro(...macros)` on the setup context. Removed in Kubb v6.
  */
 export function addMacro(...macros: Array<Macro>): void {
-  createKitSetup(kitContext('addMacro')).addMacro(...macros)
+  useKitSetup('addMacro').addMacro(...macros)
 }
 
 /**
@@ -298,7 +300,7 @@ export function addMacro(...macros: Array<Macro>): void {
  * @deprecated Use `ctx.addMacro(...macros)`, and pass the user's `macros` option to it yourself. `addMacro` adds to the macros registered so far, where `setMacros` replaces them. Removed in Kubb v6.
  */
 export function setMacros(macros: ReadonlyArray<Macro>): void {
-  createKitSetup(kitContext('setMacros')).setMacros(macros)
+  useKitSetup('setMacros').setMacros(macros)
 }
 
 /**
@@ -307,7 +309,7 @@ export function setMacros(macros: ReadonlyArray<Macro>): void {
  * @deprecated Use `ctx.provide(name, factory)` on the setup context. Removed in Kubb v6.
  */
 export function provide<TName extends ProvideName>(name: TName, factory: () => Kubb.ProvideRegistry[TName], options: { priority?: number } = {}): void {
-  createKitSetup(kitContext('provide')).provide(name, factory, options)
+  useKitSetup('provide').provide(name, factory, options)
 }
 
 /**
@@ -316,5 +318,5 @@ export function provide<TName extends ProvideName>(name: TName, factory: () => K
  * @deprecated Use `ctx.setPrinter(factory)` on the setup context. Removed in Kubb v6.
  */
 export function setPrinter<TFactory extends PluginType = PluginType>(factory: PrinterFactory<TFactory>): void {
-  createKitSetup(kitContext('setPrinter')).setPrinter(factory)
+  useKitSetup('setPrinter').setPrinter(factory)
 }

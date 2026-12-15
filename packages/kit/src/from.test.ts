@@ -1,9 +1,9 @@
 import { ast } from '@kubb/ast'
-import { type Config, Diagnostics, type Memo, withContext } from '@kubb/core'
+import { type Config, Diagnostics, type KubbPluginSetupContext, type Memo, withContext } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import type { FileContext } from './file.ts'
 import { type From, type FromResolver, from } from './from.ts'
-import { getResolver, provide, slot } from './composables.ts'
+import { createKitSetup, getResolver, provide, slot } from './composables.ts'
 import { Resolver } from './resolver/resolver.ts'
 
 function createMemo(): Memo {
@@ -78,9 +78,10 @@ function fromIn(ctx: FileContext, plugin?: string): Omit<From, 'resolver'> & { r
 }
 
 function provideIn(ctx: FileContext, plugin: string, factory: () => Resolver, { priority, name = 'types' }: { priority?: number; name?: string } = {}) {
-  ctx.memo.set(slot.kit(plugin), true)
   const config = { plugins: [{ name: 'plugin-ts' }, { name: 'plugin-zod' }] }
-  withContext({ plugin: { name: plugin }, memo: ctx.memo, config, setOptions() {} } as never, () => provide(name as never, factory as never, { priority }))
+  const setupCtx = { plugin: { name: plugin }, memo: ctx.memo, config, setOptions() {} } as unknown as KubbPluginSetupContext
+  ctx.memo.set(slot.kit(plugin), createKitSetup(setupCtx))
+  withContext(setupCtx as never, () => provide(name as never, factory as never, { priority }))
 }
 
 describe('from', () => {

@@ -77,11 +77,12 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
     ...definition,
     hooks,
     setup(options: object, kubb: KubbPluginSetupContext) {
-      kubb.memo.set(slot.kit(kubb.plugin.name), true)
       // `kubb:plugin:setup` gets this same object, so it sees the methods too. A context that already
       // has a method, such as a test mock with spies, keeps its own.
       const ctx = kubb as KitSetupContext
+      // One KitSetup per plugin. The deprecated free composables read it back from this slot.
       const kit = createKitSetup(kubb)
+      kubb.memo.set(slot.kit(kubb.plugin.name), kit)
       ctx.addTemplate ??= kit.addTemplate
       ctx.addGenerator ??= kit.addGenerator
       ctx.setResolver ??= kit.setResolver
