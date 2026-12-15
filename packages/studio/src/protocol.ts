@@ -225,9 +225,20 @@ export type GenerateResult = {
    * project root, with line counts as `kubb generate --dry-run` prints them.
    */
   changes?: Array<FileChange>
+  /**
+   * Only with `allowRead`, not on a dry run: the diff of the files the run modified against the output set the runner
+   * kept before it, at most 20 files and 400 patch lines in all. Unset when there was no earlier set with content.
+   */
+  diff?: { base: { run: { id: string } }; files: Array<FileDiff> }
   /** The Kubb release of the runner, and the version of each installed Kubb extension, as in `config.extensions`. */
   versions?: { kubb: string; packages: Record<string, string> }
 }
+
+/** One hunk of a file's diff, with its `@@` header numbers. `lines` start with ' ', '+', '-' or '\\'. */
+export type DiffHunk = { index: number; oldStart: number; oldLines: number; newStart: number; newLines: number; lines: Array<string> }
+
+/** A changed file's line counts and the first hunks of its diff. */
+export type FileDiff = { path: string; additions: number; deletions: number; hunks: Array<DiffHunk> }
 
 /**
  * A generated declaration and the input key (JSON pointer) it came from. `path` is relative to the project root, as in

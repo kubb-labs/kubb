@@ -20,7 +20,7 @@ import {
 import { RpcTarget } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledExtensions } from './extensions.ts'
-import { generate, type GenerationStore } from './generations.ts'
+import { generate, type GenerationStore, type SourceFiles } from './generations.ts'
 import {
   RunnerMessage,
   type RunnerPermissions,
@@ -32,6 +32,7 @@ import {
   type Run,
 } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, runnerHarness } from './resolveConfig.ts'
+import { diffWithKept } from './runPatch.ts'
 import { emit, type Session } from './session.ts'
 
 // What Studio may send a managed runner as its spec. Not `file` or `object`: a path would read the container's disk.
@@ -208,8 +209,20 @@ async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnT
     document: mode.permissions.allowReadInput ? files.document : null,
     maxSetMb: context.maxSetMb,
   })
+  // Diffed before the add, so the latest kept set is still the one before this run.
+  const diff = mode.permissions.allowRead ? await diffRun({ run, files, hashes: output.hashes }) : undefined
   await mode.generations.add({ runId, output, inputBytes, documentBytes })
-  return output
+  return { ...output, diff }
+}
+
+// The diff only adds to the result, so a failure to build it leaves `diff` unset rather than failing the run.
+async function diffRun({ run, files, hashes }: { run: RunOptions; files: SourceFiles; hashes: Record<string, string> }): Promise<GenerateResult['diff']> {
+  try {
+    return await diffWithKept({ generations: run.mode.generations, files, hashes })
+  } catch (error) {
+    await run.context.warn({ message: `Could not diff this generation against the previous one: ${getErrorMessage(error)}` })
+    return undefined
+  }
 }
 
 async function hashFiles(files: Awaited<ReturnType<typeof generate>>): Promise<Record<string, string>> {
@@ -368,7 +381,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
   const files = await build({ run, configs, config, buildConfig, checkout })
   const changes = input.dryRun ? await diffWithDisk({ root, config: buildConfig, files, signal: run.signal }) : undefined
   // A dry run stays out of the kept generations, so the next run still diffs against what was written.
-  const output = input.dryRun ? { hashes: await hashFiles(files) } : await keepRun({ run, files })
+  const output = input.dryRun ? { hashes: await hashFiles(files), diff: undefined } : await keepRun({ run, files })
   await context.logCommand('generate', describeRun({ run, pluginCount: buildConfig.plugins.length, fromStudio: studioInput !== undefined }), input.requestedBy)
 
   return {
@@ -378,6 +391,7 @@ async function generateRun(run: RunOptions): Promise<GenerateResult> {
     hashes: output.hashes,
     ...(files.codeIndex ? { codeIndex: files.codeIndex } : {}),
     ...(changes && { changes }),
+    ...(output.diff && { diff: output.diff }),
     versions: { kubb: kubbVersion, packages: Object.fromEntries([...extensions.values()].map((extension) => [extension.package, extension.version])) },
   }
 }

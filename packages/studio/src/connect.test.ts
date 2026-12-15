@@ -1121,6 +1121,29 @@ describe('kept generations', () => {
     expect(result.versions).toStrictEqual({ kubb: '5.0.0-test', packages: expect.any(Object) })
     expect(result.changes).toBeUndefined()
   })
+
+  it('sends the diff against the previous run only with allowRead', async () => {
+    const { runner } = await connectStudio({ permissions: { allowRead: true } })
+    const first = await run({ runner, runId: 'run-1' })
+    const second = await run({ runner, runId: 'run-2' })
+
+    expect(first.diff).toBeUndefined()
+    expect(second.diff).toStrictEqual({ base: { run: { id: 'run-1' } }, files: [] })
+
+    const { runner: unread } = await connectStudio()
+    await run({ runner: unread, runId: 'run-1' })
+
+    expect((await run({ runner: unread, runId: 'run-2' })).diff).toBeUndefined()
+  })
+
+  it('sends no diff for a dry run', async () => {
+    const { runner } = await connectStudio({ permissions: { allowWrite: true, allowRead: true } })
+    await run({ runner, runId: 'run-1' })
+
+    const result = await runner.startGeneration({ run: { id: 'run-2' }, config: {}, dryRun: true }).result()
+
+    expect(result.diff).toBeUndefined()
+  })
 })
 
 describe('a dry run', () => {

@@ -369,6 +369,14 @@ export class GenerationStore {
     return stored === null ? undefined : (JSON.parse(stored) as Record<string, unknown>)
   }
 
+  /**
+   * The most recently added generation that kept its file contents, or `undefined` when none did. Waits for any add in
+   * flight, so it sees the index that add wrote.
+   */
+  latest(): Promise<KeptGeneration | undefined> {
+    return this.#withIndexLock(async () => (await this.#load()).findLast((generation) => generation.output.paths.length > 0))
+  }
+
   async get(runId: string): Promise<KeptGeneration | undefined> {
     return (await this.#load()).find((generation) => generation.runId === runId)
   }
