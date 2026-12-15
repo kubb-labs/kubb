@@ -4,7 +4,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { copyToClipboard, isCIEnvironment, openInBrowser } from '@internals/utils'
 import type { CLIOptions, Config } from '@kubb/core'
-import { Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { Diagnostics, createHookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import {
   connectRunner,
   defaultStudioUrl,
@@ -377,7 +377,7 @@ export async function connect(
 
     // The background worker writes to a log file, so it gets the plain logger rather than the
     // animated one. The logger also covers the `studio:*` events and each generation run.
-    const hooks = new Hookable<KubbHooks>()
+    const hooks = createHookable<KubbHooks>()
     installSummary({
       hooks,
       logLevel: logLevelMap[options.logLevel ?? 'info'],

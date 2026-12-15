@@ -11,7 +11,7 @@ export { createRenderer } from './createRenderer.ts'
 export { createStorage } from './createStorage.ts'
 export { defineParser } from './defineParser.ts'
 export { assertPluginOption, definePlugin } from './definePlugin.ts'
-export { Driver, KubbDriver } from './driver.ts'
+export { createDriver, Driver, KubbDriver } from './driver.ts'
 export { checkoutGitInput } from './gitInput.ts'
 export { createHarness, defaultSecurity, Harness, nodeTransport } from './harness/index.ts'
 export type { Security, SecurityNet, SecurityRead, Transport } from './harness/index.ts'
@@ -25,7 +25,7 @@ export { kubbStorage, resolveKubbDir } from './storages/kubbStorage.ts'
 export { memoryStorage } from './storages/memoryStorage.ts'
 export { addGenerator, addMacro, createResolver, defineGenerator, defineResolver, Resolver, setMacros, setResolver, toFilePath } from './moved.ts'
 
-export { Hookable } from './hookable.ts'
+export { createHookable, Hookable } from './hookable.ts'
 export { runCommand, type CommandResult, type RunCommandOptions } from './output/runCommand.ts'
 export { runHook, type HookResult, type RunHookOptions } from './output/runHook.ts'
 export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
@@ -82,6 +82,7 @@ export type {
   RegistryGuide,
   RegistryIndex,
 } from './manifest.ts'
+export { createMemo } from './memo.ts'
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
 export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './defineParser.ts'
 export type {

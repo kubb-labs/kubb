@@ -7,7 +7,7 @@ import {
   type PluginType,
   type PluginVisitHooks,
 } from '@kubb/core'
-import { addGenerator, addMacro, addTemplate, provide, setMacros, setPrinter, setResolver, slot } from './composables.ts'
+import { KitSetup, slot } from './composables.ts'
 import { generatorVisitor } from './visitor.ts'
 
 type AnyHook = (...args: Array<never>) => unknown
@@ -16,22 +16,25 @@ const define = coreDefineExtension as (definition: unknown) => unknown
 
 /**
  * The setup context of a plugin defined with kit's `defineExtension`: core's setup context plus kit's
- * setup composables as methods. `kubb.addTemplate(...)` and `addTemplate(...)` register the same.
+ * {@link KitSetup} methods, bound to this plugin. `ctx.addTemplate(...)` registers on the plugin `ctx` belongs to.
  */
 export type KitSetupContext<TFactory extends PluginType = PluginType> = KubbPluginSetupContext<TFactory> & {
-  addTemplate: typeof addTemplate
+  addTemplate: KitSetup['addTemplate']
   /** @deprecated Use `defineTemplate` and `addTemplate`. Removed in Kubb v6. */
-  addGenerator: typeof addGenerator
-  setResolver: typeof setResolver
-  addMacro: typeof addMacro
+  addGenerator: KitSetup['addGenerator']
+  setResolver: KitSetup['setResolver']
+  addMacro: KitSetup['addMacro']
   /** @deprecated Use `addMacro(...macros)`, and pass the user's `macros` option to it yourself. Removed in Kubb v6. */
-  setMacros: typeof setMacros
-  setPrinter: typeof setPrinter
-  provide: typeof provide
+  setMacros: KitSetup['setMacros']
+  setPrinter: KitSetup['setPrinter']
+  provide: KitSetup['provide']
+  getResolver: KitSetup['getResolver']
 }
 
 /**
  * Core's plugin definition, with `setup` and `kubb:plugin:setup` typed to receive {@link KitSetupContext}.
+ *
+ * Reading the context from `this` is deprecated: use the `ctx` argument. Kubb v6 stops binding `this`.
  */
 export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit<PluginDefinition<TFactory>, 'setup' | 'hooks'> & {
   hooks?: Omit<Plugin<TFactory>['hooks'], 'kubb:plugin:setup'> & {
@@ -52,7 +55,7 @@ export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
 /**
  * Core's `defineExtension`. For `kind: 'plugin'` it also keeps the plugin's generators, resolver
  * and macros in memo and runs them through the visit hooks, before any visit hooks the plugin
- * defines itself. The setup context also gets kit's setup composables as methods.
+ * defines itself. The setup context also gets kit's {@link KitSetup} methods.
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
   if (definition.kind !== 'plugin') return define(definition)
@@ -78,13 +81,15 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       // `kubb:plugin:setup` gets this same object, so it sees the methods too. A context that already
       // has a method, such as a test mock with spies, keeps its own.
       const ctx = kubb as KitSetupContext
-      ctx.addTemplate ??= addTemplate
-      ctx.addGenerator ??= addGenerator
-      ctx.setResolver ??= setResolver
-      ctx.addMacro ??= addMacro
-      ctx.setMacros ??= setMacros
-      ctx.setPrinter ??= setPrinter
-      ctx.provide ??= provide
+      const kit = new KitSetup(kubb)
+      ctx.addTemplate ??= kit.addTemplate
+      ctx.addGenerator ??= kit.addGenerator
+      ctx.setResolver ??= kit.setResolver
+      ctx.addMacro ??= kit.addMacro
+      ctx.setMacros ??= kit.setMacros
+      ctx.setPrinter ??= kit.setPrinter
+      ctx.provide ??= kit.provide
+      ctx.getResolver ??= kit.getResolver
       return definition.setup ? definition.setup.call(ctx, options, ctx) : options
     },
   })

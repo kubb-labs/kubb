@@ -4,7 +4,7 @@ import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { getErrorMessage, read } from '@internals/utils'
-import { Diagnostics, cacheStorage, type Config, Hookable, type KubbHooks, type ProblemCode } from '@kubb/core'
+import { Diagnostics, cacheStorage, type Config, type Hookable, createHookable, type KubbHooks, type ProblemCode } from '@kubb/core'
 import { RpcSession, RpcTarget, type RpcTransport } from 'capnweb'
 import { version as kubbVersion } from '../package.json'
 import { readConfigFileView, toEntryView } from './configView.ts'
@@ -688,7 +688,7 @@ function resolveConnectOptions(options: ConnectRunnerOptions): ResolvedConnectRu
     runnerType: options.runnerType ?? 'user',
     configFile: path.resolve(root, options.configPath),
     permissions: { ...NO_PERMISSIONS, ...options.permissions },
-    hooks: options.hooks ?? new Hookable<KubbHooks>(),
+    hooks: options.hooks ?? createHookable<KubbHooks>(),
     maxRetryDelay: options.maxRetryDelay ?? MAX_RETRY_DELAY_MS,
     heartbeatInterval: Math.min(Math.max(options.heartbeatInterval ?? HEARTBEAT_INTERVAL_MS, MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS),
     debug: options.debug ?? false,
@@ -730,7 +730,7 @@ export async function runConnection({ options, openRpc }: { options: ConnectRunn
  *
  * @example
  * ```ts
- * const hooks = new Hookable<KubbHooks>()
+ * const hooks = createHookable<KubbHooks>()
  * hooks.hook('studio:connected', ({ runner }) => console.log(`Connected as ${runner.slug}`))
  *
  * await connectRunner({ token, configPath: 'kubb.config.ts', loadConfigs, version: '1.0.0', hooks, signal })
@@ -747,7 +747,7 @@ export function connectRunner(options: ConnectRunnerOptions): Promise<void> {
 export async function serveRunner({ transport, signal, ...options }: ServeRunnerOptions): Promise<void> {
   if (signal?.aborted) return
   const root = options.root ?? process.cwd()
-  const hooks = options.hooks ?? new Hookable<KubbHooks>()
+  const hooks = options.hooks ?? createHookable<KubbHooks>()
   const session: Session = { connected: Promise.withResolvers(), closed: false }
   // Nothing here waits for the handshake, so its rejection when the peer leaves first is expected.
   session.connected.promise.catch(() => {})

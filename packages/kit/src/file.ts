@@ -101,7 +101,7 @@ function operationFile(
 
   const { output, group } = location
   // Keyed by the resolver itself: a provided resolver shares its plugin name with the plugin's own, but can name files differently.
-  const byResolver = ctx.memo(slot.schemaPaths(extname), () => new WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>())
+  const byResolver = ctx.memo.compute(slot.schemaPaths(extname), () => new WeakMap<Resolver, WeakMap<Output, Map<Group | undefined, Set<string>>>>())
   let byOutput = byResolver.get(resolver)
   if (!byOutput) {
     byOutput = new WeakMap()
@@ -204,6 +204,8 @@ export function resolveFile(ctx: FileContext, node: SchemaNode | OperationNode, 
  *
  * @example
  * `<File {...file(node)}>…</File>`
+ *
+ * @deprecated Use `ctx.file(node)` in a template. Removed in Kubb v6.
  */
 export function file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget {
   return resolveFile(useFileContext('file'), node, options)
@@ -211,6 +213,8 @@ export function file(node: SchemaNode | OperationNode, options?: FileOptions): F
 
 /**
  * The current generator or printer context, or a `KUBB_NO_CONTEXT` error that names the calling composable.
+ *
+ * @deprecated Use the `ctx` argument the template or printer factory receives. Removed in Kubb v6.
  */
 export function useFileContext(name: string): FileContext {
   const ctx = useKubb<KubbContext>()

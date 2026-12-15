@@ -5,7 +5,7 @@ import process from 'node:process'
 import { inParallel, isPathInside, isRealPathInside } from '@internals/utils'
 import { generationFailure, hashOf, relativeStoragePath } from '@internals/shared'
 import { ast, type InputNode } from '@kubb/ast'
-import { type Config, fsStorage, getInputKind, type Harness, Hookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
+import { type Config, fsStorage, getInputKind, type Harness, type Hookable, createHookable, Kubb, type KubbHooks, type Storage } from '@kubb/core'
 import { createCodeIndexer } from './codeIndex.ts'
 import { type CodeIndex, type FilePage, type ReadFilesResult } from './protocol.ts'
 
@@ -93,7 +93,7 @@ export async function generate({
   const { output } = allowExec ? config : withoutExec(config)
   // A formatter, a linter, or a post-generate command can move code after Kubb printed it.
   const rewritten = Boolean(output.format || output.lint || output.postGenerate?.length)
-  const buildHooks = hooks ?? new Hookable<KubbHooks>()
+  const buildHooks = hooks ?? createHookable<KubbHooks>()
   const indexer = codeIndex
     ? createCodeIndexer({ hooks: buildHooks, placeDeclarations: !rewritten, relativePath: (root, filePath) => relativeStoragePath({ root, filePath }) })
     : undefined

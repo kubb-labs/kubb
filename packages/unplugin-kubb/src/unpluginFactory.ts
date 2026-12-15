@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { type Diagnostic, Diagnostics, Hookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, printSummary, type UserConfig } from '@kubb/core'
+import { type Diagnostic, Diagnostics, createHookable, Kubb, type KubbHooks, logLevel, type ProblemDiagnostic, printSummary, type UserConfig } from '@kubb/core'
 import { findConfigFile, loadConfigFile } from '@internals/shared'
 import { applyDefaults } from '@internals/shared/defaults'
 import type { UnpluginFactory } from 'unplugin'
@@ -35,7 +35,7 @@ const toSpecFile = (id: string) => (id.startsWith('\0') && id.endsWith(jsonModul
  */
 export const unpluginFactory: UnpluginFactory<UnpluginKubbOptions | undefined, true> = (options, meta) => {
   const name = 'unplugin-kubb' as const
-  const hooks = new Hookable<KubbHooks>()
+  const hooks = createHookable<KubbHooks>()
   hooks.hook('kubb:generation:end', ({ config, diagnostics = [], filesCreated = 0, status = 'success', hrStart = process.hrtime() }) =>
     printSummary({ config, diagnostics, filesCreated, status, hrStart }, { logLevel: logLevel.info }),
   )

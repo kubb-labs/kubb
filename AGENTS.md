@@ -12,6 +12,20 @@ Kubb is built from:
 - Renderers and utilities turn the AST into code
 - The CLI is the entry point for code generation
 
+## Code architecture
+
+Kubb is written so it can be ported to Rust, Go, or Python later, the way TypeScript was ported to Go. Each rule maps to a struct with methods, a trait, or an enum.
+
+- **Service:** state plus behavior is a `class` with `#private` fields, dependencies passed in one options object to the constructor, and an exported `createX(options)` factory that returns `new X(options)`. Callers use the factory, not `new`. A class private to its module may skip the factory.
+- **No inheritance.** Use `implements` against a small interface, never `extends`. Error classes and the RPC base class Studio's library requires are the only exceptions.
+- **Data:** AST nodes, config, and results are plain records with a `kind` (or `type`) discriminator, built by `createX()` factories. No methods, no classes, and every value survives `JSON.stringify`. Store references as names or IDs, not parent pointers.
+- **AST:** node types, `nodeKinds`, visitor keys, and the simple factories are generated from `packages/ast/schema/ast.json` with `pnpm --filter @kubb/ast generate`. Edit the schema, not `src/generated/`.
+- **Explicit context.** A callback gets its context as the `ctx` argument. Do not read context from `this` or from a global store such as `AsyncLocalStorage`. Resolver methods are the exception: there `this` is the resolver itself.
+- **No closures that hold state.** A factory that keeps a mutable variable in a closure becomes a class. Methods a caller may detach or spread are arrow-function fields.
+- **Exhaustive switches.** A `switch` over a `kind` ends with a `never` check, so a new kind fails to compile until every consumer handles it.
+- **Errors as values** at boundaries: return diagnostics (`safeBuild()`, `Diagnostics`) and throw only for bugs and for the hook errors the driver catches.
+- **Output as data.** A template returns `FileNode` data. JSX is a TypeScript-only layer that renders to `FileNode`.
+
 ## Project structure and commands
 
 The full folder structure, repository setup, and commands live in

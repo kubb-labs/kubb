@@ -27,23 +27,35 @@ export type LoggerContext = {
 
 export type LoggerContextOptions = { hooks: Hookable<KubbHooks>; writer: LoggerWriter; logLevel: number }
 
-export function createLoggerContext({ hooks, writer, logLevel }: LoggerContextOptions): LoggerContext {
-  const text = (message: string) => (logLevel >= logLevelMap.verbose ? `${styleText('dim', `[${clock()}]`)} ${message}` : message)
-  const ctx: LoggerContext = {
-    hooks,
-    writer,
-    logLevel,
-    silent: logLevel <= logLevelMap.silent,
-    human: writer.mode === 'rich',
-    session: false,
-    groupOpen: false,
-    text,
-    line: (symbol, message, info) => text([symbol, message, info && styleText('dim', info)].filter(Boolean).join(' ')),
-    onRun(name, fn) {
-      return hooks.hook(name, (...args) => (ctx.session ? undefined : fn(...args)))
-    },
+export function createLoggerContext(options: LoggerContextOptions): LoggerContext {
+  return new FeatureContext(options)
+}
+
+/**
+ * The context `createLoggerContext` returns. `session` and `groupOpen` stay plain fields, since features flip them for each other.
+ */
+class FeatureContext implements LoggerContext {
+  readonly hooks: Hookable<KubbHooks>
+  readonly writer: LoggerWriter
+  readonly logLevel: number
+  readonly silent: boolean
+  readonly human: boolean
+  session = false
+  groupOpen = false
+
+  constructor({ hooks, writer, logLevel }: LoggerContextOptions) {
+    this.hooks = hooks
+    this.writer = writer
+    this.logLevel = logLevel
+    this.silent = logLevel <= logLevelMap.silent
+    this.human = writer.mode === 'rich'
   }
-  return ctx
+
+  text = (message: string): string => (this.logLevel >= logLevelMap.verbose ? `${styleText('dim', `[${clock()}]`)} ${message}` : message)
+
+  line: LoggerContext['line'] = (symbol, message, info) => this.text([symbol, message, info && styleText('dim', info)].filter(Boolean).join(' '))
+
+  onRun: LoggerContext['onRun'] = (name, fn) => this.hooks.hook(name, (...args) => (this.session ? undefined : fn(...args)))
 }
 
 /** `HH:MM:SS` in 24-hour time. */

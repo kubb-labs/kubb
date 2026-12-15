@@ -176,7 +176,7 @@ function withPointer(files: ReadonlyArray<FileNode>, pointer: string | undefined
  *
  * @example
  * ```ts
- * const manager = new FileManager()
+ * const manager = createFileManager()
  * manager.upsert(myFile)
  * manager.files // sorted view
  * await manager.write(manager.files, { storage: fsStorage() })
@@ -404,4 +404,14 @@ export class FileManager {
       })
     }
   }
+}
+
+/**
+ * Creates an empty in-memory file store. See {@link FileManager}.
+ *
+ * @example
+ * `const manager = createFileManager()`
+ */
+export function createFileManager(): FileManager {
+  return new FileManager()
 }

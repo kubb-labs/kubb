@@ -85,7 +85,11 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
   [K in TemplateKind]: TemplateOf<K, TOptions, TElement>
 }[TemplateKind]
 
-/** A {@link Template} of one kind. */
+/**
+ * A {@link Template} of one kind. `render` gets the template context as `ctx`.
+ *
+ * Reading the context from `this` is deprecated: use the `ctx` argument. Kubb v6 stops binding `this`.
+ */
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>

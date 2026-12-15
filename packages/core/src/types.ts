@@ -15,6 +15,7 @@ import type {
   ResolvePluginOptions,
 } from './definePlugin.ts'
 import type { Driver } from './driver.ts'
+import type { Memo } from './memo.ts'
 import type { CommandResult } from './output/runCommand.ts'
 
 /**
@@ -515,6 +516,10 @@ export type KubbPluginsEndContext = FilesContext & {
    * Resolved configuration for this build.
    */
   config: Config
+  /**
+   * The build memo every plugin shares, such as the resolvers kit keeps per plugin.
+   */
+  memo: Memo
 }
 
 export type KubbBuildEndContext = {

@@ -117,3 +117,16 @@ export class Hookable<THooks extends { [K in keyof THooks]: Array<unknown> }> {
     this.#listeners.clear()
   }
 }
+
+/**
+ * Creates a typed hook emitter. See {@link Hookable}.
+ *
+ * @example
+ * ```ts
+ * const hooks = createHookable<{ build: [name: string] }>()
+ * await hooks.callHook('build', 'petstore')
+ * ```
+ */
+export function createHookable<THooks extends { [K in keyof THooks]: Array<unknown> }>(): Hookable<THooks> {
+  return new Hookable<THooks>()
+}

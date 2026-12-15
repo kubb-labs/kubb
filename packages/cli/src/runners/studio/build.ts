@@ -5,7 +5,7 @@ import process from 'node:process'
 import { styleText } from 'node:util'
 import { getConfigFolder } from '@internals/shared'
 import { formatMs, getElapsedMs, read, toError } from '@internals/utils'
-import { type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { type Diagnostic, Diagnostics, type Hookable, createHookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
@@ -235,7 +235,7 @@ async function resolveVersion({
 export async function build(options: BuildOptions): Promise<void> {
   const logLevel = logLevelMap[options.logLevel ?? 'info']
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
-  const hooks = new Hookable<KubbHooks>()
+  const hooks = createHookable<KubbHooks>()
   // The steps below are the CI log. The run's summary and warnings show with --log-level verbose, its errors always.
   installSummary({
     hooks,

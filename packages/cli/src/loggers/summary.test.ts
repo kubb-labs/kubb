@@ -7,6 +7,7 @@ import {
   Hookable,
   type Config,
   createKubb,
+  createMemo,
   Diagnostics,
   fsStorage,
   type KubbHooks,
@@ -71,7 +72,7 @@ async function summarize({
   const lines: Array<string> = []
   installSummary({ hooks, logLevel: logLevel.info, writer: createRichLines((line) => lines.push(line)) })
   await hooks.callHook('kubb:generation:start', { config })
-  await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+  await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {}, memo: createMemo(new Map()) })
   if (clean) await storage.empty(output)
   const files = await writeFiles({ hooks, storage, entries, cleaned: clean ? output : undefined })
   await hooks.callHook('kubb:generation:end', { config, storage, filesCreated: files.length, status: 'success', hrStart: process.hrtime() })
@@ -108,7 +109,7 @@ describe('installSummary', () => {
         writer: createRichLines((line) => lines.push(line)),
       })
       await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {}, memo: createMemo(new Map()) })
       if (!dryRun) await storage.empty(output)
       const files = await writeFiles({
         hooks,
@@ -216,7 +217,7 @@ describe('installSummary', () => {
       const hooks = new Hookable<KubbHooks>()
       installSummary({ hooks, logLevel: logLevel.info, writer: createPlainWriter((line) => writes.push(`${line}\n`)) })
       await hooks.callHook('kubb:generation:start', { config })
-      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+      await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {}, memo: createMemo(new Map()) })
       const files = await writeFiles({
         hooks,
         storage,
@@ -332,7 +333,7 @@ describe('plain output', () => {
     const config = plainConfig('petstore')
 
     await hooks.callHook('kubb:generation:start', { config })
-    await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {} })
+    await hooks.callHook('kubb:plugins:end', { config, files: [], upsertFile: () => {}, memo: createMemo(new Map()) })
     await hooks.callHook('kubb:info', { message: 'Auto-detected formatter' })
     await end({ hooks, config })
 

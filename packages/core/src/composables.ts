@@ -67,6 +67,8 @@ function requireSetupContext(caller: string): KubbPluginSetupContext {
  * context is set.
  *
  * Pass the context type to read hook-specific fields, such as `useKubb<PluginVisitContext>()`.
+ *
+ * @deprecated Use the `ctx` argument the hook receives. Removed in Kubb v6.
  */
 export function useKubb<TContext extends KubbContext = KubbPluginSetupContext>(): TContext {
   return requireContext('useKubb') as TContext
@@ -74,6 +76,8 @@ export function useKubb<TContext extends KubbContext = KubbPluginSetupContext>()
 
 /**
  * Returns the same context as {@link useKubb}, or `undefined` outside a plugin hook.
+ *
+ * @deprecated Use the `ctx` argument the hook receives. Removed in Kubb v6.
  */
 export function tryUseKubb<TContext extends KubbContext = KubbPluginSetupContext>(): TContext | undefined {
   return kubbContext.getStore() as TContext | undefined
@@ -81,6 +85,8 @@ export function tryUseKubb<TContext extends KubbContext = KubbPluginSetupContext
 
 /**
  * Adds a raw file to the build output, like `ctx.injectFile`. Runs only in `setup` and `kubb:plugin:setup`.
+ *
+ * @deprecated Use `ctx.injectFile(file)`. Removed in Kubb v6.
  */
 export function injectFile(file: UserFileNode): void {
   requireSetupContext('injectFile').injectFile(file)
@@ -106,6 +112,7 @@ export const memo: Memo & typeof storeMemo = Object.assign(
     args.length === 3 ? storeMemo(...args) : (requireContext('memo').memo as (key: string, compute: () => unknown) => unknown)(...args),
   {
     create: storeMemo.create,
+    compute: (key: string, compute: () => unknown) => requireContext('memo').memo.compute(key as MemoKey, compute as () => never),
     get: (key: MemoKey) => requireContext('memo').memo.get(key),
     set: <TKey extends MemoKey>(key: TKey, value: MemoValue<TKey>) => requireContext('memo').memo.set(key, value),
     has: (key: MemoKey) => requireContext('memo').memo.has(key),
@@ -114,6 +121,8 @@ export const memo: Memo & typeof storeMemo = Object.assign(
 
 /**
  * Returns the options the user passed to the plugin being set up, like `ctx.options`. Runs only in `setup` and `kubb:plugin:setup`.
+ *
+ * @deprecated Use `ctx.options`. Removed in Kubb v6.
  */
 export function useOptions<TFactory extends PluginType = PluginType>(): TFactory['options'] {
   return requireSetupContext('useOptions').options as TFactory['options']
@@ -121,6 +130,8 @@ export function useOptions<TFactory extends PluginType = PluginType>(): TFactory
 
 /**
  * Sets the resolved options of the plugin being set up, like `ctx.setOptions`. Runs only in `setup` and `kubb:plugin:setup`.
+ *
+ * @deprecated Use `ctx.setOptions(options)`. Removed in Kubb v6.
  */
 export function setOptions<TFactory extends PluginType = PluginType>(options: TFactory['resolvedOptions']): void {
   requireSetupContext('setOptions').setOptions(options)
@@ -128,6 +139,8 @@ export function setOptions<TFactory extends PluginType = PluginType>(options: TF
 
 /**
  * Returns the resolved build configuration, like `ctx.config`.
+ *
+ * @deprecated Use `ctx.config`. Removed in Kubb v6.
  */
 export function useConfig(): Config {
   return requireContext('useConfig').config
@@ -135,6 +148,8 @@ export function useConfig(): Config {
 
 /**
  * Returns another plugin from the config, typed through `Kubb.PluginRegistry`, like `ctx.requirePlugin`.
+ *
+ * @deprecated Use `ctx.requirePlugin(name)`. Removed in Kubb v6.
  */
 export function requirePlugin<TName extends PluginName>(name: TName): NormalizedPlugin<ResolvePluginOptions<TName>> {
   return requireContext('requirePlugin').requirePlugin(name) as NormalizedPlugin<ResolvePluginOptions<TName>>

@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import {
-  Hookable,
+  createHookable,
+  type Hookable,
   type CLIOptions,
   type Config,
   Diagnostics,
@@ -418,7 +419,7 @@ export async function run({
   const updateCheck = new AbortController()
   const latestVersion = getLatestVersion(updateCheck.signal)
   const logLevel = logLevelMap[logLevelKey as keyof typeof logLevelMap] ?? logLevelMap.info
-  const hooks = new Hookable<KubbHooks>()
+  const hooks = createHookable<KubbHooks>()
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 

@@ -12,6 +12,7 @@ function createMemo(): Memo {
     return store.get(key)
   }
   return Object.assign(memo, {
+    compute: memo,
     get: (key: string) => store.get(key),
     set: (key: string, value: unknown) => store.set(key, value),
     has: (key: string) => store.has(key),

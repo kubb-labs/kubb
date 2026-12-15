@@ -6,12 +6,12 @@ import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostic
 import type { Storage } from './createStorage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
-import { Driver } from './driver.ts'
+import { createDriver, type Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import type { Harness } from './harness/Harness.ts'
-import { Hookable } from './hookable.ts'
+import { type Hookable, createHookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
@@ -233,7 +233,7 @@ export class Kubb {
 
   constructor(userConfig: UserConfig, options: KubbOptions = {}) {
     this.config = resolveConfig(userConfig)
-    this.hooks = options.hooks ?? new Hookable<KubbHooks>()
+    this.hooks = options.hooks ?? createHookable<KubbHooks>()
     this.#signal = options.signal
     this.#harness = options.harness
   }
@@ -266,7 +266,7 @@ export class Kubb {
    */
   static async *generate(
     configs: Array<UserConfig>,
-    { hooks = new Hookable<KubbHooks>(), signal, harness, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
+    { hooks = createHookable<KubbHooks>(), signal, harness, only, processOutput, force, lockfile }: GenerateConfigsOptions = {},
   ): AsyncGenerator<ConfigGenerateResult, void, void> {
     const sharedByConfig = await detectSharedSchemas({ configs, hooks, harness })
     for (const index of only === undefined ? configs.keys() : [only]) {
@@ -310,7 +310,7 @@ export class Kubb {
 
     // The driver empties `cleanPaths` after the plugins run, right before it writes. A parse or plugin setup
     // failure leaves the previous output in place; a plugin error while generating still empties and writes.
-    const driver = new Driver(config, {
+    const driver = createDriver(config, {
       hooks: this.hooks,
       lockfile,
       signal,

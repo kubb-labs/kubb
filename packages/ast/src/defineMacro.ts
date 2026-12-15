@@ -30,8 +30,9 @@ export function compareMacroOrder(a?: Enforce, b?: Enforce): number {
 }
 
 /**
- * The {@link Visitor} callbacks with `this` typed as the {@link VisitorContext}. A macro callback gets
- * the context both as `this` and as its second argument.
+ * The {@link Visitor} callbacks. A macro callback gets the {@link VisitorContext} as its second argument.
+ *
+ * Reading the context from `this` is deprecated: use the `ctx` argument. Kubb v6 stops binding `this`.
  */
 export type MacroCallbacks = {
   [K in VisitorKey]?: (this: VisitorContext, ...args: Parameters<NonNullable<Visitor[K]>>) => ReturnType<NonNullable<Visitor[K]>>

@@ -462,8 +462,9 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
 
 /**
  * Hooks the driver calls for one plugin while it walks the input: `start`, then every schema, then
- * every operation, then `end`. They never reach the shared hooks bus. Each runs through `withContext`, so
- * `this`, `ctx` and `useKubb()` are the same plugin visit context.
+ * every operation, then `end`. They never reach the shared hooks bus. Each gets the plugin visit context as `ctx`.
+ *
+ * Reading the context from `this` is deprecated: use the `ctx` argument. Kubb v6 stops binding `this`.
  */
 export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
   'kubb:plugin:visit:start'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
@@ -512,7 +513,10 @@ export type Plugin<TFactory extends PluginType = PluginType> = ExtensionNamed & 
 }
 
 /**
- * The object passed to `defineExtension` with `kind: 'plugin'`.
+ * The object passed to `defineExtension` with `kind: 'plugin'`. `setup` and every hook get their context as
+ * the `ctx` argument (for `setup`, the second argument).
+ *
+ * Reading the context from `this` is deprecated: use the `ctx` argument. Kubb v6 stops binding `this`.
  */
 export type PluginDefinition<TFactory extends PluginType = PluginType> = Pick<Plugin<TFactory>, 'dependencies' | 'enforce'> & {
   meta: ExtensionMeta<TFactory['name']>

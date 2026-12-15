@@ -8,7 +8,7 @@ import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, 
 import { normalizeOutput } from './definePlugin.ts'
 import { checkCompatibility, checkDependencies, resolveMeta } from './defineExtension.ts'
 import { kubbContext, withContext } from './composables.ts'
-import { FileManager } from './fileManager.ts'
+import { createFileManager } from './fileManager.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -183,7 +183,7 @@ export class Driver {
    * Plugins should use `this.addFile()` / `this.upsertFile()` (via their context) to
    * add files. This property gives direct read/write access when needed.
    */
-  readonly fileManager = new FileManager()
+  readonly fileManager = createFileManager()
   readonly plugins = new Map<string, NormalizedPlugin>()
   readonly #memo = new Map<string, unknown>()
   readonly memo: Memo = createMemo(this.#memo)
@@ -509,7 +509,7 @@ export class Driver {
           diagnostics.push(...(await this.#walk(visitPlugins)))
           this.#inlineFiles(parsersMap)
 
-          await hooks.callHook('kubb:plugins:end', this.#withFiles({ config }))
+          await hooks.callHook('kubb:plugins:end', this.#withFiles({ config, memo: this.memo }))
 
           // Write every generated file once, after post-processing (barrel etc.) has had its
           // chance to add more. Writing mid-generation measured no faster in practice, so a
@@ -859,4 +859,14 @@ function languageOf(parser: Parser | undefined): InlineLanguage | undefined {
   const inline = parser?.inline
   if (!inline || !('replaceIdentifiers' in inline)) return undefined
   return inline as InlineLanguage
+}
+
+/**
+ * Creates the driver that runs one build of `config`. {@link Kubb} creates it for each build.
+ *
+ * @example
+ * `const driver = createDriver(config, { hooks })`
+ */
+export function createDriver(config: Config, options: DriverOptions): Driver {
+  return new Driver(config, options)
 }

@@ -217,50 +217,107 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
  */
 export function createPrinter<T extends PrinterFactoryOptions = PrinterFactoryOptions>(build: PrinterBuilder<T>): (options?: T['options']) => Printer<T> {
   return (options) => {
-    const { name, options: resolvedOptions, nodes, overrides, print: printOverride } = build((options ?? {}) as T['options'])
-    const merged = overrides ? { ...nodes, ...overrides } : nodes
-
-    const collectedImports: Array<ImportNode> = []
-    const importNode = (node: ImportNode): void => {
-      collectedImports.push(node)
-    }
-    type Context = PrinterHandlerContext<T['output'], T['options']>
-    const withOptions = (current: T['options'], extra?: Partial<T['options']>): T['options'] => (extra ? { ...current, ...extra } : current)
-
-    const dispatch = (table: PrinterPartial<T['output'], T['options']>, node: SchemaNode, options: T['options'], parent?: SchemaNode): T['output'] | null => {
-      const handler = table[node.type]
-      if (!handler) return null
-
-      const context = createContext(options, node, parent)
-      return (handler as (this: Context, node: SchemaNode, ctx: Context) => T['output'] | null).call(context, node, context)
-    }
-
-    // `current` is the node whose handler gets this context, so it becomes the parent of what that handler transforms.
-    function createContext(options: T['options'], current?: SchemaNode, parent?: SchemaNode): Context {
-      const context: Context = {
-        options,
-        parent,
-        import: importNode,
-        transform: (node, extra) => dispatch(merged, node, withOptions(context.options, extra), current),
-        base: (node, extra) => dispatch(nodes, node, withOptions(context.options, extra), parent),
-      }
-      return context
-    }
-
-    const drainImports = () => collectedImports.splice(0)
-
-    const toPrinter = (options: T['options']): Printer<T> => {
-      const root = createContext(options)
-      return {
-        name,
-        options,
-        transform: (node) => root.transform(node),
-        print: (printOverride ? (node: SchemaNode) => printOverride.call(root, node, root) : (node: SchemaNode) => root.transform(node)) as Printer<T>['print'],
-        with: (extra) => toPrinter(withOptions(options, extra)),
-        drainImports,
-      }
-    }
-
-    return toPrinter(resolvedOptions)
+    const { name, options: resolvedOptions, nodes, overrides, print } = build((options ?? {}) as T['options'])
+    const handlers = new PrinterHandlers<T>({ name, nodes, overrides, print })
+    return new SchemaPrinter(handlers, resolvedOptions)
   }
+}
+
+type Handler<T extends PrinterFactoryOptions> = (this: PrinterContext<T>, node: SchemaNode, ctx: PrinterContext<T>) => T['output'] | null
+
+function withOptions<TOptions extends object>(current: TOptions, extra?: Partial<TOptions>): TOptions {
+  return extra ? { ...current, ...extra } : current
+}
+
+/**
+ * The handler tables and the import list one printer and every `printer.with()` copy of it share.
+ */
+class PrinterHandlers<T extends PrinterFactoryOptions> {
+  readonly name: T['name']
+  readonly #nodes: PrinterPartial<T['output'], T['options']>
+  readonly #merged: PrinterPartial<T['output'], T['options']>
+  readonly #print: ReturnType<PrinterBuilder<T>>['print']
+  readonly #imports: Array<ImportNode> = []
+
+  constructor({ name, nodes, overrides, print }: Pick<ReturnType<PrinterBuilder<T>>, 'name' | 'nodes' | 'overrides' | 'print'>) {
+    this.name = name
+    this.#nodes = nodes
+    this.#merged = overrides ? { ...nodes, ...overrides } : nodes
+    this.#print = print
+  }
+
+  /** Runs the handler for `node.type` from the merged table, or from the built-in `nodes` when `base` is set. */
+  dispatch({ node, options, parent, base = false }: { node: SchemaNode; options: T['options']; parent?: SchemaNode; base?: boolean }): T['output'] | null {
+    const handler = (base ? this.#nodes : this.#merged)[node.type] as Handler<T> | undefined
+    if (!handler) return null
+
+    const context = new PrinterContext(this, { options, current: node, parent })
+    return handler.call(context, node, context)
+  }
+
+  print(node: SchemaNode, root: PrinterContext<T>): T['printOutput'] | null {
+    return this.#print ? this.#print.call(root, node, root) : root.transform(node)
+  }
+
+  addImport(node: ImportNode): void {
+    this.#imports.push(node)
+  }
+
+  drainImports(): Array<ImportNode> {
+    return this.#imports.splice(0)
+  }
+}
+
+/**
+ * The context a handler receives as its second argument and as `this`. Its members are arrow
+ * functions, so a handler can destructure them (`const { transform } = ctx`).
+ */
+class PrinterContext<T extends PrinterFactoryOptions> implements PrinterHandlerContext<T['output'], T['options']> {
+  options: T['options']
+  readonly parent: SchemaNode | undefined
+  readonly #handlers: PrinterHandlers<T>
+  // The node whose handler gets this context, so it becomes the parent of what that handler transforms.
+  readonly #current: SchemaNode | undefined
+
+  constructor(handlers: PrinterHandlers<T>, { options, current, parent }: { options: T['options']; current?: SchemaNode; parent?: SchemaNode }) {
+    this.#handlers = handlers
+    this.options = options
+    this.#current = current
+    this.parent = parent
+  }
+
+  transform = (node: SchemaNode, extra?: Partial<T['options']>): T['output'] | null =>
+    this.#handlers.dispatch({ node, options: withOptions(this.options, extra), parent: this.#current })
+
+  base = (node: SchemaNode, extra?: Partial<T['options']>): T['output'] | null =>
+    this.#handlers.dispatch({ node, options: withOptions(this.options, extra), parent: this.parent, base: true })
+
+  import = (node: ImportNode): void => {
+    this.#handlers.addImport(node)
+  }
+}
+
+/**
+ * The printer `createPrinter` returns. Its members are arrow functions, so `nodes.map(printer.print)` works.
+ */
+class SchemaPrinter<T extends PrinterFactoryOptions> implements Printer<T> {
+  readonly name: T['name']
+  readonly options: T['options']
+  readonly #handlers: PrinterHandlers<T>
+  readonly #root: PrinterContext<T>
+
+  constructor(handlers: PrinterHandlers<T>, options: T['options']) {
+    this.#handlers = handlers
+    this.name = handlers.name
+    this.options = options
+    this.#root = new PrinterContext(handlers, { options })
+  }
+
+  transform = (node: SchemaNode): T['output'] | null => this.#root.transform(node)
+
+  print = (node: SchemaNode): T['printOutput'] | null => this.#handlers.print(node, this.#root)
+
+  with = (extra: Partial<T['options']>): Printer<T> => new SchemaPrinter(this.#handlers, withOptions(this.options, extra))
+
+  drainImports = (): Array<ImportNode> => this.#handlers.drainImports()
 }

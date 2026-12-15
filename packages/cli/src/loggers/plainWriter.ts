@@ -13,38 +13,49 @@ export const SYMBOLS = { info: 'ℹ', warn: '⚠', error: '✗', step: '◇' } a
  * its own while single lines stay together.
  */
 export function createPlainWriter(write: (line: string) => void): LoggerWriter {
-  let previous: 'line' | 'block' | undefined
-  function print(text: string): void {
-    const kind = text.includes('\n') ? 'block' : 'line'
-    const gap = previous === 'block' || (kind === 'block' && previous === 'line')
-    previous = kind
-    write(stripVTControlCharacters(gap ? `\n${text}` : text))
+  return new PlainWriter(write)
+}
+
+/**
+ * The writer `createPlainWriter` returns. Its members are arrow functions, so a caller can spread it or pass one on.
+ */
+class PlainWriter implements LoggerWriter {
+  readonly mode = 'plain' as const
+  readonly #write: (line: string) => void
+  #previous: 'line' | 'block' | undefined
+
+  constructor(write: (line: string) => void) {
+    this.#write = write
   }
 
-  return {
-    mode: 'plain',
-    group: print,
-    groupEnd: print,
-    step: (text) => print(`${SYMBOLS.step} ${text}`),
-    info: print,
-    success: print,
-    warn: print,
-    error: (text) => print(`${SYMBOLS.error} ${text}`),
-    block: (lines) => print(lines.join('\n')),
-    raw: (lines) => print(lines.join('\n')),
-    diagnostic: (lines) => print(lines.join('\n')),
-    update: (lines, title) => print([title, ...lines].join('\n')),
-    spinner: () => ({
-      start: print,
-      message: print,
-      clear: () => {},
-      stop: (text) => text && print(text),
-      error: (text) => print(`${SYMBOLS.error} ${text}`),
-    }),
-    progress: () => ({
-      start: print,
-      advance: print,
-      stop: (text) => text && print(text),
-    }),
+  #print = (text: string): void => {
+    const kind = text.includes('\n') ? 'block' : 'line'
+    const gap = this.#previous === 'block' || (kind === 'block' && this.#previous === 'line')
+    this.#previous = kind
+    this.#write(stripVTControlCharacters(gap ? `\n${text}` : text))
   }
+
+  group = this.#print
+  groupEnd = this.#print
+  info = this.#print
+  success = this.#print
+  warn = this.#print
+  step: LoggerWriter['step'] = (text) => this.#print(`${SYMBOLS.step} ${text}`)
+  error: LoggerWriter['error'] = (text) => this.#print(`${SYMBOLS.error} ${text}`)
+  block: LoggerWriter['block'] = (lines) => this.#print(lines.join('\n'))
+  raw: LoggerWriter['raw'] = (lines) => this.#print(lines.join('\n'))
+  diagnostic: LoggerWriter['diagnostic'] = (lines) => this.#print(lines.join('\n'))
+  update: LoggerWriter['update'] = (lines, title) => this.#print([title, ...lines].join('\n'))
+  spinner: LoggerWriter['spinner'] = () => ({
+    start: this.#print,
+    message: this.#print,
+    clear: () => {},
+    stop: (text) => text && this.#print(text),
+    error: (text) => this.#print(`${SYMBOLS.error} ${text}`),
+  })
+  progress: LoggerWriter['progress'] = () => ({
+    start: this.#print,
+    advance: this.#print,
+    stop: (text) => text && this.#print(text),
+  })
 }
