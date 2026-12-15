@@ -151,7 +151,7 @@ async function pickToAdd({
     })
 
   const installed = await readInstalledPackages({ root: cwd })
-  // The extensions that ship with `kubb` count as installed, as `kubb list` and Kubb Studio count them.
+  // The extensions that ship with `kubb` count as installed, as Kubb Studio counts them.
   const packages = new Set([...installed.map((item) => item.package), ...BUNDLED_PACKAGES])
   const addable = entries.filter((entry) => !packages.has(entry.artifact.package))
   if (!addable.length) {
