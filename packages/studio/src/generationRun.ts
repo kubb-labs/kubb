@@ -218,7 +218,7 @@ async function keepRun({ run, files }: { run: RunOptions; files: Awaited<ReturnT
 // The diff only adds to the result, so a failure to build it leaves `diff` unset rather than failing the run.
 async function diffRun({ run, files, hashes }: { run: RunOptions; files: SourceFiles; hashes: Record<string, string> }): Promise<GenerateResult['diff']> {
   try {
-    return await diffWithKept({ generations: run.mode.generations, files, hashes })
+    return await diffWithKept({ runId: run.input.run.id, generations: run.mode.generations, files, hashes })
   } catch (error) {
     await run.context.warn({ message: `Could not diff this generation against the previous one: ${getErrorMessage(error)}` })
     return undefined

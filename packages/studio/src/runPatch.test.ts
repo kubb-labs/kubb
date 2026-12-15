@@ -15,10 +15,10 @@ async function addRun({ store, runId, files }: { store: GenerationStore; runId: 
 }
 
 /** Keeps `files` as the next run, without adding it, and diffs it against the store. */
-async function diffNext({ store, files }: { store: GenerationStore; files: Record<string, string> }) {
+async function diffNext({ store, files, runId = 'next' }: { store: GenerationStore; files: Record<string, string>; runId?: string }) {
   const source = await sourceFiles(files)
-  const { hashes } = await store.keep({ runId: 'next', files: source, maxSetMb: 1 })
-  return diffWithKept({ generations: store, files: source, hashes })
+  const { hashes } = await store.keep({ runId, files: source, maxSetMb: 1 })
+  return diffWithKept({ runId, generations: store, files: source, hashes })
 }
 
 const lines = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => `${prefix} ${index}`).join('\n') + '\n'
@@ -42,6 +42,13 @@ describe('diffWithKept', () => {
         },
       ],
     })
+  })
+
+  it('sends no diff when the run reuses the id of the latest kept set, since keeping it replaced the base', async () => {
+    const store = createGenerationStore({ storage: memoryStorage(), maxCount: 4, maxMb: 10 })
+    await addRun({ store, runId: 'run-1', files: { 'pet.ts': 'one\n' } })
+
+    await expect(diffNext({ store, runId: 'run-1', files: { 'pet.ts': 'two\n' } })).resolves.toBeUndefined()
   })
 
   it('leaves out added, deleted and unchanged files', async () => {

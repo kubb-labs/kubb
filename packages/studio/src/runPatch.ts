@@ -47,20 +47,24 @@ export function diffFiles(pairs: Array<FilePair>): Array<FileDiff> {
 /**
  * The diff of the files a run modified against the latest output set `generations` kept with content. Call it before
  * the run is added to the store. Added and deleted files are left out, and the first {@link MAX_DIFF_FILES} by path
- * are diffed. `undefined` when no earlier set kept its content.
+ * are diffed. `undefined` when no earlier set kept its content, or when the latest set is this run's own: a reused run id
+ * means `keep` already replaced the base, so the diff would compare the run with itself.
  */
 export async function diffWithKept({
+  runId,
   generations,
   files,
   hashes,
 }: {
+  /** The id of the run being diffed. */
+  runId: string
   generations: GenerationStore
   files: SourceFiles
   /** The content hash of each file of the run, as `GenerationStore.keep` returns them. */
   hashes: Record<string, string>
 }): Promise<GenerateResult['diff']> {
   const base = await generations.latest()
-  if (!base) return undefined
+  if (!base || base.runId === runId) return undefined
 
   const modified = Object.keys(hashes)
     .filter((relative) => base.output.hashes[relative] !== undefined && base.output.hashes[relative] !== hashes[relative])
