@@ -1,5 +1,51 @@
 # Changelog
 
+## v5.41.7 — Dec 15, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Remove `kubb search` and `kubb list`. Find extensions on the [registry](https://kubb.dev/extensions), and run `kubb update` to see and apply updates. Kubb Studio's MCP tools `kubb_search_extensions` and `kubb_list_extensions` stay. ([#5030](https://github.com/kubb-labs/kubb/pull/5030), [`2c18a83`](https://github.com/kubb-labs/kubb/commit/2c18a83ab4014c4bb7710bb74c0052844f0f2eb6))
+- `kubb studio list` and the other CLI tables now line up when a cell is colored. ([#5031](https://github.com/kubb-labs/kubb/pull/5031), [`efc6b05`](https://github.com/kubb-labs/kubb/commit/efc6b055e1eef66c3e311bb58189f720362723ef))
+- Update `yuku` to 0.30.2. ([#5027](https://github.com/kubb-labs/kubb/pull/5027), [`b3a839e`](https://github.com/kubb-labs/kubb/commit/b3a839e08834ccfb3f49776d96c87c8814fcb021))
+
+### @kubb/parser-ts
+
+#### Bug Fixes
+
+- Update `yuku` to 0.30.2. ([#5027](https://github.com/kubb-labs/kubb/pull/5027), [`b3a839e`](https://github.com/kubb-labs/kubb/commit/b3a839e08834ccfb3f49776d96c87c8814fcb021))
+
+### @kubb/sandbox
+
+#### Bug Fixes
+
+- Update `unkernel` to 0.3.0-261211-8c60aa6. ([#5027](https://github.com/kubb-labs/kubb/pull/5027), [`b3a839e`](https://github.com/kubb-labs/kubb/commit/b3a839e08834ccfb3f49776d96c87c8814fcb021))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Update `yuku` to 0.30.2. ([#5027](https://github.com/kubb-labs/kubb/pull/5027), [`b3a839e`](https://github.com/kubb-labs/kubb/commit/b3a839e08834ccfb3f49776d96c87c8814fcb021))
+
+### kubb
+
+#### Bug Fixes
+
+- Remove `kubb search` and `kubb list`. Find extensions on the [registry](https://kubb.dev/extensions), and run `kubb update` to see and apply updates. Kubb Studio's MCP tools `kubb_search_extensions` and `kubb_list_extensions` stay. ([#5030](https://github.com/kubb-labs/kubb/pull/5030), [`2c18a83`](https://github.com/kubb-labs/kubb/commit/2c18a83ab4014c4bb7710bb74c0052844f0f2eb6))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Update `yuku` to 0.30.2. ([#5027](https://github.com/kubb-labs/kubb/pull/5027), [`b3a839e`](https://github.com/kubb-labs/kubb/commit/b3a839e08834ccfb3f49776d96c87c8814fcb021))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.6 — Dec 14, 2026
 
 ### @kubb/adapter-oas
