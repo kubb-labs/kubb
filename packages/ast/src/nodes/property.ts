@@ -1,36 +1,8 @@
 import { nodeKinds } from '../constants.ts'
 import { applyOptionality } from '../optionality.ts'
-import type { BaseNode } from './base.ts'
-import type { SchemaNode } from './schema.ts'
+import type { PropertyNode } from '../generated/nodes.ts'
 
-/**
- * AST node representing one named object property.
- *
- * @example
- * ```ts
- * const property: PropertyNode = {
- *   kind: 'Property',
- *   name: 'id',
- *   schema: createSchema({ type: 'integer' }),
- *   required: true,
- * }
- * ```
- */
-export type PropertyNode = BaseNode & {
-  kind: 'Property'
-  /**
-   * Property key.
-   */
-  name: string
-  /**
-   * Property schema.
-   */
-  schema: SchemaNode
-  /**
-   * Whether the property is required.
-   */
-  required: boolean
-}
+export type { PropertyNode } from '../generated/nodes.ts'
 
 /**
  * Loosely-typed property accepted by `createProperty`, with `required` optional.

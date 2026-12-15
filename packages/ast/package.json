@@ -150,6 +150,7 @@
   },
   "scripts": {
     "build": "tsdown",
+    "generate": "node scripts/generate.ts",
     "start": "tsdown --watch",
     "typecheck": "tsc"
   },

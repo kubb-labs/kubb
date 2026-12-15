@@ -1,14 +1,12 @@
 import { nodeKinds } from './constants.ts'
+import { schemaCheckKeys, VISITOR_KEY_BY_KIND, VISITOR_KEYS, type Visitor } from './generated/visitor.ts'
 import type { Node } from './nodes/index.ts'
-import type { InputNode } from './nodes/input.ts'
-import type { NodeKind } from './nodes/base.ts'
-import type { OperationNode } from './nodes/operation.ts'
-import type { ParameterNode } from './nodes/parameter.ts'
-import type { PropertyNode } from './nodes/property.ts'
-import type { ResponseNode } from './nodes/response.ts'
 import type { SchemaNode } from './nodes/schema.ts'
 import { getEmbeddedJson } from './schema/embeddedJson.ts'
 import { isRecord } from './utils/isRecord.ts'
+
+export { visitorKeys } from './generated/visitor.ts'
+export type { Visitor, VisitorKey } from './generated/visitor.ts'
 
 /**
  * Traversal depth for AST visitor utilities.
@@ -18,44 +16,6 @@ import { isRecord } from './utils/isRecord.ts'
  * - `'deep'` recursively visits all descendant nodes, including schema subtrees.
  */
 export type VisitorDepth = 'shallow' | 'deep'
-
-/**
- * Child node fields per node kind, in traversal order (Babel's `VISITOR_KEYS`).
- */
-const VISITOR_KEYS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
-  Input: ['schemas', 'operations'],
-  Operations: ['operations'],
-  Operation: ['parameters', 'requestBody', 'responses'],
-  RequestBody: ['content'],
-  Content: ['schema', 'stream'],
-  Response: ['content', 'headers'],
-  Schema: ['properties', 'items', 'members', 'additionalProperties', 'patternProperties', 'propertyNames', 'rest'],
-  Property: ['schema'],
-  Parameter: ['schema'],
-}
-
-/**
- * Schema fields that hold checks rather than shape: the `conditionals` entries, `contains` and a string's `content`.
- * `transform` and `collect` skip them, and `visitChildNodes` walks them with `checks: true`.
- */
-const schemaCheckKeys = ['conditionals', 'contains', 'content'] as const
-
-/** Visitor callback names in traversal order, the keys of {@link Visitor}. */
-export const visitorKeys = ['input', 'operation', 'schema', 'property', 'parameter', 'response'] as const
-
-export type VisitorKey = (typeof visitorKeys)[number]
-
-/**
- * Maps a node kind to the matching visitor callback name.
- */
-const VISITOR_KEY_BY_KIND: Partial<Record<NodeKind, VisitorKey>> = {
-  Input: 'input',
-  Operation: 'operation',
-  Schema: 'schema',
-  Property: 'property',
-  Parameter: 'parameter',
-  Response: 'response',
-}
 
 /**
  * Traversal context passed as the second argument to every visitor callback.
@@ -74,41 +34,6 @@ export type VisitorContext = {
    * Parent node of the currently visited node. For the root node, this is `undefined`.
    */
   parent?: Node
-}
-
-/**
- * Synchronous visitor consumed by `transform`. Each optional callback runs
- * for the matching node type. Return a new node to replace it, or `undefined`
- * to leave it untouched.
- *
- * Plugins typically expose `transformer` so users can supply a `Visitor` that
- * rewrites the AST before printing.
- *
- * @example Prefix every operationId
- * ```ts
- * const visitor: Visitor = {
- *   operation(node) {
- *     return { ...node, operationId: `api_${node.operationId}` }
- *   },
- * }
- * ```
- *
- * @example Strip schema descriptions
- * ```ts
- * const visitor: Visitor = {
- *   schema(node) {
- *     return { ...node, description: undefined }
- *   },
- * }
- * ```
- */
-export type Visitor = {
-  input?(node: InputNode, context: VisitorContext): undefined | null | InputNode
-  operation?(node: OperationNode, context: VisitorContext): undefined | null | OperationNode
-  schema?(node: SchemaNode, context: VisitorContext): undefined | null | SchemaNode
-  property?(node: PropertyNode, context: VisitorContext): undefined | null | PropertyNode
-  parameter?(node: ParameterNode, context: VisitorContext): undefined | null | ParameterNode
-  response?(node: ResponseNode, context: VisitorContext): undefined | null | ResponseNode
 }
 
 /**
