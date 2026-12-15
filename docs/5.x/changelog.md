@@ -9,6 +9,59 @@ outline: 2
 
 # Changelog
 
+## v5.41.6 — Dec 14, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Reporters are removed. Kubb prints a rich view in a terminal and plain text in CI and for AI agents. `kubb generate` and `kubb validate` drop `--reporter`, the JSON report, the HTML report, and the `.kubb` log file. To upgrade, drop `reporters` from your config and `--reporter` from your scripts. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [#5012](https://github.com/kubb-labs/kubb/pull/5012))
+- `kubb self-update` is removed. Update the `kubb` package with your own package manager, then run `kubb update`. ([#5009](https://github.com/kubb-labs/kubb/pull/5009))
+- `kubb add` adds only the ids you pass, and warns about a required plugin the config lacks instead of adding it. Run `kubb add plugin-ts plugin-zod` to add both. ([#5010](https://github.com/kubb-labs/kubb/pull/5010))
+- `kubb remove` refuses only a plugin that another plugin lists in `dependencies`, not the only provider of a capability. ([#5010](https://github.com/kubb-labs/kubb/pull/5010))
+- `kubb studio` drops the deprecated `--allow-install`, `--allow-save-input`, and `--allow-read-ast` flags. Use `--allow-add`, `--allow-input-edit`, and `--allow-read-input`. ([#5010](https://github.com/kubb-labs/kubb/pull/5010))
+- `kubb update` no longer offers to regenerate after the install. Run `kubb generate` afterward. ([#5010](https://github.com/kubb-labs/kubb/pull/5010))
+- `kubb generate --watch` prints the time of each rebuild, and Ctrl+C stops watching instead of the `r` and `q` keys. ([#5010](https://github.com/kubb-labs/kubb/pull/5010))
+- The help for an expired Kubb Studio pairing code names `kubb_start_runner` as the MCP tool that gives a new code. ([#5013](https://github.com/kubb-labs/kubb/pull/5013))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- `createReporter`, `cliReporter`, `jsonReporter`, and the `Reporter` types are removed. `printSummary` prints one config's summary. ([#5011](https://github.com/kubb-labs/kubb/pull/5011), [#5012](https://github.com/kubb-labs/kubb/pull/5012))
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- A `oneOf` or `anyOf` of `const` and `title` members reads as a named enum in OpenAPI 3.2 documents too. ([#5007](https://github.com/kubb-labs/kubb/pull/5007))
+- `@readme/openapi-parser` is updated to 12, and other runtime dependencies to their latest minor and patch versions, across all packages. ([#5014](https://github.com/kubb-labs/kubb/pull/5014))
+
+### @kubb/ast
+
+#### Bug Fixes
+
+- The unused `ast.json` namespace and its `@kubb/ast/json` export are removed. ([#5007](https://github.com/kubb-labs/kubb/pull/5007))
+
+## v5.41.5 — Dec 11, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- In OpenAPI 3.1, a base schema with a `discriminator` mapping types its discriminator property as the mapped values plus its own schema name, such as `'circle' | 'Base'`, so the base stays valid on its own. Children that extend it through `allOf` stay narrowed to their own values. Swagger 2.0 and OpenAPI 3.0 output does not change. ([#5000](https://github.com/kubb-labs/kubb/pull/5000))
+- Kubb reports the `KUBB_INFERRED_TYPE` warning, with the schema name, when a schema has no `type` and Kubb infers a string or number from keywords such as `minLength`, `pattern`, or `minimum`. Add `type` to the schema to silence it. ([#5000](https://github.com/kubb-labs/kubb/pull/5000))
+- For Swagger 2.0 and OpenAPI 3.0 documents, the loader removes a boolean `exclusiveMinimum` or `exclusiveMaximum` and adds `null` to the `enum` of a nullable schema. Output only changes for an empty `enum` on a nullable schema, which now holds `null`. ([#5001](https://github.com/kubb-labs/kubb/pull/5001))
+
+## v5.41.4 — Dec 11, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- `format`, length, range, and item-count keywords next to a `$ref`, or next to a one-member `allOf` around one, merge into a plain string, number, or array target, so plugins such as `@kubb/plugin-zod` print them instead of dropping them. In Swagger 2.0 and OpenAPI 3.0 documents, keywords next to a bare `$ref` stay ignored. ([#4999](https://github.com/kubb-labs/kubb/pull/4999))
+- Fix `Maximum call stack size exceeded` in 5.41.3 for a discriminated union whose member includes the same union, such as an `And` filter whose `matches` lists every filter. ([#4997](https://github.com/kubb-labs/kubb/pull/4997))
+
 ## v5.41.3 — Dec 11, 2026
 
 ### @kubb/adapter-oas
