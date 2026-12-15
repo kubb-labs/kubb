@@ -35,12 +35,11 @@ export const resolver = createResolver<PluginType<'plugin-example', object, obje
 })
 ```
 
-Other plugins read it with `getResolver(name)`:
+Other plugins read it with `ctx.getResolver(name)` in `setup`, a printer factory, or a template. Elsewhere, pass the build memo: `getResolver(name, ctx.memo)` from `kubb/kit`.
 
-- In any plugin hook it reads the running hook's memo. Outside a hook, pass the memo as second argument.
 - Without a stored resolver, it stores and returns the plugin's default.
 - After setup, a name that is neither a plugin in the config nor provided throws `KUBB_PLUGIN_NOT_FOUND`.
-- Reading a resolver in setup before its plugin's `setResolver` runs keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
+- Reading a resolver in setup before its plugin's `ctx.setResolver` runs keeps the default and warns with `KUBB_PLUGIN_WARNING`. Read it in a template or later hook.
 
 ### Built-in members {#auto-injected-resolver-defaults}
 
@@ -83,7 +82,7 @@ resolver.resolveName({ key: ['operation', 'POST', '/containers', 'body'], name: 
 
 ## Reusable resolver parts {#resolver-parts}
 
-A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or pass `setResolver([resolverReactQuery, resolverHook])`, where later parts win per method.
+A resolver part, such as one namespace or a `file` rule, merges into any plugin's resolver. `defineResolver(part)` types `this` as the full resolver plus the part, with no runtime effect. Name exports `resolver<Name>`. Spread parts into `createResolver`, or pass `ctx.setResolver([resolverReactQuery, resolverHook])`, where later parts win per method.
 
 | Part from `kubb/kit`          | Adds                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------- |
@@ -111,7 +110,7 @@ type ResolverPatch = {
 ```
 
 - Write methods as regular functions, so `this` is the merged resolver.
-- `file.name` names a node's file before casing, and `undefined` keeps the `operationId` or schema `name`. `exportName` is the name another plugin imports with [`from`](/docs/5.x/reference/kit/templates#from), for a plugin that writes several files per node. `file()` and `from()` both read it, so files and imports match, including any [`Operation` suffix](/docs/5.x/reference/kit/templates#file).
+- `file.name` names a node's file before casing, and `undefined` keeps the `operationId` or schema `name`. `exportName` is the name another plugin imports with [`ctx.from`](/docs/5.x/reference/kit/templates#from), for a plugin that writes several files per node. `ctx.file()` and `ctx.from()` both read it, so files and imports match, including any [`Operation` suffix](/docs/5.x/reference/kit/templates#file).
 - Kubb resolves the `file.path` result against the root `output.path`, and it must stay inside. `output` is the plugin's own.
 - `file.baseName` and `file.path` must be deterministic, since `resolver.imports` caches each import path for the build.
 - `this.default.name` always applies `camelCase`. Use [`casing`](/docs/5.x/reference/kit#casing) for others.

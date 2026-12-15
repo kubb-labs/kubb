@@ -46,14 +46,14 @@ Every node has a `kind`, and schema nodes also have a `type`. See [AST and node 
 
 ## Plugins {#plugins}
 
-Each plugin owns one output. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`, and its `setup` registers templates, a resolver, and macros.
+Each plugin owns one output. [`defineExtension({ kind: 'plugin' })`](/docs/5.x/reference/kit/plugins) returns the factory you call in `kubb.config.ts`, and its `setup` registers templates, a resolver, and macros through its `ctx` argument.
 
 ::plugin-anatomy
 ::
 
 ### Templates {#templates}
 
-A template turns AST nodes of one kind into files. `render` returns JSX for a [renderer](#renderers), or `FileNode`s. See [Templates](/docs/5.x/reference/kit/templates).
+A template turns AST nodes of one kind into files. `render` gets each node and the template context as `ctx`, and returns JSX for a [renderer](#renderers), or `FileNode`s. A `FileNode` is the output every renderer produces, so a template that returns one does not depend on JSX. See [Templates](/docs/5.x/reference/kit/templates).
 
 | `kind`       | `render` runs                                          |
 | ------------ | ------------------------------------------------------ |
@@ -71,7 +71,7 @@ A macro rewrites AST nodes before one plugin's templates see them. A printer tur
 
 ### Renderers {#renderers}
 
-A renderer turns a template's elements into `FileNode`s. The default `jsxRenderer` from `kubb/jsx` renders JSX without React. Pass another with `addTemplate(template, { renderer })`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
+A renderer turns a template's elements into `FileNode`s. The default `jsxRenderer` from `kubb/jsx` renders JSX without React. Pass another with `ctx.addTemplate(template, { renderer })` in `setup`. See [JSX renderer](/docs/5.x/reference/jsx#renderers).
 
 ### Lifecycle {#lifecycle}
 

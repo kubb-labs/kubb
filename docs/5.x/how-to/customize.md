@@ -118,7 +118,7 @@ export const macroUntagged = defineMacro({
 
 Pass the macro in the `macros` option of every plugin that should see the change, as the next section shows. Macros run per plugin and never change the nodes another plugin sees.
 
-In your own plugin, call [`addMacro`](/docs/5.x/reference/kit/plugins) in `setup` and pass it the user's `macros` option. Within one `enforce` group, macros run in the order added, so the user's macros run after the plugin's.
+In your own plugin, call [`ctx.addMacro`](/docs/5.x/reference/kit/plugins#setup-context) in `setup` and pass it the user's `macros` option. Within one `enforce` group, macros run in the order added, so the user's macros run after the plugin's.
 
 ::
 

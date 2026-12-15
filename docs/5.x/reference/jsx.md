@@ -17,7 +17,9 @@ navigation:
 
 ## Renderers {#renderers}
 
-A renderer turns template output into `FileNode`s. Kit uses `jsxRenderer` by default, so `addTemplate(template)` covers JSX templates and ones that return `FileNode`s from `ast.factory`. Pass `addTemplate(template, { renderer })` for another renderer, or `renderer: null` to skip rendering.
+A renderer turns template output into `FileNode`s. Kit uses `jsxRenderer` by default, so `ctx.addTemplate(template)` covers JSX templates and ones that return `FileNode`s from `ast.factory`. Pass `ctx.addTemplate(template, { renderer })` for another renderer, or `renderer: null` to skip rendering.
+
+JSX is the default in v5, not a requirement. A template that returns `FileNode`s writes the same files without `kubb/jsx`, so it stays portable to other renderers.
 
 > [!WARNING]
 > `jsxRenderer` does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the render with [`KUBB_RENDER_FAILED`](/docs/5.x/reference/diagnostics#kubb-render-failed).

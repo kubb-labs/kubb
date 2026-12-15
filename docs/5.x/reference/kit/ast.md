@@ -110,7 +110,7 @@ A macro is a named transform that rewrites nodes before printing. `defineMacro` 
 
 ### Macro options and callbacks {#macro-options-and-callbacks}
 
-A macro has the callbacks of an [`ast.node`](#visitors) visitor. `match` returning `false` skips a node. Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument, and returns a replacement node, or `undefined` or `null` to keep the original.
+A macro has the callbacks of an [`ast.node`](#visitors) visitor. `match` returning `false` skips a node. Each callback gets the visitor context, with the node's `parent`, as its second argument, and returns a replacement node, or `undefined` or `null` to keep the original. Reading the context from `this` is deprecated, and Kubb v6 stops binding it.
 
 ```typescript [Type definition]
 type Macro = {
@@ -218,7 +218,7 @@ A handler, and the root `print` override, gets the context as `this` and as an o
 | `this.parent`                    | The schema whose handler called `this.transform`, `undefined` at the root |
 | `this.import(node)`              | Declares an import, as an `ast.factory.createImport()` node               |
 
-Options passed to `this.transform` or `this.base` apply over `this.options` to that child only. During a build, a handler can take another plugin's names from [`from()`](/docs/5.x/reference/kit/templates#from) and pass each `name.import` to `this.import`, so a printer needs no `resolver` option. Outside a build, such as in a test, `from()` reports `KUBB_NO_CONTEXT`, so wrap the call in `withContext` with a mocked context.
+Options passed to `this.transform` or `this.base` apply over `this.options` to that child only. During a build, the printer factory you register with `ctx.setPrinter` gets `ctx.from`. A handler can take another plugin's names from it and pass each `name.import` to `this.import`, so a printer needs no `resolver` option. The free [`from()`](/docs/5.x/reference/kit/templates#from) still works in a handler, but it is deprecated.
 
 > [!IMPORTANT]
 > The built-in templates collect those imports. A custom template must call `printer.drainImports()` after printing.

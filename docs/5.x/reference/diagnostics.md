@@ -208,9 +208,9 @@ A package that Kubb or an extension loads at run time is missing or broken.
 
 ### KUBB_MOVED_TO_KIT {#kubb-moved-to-kit}
 
-Code called a helper such as `defineResolver` or `addGenerator` from `@kubb/core` instead of `@kubb/kit` ([Deprecations](/docs/5.x/reference/deprecations#kubb-core)). `@kubb/kit` 5.23.1 does this, so it fails with a newer `@kubb/core`. So does `ctx.driver.getResolver(name)` for a plugin without a `setResolver` resolver.
+Code called a helper such as `defineResolver` or `addGenerator` from `@kubb/core` instead of `@kubb/kit` ([Deprecations](/docs/5.x/reference/deprecations#kubb-core)). `@kubb/kit` 5.23.1 does this, so it fails with a newer `@kubb/core`. So does `ctx.driver.getResolver(name)` for a plugin without a `ctx.setResolver` resolver.
 
-**Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in a template, or `getResolver(name)` from `kubb/kit` elsewhere. For a plugin, run `pnpm update "@kubb/*"`.
+**Fix:** Import from `kubb/kit`. Use `ctx.getResolver(name)` in `setup` or a template, or `getResolver(name, ctx.memo)` from `kubb/kit` elsewhere. For a plugin, run `pnpm update "@kubb/*"`.
 
 ### KUBB_NO_CONTEXT {#kubb-no-context}
 
@@ -223,7 +223,7 @@ A composable ran outside the hook it needs. The message names it.
 | `kubb/kit` setup composables: `addTemplate()`, `setResolver()`, `addMacro()`, `setPrinter()`, `provide()` | `setup` or `kubb:plugin:setup` of a plugin from `kubb/kit`'s `defineExtension`, not `@kubb/core`'s |
 | `file()`, `from()`                                                                                        | A generator or a printer factory                                                                   |
 
-**Fix:** Call it inside that hook, or code it awaits, in a plugin from `kubb/kit`'s `defineExtension`.
+**Fix:** Use the method on the hook's `ctx` argument instead, such as `ctx.addTemplate()`, `ctx.file()`, or `ctx.memo.compute()`. Every composable in the table except `memo` is deprecated, and [Composables](/docs/5.x/reference/kit/context#composables) lists each replacement. Setup methods such as `ctx.addTemplate()` exist only in a plugin from `kubb/kit`'s `defineExtension`.
 
 ### KUBB_PARSER_FAILED {#kubb-parser-failed}
 

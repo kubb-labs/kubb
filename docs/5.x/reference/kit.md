@@ -19,21 +19,21 @@ navigation:
 
 An adapter reads the spec into the AST, templates turn it into files, a resolver names them, parsers print them, and storage writes them.
 
-| Part                                                     | Entry points                                                        |
-| -------------------------------------------------------- | ------------------------------------------------------------------- |
-| [Plugins](/docs/5.x/reference/kit/plugins)               | `defineExtension({ kind: 'plugin' })`, `addTemplate`, `setResolver` |
-| [Adapters](/docs/5.x/reference/kit/adapters)             | `defineExtension({ kind: 'adapter' })`                              |
-| [Parsers](/docs/5.x/reference/kit/parsers)               | `defineExtension({ kind: 'parser' })`                               |
-| [Templates](/docs/5.x/reference/kit/templates)           | `defineTemplate`                                                    |
-| [Resolvers](/docs/5.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                                        |
-| [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `createPrinter`, `defineMacro`                               |
-| [JSX renderer](/docs/5.x/reference/jsx)                  | `jsxRenderer`, `createRenderer`                                     |
-| [Storage](/docs/5.x/reference/kit/storage)               | `createStorage`, `fsStorage`, `memoryStorage`                       |
-| [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                                         |
-| [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                                             |
-| [Context](/docs/5.x/reference/kit/context)               | `withContext`, `useKubb`, composables                               |
-| [Extension manifest](/docs/5.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`                        |
-| [Extension docs](/docs/5.x/reference/kit/extension-docs) | `docs/` folder                                                      |
+| Part                                                     | Entry points                                                                |
+| -------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [Plugins](/docs/5.x/reference/kit/plugins)               | `defineExtension({ kind: 'plugin' })`, `ctx.addTemplate`, `ctx.setResolver` |
+| [Adapters](/docs/5.x/reference/kit/adapters)             | `defineExtension({ kind: 'adapter' })`                                      |
+| [Parsers](/docs/5.x/reference/kit/parsers)               | `defineExtension({ kind: 'parser' })`                                       |
+| [Templates](/docs/5.x/reference/kit/templates)           | `defineTemplate`                                                            |
+| [Resolvers](/docs/5.x/reference/kit/resolvers)           | `createResolver`, `Resolver`                                                |
+| [AST](/docs/5.x/reference/kit/ast)                       | `ast`, `createPrinter`, `defineMacro`                                       |
+| [JSX renderer](/docs/5.x/reference/jsx)                  | `jsxRenderer`, `createRenderer`                                             |
+| [Storage](/docs/5.x/reference/kit/storage)               | `createStorage`, `fsStorage`, `memoryStorage`                               |
+| [Engine](/docs/5.x/reference/kit/engine)                 | `createKubb`, `Diagnostics`                                                 |
+| [Lifecycle hooks](/docs/5.x/reference/kit/hooks)         | `KubbHooks`, `Hookable`                                                     |
+| [Context](/docs/5.x/reference/kit/context)               | `ctx`, `withContext`, composables                                           |
+| [Extension manifest](/docs/5.x/reference/kit/manifest)   | `kubb-extension.json`, `isExtensionManifest`                                |
+| [Extension docs](/docs/5.x/reference/kit/extension-docs) | `docs/` folder                                                              |
 
 ## Casing {#casing}
 

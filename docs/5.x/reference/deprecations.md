@@ -32,61 +32,78 @@ Kubb v6 removes these APIs, which still work in v5.
 | `runHook`, `HookResult`, `RunHookOptions`                                                                                                                     | `runCommand`, `CommandResult`, `RunCommandOptions`                                                        |
 | `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext`                                                                                           | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext`                              |
 | `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end`, `kubb:hooks:end` events (still fire)                                                | `kubb:commands:start`, `kubb:command:start`, `kubb:command:line`, `kubb:command:end`, `kubb:commands:end` |
+| `useKubb()`, `tryUseKubb()`                                                                                                                                   | The `ctx` argument                                                                                        |
+| `useConfig()`                                                                                                                                                 | `ctx.config`                                                                                              |
+| `useOptions()`                                                                                                                                                | `ctx.options`                                                                                             |
+| `setOptions(options)`                                                                                                                                         | `ctx.setOptions(options)`                                                                                 |
+| `injectFile(file)`                                                                                                                                            | `ctx.injectFile(file)`                                                                                    |
+| `requirePlugin(name)`                                                                                                                                         | `ctx.requirePlugin(name)`                                                                                 |
+| Calling the build memo, `ctx.memo(key, compute)` or `memo(key, compute)`                                                                                      | `ctx.memo.compute(key, compute)`, `memo.compute(key, compute)`                                            |
+| `this` as the context in plugin `setup`, `kubb:plugin:setup`, and `kubb:plugin:visit:*`                                                                       | The `ctx` argument. v6 stops binding `this`                                                               |
 
 ## @kubb/kit {#kubb-kit}
 
-| Deprecated                     | Use instead                             |
-| ------------------------------ | --------------------------------------- |
-| `definePlugin`                 | `defineExtension` with `kind: 'plugin'` |
-| `defineGenerator`, `Generator` | `defineTemplate`, `Template`            |
-| `addGenerator`                 | `defineTemplate` and `addTemplate`      |
-| `GeneratorContext`             | `TemplateContext`                       |
-| `setMacros`                    | `addMacro(...macros)`                   |
-| `macroSimplifyUnion`           | `macroDedupeUnion`                      |
-| `camelCase`, `pascalCase`      | `casing.camel`, `casing.pascal`         |
-| `extractRefName`               | `ast.ref.getName`                       |
-| `syncSchemaRef`                | `ast.ref.mergeSchema`                   |
-| `isStringType`                 | `ast.schema.is(node, 'string')`         |
+| Deprecated                                                                    | Use instead                                                             |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `definePlugin`                                                                | `defineExtension` with `kind: 'plugin'`                                 |
+| `defineGenerator`, `Generator`                                                | `defineTemplate`, `Template`                                            |
+| `addGenerator`                                                                | `defineTemplate` and `ctx.addTemplate`                                  |
+| `GeneratorContext`                                                            | `TemplateContext`                                                       |
+| `setMacros`                                                                   | `ctx.addMacro(...macros)`                                               |
+| `macroSimplifyUnion`                                                          | `macroDedupeUnion`                                                      |
+| `camelCase`, `pascalCase`                                                     | `casing.camel`, `casing.pascal`                                         |
+| `extractRefName`                                                              | `ast.ref.getName`                                                       |
+| `syncSchemaRef`                                                               | `ast.ref.mergeSchema`                                                   |
+| `isStringType`                                                                | `ast.schema.is(node, 'string')`                                         |
+| `addTemplate`, `setResolver`, `addMacro`, `setPrinter`, `provide` composables | The same method on the setup `ctx`, such as `ctx.addTemplate(template)` |
+| `from(source)`                                                                | `ctx.from(source)` in a template                                        |
+| `file(node)`                                                                  | `ctx.file(node)` in a template                                          |
+| `useFileContext()`                                                            | The `ctx` argument of the template or printer factory                   |
+| `getResolver(name)` with one argument                                         | `ctx.getResolver(name)`, or `getResolver(name, ctx.memo)`               |
+| `this` as the context in template `render` and generator methods              | The `ctx` argument. v6 stops binding `this`                             |
 
 v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime without a printer, so check it first.
 
+The `memo` composable, `getResolver(name, memo)`, and `withContext` stay. Printer handlers from `createPrinter` and resolver methods keep `this`.
+
 ## @kubb/ast {#kubb-ast}
 
-| Deprecated                                                       | Use instead                                       |
-| ---------------------------------------------------------------- | ------------------------------------------------- |
-| `isBareRef`                                                      | `ast.ref.isAlias`                                 |
-| `mergeRefWithSchema`                                             | `ast.ref.mergeSchema`                             |
-| `refName`, `resolveRefName`                                      | `ast.ref.getName`                                 |
-| `resolveRef`                                                     | `ast.ref.getSchema`                               |
-| `collectImportedRefNames`                                        | `ast.graph.getImportedNames`                      |
-| `collectSchemaRefs`                                              | `ast.graph.getRefNames`                           |
-| `collectUsedSchemaNames`                                         | `ast.graph.getUsedNames`                          |
-| `findCircularSchemas`                                            | `ast.graph.getCircularNames`                      |
-| `getSchemaLiteralValues`                                         | `ast.schema.getLiterals`                          |
-| `inferDiscriminatorPropertyName`                                 | `ast.schema.inferDiscriminator`                   |
-| `resolveSchemaProperties`                                        | `ast.schema.findProperties`                       |
-| `optionality`                                                    | `ast.schema.applyOptionality`                     |
-| `schemaTypes`                                                    | `ast.schema.types`                                |
-| `findSchema`                                                     | `ast.schema.find`                                 |
-| `narrowSchema`                                                   | `ast.schema.narrow`                               |
-| `ast.schema.isString`                                            | `ast.schema.is(node, 'string')`                   |
-| `findSchema` `followRefs`                                        | `follow: ['ref']`                                 |
-| `collect`, `collectSync`                                         | `ast.node.collect`                                |
-| `extractStringsFromNodes`                                        | `ast.node.getText`                                |
-| `nodeKinds`                                                      | `ast.node.kinds`                                  |
-| `transform`                                                      | `ast.node.transform`                              |
-| `isHttpOperationNode`                                            | `ast.http.isOperation`                            |
-| `compareEnforce`                                                 | `ast.macro.compareOrder`                          |
-| `applyMacros`                                                    | `ast.macro.apply`                                 |
-| `createPrinter`, `defineMacro`                                   | The `@kubb/kit` exports                           |
-| `inlineFiles`, `ast.file.inline`, `InlineLanguage`               | The `Parser.inline(files)` hook, as in `parserTs` |
-| `ImportNode`, `ExportNode` `name`                                | `names`                                           |
-| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly` | `space: 'type'`                                   |
-| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`               | `{ name: '*', alias }` in `names`                 |
-| `SourceNode` `isExportable`, `isIndexable`                       | `export`                                          |
-| `SourceNode` `inline`                                            | `inline` on the file                              |
-| `ObjectSchemaNode` `minProperties`, `maxProperties`              | `min`, `max`                                      |
-| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`        | `exclusive.min`, `exclusive.max`                  |
+| Deprecated                                                       | Use instead                                                                 |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `isBareRef`                                                      | `ast.ref.isAlias`                                                           |
+| `mergeRefWithSchema`                                             | `ast.ref.mergeSchema`                                                       |
+| `refName`, `resolveRefName`                                      | `ast.ref.getName`                                                           |
+| `resolveRef`                                                     | `ast.ref.getSchema`                                                         |
+| `collectImportedRefNames`                                        | `ast.graph.getImportedNames`                                                |
+| `collectSchemaRefs`                                              | `ast.graph.getRefNames`                                                     |
+| `collectUsedSchemaNames`                                         | `ast.graph.getUsedNames`                                                    |
+| `findCircularSchemas`                                            | `ast.graph.getCircularNames`                                                |
+| `getSchemaLiteralValues`                                         | `ast.schema.getLiterals`                                                    |
+| `inferDiscriminatorPropertyName`                                 | `ast.schema.inferDiscriminator`                                             |
+| `resolveSchemaProperties`                                        | `ast.schema.findProperties`                                                 |
+| `optionality`                                                    | `ast.schema.applyOptionality`                                               |
+| `schemaTypes`                                                    | `ast.schema.types`                                                          |
+| `findSchema`                                                     | `ast.schema.find`                                                           |
+| `narrowSchema`                                                   | `ast.schema.narrow`                                                         |
+| `ast.schema.isString`                                            | `ast.schema.is(node, 'string')`                                             |
+| `findSchema` `followRefs`                                        | `follow: ['ref']`                                                           |
+| `collect`, `collectSync`                                         | `ast.node.collect`                                                          |
+| `extractStringsFromNodes`                                        | `ast.node.getText`                                                          |
+| `nodeKinds`                                                      | `ast.node.kinds`                                                            |
+| `transform`                                                      | `ast.node.transform`                                                        |
+| `isHttpOperationNode`                                            | `ast.http.isOperation`                                                      |
+| `compareEnforce`                                                 | `ast.macro.compareOrder`                                                    |
+| `applyMacros`                                                    | `ast.macro.apply`                                                           |
+| `createPrinter`, `defineMacro`                                   | The `@kubb/kit` exports                                                     |
+| `inlineFiles`, `ast.file.inline`, `InlineLanguage`               | The `Parser.inline(files)` hook, as in `parserTs`                           |
+| `ImportNode`, `ExportNode` `name`                                | `names`                                                                     |
+| `ImportNode`, `ExportNode` (per name), `SourceNode` `isTypeOnly` | `space: 'type'`                                                             |
+| `ImportNode` `isNameSpace`, `ExportNode` `asAlias`               | `{ name: '*', alias }` in `names`                                           |
+| `SourceNode` `isExportable`, `isIndexable`                       | `export`                                                                    |
+| `SourceNode` `inline`                                            | `inline` on the file                                                        |
+| `ObjectSchemaNode` `minProperties`, `maxProperties`              | `min`, `max`                                                                |
+| `NumberSchemaNode` `exclusiveMinimum`, `exclusiveMaximum`        | `exclusive.min`, `exclusive.max`                                            |
+| `this` as the context in macro callbacks                         | The `ctx` argument, the callback's second argument. v6 stops binding `this` |
 
 ## Other packages {#other-packages}
 

@@ -48,19 +48,19 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 
 `.generate()`, `.build()`, and `.safeBuild()` all fire these hooks.
 
-| Hook                                                       | Payload                                                                   | Fires                                                                                            |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `kubb:plugin:setup`                                        | [`KubbPluginSetupContext`](/docs/5.x/reference/kit/plugins#setup-context) | Once per plugin, after its `setup`, before `kubb:build:start`.                                   |
-| `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, getPlugin, files, upsertFile }`     | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                 |
-| `kubb:plugin:start`                                        | `{ plugin }`                                                              | Before a plugin's templates run.                                                                 |
-| `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                |
-| `kubb:generate:operations`                                 | `(nodes, ctx)`                                                            | Once, with every kept operation, after the `Operations` templates.                               |
-| `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`         | After a plugin finishes.                                                                         |
-| `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before storage. Add aggregate files, such as barrels, here.                  |
-| `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                               |
-| `kubb:files:processing:update`                             | `{ files }`                                                               | As files are written, with progress records (`{ processed, total, percentage, file, config }`).  |
-| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and handed to storage. See [File hook payloads](#file-hook-payloads). |
-| `kubb:build:end`                                           | `{ files, config, outputDir }`                                            | After every file is written and the adapter has settled.                                         |
+| Hook                                                       | Payload                                                                   | Fires                                                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `kubb:plugin:setup`                                        | [`KubbPluginSetupContext`](/docs/5.x/reference/kit/plugins#setup-context) | Once per plugin, after its `setup`, before `kubb:build:start`.                                                                           |
+| `kubb:build:start`                                         | `{ config, adapter, meta, nodeCounts, getPlugin, files, upsertFile }`     | When the AST is ready, before plugins run. Skipped when no adapter parsed input.                                                         |
+| `kubb:plugin:start`                                        | `{ plugin }`                                                              | Before a plugin's templates run.                                                                                                         |
+| `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                                                        |
+| `kubb:generate:operations`                                 | `(nodes, ctx)`                                                            | Once, with every kept operation, after the `Operations` templates.                                                                       |
+| `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`         | After a plugin finishes.                                                                                                                 |
+| `kubb:plugins:end`                                         | `{ config, files, upsertFile, memo }`                                     | After every plugin, before storage. Add aggregate files, such as barrels, here. `memo` is the build memo, for `getResolver(name, memo)`. |
+| `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                                                                       |
+| `kubb:files:processing:update`                             | `{ files }`                                                               | As files are written, with progress records (`{ processed, total, percentage, file, config }`).                                          |
+| `kubb:file:processed`                                      | `{ file, source, stored }`                                                | After each file is printed and handed to storage. See [File hook payloads](#file-hook-payloads).                                         |
+| `kubb:build:end`                                           | `{ files, config, outputDir }`                                            | After every file is written and the adapter has settled.                                                                                 |
 
 `kubb:generate:*` fire only for a `kubb/kit` plugin with templates of that kind, when an adapter parsed input.
 
@@ -112,7 +112,7 @@ A plugin's `hooks` map can also hold visit hooks, called for that plugin only wh
 | `kubb:plugin:visit:operation` | `(node, ctx)` | Per operation.                     |
 | `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.    |
 
-- `ctx` is the template context without `resolver`, `getResolver`, per-node `options`, `printer`, `file`, and `from`. Composables work.
+- `ctx` is the template context without `resolver`, `getResolver`, per-node `options`, `printer`, `file`, and `from`. Read a resolver with `getResolver(name, ctx.memo)`. Reading the context from `this` is deprecated.
 - Each node reaches every plugin, in order, before the walk moves on. A `kubb/kit` plugin runs its templates first.
 - A throwing visit hook stops its plugin with `KUBB_PLUGIN_FAILED`, naming the node. Other plugins finish.
 

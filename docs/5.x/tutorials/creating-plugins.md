@@ -47,10 +47,10 @@ paths:
 
 ## Create the plugin {#_3-create-the-plugin}
 
-In `setup`, register a resolver and a template with the [composables](/docs/5.x/reference/kit/plugins#setup-context) `setResolver` and `addTemplate`, then return the options:
+`setup` gets the user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) as `ctx`. Register a resolver with `ctx.setResolver` and a template with `ctx.addTemplate`, then return the options:
 
 ```typescript [src/plugin.ts]
-import { addTemplate, ast, createResolver, defineExtension, defineTemplate, setResolver } from 'kubb/kit'
+import { ast, createResolver, defineExtension, defineTemplate } from 'kubb/kit'
 
 const resolver = createResolver({ pluginName: 'plugin-example' })
 
@@ -75,15 +75,15 @@ const operationComment = defineTemplate({
 export const pluginExample = defineExtension({
   kind: 'plugin',
   meta: { name: 'plugin-example', version: '1.0.0' },
-  setup(options) {
-    setResolver(resolver)
-    addTemplate(operationComment)
+  setup(options, ctx) {
+    ctx.setResolver(resolver)
+    ctx.addTemplate(operationComment)
     return options
   },
 })
 ```
 
-Kubb calls `render` once per operation. The resolver turns the `operationId` into the file name.
+Kubb calls `render` once per operation, with the template context as `ctx`. The resolver turns the `operationId` into the file name.
 
 ## Generate {#_4-generate}
 
