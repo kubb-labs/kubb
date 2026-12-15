@@ -39,6 +39,22 @@ A template returns `FileNode`s, a second tree with `sources`, `imports`, and `ex
 
 Input, operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`.
 
+### JSON Schema {#json-schema}
+
+`@kubb/ast/schema.json` describes every node as a JSON Schema (2020-12). It is the source of the node types in `@kubb/ast`. Use it to validate an AST that crosses a process boundary, or to read the AST in another language.
+
+```ts
+import schema from '@kubb/ast/schema.json'
+import { Ajv2020 } from 'ajv/dist/2020.js'
+
+const ajv = new Ajv2020({ strict: false })
+const validate = ajv.compile(schema)
+
+validate(JSON.parse(JSON.stringify(input))) // true
+```
+
+Every node object is closed, so a field the schema does not list fails validation.
+
 ### Schema types
 
 A `SchemaNode` narrows by its `type`. `ast.schema.types` lists every value.

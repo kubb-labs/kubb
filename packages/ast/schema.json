@@ -1,0 +1,1253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/@kubb/ast/schema.json",
+  "title": "Kubb AST",
+  "description": "Every node of the Kubb AST: the spec an adapter parses (an `InputNode` and what it holds) and the code nodes plugins print. The source of truth for the node types in `@kubb/ast`, which `pnpm --filter @kubb/ast generate` writes to `src/nodes/generated.ts`.",
+  "$ref": "#/$defs/Node",
+  "$defs": {
+    "NodeKind": {
+      "description": "`kind` values used by AST nodes.\n\n@example\n```ts\nconst kind: NodeKind = 'Schema'\n```",
+      "enum": [
+        "Input",
+        "Operation",
+        "Operations",
+        "Schema",
+        "Property",
+        "Parameter",
+        "Response",
+        "RequestBody",
+        "Content",
+        "Type",
+        "File",
+        "Import",
+        "Export",
+        "Source",
+        "Const",
+        "Function",
+        "ArrowFunction",
+        "Text",
+        "Break",
+        "Jsx"
+      ]
+    },
+    "BaseNode": {
+      "description": "Base shape shared by all AST nodes.\n\n@example\n```ts\nconst base: BaseNode = { kind: 'Input' }\n```",
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Node discriminator.", "$ref": "#/$defs/NodeKind" },
+        "pointer": {
+          "description": "Where the node comes from in the input, in the form the adapter's `locate` reads. Document\nadapters such as OpenAPI and AsyncAPI use an RFC 6901 JSON pointer, for example\n`#/components/schemas/Pet`. Plugins can copy it to the code nodes they emit.",
+          "type": "string"
+        }
+      },
+      "required": ["kind"]
+    },
+    "Node": {
+      "description": "Union of all AST node types.\n\nThis lets TypeScript narrow types in `switch (node.kind)` blocks.\n\n@example\n```ts\nfunction getKind(node: Node): string {\n  switch (node.kind) {\n    case nodeKinds.input:\n      return 'input'\n    default:\n      return 'other'\n  }\n}\n```",
+      "anyOf": [
+        { "$ref": "#/$defs/InputNode" },
+        { "$ref": "#/$defs/OperationNode" },
+        { "$ref": "#/$defs/OperationsNode" },
+        { "$ref": "#/$defs/SchemaNode" },
+        { "$ref": "#/$defs/PropertyNode" },
+        { "$ref": "#/$defs/ParameterNode" },
+        { "$ref": "#/$defs/ResponseNode" },
+        { "$ref": "#/$defs/RequestBodyNode" },
+        { "$ref": "#/$defs/ContentNode" },
+        { "$ref": "#/$defs/FileNode" },
+        { "$ref": "#/$defs/ImportNode" },
+        { "$ref": "#/$defs/ExportNode" },
+        { "$ref": "#/$defs/SourceNode" },
+        { "$ref": "#/$defs/ConstNode" },
+        { "$ref": "#/$defs/TypeNode" },
+        { "$ref": "#/$defs/FunctionNode" },
+        { "$ref": "#/$defs/ArrowFunctionNode" },
+        { "$ref": "#/$defs/TextNode" },
+        { "$ref": "#/$defs/BreakNode" },
+        { "$ref": "#/$defs/JsxNode" }
+      ]
+    },
+
+    "InputServerVariable": {
+      "description": "A variable declared by a server URL template.",
+      "type": "object",
+      "properties": {
+        "default": { "type": "string" },
+        "enum": { "type": "array", "items": { "type": "string" } },
+        "description": { "type": "string" }
+      }
+    },
+    "InputServer": {
+      "description": "A server from the source document, with `{variable}` placeholders filled from their defaults.",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "variables": {
+          "description": "Variables of the source URL template, copied as-is. `url` already has their defaults filled in, so\nthis tells a templated server apart from a literal one. Absent when the server declares none.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/InputServerVariable" }
+        }
+      },
+      "required": ["url"]
+    },
+    "ExternalDocs": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["url"]
+    },
+    "InputTag": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "summary": { "type": "string" },
+        "description": { "type": "string" },
+        "parent": {
+          "description": "Name of the tag this tag nests under. `group: { type: 'tag' }` places its files in the parent's folder.",
+          "type": "string"
+        },
+        "kind": { "type": "string" },
+        "externalDocs": { "$ref": "#/$defs/ExternalDocs" }
+      },
+      "required": ["name"]
+    },
+    "OAuthFlow": {
+      "type": "object",
+      "properties": {
+        "authorizationUrl": { "type": "string" },
+        "deviceAuthorizationUrl": { "type": "string" },
+        "tokenUrl": { "type": "string" },
+        "refreshUrl": { "type": "string" },
+        "scopes": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "AuthCredential": {
+      "description": "How a client sends a credential, in the same shape as the `Auth` object the generated clients pass to `auth`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "http" },
+            "scheme": { "anyOf": [{ "enum": ["bearer", "basic"] }, { "type": "string", "tsType": "string & {}" }] },
+            "bearerFormat": { "type": "string" }
+          },
+          "required": ["type", "scheme"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "apiKey" },
+            "in": { "enum": ["header", "query", "cookie"] },
+            "name": { "type": "string" }
+          },
+          "required": ["type", "in", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "oauth2" },
+            "flows": { "type": "object", "additionalProperties": { "$ref": "#/$defs/OAuthFlow" } },
+            "metadataUrl": { "type": "string" }
+          },
+          "required": ["type", "flows"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "openIdConnect" },
+            "url": { "type": "string" }
+          },
+          "required": ["type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "mutualTLS" }
+          },
+          "required": ["type"]
+        }
+      ]
+    },
+    "AuthScheme": {
+      "description": "One way to authenticate, keyed by `name`, which operations refer to in `auth`.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "deprecated": { "type": "boolean" },
+        "credential": { "$ref": "#/$defs/AuthCredential" }
+      },
+      "required": ["name", "credential"]
+    },
+    "AuthRequirement": {
+      "description": "One way to meet an operation's auth. Every scheme in it applies together. `scopes` are the OAuth2 or OpenID\nConnect scopes the call needs. An empty list means the call may be sent without credentials.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scheme": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["scheme"]
+      }
+    },
+    "InputMeta": {
+      "description": "Metadata for an API document, populated by the adapter and available to every generator.\nEvery field is a plain JSON value.\n\n@example\n```ts\nconst meta: InputMeta = { title: 'Pet Store', version: '1.0.0', baseURL: 'https://api.example.com/v2' }\n```",
+      "type": "object",
+      "properties": {
+        "title": { "description": "API title from `info.title` in the source document.", "type": "string" },
+        "description": { "description": "API description from `info.description` in the source document.", "type": "string" },
+        "version": { "description": "API version string from `info.version` in the source document.", "type": "string" },
+        "summary": { "type": "string" },
+        "termsOfService": { "type": "string" },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "url": { "type": "string" },
+            "email": { "type": "string" }
+          }
+        },
+        "license": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "identifier": { "type": "string" },
+            "url": { "type": "string" }
+          },
+          "required": ["name"]
+        },
+        "externalDocs": { "$ref": "#/$defs/ExternalDocs" },
+        "baseURL": { "description": "Resolved base URL from the first matching server entry in the source document.", "type": ["string", "null"] },
+        "serverIndex": {
+          "description": "The server index the adapter was configured with. A plugin uses it to pick the server at the same position in an\noperation's or a path's own `servers`. It counts the source document's entries, including any without a URL.\nAbsent when the adapter was given no index.",
+          "type": "number"
+        },
+        "servers": { "type": "array", "items": { "$ref": "#/$defs/InputServer" } },
+        "tags": { "type": "array", "items": { "$ref": "#/$defs/InputTag" } },
+        "auth": { "type": "array", "items": { "$ref": "#/$defs/AuthScheme" } },
+        "extensions": {
+          "description": "Vendor extensions (`x-*` keys) from the document root, copied as-is. Absent when the root has none.",
+          "type": "object",
+          "additionalProperties": {}
+        }
+      }
+    },
+    "InputNode": {
+      "description": "Input AST node that contains all schemas and operations for one API document.\nProduced by the adapter and consumed by all Kubb plugins.\n\n@example\n```ts\nconst input: InputNode = {\n  kind: 'Input',\n  schemas: [],\n  operations: [],\n  meta: {},\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Node kind.", "const": "Input" },
+        "schemas": { "description": "All schema nodes in the document.", "type": "array", "items": { "$ref": "#/$defs/SchemaNode" } },
+        "operations": { "description": "All operation nodes in the document.", "type": "array", "items": { "$ref": "#/$defs/OperationNode" } },
+        "meta": { "description": "Document metadata populated by the adapter.", "$ref": "#/$defs/InputMeta" }
+      },
+      "required": ["kind", "schemas", "operations", "meta"],
+      "unevaluatedProperties": false
+    },
+
+    "HttpMethod": {
+      "description": "HTTP method an operation responds to. `QUERY` is the safe, idempotent method with a request body\nfrom RFC 10008, declared with the `query` field of an OpenAPI 3.2 path item. Any other name is a\nmethod the source declares outside this fixed set, in the capitalization it is sent with.",
+      "anyOf": [{ "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "QUERY"] }, { "type": "string", "tsType": "string & {}" }]
+    },
+    "OperationNodeBase": {
+      "description": "Fields shared by every operation, regardless of transport.",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Node kind.", "const": "Operation" },
+        "operationId": { "description": "Stable identifier for the operation.", "type": "string" },
+        "tags": { "description": "Group labels for the operation.", "type": "array", "items": { "type": "string" } },
+        "summary": { "description": "Short one-line operation summary.", "type": "string" },
+        "description": { "description": "Full operation description.", "type": "string" },
+        "deprecated": { "description": "Marks the operation as deprecated.", "type": "boolean" },
+        "externalDocs": { "$ref": "#/$defs/ExternalDocs" },
+        "parameters": {
+          "description": "Query, path, header, and cookie parameters for the operation.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ParameterNode" }
+        },
+        "requestBody": { "description": "Request body for the operation.", "$ref": "#/$defs/RequestBodyNode" },
+        "responses": { "description": "Operation responses.", "type": "array", "items": { "$ref": "#/$defs/ResponseNode" } },
+        "extensions": {
+          "description": "Vendor extensions (`x-*` keys) from the source operation, copied as-is. Absent when the source has none.",
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "servers": {
+          "description": "The operation's own `servers`, else its path item's, such as an upload host. Absent when neither declares any.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/InputServer" }
+        },
+        "auth": {
+          "description": "Ways to authenticate, from the operation or else the document. Any one entry is enough. `[]` means no auth.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/AuthRequirement" }
+        }
+      },
+      "required": ["kind", "operationId", "tags", "parameters", "responses"]
+    },
+    "HttpOperationNode": {
+      "description": "Operation served over HTTP. `method` and `path` are guaranteed.\n\n@example\n```ts\nconst operation: HttpOperationNode = {\n  kind: 'Operation',\n  operationId: 'listPets',\n  protocol: 'http',\n  method: 'GET',\n  path: '/pets',\n  tags: [],\n  parameters: [],\n  responses: [],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/OperationNodeBase" }],
+      "type": "object",
+      "properties": {
+        "protocol": { "description": "Transport the operation belongs to.", "const": "http" },
+        "method": { "description": "HTTP method like `'GET'`.", "$ref": "#/$defs/HttpMethod" },
+        "path": { "description": "Path string, for example `/pets/{petId}`, with `{param}` notation preserved.", "type": "string" }
+      },
+      "required": ["method", "path"],
+      "unevaluatedProperties": false
+    },
+    "GenericOperationNode": {
+      "description": "Operation for a non-HTTP transport. HTTP-only fields are forbidden.",
+      "allOf": [{ "$ref": "#/$defs/OperationNodeBase" }],
+      "type": "object",
+      "properties": {
+        "protocol": false,
+        "method": false,
+        "path": false
+      },
+      "unevaluatedProperties": false
+    },
+    "OperationNode": {
+      "description": "AST node representing one API operation.\n\nDiscriminated on `protocol`: an {@link HttpOperationNode} (`protocol: 'http'`) guarantees\n`method` and `path`, while a {@link GenericOperationNode} omits them. Narrow with\n`ast.http.isOperation(node)` or `node.protocol === 'http'` before reading `method`/`path`.",
+      "anyOf": [{ "$ref": "#/$defs/HttpOperationNode" }, { "$ref": "#/$defs/GenericOperationNode" }]
+    },
+    "OperationsNode": {
+      "description": "The operations a plugin keeps, as one node. A template with `kind: 'Operations'` gets it once, after every operation.",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Operations" },
+        "operations": { "type": "array", "items": { "$ref": "#/$defs/OperationNode" } }
+      },
+      "required": ["kind", "operations"],
+      "unevaluatedProperties": false
+    },
+
+    "ParameterLocation": {
+      "description": "Where a parameter is sent. `querystring` carries the whole query string as one value, serialized per `contentType`.",
+      "enum": ["path", "query", "header", "cookie", "querystring"]
+    },
+    "ParameterStyle": {
+      "description": "Parameter serialization style, controlling how a parameter value is rendered into the request.",
+      "enum": ["matrix", "label", "form", "simple", "spaceDelimited", "pipeDelimited", "deepObject", "cookie"]
+    },
+    "ParameterNode": {
+      "description": "AST node representing one operation parameter.\n\n@example\n```ts\nconst param: ParameterNode = {\n  kind: 'Parameter',\n  name: 'petId',\n  in: 'path',\n  schema: createSchema({ type: 'string' }),\n  required: true,\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Parameter" },
+        "name": { "description": "Parameter name.", "type": "string" },
+        "in": { "description": "Parameter location (`path`, `query`, `header`, `cookie`, or `querystring`).", "$ref": "#/$defs/ParameterLocation" },
+        "schema": { "description": "Parameter schema.", "$ref": "#/$defs/SchemaNode" },
+        "required": { "description": "Whether the parameter is required.", "type": "boolean" },
+        "style": {
+          "description": "Serialization style. Absent when the source omits it, leaving consumers to apply the\nper-location default.",
+          "$ref": "#/$defs/ParameterStyle"
+        },
+        "explode": {
+          "description": "Whether array and object values expand into separate values. Absent when the source omits it,\nleaving consumers to apply the default for the style.",
+          "type": "boolean"
+        },
+        "allowReserved": {
+          "description": "Whether reserved characters (RFC 3986 `:/?#[]@!$&'()*+,;=`) are sent as-is instead of\npercent-encoded. Absent when the source omits it.",
+          "type": "boolean"
+        },
+        "contentType": {
+          "description": "Media type of a parameter described with `content` instead of `schema`, for example\n`application/json` when the value is sent as a JSON-encoded string. Absent for `schema` parameters.",
+          "type": "string"
+        },
+        "encoding": {
+          "description": "Serialization settings per property of a `content` parameter, from the `encoding` of its media type. An OpenAPI 3.2\n`querystring` parameter sent as `application/x-www-form-urlencoded` uses it to set `style` and `explode` per field.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/EncodingNode" }
+        },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/ExampleNode" } },
+        "deprecated": { "type": "boolean" },
+        "allowEmptyValue": { "type": "boolean" },
+        "extensions": { "description": "Vendor extensions (`x-*` keys) from the source parameter, copied as-is.", "type": "object", "additionalProperties": {} }
+      },
+      "required": ["kind", "name", "in", "schema", "required"],
+      "unevaluatedProperties": false
+    },
+    "PropertyNode": {
+      "description": "AST node representing one named object property.\n\n@example\n```ts\nconst property: PropertyNode = {\n  kind: 'Property',\n  name: 'id',\n  schema: createSchema({ type: 'integer' }),\n  required: true,\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Property" },
+        "name": { "description": "Property key.", "type": "string" },
+        "schema": { "description": "Property schema.", "$ref": "#/$defs/SchemaNode" },
+        "required": { "description": "Whether the property is required.", "type": "boolean" }
+      },
+      "required": ["kind", "name", "schema", "required"],
+      "unevaluatedProperties": false
+    },
+    "RequestBodyNode": {
+      "description": "AST node representing an operation request body.\n\nBody schemas live exclusively inside the `content` array (one entry per content type),\nmirroring {@link ResponseNode}.\n\n@example\n```ts\nconst requestBody: RequestBodyNode = {\n  kind: 'RequestBody',\n  required: true,\n  content: [{ kind: 'Content', contentType: 'application/json', schema: createSchema({ type: 'string' }) }],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "RequestBody" },
+        "description": { "description": "Request body description carried over from the spec.", "type": "string" },
+        "required": {
+          "description": "Whether the request body is required (`requestBody.required: true` in the spec).\nWhen `false` or absent, the generated `data` parameter should be optional.",
+          "type": "boolean"
+        },
+        "content": {
+          "description": "Content type entries for this request body.\n\nWhen the adapter `contentType` option is set, this array contains exactly one entry for\nthat content type. Otherwise it contains one entry per content type declared in the spec,\nso plugins can generate code for every variant (for example, separate hooks for\n`application/json` and `multipart/form-data`).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContentNode" }
+        },
+        "extensions": {
+          "description": "Vendor extensions (`x-*` keys) from the source request body, copied as-is.",
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": ["kind"],
+      "unevaluatedProperties": false
+    },
+
+    "Digit": {
+      "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    },
+    "StatusCode": {
+      "description": "Response status code literal used by operations.\n\nIncludes three-digit HTTP status code strings, ranges such as `\"2xx\"`, and `\"default\"` for catch-all responses.\n\n@example\n```ts\nconst status: StatusCode = '200'\nconst fallback: StatusCode = 'default'\n```",
+      "type": "string",
+      "pattern": "^([1-5][0-9][0-9]|[1-5]xx|default)$",
+      "tsType": "`${1 | 2 | 3 | 4 | 5}${Digit}${Digit}` | `${1 | 2 | 3 | 4 | 5}xx` | 'default'"
+    },
+    "ResponseNode": {
+      "description": "AST node representing one operation response variant.\n\nMirrors {@link OperationNode.requestBody}: the response body schemas live exclusively inside\nthe `content` array (one entry per content type), so the same schema is never duplicated at the\nnode root and inside `content`.\n\n@example\n```ts\nconst response: ResponseNode = {\n  kind: 'Response',\n  statusCode: '200',\n  content: [{ kind: 'Content', contentType: 'application/json', schema: createSchema({ type: 'string' }) }],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Node kind.", "const": "Response" },
+        "statusCode": { "description": "HTTP status code or `'default'` for a fallback response.", "$ref": "#/$defs/StatusCode" },
+        "summary": { "type": "string" },
+        "description": { "description": "Optional response description.", "type": "string" },
+        "content": {
+          "description": "All available content type entries for this response.\n\nFor a response that declares content, the array holds exactly one entry for the adapter\n`contentType` option when it is set. Otherwise it holds one entry per content type declared in\nthe spec, so that plugins can generate a union of response types (e.g. `application/json` and\n`application/xml`). A body-less response always keeps a single entry whose `contentType` is `''`\nand whose `schema` is the empty/`void` placeholder, even when the option is set.\n\n@example\n```ts\n// spec response declares both application/json and application/xml\nresponse.content[0].contentType // 'application/json'\nresponse.content[1].contentType // 'application/xml'\n```",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContentNode" }
+        },
+        "headers": {
+          "description": "Response headers, as `in: 'header'` parameters. `Content-Type` is left out.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ParameterNode" }
+        },
+        "links": { "type": "object", "additionalProperties": { "$ref": "#/$defs/ResponseLink" } },
+        "extensions": { "description": "Vendor extensions (`x-*` keys) from the source response, copied as-is.", "type": "object", "additionalProperties": {} }
+      },
+      "required": ["kind", "statusCode"],
+      "unevaluatedProperties": false
+    },
+    "ResponseLink": {
+      "description": "A link to another operation. `parameters` and `requestBody` hold runtime expressions such as `$response.body#/id`.",
+      "type": "object",
+      "properties": {
+        "operationId": { "type": "string" },
+        "operationRef": { "type": "string" },
+        "parameters": { "type": "object", "additionalProperties": {} },
+        "requestBody": {},
+        "description": { "type": "string" },
+        "server": { "$ref": "#/$defs/InputServer" }
+      }
+    },
+
+    "EncodingNode": {
+      "description": "How one body property is serialized, from the `encoding` entry of its media type.",
+      "type": "object",
+      "properties": {
+        "contentType": { "description": "Content type of the part, for example `'application/json'` for a multipart property.", "type": "string" },
+        "style": { "description": "Serialization style of the property.", "$ref": "#/$defs/ParameterStyle" },
+        "explode": { "description": "Whether array and object values expand into separate values.", "type": "boolean" },
+        "allowReserved": { "description": "Whether reserved characters are sent as-is instead of percent-encoded.", "type": "boolean" },
+        "encoding": { "type": "object", "additionalProperties": { "$ref": "#/$defs/EncodingNode" } },
+        "prefixEncoding": { "type": "array", "items": { "$ref": "#/$defs/EncodingNode" } },
+        "itemEncoding": { "$ref": "#/$defs/EncodingNode" }
+      }
+    },
+    "ExampleNode": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "summary": { "type": "string" },
+        "description": { "type": "string" },
+        "value": {},
+        "serializedValue": { "type": "string" }
+      }
+    },
+    "ContentNode": {
+      "description": "AST node representing one content-type entry of a request body or response.\n\nThere is one entry per content type declared in the spec (e.g. `application/json`,\n`multipart/form-data`), and each entry holds its own body schema.\n\n@example\n```ts\nconst content: ContentNode = {\n  kind: 'Content',\n  contentType: 'application/json',\n  schema: createSchema({ type: 'string' }),\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Node kind.", "const": "Content" },
+        "contentType": {
+          "description": "The content type for this entry (e.g. `'application/json'`), or `''` for a response without a body.",
+          "type": "string"
+        },
+        "schema": { "description": "Body schema for this content type. For a stream it is the same node as `stream.schema`.", "$ref": "#/$defs/SchemaNode" },
+        "stream": {
+          "description": "Set when the content is a stream of items (an event stream, JSON Lines, a channel of messages) instead of one body.",
+          "type": "object",
+          "properties": {
+            "schema": {
+              "description": "Schema of one item, such as one event of `text/event-stream` or one line of JSON Lines.",
+              "$ref": "#/$defs/SchemaNode"
+            },
+            "shape": {
+              "description": "What `schema` describes for an event stream.\n- `'event'` the parsed event with its `event`, `data`, `id` and `retry` fields\n- `'data'` only the `data` payload, which the client wraps in its own event type",
+              "enum": ["event", "data"]
+            }
+          }
+        },
+        "keysToOmit": {
+          "description": "Property keys to exclude from the generated type via `Omit<Type, Keys>`.\nSet when a referenced schema has `readOnly`/`writeOnly` fields that should be omitted.",
+          "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+        },
+        "encoding": {
+          "description": "Serialization settings per body property that sets at least one field in the spec's `encoding`.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/EncodingNode" }
+        },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/ExampleNode" } },
+        "prefixEncoding": {
+          "description": "Serialization of the first parts by position, for a body sent as an array of parts such as `multipart/mixed`.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/EncodingNode" }
+        },
+        "itemEncoding": {
+          "description": "Serialization of every part after `prefixEncoding`, for a body sent as an array of parts such as `multipart/mixed`.",
+          "$ref": "#/$defs/EncodingNode"
+        },
+        "extensions": {
+          "description": "Vendor extensions (`x-*` keys) from the source media type, copied as-is.",
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": ["kind", "contentType"],
+      "unevaluatedProperties": false
+    },
+
+    "PrimitiveSchemaType": {
+      "description": "Subset of {@link SchemaType} covering the primitives plus `object`, `array`, and `date`; `schemaTypes` documents each.",
+      "enum": ["string", "number", "integer", "bigint", "boolean", "null", "any", "unknown", "void", "never", "object", "array", "date"]
+    },
+    "ScalarSchemaType": {
+      "description": "Scalar schema types without extra object/array/ref structure or constraints. `blob` stays for compatibility, but a blob node is a `BlobSchemaNode`.",
+      "enum": ["boolean", "null", "any", "unknown", "void", "never", "blob", "ipv4", "ipv6"]
+    },
+    "SchemaNodeBase": {
+      "description": "Fields shared by all schema nodes.",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Node kind.", "const": "Schema" },
+        "name": {
+          "description": "Schema name for named definitions (for example, `\"Pet\"`).\nInline schemas omit this field.\n`null` means Kubb has processed this and determined there is no applicable name.\n`undefined` means the name has not been set yet.",
+          "type": ["string", "null"]
+        },
+        "title": { "description": "Short schema title.", "type": "string" },
+        "description": { "description": "Schema description text.", "type": "string" },
+        "nullable": { "description": "Whether `null` is allowed.", "type": "boolean" },
+        "optional": { "description": "Whether the field is optional.", "type": "boolean" },
+        "nullish": { "description": "Both optional and nullable (`optional` + `nullable`).", "type": "boolean" },
+        "deprecated": { "description": "Whether the schema is deprecated.", "type": "boolean" },
+        "readOnly": { "description": "Whether the schema is read-only.", "type": "boolean" },
+        "writeOnly": { "description": "Whether the schema is write-only.", "type": "boolean" },
+        "default": { "description": "Default value." },
+        "examples": { "description": "Example values from an `examples` array.", "type": "array", "items": {} },
+        "primitive": {
+          "description": "Base primitive type.\nFor example, this is `'string'` for a `uuid` schema.",
+          "$ref": "#/$defs/PrimitiveSchemaType"
+        },
+        "format": { "description": "Schema `format` value.", "type": "string" },
+        "externalDocs": { "$ref": "#/$defs/ExternalDocs" },
+        "extensions": { "description": "Vendor extensions (`x-*` keys) from the source schema, copied as-is.", "type": "object", "additionalProperties": {} },
+        "conditionals": {
+          "description": "`if`/`then`/`else`, `dependentRequired` and `dependentSchemas`. A required `unknown` property in `if` means \"key is present\".\nVisitors do not walk it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "if": { "$ref": "#/$defs/SchemaNode" },
+              "then": { "$ref": "#/$defs/SchemaNode" },
+              "else": { "$ref": "#/$defs/SchemaNode" }
+            },
+            "required": ["if"]
+          }
+        }
+      },
+      "required": ["kind"]
+    },
+    "ObjectSchemaNode": {
+      "description": "Object schema with ordered properties.\n\n@example\n```ts\nconst objectSchema: ObjectSchemaNode = {\n  kind: 'Schema',\n  type: 'object',\n  properties: [],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "object" },
+        "primitive": { "description": "Primitive type, always `'object'` for object schemas.", "const": "object" },
+        "properties": { "description": "Ordered object properties.", "type": "array", "items": { "$ref": "#/$defs/PropertyNode" } },
+        "additionalProperties": {
+          "description": "Additional object properties behavior:\n- `true`: allow any value\n- `false`: reject unknown properties\n- `SchemaNode`: allow values that match that schema\n- `undefined`: no additional properties constraint (open object)",
+          "anyOf": [{ "$ref": "#/$defs/SchemaNode" }, { "type": "boolean" }]
+        },
+        "patternProperties": { "description": "Pattern-based property schemas.", "type": "object", "additionalProperties": { "$ref": "#/$defs/SchemaNode" } },
+        "propertyNames": {
+          "description": "Schema that each property name must match.\n\n@example\n```ts\nconst objectSchema: ObjectSchemaNode = {\n  kind: 'Schema',\n  type: 'object',\n  primitive: 'object',\n  properties: [],\n  propertyNames: { kind: 'Schema', type: 'string', primitive: 'string', pattern: '^[a-z]+$' },\n}\n```",
+          "$ref": "#/$defs/SchemaNode"
+        },
+        "min": { "description": "Minimum number of properties allowed.", "type": "number" },
+        "max": { "description": "Maximum number of properties allowed.", "type": "number" },
+        "minProperties": { "description": "@deprecated Use `min`. Removed in Kubb v6.", "deprecated": true, "type": "number" },
+        "maxProperties": { "description": "@deprecated Use `max`. Removed in Kubb v6.", "deprecated": true, "type": "number" }
+      },
+      "required": ["type", "primitive", "properties"],
+      "unevaluatedProperties": false
+    },
+    "ArraySchemaNode": {
+      "description": "Array-like schema (`array` or `tuple`).\n\n@example\n```ts\nconst arraySchema: ArraySchemaNode = {\n  kind: 'Schema',\n  type: 'array',\n  items: [],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator (`array` or `tuple`).", "enum": ["array", "tuple"] },
+        "items": { "description": "Item schemas.", "type": "array", "items": { "$ref": "#/$defs/SchemaNode" } },
+        "rest": { "description": "Tuple rest-item schema for elements beyond positional `items`.", "$ref": "#/$defs/SchemaNode" },
+        "min": { "description": "Minimum item count (or tuple length).", "type": "number" },
+        "max": { "description": "Maximum item count (or tuple length).", "type": "number" },
+        "unique": { "description": "Whether all items must be unique.", "type": "boolean" },
+        "contains": {
+          "description": "At least `min` (default 1) and at most `max` items match `schema`. Visitors do not walk `schema`.",
+          "type": "object",
+          "properties": {
+            "schema": { "$ref": "#/$defs/SchemaNode" },
+            "min": { "type": "number" },
+            "max": { "type": "number" }
+          },
+          "required": ["schema"]
+        }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "CompositeSchemaNodeBase": {
+      "description": "Shared shape for union and intersection schemas.",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "members": { "description": "Member schemas.", "type": "array", "items": { "$ref": "#/$defs/SchemaNode" } }
+      }
+    },
+    "UnionSchemaNode": {
+      "description": "Union schema, often from `oneOf` or `anyOf`.\n\n@example\n```ts\nconst unionSchema: UnionSchemaNode = {\n  kind: 'Schema',\n  type: 'union',\n  members: [],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/CompositeSchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "union" },
+        "discriminatorPropertyName": { "description": "Discriminator property name for a polymorphic union.", "type": "string" },
+        "strategy": {
+          "description": "How many union members must be valid.\n- `'one'`: exactly one member, from `oneOf`\n- `'any'`: any number of members, from `anyOf`",
+          "enum": ["one", "any"]
+        }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "IntersectionSchemaNode": {
+      "description": "Intersection schema, often from `allOf`.\n\n@example\n```ts\nconst intersectionSchema: IntersectionSchemaNode = {\n  kind: 'Schema',\n  type: 'intersection',\n  members: [],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/CompositeSchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "intersection" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "NotSchemaNode": {
+      "description": "Negation from `not`: the value must not match its single member. Printers that cannot express it return `null`.",
+      "allOf": [{ "$ref": "#/$defs/CompositeSchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "not" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "EnumValueNode": {
+      "description": "One named enum item.",
+      "type": "object",
+      "properties": {
+        "name": { "description": "Enum item name.", "type": "string" },
+        "value": { "description": "Enum item value.", "type": ["string", "number", "boolean"] },
+        "primitive": { "description": "Primitive type of the enum value.", "enum": ["string", "number", "boolean"] },
+        "description": {
+          "description": "Label for the enum item, taken from the `x-enumDescriptions` or\n`x-enum-descriptions` vendor extension. A printer can render it as\na comment on the matching enum member.",
+          "type": "string"
+        }
+      },
+      "required": ["name", "value", "primitive"]
+    },
+    "EnumSchemaNode": {
+      "description": "Enum schema node.\n\n@example\n```ts\nconst enumSchema: EnumSchemaNode = {\n  kind: 'Schema',\n  type: 'enum',\n  enumValues: ['a', 'b'],\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "enum" },
+        "enumValues": { "description": "Enum values in simple form.", "type": "array", "items": { "type": ["string", "number", "boolean", "null"] } },
+        "namedEnumValues": {
+          "description": "Enum values in named form.\nIf present, this is used instead of `enumValues`.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/EnumValueNode" }
+        },
+        "memberOf": {
+          "description": "The referenced enum these values narrow, such as `PetType` for a discriminant `'cat'`. Not walked, so it adds no import.",
+          "$ref": "#/$defs/RefSchemaNode"
+        }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "RefSchemaNode": {
+      "description": "Reference schema that points to another schema definition.\n\n@example\n```ts\nconst refSchema: RefSchemaNode = {\n  kind: 'Schema',\n  type: 'ref',\n  ref: '#/components/schemas/Pet',\n}\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "ref" },
+        "name": {
+          "description": "Referenced schema name.\n`null` means Kubb has processed this and determined there is no applicable name.",
+          "type": ["string", "null"]
+        },
+        "ref": {
+          "description": "Original `$ref` path, for example, `#/components/schemas/Order`.\nUsed to resolve names later.",
+          "type": "string"
+        },
+        "targetName": {
+          "description": "Emitted name of the referenced schema when it differs from the pointer's last segment,\nfor example after a collision rename (`Order` becomes `OrderSchema`) or a macro rename.\nResolve display and import names through `ast.ref.getName`, which prefers this field and\nfalls back to the pointer segment, then `name`.",
+          "type": "string"
+        },
+        "pattern": { "description": "Pattern copied from a sibling `pattern` field.", "type": "string" },
+        "schema": {
+          "description": "The fully-parsed schema this ref resolves to, so its structure (`primitive`, `properties`)\ncan be read without following the reference. Populated during parsing when the\ndefinition resolves, `null` when it can't or the ref is circular, and `undefined` when\nresolution has not been attempted.",
+          "anyOf": [{ "$ref": "#/$defs/SchemaNode" }, { "type": "null" }]
+        }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "DatetimeSchemaNode": {
+      "description": "Datetime schema.\n\n@example\n```ts\nconst datetimeSchema: DatetimeSchemaNode = { kind: 'Schema', type: 'datetime' }\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "datetime" },
+        "offset": { "description": "Whether the datetime includes a timezone offset (`dateType: 'stringOffset'`).", "type": "boolean" },
+        "local": { "description": "Whether the datetime is local (no timezone, `dateType: 'stringLocal'`).", "type": "boolean" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "TemporalSchemaNodeBase": {
+      "description": "Shared base for `date` and `time` schemas.",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "representation": { "description": "Output representation in generated code.", "enum": ["date", "string"] }
+      },
+      "required": ["representation"]
+    },
+    "DateSchemaNode": {
+      "description": "Date schema node.\n\n@example\n```ts\nconst dateSchema: DateSchemaNode = { kind: 'Schema', type: 'date', representation: 'string' }\n```",
+      "allOf": [{ "$ref": "#/$defs/TemporalSchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "date" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "TimeSchemaNode": {
+      "description": "Time schema node.\n\n@example\n```ts\nconst timeSchema: TimeSchemaNode = { kind: 'Schema', type: 'time', representation: 'string' }\n```",
+      "allOf": [{ "$ref": "#/$defs/TemporalSchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "time" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "StringContent": {
+      "description": "The value a string encodes, such as a JSON document or `base64` bytes. Visitors do not walk `schema`.",
+      "type": "object",
+      "properties": {
+        "mediaType": { "type": "string" },
+        "encoding": { "type": "string" },
+        "schema": { "$ref": "#/$defs/SchemaNode" }
+      }
+    },
+    "StringSchemaNode": {
+      "description": "String schema node.\n\n@example\n```ts\nconst stringSchema: StringSchemaNode = { kind: 'Schema', type: 'string' }\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "string" },
+        "min": { "description": "Minimum string length.", "type": "number" },
+        "max": { "description": "Maximum string length.", "type": "number" },
+        "pattern": { "description": "Regex pattern.", "type": "string" },
+        "content": {
+          "description": "The value the string encodes, such as a JSON document or `base64` bytes. Visitors do not walk `schema`.",
+          "$ref": "#/$defs/StringContent"
+        }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "NumberSchemaNode": {
+      "description": "Numeric schema (`number`, `integer`, or `bigint`).\n\n@example\n```ts\nconst numberSchema: NumberSchemaNode = { kind: 'Schema', type: 'number' }\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "enum": ["number", "integer", "bigint"] },
+        "min": { "description": "Minimum value.", "type": "number" },
+        "max": { "description": "Maximum value.", "type": "number" },
+        "exclusive": {
+          "description": "Bounds the value may not equal: it must be greater than `min` and less than `max`.",
+          "type": "object",
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" }
+          }
+        },
+        "exclusiveMinimum": { "description": "@deprecated Use `exclusive.min`. Removed in Kubb v6.", "deprecated": true, "type": "number" },
+        "exclusiveMaximum": { "description": "@deprecated Use `exclusive.max`. Removed in Kubb v6.", "deprecated": true, "type": "number" },
+        "multipleOf": { "description": "The value must be a multiple of this number.", "type": "number" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "ScalarSchemaNode": {
+      "description": "Scalar schema with no extra constraints.\n\n@example\n```ts\nconst anySchema: ScalarSchemaNode = { kind: 'Schema', type: 'any' }\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "enum": ["boolean", "null", "any", "unknown", "void", "never", "ipv4", "ipv6"] }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "BlobSchemaNode": {
+      "description": "Binary data schema node, such as a `format: binary` string.",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "const": "blob" },
+        "content": {
+          "description": "The media type and encoding of the bytes, from `contentMediaType` and `contentEncoding`.",
+          "$ref": "#/$defs/StringContent"
+        }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "UrlSchemaNode": {
+      "description": "URL schema node.\nCan include a path template for template literal types.\n\n@example\n```ts\nconst urlSchema: UrlSchemaNode = { kind: 'Schema', type: 'url', path: '/pets/{petId}' }\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "const": "url" },
+        "path": { "description": "Path template, for example, `'/pets/{petId}'`.", "type": "string" },
+        "min": { "description": "Minimum string length.", "type": "number" },
+        "max": { "description": "Maximum string length.", "type": "number" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "FormatStringSchemaNode": {
+      "description": "Format-string schema for string-based formats that support length constraints.\n\n@example\n```ts\nconst uuidSchema: FormatStringSchemaNode = { kind: 'Schema', type: 'uuid', min: 36, max: 36 }\n```",
+      "allOf": [{ "$ref": "#/$defs/SchemaNodeBase" }],
+      "type": "object",
+      "properties": {
+        "type": { "description": "Schema type discriminator.", "enum": ["uuid", "email"] },
+        "min": { "description": "Minimum string length.", "type": "number" },
+        "max": { "description": "Maximum string length.", "type": "number" }
+      },
+      "required": ["type"],
+      "unevaluatedProperties": false
+    },
+    "SchemaNode": {
+      "description": "Union of all schema node types.",
+      "anyOf": [
+        { "$ref": "#/$defs/ObjectSchemaNode" },
+        { "$ref": "#/$defs/ArraySchemaNode" },
+        { "$ref": "#/$defs/UnionSchemaNode" },
+        { "$ref": "#/$defs/IntersectionSchemaNode" },
+        { "$ref": "#/$defs/NotSchemaNode" },
+        { "$ref": "#/$defs/EnumSchemaNode" },
+        { "$ref": "#/$defs/RefSchemaNode" },
+        { "$ref": "#/$defs/DatetimeSchemaNode" },
+        { "$ref": "#/$defs/DateSchemaNode" },
+        { "$ref": "#/$defs/TimeSchemaNode" },
+        { "$ref": "#/$defs/StringSchemaNode" },
+        { "$ref": "#/$defs/NumberSchemaNode" },
+        { "$ref": "#/$defs/UrlSchemaNode" },
+        { "$ref": "#/$defs/FormatStringSchemaNode" },
+        { "$ref": "#/$defs/ScalarSchemaNode" },
+        { "$ref": "#/$defs/BlobSchemaNode" }
+      ]
+    },
+
+    "JSDocNode": {
+      "description": "JSDoc documentation metadata attached to code declarations.",
+      "type": "object",
+      "properties": {
+        "comments": {
+          "description": "JSDoc comment lines. `undefined` entries are filtered out during rendering.\n\n@example\n```ts\n['@description A pet resource', '@deprecated']\n```",
+          "type": "array",
+          "items": { "type": "string", "tsType": "string | undefined" }
+        }
+      }
+    },
+    "ConstNode": {
+      "description": "AST node representing a TypeScript `const` declaration.\n\nMirrors the props of the `Const` component from `@kubb/renderer-jsx`.\nThe `children` prop of the component is represented as `nodes`.\n\n@example\n```ts\ncreateConst({ name: 'pet', export: true, asConst: true })\n// export const pet = ... as const\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Const" },
+        "name": { "description": "Name of the constant declaration.", "type": "string" },
+        "export": { "description": "Whether the declaration should be exported.", "type": ["boolean", "null"] },
+        "type": { "description": "Explicit type annotation.\n\n@example Type reference\n`'Pet'`", "type": ["string", "null"] },
+        "JSDoc": { "description": "JSDoc documentation metadata.", "anyOf": [{ "$ref": "#/$defs/JSDocNode" }, { "type": "null" }] },
+        "asConst": { "description": "Whether to append `as const` to the declaration.", "type": ["boolean", "null"] },
+        "nodes": {
+          "description": "Child nodes representing the value of the constant (children of the `Const` component).\nEach entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/CodeNode" }
+        }
+      },
+      "required": ["kind", "name"],
+      "unevaluatedProperties": false
+    },
+    "TypeNode": {
+      "description": "AST node representing a TypeScript `type` alias declaration.\n\nMirrors the props of the `Type` component from `@kubb/renderer-jsx`.\nThe `children` prop of the component is represented as `nodes`.\n\n@example\n```ts\ncreateType({ name: 'Pet', export: true })\n// export type Pet = ...\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Type" },
+        "name": { "description": "Name of the type alias.", "type": "string" },
+        "export": { "description": "Whether the declaration should be exported.", "type": ["boolean", "null"] },
+        "syntax": {
+          "description": "How the declaration is written.\n- `'type'` declares `type Name = …`\n- `'interface'` declares `interface Name { … }`, so the body must be an object type\n\n@default 'type'",
+          "enum": ["type", "interface", null]
+        },
+        "JSDoc": { "description": "JSDoc documentation metadata.", "anyOf": [{ "$ref": "#/$defs/JSDocNode" }, { "type": "null" }] },
+        "nodes": {
+          "description": "Child nodes representing the type body (children of the `Type` component).\nEach entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/CodeNode" }
+        }
+      },
+      "required": ["kind", "name"],
+      "unevaluatedProperties": false
+    },
+    "FunctionNodeBase": {
+      "description": "Fields shared by function and arrow function declarations.",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "name": { "description": "Name of the function.", "type": "string" },
+        "default": { "description": "Whether the function is a default export.", "type": ["boolean", "null"] },
+        "params": {
+          "description": "Function parameter list as a pre-rendered string, written verbatim between the parentheses.\n\n@example\n`'id: string, config: Config = {}'`",
+          "type": ["string", "null"]
+        },
+        "export": { "description": "Whether the function should be exported.", "type": ["boolean", "null"] },
+        "async": { "description": "Whether the function is async. When `true`, the return type is wrapped in `Promise<>`.", "type": ["boolean", "null"] },
+        "generics": {
+          "description": "TypeScript generic type parameters.\n\n@example Constrained generics\n`['T', 'U extends string']`",
+          "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+        },
+        "returnType": { "description": "Return type annotation.\n\n@example Type reference\n`'Pet'`", "type": ["string", "null"] },
+        "JSDoc": { "description": "JSDoc documentation metadata.", "anyOf": [{ "$ref": "#/$defs/JSDocNode" }, { "type": "null" }] },
+        "nodes": {
+          "description": "Child nodes representing the function body (children of the `Function` component).\nEach entry is a {@link CodeNode}. Use {@link TextNode} for raw string content.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/CodeNode" }
+        }
+      },
+      "required": ["name"]
+    },
+    "FunctionNode": {
+      "description": "AST node representing a TypeScript `function` declaration.\n\nMirrors the props of the `Function` component from `@kubb/renderer-jsx`.\nThe `children` prop of the component is represented as `nodes`.\n\n@example\n```ts\ncreateFunction({ name: 'getPet', export: true, async: true, returnType: 'Pet' })\n// export async function getPet(): Promise<Pet> { ... }\n```",
+      "allOf": [{ "$ref": "#/$defs/FunctionNodeBase" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Function" }
+      },
+      "required": ["kind"],
+      "unevaluatedProperties": false
+    },
+    "ArrowFunctionNode": {
+      "description": "AST node representing a TypeScript arrow function (`const name = () => { ... }`).\n\nMirrors the props of the `Function.Arrow` component from `@kubb/renderer-jsx`.\nThe `children` prop of the component is represented as `nodes`.\n\n@example\n```ts\ncreateArrowFunction({ name: 'getPet', export: true, singleLine: true })\n// export const getPet = () => ...\n```",
+      "allOf": [{ "$ref": "#/$defs/FunctionNodeBase" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "ArrowFunction" },
+        "singleLine": { "description": "Render the arrow function body as a single-line expression.", "type": ["boolean", "null"] }
+      },
+      "required": ["kind"],
+      "unevaluatedProperties": false
+    },
+    "TextNode": {
+      "description": "AST node representing a raw text/string fragment in the source output.\n\nUsed instead of bare `string` values so that all entries in `nodes` arrays\nare typed `CodeNode` objects rather than a mixed `CodeNode | string` union.\n\n@example\n```ts\ncreateText('return fetch(id)')\n// { kind: 'Text', value: 'return fetch(id)' }\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Text" },
+        "value": { "description": "The raw string content.", "type": "string" }
+      },
+      "required": ["kind", "value"],
+      "unevaluatedProperties": false
+    },
+    "BreakNode": {
+      "description": "AST node representing a blank line in the source output.\n\nCorresponds to `<br/>` in JSX components. `printNodes` turns a `Break` between two\nstatements into one blank line. Consecutive breaks, and breaks at the start or end of\nthe list, are folded away, so a `Break` never produces more than one blank line.\n\n@example\n```ts\ncreateBreak()\n// { kind: 'Break' }\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Break" }
+      },
+      "required": ["kind"],
+      "unevaluatedProperties": false
+    },
+    "JsxNode": {
+      "description": "AST node representing a raw JSX fragment in the source output.\n\nMirrors the `Jsx` component from `@kubb/renderer-jsx`. Embeds raw JSX/TSX markup\n(including fragments `<>…</>`) directly in generated code.\n\n@example\n```ts\ncreateJsx('<>\\n  <a href={href}>Open</a>\\n</>')\n// { kind: 'Jsx', value: '<>\\n  <a href={href}>Open</a>\\n</>' }\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Jsx" },
+        "value": { "description": "The raw JSX string content.", "type": "string" }
+      },
+      "required": ["kind", "value"],
+      "unevaluatedProperties": false
+    },
+    "CodeNode": {
+      "description": "Union of all code-generation AST nodes.\n\nThese nodes mirror the JSX components from `@kubb/renderer-jsx` and are used as\nstructured children in {@link SourceNode.nodes}.",
+      "anyOf": [
+        { "$ref": "#/$defs/ConstNode" },
+        { "$ref": "#/$defs/TypeNode" },
+        { "$ref": "#/$defs/FunctionNode" },
+        { "$ref": "#/$defs/ArrowFunctionNode" },
+        { "$ref": "#/$defs/TextNode" },
+        { "$ref": "#/$defs/BreakNode" },
+        { "$ref": "#/$defs/JsxNode" }
+      ]
+    },
+
+    "Extname": {
+      "description": "Supported file extensions.",
+      "anyOf": [{ "enum": [".ts", ".js", ".tsx", ".json"] }, { "type": "string", "pattern": "^\\.", "tsType": "`.${string}`" }]
+    },
+    "ImportName": {
+      "anyOf": [
+        { "type": "string" },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "properties": {
+                  "propertyName": { "type": "string" },
+                  "name": { "type": "string" }
+                },
+                "required": ["propertyName"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "Space": {
+      "description": "Whether a declaration exists only at compile time (`'type'`) or also at runtime (`'value'`).",
+      "enum": ["type", "value"]
+    },
+    "ModuleName": {
+      "description": "One name an import or export brings across, as in the ECMAScript `ImportEntry` record.",
+      "type": "object",
+      "properties": {
+        "name": { "description": "Name in the other module: `'default'` for its default export, `'*'` for the whole module.", "type": "string" },
+        "alias": { "description": "Local name for an import, or the exported name for an export.", "type": ["string", "null"] },
+        "space": { "description": "Type or value.\n@default 'value'", "anyOf": [{ "$ref": "#/$defs/Space" }, { "type": "null" }] }
+      },
+      "required": ["name"]
+    },
+    "ImportNode": {
+      "description": "Represents a language-agnostic import/dependency declaration.\n\n@example Named import (TypeScript: `import { useState } from 'react'`)\n```ts\ncreateImport({ names: [{ name: 'useState' }], path: 'react' })\n```\n\n@example Default import (TypeScript: `import React from 'react'`)\n```ts\ncreateImport({ names: [{ name: 'default', alias: 'React' }], path: 'react' })\n```\n\n@example Type-only import (TypeScript: `import type { FC } from 'react'`)\n```ts\ncreateImport({ names: [{ name: 'FC', space: 'type' }], path: 'react' })\n```\n\n@example Namespace import (TypeScript: `import * as React from 'react'`)\n```ts\ncreateImport({ names: [{ name: '*', alias: 'React' }], path: 'react' })\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Import" },
+        "names": {
+          "description": "The names the import brings in. `ast.file.getNames` also reads the deprecated fields.",
+          "anyOf": [{ "type": "array", "items": { "$ref": "#/$defs/ModuleName" } }, { "type": "null" }]
+        },
+        "name": {
+          "description": "Import name(s) to be used.\n\n@deprecated Use `names`. Removed in Kubb v6.",
+          "deprecated": true,
+          "$ref": "#/$defs/ImportName"
+        },
+        "path": { "description": "Path for the import.\n\n@example\n`'@kubb/core'`", "type": "string" },
+        "isTypeOnly": {
+          "description": "Add a type-only import prefix.\n\n@deprecated Set `space: 'type'` on each name. Removed in Kubb v6.",
+          "deprecated": true,
+          "type": ["boolean", "null"]
+        },
+        "isNameSpace": {
+          "description": "Import the entire module as a namespace.\n\n@deprecated Use `{ name: '*', alias }` in `names`. Removed in Kubb v6.",
+          "deprecated": true,
+          "type": ["boolean", "null"]
+        },
+        "root": { "description": "When set, the import path is resolved relative to this root.", "type": ["string", "null"] }
+      },
+      "required": ["kind", "name", "path"],
+      "unevaluatedProperties": false
+    },
+    "ExportNode": {
+      "description": "Represents a language-agnostic export/public API declaration.\n\n@example Named export (TypeScript: `export { Pets } from './Pets'`)\n```ts\ncreateExport({ names: [{ name: 'Pets' }], path: './Pets' })\n```\n\n@example Type-only export (TypeScript: `export type { Pet } from './Pet'`)\n```ts\ncreateExport({ names: [{ name: 'Pet', space: 'type' }], path: './Pet' })\n```\n\n@example Wildcard export (TypeScript: `export * from './utils'`)\n```ts\ncreateExport({ names: [{ name: '*' }], path: './utils' })\n```\n\n@example Namespace alias (TypeScript: `export * as utils from './utils'`)\n```ts\ncreateExport({ names: [{ name: '*', alias: 'utils' }], path: './utils' })\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Export" },
+        "names": {
+          "description": "The names the export passes on. `ast.file.getNames` also reads the deprecated fields.",
+          "anyOf": [{ "type": "array", "items": { "$ref": "#/$defs/ModuleName" } }, { "type": "null" }]
+        },
+        "name": {
+          "description": "Export name(s) to be used. When omitted, generates a wildcard export.\n\n@deprecated Use `names`. Removed in Kubb v6.",
+          "deprecated": true,
+          "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+        },
+        "path": { "description": "Path for the export.\n\n@example\n`'@kubb/core'`", "type": "string" },
+        "isTypeOnly": {
+          "description": "Add a type-only export prefix.\n\n@deprecated Set `space: 'type'` on each name. Removed in Kubb v6.",
+          "deprecated": true,
+          "type": ["boolean", "null"]
+        },
+        "asAlias": {
+          "description": "Export as an aliased namespace.\n\n@deprecated Use `{ name: '*', alias }` in `names`. Removed in Kubb v6.",
+          "deprecated": true,
+          "type": ["boolean", "null"]
+        }
+      },
+      "required": ["kind", "path"],
+      "unevaluatedProperties": false
+    },
+    "SourceNode": {
+      "description": "Represents a fragment of source code within a file.\n\n@example Named exportable source\n```ts\ncreateSource({ name: 'Pet', nodes: [createText('export type Pet = { id: number }')], export: true })\n```\n\n@example Inline unnamed code block\n```ts\ncreateSource({ nodes: [createText('const x = 1')] })\n```",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "Source" },
+        "name": { "description": "Optional name identifying this source (used for deduplication and barrel generation).", "type": ["string", "null"] },
+        "space": {
+          "description": "Type or value. When unset, a source whose first node is a `Type` is a type.",
+          "anyOf": [{ "$ref": "#/$defs/Space" }, { "type": "null" }]
+        },
+        "isTypeOnly": {
+          "description": "Mark this source as a type-only export.\n\n@deprecated Use `space: 'type'`. Removed in Kubb v6.",
+          "deprecated": true,
+          "type": ["boolean", "null"]
+        },
+        "export": {
+          "description": "Mark this source as an exported declaration, which barrels list. The source text carries its own `export` keyword.",
+          "type": ["boolean", "null"]
+        },
+        "default": {
+          "description": "Mark this exported source as the module's default export. Barrels skip it, since they can't re-export it by name.",
+          "type": ["boolean", "null"]
+        },
+        "isExportable": { "description": "@deprecated Use `export`. Removed in Kubb v6.", "deprecated": true, "type": ["boolean", "null"] },
+        "isIndexable": { "description": "@deprecated Use `export`. Removed in Kubb v6.", "deprecated": true, "type": ["boolean", "null"] },
+        "inline": {
+          "description": "Marks the source as a definition that importing files absorb instead of import. `expression` is\nthe declaration's right-hand side, such as `{ body: Pet }`.\n\n@deprecated Set `inline` on the file. Removed in Kubb v6.",
+          "deprecated": true,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "expression": { "type": "string" }
+              },
+              "required": ["expression"]
+            },
+            { "type": "null" }
+          ]
+        },
+        "nodes": {
+          "description": "Child nodes that make up this source fragment, in DOM order.\nUse a {@link TextNode} for raw string content.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/CodeNode" }
+        }
+      },
+      "required": ["kind"],
+      "unevaluatedProperties": false
+    },
+    "FileNode": {
+      "description": "Represents a fully resolved file in the AST.\n\nCreated via `createFile()`, which computes the `id`, `name`, and `extname` from the input\nand deduplicates `imports`, `exports`, and `sources`.\n\n@example\n```ts\nconst file = createFile({\n  baseName: 'petStore.ts',\n  path: 'src/models/petStore.ts',\n  sources: [createSource({ name: 'Pet', nodes: [createText('export type Pet = { id: number }')], export: true })],\n  imports: [createImport({ names: [{ name: 'z' }], path: 'zod' })],\n  exports: [createExport({ names: [{ name: 'Pet' }], path: './petStore' })],\n})\n// file.id   = SHA256 hash of the path\n// file.name = 'petStore'\n// file.extname = '.ts'\n```",
+      "tsGenerics": "TMeta extends object = object",
+      "allOf": [{ "$ref": "#/$defs/BaseNode" }],
+      "type": "object",
+      "properties": {
+        "kind": { "const": "File" },
+        "id": {
+          "description": "Unique identifier derived from a SHA256 hash of the file path. `createFile`\ncomputes it, so callers do not need to provide it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "File name without extension, derived from `baseName`.\n\n@see https://nodejs.org/api/path.html#pathformatpathobject",
+          "type": "string"
+        },
+        "baseName": {
+          "description": "File base name, including extension, shaped like `${name}${extname}`.\n\n@see https://nodejs.org/api/path.html#pathbasenamepath-suffix",
+          "type": "string",
+          "pattern": "\\.",
+          "tsType": "`${string}.${string}`"
+        },
+        "path": { "description": "Full qualified path to the file.", "type": "string" },
+        "extname": { "description": "File extension extracted from `baseName`.", "$ref": "#/$defs/Extname" },
+        "sources": { "description": "Deduplicated list of source code fragments.", "type": "array", "items": { "$ref": "#/$defs/SourceNode" } },
+        "imports": { "description": "Deduplicated list of import declarations.", "type": "array", "items": { "$ref": "#/$defs/ImportNode" } },
+        "exports": { "description": "Deduplicated list of export declarations.", "type": "array", "items": { "$ref": "#/$defs/ExportNode" } },
+        "meta": { "description": "Optional metadata attached to this file, read by plugins during barrel generation.", "type": "object", "tsType": "TMeta" },
+        "banner": {
+          "description": "Optional banner prepended to the generated file content.\nAccepts `null` so `resolver.default.banner()` results can be passed directly.",
+          "type": ["string", "null"]
+        },
+        "footer": {
+          "description": "Optional footer appended to the generated file content.\nAccepts `null` so `resolver.default.footer()` results can be passed directly.",
+          "type": ["string", "null"]
+        },
+        "copy": {
+          "description": "Absolute on-disk path to copy into the output, through the parser's `copy` hook when it has one.\n\nUse to emit a real source file shipped inside a package (a template) into the generated\nfolder. When set, `copy` provides the file content and any `sources` nodes are ignored for\noutput; `sources` may still carry `name`/`export` so barrel generation\ntreats the file the same as a rendered one.",
+          "type": ["string", "null"]
+        },
+        "inline": {
+          "description": "Marks a file that is never written. Each file that imports from it gets the body of each imported declaration, such as `{ body: Pet }`, in place of its name.",
+          "type": ["boolean", "null"]
+        }
+      },
+      "required": ["kind", "id", "name", "baseName", "path", "extname", "sources", "imports", "exports"],
+      "unevaluatedProperties": false
+    }
+  }
+}

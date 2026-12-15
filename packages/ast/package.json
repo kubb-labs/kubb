@@ -33,6 +33,7 @@
   ],
   "files": [
     "dist",
+    "schema.json",
     "!/**/**.test.**",
     "!/**/__tests__/**",
     "!/**/__snapshots__/**"
@@ -142,6 +143,7 @@
         "default": "./dist/schema.cjs"
       }
     },
+    "./schema.json": "./schema.json",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -151,11 +153,13 @@
   "scripts": {
     "build": "tsdown",
     "start": "tsdown --watch",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "generate": "node scripts/generate.ts"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "ajv": "^8.20.0"
   },
   "engines": {
     "node": ">=22.22"

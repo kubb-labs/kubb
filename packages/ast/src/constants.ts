@@ -1,3 +1,4 @@
+import type { NodeKind } from './nodes/generated.ts'
 import type { SchemaType } from './nodes/schema.ts'
 
 /**
@@ -24,7 +25,7 @@ export const nodeKinds = {
   text: 'Text',
   break: 'Break',
   jsx: 'Jsx',
-} as const
+} as const satisfies Record<string, NodeKind>
 
 /**
  * Schema type discriminators used by all AST schema nodes.
