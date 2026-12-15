@@ -10,7 +10,8 @@ export const MAX_DIFF_LINES = 400
 const MAX_FILE_LINES = 200_000
 const MAX_FILE_BYTES = 32 * 1024 * 1024
 
-type FilePair = { path: string; before: string; after: string }
+/** A modified file: its text in the earlier set and in this run. */
+export type FilePair = { path: string; before: string; after: string }
 
 const tooLarge = (content: string) => Buffer.byteLength(content) > MAX_FILE_BYTES || content.split('\n').length > MAX_FILE_LINES
 
