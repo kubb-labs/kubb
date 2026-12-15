@@ -1,7 +1,7 @@
 import { defineExtension } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
-import { createInline } from './inlineFiles.ts'
+import { createInlineHook } from './inlineFiles.ts'
 import { parserTs, type ParserTsOptions } from './parserTs.ts'
 import type { TsNode } from './utils.ts'
 
@@ -33,6 +33,6 @@ export const parserTsx = defineExtension<ParserTsOptions, object, string | TsNod
   build: (options) => ({
     ...parserTs(options),
     extNames: ['.tsx', '.jsx'],
-    inline: createInline({ lang: 'tsx', extNames: ['.tsx', '.jsx'] }),
+    inline: createInlineHook({ lang: 'tsx', extNames: ['.tsx', '.jsx'] }),
   }),
 })

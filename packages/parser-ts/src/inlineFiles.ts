@@ -16,11 +16,11 @@ export type InlineOptions = {
  *
  * @example
  * ```ts
- * const inline = createInline({ lang: 'ts', extNames: ['.ts', '.js'] })
+ * const inline = createInlineHook({ lang: 'ts', extNames: ['.ts', '.js'] })
  * inline(files) // { files, virtualPaths, problems }
  * ```
  */
-export function createInline({ lang, extNames }: InlineOptions): InlineHook & InlineLanguage {
+export function createInlineHook({ lang, extNames }: InlineOptions): InlineHook & InlineLanguage {
   const language: InlineLanguage = {
     replaceIdentifiers(text, replace) {
       return replaceIdentifiers(text, replace, lang)

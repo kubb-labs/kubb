@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { vi } from 'vitest'
 import { createMemo } from './memo.ts'
-import { pluginNotFoundError } from './driver.ts'
+import { createPluginNotFoundError } from './driver.ts'
 import type { Config } from './types.ts'
 import type { PossiblePromise } from '@internals/utils'
 import type { Adapter, AdapterFactoryOptions, AdapterParseResult } from './createAdapter.ts'
@@ -21,7 +21,7 @@ export function createMockedSetupContext<TFactory extends PluginType = PluginTyp
     injectFile: vi.fn(),
     requirePlugin: vi.fn((pluginName: string) => {
       const plugin = registered.find((entry) => entry.name === pluginName)
-      if (!plugin) throw pluginNotFoundError({ pluginName })
+      if (!plugin) throw createPluginNotFoundError({ pluginName })
       return plugin
     }) as KubbPluginSetupContext<TFactory>['requirePlugin'],
     memo: createMemo(new Map()),

@@ -4,7 +4,7 @@ import type { Config } from './types.ts'
 /**
  * The absolute `output.path` of a config, resolved against its `root`.
  */
-export function getOutputDir(config: Pick<Config, 'root' | 'output'>): string {
+export function resolveOutputDir(config: Pick<Config, 'root' | 'output'>): string {
   return resolve(config.root, config.output.path)
 }
 

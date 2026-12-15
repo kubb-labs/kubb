@@ -224,7 +224,8 @@ function withPrinter(state: VisitState, ctx: PrinterContext): TemplateContext {
   const { printerFactory, printers } = state
   if (!printerFactory) return generatorContext
 
-  generatorContext.printer = memo(printers, ctx.options as object, () => withContext(ctx, printerFactory))
+  // The factory gets `file` and `from` too, so the printer it builds can resolve imports through its own `ctx`.
+  generatorContext.printer = memo(printers, ctx.options as object, () => withContext(generatorContext, printerFactory))
   return generatorContext
 }
 

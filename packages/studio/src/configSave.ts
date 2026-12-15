@@ -140,7 +140,7 @@ async function putBack(file: string, original: Buffer | undefined): Promise<void
 }
 
 // A rollback that could not put every spec back, so the save reports the change that is still on disk.
-class DocumentsLeftChanged extends Error {
+class DocumentsChangedError extends Error {
   constructor(files: Array<string>, cause: unknown) {
     super(`${getErrorMessage(cause)}. Could not put back ${files.join(', ')}`, { cause })
   }
@@ -151,7 +151,7 @@ async function restoreDocuments({ originals, root, error }: { originals: Map<str
   const files = [...originals.keys()]
   const results = await Promise.allSettled([...originals].map(([file, original]) => putBack(file, original)))
   const left = files.filter((_file, index) => results[index]!.status === 'rejected').map((file) => path.relative(root, file))
-  throw left.length ? new DocumentsLeftChanged(left, error) : error
+  throw left.length ? new DocumentsChangedError(left, error) : error
 }
 
 // The peer can send any value, `null` included, so the input is not trusted to be an object.
@@ -241,7 +241,7 @@ export async function saveConfig({ input, context }: { input: SaveConfigInput; c
   } catch (error) {
     // Refuse every edit so Studio hears back instead of waiting.
     await emit(context.hooks, 'studio:error', { error: toError(error) })
-    return { ...refuse(getErrorMessage(error)), changed: error instanceof DocumentsLeftChanged }
+    return { ...refuse(getErrorMessage(error)), changed: error instanceof DocumentsChangedError }
   } finally {
     session.saving = false
   }

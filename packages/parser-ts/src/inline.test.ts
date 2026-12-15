@@ -1,7 +1,7 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { replaceIdentifiers, wrap } from './inline.ts'
-import { createInline, inlineFiles } from './inlineFiles.ts'
+import { createInlineHook, inlineFiles } from './inlineFiles.ts'
 import type { InlineTextKind } from './nodeText.ts'
 import { printSource } from './utils.ts'
 
@@ -72,7 +72,7 @@ describe('wrap', () => {
   })
 })
 
-describe('createInline', () => {
+describe('createInlineHook', () => {
   const { createFile, createImport, createSource, createText } = ast.factory
   const models = createFile({
     baseName: 'pet.ts',
@@ -88,7 +88,7 @@ describe('createInline', () => {
   })
 
   it('inlines the files of its extensions when called as the hook', () => {
-    const { files, virtualPaths, problems } = createInline({ lang: 'ts', extNames: ['.ts'] })([models, client])
+    const { files, virtualPaths, problems } = createInlineHook({ lang: 'ts', extNames: ['.ts'] })([models, client])
 
     expect(virtualPaths).toEqual(['/gen/models/pet.ts'])
     expect(problems).toEqual([])
@@ -96,12 +96,12 @@ describe('createInline', () => {
   })
 
   it('still inlines when an older core reads it as an InlineLanguage object', () => {
-    const inline = createInline({ lang: 'tsx', extNames: ['.tsx'] })
+    const inline = createInlineHook({ lang: 'tsx', extNames: ['.tsx'] })
 
     expect(inline.replaceIdentifiers('<A>{Name}</A>', (name) => (name === 'Name' ? 'Pet' : undefined))).toBe('<A>{Pet}</A>')
     expect(inline.wrap('Pet | null')).toBe('(Pet | null)')
     // The call a @kubb/core before the hook makes.
-    const { files, problems } = ast.file.inline([models, client], { language: () => createInline({ lang: 'ts', extNames: ['.ts'] }) })
+    const { files, problems } = ast.file.inline([models, client], { language: () => createInlineHook({ lang: 'ts', extNames: ['.ts'] }) })
     expect(problems).toEqual([])
     expect(files.map((file) => file.sources.map(printSource))).toEqual([['let pet: ({ id: number })']])
   })

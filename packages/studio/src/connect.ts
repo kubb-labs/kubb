@@ -256,7 +256,7 @@ function isValidPage({ cursor, limit }: Pick<ReadFilesInput, 'cursor' | 'limit'>
 type RunnerOptions = { options: HostOptions; session: Session }
 
 // Cap'n Web exposes only prototype methods, so the public methods are exactly `RunnerApi`.
-class Runner extends RpcTarget implements RunnerApi {
+class RunnerTarget extends RpcTarget implements RunnerApi {
   readonly #options: HostOptions
   readonly #session: Session
   readonly #limits = resolveGenerationLimits()
@@ -602,7 +602,7 @@ async function runSession({ options, openRpc, url, instanceId }: { options: Reso
   const token = typeof options.token === 'function' ? await options.token() : options.token
   if (signal?.aborted) return { code: 1000, reason: '', connected: false }
   const session: Session = { connected: Promise.withResolvers(), closed: false }
-  const runner = new Runner({ options, session })
+  const runner = new RunnerTarget({ options, session })
   const rpc = openRpc({ url, token, instanceId, runner })
   signal?.addEventListener('abort', rpc.close, { once: true })
   // Cleared by the heartbeat once Studio calls connect(), which can take a while to load the config.
@@ -751,7 +751,7 @@ export async function serveRunner({ transport, signal, ...options }: ServeRunner
   const session: Session = { connected: Promise.withResolvers(), closed: false }
   // Nothing here waits for the handshake, so its rejection when the peer leaves first is expected.
   session.connected.promise.catch(() => {})
-  const runner = new Runner({
+  const runner = new RunnerTarget({
     session,
     options: {
       ...options,

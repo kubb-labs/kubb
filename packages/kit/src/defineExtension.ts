@@ -7,7 +7,7 @@ import {
   type PluginType,
   type PluginVisitHooks,
 } from '@kubb/core'
-import { KitSetup, slot } from './composables.ts'
+import { createKitSetup, type KitSetup, slot } from './composables.ts'
 import { generatorVisitor } from './visitor.ts'
 
 type AnyHook = (...args: Array<never>) => unknown
@@ -81,7 +81,7 @@ export const defineExtension = ((definition: { kind: string } & Partial<KitPlugi
       // `kubb:plugin:setup` gets this same object, so it sees the methods too. A context that already
       // has a method, such as a test mock with spies, keeps its own.
       const ctx = kubb as KitSetupContext
-      const kit = new KitSetup(kubb)
+      const kit = createKitSetup(kubb)
       ctx.addTemplate ??= kit.addTemplate
       ctx.addGenerator ??= kit.addGenerator
       ctx.setResolver ??= kit.setResolver

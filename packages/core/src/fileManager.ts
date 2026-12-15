@@ -9,11 +9,11 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
 import type { Config, KubbFileProcessingUpdate, KubbHooks } from './types.ts'
-import { getOutputDir, getSharedDir } from './outputPaths.ts'
+import { resolveOutputDir, getSharedDir } from './outputPaths.ts'
 
 function outputRoots(config: Config): Array<string> {
   const sharedDir = getSharedDir(config)
-  return sharedDir ? [getOutputDir(config), sharedDir] : [getOutputDir(config)]
+  return sharedDir ? [resolveOutputDir(config), sharedDir] : [resolveOutputDir(config)]
 }
 
 /** Files kept in flight at once, writing the output and reading it back for the lockfile. */

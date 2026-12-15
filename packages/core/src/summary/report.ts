@@ -3,7 +3,7 @@ import { getElapsedMs } from '@internals/utils'
 import type { FileChange, GenerationResult } from '../generationResult.ts'
 import { Diagnostics } from '../diagnostics.ts'
 import type { SerializedDiagnostic } from '../formatDiagnostic.ts'
-import { getOutputDir } from '../outputPaths.ts'
+import { resolveOutputDir } from '../outputPaths.ts'
 
 /**
  * One plugin's elapsed time, derived from a `performance` diagnostic.
@@ -108,7 +108,7 @@ export function buildReport(result: GenerationResult): Report {
     check: result.check,
     ...(result.versions ? { versions: result.versions } : {}),
     durationMs: getElapsedMs(hrStart),
-    output: getOutputDir(config),
+    output: resolveOutputDir(config),
     timings,
     diagnostics: problems.map((diagnostic) => Diagnostics.serialize(diagnostic, { position: result.diagnosticPositions?.get(diagnostic) })),
   }

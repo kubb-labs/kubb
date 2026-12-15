@@ -117,7 +117,7 @@ export type RegisteredTemplate = {
  *
  * @example
  * ```ts
- * const kit = new KitSetup(ctx)
+ * const kit = createKitSetup(ctx)
  * kit.addTemplate(typeTemplate)
  * ```
  */
@@ -231,6 +231,13 @@ export class KitSetup {
 }
 
 /**
+ * Creates kit's setup methods for the plugin `ctx` belongs to. See {@link KitSetup}.
+ */
+export function createKitSetup(ctx: KubbPluginSetupContext): KitSetup {
+  return new KitSetup(ctx)
+}
+
+/**
  * Registers a template on the plugin being set up. Pass `renderer` for elements other than JSX.
  *
  * @deprecated Use `ctx.addTemplate(template)` on the setup context. Removed in Kubb v6.
@@ -239,7 +246,7 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
   template: Template<TFactory, TElement>,
   options: { renderer?: RendererFactory<TElement> | null } = {},
 ): void {
-  new KitSetup(kitContext('addTemplate')).addTemplate(template, options)
+  createKitSetup(kitContext('addTemplate')).addTemplate(template, options)
 }
 
 // One template per handler. `match` gates `schema` and `operation`, not `operations`, as it did for generators.
@@ -264,7 +271,7 @@ function fromGenerator(generator: Generator): Array<RegisteredTemplate> {
  * `addGenerator(typeGenerator, enumGenerator)`
  */
 export function addGenerator<TFactory extends PluginType = PluginType, TElement = unknown>(...generators: Array<Generator<TFactory, TElement>>): void {
-  new KitSetup(kitContext('addGenerator')).addGenerator(...generators)
+  createKitSetup(kitContext('addGenerator')).addGenerator(...generators)
 }
 
 /**
@@ -273,7 +280,7 @@ export function addGenerator<TFactory extends PluginType = PluginType, TElement 
  * @deprecated Use `ctx.setResolver(resolver)` on the setup context. Removed in Kubb v6.
  */
 export function setResolver<TResolver extends Resolver = Resolver>(resolver: ResolverInput<TResolver>): void {
-  new KitSetup(kitContext('setResolver')).setResolver(resolver)
+  createKitSetup(kitContext('setResolver')).setResolver(resolver)
 }
 
 /**
@@ -282,7 +289,7 @@ export function setResolver<TResolver extends Resolver = Resolver>(resolver: Res
  * @deprecated Use `ctx.addMacro(...macros)` on the setup context. Removed in Kubb v6.
  */
 export function addMacro(...macros: Array<Macro>): void {
-  new KitSetup(kitContext('addMacro')).addMacro(...macros)
+  createKitSetup(kitContext('addMacro')).addMacro(...macros)
 }
 
 /**
@@ -291,7 +298,7 @@ export function addMacro(...macros: Array<Macro>): void {
  * @deprecated Use `ctx.addMacro(...macros)`, and pass the user's `macros` option to it yourself. `addMacro` adds to the macros registered so far, where `setMacros` replaces them. Removed in Kubb v6.
  */
 export function setMacros(macros: ReadonlyArray<Macro>): void {
-  new KitSetup(kitContext('setMacros')).setMacros(macros)
+  createKitSetup(kitContext('setMacros')).setMacros(macros)
 }
 
 /**
@@ -300,7 +307,7 @@ export function setMacros(macros: ReadonlyArray<Macro>): void {
  * @deprecated Use `ctx.provide(name, factory)` on the setup context. Removed in Kubb v6.
  */
 export function provide<TName extends ProvideName>(name: TName, factory: () => Kubb.ProvideRegistry[TName], options: { priority?: number } = {}): void {
-  new KitSetup(kitContext('provide')).provide(name, factory, options)
+  createKitSetup(kitContext('provide')).provide(name, factory, options)
 }
 
 /**
@@ -309,5 +316,5 @@ export function provide<TName extends ProvideName>(name: TName, factory: () => K
  * @deprecated Use `ctx.setPrinter(factory)` on the setup context. Removed in Kubb v6.
  */
 export function setPrinter<TFactory extends PluginType = PluginType>(factory: PrinterFactory<TFactory>): void {
-  new KitSetup(kitContext('setPrinter')).setPrinter(factory)
+  createKitSetup(kitContext('setPrinter')).setPrinter(factory)
 }

@@ -18,7 +18,7 @@ import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './createAdapter.ts'
 import { type Harness, resolveHarness } from './harness/Harness.ts'
 import type { Hookable } from './hookable.ts'
-import { getOutputDir, getSharedDir } from './outputPaths.ts'
+import { resolveOutputDir, getSharedDir } from './outputPaths.ts'
 
 export type DriverOptions = {
   hooks: Hookable<KubbHooks>
@@ -453,7 +453,7 @@ export class Driver {
       async () => {
         try {
           this.options.signal?.throwIfAborted()
-          const outputRoot = getOutputDir(config)
+          const outputRoot = resolveOutputDir(config)
 
           // Parse the adapter source into `this.input`.
           await this.#parseInput()
@@ -747,7 +747,7 @@ export class Driver {
       config: driver.config,
       signal: driver.options.signal,
       get root(): string {
-        return getOutputDir(driver.config)
+        return resolveOutputDir(driver.config)
       },
       hooks: driver.hooks,
       plugin,
@@ -808,7 +808,7 @@ export class Driver {
     const plugin = this.getPlugin(pluginName)
     if (plugin) return plugin
 
-    throw pluginNotFoundError({ pluginName, requiredBy: context?.requiredBy })
+    throw createPluginNotFoundError({ pluginName, requiredBy: context?.requiredBy })
   }
 
   /**
@@ -840,7 +840,7 @@ export const KubbDriver = Driver
 export type KubbDriver = Driver
 
 /** The `KUBB_PLUGIN_NOT_FOUND` error `requirePlugin` throws, naming the plugin that needed it. */
-export function pluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string }): DiagnosticError {
+export function createPluginNotFoundError({ pluginName, requiredBy }: { pluginName: string; requiredBy?: string }): DiagnosticError {
   const by = requiredBy ? ` by "${requiredBy}"` : ''
   const help = requiredBy ? ` (required by "${requiredBy}")` : ''
 

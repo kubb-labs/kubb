@@ -2,7 +2,7 @@ import { ast } from '@kubb/ast'
 import { defineExtension } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
-import { createInline } from './inlineFiles.ts'
+import { createInlineHook } from './inlineFiles.ts'
 import { findDeclarations, print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations, type TsNode } from './utils.ts'
 
 const DEFAULT_EXTENSION: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''> = { '.ts': '' }
@@ -60,7 +60,7 @@ export const parserTs = defineExtension<ParserTsOptions, object, string | TsNode
     return {
       extNames: ['.ts', '.js'],
       print,
-      inline: createInline({ lang: 'ts', extNames: ['.ts', '.js'] }),
+      inline: createInlineHook({ lang: 'ts', extNames: ['.ts', '.js'] }),
       parse(file) {
         const extname = extension[file.extname] || undefined
 

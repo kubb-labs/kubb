@@ -59,7 +59,7 @@ export const command = studioCommand({
  * `kubb studio run`: like `docker run`, stays in this terminal and pairs first when needed. `--detach`
  * hands it to the background worker, the same as `kubb studio start`.
  */
-export const runCommand = studioCommand({
+export const studioRunCommand = studioCommand({
   name: 'run',
   description: 'Connect this project to Kubb Studio in this terminal, pairing first when needed. Runs in the background with --detach.',
   examples: ['kubb studio run', 'kubb studio run --detach', 'kubb studio run --allow-read --allow-write'].join('\n'),

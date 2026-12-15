@@ -28,7 +28,7 @@ export type PrinterState = {
 }
 
 /** Warnings, errors and diagnostics: printed as they come, or held until the build ends, by plugin for a person and in the summary for plain output. */
-export class Printer {
+export class DiagnosticPrinter {
   readonly state: PrinterState = { holding: false, problems: [], notes: [], diagnostics: [], spec: undefined }
   readonly #ctx: LoggerContext
   readonly #formatOptions: DiagnosticFormatOptions
@@ -230,6 +230,6 @@ export class Printer {
   }
 }
 
-export function createPrinter(options: PrinterOptions): Printer {
-  return new Printer(options)
+export function createDiagnosticPrinter(options: PrinterOptions): DiagnosticPrinter {
+  return new DiagnosticPrinter(options)
 }

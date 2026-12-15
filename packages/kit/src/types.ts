@@ -49,8 +49,13 @@ export type PrinterContext<TOptions extends PluginType = PluginType> = PluginVis
   options: TOptions['resolvedOptions']
 }
 
-/** Builds the plugin's printer from a `PrinterContext`, which is also its `this` and `useKubb()`. Register it with `setPrinter`. */
-export type PrinterFactory<TOptions extends PluginType = PluginType> = (ctx: PrinterContext<TOptions>) => Exclude<TOptions['printer'], undefined>
+/**
+ * Builds the plugin's printer from its `ctx`: the {@link PrinterContext} plus `ctx.file` and `ctx.from`, so the printer's
+ * handlers can resolve files and imports without the `file()` and `from()` composables. Register it with `ctx.setPrinter`.
+ */
+export type PrinterFactory<TOptions extends PluginType = PluginType> = (
+  ctx: PrinterContext<TOptions> & Pick<TemplateContext<TOptions>, 'file' | 'from'>,
+) => Exclude<TOptions['printer'], undefined>
 
 /** The context `render` gets as its second argument, as `this` and as `useKubb()`: the printer context plus the built printer. */
 export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterContext<TOptions> & {

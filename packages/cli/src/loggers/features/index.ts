@@ -1,9 +1,9 @@
 import type { SummaryRenderer } from '@kubb/core'
-import { createLoggerContext } from './context.ts'
+import { createFeatureContext } from './context.ts'
 import type { LoggerContextOptions } from './context.ts'
 import { createGeneration } from './generation.ts'
 import { createPhases } from './phases.ts'
-import { createPrinter } from './printer.ts'
+import { createDiagnosticPrinter } from './printer.ts'
 import { createProgress } from './progress.ts'
 import { createSession } from './session.ts'
 import { createSpinner } from './spinner.ts'
@@ -17,12 +17,12 @@ import { createWalk } from './walk.ts'
  * for that config and closes the group.
  */
 export function installLogger(options: LoggerContextOptions): { renderSummary: SummaryRenderer } {
-  const ctx = createLoggerContext(options)
+  const ctx = createFeatureContext(options)
   const spinner = createSpinner(ctx)
   const progress = createProgress({ ctx, spinner })
   const walk = createWalk({ ctx, spinner, progress })
   const phases = createPhases({ ctx, spinner })
-  const printer = createPrinter({ ctx, spinner, progress, phases })
+  const printer = createDiagnosticPrinter({ ctx, spinner, progress, phases })
   createSession({ ctx, spinner })
   const generation = createGeneration({ ctx, spinner, progress, walk, phases, printer })
   return { renderSummary: generation.renderSummary }

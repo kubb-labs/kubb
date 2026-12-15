@@ -52,7 +52,7 @@ type ParsedSchemas = {
   discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null
 }
 
-class Adapter {
+class OasAdapter {
   readonly locate = locate
   readonly #settings: AdapterSettings
   readonly #parserOptions: ParserOptions
@@ -343,5 +343,5 @@ export const adapterOas = defineExtension<AdapterOas>({
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
     emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
   }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
-  build: (options) => new Adapter(options),
+  build: (options) => new OasAdapter(options),
 })

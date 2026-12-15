@@ -27,12 +27,12 @@ export type LoggerContext = {
 
 export type LoggerContextOptions = { hooks: Hookable<KubbHooks>; writer: LoggerWriter; logLevel: number }
 
-export function createLoggerContext(options: LoggerContextOptions): LoggerContext {
+export function createFeatureContext(options: LoggerContextOptions): LoggerContext {
   return new FeatureContext(options)
 }
 
 /**
- * The context `createLoggerContext` returns. `session` and `groupOpen` stay plain fields, since features flip them for each other.
+ * The context `createFeatureContext` returns. `session` and `groupOpen` stay plain fields, since features flip them for each other.
  */
 class FeatureContext implements LoggerContext {
   readonly hooks: Hookable<KubbHooks>

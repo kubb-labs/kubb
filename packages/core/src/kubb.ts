@@ -13,7 +13,7 @@ import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConf
 import type { Harness } from './harness/Harness.ts'
 import { type Hookable, createHookable } from './hookable.ts'
 import { runOutputPasses, type RunOutputPassesOptions } from './output/runOutputPasses.ts'
-import { getOutputDir, getSharedDir } from './outputPaths.ts'
+import { resolveOutputDir, getSharedDir } from './outputPaths.ts'
 
 function resolveConfig(userConfig: UserConfig): Config {
   return {
@@ -73,7 +73,7 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
 function resolveCleanPaths({ config, cleanShared }: { config: Config; cleanShared: boolean }): Array<string> {
   const dirsToClean: Array<[option: string, dir: string]> = []
   const sharedDir = getSharedDir(config)
-  if (config.output.clean) dirsToClean.push(['output.path', getOutputDir(config)])
+  if (config.output.clean) dirsToClean.push(['output.path', resolveOutputDir(config)])
   if (sharedDir && cleanShared) dirsToClean.push(['shared.path', sharedDir])
 
   // clean only removes generated code. Refuse when the output resolves to the project root or
@@ -257,7 +257,7 @@ export class Kubb {
     const lockfile = await createLockfile({ storage: config.storage, root: config.root })
     if (!(await satisfiesLockfile({ config, lockfile }))) return false
 
-    return lockfile.verify({ cleanDir: config.output.clean ? getOutputDir(config) : undefined })
+    return lockfile.verify({ cleanDir: config.output.clean ? resolveOutputDir(config) : undefined })
   }
 
   /**
@@ -467,7 +467,7 @@ export class Kubb {
   }): Promise<Array<Diagnostic>> {
     const { hooks } = this
     if (!writesToDisk(this.config.storage)) return reportSkippedPasses({ config: this.config, hooks })
-    return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
+    return processOutput({ config, outputPath: resolveOutputDir(this.config), hooks, signal: this.#signal })
   }
 
   // `null` without a lockfile to record the inputs in, or when they cannot be compared.
