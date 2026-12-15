@@ -106,7 +106,7 @@ function lines(doc: Doc | undefined): Array<string> {
 }
 
 function jsdoc({ doc, deprecated }: { doc?: Doc; deprecated?: string }): string {
-  const text = lines(doc)
+  const text = [...lines(doc)]
   if (deprecated !== undefined) {
     if (text.length) text.push('')
     text.push(`@deprecated ${deprecated}`)
@@ -180,7 +180,8 @@ function refsOf(expr: TypeExpr | undefined, into: Set<string>): Set<string> {
 function validate(schema: AstSchema): Map<string, TypeDef> {
   const types = new Map<string, TypeDef>()
   for (const def of schema.types) {
-    if (types.has(def.name) || SYNTHESIZED.includes(def.name)) throw new Error(`ast.json: type "${def.name}" is declared twice`)
+    if (SYNTHESIZED.includes(def.name)) throw new Error(`ast.json: type "${def.name}" clashes with a generated declaration`)
+    if (types.has(def.name)) throw new Error(`ast.json: type "${def.name}" is declared twice`)
     if (!def.fields === !def.type) throw new Error(`ast.json: type "${def.name}" needs exactly one of "fields" and "type"`)
     types.set(def.name, def)
   }

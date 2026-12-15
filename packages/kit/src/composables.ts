@@ -119,8 +119,10 @@ export type RegisteredTemplate = {
  *
  * @example
  * ```ts
- * const kit = createKitSetup(ctx)
- * kit.addTemplate(typeTemplate)
+ * setup(options, ctx) {
+ *   ctx.addTemplate(typeTemplate)
+ *   return options
+ * }
  * ```
  */
 export class KitSetup {

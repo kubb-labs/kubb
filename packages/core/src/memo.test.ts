@@ -1,4 +1,4 @@
-import { describe, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { createMemo, type MemoValue } from './memo.ts'
 
 declare global {
@@ -24,5 +24,22 @@ describe('MemoValue', () => {
     expectTypeOf(memo.get('plugin-memo-core:cyclic')).toEqualTypeOf<Set<string> | undefined>()
     // @ts-expect-error wrong value type for the slot
     memo.set('plugin-memo-core:cyclic', 1)
+  })
+})
+
+describe('createMemo', () => {
+  it('computes a value once with compute and still answers a direct call', () => {
+    const memo = createMemo(new Map())
+    let runs = 0
+    const compute = () => {
+      runs++
+      return 'value'
+    }
+
+    expect(memo.compute('name:Pet', compute)).toBe('value')
+    expect(memo.compute('name:Pet', compute)).toBe('value')
+    expect(memo('name:Pet', compute)).toBe('value')
+    expect(runs).toBe(1)
+    expect(memo.has('name:Pet')).toBe(true)
   })
 })

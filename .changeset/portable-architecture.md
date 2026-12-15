@@ -10,8 +10,8 @@
 
 Read plugin context from the `ctx` argument everywhere, and deprecate the composables and `this` that read it implicitly.
 
-- Adds `ctx.getResolver(name)` to the setup context, `memo.compute(key, fn)`, and `memo` on the `kubb:plugins:end` context.
-- Adds `createDriver`, `createFileManager`, and `createHookable` factories.
+- Adds `ctx.getResolver(name)` in setup, `ctx.file` and `ctx.from` in the printer factory, and `memo.compute(key, fn)`.
+- Adds `createDriver`, `createHookable`, and `createMemo`. Code that fires `kubb:plugins:end` itself now passes `memo`.
 - Deprecates `useConfig`, `useOptions`, `addTemplate`, `setResolver`, `from`, and the other free composables, plus `this` in `setup`, hooks, templates, and macros. They keep working until Kubb v6.
 
 ```diff

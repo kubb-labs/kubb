@@ -39,10 +39,10 @@ export type Memo = {
 /**
  * Values computed once per build, keyed by string.
  */
-export class MemoStore {
+class MemoStore {
   readonly #store: Map<string, unknown>
 
-  constructor(store: Map<string, unknown> = new Map()) {
+  constructor(store: Map<string, unknown>) {
     this.#store = store
   }
 
@@ -58,7 +58,7 @@ export class MemoStore {
 }
 
 /**
- * Creates the build memo over `store`. The result is also callable, the form plugins used before `compute`.
+ * Creates the build memo over `store`. Calling the memo directly is deprecated: use `compute`.
  */
 export function createMemo(store: Map<string, unknown>): Memo {
   const memo = new MemoStore(store)

@@ -133,6 +133,60 @@ describe('generatorVisitor', () => {
     expect(getResolver('plugin-methods', driver.memo).name('Pet')).toBe('ApiPet')
   })
 
+  it('reads a resolver through ctx.getResolver in setup', async () => {
+    const names: Array<string> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-get-resolver' },
+      setup(options, ctx) {
+        ctx.setResolver({ name: (name: string) => `Api${name}` })
+        names.push(ctx.getResolver('plugin-get-resolver').name('Pet'))
+        return options
+      },
+    })
+
+    await build([plugin({})])
+
+    expect(names).toStrictEqual(['ApiPet'])
+  })
+
+  it('registers with ctx.addTemplate after setup returns, outside the hook context', async () => {
+    let captured: KitSetupContext | undefined
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-later' },
+      setup(options, ctx) {
+        captured = ctx
+        return options
+      },
+    })
+    const { driver } = await build([plugin({})])
+
+    captured!.addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
+
+    expect((driver.memo.get(slot.templates('plugin-later')) as Array<{ name: string }>).map(({ name }) => name)).toStrictEqual(['plugin-later Schema template'])
+  })
+
+  it('gives the printer factory ctx.file and ctx.from', async () => {
+    const seen: Array<string> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-printer-ctx' },
+      setup(options, ctx) {
+        ctx.setPrinter((printerCtx) => {
+          seen.push(typeof printerCtx.file, typeof printerCtx.from)
+          return {}
+        })
+        ctx.addTemplate(defineTemplate({ kind: 'Schema', render: () => null }))
+        return options
+      },
+    })
+
+    await build([plugin({})])
+
+    expect(seen).toStrictEqual(['function', 'function'])
+  })
+
   it('keeps setup context methods the context already has', () => {
     const spy = vi.fn()
     const plugin = defineExtension({
