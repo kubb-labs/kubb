@@ -21,6 +21,8 @@ import {
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from '../../config.ts'
 import { createRichLines } from '../../__tests__/richLines.ts'
+import { readFreshStamp, skipUpToDate } from '../../stamp/check.ts'
+import type { ConfigTrace } from '../../stamp/record.ts'
 import * as telemetry from '../../telemetry.ts'
 import * as log from '../../ui/log.ts'
 import * as mascot from '../../ui/mascot.ts'
@@ -69,6 +71,8 @@ type BootstrapOptions = {
   lockfile?: boolean
   dryRun?: boolean
   watch?: boolean
+  /** What the mocked loader says the config read. Without it, the run writes no stamp. */
+  trace?: ConfigTrace
 }
 
 /**
@@ -84,6 +88,7 @@ async function bootstrap({
   lockfile = true,
   dryRun,
   watch = false,
+  trace,
 }: BootstrapOptions = {}) {
   const lines: Array<string> = []
   // What reached stdout alone.
@@ -105,7 +110,7 @@ async function bootstrap({
     .mockImplementation(() =>
       fail
         ? Promise.reject(fail instanceof Error ? fail : new Error('Config not defined'))
-        : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts` }),
+        : Promise.resolve({ configs, configPath: `${process.cwd()}/kubb.config.ts`, searched: false, trace }),
     )
 
   await run({ logLevel, watch, check, force, lockfile, dryRun }).catch((error: Error) => void lines.push(error.message))
@@ -705,6 +710,53 @@ describe('check', () => {
       expect(logStep).toHaveBeenCalledWith('kubb-lock.json is up to date, generation is skipped. Use --force to generate anyway.')
     })
 
+    describe('stamp', () => {
+      const trace = { files: [], env: [], listedEnv: false }
+      const argv = ['generate']
+
+      it('writes no stamp when the CLI started without the stamp check', async () => {
+        const { config, root } = await fromSpecFile()
+        mkdirSync(join(root, 'node_modules'))
+
+        const lines = await bootstrap({ configs: [config()], trace })
+
+        expect(upToDate(lines)).toBe(true)
+        expect(readFreshStamp({ cwd: root, argv })).toBeUndefined()
+      })
+
+      it('writes the stamp when the build is skipped, and never when it generates', async () => {
+        const { config, root, spec } = await fromSpecFile()
+        mkdirSync(join(root, 'node_modules'))
+        using _log = vi.spyOn(console, 'log').mockImplementation(() => {})
+        expect(skipUpToDate({ cwd: root, argv })).toBe(false)
+
+        await bootstrap({ configs: [config()], trace, force: true })
+
+        expect(readFreshStamp({ cwd: root, argv })).toBeUndefined()
+
+        await bootstrap({ configs: [config()], trace })
+
+        expect(readFreshStamp({ cwd: root, argv })?.message).toBe(
+          '✓ kubb generate · up to date (kubb-lock.json) · nothing generated. Pass --force to generate anyway.',
+        )
+        expect(skipUpToDate({ cwd: root, argv })).toBe(true)
+
+        writeFileSync(spec, JSON.stringify({ openapi: '3.0.3', info: { title: 'pets', version: '2' }, paths: {} }))
+
+        expect(skipUpToDate({ cwd: root, argv })).toBe(false)
+      })
+
+      it('records no line for a silent run', async () => {
+        const { config, root } = await fromSpecFile()
+        mkdirSync(join(root, 'node_modules'))
+        expect(skipUpToDate({ cwd: root, argv })).toBe(false)
+
+        await bootstrap({ configs: [config()], trace, logLevel: 'silent' })
+
+        expect(readFreshStamp({ cwd: root, argv })?.message).toBeNull()
+      })
+    })
+
     it.each([
       ['--force is passed', () => ({ force: true })],
       ['--no-lockfile is passed', () => ({ lockfile: false })],
@@ -768,7 +820,9 @@ describe('check', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi
+      .spyOn(config, 'loadConfigs')
+      .mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts'), searched: false, trace: undefined })
     let settled = false
     const running = run({ logLevel: 'info', watch: true, lockfile: true }).finally(() => {
       settled = true
@@ -797,7 +851,9 @@ describe('check', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi
+      .spyOn(config, 'loadConfigs')
+      .mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts'), searched: false, trace: undefined })
     const running = run({ logLevel: 'info', watch: true, lockfile: true })
 
     await vi.waitFor(() => expect(lines.some((line) => line.startsWith('watching: '))).toBe(true), { timeout: 10_000 })
@@ -833,7 +889,9 @@ describe('check', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(false)
     using _tty = vi.spyOn(env, 'canUseTTY').mockReturnValue(false)
     using _fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    using _configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts') })
+    using _configs = vi
+      .spyOn(config, 'loadConfigs')
+      .mockResolvedValue({ configs: [watched], configPath: join(target.root, 'kubb.config.ts'), searched: false, trace: undefined })
     const running = run({ logLevel: 'info', watch: true, lockfile: true })
 
     await vi.waitFor(() => expect(rebuilt).toBeDefined(), { timeout: 10_000 })

@@ -92,6 +92,8 @@ function stubProject({ stored = null, ci = false, tty = true }: ProjectOptions =
   const configs = vi.spyOn(config, 'loadConfigs').mockResolvedValue({
     configPath: '/project/kubb.config.ts',
     configs: [{ name: 'test', input: 'spec.yaml', output: { path: './gen' }, plugins: [] } as unknown as Config],
+    searched: false,
+    trace: undefined,
   })
   const isCI = vi.spyOn(utils, 'isCIEnvironment').mockReturnValue(ci)
   const canUseTTY = vi.spyOn(env, 'canUseTTY').mockReturnValue(tty)

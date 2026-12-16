@@ -3,6 +3,7 @@ import process from 'node:process'
 import { CONFIG_EXTENSIONS, findConfigFile, loadConfigFile } from '@internals/shared'
 import { type CLIOptions, type Config, Diagnostics } from '@kubb/core'
 import { toError } from '@internals/utils'
+import { type ConfigTrace, traceConfigLoad } from './stamp/record.ts'
 
 export type LoadConfigsOptions = {
   /** Explicit path to the Kubb config file. When omitted, the loader searches up from `process.cwd()`. */
@@ -20,6 +21,10 @@ export type LoadConfigsResult = {
   configPath: string
   /** Resolved and normalized Kubb configs, each guaranteed to have a `plugins` array. */
   configs: Array<Config>
+  /** `true` when the config file was found by searching and not passed as `configPath`. */
+  searched: boolean
+  /** What loading the config read. `undefined` on a runtime that cannot record it. */
+  trace: ConfigTrace | undefined
 }
 
 /** Discovers the Kubb config and resolves it into normalized configs, each guaranteed to have a `plugins` array. */
@@ -36,11 +41,16 @@ export async function loadConfigs({ configPath, input, watch, logLevel }: LoadCo
   }
 
   let configs: Array<Config>
+  let trace: ConfigTrace | undefined
   try {
-    configs = await loadConfigFile<Config>({
-      file,
-      cli: { config: configPath, input, watch, logLevel } satisfies CLIOptions,
-    })
+    const loaded = await traceConfigLoad(() =>
+      loadConfigFile<Config>({
+        file,
+        cli: { config: configPath, input, watch, logLevel } satisfies CLIOptions,
+      }),
+    )
+    configs = loaded.result
+    trace = loaded.trace
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.configFailed,
@@ -52,5 +62,5 @@ export async function loadConfigs({ configPath, input, watch, logLevel }: LoadCo
     })
   }
 
-  return { configPath: file, configs: configs.map((item) => ({ ...item, plugins: item.plugins ?? [] })) }
+  return { configPath: file, configs: configs.map((item) => ({ ...item, plugins: item.plugins ?? [] })), searched: !configPath, trace }
 }

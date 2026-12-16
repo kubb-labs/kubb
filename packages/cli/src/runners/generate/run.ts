@@ -23,7 +23,9 @@ import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
 import { logError, logInfo, logStep, logWarn } from '../../ui/log.ts'
 import { getBanner } from '../../ui/mascot.ts'
 import { createSpinner } from '../../ui/spinner.ts'
-import { loadConfigs } from '../../config.ts'
+import { loadConfigs, type LoadConfigsResult } from '../../config.ts'
+import { getCheckedRun } from '../../stamp/check.ts'
+import { prepareStamp, writeStamp } from '../../stamp/record.ts'
 import { isOutdated } from '../../utils/registry.ts'
 import { getLatestVersion } from '../../utils/updateCheck.ts'
 import type { OutputCheck } from './outputCheck.ts'
@@ -281,8 +283,11 @@ async function isUpToDate(configs: ReadonlyArray<Config>): Promise<boolean> {
   return true
 }
 
+const UP_TO_DATE = `✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`
+
 async function generateOrSkip({
   configs,
+  loaded,
   hooks,
   quiet,
   force,
@@ -291,10 +296,26 @@ async function generateOrSkip({
   canSkip,
   plain,
   silent,
-}: GenerateOptions & { quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
+}: GenerateOptions & { loaded: LoadConfigsResult; quiet: boolean; watchMode: boolean; canSkip: boolean; plain: boolean; silent: boolean }): Promise<boolean> {
+  // Only a run that `bin/kubb.js` checked for a stamp writes one. Collected before the lockfile check, so a file edited while it runs never matches.
+  const checkedRun = canSkip ? getCheckedRun() : undefined
+  const stamp =
+    checkedRun && loaded.trace
+      ? prepareStamp({
+          cwd: checkedRun.cwd,
+          configPath: loaded.configPath,
+          searched: loaded.searched,
+          roots: configs.map((config) => config.root),
+          trace: loaded.trace,
+          message: silent || (!plain && quiet) ? null : UP_TO_DATE,
+        })
+      : undefined
+
   if (canSkip && (await isUpToDate(configs))) {
-    if (plain && !silent) console.log(`✓ kubb generate · up to date (${LOCKFILE_NAME}) · nothing generated. Pass --force to generate anyway.`)
+    if (plain && !silent) console.log(UP_TO_DATE)
     else if (!quiet) logStep(`${LOCKFILE_NAME} is up to date, generation is skipped. Use --force to generate anyway.`)
+    // The next run with these arguments reads the stamp first and ends before the CLI loads.
+    if (checkedRun && stamp) writeStamp({ ...checkedRun, stamp })
     return true
   }
 
@@ -362,7 +383,7 @@ async function loadGenerationConfigs({
   logLevel: number
   quiet: boolean
   plain: boolean
-}): Promise<Array<Config> | undefined> {
+}): Promise<LoadConfigsResult | undefined> {
   if (!quiet) console.log(getBanner(version, 'generate'))
 
   if (!quiet) logIntro({ title: 'Configuration' })
@@ -372,7 +393,7 @@ async function loadGenerationConfigs({
     if (!quiet) configSpinner.start('Loading config')
     const loaded = await loadConfigs({ configPath, input, watch: watchMode, logLevel: logLevelKey as CLIOptions['logLevel'] })
     if (!quiet) configSpinner.stop(`Loaded ${styleText('dim', path.relative(process.cwd(), loaded.configPath))}`)
-    return loaded.configs
+    return loaded
   } catch (error) {
     if (!quiet) configSpinner.error('Config failed loading')
     await reportConfigFailure({ error, hooks, logLevel, quiet, plain })
@@ -422,12 +443,14 @@ export async function run({
 
   const { plain, silent, quiet } = outputMode({ logLevel })
 
-  const configs = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, hooks, logLevel, quiet, plain })
-  if (!configs) {
+  const loaded = await loadGenerationConfigs({ configPath, input, watchMode, logLevelKey, hooks, logLevel, quiet, plain })
+  if (!loaded) {
     updateCheck.abort()
     process.exitCode = failureExitCode
     return
   }
+
+  const { configs } = loaded
 
   installSummary({ hooks, logLevel, dryRun, outputCheck, lockfile })
 
@@ -439,7 +462,7 @@ export async function run({
   try {
     const runConfigs = toRunConfigs({ configs, input, dryRun, outputCheck })
     const canSkip = ![force, watchMode, dryRun, outputCheck, !lockfile].some(Boolean)
-    const succeeded = await generateOrSkip({ configs: runConfigs, hooks, quiet, force, lockfile, watchMode, canSkip, plain, silent })
+    const succeeded = await generateOrSkip({ configs: runConfigs, loaded, hooks, quiet, force, lockfile, watchMode, canSkip, plain, silent })
 
     // Aborting settles a request in flight at once; the timeout covers a cache read or write on a stalled disk.
     updateCheck.abort()

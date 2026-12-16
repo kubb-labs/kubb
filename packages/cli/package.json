@@ -59,6 +59,7 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./stamp": "./dist/stamp.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {

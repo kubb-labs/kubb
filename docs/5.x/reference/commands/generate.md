@@ -145,6 +145,19 @@ Kubb always generates for a URL or git input, a spec that references a URL, an a
 > [!WARNING]
 > Kubb misses changes to files the config imports, such as a helper module or a local plugin under the same version, and to formatter or linter config files. Run `kubb generate --force` after editing one.
 
+### Repeated up-to-date runs {#stat-check}
+
+After an up-to-date run, the next `kubb generate` with the same arguments in the same folder compares only the size and modification time of the files the run depends on. When none changed, it prints the plain `✓ kubb generate · up to date` line and exits with `0` in a few milliseconds, without loading the config or a plugin.
+
+- The files are the config and the files it imports, the spec and its local `$ref` files, `kubb-lock.json`, every generated file and its folder, and each `package.json`, package manager lockfile, and install state file up to the workspace root.
+- A change to an environment variable the config reads, such as `process.env.API_URL`, runs the full check again.
+- Kubb keeps this record in `node_modules/.cache/kubb`. It holds file paths, sizes, and times, and a hash of each environment variable, never a value. Delete the folder or pass `--force` to run the full check.
+- A terminal shows the same plain line here, without the banner, and the run skips the update notice.
+- It applies to Node.js 22.15 or later and needs a `node_modules` folder in the project or above it.
+
+> [!NOTE]
+> A file rewritten with the same size and the same modification time passes this check. Run `kubb generate --force` if a tool restores modification times.
+
 ### `kubb-lock.json` {#kubb-lock}
 
 Every run that writes files writes `kubb-lock.json` to `root`. Commit it with the generated files, and do not edit it: after a merge conflict, run `kubb generate`. `--check` and `--dry-run` read it, so they work on a fresh checkout without a formatter. Without it, `--check` reports formatted files as out of date. [Keep generated diffs reviewable](/docs/5.x/how-to/recipes#reviewable-diffs) collapses it in pull requests.
