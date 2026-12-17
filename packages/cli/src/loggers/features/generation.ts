@@ -3,14 +3,12 @@ import type { SummaryRenderer } from '@kubb/core'
 import type { LogStatus } from '../types.ts'
 import { getInputPath } from '@internals/shared'
 import type { LoggerContext } from './context.ts'
-import type { Phases } from './phases.ts'
 import type { Printer } from './printer.ts'
-import type { Progress } from './progress.ts'
-import type { RunLog } from './runLog.ts'
+import type { Messages } from './messages.ts'
+import type { TimelineView } from './timelineView.ts'
 import type { Spinner } from './spinner.ts'
-import type { Walk } from './walk.ts'
 
-export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; walk: Walk; phases: Phases; printer: Printer; runLog: RunLog }
+export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; messages: Messages; printer: Printer }
 
 /**
  * One config's run: the group it opens, the state every feature resets at its start, and the
@@ -20,10 +18,12 @@ class Generation {
   readonly #options: GenerationOptions
   // The running config's name, for the plain verdict of a config that ends without a summary.
   #name = ''
+  // Whether the running config keeps its files in memory, as a check does.
+  #inMemory = false
 
   constructor(options: GenerationOptions) {
     this.#options = options
-    const { ctx, spinner, progress, printer, runLog } = options
+    const { ctx, spinner, printer } = options
     const { writer, silent, text, hooks, onRun } = ctx
 
     hooks.hook('kubb:lifecycle:start', () => {
@@ -37,8 +37,7 @@ class Generation {
       this.#reset()
       this.#name = config.name ?? ''
 
-      progress.state.inMemory = config.storage?.name === 'memory'
-      runLog.inMemory = progress.state.inMemory
+      this.#inMemory = config.storage?.name === 'memory'
       printer.setSpec(config)
 
       if (silent) {
@@ -57,7 +56,6 @@ class Generation {
 
     onRun('kubb:generation:end', async ({ diagnostics = [] }) => {
       spinner.stop()
-      progress.stop()
       printer.state.diagnostics = diagnostics
       // The plain summary lists the problems itself, so they wait for it. A summary that never renders leaves them to
       // the next flush.
@@ -88,37 +86,35 @@ class Generation {
 
   // What the plain summary leaves out, after its verdict: the warnings, then a failed command's own output.
   #writeNotes(): void {
-    const { ctx, printer, phases } = this.#options
+    const { ctx, printer, messages } = this.#options
     printer.flushNotes()
-    const output = phases.takeFailedOutput()
+    const output = messages.takeFailedOutput()
     if (output.length) ctx.writer.raw(output)
   }
 
   #reset(): void {
-    const { spinner, progress, walk, phases, printer } = this.#options
+    const { spinner, timelineView, messages, printer } = this.#options
     spinner.reset()
-    progress.reset()
-    walk.reset()
-    phases.reset()
+    timelineView.reset()
+    messages.reset()
     printer.reset()
   }
 
   // A run that throws before `kubb:generation:end` never reaches the summary, so the lifecycle
   // end calls this too rather than leave a group without its closing line.
   #closeGroup(status: LogStatus): void {
-    const { ctx, spinner, progress, printer } = this.#options
+    const { ctx, spinner, printer } = this.#options
     if (!ctx.groupOpen) {
       return
     }
     ctx.groupOpen = false
 
     spinner.stop()
-    progress.stop()
     if (!ctx.human) {
       return
     }
     // A check builds in memory, so its group says so instead of claiming the generation succeeded before the verdict.
-    const done = progress.state.inMemory ? '✓ Built in memory' : '✓ Generation succeeded'
+    const done = this.#inMemory ? '✓ Built in memory' : '✓ Generation succeeded'
     ctx.writer.groupEnd(status === 'failed' ? styleText('red', printer.failedTitle()) : styleText('green', done))
   }
 

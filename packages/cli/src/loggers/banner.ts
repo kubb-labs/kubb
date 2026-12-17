@@ -123,12 +123,3 @@ export function formatMsWithColor(ms: number): string {
 
   return styleText('red', formatted)
 }
-
-/**
- * A `size`-cell progress bar: `done` of `total` as filled cells, the rest light. Any progress shows
- * at least one cell, and only a finished bar fills the last one.
- */
-export function formatBar(done: number, total: number, size = 20): string {
-  const filled = !done ? 0 : done >= total ? size : Math.min(size - 1, Math.max(1, Math.round((done / total) * size)))
-  return styleText('magenta', '█'.repeat(filled)) + styleText('dim', '░'.repeat(size - filled))
-}

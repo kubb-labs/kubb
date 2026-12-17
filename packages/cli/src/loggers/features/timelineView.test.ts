@@ -9,7 +9,7 @@ import { installLogger } from './index.ts'
 const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: { path: './petStore.yaml' }, output: { path: './src/gen' }, plugins: [] }
 
-/** Fires the hooks of one run through the run log, up to the end of the format step. */
+/** Fires the hooks of one run through the timeline, up to the end of the format step. */
 async function run(hooks: Hookable<KubbHooks>, { betweenSteps }: { betweenSteps?: () => unknown } = {}): Promise<void> {
   const call = <Name extends keyof KubbHooks>(name: Name, ctx?: unknown) => hooks.callHook(name, ...([ctx] as unknown as KubbHooks[Name]))
   await call('kubb:generation:start', { config })
@@ -40,7 +40,7 @@ function richLines(level: number) {
   return { hooks, read }
 }
 
-describe('the run log in the rich view', () => {
+describe('the timeline in the rich view', () => {
   it('ends each step on its heading, with one line per plugin and command', async () => {
     const { hooks, read } = richLines(logLevel.info)
 
@@ -76,7 +76,7 @@ describe('the run log in the rich view', () => {
   })
 })
 
-describe('the run log outside the rich view', () => {
+describe('the timeline outside the rich view', () => {
   it('does not listen for command output, so core does not stream it', () => {
     const hooks = new Hookable<KubbHooks>()
     installLogger({ hooks, logLevel: logLevel.info, writer: createPlainWriter(() => {}) })

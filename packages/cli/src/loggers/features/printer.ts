@@ -8,10 +8,9 @@ import { pluralize } from '../../ui/text.ts'
 import { locateInSpec } from '../specFrame.ts'
 import { getInputPath } from '@internals/shared'
 import type { LoggerContext } from './context.ts'
-import type { Progress } from './progress.ts'
 import type { Spinner } from './spinner.ts'
 
-export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress }
+export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner }
 
 export type PrinterState = {
   /** Whether diagnostics wait for the build to end. In plain output, errors and warnings wait too, so the verdict comes first. */
@@ -32,7 +31,7 @@ export class Printer {
   readonly #ctx: LoggerContext
   readonly #formatOptions: DiagnosticFormatOptions
 
-  constructor({ ctx, spinner, progress }: PrinterOptions) {
+  constructor({ ctx, spinner }: PrinterOptions) {
     this.#ctx = ctx
     const { writer, silent, human, logLevel, text, line, hooks } = ctx
     const audience = human ? 'human' : 'agent'
@@ -103,7 +102,6 @@ export class Printer {
       }
 
       spinner.stop()
-      progress.stop()
 
       // The update notice is for a person who can act on it, not for CI or an agent.
       if (Diagnostics.isUpdate(diagnostic)) {

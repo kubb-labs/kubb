@@ -4,20 +4,8 @@ import { getElapsedMs } from '@internals/utils'
 import { type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import { formatMsWithColor } from '../banner.ts'
 import type { LoggerContext } from './context.ts'
-import type { RunLog } from './runLog.ts'
+import type { TimelineView } from './timelineView.ts'
 import type { Spinner } from './spinner.ts'
-
-/**
- * The three output phases, in the order the generate runner runs them, with what the step says while it runs. The
- * run log words the step once it ends.
- */
-const PHASES = {
-  format: 'Formatting',
-  lint: 'Linting',
-  commands: 'Running post-generate commands',
-} as const
-
-type PhaseKey = keyof typeof PHASES
 
 /**
  * A command's display name: its `name`, or the command line it runs.
@@ -61,34 +49,25 @@ function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<stri
   return [`output of \`${formatCommandLabel(result)}\`:`, ...lines.map((outputLine) => `  ${outputLine}`)]
 }
 
-export type PhasesOptions = { ctx: LoggerContext; spinner: Spinner; runLog: RunLog }
+export type MessagesOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView }
 
 /**
- * The format, lint and post-generate phases. A spinner owns the line while a phase runs, and redraws over anything
- * written under it, so the phase prints its heading and lines from the run log once it ends.
+ * The lines that belong to no step: info and success messages, and commands that run outside the format, lint, and
+ * post-generate steps. A line that comes while a step is open waits for that step, which prints it when it ends.
+ * Plain and silent output only get a failed command's own output.
  */
-export class Phases {
+export class Messages {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
-  readonly #runLog: RunLog
-  #phase: PhaseKey | null = null
-  // The commands that run outside a phase, which report on their own.
+  // The commands that run outside a step, which report on their own.
   #commands = new Map<string, { hrStart: [number, number] }>()
   // A failed command's output, held until the plain summary prints.
   #failedOutput: Array<string> = []
 
-  constructor({ ctx, spinner, runLog }: PhasesOptions) {
+  constructor({ ctx, spinner, timelineView }: MessagesOptions) {
     this.#ctx = ctx
     this.#spinner = spinner
-    this.#runLog = runLog
     const { writer, silent, logLevel, text, line, onRun } = ctx
-
-    onRun('kubb:format:start', () => this.#startPhase('format'))
-    onRun('kubb:format:end', () => this.#endPhase())
-    onRun('kubb:lint:start', () => this.#startPhase('lint'))
-    onRun('kubb:lint:end', () => this.#endPhase())
-    onRun('kubb:commands:start', () => this.#startPhase('commands'))
-    onRun('kubb:commands:end', () => this.#endPhase())
 
     onRun('kubb:command:end', (result) => this.#endCommand(result))
 
@@ -99,56 +78,30 @@ export class Phases {
     }
 
     onRun('kubb:info', ({ message, info }) => {
-      const formatted = line(styleText('blue', 'ℹ'), message, info)
-
-      // Inside a phase the run log holds the line, or names the auto-detected tool in the step's heading.
-      if (this.#phase) {
+      if (timelineView.holds()) {
         return
       }
-      // An open step prints the line when it ends.
-      if (spinner.message(formatted) || runLog.holds()) {
-        return
-      }
-      writer.info(formatted)
+      writer.info(line(styleText('blue', 'ℹ'), message, info))
     })
 
     onRun('kubb:success', ({ message, info }) => {
-      const formatted = line(styleText('green', '✓'), message, logLevel >= logLevelMap.info ? info : undefined)
-
-      // The phase step's own result already reports these successes, so let the step carry them.
-      if (spinner.message(formatted) || runLog.holds()) {
+      if (timelineView.holds()) {
         return
       }
-      writer.success(formatted)
+      writer.success(line(styleText('green', '✓'), message, logLevel >= logLevelMap.info ? info : undefined))
     })
 
     onRun('kubb:command:start', ({ id, command, name, args }) => {
-      if (!id) {
+      if (!id || timelineView.holds()) {
         return
       }
-      if (!this.#phase) this.#commands.set(id, { hrStart: process.hrtime() })
+      this.#commands.set(id, { hrStart: process.hrtime() })
       spinner.message(text(`Running ${styleText('dim', formatCommandLabel({ command, name, args }))}`))
     })
 
     onRun('kubb:command:line', ({ id, line: commandLine }) => {
-      // Inside a phase the run log holds the output until the phase ends.
       if (this.#commands.has(id)) writer.raw([commandLine])
     })
-  }
-
-  #startPhase(key: PhaseKey): void {
-    this.#phase = key
-    this.#spinner.start(PHASES[key])
-  }
-
-  #endPhase(): void {
-    const key = this.#phase
-    this.#phase = null
-
-    if (!key || this.#ctx.silent || !this.#ctx.human) {
-      return
-    }
-    this.#runLog.finish(key, this.#spinner)
   }
 
   #endCommand(result: KubbHooks['kubb:command:end'][0]): void {
@@ -187,12 +140,11 @@ export class Phases {
   }
 
   reset(): void {
-    this.#phase = null
     this.#commands = new Map()
     this.#failedOutput = []
   }
 }
 
-export function createPhases(options: PhasesOptions): Phases {
-  return new Phases(options)
+export function createMessages(options: MessagesOptions): Messages {
+  return new Messages(options)
 }

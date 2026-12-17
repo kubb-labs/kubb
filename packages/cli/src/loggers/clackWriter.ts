@@ -32,14 +32,4 @@ export const clackWriter: LoggerWriter = {
       titleAlign: 'center',
     }),
   spinner: () => clack.spinner(),
-  progress(max) {
-    const bar = clack.progress({ style: 'block', max, size: 30 })
-
-    return {
-      start: (text) => bar.start(text),
-      advance: (text) => bar.advance(1, text),
-      stop: (text) => bar.stop(text),
-      error: (text) => bar.error(text),
-    }
-  },
 }

@@ -6,14 +6,16 @@ import { describe, expect, it } from 'vitest'
 import { createGenerationProjections } from './generationProjections.ts'
 import { generationEventTypes } from './generationEvents.ts'
 import type { GenerationEvent } from './generationEvents.ts'
-import { openRunStep, type RunLogEvent, RunStepStatus, toRunLog } from './runLog.ts'
+import { createTimeline, StepStatus, type TimelineEvent, type TimelineOptions } from './timeline.ts'
+
+const toSteps = (events: ReadonlyArray<TimelineEvent>, options: TimelineOptions = {}) => createTimeline({ ...options, events }).steps
 
 let clock = 0
-const at = <Type extends GenerationEvent['type']>(type: Type, data: Extract<GenerationEvent, { type: Type }>['data'], ms = 0): RunLogEvent =>
-  ({ type, data, timestamp: (clock += ms) }) as RunLogEvent
+const at = <Type extends GenerationEvent['type']>(type: Type, data: Extract<GenerationEvent, { type: Type }>['data'], ms = 0): TimelineEvent =>
+  ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
 
 /** A run of two plugins that writes three files, one of them unchanged, then formats and runs one command. */
-function run({ commandFails = false } = {}): Array<RunLogEvent> {
+function run({ commandFails = false } = {}): Array<TimelineEvent> {
   clock = 0
   return [
     at('kubb:generation:start', [{ name: 'petStore', plugins: 2 }]),
@@ -56,9 +58,9 @@ function run({ commandFails = false } = {}): Array<RunLogEvent> {
   ]
 }
 
-const headings = (events: Array<RunLogEvent>) => toRunLog(events).map(({ status, label, detail, duration }) => [status, label, detail, duration])
+const headings = (events: Array<TimelineEvent>) => toSteps(events).map(({ status, label, detail, duration }) => [status, label, detail, duration])
 
-describe('toRunLog', () => {
+describe('createTimeline', () => {
   it('words each step of a finished run with its detail and duration', () => {
     expect(headings(run())).toStrictEqual([
       ['done', 'Parsed spec', 'Pet Store · 6 schemas · 1 operation', 40],
@@ -72,7 +74,7 @@ describe('toRunLog', () => {
 
   it('gives a plugin, a file, a tool, and a command one line each, and holds back the verbose ones', () => {
     const lines = Object.fromEntries(
-      toRunLog(run()).map((step) => [step.key, step.lines.map(({ level, text, duration, verbose }) => ({ level, text, duration, verbose }))]),
+      toSteps(run()).map((step) => [step.key, step.lines.map(({ level, text, duration, verbose }) => ({ level, text, duration, verbose }))]),
     )
 
     expect(lines).toStrictEqual({
@@ -95,10 +97,10 @@ describe('toRunLog', () => {
   })
 
   it('fails the step a command failed in, with its exit code and the problem under it', () => {
-    const steps = toRunLog(run({ commandFails: true }))
+    const steps = toSteps(run({ commandFails: true }))
     const commands = steps.find((step) => step.key === 'commands')!
 
-    expect([commands.status, commands.label]).toStrictEqual([RunStepStatus.FAILED, 'Post-generate command failed'])
+    expect([commands.status, commands.label]).toStrictEqual([StepStatus.FAILED, 'Post-generate command failed'])
     expect(commands.lines.map(({ level, text, detail, rows, problem }) => ({ level, text, detail, rows, problem }))).toStrictEqual([
       { level: 'error', text: 'types', detail: 'exit code 2', rows: undefined, problem: undefined },
       { level: 'output', text: 'error TS1', detail: undefined, rows: undefined, problem: undefined },
@@ -134,7 +136,7 @@ describe('toRunLog', () => {
       at('kubb:generation:summary', [{ duration: 90, fileCount: 3, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 }]),
     )
 
-    const result = toRunLog(events).at(-1)!
+    const result = toSteps(events).at(-1)!
     expect([result.key, result.status, result.label]).toStrictEqual(['result', 'failed', 'Generation failed'])
     expect(result.lines[0]?.rows).toStrictEqual([
       { label: 'at', text: 'bad.yaml:336:17' },
@@ -187,7 +189,7 @@ describe('toRunLog', () => {
   })
 
   it('says a run in memory generated its files', () => {
-    const [, , files] = toRunLog(run().slice(0, 9), { inMemory: true })
+    const [, , files] = toSteps(run().slice(0, 9), { inMemory: true })
 
     expect([files?.label, files?.detail]).toStrictEqual(['Generated 3 files in memory', undefined])
   })
@@ -196,14 +198,18 @@ describe('toRunLog', () => {
     clock = 0
     const events = [
       at('kubb:generation:start', [{ plugins: 1 }]),
+      at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]),
       at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
       at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5),
       at('kubb:warn', [{ message: 'Barrel skipped' }]),
     ]
 
-    expect(openRunStep(events)).toBeUndefined()
-    expect(toRunLog(events).map(({ key, status }) => [key, status])).toStrictEqual([
-      ['parse', 'running'],
+    const timeline = createTimeline()
+    for (const event of events) timeline.push(event)
+
+    expect(timeline.openStep).toBeUndefined()
+    expect(toSteps(events).map(({ key, status }) => [key, status])).toStrictEqual([
+      ['parse', 'done'],
       ['plugins', 'done'],
       ['result', 'running'],
     ])
@@ -213,8 +219,12 @@ describe('toRunLog', () => {
     clock = 0
     const events = [at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])]
 
-    expect(openRunStep(events)).toBe('plugins')
-    expect(openRunStep([...events, at('kubb:files:processing:start', [{ total: 1 }])])).toBe('files')
+    const timeline = createTimeline()
+    for (const event of events) timeline.push(event)
+
+    expect(timeline.openStep).toBe('plugins')
+    timeline.push(at('kubb:files:processing:start', [{ total: 1 }]))
+    expect(timeline.openStep).toBe('files')
   })
 
   it('keeps a command without an id as a line, without mixing it up with another command', () => {
@@ -226,7 +236,7 @@ describe('toRunLog', () => {
       at('kubb:command:end', [{ command: 'tsc', success: false, error: { message: 'failed' } }], 3),
       at('kubb:commands:end', []),
     ]
-    const commands = toRunLog(events).find((step) => step.key === 'commands')
+    const commands = toSteps(events).find((step) => step.key === 'commands')
 
     expect(commands?.label).toBe('Ran 1 post-generate command')
     expect(commands?.lines.map(({ level, text, duration }) => [level, text, duration])).toStrictEqual([['info', 'tsc', undefined]])
@@ -240,9 +250,9 @@ describe('toRunLog', () => {
       at('kubb:warn', [{ message: 'No formatter found (oxfmt, biome, prettier). Skipping formatting.' }]),
       at('kubb:format:end', [], 1),
     ]
-    const format = toRunLog(events).find((step) => step.key === 'format')
+    const format = toSteps(events).find((step) => step.key === 'format')
 
-    expect([format?.status, format?.label]).toStrictEqual([RunStepStatus.WARNING, 'Formatting skipped'])
+    expect([format?.status, format?.label]).toStrictEqual([StepStatus.WARNING, 'Formatting skipped'])
   })
 
   it('names the formatter core auto-detects, from the message core really sends', async () => {
@@ -250,10 +260,10 @@ describe('toRunLog', () => {
     await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
     const hooks = new Hookable<KubbHooks>()
     const projections = createGenerationProjections()
-    const events: Array<RunLogEvent> = []
+    const events: Array<TimelineEvent> = []
     for (const type of generationEventTypes) {
       hooks.hook(type, (...args: Array<unknown>) => {
-        events.push({ type, data: (projections[type] as (...args: Array<unknown>) => unknown)(...args), timestamp: 0 } as RunLogEvent)
+        events.push({ type, data: (projections[type] as (...args: Array<unknown>) => unknown)(...args), timestamp: 0 } as TimelineEvent)
       })
     }
     // The repository installs oxfmt, so `auto` finds it from here.
@@ -265,6 +275,17 @@ describe('toRunLog', () => {
       await rm(outputPath, { recursive: true, force: true })
     }
 
-    expect(toRunLog(events).find((step) => step.key === 'format')?.detail).toMatch(/, auto-detected$/)
+    expect(toSteps(events).find((step) => step.key === 'format')?.detail).toMatch(/, auto-detected$/)
+  })
+
+  it('keeps the plugins step running between two plugins that run one after the other', () => {
+    clock = 0
+    const timeline = createTimeline()
+    timeline.push(at('kubb:generation:start', [{ plugins: 2 }]))
+    timeline.push(at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]))
+    timeline.push(at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]))
+    timeline.push(at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5))
+
+    expect(timeline.steps.find((step) => step.key === 'plugins')?.status).toBe('running')
   })
 })

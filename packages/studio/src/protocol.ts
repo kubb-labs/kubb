@@ -70,13 +70,14 @@ export {
   type GenerationEvent,
   type GenerationEventPayloads,
   type GenerationEventType,
-  RunStepKey,
-  RunStepStatus,
-  toRunLog,
-  type RunLogEvent,
-  type RunLogLine,
-  type RunLogOptions,
-  type RunStep,
+  createTimeline,
+  Timeline,
+  StepKey,
+  StepStatus,
+  type TimelineEvent,
+  type TimelineLine,
+  type TimelineOptions,
+  type TimelineStep,
 } from '@internals/shared'
 
 /**

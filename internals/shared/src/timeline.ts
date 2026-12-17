@@ -3,7 +3,7 @@ import type { GenerationEvent } from './generationEvents.ts'
 /**
  * The steps of one generation, in the order they run. A step that did not run is left out of the log.
  */
-export const RunStepKey = {
+export const StepKey = {
   PARSE: 'parse',
   PLUGINS: 'plugins',
   FILES: 'files',
@@ -13,25 +13,25 @@ export const RunStepKey = {
   RESULT: 'result',
 } as const
 
-export type RunStepKey = (typeof RunStepKey)[keyof typeof RunStepKey]
+export type StepKey = (typeof StepKey)[keyof typeof StepKey]
 
 /**
  * Where one step of a run stands.
  */
-export const RunStepStatus = {
+export const StepStatus = {
   RUNNING: 'running',
   DONE: 'done',
   WARNING: 'warning',
   FAILED: 'failed',
 } as const
 
-export type RunStepStatus = (typeof RunStepStatus)[keyof typeof RunStepStatus]
+export type StepStatus = (typeof StepStatus)[keyof typeof StepStatus]
 
 /**
  * One line under a step. `detail` is a short note after the text, such as a problem's code or `exit code 2`, and
  * `rows` are the labeled rows of a problem: `at`, `fix`, and `docs`.
  */
-export type RunLogLine = {
+export type TimelineLine = {
   level: 'info' | 'success' | 'warn' | 'error' | 'output'
   text: string
   detail?: string
@@ -49,21 +49,23 @@ export type RunLogLine = {
  * One step of a run as both the terminal and Kubb Studio show it: a heading, an optional detail, how long it took, and
  * its lines.
  */
-export type RunStep = {
-  key: RunStepKey
-  status: RunStepStatus
+export type TimelineStep = {
+  key: StepKey
+  status: StepStatus
   /** The heading: an action while the step runs (`Running plugins`), the past tense once it is done (`Ran 3 plugins`). */
   label: string
   detail?: string
   /** Milliseconds from the step's first event to its last, once it is done. */
   duration?: number
-  lines: Array<RunLogLine>
+  lines: Array<TimelineLine>
 }
 
-/** What the run log reads of an event: its type, payload, and time. A {@link GenerationEvent} fits. */
-export type RunLogEvent = Pick<GenerationEvent, 'type' | 'data' | 'timestamp'>
+/** What the timeline reads of an event: its type, payload, and time. A {@link GenerationEvent} fits. */
+export type TimelineEvent = Pick<GenerationEvent, 'type' | 'data' | 'timestamp'>
 
-export type RunLogOptions = {
+export type TimelineOptions = {
+  /** Events to start from, such as the ones a run already sent. Pass the events from one `kubb:generation:start` on. */
+  events?: ReadonlyArray<TimelineEvent>
   /** The run keeps its files in memory, as a dry run does, so the write step says `Generated` and not `Wrote`. */
   inMemory?: boolean
 }
@@ -72,36 +74,36 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const join = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(' · ') || undefined
 
 const PASSES = {
-  [RunStepKey.FORMAT]: { running: 'Formatting', done: 'Formatted', failed: 'Formatting failed', skipped: 'Formatting skipped' },
-  [RunStepKey.LINT]: { running: 'Linting', done: 'Linted', failed: 'Linting failed', skipped: 'Linting skipped' },
+  [StepKey.FORMAT]: { running: 'Formatting', done: 'Formatted', failed: 'Formatting failed', skipped: 'Formatting skipped' },
+  [StepKey.LINT]: { running: 'Linting', done: 'Linted', failed: 'Linting failed', skipped: 'Linting skipped' },
 } as const
 
 type PassKey = keyof typeof PASSES
 
-const OPENERS: Partial<Record<GenerationEvent['type'], RunStepKey>> = {
-  'kubb:plugin:start': RunStepKey.PLUGINS,
-  'kubb:files:processing:start': RunStepKey.FILES,
-  'kubb:format:start': RunStepKey.FORMAT,
-  'kubb:lint:start': RunStepKey.LINT,
-  'kubb:commands:start': RunStepKey.COMMANDS,
+const OPENERS: Partial<Record<GenerationEvent['type'], StepKey>> = {
+  'kubb:plugin:start': StepKey.PLUGINS,
+  'kubb:files:processing:start': StepKey.FILES,
+  'kubb:format:start': StepKey.FORMAT,
+  'kubb:lint:start': StepKey.LINT,
+  'kubb:commands:start': StepKey.COMMANDS,
 }
 
 const CLOSERS = new Set<GenerationEvent['type']>(['kubb:files:processing:end', 'kubb:format:end', 'kubb:lint:end', 'kubb:commands:end'])
 
-type Command = { line: RunLogLine; start: number; failed?: boolean }
+type Command = { line: TimelineLine; start: number; failed?: boolean }
 
 type State = {
   start: number
   parse?: { end: number; title?: string; counts?: { schemas: number; operations: number }; input?: string; adapter: string }
   plugins: { total: number; start?: number; end?: number; started: number; failed: Array<string>; ended: number }
   files?: { start: number; end?: number; total: number; processed: number; unchanged?: number }
-  passes: Partial<Record<PassKey | typeof RunStepKey.COMMANDS, { start: number; end?: number; tool?: string; detected?: boolean; commands: Array<Command> }>>
+  passes: Partial<Record<PassKey | typeof StepKey.COMMANDS, { start: number; end?: number; tool?: string; detected?: boolean; commands: Array<Command> }>>
   summary?: Extract<GenerationEvent, { type: 'kubb:generation:summary' }>['data'][0]
   ended: boolean
-  order: Array<RunStepKey>
-  lines: Partial<Record<RunStepKey, Array<RunLogLine>>>
-  flagged: Partial<Record<RunStepKey, 'warn' | 'error'>>
-  open?: RunStepKey
+  order: Array<StepKey>
+  lines: Partial<Record<StepKey, Array<TimelineLine>>>
+  flagged: Partial<Record<StepKey, 'warn' | 'error'>>
+  open?: StepKey
 }
 
 /** A command as its line names it: its `name`, or the command line it runs. */
@@ -119,23 +121,23 @@ type EventOf<Type extends GenerationEvent['type']> = Extract<GenerationEvent, { 
 
 type Handlers = { [Type in GenerationEvent['type']]?: (collector: Collector, event: EventOf<Type>) => void }
 
-function see({ state }: Collector, key: RunStepKey): void {
+function see({ state }: Collector, key: StepKey): void {
   if (!state.order.includes(key)) state.order.push(key)
 }
 
-function push(collector: Collector, key: RunStepKey, line: RunLogLine): void {
+function push(collector: Collector, key: StepKey, line: TimelineLine): void {
   see(collector, key)
   ;(collector.state.lines[key] ??= []).push(line)
 }
 
-function flag({ state }: Collector, key: RunStepKey, level: 'warn' | 'error'): void {
+function flag({ state }: Collector, key: StepKey, level: 'warn' | 'error'): void {
   if (state.flagged[key] !== 'error') state.flagged[key] = level
 }
 
 /** A line about no step in particular goes to the step that is open, or else to the result. */
-function owner({ state }: Collector, plugin?: string): RunStepKey {
+function owner({ state }: Collector, plugin?: string): StepKey {
   if (state.open) return state.open
-  return plugin && state.order.includes(RunStepKey.PLUGINS) ? RunStepKey.PLUGINS : RunStepKey.RESULT
+  return plugin && state.order.includes(StepKey.PLUGINS) ? StepKey.PLUGINS : StepKey.RESULT
 }
 
 /** The format, lint, or commands step that is open now. */
@@ -143,24 +145,24 @@ function openPass({ state }: Collector) {
   return state.open && state.open in state.passes ? state.passes[state.open as PassKey] : undefined
 }
 
-function startPass(collector: Collector, { timestamp }: RunLogEvent): void {
+function startPass(collector: Collector, { timestamp }: TimelineEvent): void {
   const { state } = collector
   if (state.open) state.passes[state.open as PassKey] = { start: timestamp, commands: [] }
 }
 
-function endPass(collector: Collector, { timestamp }: RunLogEvent): void {
+function endPass(collector: Collector, { timestamp }: TimelineEvent): void {
   const current = openPass(collector)
   if (current) current.end = timestamp
 }
 
 function endRun(collector: Collector): void {
   collector.state.ended = true
-  see(collector, RunStepKey.RESULT)
+  see(collector, StepKey.RESULT)
 }
 
 /** The labeled rows under a coded problem. */
-function problemRows({ position, help, docsUrl }: EventOf<'kubb:diagnostic'>['data'][0]): RunLogLine['rows'] {
-  const rows: NonNullable<RunLogLine['rows']> = []
+function problemRows({ position, help, docsUrl }: EventOf<'kubb:diagnostic'>['data'][0]): TimelineLine['rows'] {
+  const rows: NonNullable<TimelineLine['rows']> = []
   if (position) rows.push({ label: 'at', text: `${position.file}:${position.line}:${position.column}` })
   if (help) rows.push({ label: 'fix', text: help })
   if (docsUrl) rows.push({ label: 'docs', text: docsUrl })
@@ -173,12 +175,12 @@ const HANDLERS: Handlers = {
   'kubb:generation:start'(collector, { data, timestamp }) {
     collector.state.start = timestamp
     collector.state.plugins.total = data[0].plugins
-    see(collector, RunStepKey.PARSE)
+    see(collector, StepKey.PARSE)
   },
   'kubb:build:start'(collector, { data, timestamp }) {
     const { adapter, nodeCounts, title, input } = data[0]
     collector.state.parse = { end: timestamp, title, counts: nodeCounts, input, adapter: adapter.name }
-    push(collector, RunStepKey.PARSE, { level: 'info', text: join(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
+    push(collector, StepKey.PARSE, { level: 'info', text: join(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
   },
   'kubb:plugin:start'({ state }, { timestamp }) {
     state.plugins.start ??= timestamp
@@ -192,7 +194,7 @@ const HANDLERS: Handlers = {
     // Later lines belong to the result, not to the plugins.
     if (plugins.ended >= Math.max(plugins.total, plugins.started)) collector.state.open = undefined
     if (!success) plugins.failed.push(plugin.name)
-    push(collector, RunStepKey.PLUGINS, { level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
+    push(collector, StepKey.PLUGINS, { level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
   },
   'kubb:files:processing:start'({ state }, { data, timestamp }) {
     state.files = { start: timestamp, total: data[0].total, processed: 0 }
@@ -201,7 +203,7 @@ const HANDLERS: Handlers = {
     const { files } = collector.state
     for (const file of data[0].files) {
       if (files) files.processed = file.processed
-      push(collector, RunStepKey.FILES, { level: 'info', text: file.file, verbose: true, timestamp })
+      push(collector, StepKey.FILES, { level: 'info', text: file.file, verbose: true, timestamp })
     }
   },
   'kubb:files:processing:end'({ state }, { data, timestamp }) {
@@ -225,7 +227,7 @@ const HANDLERS: Handlers = {
     current.commands.push(entry)
     current.tool ??= data[0].command
     // The heading of a format or lint step names the tool, so its command line is extra detail.
-    if (state.open !== RunStepKey.COMMANDS) entry.line.verbose = true
+    if (state.open !== StepKey.COMMANDS) entry.line.verbose = true
     push(collector, state.open!, entry.line)
   },
   'kubb:command:line'(collector, { data, timestamp }) {
@@ -249,7 +251,7 @@ const HANDLERS: Handlers = {
     const { message, info } = data[0]
     const current = openPass(collector)
     // The heading of the step says which tool was found.
-    if (current && collector.state.open !== RunStepKey.COMMANDS && /^Auto-detected /.test(message)) {
+    if (current && collector.state.open !== StepKey.COMMANDS && /^Auto-detected /.test(message)) {
       current.detected = true
       return
     }
@@ -287,33 +289,11 @@ const HANDLERS: Handlers = {
   },
 }
 
-function collect(events: ReadonlyArray<RunLogEvent>): State {
-  const collector: Collector = {
-    state: {
-      start: events[0]?.timestamp ?? 0,
-      plugins: { total: 0, started: 0, failed: [], ended: 0 },
-      passes: {},
-      ended: false,
-      order: [],
-      lines: {},
-      flagged: {},
-    },
+function createCollector(start = 0): Collector {
+  return {
+    state: { start, plugins: { total: 0, started: 0, failed: [], ended: 0 }, passes: {}, ended: false, order: [], lines: {}, flagged: {} },
     commands: new Map(),
   }
-  const { state } = collector
-
-  for (const event of events as ReadonlyArray<GenerationEvent>) {
-    const opened = OPENERS[event.type]
-    if (opened) {
-      state.open = opened
-      see(collector, opened)
-    }
-    const handle = HANDLERS[event.type] as ((collector: Collector, event: GenerationEvent) => void) | undefined
-    handle?.(collector, event)
-    if (CLOSERS.has(event.type)) state.open = undefined
-  }
-
-  return state
 }
 
 type Summary = NonNullable<State['summary']>
@@ -328,101 +308,83 @@ const failedDetail = (summary: Summary) => summaryProblems(summary) ?? (summary.
 const resultLabel = (changed: number, unchanged: number | undefined) =>
   unchanged !== undefined && !changed ? 'Already up to date' : `Generated ${plural(changed, 'file')}`
 
-/**
- * The step a line without a step of its own goes to right now, such as `plugins` while plugins run, or `undefined`
- * between steps. The terminal holds such a line back while a step is open, since the step prints it when it ends.
- */
-export function openRunStep(events: ReadonlyArray<RunLogEvent>): RunStepKey | undefined {
-  return collect(events).open
-}
+const flaggedStatus = (flag: 'warn' | 'error' | undefined) => (flag === 'error' ? StepStatus.FAILED : flag === 'warn' ? StepStatus.WARNING : StepStatus.DONE)
 
-const flaggedStatus = (flag: 'warn' | 'error' | undefined) =>
-  flag === 'error' ? RunStepStatus.FAILED : flag === 'warn' ? RunStepStatus.WARNING : RunStepStatus.DONE
-
-/**
- * Turns the events of one generation into the steps the terminal and Kubb Studio both show: parse, plugins, write,
- * format, lint, post-generate commands, and the result. It reads the events up to now, so a step that goes on is
- * `running`. Pass the events from one `kubb:generation:start` on.
- *
- * @example
- * ```ts
- * const steps = toRunLog(events)
- * // [{ key: 'parse', status: 'done', label: 'Parsed spec', detail: 'Pet Store · 6 schemas · 7 operations', duration: 44, lines: [] }, …]
- * ```
- */
-export function toRunLog(events: ReadonlyArray<RunLogEvent>, { inMemory = false }: RunLogOptions = {}): Array<RunStep> {
-  const state = collect(events)
+/** The steps the events so far add up to. A step is `running` until its end event, a later step, or the run's end. */
+function buildSteps(state: State, inMemory: boolean): Array<TimelineStep> {
   const { flagged, summary } = state
-  const lines = (key: RunStepKey) => state.lines[key] ?? []
-  // A run that ended closes every step it left open.
-  const ended = state.ended
+  const lines = (key: StepKey) => state.lines[key] ?? []
+  const keys = Object.values(StepKey)
+  // A run that ended, or reached a later step, closes the steps it left open.
+  const closed = (key: StepKey) => state.ended || state.order.some((other) => keys.indexOf(other) > keys.indexOf(key))
 
-  const build: Record<RunStepKey, () => RunStep | undefined> = {
-    [RunStepKey.PARSE]() {
-      const key = RunStepKey.PARSE
+  const build: Record<StepKey, () => TimelineStep | undefined> = {
+    [StepKey.PARSE]() {
+      const key = StepKey.PARSE
       const { parse } = state
       if (!parse) {
-        if (!ended) return { key, status: RunStepStatus.RUNNING, label: 'Parsing spec', lines: lines(key) }
-        return { key, status: RunStepStatus.FAILED, label: 'Parsing spec failed', lines: lines(key) }
+        if (!closed(key)) return { key, status: StepStatus.RUNNING, label: 'Parsing spec', lines: lines(key) }
+        return { key, status: StepStatus.FAILED, label: 'Parsing spec failed', lines: lines(key) }
       }
       const detail = join(parse.title, parse.counts && plural(parse.counts.schemas, 'schema'), parse.counts && plural(parse.counts.operations, 'operation'))
-      return { key, status: RunStepStatus.DONE, label: 'Parsed spec', detail, duration: parse.end - state.start, lines: lines(key) }
+      return { key, status: StepStatus.DONE, label: 'Parsed spec', detail, duration: parse.end - state.start, lines: lines(key) }
     },
-    [RunStepKey.PLUGINS]() {
-      const key = RunStepKey.PLUGINS
+    [StepKey.PLUGINS]() {
+      const key = StepKey.PLUGINS
       const { plugins } = state
       const total = Math.max(plugins.total, plugins.started)
       const duration = plugins.start !== undefined && plugins.end !== undefined ? plugins.end - plugins.start : undefined
+      if (plugins.ended < total && !closed(key)) {
+        return { key, status: StepStatus.RUNNING, label: 'Running plugins', detail: `${plugins.ended}/${total}`, lines: lines(key) }
+      }
       if (plugins.failed.length) {
         const label = `${plugins.failed.length} of ${plural(total, 'plugin')} failed`
-        return { key, status: RunStepStatus.FAILED, label, detail: plugins.failed.join(', '), duration, lines: lines(key) }
-      }
-      if (plugins.ended < plugins.started && !ended) {
-        return { key, status: RunStepStatus.RUNNING, label: 'Running plugins', detail: `${plugins.ended}/${total}`, lines: lines(key) }
+        return { key, status: StepStatus.FAILED, label, detail: plugins.failed.join(', '), duration, lines: lines(key) }
       }
       return { key, status: flaggedStatus(flagged[key]), label: `Ran ${plural(plugins.ended, 'plugin')}`, duration, lines: lines(key) }
     },
-    [RunStepKey.FILES]() {
-      const key = RunStepKey.FILES
+    [StepKey.FILES]() {
+      const key = StepKey.FILES
       const { files } = state
       if (!files) return undefined
       if (files.end === undefined) {
         const label = inMemory ? 'Generating files' : 'Writing files'
-        if (!ended) return { key, status: RunStepStatus.RUNNING, label, detail: `${files.processed}/${files.total}`, lines: lines(key) }
-        return { key, status: RunStepStatus.FAILED, label: `${label} failed`, detail: `${files.processed}/${files.total}`, lines: lines(key) }
+        if (!closed(key)) return { key, status: StepStatus.RUNNING, label, detail: `${files.processed}/${files.total}`, lines: lines(key) }
+        return { key, status: StepStatus.FAILED, label: `${label} failed`, detail: `${files.processed}/${files.total}`, lines: lines(key) }
       }
       const unchanged = files.unchanged ?? 0
       const label = inMemory ? `Generated ${plural(files.total, 'file')} in memory` : `Wrote ${plural(files.total - unchanged, 'file')}`
       const detail = !inMemory && unchanged ? `${unchanged} unchanged` : undefined
       return { key, status: flaggedStatus(flagged[key]), label, detail, duration: files.end - files.start, lines: lines(key) }
     },
-    [RunStepKey.FORMAT]: () => buildPass(RunStepKey.FORMAT),
-    [RunStepKey.LINT]: () => buildPass(RunStepKey.LINT),
-    [RunStepKey.COMMANDS]() {
-      const key = RunStepKey.COMMANDS
+    [StepKey.FORMAT]: () => buildPass(StepKey.FORMAT),
+    [StepKey.LINT]: () => buildPass(StepKey.LINT),
+    [StepKey.COMMANDS]() {
+      const key = StepKey.COMMANDS
       const current = state.passes[key]
       if (!current) return undefined
       const total = current.commands.length
       const failed = current.commands.filter((command) => command.failed).length
       const duration = current.end === undefined ? undefined : current.end - current.start
+      // A step stays running until its end, so a failure ends it with its duration.
+      if (current.end === undefined && !closed(key)) return { key, status: StepStatus.RUNNING, label: 'Running post-generate commands', lines: lines(key) }
       if (failed || flagged[key] === 'error') {
         const label = total > 1 ? `${failed || 1} of ${plural(total, 'post-generate command')} failed` : 'Post-generate command failed'
-        return { key, status: RunStepStatus.FAILED, label, duration, lines: lines(key) }
+        return { key, status: StepStatus.FAILED, label, duration, lines: lines(key) }
       }
-      if (current.end === undefined && !ended) return { key, status: RunStepStatus.RUNNING, label: 'Running post-generate commands', lines: lines(key) }
       return { key, status: flaggedStatus(flagged[key]), label: `Ran ${plural(total, 'post-generate command')}`, duration, lines: lines(key) }
     },
-    [RunStepKey.RESULT]() {
-      const key = RunStepKey.RESULT
-      if (!summary) return { key, status: RunStepStatus.RUNNING, label: 'Finishing', lines: lines(key) }
+    [StepKey.RESULT]() {
+      const key = StepKey.RESULT
+      if (!summary) return { key, status: StepStatus.RUNNING, label: 'Finishing', lines: lines(key) }
       const { duration, fileCount, warnings } = summary
       const problems = summaryProblems(summary)
       if (summary.status === 'failed') {
-        return { key, status: RunStepStatus.FAILED, label: 'Generation failed', detail: failedDetail(summary), duration, lines: lines(key) }
+        return { key, status: StepStatus.FAILED, label: 'Generation failed', detail: failedDetail(summary), duration, lines: lines(key) }
       }
       const unchanged = state.files?.unchanged
       const changed = fileCount - (unchanged ?? 0)
-      const status = warnings || flagged[key] === 'warn' ? RunStepStatus.WARNING : RunStepStatus.DONE
+      const status = warnings || flagged[key] === 'warn' ? StepStatus.WARNING : StepStatus.DONE
       return {
         key,
         status,
@@ -434,22 +396,79 @@ export function toRunLog(events: ReadonlyArray<RunLogEvent>, { inMemory = false 
     },
   }
 
-  function buildPass(key: PassKey): RunStep | undefined {
+  function buildPass(key: PassKey): TimelineStep | undefined {
     const current = state.passes[key]
     if (!current) return undefined
     const names = PASSES[key]
     const detail = current.tool ? `${current.tool}${current.detected ? ', auto-detected' : ''}` : undefined
     const duration = current.end === undefined ? undefined : current.end - current.start
-    if (flagged[key] === 'error') return { key, status: RunStepStatus.FAILED, label: names.failed, detail, duration, lines: lines(key) }
-    if (current.end === undefined && !ended) return { key, status: RunStepStatus.RUNNING, label: names.running, detail, lines: lines(key) }
+    if (current.end === undefined && !closed(key)) return { key, status: StepStatus.RUNNING, label: names.running, detail, lines: lines(key) }
+    if (flagged[key] === 'error') return { key, status: StepStatus.FAILED, label: names.failed, detail, duration, lines: lines(key) }
     // No tool was found, so nothing ran.
     const label = current.commands.length ? names.done : names.skipped
     return { key, status: flaggedStatus(flagged[key]), label, detail, duration, lines: lines(key) }
   }
 
-  return Object.values(RunStepKey).flatMap((key) => {
+  return keys.flatMap((key) => {
     if (!state.order.includes(key)) return []
     const step = build[key]()
     return step ? [step] : []
   })
+}
+
+/**
+ * The run as the steps the terminal and Kubb Studio both show: parse, plugins, write, format, lint, post-generate
+ * commands, and the result. Push each event of one generation as it arrives, then read `steps`. A step that goes on is
+ * `running`.
+ */
+export class Timeline {
+  readonly #inMemory: boolean
+  #collector: Collector = createCollector()
+
+  constructor({ events = [], inMemory = false }: TimelineOptions = {}) {
+    this.#inMemory = inMemory
+    for (const event of events) this.push(event)
+  }
+
+  /** Adds one event. `kubb:generation:start` starts a new run, so one log follows a watch run or several configs. */
+  push(event: TimelineEvent): void {
+    if (event.type === 'kubb:generation:start') this.#collector = createCollector(event.timestamp)
+    const { state } = this.#collector
+    const typed = event as GenerationEvent
+    const opened = OPENERS[typed.type]
+    if (opened) {
+      state.open = opened
+      see(this.#collector, opened)
+    }
+    const handle = HANDLERS[typed.type] as ((collector: Collector, event: GenerationEvent) => void) | undefined
+    handle?.(this.#collector, typed)
+    if (CLOSERS.has(typed.type)) state.open = undefined
+  }
+
+  /** The steps so far, in the order they run. A step the run has not reached is left out. */
+  get steps(): Array<TimelineStep> {
+    return buildSteps(this.#collector.state, this.#inMemory)
+  }
+
+  /**
+   * The step that takes a line about no step in particular right now, such as `plugins` while plugins run, or
+   * `undefined` between steps. The terminal holds such a line back, since the step prints it when it ends.
+   */
+  get openStep(): StepKey | undefined {
+    return this.#collector.state.open
+  }
+}
+
+/**
+ * Creates an empty {@link Timeline}.
+ *
+ * @example
+ * ```ts
+ * const timeline = createTimeline()
+ * stream.on('event', (event) => timeline.push(event))
+ * timeline.steps // [{ key: 'parse', status: 'done', label: 'Parsed spec', … }, …]
+ * ```
+ */
+export function createTimeline(options?: TimelineOptions): Timeline {
+  return new Timeline(options)
 }

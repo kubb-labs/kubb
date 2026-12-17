@@ -43,7 +43,7 @@ export function createRootPattern(root: string, pathApi: Pick<typeof path, 'pars
 
 /**
  * The projections that turn a Kubb hook's live context into the JSON-safe payload of a `GenerationEvent`. The Kubb
- * Studio stream sends the payloads, and the CLI feeds them to `toRunLog`, so both logs read the same facts.
+ * Studio stream sends the payloads, and the CLI feeds them to a `Timeline`, so both read the same facts.
  * Every text a plugin or child process wrote has its terminal escape codes stripped, and the project root is cut from
  * the paths in messages and command arguments.
  */
