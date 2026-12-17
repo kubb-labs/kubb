@@ -112,13 +112,13 @@ class TimelineView {
     const verbose = this.#ctx.logLevel >= logLevelMap.verbose
 
     return lines
-      .filter((line) => !line.problem && (verbose || !line.verbose))
+      .filter((line) => !line.isProblem && (verbose || !line.verbose))
       .map((line) => {
-        const rest = [line.detail, line.duration === undefined ? undefined : formatMs(line.duration)].filter(Boolean).join(' · ')
+        const suffix = [line.detail, line.duration === undefined ? undefined : formatMs(line.duration)].filter(Boolean).join(' · ')
         const text = line.level === 'output' || line.verbose ? styleText('dim', line.text) : line.text
-        const drawn = `${LEVEL_SYMBOLS[line.level]}${text}${rest ? `  ${styleText('dim', rest)}` : ''}`
+        const row = `${LEVEL_SYMBOLS[line.level]}${text}${suffix ? `  ${styleText('dim', suffix)}` : ''}`
         // A command's own output keeps no time prefix: the time would be when the step ended, not when it was written.
-        return line.level === 'output' ? drawn : this.#ctx.text(drawn)
+        return line.level === 'output' ? row : this.#ctx.text(row)
       })
   }
 
@@ -137,9 +137,9 @@ export type { TimelineView }
 
 // `Parsed spec  Pet Store · 6 schemas · 7 operations · 44ms`, with all but the label dimmed.
 function formatHeading({ label, detail, duration }: Step): string {
-  const rest = [detail, duration === undefined ? undefined : formatMs(duration)].filter(Boolean).join(' · ')
+  const suffix = [detail, duration === undefined ? undefined : formatMs(duration)].filter(Boolean).join(' · ')
 
-  return rest ? `${label}  ${styleText('dim', rest)}` : label
+  return suffix ? `${label}  ${styleText('dim', suffix)}` : label
 }
 
 export function createTimelineView(options: TimelineViewOptions): TimelineView {

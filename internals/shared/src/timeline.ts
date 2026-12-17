@@ -24,7 +24,7 @@ export type StepLine = {
   /**
    * Set on a warning, an error, or a coded problem, which the terminal prints itself with a code frame.
    */
-  problem?: true
+  isProblem?: true
   rows?: Array<{ label: 'at' | 'fix' | 'docs'; text: string }>
   timestamp: number
 }
@@ -227,15 +227,15 @@ class Timeline {
 
       this.#addLine({ line: { level: 'success', text: data[0].message, detail: data[0].info, timestamp } })
     },
-    'kubb:warn': ({ data, timestamp }) => this.#addLine({ line: { level: 'warn', text: data[0].message, detail: data[0].info, problem: true, timestamp } }),
-    'kubb:error': ({ data, timestamp }) => this.#addLine({ line: { level: 'error', text: data[0].message, problem: true, timestamp } }),
+    'kubb:warn': ({ data, timestamp }) => this.#addLine({ line: { level: 'warn', text: data[0].message, detail: data[0].info, isProblem: true, timestamp } }),
+    'kubb:error': ({ data, timestamp }) => this.#addLine({ line: { level: 'error', text: data[0].message, isProblem: true, timestamp } }),
     'kubb:diagnostic': ({ data, timestamp }) => {
       const { code, message, severity, plugin } = data[0]
       const level = SEVERITY_LEVELS.get(severity) ?? 'info'
       const rows = diagnosticRows(data[0])
       const text = plugin ? `${plugin}: ${message}` : message
 
-      this.#addLine({ line: { level, text, detail: code, problem: true, timestamp, ...(rows && { rows }) }, plugin })
+      this.#addLine({ line: { level, text, detail: code, isProblem: true, timestamp, ...(rows && { rows }) }, plugin })
     },
     'kubb:generation:summary': ({ data, timestamp }) => {
       this.#summary = data[0]
@@ -313,7 +313,7 @@ class Timeline {
     const key = this.#openKey ?? (plugin && this.#steps.has('plugins') ? 'plugins' : 'result')
     const state = this.#ensureStep({ key, timestamp: line.timestamp })
     state.lines.push(line)
-    if (line.problem && (line.level === 'warn' || line.level === 'error') && state.problem !== 'error') state.problem = line.level
+    if (line.isProblem && (line.level === 'warn' || line.level === 'error') && state.problem !== 'error') state.problem = line.level
   }
 
   // Whether a step after `key`, other than the result, has started.

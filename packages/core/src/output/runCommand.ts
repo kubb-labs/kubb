@@ -63,11 +63,11 @@ class LineRelay {
     try {
       await this.#hooks.callHook('kubb:command:line', { id: this.#id, line })
     } catch (error) {
-      this.#keepError(error)
+      this.#recordError(error)
     }
   }
 
-  #keepError(error: unknown): void {
+  #recordError(error: unknown): void {
     this.#error ??= toError(error)
   }
 
@@ -75,7 +75,7 @@ class LineRelay {
     return this.#error
   }
 
-  drained(): Promise<void> {
+  whenDrained(): Promise<void> {
     return this.#queue
   }
 }
@@ -87,9 +87,9 @@ function createLineRelay({ proc, hooks, id }: LineRelayOptions): LineRelay | und
   return new LineRelay({ proc, hooks, id })
 }
 
-type SettleCommandOptions = LineRelayOptions & { commandLine: string }
+type WaitForCommandOptions = LineRelayOptions & { commandLine: string }
 
-async function settleCommand({ proc, hooks, id, commandLine }: SettleCommandOptions): Promise<CommandResult> {
+async function waitForCommand({ proc, hooks, id, commandLine }: WaitForCommandOptions): Promise<CommandResult> {
   let childError: Error | null = null
   let killTimer: NodeJS.Timeout | undefined
   proc.process?.once('error', (error) => {
@@ -100,7 +100,7 @@ async function settleCommand({ proc, hooks, id, commandLine }: SettleCommandOpti
   const relay = createLineRelay({ proc, hooks, id })
   const output = await Promise.resolve(proc).catch(() => null)
   clearTimeout(killTimer)
-  await relay?.drained()
+  await relay?.whenDrained()
 
   const error = childError ?? relay?.error
   if (error) return { success: false, error }
@@ -131,7 +131,7 @@ export async function runCommand({ hooks, command, args = [], name, cwd = host.c
     throwOnError: false,
     nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
   })
-  const result = await settleCommand({ proc, hooks, id, commandLine: [command, ...args].join(' ') })
+  const result = await waitForCommand({ proc, hooks, id, commandLine: [command, ...args].join(' ') })
   const end = { id, command, name, args, ...result }
   await hooks.callHook('kubb:command:end', end)
 

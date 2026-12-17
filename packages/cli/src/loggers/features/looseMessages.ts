@@ -15,7 +15,7 @@ function formatCommandLabel({ command, name, args }: { command: string; name?: s
 
 // Drops the blank lines a subprocess leaves at either end of its output, so its block does not open or close on an
 // empty row.
-function trimBlankEdges(lines: ReadonlyArray<string>): Array<string> {
+function trimBlankLines(lines: ReadonlyArray<string>): Array<string> {
   const start = lines.findIndex((line) => line.trim())
   if (start === -1) {
     return []
@@ -40,7 +40,7 @@ function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<stri
     return []
   }
 
-  const lines = trimBlankEdges([result.stdout, result.stderr].filter(Boolean).join('\n').split('\n'))
+  const lines = trimBlankLines([result.stdout, result.stderr].filter(Boolean).join('\n').split('\n'))
   if (!lines.length) {
     return []
   }
@@ -98,8 +98,8 @@ class LooseMessages {
       spinner.message(text(`Running ${styleText('dim', formatCommandLabel({ command, name, args }))}`))
     })
 
-    onRun('kubb:command:line', ({ id, line: commandLine }) => {
-      if (this.#runningCommands.has(id)) writer.raw([commandLine])
+    onRun('kubb:command:line', ({ id, line }) => {
+      if (this.#runningCommands.has(id)) writer.raw([line])
     })
   }
 

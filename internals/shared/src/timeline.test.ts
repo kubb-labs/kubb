@@ -134,15 +134,15 @@ describe('createTimeline', () => {
     const commands = steps.find((step) => step.key === 'commands')!
 
     expect([commands.status, commands.label]).toStrictEqual(['failed', 'Post-generate command failed'])
-    expect(commands.lines.map(({ level, text, detail, rows, problem }) => ({ level, text, detail, rows, problem }))).toStrictEqual([
-      { level: 'error', text: 'types', detail: 'exit code 2', rows: undefined, problem: undefined },
-      { level: 'output', text: 'error TS1', detail: undefined, rows: undefined, problem: undefined },
+    expect(commands.lines.map(({ level, text, detail, rows, isProblem }) => ({ level, text, detail, rows, isProblem }))).toStrictEqual([
+      { level: 'error', text: 'types', detail: 'exit code 2', rows: undefined, isProblem: undefined },
+      { level: 'output', text: 'error TS1', detail: undefined, rows: undefined, isProblem: undefined },
       {
         level: 'error',
         text: 'Post-generate command failed',
         detail: 'KUBB_POST_GENERATE_FAILED',
         rows: [{ label: 'fix', text: 'Check the tool.' }],
-        problem: true,
+        isProblem: true,
       },
     ])
   })
