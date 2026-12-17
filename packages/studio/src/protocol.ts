@@ -83,6 +83,7 @@ export type {
   GenerationEventType,
   GenerationHookPayloads,
   GenerationHookType,
+  GenerationActionKind,
   GenerationStep,
   Step,
   StepKey,

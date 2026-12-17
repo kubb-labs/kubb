@@ -2,6 +2,7 @@ import path from 'node:path'
 import { createEventSerializer, type EventSerializer, getInputPath, positionInSpec } from '@internals/shared'
 import { read } from '@internals/utils'
 import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
+import { version as kubbVersion } from '../package.json'
 import { type DeprecatedGenerationEvent, type GenerationEvent, type GenerationHookType, generationHookTypes } from './protocol.ts'
 
 const MAX_QUEUED_EVENTS = 1_024
@@ -63,7 +64,7 @@ export class GenerationStream {
     this.#hooks = hooks
     this.#runId = runId
     this.#eventVersion = eventVersion
-    this.#serializer = createEventSerializer({ debug, diagnosticPositions: this.#positions })
+    this.#serializer = createEventSerializer({ debug, diagnosticPositions: this.#positions, kubbVersion })
     this.stream = new ReadableStream<GenerationEvent | DeprecatedGenerationEvent>(
       {
         start: (value) => {

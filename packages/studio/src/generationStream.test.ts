@@ -6,6 +6,11 @@ import { type Adapter, type Config, Hookable, type KubbHooks, runHook } from '@k
 import { afterEach, describe, expect, it } from 'vitest'
 import { createGenerationStream, GenerationStream } from './generationStream.ts'
 
+// The payload of an event under the older names, which carry it as the one item of a list.
+function payloadOf(event: { data: unknown } | undefined): unknown {
+  return Array.isArray(event?.data) ? event.data[0] : undefined
+}
+
 describe('Generation event stream', () => {
   it('serializes an error without its stack for a waiting reader and skips core hooks outside the public catalog', async () => {
     const hooks = new Hookable<KubbHooks>()
@@ -42,7 +47,7 @@ describe('Generation event stream', () => {
 
     await expect(reading).resolves.toStrictEqual({
       done: false,
-      value: { version: 2, run: { id: 'run-1' }, type: 'kubb:step:start', data: [{ step: 'format' }], timestamp: expect.any(Number) },
+      value: { version: 2, run: { id: 'run-1' }, type: 'kubb:step:start', data: { step: 'format' }, timestamp: expect.any(Number) },
     })
     await expect(reader.read()).resolves.toStrictEqual({ done: true, value: undefined })
   })
@@ -135,7 +140,7 @@ describe('Generation event stream', () => {
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
-    expect(events[0]?.data.at(0)).toStrictEqual({ message: 'Formatting with prettier successfully', info: undefined })
+    expect(payloadOf(events[0])).toStrictEqual({ message: 'Formatting with prettier successfully', info: undefined })
   })
 })
 
@@ -155,9 +160,9 @@ describe('hook events from a command core runs', () => {
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
-    const id = (events[0]?.data.at(0) as { id?: string } | undefined)?.id
+    const id = (payloadOf(events[0]) as { id?: string } | undefined)?.id
     expect(id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(events.map((event) => [event.type, event.data.at(0)])).toStrictEqual([
+    expect(events.map((event) => [event.type, payloadOf(event)])).toStrictEqual([
       ['kubb:command:start', { id, command: process.execPath, name: undefined, args }],
       ['kubb:command:line', { id, line: 'first' }],
       ['kubb:command:line', { id, line: 'second' }],

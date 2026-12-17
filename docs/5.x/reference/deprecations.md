@@ -103,6 +103,8 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 
 A runner's older event names are deprecated. `createTimeline` still reads them, and `upgradeEvent` turns one into its newer form.
 
+A newer event carries its payload as one object in `data`. An older event carries it as a list with one item, which is how `upgradeEvent` tells the two apart.
+
 | Deprecated event                                                                                 | Use instead                                              |
 | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `kubb:generation:start`                                                                          | `kubb:start`                                             |

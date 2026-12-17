@@ -19,6 +19,16 @@ export type EventSerializerOptions = {
    * Where each diagnostic sits in the spec, when the caller located it before the event is serialized.
    */
   diagnosticPositions?: WeakMap<Diagnostic, DiagnosticPosition>
+  /**
+   * The Kubb version of the runner, sent with `kubb:start`.
+   */
+  kubbVersion?: string
+  /**
+   * What the runner supports beside the events, sent with `kubb:start`.
+   *
+   * @default []
+   */
+  capabilities?: Array<string>
 }
 
 /**
@@ -167,9 +177,11 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
  */
 class EventSerializer {
   readonly #serializers: Serializers
+  readonly #runner: { kubbVersion?: string; capabilities: Array<string> }
 
   constructor(options: EventSerializerOptions) {
     this.#serializers = createSerializers(options)
+    this.#runner = { kubbVersion: options.kubbVersion, capabilities: options.capabilities ?? [] }
   }
 
   /**
@@ -186,7 +198,10 @@ class EventSerializer {
    * The event of one hook call, or `null` for a hook that sends none, such as `kubb:lifecycle:start`.
    */
   toEvent<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): SerializedEvent | null {
-    return upgradeEvent({ type, data: this.serialize({ type, args }) }) as SerializedEvent | null
+    const event = upgradeEvent({ type, data: this.serialize({ type, args }) }) as SerializedEvent | null
+    if (event?.type === 'kubb:start') return { type: event.type, data: { ...event.data, ...this.#runner } }
+
+    return event
   }
 }
 

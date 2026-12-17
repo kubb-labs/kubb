@@ -4,35 +4,35 @@ import { upgradeEvent } from './upgradeEvent.ts'
 
 describe('upgradeEvent', () => {
   it('turns a step event into the generic one that names its step', () => {
-    expect(upgradeEvent({ type: 'kubb:format:start', data: [] })).toStrictEqual({ type: 'kubb:step:start', data: [{ step: 'format' }] })
+    expect(upgradeEvent({ type: 'kubb:format:start', data: [] })).toStrictEqual({ type: 'kubb:step:start', data: { step: 'format' } })
     expect(upgradeEvent({ type: 'kubb:files:processing:end', data: [{ total: 3, unchanged: 1 }] })).toStrictEqual({
       type: 'kubb:step:end',
-      data: [{ step: 'files', total: 3, unchanged: 1 }],
+      data: { step: 'files', total: 3, unchanged: 1 },
     })
   })
 
   it('turns a plugin and a command into an action', () => {
     expect(upgradeEvent({ type: 'kubb:plugin:end', data: [{ plugin: { name: 'plugin-ts' }, duration: 12, success: true }] })).toStrictEqual({
       type: 'kubb:action:end',
-      data: [{ id: 'plugin:plugin-ts', step: 'plugins', name: 'plugin-ts', duration: 12, success: true }],
+      data: { id: 'plugin:plugin-ts', kind: 'plugin', step: 'plugins', name: 'plugin-ts', duration: 12, success: true },
     })
     expect(upgradeEvent({ type: 'kubb:command:line', data: [{ id: '1', line: 'done' }] })).toStrictEqual({
       type: 'kubb:action:line',
-      data: [{ id: '1', line: 'done' }],
+      data: { id: '1', line: 'done' },
     })
   })
 
   it('turns each message into one with its level', () => {
     expect(upgradeEvent({ type: 'kubb:warn', data: [{ message: 'Careful', info: 'pet.ts' }] })).toStrictEqual({
       type: 'kubb:message',
-      data: [{ level: 'warn', message: 'Careful', info: 'pet.ts' }],
+      data: { level: 'warn', message: 'Careful', info: 'pet.ts' },
     })
   })
 
   it('keeps the other fields of the event', () => {
     expect(upgradeEvent({ type: 'kubb:lint:end', data: [], version: 1, timestamp: 7, run: { id: 'a' } })).toStrictEqual({
       type: 'kubb:step:end',
-      data: [{ step: 'lint' }],
+      data: { step: 'lint' },
       version: 1,
       timestamp: 7,
       run: { id: 'a' },
@@ -42,7 +42,7 @@ describe('upgradeEvent', () => {
   it('renames the start of a run', () => {
     expect(upgradeEvent({ type: 'kubb:generation:start', data: [{ name: 'petStore', plugins: 2 }] })).toStrictEqual({
       type: 'kubb:start',
-      data: [{ name: 'petStore', plugins: 2 }],
+      data: { name: 'petStore', plugins: 2 },
     })
   })
 
@@ -52,9 +52,17 @@ describe('upgradeEvent', () => {
   })
 
   it('returns an event that already has a newer name as it is', () => {
-    const event = { type: 'kubb:step:start', data: [{ step: 'lint' }] }
+    const event = { type: 'kubb:step:start', data: { step: 'lint' } }
 
     expect(upgradeEvent(event)).toBe(event)
+  })
+
+  it('unwraps a diagnostic an older runner sends, and returns a newer one as it is', () => {
+    const diagnostic = { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition.' }
+    const newer = { type: 'kubb:diagnostic', data: diagnostic }
+
+    expect(upgradeEvent({ type: 'kubb:diagnostic', data: [diagnostic] })).toStrictEqual(newer)
+    expect(upgradeEvent(newer)).toBe(newer)
   })
 
   it('upgrades every deprecated name to a newer name or drops it', () => {
