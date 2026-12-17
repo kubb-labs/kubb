@@ -26,7 +26,7 @@ export default defineConfig({
 })
 ```
 
-The rules apply wherever Kubb runs, including CI. Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. See [Limit what a spec may read](/docs/5.x/how-to/recipes#security) for configs, and [Permissions](/docs/5.x/reference/permissions) for what Studio may do.
+The rules apply wherever Kubb runs, including CI. Without `security`, `kubb generate`, `kubb validate`, and `unplugin-kubb` read every file and host. See [Limit what a spec may read](/docs/5.x/how-to/recipes#security) for configs, and [Permissions](https://kubb.studio/docs/runners/permissions) for what Studio may do.
 
 ## The built-in rules {#built-in}
 

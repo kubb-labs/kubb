@@ -13,7 +13,7 @@ navigation:
 
 # kubb studio
 
-`kubb studio` connects a project to [Kubb Studio](https://kubb.studio) as a runner and publishes builds. The CLI generates locally and sends Studio progress, file paths, and what the [permissions](#permissions) allow. See [Connect a project to Kubb Studio](/docs/5.x/integrations/studio) for a walkthrough.
+`kubb studio` connects a project to [Kubb Studio](https://kubb.studio) as a runner and publishes builds. The CLI generates locally and sends Studio progress, file paths, and what the [permissions](#permissions) allow. See [Connect a project to Kubb Studio](https://kubb.studio/docs/runners/connect-a-project) for a walkthrough.
 
 ```shell [Usage]
 kubb studio [action] [options]
@@ -52,7 +52,7 @@ Without an action, `kubb studio` runs `run`.
 
 ### Permissions {#permissions}
 
-Each `--allow-*` flag grants one permission and is off by default. [Permissions](/docs/5.x/reference/permissions) lists every flag and how to turn one off.
+Each `--allow-*` flag grants one permission and is off by default. [Permissions](https://kubb.studio/docs/runners/permissions) lists every flag and how to turn one off.
 
 ## Examples
 
@@ -72,7 +72,7 @@ When the project has no pairing, `start` shows a pairing code and opens the appr
 
 ### Pair with a code {#pair-with-a-code}
 
-A runner that an MCP client starts pairs without a person approving it. The [`kubb_start_runner`](/docs/5.x/ai/studio#tools) MCP tool returns a one-time code and this command:
+A runner that an MCP client starts pairs without a person approving it. The [`kubb_start_runner`](https://kubb.studio/docs/ai/claude#tools) MCP tool returns a one-time code and this command:
 
 ```shell [Terminal]
 KUBB_STUDIO_PAIRING_CODE=kubb_pair_... npx kubb studio start --allow-write --allow-read --allow-read-input --allow-config-edit --allow-add --allow-remove --allow-update --allow-input-edit --no-open --url https://kubb.studio
@@ -113,7 +113,7 @@ A `-` marks an unknown value, such as the folder of a project paired before Kubb
 
 ## Build {#build}
 
-`build` generates like `kubb generate`, runs the formatter, the linter, and `output.postGenerate`, then uploads the package and exits. It signs in with the project's CI token in `KUBB_TOKEN`, locally too, and the build goes to that project. [Publish Kubb Studio builds from CI](/docs/5.x/integrations/ci) covers the setup.
+`build` generates like `kubb generate`, runs the formatter, the linter, and `output.postGenerate`, then uploads the package and exits. It signs in with the project's CI token in `KUBB_TOKEN`, locally too, and the build goes to that project. [Publish Kubb Studio builds from CI](https://kubb.studio/docs/builds/publish-from-ci) covers the setup.
 
 > [!IMPORTANT]
 > `build` compiles the package with `@kubb/build`. Add it with `npm i -D @kubb/build`, at the same version as `kubb`.

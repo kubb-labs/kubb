@@ -107,7 +107,7 @@ kubb-check:
 
 ::
 
-Exit code 1 means the files are out of date: run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed, or a flag in the job is wrong. See [Exit codes](/docs/5.x/reference/commands/generate#exit-codes). To see which generated files changed against the base branch, publish a [Studio build](/docs/5.x/integrations/ci) in the same pipeline.
+Exit code 1 means the files are out of date: run `npx kubb generate` and commit the result. Code 2 means the config or the generation failed, or a flag in the job is wrong. See [Exit codes](/docs/5.x/reference/commands/generate#exit-codes). To see which generated files changed against the base branch, publish a [Studio build](https://kubb.studio/docs/builds/publish-from-ci) in the same pipeline.
 
 ## Keep generated diffs reviewable {#reviewable-diffs}
 

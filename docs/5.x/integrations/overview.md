@@ -30,11 +30,11 @@ flowchart LR
 
 ::card-group
 
-:::card{title="Kubb Studio" icon="i-iconoir-cube" to="/docs/5.x/integrations/studio"}
+:::card{title="Kubb Studio" icon="i-iconoir-cube" to="https://kubb.studio/docs/runners/connect-a-project"}
 Connect a local project and review generated files in the browser.
 :::
 
-:::card{title="CI builds" icon="i-iconoir-git-merge" to="/docs/5.x/integrations/ci"}
+:::card{title="CI builds" icon="i-iconoir-git-merge" to="https://kubb.studio/docs/builds/publish-from-ci"}
 Publish an installable package per pull request from GitHub Actions, GitLab CI, or any CI.
 :::
 
