@@ -40,6 +40,15 @@ describe('createGenerationProjections', () => {
     )
   })
 
+  it('leaves a path alone that only holds the project root as a part of a longer name', () => {
+    const projections = createGenerationProjections()
+    projections['kubb:generation:start']({ config } as KubbHooks['kubb:generation:start'][0])
+    const sibling = `${root}lication${path.sep}x`
+    const nested = `${path.sep}home${root}`
+
+    expect(projections['kubb:info']({ message: `${sibling} and ${nested} in ${root}` })[0].message).toBe(`${sibling} and ${nested} in .`)
+  })
+
   it('sends the exit code and the name of a failed command, and counts the unchanged files', () => {
     const projections = createGenerationProjections()
     const end = {

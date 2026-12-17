@@ -33,10 +33,15 @@ function displayInput(config: Config): string | undefined {
  * the paths in messages and command arguments.
  */
 export function createGenerationProjections({ debug = false, positions }: GenerationProjectionsOptions = {}): GenerationProjections {
-  // The root of the generation in flight, set when it starts.
-  let root = ''
   const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
-  const relative = (text: string) => (root ? text.replaceAll(`${root}${path.sep}`, '').replaceAll(root, '.') : text)
+  // The root of the generation in flight, set when it starts. It matches only as a whole path, so `/srv/app` leaves
+  // `/srv/application` and `/home/srv/app` alone.
+  let rootPattern: RegExp | undefined
+  const setRoot = (root: string) => {
+    const escaped = path.resolve(root).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    rootPattern = new RegExp(`(?<![\\w.-])${escaped}(?:([\\\\/])|(?![\\w.-]))`, 'g')
+  }
+  const relative = (text: string) => (rootPattern ? text.replace(rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text)
   const clean = (text: string) => relative(stripVTControlCharacters(text))
   const cleanArgs = (args: ReadonlyArray<string> | undefined) => (args ? args.map(relative) : undefined)
 
@@ -44,7 +49,7 @@ export function createGenerationProjections({ debug = false, positions }: Genera
     'kubb:plugin:start': ({ plugin }) => [{ plugin: { name: plugin.name } }],
     'kubb:plugin:end': ({ plugin, duration, success }) => [{ plugin: { name: plugin.name }, duration, success }],
     'kubb:build:start': ({ config, adapter, meta, nodeCounts }) => {
-      root = path.resolve(config.root)
+      setRoot(config.root)
       return [{ config: { name: config.name }, adapter: { name: adapter.name }, nodeCounts, title: meta?.title, input: displayInput(config) }]
     },
     'kubb:build:end': ({ files, config, outputDir }) => [
@@ -80,7 +85,7 @@ export function createGenerationProjections({ debug = false, positions }: Genera
       },
     ],
     'kubb:generation:start': ({ config }) => {
-      root = path.resolve(config.root)
+      setRoot(config.root)
       return [{ name: config.name, plugins: config.plugins.length }]
     },
     'kubb:generation:end': () => [],
