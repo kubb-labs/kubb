@@ -44,7 +44,7 @@ type LineRelayOptions = { proc: Result; hooks: Hookable<KubbHooks>; id: string }
 class LineRelay {
   readonly #hooks: Hookable<KubbHooks>
   readonly #id: string
-  #lines: Promise<void> = Promise.resolve()
+  #queue: Promise<void> = Promise.resolve()
   #error: Error | null = null
 
   constructor({ proc, hooks, id }: LineRelayOptions) {
@@ -53,7 +53,7 @@ class LineRelay {
     for (const input of [proc.process?.stdout, proc.process?.stderr]) {
       if (!input) continue
       createInterface({ input }).on('line', (line) => {
-        this.#lines = this.#relay({ previous: this.#lines, line })
+        this.#queue = this.#relay({ previous: this.#queue, line })
       })
     }
   }
@@ -76,7 +76,7 @@ class LineRelay {
   }
 
   drained(): Promise<void> {
-    return this.#lines
+    return this.#queue
   }
 }
 
@@ -87,9 +87,9 @@ function createLineRelay({ proc, hooks, id }: LineRelayOptions): LineRelay | und
   return new LineRelay({ proc, hooks, id })
 }
 
-type SettleCommandOptions = LineRelayOptions & { commandWithArgs: string }
+type SettleCommandOptions = LineRelayOptions & { commandLine: string }
 
-async function settleCommand({ proc, hooks, id, commandWithArgs }: SettleCommandOptions): Promise<CommandResult> {
+async function settleCommand({ proc, hooks, id, commandLine }: SettleCommandOptions): Promise<CommandResult> {
   let childError: Error | null = null
   let killTimer: NodeJS.Timeout | undefined
   proc.process?.once('error', (error) => {
@@ -105,16 +105,16 @@ async function settleCommand({ proc, hooks, id, commandWithArgs }: SettleCommand
   const error = childError ?? relay?.error
   if (error) return { success: false, error }
 
-  return toCommandResult({ output, commandWithArgs })
+  return toCommandResult({ output, commandLine })
 }
 
-function toCommandResult({ output, commandWithArgs }: { output: Output | null; commandWithArgs: string }): CommandResult {
+function toCommandResult({ output, commandLine }: { output: Output | null; commandLine: string }): CommandResult {
   if (output?.exitCode === 0) return { success: true, error: null }
 
   const exitCode = output?.exitCode
   const reason = exitCode === undefined ? 'did not finish' : `exited with code ${exitCode}`
 
-  return { success: false, error: new Error(`\`${commandWithArgs}\` ${reason}`), stdout: output?.stdout, stderr: output?.stderr, exitCode }
+  return { success: false, error: new Error(`\`${commandLine}\` ${reason}`), stdout: output?.stdout, stderr: output?.stderr, exitCode }
 }
 
 /**
@@ -131,7 +131,7 @@ export async function runCommand({ hooks, command, args = [], name, cwd = host.c
     throwOnError: false,
     nodeOptions: { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' },
   })
-  const result = await settleCommand({ proc, hooks, id, commandWithArgs: [command, ...args].join(' ') })
+  const result = await settleCommand({ proc, hooks, id, commandLine: [command, ...args].join(' ') })
   const end = { id, command, name, args, ...result }
   await hooks.callHook('kubb:command:end', end)
 

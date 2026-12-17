@@ -30,9 +30,9 @@ class TimelineView {
   readonly #spinner: Spinner
   #timeline: Timeline = createTimeline()
   // How many steps are printed, so each prints once.
-  #printed = 0
+  #printedCount = 0
   // The spec's node total and the distinct nodes the plugins generated, for the plugins step's count.
-  #nodes = { total: 0, visited: new Set<string>(), drawnAt: 0 }
+  #nodeProgress = { total: 0, visited: new Set<string>(), drawnAt: 0 }
 
   constructor({ ctx, spinner }: TimelineViewOptions) {
     this.#ctx = ctx
@@ -42,10 +42,10 @@ class TimelineView {
     }
 
     const serializer = createEventSerializer()
-    for (const type of generationEventTypes) this.#record({ type, serializer })
+    for (const type of generationEventTypes) this.#recordEvent({ type, serializer })
 
     ctx.onRun('kubb:build:start', ({ nodeCounts }) => {
-      this.#nodes.total = nodeCounts.schemas + nodeCounts.operations
+      this.#nodeProgress.total = nodeCounts.schemas + nodeCounts.operations
     })
     ctx.onRun('kubb:generate:schema', (node) => this.#countNode(`schema:${node.name}`))
     ctx.onRun('kubb:generate:operation', (node) => this.#countNode(`operation:${node.operationId}`))
@@ -55,15 +55,15 @@ class TimelineView {
    * Whether a step is open that prints a line about no step in particular when it ends, so the line waits for it.
    */
   hasOpenStep(): boolean {
-    return this.#timeline.openStep !== null
+    return this.#timeline.openStepKey !== null
   }
 
   reset(): void {
-    this.#printed = 0
-    this.#nodes = { total: 0, visited: new Set(), drawnAt: 0 }
+    this.#printedCount = 0
+    this.#nodeProgress = { total: 0, visited: new Set(), drawnAt: 0 }
   }
 
-  #record<TType extends GenerationEventType>({ type, serializer }: { type: TType; serializer: EventSerializer }): void {
+  #recordEvent<TType extends GenerationEventType>({ type, serializer }: { type: TType; serializer: EventSerializer }): void {
     this.#ctx.onRun(type, (...args: KubbHooks[TType]) => {
       // A new generation starts the timeline over, and the terminal prints its steps from the first one.
       if (type === 'kubb:generation:start') this.reset()
@@ -76,26 +76,26 @@ class TimelineView {
   // Prints each step that ended since the last draw, then shows the one that runs on the spinner.
   #redraw(): void {
     const steps = this.#timeline.steps.filter((step) => step.key !== 'result')
-    for (const step of steps.slice(this.#printed)) {
+    for (const step of steps.slice(this.#printedCount)) {
       if (step.status === 'running') {
         this.#showRunning(step)
         return
       }
 
       this.#printStep(step)
-      this.#printed++
+      this.#printedCount++
     }
   }
 
   #showRunning({ key, label, detail }: Step): void {
     // Plugins all end after one shared node walk, so the node count is what moves while they run.
-    const count = key === 'plugins' && this.#nodes.visited.size ? this.#nodeCount() : detail
+    const count = key === 'plugins' && this.#nodeProgress.visited.size ? this.#formatNodeCount() : detail
     const message = count ? `${label}  ${styleText('dim', count)}` : label
     if (!this.#spinner.message(this.#ctx.text(message))) this.#spinner.start(message)
   }
 
-  #nodeCount(): string {
-    const { visited, total } = this.#nodes
+  #formatNodeCount(): string {
+    const { visited, total } = this.#nodeProgress
 
     return total ? `${visited.size}/${total} nodes` : `${visited.size} nodes`
   }
@@ -123,7 +123,7 @@ class TimelineView {
   }
 
   #countNode(key: string): void {
-    const nodes = this.#nodes
+    const nodes = this.#nodeProgress
     const now = Date.now()
     nodes.visited.add(key)
     if (now - nodes.drawnAt < NODE_REDRAW_MS) return

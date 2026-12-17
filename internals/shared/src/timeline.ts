@@ -48,10 +48,10 @@ export type TimelineEvent = { type: GenerationEventType; data: unknown; timestam
 
 type TimelineEventOf<TType extends GenerationEventType> = { type: TType; data: GenerationEventPayloads[TType]; timestamp: number }
 
-type Diagnostic = GenerationEventPayloads['kubb:diagnostic'][0]
+type DiagnosticPayload = GenerationEventPayloads['kubb:diagnostic'][0]
 
 // What the events say about one step so far. `problem` is the worst one reported while the step was open, and
-// `total`, `done`, and `failed` count its plugins, files, or commands.
+// `total`, `completed`, and `failedNames` count its plugins, files, or commands.
 type StepState = {
   key: StepKey
   start: number
@@ -59,8 +59,8 @@ type StepState = {
   lines: Array<StepLine>
   problem?: 'warn' | 'error'
   total: number
-  done: number
-  failed: Array<string>
+  completed: number
+  failedNames: Array<string>
   detail?: string
 }
 
@@ -75,7 +75,7 @@ const SEVERITY_LEVELS = new Map<string, StepLine['level']>([
   ['warning', 'warn'],
 ])
 
-function plural({ count, noun }: { count: number; noun: string }): string {
+function pluralize({ count, noun }: { count: number; noun: string }): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
@@ -84,7 +84,7 @@ function joinDetail(...parts: Array<string | false | undefined>): string | undef
 }
 
 // `Formatting`, `Formatting failed`, or `Formatted`.
-function statusVerb({ status, running, done }: { status: Step['status']; running: string; done: string }): string {
+function statusLabel({ status, running, done }: { status: Step['status']; running: string; done: string }): string {
   if (status === 'running') return running
   if (status === 'failed') return `${running} failed`
 
@@ -93,31 +93,31 @@ function statusVerb({ status, running, done }: { status: Step['status']; running
 
 // A returned `detail` replaces the step's own.
 const STEP_LABELS = {
-  parse: (_state, status) => ({ label: statusVerb({ status, running: 'Parsing spec', done: 'Parsed spec' }) }),
-  plugins: ({ done, total, failed }, status) => {
-    if (status === 'running') return { label: 'Running plugins', detail: `${done}/${total}` }
-    if (failed.length) return { label: `${failed.length} of ${plural({ count: total, noun: 'plugin' })} failed`, detail: failed.join(', ') }
+  parse: (_state, status) => ({ label: statusLabel({ status, running: 'Parsing spec', done: 'Parsed spec' }) }),
+  plugins: ({ completed, total, failedNames }, status) => {
+    if (status === 'running') return { label: 'Running plugins', detail: `${completed}/${total}` }
+    if (failedNames.length) return { label: `${failedNames.length} of ${pluralize({ count: total, noun: 'plugin' })} failed`, detail: failedNames.join(', ') }
 
-    return { label: `Ran ${plural({ count: done, noun: 'plugin' })}` }
+    return { label: `Ran ${pluralize({ count: completed, noun: 'plugin' })}` }
   },
-  files: ({ done, total }, status) => {
-    if (status === 'running') return { label: 'Writing files', detail: `${done}/${total}` }
+  files: ({ completed, total }, status) => {
+    if (status === 'running') return { label: 'Writing files', detail: `${completed}/${total}` }
 
-    return { label: statusVerb({ status, running: 'Writing files', done: `Wrote ${plural({ count: done, noun: 'file' })}` }) }
+    return { label: statusLabel({ status, running: 'Writing files', done: `Wrote ${pluralize({ count: completed, noun: 'file' })}` }) }
   },
-  format: (_state, status) => ({ label: statusVerb({ status, running: 'Formatting', done: 'Formatted' }) }),
-  lint: (_state, status) => ({ label: statusVerb({ status, running: 'Linting', done: 'Linted' }) }),
-  commands: ({ total, failed }, status) => {
-    const commands = plural({ count: total, noun: 'post-generate command' })
+  format: (_state, status) => ({ label: statusLabel({ status, running: 'Formatting', done: 'Formatted' }) }),
+  lint: (_state, status) => ({ label: statusLabel({ status, running: 'Linting', done: 'Linted' }) }),
+  commands: ({ total, failedNames }, status) => {
+    const commands = pluralize({ count: total, noun: 'post-generate command' })
     if (status === 'running') return { label: 'Running post-generate commands' }
     if (status !== 'failed') return { label: `Ran ${commands}` }
-    if (total > 1) return { label: `${failed.length || 1} of ${commands} failed` }
+    if (total > 1) return { label: `${failedNames.length || 1} of ${commands} failed` }
 
     return { label: 'Post-generate command failed' }
   },
 } as const satisfies StepLabels
 
-function diagnosticRows({ position, help, docsUrl }: Diagnostic): StepLine['rows'] {
+function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLine['rows'] {
   const rows: NonNullable<StepLine['rows']> = []
   if (position) rows.push({ label: 'at', text: `${position.file}:${position.line}:${position.column}` })
   if (help) rows.push({ label: 'fix', text: help })
@@ -132,44 +132,44 @@ function diagnosticRows({ position, help, docsUrl }: Diagnostic): StepLine['rows
  */
 class Timeline {
   #steps = new Map<StepKey, StepState>()
-  #commands = new Map<string, { line: StepLine; step?: StepState }>()
-  #open: StepKey | null = null
-  #plugins = 0
-  #started = 0
-  #ended = false
+  #commandLines = new Map<string, { line: StepLine; step?: StepState }>()
+  #openKey: StepKey | null = null
+  #pluginCount = 0
+  #startedPlugins = 0
+  #runEnded = false
   #summary: GenerationEventPayloads['kubb:generation:summary'][0] | null = null
   // One handler per event the timeline reads. An event without one changes nothing.
   #handlers: { [TType in GenerationEventType]?: (event: TimelineEventOf<TType>) => void } = {
     'kubb:generation:start': ({ data, timestamp }) => {
       this.#steps.clear()
-      this.#commands.clear()
-      this.#open = null
-      this.#plugins = data[0].plugins
-      this.#started = 0
-      this.#ended = false
+      this.#commandLines.clear()
+      this.#openKey = null
+      this.#pluginCount = data[0].plugins
+      this.#startedPlugins = 0
+      this.#runEnded = false
       this.#summary = null
       this.#ensureStep({ key: 'parse', timestamp })
     },
     'kubb:build:start': ({ data, timestamp }) => {
       const { adapter, nodeCounts, title, input } = data[0]
       const parse = this.#ensureStep({ key: 'parse', timestamp })
-      const counts = nodeCounts && [plural({ count: nodeCounts.schemas, noun: 'schema' }), plural({ count: nodeCounts.operations, noun: 'operation' })]
+      const counts = nodeCounts && [pluralize({ count: nodeCounts.schemas, noun: 'schema' }), pluralize({ count: nodeCounts.operations, noun: 'operation' })]
 
       parse.end = timestamp
       parse.detail = joinDetail(title, ...(counts ?? []))
       parse.lines.push({ level: 'info', text: joinDetail(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
     },
     'kubb:plugin:start': ({ timestamp }) => {
-      this.#openStep({ key: 'plugins', timestamp }).total = Math.max(this.#plugins, ++this.#started)
+      this.#openStep({ key: 'plugins', timestamp }).total = Math.max(this.#pluginCount, ++this.#startedPlugins)
     },
     'kubb:plugin:end': ({ data, timestamp }) => {
       const { plugin, duration, success } = data[0]
       const plugins = this.#ensureStep({ key: 'plugins', timestamp })
-      plugins.done++
-      if (!success) plugins.failed.push(plugin.name)
+      plugins.completed++
+      if (!success) plugins.failedNames.push(plugin.name)
       plugins.lines.push({ level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
       // Lines after the last plugin belong to the result.
-      if (plugins.done >= plugins.total) this.#closeStep(timestamp)
+      if (plugins.completed >= plugins.total) this.#closeStep(timestamp)
     },
     'kubb:files:processing:start': ({ data, timestamp }) => {
       this.#openStep({ key: 'files', timestamp }).total = data[0].total
@@ -177,14 +177,14 @@ class Timeline {
     'kubb:files:processing:update': ({ data, timestamp }) => {
       const files = this.#ensureStep({ key: 'files', timestamp })
       for (const file of data[0].files) {
-        files.done = file.processed
+        files.completed = file.processed
         files.lines.push({ level: 'info', text: file.file, verbose: true, timestamp })
       }
     },
     'kubb:files:processing:end': ({ data, timestamp }) => {
       const { total, unchanged } = data[0]
       const files = this.#ensureStep({ key: 'files', timestamp })
-      files.done = total - (unchanged ?? 0)
+      files.completed = total - (unchanged ?? 0)
       if (unchanged) files.detail = `${unchanged} unchanged`
       this.#closeStep(timestamp)
     },
@@ -196,19 +196,19 @@ class Timeline {
     'kubb:commands:end': ({ timestamp }) => this.#closeStep(timestamp),
     'kubb:command:start': ({ data, timestamp }) => {
       const { id, command, name, args } = data[0]
-      const step = this.#open ? this.#steps.get(this.#open) : undefined
+      const step = this.#openKey ? this.#steps.get(this.#openKey) : undefined
       const line: StepLine = { level: 'info', text: name ?? [command, ...(args ?? [])].join(' '), timestamp }
 
-      if (step) this.#countCommand({ step, line, command })
-      if (id) this.#commands.set(id, { line, step })
+      if (step) this.#trackCommand({ step, line, command })
+      if (id) this.#commandLines.set(id, { line, step })
       this.#addLine({ line })
     },
     'kubb:command:line': ({ data, timestamp }) => {
-      if (this.#commands.has(data[0].id) || this.#open) this.#addLine({ line: { level: 'output', text: data[0].line, timestamp } })
+      if (this.#commandLines.has(data[0].id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data[0].line, timestamp } })
     },
     'kubb:command:end': ({ data, timestamp }) => {
       const { id, success, exitCode, error } = data[0]
-      const command = id ? this.#commands.get(id) : undefined
+      const command = id ? this.#commandLines.get(id) : undefined
       if (!command) return
 
       const { line, step } = command
@@ -218,12 +218,12 @@ class Timeline {
 
       line.verbose = undefined
       line.detail = exitCode === undefined ? error?.message : `exit code ${exitCode}`
-      step?.failed.push(line.text)
+      step?.failedNames.push(line.text)
     },
     'kubb:info': ({ data, timestamp }) => this.#addLine({ line: { level: 'info', text: data[0].message, detail: data[0].info, timestamp } }),
     'kubb:success': ({ data, timestamp }) => {
       // A format, lint, or commands step and its commands already say that they finished.
-      if (this.#open === 'format' || this.#open === 'lint' || this.#open === 'commands') return
+      if (this.#openKey === 'format' || this.#openKey === 'lint' || this.#openKey === 'commands') return
 
       this.#addLine({ line: { level: 'success', text: data[0].message, detail: data[0].info, timestamp } })
     },
@@ -251,8 +251,8 @@ class Timeline {
   /**
    * The step that takes a line about no step in particular, or `null` between steps.
    */
-  get openStep(): StepKey | null {
-    return this.#open
+  get openStepKey(): StepKey | null {
+    return this.#openKey
   }
 
   /**
@@ -276,31 +276,31 @@ class Timeline {
     const existing = this.#steps.get(key)
     if (existing) return existing
 
-    const state: StepState = { key, start: timestamp, lines: [], total: 0, done: 0, failed: [] }
+    const state: StepState = { key, start: timestamp, lines: [], total: 0, completed: 0, failedNames: [] }
     this.#steps.set(key, state)
 
     return state
   }
 
   #openStep({ key, timestamp }: { key: StepKey; timestamp: number }): StepState {
-    this.#open = key
+    this.#openKey = key
 
     return this.#ensureStep({ key, timestamp })
   }
 
   #closeStep(timestamp: number): void {
-    const state = this.#open && this.#steps.get(this.#open)
+    const state = this.#openKey && this.#steps.get(this.#openKey)
     if (state) state.end = timestamp
-    this.#open = null
+    this.#openKey = null
   }
 
   #endRun(timestamp: number): void {
-    this.#ended = true
+    this.#runEnded = true
     this.#ensureStep({ key: 'result', timestamp }).end = timestamp
   }
 
   // A format or lint heading names the tool, so its command line is extra detail there.
-  #countCommand({ step, line, command }: { step: StepState; line: StepLine; command: string }): void {
+  #trackCommand({ step, line, command }: { step: StepState; line: StepLine; command: string }): void {
     step.total++
     if (step.key === 'commands') return
 
@@ -310,21 +310,21 @@ class Timeline {
 
   // A line goes to the open step, to the plugins for a plugin's problem, or else to the result.
   #addLine({ line, plugin }: { line: StepLine; plugin?: string }): void {
-    const key = this.#open ?? (plugin && this.#steps.has('plugins') ? 'plugins' : 'result')
+    const key = this.#openKey ?? (plugin && this.#steps.has('plugins') ? 'plugins' : 'result')
     const state = this.#ensureStep({ key, timestamp: line.timestamp })
     state.lines.push(line)
     if (line.problem && (line.level === 'warn' || line.level === 'error') && state.problem !== 'error') state.problem = line.level
   }
 
   // Whether a step after `key`, other than the result, has started.
-  #hasPassed(key: StepKey): boolean {
+  #hasLaterStep(key: StepKey): boolean {
     return STEP_ORDER.slice(STEP_ORDER.indexOf(key) + 1).some((later) => later !== 'result' && this.#steps.has(later))
   }
 
   // A step runs until its end event, a later step, or the end of the run.
-  #statusOf({ key, end, problem, failed }: StepState): Step['status'] {
-    if (end === undefined && !this.#ended && !this.#hasPassed(key)) return 'running'
-    if (problem === 'error' || failed.length || end === undefined) return 'failed'
+  #statusOf({ key, end, problem, failedNames }: StepState): Step['status'] {
+    if (end === undefined && !this.#runEnded && !this.#hasLaterStep(key)) return 'running'
+    if (problem === 'error' || failedNames.length || end === undefined) return 'failed'
 
     return problem === 'warn' ? 'warning' : 'done'
   }
@@ -333,7 +333,7 @@ class Timeline {
     const { key, start, end, lines } = state
     if (key === 'result') return this.#toResultStep(state)
     // A run without an adapter goes straight to its plugins, so it parsed nothing.
-    if (key === 'parse' && end === undefined && this.#hasPassed(key)) return undefined
+    if (key === 'parse' && end === undefined && this.#hasLaterStep(key)) return undefined
 
     const status = this.#statusOf(state)
     const labels: StepLabels = STEP_LABELS
@@ -347,9 +347,9 @@ class Timeline {
     if (!summary) return { key, status: 'running', label: 'Finishing', lines }
 
     const { status, fileCount, duration, errors, warnings, failedPlugins } = summary
-    const problems = joinDetail(!!errors && plural({ count: errors, noun: 'error' }), !!warnings && plural({ count: warnings, noun: 'warning' }))
+    const problems = joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
     if (status === 'failed') {
-      const detail = problems ?? (failedPlugins ? `${plural({ count: failedPlugins, noun: 'plugin' })} failed` : undefined)
+      const detail = problems ?? (failedPlugins ? `${pluralize({ count: failedPlugins, noun: 'plugin' })} failed` : undefined)
 
       return { key, status: 'failed', label: 'Generation failed', detail, duration, lines }
     }
@@ -357,7 +357,7 @@ class Timeline {
     return {
       key,
       status: warnings || problem === 'warn' ? 'warning' : 'done',
-      label: `Generated ${plural({ count: fileCount, noun: 'file' })}`,
+      label: `Generated ${pluralize({ count: fileCount, noun: 'file' })}`,
       detail: problems,
       duration,
       lines,

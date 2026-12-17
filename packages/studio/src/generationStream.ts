@@ -54,7 +54,7 @@ export class GenerationStream {
   constructor({ hooks, runId, debug = false }: GenerationStreamOptions) {
     this.#hooks = hooks
     this.#runId = runId
-    this.#serializer = createEventSerializer({ debug, positions: this.#positions })
+    this.#serializer = createEventSerializer({ debug, diagnosticPositions: this.#positions })
     this.stream = new ReadableStream<GenerationEvent>(
       {
         start: (value) => {

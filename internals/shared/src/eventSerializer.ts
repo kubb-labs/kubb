@@ -17,7 +17,7 @@ export type EventSerializerOptions = {
   /**
    * Where each diagnostic sits in the spec, when the caller located it before the event is serialized.
    */
-  positions?: WeakMap<Diagnostic, DiagnosticPosition>
+  diagnosticPositions?: WeakMap<Diagnostic, DiagnosticPosition>
 }
 
 export type RootPatternOptions = {
@@ -61,16 +61,16 @@ export function createRootPattern({ root, pathApi = path }: RootPatternOptions):
   return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
 
-function createSerializers({ debug = false, positions }: EventSerializerOptions): Serializers {
-  const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
+function createSerializers({ debug = false, diagnosticPositions }: EventSerializerOptions): Serializers {
+  const debugStack = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
   // The root of the generation in flight, set when it starts.
   let rootPattern: RegExp | undefined
   const setRoot = (root: string) => {
     rootPattern = createRootPattern({ root: path.resolve(root) })
   }
-  const relative = (text: string) => (rootPattern ? text.replace(rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text)
-  const clean = (text: string) => relative(stripVTControlCharacters(text))
-  const cleanArgs = (args: ReadonlyArray<string> | undefined) => (args ? args.map(relative) : undefined)
+  const relativeToRoot = (text: string) => (rootPattern ? text.replace(rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text)
+  const cleanText = (text: string) => relativeToRoot(stripVTControlCharacters(text))
+  const cleanArgs = (args: ReadonlyArray<string> | undefined) => (args ? args.map(relativeToRoot) : undefined)
 
   return {
     'kubb:plugin:start': ({ plugin }) => [{ plugin: { name: plugin.name } }],
@@ -85,7 +85,7 @@ function createSerializers({ debug = false, positions }: EventSerializerOptions)
           adapter: { name: adapter.name },
           nodeCounts,
           title: meta?.title && stripVTControlCharacters(meta.title),
-          input: input && relative(input),
+          input: input && relativeToRoot(input),
         },
       ]
     },
@@ -104,20 +104,20 @@ function createSerializers({ debug = false, positions }: EventSerializerOptions)
       },
     ],
     'kubb:files:processing:end': ({ files, unchanged }) => [{ total: files.length, unchanged: unchanged.length }],
-    'kubb:info': ({ message, info }) => [{ message: clean(message), info }],
-    'kubb:success': ({ message, info }) => [{ message: clean(message), info }],
-    'kubb:warn': ({ message, info }) => [{ message: clean(message), info }],
-    'kubb:error': ({ error }) => [{ message: clean(error.message), stack: stackOf(error) }],
+    'kubb:info': ({ message, info }) => [{ message: cleanText(message), info }],
+    'kubb:success': ({ message, info }) => [{ message: cleanText(message), info }],
+    'kubb:warn': ({ message, info }) => [{ message: cleanText(message), info }],
+    'kubb:error': ({ error }) => [{ message: cleanText(error.message), stack: debugStack(error) }],
     'kubb:diagnostic': ({ diagnostic }) => [
       {
         code: diagnostic.code,
-        message: clean(diagnostic.message),
+        message: cleanText(diagnostic.message),
         severity: diagnostic.severity,
         location: 'location' in diagnostic ? diagnostic.location : undefined,
         help: 'help' in diagnostic && diagnostic.help !== undefined ? stripVTControlCharacters(diagnostic.help) : undefined,
         plugin: 'plugin' in diagnostic ? diagnostic.plugin : undefined,
-        stack: 'cause' in diagnostic ? stackOf(diagnostic.cause) : undefined,
-        position: positions?.get(diagnostic),
+        stack: 'cause' in diagnostic ? debugStack(diagnostic.cause) : undefined,
+        position: diagnosticPositions?.get(diagnostic),
         docsUrl: Diagnostics.isProblem(diagnostic) && diagnostic.code !== Diagnostics.code.unknown ? Diagnostics.docsUrl(diagnostic.code) : undefined,
       },
     ],
@@ -139,7 +139,7 @@ function createSerializers({ debug = false, positions }: EventSerializerOptions)
     'kubb:commands:start': () => [],
     'kubb:commands:end': () => [],
     'kubb:command:start': ({ id, command, name, args }) => [{ id, command, name, args: cleanArgs(args) }],
-    'kubb:command:line': ({ id, line }) => [{ id, line: clean(line) }],
+    'kubb:command:line': ({ id, line }) => [{ id, line: cleanText(line) }],
     'kubb:command:end': ({ id, command, name, args, success, error, ...result }) => [
       {
         id,
@@ -148,7 +148,7 @@ function createSerializers({ debug = false, positions }: EventSerializerOptions)
         args: cleanArgs(args),
         success,
         exitCode: 'exitCode' in result ? result.exitCode : undefined,
-        error: error ? { message: clean(error.message), stack: stackOf(error) } : undefined,
+        error: error ? { message: cleanText(error.message), stack: debugStack(error) } : undefined,
       },
     ],
   }

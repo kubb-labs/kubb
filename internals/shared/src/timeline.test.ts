@@ -265,7 +265,7 @@ describe('createTimeline', () => {
     const at = createClock()
     const timeline = createTimeline([at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])])
 
-    expect(timeline.openStep).toBe('plugins')
+    expect(timeline.openStepKey).toBe('plugins')
   })
 
   it('opens the next step when it starts', () => {
@@ -273,7 +273,7 @@ describe('createTimeline', () => {
     const timeline = createTimeline([at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])])
     timeline.push(at('kubb:files:processing:start', [{ total: 1 }]))
 
-    expect(timeline.openStep).toBe('files')
+    expect(timeline.openStepKey).toBe('files')
   })
 
   it('has no open step after the last plugin', () => {
@@ -284,7 +284,7 @@ describe('createTimeline', () => {
       at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5),
     ])
 
-    expect(timeline.openStep).toBeNull()
+    expect(timeline.openStepKey).toBeNull()
   })
 
   it('keeps a command without an id as a line, without mixing it up with another command', () => {

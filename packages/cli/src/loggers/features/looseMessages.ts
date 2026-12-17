@@ -59,7 +59,7 @@ class LooseMessages {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   // The commands that run outside a step, which report on their own.
-  #commands = new Map<string, { hrStart: [number, number] }>()
+  #runningCommands = new Map<string, { startedAt: [number, number] }>()
   // A failed command's output, held until the plain summary prints.
   #failedOutput: Array<string> = []
 
@@ -94,12 +94,12 @@ class LooseMessages {
       if (!id || timelineView.hasOpenStep()) {
         return
       }
-      this.#commands.set(id, { hrStart: process.hrtime() })
+      this.#runningCommands.set(id, { startedAt: process.hrtime() })
       spinner.message(text(`Running ${styleText('dim', formatCommandLabel({ command, name, args }))}`))
     })
 
     onRun('kubb:command:line', ({ id, line: commandLine }) => {
-      if (this.#commands.has(id)) writer.raw([commandLine])
+      if (this.#runningCommands.has(id)) writer.raw([commandLine])
     })
   }
 
@@ -118,16 +118,16 @@ class LooseMessages {
       return
     }
 
-    const active = this.#commands.get(id)
+    const active = this.#runningCommands.get(id)
     if (!active) {
       return
     }
-    this.#commands.delete(id)
+    this.#runningCommands.delete(id)
 
     const label = styleText('dim', formatCommandLabel({ command, name, args }))
     const reason = error?.message ? ` (${error.message})` : ''
     const outcome = success
-      ? `${styleText('green', '✓')} ${label} in ${formatMsWithColor(getElapsedMs(active.hrStart))}`
+      ? `${styleText('green', '✓')} ${label} in ${formatMsWithColor(getElapsedMs(active.startedAt))}`
       : `${styleText('red', '✗')} ${label} failed${reason}`
 
     this.#spinner.stop()
@@ -142,7 +142,7 @@ class LooseMessages {
   }
 
   reset(): void {
-    this.#commands = new Map()
+    this.#runningCommands = new Map()
     this.#failedOutput = []
   }
 }
