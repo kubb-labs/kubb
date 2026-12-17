@@ -6,20 +6,31 @@ import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEventSerializer } from './eventSerializer.ts'
 import { generationHookTypes } from './kubbEvents.ts'
-import type { DeprecatedKubbEvent, KubbEvent } from './kubbEvents.ts'
+import type { GenerationHookPayloads, GenerationHookType, KubbEvent } from './kubbEvents.ts'
 import { createTimeline } from './timeline.ts'
+import { toKubbEvent } from './toKubbEvent.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
 
-type AnyEvent = KubbEvent | DeprecatedKubbEvent
+type Payloads = GenerationHookPayloads & {
+  [TType in KubbEvent['type']]: Extract<KubbEvent, { type: TType }>['data'] | GenerationHookPayloads[TType & GenerationHookType]
+}
 
-type At = <TType extends AnyEvent['type']>(type: TType, data: Extract<AnyEvent, { type: TType }>['data'], ms?: number) => TimelineEvent
+type At = <TType extends keyof Payloads>(type: TType, data: Payloads[TType], ms?: number) => TimelineEvent
 
-// Each run gets its own clock, so the cases never share a timestamp.
+// Each run gets its own clock, so the cases never share a timestamp. A payload given as a list is a hook's, and goes
+// through the same conversion the serializer runs.
 function createClock(): At {
   let clock = 0
 
-  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
+  return (type, data, ms = 0) => {
+    const event = Array.isArray(data)
+      ? toKubbEvent({ type: type as GenerationHookType, data: data as GenerationHookPayloads[GenerationHookType] })
+      : { type, data }
+    if (!event) throw new Error(`${type} sends no event`)
+
+    return { ...event, timestamp: (clock += ms) } as TimelineEvent
+  }
 }
 
 function toSteps(events: ReadonlyArray<TimelineEvent>) {
@@ -68,7 +79,6 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
         ]
       : [at('kubb:command:end', [{ id: 'b', command: 'tsc', name: 'types', success: true }])]),
     at('kubb:commands:end', [], 1),
-    at('kubb:generation:end', []),
     at('kubb:generation:summary', [
       { duration: 176, fileCount: 3, failedPlugins: 0, status: commandFails ? 'failed' : 'success', errors: commandFails ? 1 : 0, warnings: 0 },
     ]),
@@ -77,7 +87,7 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
 
 describe('createTimeline', () => {
   it('leaves the parse step out of a run without an adapter, which goes straight to its plugins', () => {
-    const plugins = run().filter(({ type }) => type !== 'kubb:build:start')
+    const plugins = run().filter((_, index) => index !== 1)
 
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
   })
@@ -162,7 +172,7 @@ describe('createTimeline', () => {
     expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt', undefined])
   })
 
-  it('reads a run under the newer names the same as under the older ones', () => {
+  it('reads a run sent as events the same as one built from hook payloads', () => {
     const at = createClock()
     const events = [
       at('kubb:start', { command: 'generate', name: 'petStore', plugins: 1 }),
@@ -228,16 +238,6 @@ describe('createTimeline', () => {
         .at(-1)
         ?.lines.map(({ text }) => text),
     ).toStrictEqual(['Plugin plugin-ts v5.1.0', 'Packages  @kubb/plugin-ts', 'Dry run: nothing was installed.'])
-  })
-
-  it('ends the steps of an older run that sends no summary after its end', () => {
-    const at = createClock()
-    const events = [at('kubb:generation:start', [{ plugins: 0 }]), at('kubb:format:start', []), at('kubb:generation:end', [], 5)]
-
-    expect(headings(events)).toStrictEqual([
-      ['failed', 'Formatting failed', undefined, undefined],
-      ['running', 'Finishing', undefined, undefined],
-    ])
   })
 
   it('reads the total a step sends with its progress', () => {
@@ -469,7 +469,8 @@ describe('createTimeline', () => {
       const events: Array<TimelineEvent> = []
       for (const type of generationHookTypes) {
         hooks.hook(type, (...args: Array<unknown>) => {
-          events.push({ type, data: serializer.serialize({ type, args: args as KubbHooks[typeof type] }), timestamp: 0 })
+          const event = serializer.toEvent({ type, args: args as KubbHooks[typeof type] })
+          if (event) events.push({ ...event, timestamp: 0 })
         })
       }
       // The repository installs oxfmt, so `auto` finds it from here.

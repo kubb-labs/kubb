@@ -1,5 +1,4 @@
-import type { DeprecatedKubbEventType, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
-import { upgradeEvent } from './upgradeEvent.ts'
+import type { KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 
 /**
  * A step of one generation. The list is open: a runner can send a step this timeline has no label for.
@@ -43,10 +42,9 @@ export type Step = {
 }
 
 /**
- * An event the timeline reads: a generation event as the Kubb Studio stream sends it, with the time it happened. An
- * event under a name an older runner sends is upgraded first.
+ * An event the timeline reads: a Kubb event as the Kubb Studio stream sends it, with the time it happened.
  */
-export type TimelineEvent = { type: KubbEventType | DeprecatedKubbEventType; data: unknown; timestamp: number }
+export type TimelineEvent = { type: KubbEventType; data: unknown; timestamp: number }
 
 type TimelineEventOf<TType extends KubbEventType> = { type: TType; data: KubbEventPayloads[TType]; timestamp: number }
 
@@ -288,17 +286,8 @@ class Timeline {
   }
 
   push(event: TimelineEvent): void {
-    // An older runner can end a generation without a summary, when a listener failed. The run still ended.
-    if (event.type === 'kubb:generation:end') {
-      this.#runEnded = true
-      this.#ensureStep({ key: 'result', timestamp: event.timestamp })
-    }
-
-    const upgraded = upgradeEvent(event)
-    if (!upgraded) return
-
-    const handle = this.#handlers[upgraded.type as KubbEventType] as ((event: unknown) => void) | undefined
-    handle?.(upgraded)
+    const handle = this.#handlers[event.type] as ((event: unknown) => void) | undefined
+    handle?.(event)
   }
 
   #ensureStep({ key, timestamp }: { key: StepKey; timestamp: number }): StepState {

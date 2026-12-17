@@ -165,7 +165,7 @@ export type KubbActionKind = 'plugin' | 'command' | (string & {})
  * The event names a run sends. A step or an action says which one it is about in its payload, so a new step needs no
  * new name.
  */
-export const currentKubbEventTypes = [
+export const kubbEventTypes = [
   'kubb:start',
   'kubb:step:start',
   'kubb:step:progress',
@@ -179,32 +179,12 @@ export const currentKubbEventTypes = [
 ] as const
 
 /**
- * One of the event names in {@link currentKubbEventTypes}.
+ * One of the event names in {@link kubbEventTypes}.
  */
-export type KubbEventType = (typeof currentKubbEventTypes)[number]
+export type KubbEventType = (typeof kubbEventTypes)[number]
 
 /**
- * The event names an older runner sends. `upgradeEvent` turns each into its {@link currentKubbEventTypes} form.
- *
- * @deprecated Removed in Kubb v6. Send and read the names in `currentKubbEventTypes`.
- */
-export const deprecatedKubbEventTypes = generationHookTypes.filter((type): type is DeprecatedKubbEventType => type !== 'kubb:diagnostic')
-
-/**
- * One of the event names in {@link deprecatedKubbEventTypes}.
- *
- * @deprecated Removed in Kubb v6. Use `KubbEventType`.
- */
-export type DeprecatedKubbEventType = Exclude<GenerationHookType, 'kubb:diagnostic'>
-
-/**
- * Every event name a reader accepts: the names a run sends now and the ones an older runner sends. Use it as the
- * allowlist for incoming events, so a reader takes both until Kubb v6 drops the older names.
- */
-export const kubbEventTypes = [...currentKubbEventTypes, ...deprecatedKubbEventTypes] as const
-
-/**
- * The JSON-safe payload of each event in {@link currentKubbEventTypes}: one object per event.
+ * The JSON-safe payload of each event in {@link kubbEventTypes}: one object per event.
  */
 export type KubbEventPayloads = {
   /**
@@ -270,15 +250,6 @@ export type KubbEventPayloads = {
     warnings?: number
   }
 }
-
-/**
- * An event under a name an older runner sends, in the version 1 envelope.
- *
- * @deprecated Removed in Kubb v6. Use `KubbEvent`.
- */
-export type DeprecatedKubbEvent = {
-  [TType in GenerationHookType]: { type: TType; data: GenerationHookPayloads[TType] }
-}[GenerationHookType] & { version: 1; run: { id: string }; timestamp: number }
 
 /**
  * Versioned envelope around one event. Cap'n Web streams preserve the order the runner emitted them in, so the

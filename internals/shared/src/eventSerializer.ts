@@ -2,8 +2,9 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics, getInputKind } from '@kubb/core'
 import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
-import type { KubbEventPayloads, KubbEventType, GenerationHookPayloads, GenerationHookType } from './kubbEvents.ts'
-import { upgradeEvent } from './upgradeEvent.ts'
+import type { GenerationHookPayloads, GenerationHookType } from './kubbEvents.ts'
+import { toKubbEvent } from './toKubbEvent.ts'
+import type { SerializedEvent } from './toKubbEvent.ts'
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
 
@@ -31,10 +32,7 @@ export type EventSerializerOptions = {
   capabilities?: Array<string>
 }
 
-/**
- * A generation event before it gets its envelope: the name and the payload.
- */
-export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
+export type { SerializedEvent } from './toKubbEvent.ts'
 
 export type RootPatternOptions = {
   root: string
@@ -187,8 +185,6 @@ class EventSerializer {
   /**
    * The payload of one hook call, under the hook's own name. A `kubb:build:start` or `kubb:generation:start` also sets
    * the project root the later payloads are made relative to.
-   *
-   * @deprecated Removed in Kubb v6. Use `toEvent`, which names the event as `currentKubbEventTypes` does.
    */
   serialize<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationHookPayloads[TType] {
     return this.#serializers[type](...args)
@@ -198,7 +194,7 @@ class EventSerializer {
    * The event of one hook call, or `null` for a hook that sends none, such as `kubb:lifecycle:start`.
    */
   toEvent<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): SerializedEvent | null {
-    const event = upgradeEvent({ type, data: this.serialize({ type, args }) }) as SerializedEvent | null
+    const event = toKubbEvent({ type, data: this.serialize({ type, args }) })
     if (event?.type === 'kubb:start') return { type: event.type, data: { ...event.data, ...this.#runner } }
 
     return event

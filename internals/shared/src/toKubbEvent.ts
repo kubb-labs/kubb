@@ -1,17 +1,20 @@
 import type { KubbEventPayloads, KubbEventType, GenerationHookPayloads, GenerationHookType, KubbStep } from './kubbEvents.ts'
 
-type Upgraded = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
+/**
+ * A Kubb event before it gets its envelope: the name and the payload.
+ */
+export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
 
-// One entry per older name. `null` drops an event that says nothing the newer names do not.
-type Upgrades = { [TType in GenerationHookType]?: (data: GenerationHookPayloads[TType]) => Upgraded | null }
+// One entry per hook. `null` sends no event for a hook that says nothing the other events do not.
+type Converters = { [TType in GenerationHookType]: (data: GenerationHookPayloads[TType]) => SerializedEvent | null }
 
-const stepStart = (step: KubbStep) => (): Upgraded => ({ type: 'kubb:step:start', data: { step } })
-const stepEnd = (step: KubbStep) => (): Upgraded => ({ type: 'kubb:step:end', data: { step } })
+const stepStart = (step: KubbStep) => (): SerializedEvent => ({ type: 'kubb:step:start', data: { step } })
+const stepEnd = (step: KubbStep) => (): SerializedEvent => ({ type: 'kubb:step:end', data: { step } })
 const message =
   (level: KubbEventPayloads['kubb:message']['level']) =>
-  ([ctx]: [ctx: { message: string; info?: string; stack?: string }]): Upgraded => ({ type: 'kubb:message', data: { level, ...ctx } })
+  ([ctx]: [ctx: { message: string; info?: string; stack?: string }]): SerializedEvent => ({ type: 'kubb:message', data: { level, ...ctx } })
 
-const upgrades: Upgrades = {
+const converters: Converters = {
   'kubb:generation:start': ([ctx]) => ({ type: 'kubb:start', data: { command: 'generate', ...ctx } }),
   'kubb:build:start': ([ctx]) => ({ type: 'kubb:step:end', data: { step: 'parse', ...ctx } }),
   'kubb:build:end': ([ctx]) => ({ type: 'kubb:step:end', data: { step: 'plugins', ...ctx } }),
@@ -51,24 +54,16 @@ const upgrades: Upgrades = {
 }
 
 /**
- * Turns an event an older runner sends into its `currentKubbEventTypes` form, and returns `null` for one the newer
- * names leave out. An older event carries its payload as a list, which is how one is told from a newer event: that
- * one comes back as it is. An envelope that carries a `version` comes back as version 2.
+ * The event of one hook payload, or `null` for a hook that sends none, such as `kubb:lifecycle:start`.
  *
  * @example
  * ```ts
- * upgradeEvent({ type: 'kubb:format:start', data: [] })
+ * toKubbEvent({ type: 'kubb:format:start', data: [] })
  * // { type: 'kubb:step:start', data: { step: 'format' } }
  * ```
  */
-export function upgradeEvent<TEvent extends { type: string; data: unknown }>(event: TEvent): TEvent | null {
-  if (!Array.isArray(event.data) || !Object.hasOwn(upgrades, event.type)) return event
+export function toKubbEvent<TType extends GenerationHookType>({ type, data }: { type: TType; data: GenerationHookPayloads[TType] }): SerializedEvent | null {
+  const convert = converters[type] as (data: GenerationHookPayloads[TType]) => SerializedEvent | null
 
-  const upgrade = upgrades[event.type as GenerationHookType] as (data: unknown) => Upgraded | null
-  const upgraded = upgrade(event.data)
-
-  if (!upgraded) return null
-
-  // An envelope moves to version 2 with its payload, so its version says which names and shape it carries.
-  return { ...event, ...upgraded, ...('version' in event && { version: 2 }) }
+  return convert(data)
 }

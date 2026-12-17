@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { createEventSerializer, type EventSerializer, getInputPath, positionInSpec } from '@internals/shared'
+import { createEventSerializer, type EventSerializer, type GenerationHookType, generationHookTypes, getInputPath, positionInSpec } from '@internals/shared'
 import { read } from '@internals/utils'
 import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
 import { version as kubbVersion } from '../package.json'
-import { type DeprecatedKubbEvent, type KubbEvent, type GenerationHookType, generationHookTypes } from './protocol.ts'
+import type { KubbEvent } from './protocol.ts'
 
 const MAX_QUEUED_EVENTS = 1_024
 const RESERVED_EVENTS = 64
@@ -11,13 +11,6 @@ export type GenerationStreamOptions = {
   hooks: Hookable<KubbHooks>
   runId: string
   debug?: boolean
-  /**
-   * The names the events go out under. Version 1 sends the deprecated names, one per hook, which every Kubb Studio
-   * reads. Version 2 sends the names in `currentKubbEventTypes`, which a Kubb Studio on an older `@kubb/studio` drops.
-   *
-   * @default 1
-   */
-  eventVersion?: 1 | 2
 }
 
 const isDiscardable = (type: GenerationHookType) => type === 'kubb:files:processing:update' || type === 'kubb:info' || type === 'kubb:success'
@@ -48,24 +41,22 @@ async function readSpec(config: Config): Promise<Spec | undefined> {
  * ```
  */
 export class GenerationStream {
-  readonly stream: ReadableStream<KubbEvent | DeprecatedKubbEvent>
+  readonly stream: ReadableStream<KubbEvent>
   readonly #hooks: Hookable<KubbHooks>
   readonly #runId: string
-  readonly #eventVersion: 1 | 2
   readonly #serializer: EventSerializer
   readonly #unhooks: Array<() => void> = []
-  #controller!: ReadableStreamDefaultController<KubbEvent | DeprecatedKubbEvent>
+  #controller!: ReadableStreamDefaultController<KubbEvent>
   #closed = false
   #config: Config | undefined
   #spec: Promise<Spec | undefined> | undefined
   readonly #positions = new WeakMap<Diagnostic, DiagnosticPosition>()
 
-  constructor({ hooks, runId, debug = false, eventVersion = 1 }: GenerationStreamOptions) {
+  constructor({ hooks, runId, debug = false }: GenerationStreamOptions) {
     this.#hooks = hooks
     this.#runId = runId
-    this.#eventVersion = eventVersion
     this.#serializer = createEventSerializer({ debug, diagnosticPositions: this.#positions, kubbVersion })
-    this.stream = new ReadableStream<KubbEvent | DeprecatedKubbEvent>(
+    this.stream = new ReadableStream<KubbEvent>(
       {
         start: (value) => {
           this.#controller = value
@@ -111,24 +102,17 @@ export class GenerationStream {
     this.#unhooks.push(this.#hooks.hook(name, handler))
   }
 
-  // The event of one hook call under the names of this stream's version, or `null` when version 2 sends none for it.
-  #toEvent<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): { type: string; data: unknown } | null {
-    if (this.#eventVersion === 2) return this.#serializer.toEvent({ type, args })
-
-    return { type, data: this.#serializer.serialize({ type, args }) }
-  }
-
   #emit<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): void {
     if (this.#closed) return
     const controller = this.#controller
-    const payload = this.#toEvent({ type, args })
+    const payload = this.#serializer.toEvent({ type, args })
     if (!payload) return
     if (controller.desiredSize! <= RESERVED_EVENTS && isDiscardable(type)) return
     if (controller.desiredSize! <= 0) {
       this.fail(new Error(`Generation event stream exceeded ${MAX_QUEUED_EVENTS} queued events`))
       return
     }
-    controller.enqueue({ run: { id: this.#runId }, ...payload, version: this.#eventVersion, timestamp: Date.now() } as KubbEvent | DeprecatedKubbEvent)
+    controller.enqueue({ version: 2, run: { id: this.#runId }, ...payload, timestamp: Date.now() })
   }
 
   #forward<TType extends GenerationHookType>(type: TType): void {

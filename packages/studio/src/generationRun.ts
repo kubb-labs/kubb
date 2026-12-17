@@ -28,7 +28,6 @@ import {
   type ConfigRef,
   type GenerateInput,
   type GenerateResult,
-  type DeprecatedKubbEvent,
   type KubbEvent,
   type Run,
 } from './protocol.ts'
@@ -58,7 +57,7 @@ export type GenerationContext = {
 }
 
 export type GenerationRunTargetOptions<TResult = GenerateResult> = {
-  stream: ReadableStream<KubbEvent | DeprecatedKubbEvent>
+  stream: ReadableStream<KubbEvent>
   result: Promise<TResult>
   stop: () => void
 }
