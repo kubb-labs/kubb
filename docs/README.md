@@ -65,7 +65,7 @@ Pages render with Nuxt Content and Nuxt UI's Markdown components. Reuse the same
 | Alternative code examples                           | `::code-group`                          | Label every fence. Use `sync="package-manager"` for package manager alternatives.                                                                                                                                      |
 | Alternative workflows                               | `::tabs` and `:::tabs-item`             | Give each item a `label`. Keep required instructions outside the tabs.                                                                                                                                                 |
 | Input and output of a pipeline step                 | `::flow-diagram`                        | Set `preset` to `adapter`, `macros`, or `parsers`. The component shows the code before and after the step side by side.                                                                                                |
-| Generated directory structures                      | `::file-tree`                           | Supply the `tree` array as YAML component props, with `name`, `type`, and optional `children`.                                                                                                                         |
+| File and directory structures                       | ` ```tree ` fence                       | Always use it for a file structure. Draw the tree with `├──`, `└──`, and `│`, end a directory name with `/`, and put a comment two or more spaces after a name.                                                        |
 | Examples spanning multiple files                    | `::code-tree`                           | Label code fences with their file paths.                                                                                                                                                                               |
 | Optional long code examples                         | `::code-collapse`                       | Set a descriptive `name`. Keep setup and required examples visible.                                                                                                                                                    |
 | Optional explanations                               | `::collapsible`                         | Set a descriptive `name`. Keep requirements and warnings visible.                                                                                                                                                      |
@@ -79,7 +79,7 @@ Pages render with Nuxt Content and Nuxt UI's Markdown components. Reuse the same
 
 GitHub alerts render as callouts on kubb.dev and also work in repository-only Markdown such as READMEs and ADRs. Keep those files in GitHub-compatible syntax. MDC components belong in site pages and the Studio docs in the platform repository.
 
-Close a component with the same number of colons used to open it. Use one more colon for a nested component, including code groups and file trees inside steps:
+Close a component with the same number of colons used to open it. Use one more colon for a nested component, including code groups inside steps:
 
 ````md
 ::steps{level="2"}

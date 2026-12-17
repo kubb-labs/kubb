@@ -97,7 +97,7 @@ Set `name` to the plugin's `meta.name` and `export` to the exported factory. Giv
 
 Create `docs/` next to the manifest. kubb.dev renders it as the extension's page:
 
-```text [docs/]
+```tree
 docs/
 ├── overview.md      required
 ├── options.md       optional, option reference

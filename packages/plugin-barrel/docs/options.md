@@ -20,8 +20,8 @@
 
 Kubb writes an `index.ts` in every folder of a plugin's output, and a root barrel when `output.barrel` is set on `defineConfig`. For two plugins that write to `models` and `clients`:
 
-```text
-src/gen
+```tree
+src/gen/
 ├── index.ts              root barrel
 ├── models
 │   ├── index.ts          plugin barrel
