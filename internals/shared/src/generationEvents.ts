@@ -1,8 +1,8 @@
 import type { KubbHooks } from '@kubb/core'
 
 /**
- * The public, JSON-safe subset of Kubb lifecycle hooks. The core registry remains extensible;
- * adding a core hook does not publish it to Studio until it is listed here and serialized in `eventSerializer.ts`.
+ * The public, JSON-safe subset of Kubb lifecycle hooks. The core registry remains extensible.
+ * Adding a core hook does not publish it to Studio until it is listed here and serialized in `eventSerializer.ts`.
  */
 export const generationEventTypes = [
   'kubb:plugin:start',

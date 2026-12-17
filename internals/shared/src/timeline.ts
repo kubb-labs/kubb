@@ -42,7 +42,7 @@ export type Step = {
 }
 
 /**
- * An event the timeline reads: a generation event as the Kubb Studio stream sends it, with when it happened.
+ * An event the timeline reads: a generation event as the Kubb Studio stream sends it, with the time it happened.
  */
 export type TimelineEvent = { type: GenerationEventType; data: unknown; timestamp: number }
 
@@ -50,7 +50,7 @@ type TimelineEventOf<TType extends GenerationEventType> = { type: TType; data: G
 
 type DiagnosticPayload = GenerationEventPayloads['kubb:diagnostic'][0]
 
-// What the events say about one step so far. `problem` is the worst one reported while the step was open, and
+// What the events say about one step so far. `problem` is the worst level reported while the step was open, and
 // `total`, `completed`, and `failedNames` count its plugins, files, or commands.
 type StepState = {
   key: StepKey
