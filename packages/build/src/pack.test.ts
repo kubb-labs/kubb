@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -24,6 +24,8 @@ describe('pack', () => {
       'package/package.json',
       'package/src/index.ts',
       'package/dist/index.cjs',
+      'package/dist/index.d.cts',
+      'package/dist/index.d.mts',
       'package/dist/index.mjs',
     ])
     expect(entries[1]?.content).toBe('export const answer = 42')
@@ -61,6 +63,41 @@ describe('pack', () => {
     const paths = readTarEntries(gunzipSync(bytes)).map((entry) => entry.path)
     expect(paths).toContain('package/dist/nested/helper.mjs')
     expect(paths).toContain('package/dist/nested/helper.cjs')
+    expect(paths).toContain('package/dist/nested/helper.d.mts')
+    expect(paths).toContain('package/dist/nested/helper.d.cts')
+  })
+
+  it('builds declarations with types inferred from a package the project installs', async () => {
+    const project = await mkdtemp(join(tmpdir(), 'kubb-build-dts-'))
+    projectRoots.push(project)
+    const dependency = join(project, 'node_modules/schema')
+    await mkdir(dependency, { recursive: true })
+    await writeFile(join(dependency, 'package.json'), JSON.stringify({ name: 'schema', version: '1.0.0', types: './index.d.ts' }))
+    await writeFile(join(dependency, 'index.d.ts'), 'export declare function object<T>(shape: T): { shape: T }\n')
+    using _ = vi.spyOn(process, 'cwd').mockReturnValue(project)
+
+    const bytes = await pack({
+      files: { 'src/pet.ts': "import { object } from 'schema'\nexport const pet = object({ id: 1 })" },
+      packageInfo: { name: '@kubb/build-test', version: '1.2.3', peerDependencies: {} },
+    })
+
+    const declaration = readTarEntries(gunzipSync(bytes)).find(({ path }) => path === 'package/dist/pet.d.mts')
+    expect(declaration?.content).toContain('id: number')
+    expect(await readdir(project)).toStrictEqual(['node_modules'])
+  })
+
+  it('builds declarations for tsx and js files and for files outside src', async () => {
+    const bytes = await pack({
+      files: {
+        'gen/index.ts': "export { helper } from './helper.js'\nexport { view } from './view.tsx'",
+        'gen/helper.js': 'export const helper = 1',
+        'gen/view.tsx': 'export const view = (id: number) => id',
+      },
+      packageInfo: { name: '@kubb/build-test', version: '1.2.3', peerDependencies: {} },
+    })
+
+    const paths = readTarEntries(gunzipSync(bytes)).map((entry) => entry.path)
+    expect(paths).toEqual(expect.arrayContaining(['package/dist/index.d.mts', 'package/dist/helper.d.mts', 'package/dist/view.d.mts']))
   })
 
   it('ignores a tsdown config in the project', async () => {

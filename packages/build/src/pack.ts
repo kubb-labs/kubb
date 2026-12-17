@@ -1,4 +1,3 @@
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { gzipSync } from 'node:zlib'
@@ -10,13 +9,32 @@ import type { InlineConfig } from 'tsdown'
 // `fixedExtension` emits the `.mjs`/`.cjs` the manifest names, whatever "type" the host's own package.json sets.
 const BUILD_OPTIONS = {
   format: ['esm', 'cjs'],
-  dts: false,
   sourcemap: false,
   unbundle: true,
   report: false,
   logLevel: 'silent',
   fixedExtension: true,
 } satisfies InlineConfig
+
+// The declaration build needs a tsconfig that includes the files it compiles, which the project's own does not.
+const DTS_TSCONFIG = {
+  compilerOptions: {
+    target: 'ES2022',
+    module: 'ESNext',
+    moduleResolution: 'bundler',
+    lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+    jsx: 'preserve',
+    allowJs: true,
+    allowImportingTsExtensions: true,
+    noEmit: true,
+    strict: true,
+    skipLibCheck: true,
+    types: [],
+    rootDir: './package',
+  },
+  include: ['package'],
+  exclude: ['package/dist'],
+}
 
 /** Generated files keyed by their path relative to the project root. */
 export type BuildFiles = Record<string, string>
@@ -72,11 +90,12 @@ function header(path: string, size: number): Buffer {
 /**
  * Compiles `entry` into `outDir` with the tsdown `@kubb/build` depends on, so the project needs none.
  * The project's own tsdown config is ignored. `cwd` keeps the project's tsconfig and build target.
+ * `dtsTsconfig` is the tsconfig the declarations are built with.
  */
-async function compile({ entry, outDir }: { entry: Array<string>; outDir: string }): Promise<void> {
+async function compile({ entry, outDir, dtsTsconfig }: { entry: Array<string>; outDir: string; dtsTsconfig: string }): Promise<void> {
   const { build } = await import('tsdown')
   try {
-    await build({ ...BUILD_OPTIONS, config: false, cwd: process.cwd(), entry, outDir })
+    await build({ ...BUILD_OPTIONS, config: false, cwd: process.cwd(), entry, outDir, dts: { tsconfig: dtsTsconfig } })
   } catch (error) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.studioBuildFailed,
@@ -88,7 +107,7 @@ async function compile({ entry, outDir }: { entry: Array<string>; outDir: string
 
 /**
  * Packs generated files into a gzipped, npm-installable tarball: a `package/` root with the
- * generated sources, a tsdown-built `dist/` (esm + cjs), and a `package.json` manifest.
+ * generated sources, a tsdown-built `dist/` (esm + cjs, with declarations), and a `package.json` manifest.
  * Throws when the tarball is over the size Studio accepts.
  */
 export async function pack({ files, packageInfo }: { files: BuildFiles; packageInfo: BuildPackage }): Promise<Buffer> {
@@ -105,19 +124,21 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
       })
     sources.set(path, { name, content })
   }
-  const workDir = await mkdtemp(join(tmpdir(), 'kubb-build-'))
+  const workDir = await mkdtemp(join(process.cwd(), '.kubb-build-'))
   const root = join(workDir, 'package')
   const dist = join(root, 'dist')
+  const dtsTsconfig = join(workDir, 'tsconfig.json')
 
   try {
     await mkdir(dist, { recursive: true })
+    await writeRaw(dtsTsconfig, JSON.stringify(DTS_TSCONFIG))
     await Promise.all(
       [...sources].map(async ([path, { content }]) => {
         await writeRaw(join(root, path), content)
       }),
     )
     const entry = [...sources.keys()].filter((path) => /\.(?:[cm]?[jt]sx?)$/.test(path)).map((path) => join(root, path))
-    if (entry.length) await compile({ entry, outDir: dist })
+    if (entry.length) await compile({ entry, outDir: dist, dtsTsconfig })
     const built = await fsStorage().readKeys(dist)
     // Only `@kubb/plugin-barrel` produces a `dist/index.*` for `main`, `module`, and `exports['.']` to name.
     const hasBarrel = built.includes('index.mjs') && built.includes('index.cjs')
