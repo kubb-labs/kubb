@@ -124,7 +124,6 @@ export async function pack({ files, packageInfo }: { files: BuildFiles; packageI
       })
     sources.set(path, { name, content })
   }
-  // Inside the project, so the declaration build resolves the types of packages the generated code imports, such as `zod`.
   const workDir = await mkdtemp(join(process.cwd(), '.kubb-build-'))
   const root = join(workDir, 'package')
   const dist = join(root, 'dist')
