@@ -150,7 +150,9 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
 
   try {
     const targets = await loadTargets({ input, configPath })
-    for (const target of targets) {
+    // One step for every target. A failed validation sends no end, so the step reads as failed.
+    emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating ${input}`, total: targets.length } })
+    for (const [index, target] of targets.entries()) {
       current = target
       if (!target.adapter)
         throw new Diagnostics.Error({
@@ -158,10 +160,10 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
           severity: 'error',
           message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
         })
-      emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating with ${target.adapter.name}` } })
       await validateTarget({ ...target, adapter: target.adapter })
-      emitRunEvent({ type: 'kubb:step:end', data: { step: 'validate' } })
+      emitRunEvent({ type: 'kubb:step:progress', data: { step: 'validate', completed: index + 1, items: [target.adapter.name] } })
     }
+    emitRunEvent({ type: 'kubb:step:end', data: { step: 'validate' } })
     await report({ status: 'success' })
 
     if (!plain) {

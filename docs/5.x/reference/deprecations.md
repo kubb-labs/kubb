@@ -119,6 +119,8 @@ A newer event carries its payload as one object in `data`. An older event carrie
 | `kubb:info`, `kubb:success`, `kubb:warn`, `kubb:error`                                           | `kubb:message` with a `level`                            |
 | `kubb:generation:summary`                                                                        | `kubb:result`                                            |
 | `kubb:generation:end`, `kubb:lifecycle:start`, `kubb:lifecycle:end`                              | Nothing. `kubb:result` ends the run.                     |
-| `serializer.serialize({ type, args })`, `GenerationHookPayloads`, `DeprecatedGenerationEvent`    | `serializer.toEvent({ type, args })`, `GenerationEvent`  |
+| `serializer.serialize({ type, args })`                                                           | `serializer.toEvent({ type, args })`                     |
+| `GenerationHookPayloads`, such as `GenerationHookPayloads['kubb:info'][0]`                       | `GenerationEventPayloads['kubb:message']`                |
+| `DeprecatedGenerationEvent`, the version 1 envelope                                              | `GenerationEvent`, the version 2 envelope                |
 
 The Kubb hooks a plugin or logger listens to, such as `kubb:format:start`, keep their names. Only the events a runner sends to Kubb Studio change.

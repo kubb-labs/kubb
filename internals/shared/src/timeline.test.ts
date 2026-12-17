@@ -230,6 +230,47 @@ describe('createTimeline', () => {
     ).toStrictEqual(['Plugin plugin-ts v5.1.0', 'Packages  @kubb/plugin-ts', 'Dry run: nothing was installed.'])
   })
 
+  it('reads the total a step sends with its progress', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'validate' }),
+      at('kubb:step:start', { step: 'validate', label: 'Validating' }),
+      at('kubb:step:progress', { step: 'validate', completed: 2, total: 5 }),
+    ]
+
+    expect(headings(events)).toStrictEqual([['running', 'Validating', '2/5', undefined]])
+  })
+
+  it('counts a plugin under the step it names, and keeps the total that step was given', () => {
+    const at = createClock()
+    const plugin = { kind: 'plugin', step: 'custom-plugins', name: 'plugin-ts' }
+    const events = [
+      at('kubb:start', { command: 'generate' }),
+      at('kubb:step:start', { step: 'custom-plugins', label: 'Running custom plugins', total: 2 }),
+      at('kubb:action:start', plugin),
+      at('kubb:action:end', { ...plugin, success: true, duration: 3 }, 3),
+    ]
+
+    expect(headings(events).at(-1)).toStrictEqual(['running', 'Running custom plugins', '1/2', undefined])
+  })
+
+  it('keeps the lines under an error message', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'validate' }),
+      at('kubb:message', { level: 'error', message: 'Validation failed', details: ['Missing schema Pet'] }),
+    ]
+
+    expect(
+      toSteps(events)
+        .at(-1)
+        ?.lines.map(({ level, text }) => [level, text]),
+    ).toStrictEqual([
+      ['error', 'Validation failed'],
+      ['info', 'Missing schema Pet'],
+    ])
+  })
+
   it('shows an action of a kind it does not know as a line in the open step', () => {
     const at = createClock()
     const events = [

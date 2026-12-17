@@ -188,9 +188,10 @@ class Timeline {
       if (total !== undefined) state.total = total
     },
     'kubb:step:progress': ({ data, timestamp }) => {
-      const { step, completed, items = [] } = data
+      const { step, completed, total, items = [] } = data
       const state = this.#ensureStep({ key: step, timestamp })
       if (completed !== undefined) state.completed = completed
+      if (total !== undefined) state.total = total
       for (const item of items) state.lines.push({ level: 'info', text: item, verbose: true, timestamp })
     },
     'kubb:step:end': ({ data, timestamp }) => {
@@ -204,9 +205,11 @@ class Timeline {
       if (this.#openKey === step) this.#openKey = null
     },
     'kubb:action:start': ({ data, timestamp }) => {
-      const { id, kind, command = '', name, args } = data
+      const { id, kind, step: stepKey = 'plugins', command = '', name, args } = data
       if (kind === 'plugin') {
-        this.#openStep({ key: 'plugins', timestamp }).total = Math.max(this.#pluginCount, ++this.#startedPlugins)
+        // The step keeps a total it was given when that is the larger one.
+        const plugins = this.#openStep({ key: stepKey, timestamp })
+        plugins.total = Math.max(plugins.total, this.#pluginCount, ++this.#startedPlugins)
 
         return
       }
@@ -241,9 +244,11 @@ class Timeline {
       const { level, message, info, details = [] } = data
       // A format, lint, or commands step and its commands already say that they finished.
       if (level === 'success' && (this.#openKey === 'format' || this.#openKey === 'lint' || this.#openKey === 'commands')) return
-      if (level === 'error') return this.#addLine({ line: { level, text: message, isProblem: true, timestamp } })
+      // An error shows without its `info`, which the terminal prints with the problem itself.
+      const line: StepLine = level === 'error' ? { level, text: message, timestamp } : { level, text: message, detail: info, timestamp }
+      if (level === 'error' || level === 'warn') line.isProblem = true
 
-      this.#addLine({ line: { level, text: message, detail: info, ...(level === 'warn' && { isProblem: true as const }), timestamp } })
+      this.#addLine({ line })
       for (const text of details) this.#addLine({ line: { level: 'info', text, timestamp } })
     },
     'kubb:diagnostic': ({ data, timestamp }) => {
@@ -306,12 +311,6 @@ class Timeline {
     return this.#ensureStep({ key, timestamp })
   }
 
-  #closeStep(timestamp: number): void {
-    const state = this.#openKey && this.#steps.get(this.#openKey)
-    if (state) state.end = timestamp
-    this.#openKey = null
-  }
-
   // What a step's end event says about it: what the parse step read, and how many files the files step wrote.
   #readStepEnd({ state, ctx, timestamp }: { state: StepState; ctx: StepEndPayload; timestamp: number }): void {
     const { adapter, nodeCounts, title, input, total, unchanged } = ctx
@@ -325,13 +324,16 @@ class Timeline {
   }
 
   #endPlugin({ ctx, timestamp }: { ctx: ActionEndPayload; timestamp: number }): void {
-    const { name = '', duration = 0, success } = ctx
-    const plugins = this.#ensureStep({ key: 'plugins', timestamp })
+    const { step = 'plugins', name = '', duration = 0, success } = ctx
+    const plugins = this.#ensureStep({ key: step, timestamp })
     plugins.completed++
     if (!success) plugins.failedNames.push(name)
     plugins.lines.push({ level: success ? 'success' : 'error', text: name, duration: Math.round(duration), timestamp })
     // Lines after the last plugin belong to the result.
-    if (plugins.completed >= plugins.total) this.#closeStep(timestamp)
+    if (plugins.completed < plugins.total) return
+
+    plugins.end = timestamp
+    if (this.#openKey === step) this.#openKey = null
   }
 
   // A format or lint heading names the tool, so its command line is extra detail there.
