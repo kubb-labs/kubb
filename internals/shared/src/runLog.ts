@@ -109,188 +109,225 @@ function commandLabel({ command, name, args }: { command: string; name?: string;
   return name ?? [command, ...(args ?? [])].join(' ')
 }
 
-function collect(events: ReadonlyArray<RunLogEvent>): State {
-  const state: State = {
-    start: events[0]?.timestamp ?? 0,
-    plugins: { total: 0, started: 0, failed: [], ended: 0 },
-    passes: {},
-    ended: false,
-    order: [],
-    lines: {},
-    flagged: {},
-  }
-  const commands = new Map<string, Command>()
-  let anonymous = 0
+type Collector = {
+  state: State
+  commands: Map<string, Command>
+  /** Counts the commands that came without an id. */
+  anonymous: number
+}
 
-  const see = (key: RunStepKey) => {
-    if (!state.order.includes(key)) state.order.push(key)
+type EventOf<Type extends GenerationEvent['type']> = Extract<GenerationEvent, { type: Type }>
+
+type Handlers = { [Type in GenerationEvent['type']]?: (collector: Collector, event: EventOf<Type>) => void }
+
+function see({ state }: Collector, key: RunStepKey): void {
+  if (!state.order.includes(key)) state.order.push(key)
+}
+
+function push(collector: Collector, key: RunStepKey, line: RunLogLine): void {
+  see(collector, key)
+  ;(collector.state.lines[key] ??= []).push(line)
+}
+
+function flag({ state }: Collector, key: RunStepKey, level: 'warn' | 'error'): void {
+  if (state.flagged[key] !== 'error') state.flagged[key] = level
+}
+
+/** A line about no step in particular goes to the step that is open, or else to the result. */
+function owner({ state }: Collector, plugin?: string): RunStepKey {
+  if (state.open) return state.open
+  return plugin && state.order.includes(RunStepKey.PLUGINS) ? RunStepKey.PLUGINS : RunStepKey.RESULT
+}
+
+/** The format, lint, or commands step that is open now. */
+function openPass({ state }: Collector) {
+  return state.open && state.open in state.passes ? state.passes[state.open as PassKey] : undefined
+}
+
+function startPass(collector: Collector, { timestamp }: RunLogEvent): void {
+  const { state } = collector
+  if (state.open) state.passes[state.open as PassKey] = { start: timestamp, commands: [] }
+}
+
+function endPass(collector: Collector, { timestamp }: RunLogEvent): void {
+  const current = openPass(collector)
+  if (current) current.end = timestamp
+}
+
+function endRun(collector: Collector): void {
+  collector.state.ended = true
+  see(collector, RunStepKey.RESULT)
+}
+
+/** The labeled rows under a coded problem. */
+function problemRows({ position, help, docsUrl }: EventOf<'kubb:diagnostic'>['data'][0]): RunLogLine['rows'] {
+  const rows: NonNullable<RunLogLine['rows']> = []
+  if (position) rows.push({ label: 'at', text: `${position.file}:${position.line}:${position.column}` })
+  if (help) rows.push({ label: 'fix', text: help })
+  if (docsUrl) rows.push({ label: 'docs', text: docsUrl })
+  return rows.length ? rows : undefined
+}
+
+const SEVERITY_LEVELS: Record<string, 'error' | 'warn' | undefined> = { error: 'error', warning: 'warn' }
+
+const HANDLERS: Handlers = {
+  'kubb:generation:start'(collector, { data, timestamp }) {
+    collector.state.start = timestamp
+    collector.state.plugins.total = data[0].plugins
+    see(collector, RunStepKey.PARSE)
+  },
+  'kubb:build:start'(collector, { data, timestamp }) {
+    const { adapter, nodeCounts, title, input } = data[0]
+    collector.state.parse = { end: timestamp, title, counts: nodeCounts, input, adapter: adapter.name }
+    push(collector, RunStepKey.PARSE, { level: 'info', text: join(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
+  },
+  'kubb:plugin:start'({ state }, { timestamp }) {
+    state.plugins.start ??= timestamp
+    state.plugins.started++
+  },
+  'kubb:plugin:end'(collector, { data, timestamp }) {
+    const { plugin, duration, success } = data[0]
+    const { plugins } = collector.state
+    plugins.end = timestamp
+    plugins.ended++
+    if (!success) plugins.failed.push(plugin.name)
+    push(collector, RunStepKey.PLUGINS, { level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
+  },
+  'kubb:files:processing:start'({ state }, { data, timestamp }) {
+    state.files = { start: timestamp, total: data[0].total, processed: 0 }
+  },
+  'kubb:files:processing:update'(collector, { data, timestamp }) {
+    const { files } = collector.state
+    for (const file of data[0].files) {
+      if (files) files.processed = file.processed
+      push(collector, RunStepKey.FILES, { level: 'info', text: file.file, verbose: true, timestamp })
+    }
+  },
+  'kubb:files:processing:end'({ state }, { data, timestamp }) {
+    if (state.files) Object.assign(state.files, { end: timestamp, processed: data[0].total, unchanged: data[0].unchanged })
+  },
+  'kubb:format:start': startPass,
+  'kubb:lint:start': startPass,
+  'kubb:hooks:start': startPass,
+  'kubb:format:end': endPass,
+  'kubb:lint:end': endPass,
+  'kubb:hooks:end': endPass,
+  'kubb:hook:start'(collector, { data, timestamp }) {
+    const { state } = collector
+    const id = data[0].id ?? `anonymous-${collector.anonymous++}`
+    const current = openPass(collector)
+    const entry: Command = { line: { level: 'info', text: commandLabel(data[0]), timestamp }, start: timestamp }
+    collector.commands.set(id, entry)
+    if (!current) {
+      push(collector, owner(collector), entry.line)
+      return
+    }
+    current.commands.push(entry)
+    current.tool ??= data[0].command
+    // The heading of a format or lint step names the tool, so its command line is extra detail.
+    if (state.open !== RunStepKey.COMMANDS) entry.line.verbose = true
+    push(collector, state.open!, entry.line)
+  },
+  'kubb:hook:line'(collector, { data, timestamp }) {
+    const { id, line } = data[0]
+    if (collector.commands.has(id) || collector.state.open) push(collector, owner(collector), { level: 'output', text: line, timestamp })
+  },
+  'kubb:hook:end'(collector, { data, timestamp }) {
+    const { id, success, exitCode, error } = data[0]
+    const entry = id ? collector.commands.get(id) : undefined
+    if (!entry) return
+    entry.failed = !success
+    entry.line.duration = timestamp - entry.start
+    if (success) {
+      entry.line.level = 'success'
+      return
+    }
+    Object.assign(entry.line, { level: 'error', verbose: undefined, detail: exitCode === undefined ? error?.message : `exit code ${exitCode}` })
+    if (collector.state.open) flag(collector, collector.state.open, 'error')
+  },
+  'kubb:info'(collector, { data, timestamp }) {
+    const { message, info } = data[0]
+    const current = openPass(collector)
+    // The heading of the step says which tool was found.
+    if (current && collector.state.open !== RunStepKey.COMMANDS && /^Auto-detected /.test(message)) {
+      current.detected = true
+      return
+    }
+    push(collector, owner(collector), { level: 'info', text: message, detail: info, timestamp })
+  },
+  'kubb:success'(collector, { data, timestamp }) {
+    // Inside a pass, the step and its commands already say that they finished.
+    if (openPass(collector)) return
+    const { message, info } = data[0]
+    push(collector, owner(collector), { level: 'success', text: message, detail: info, timestamp })
+  },
+  'kubb:warn'(collector, { data, timestamp }) {
+    const { message, info } = data[0]
+    const key = owner(collector)
+    flag(collector, key, 'warn')
+    push(collector, key, { level: 'warn', text: message, detail: info, problem: true, timestamp })
+  },
+  'kubb:error'(collector, { data, timestamp }) {
+    const key = owner(collector)
+    flag(collector, key, 'error')
+    push(collector, key, { level: 'error', text: data[0].message, problem: true, timestamp })
+  },
+  'kubb:diagnostic'(collector, { data, timestamp }) {
+    const { code, message, severity, plugin } = data[0]
+    const level = SEVERITY_LEVELS[severity] ?? 'info'
+    const key = owner(collector, plugin)
+    if (level !== 'info') flag(collector, key, level)
+    const rows = problemRows(data[0])
+    push(collector, key, { level, text: plugin ? `${plugin}: ${message}` : message, detail: code, ...(rows && { rows }), problem: true, timestamp })
+  },
+  'kubb:generation:end': endRun,
+  'kubb:generation:summary'(collector, { data }) {
+    collector.state.summary = data[0]
+    endRun(collector)
+  },
+}
+
+function collect(events: ReadonlyArray<RunLogEvent>): State {
+  const collector: Collector = {
+    state: {
+      start: events[0]?.timestamp ?? 0,
+      plugins: { total: 0, started: 0, failed: [], ended: 0 },
+      passes: {},
+      ended: false,
+      order: [],
+      lines: {},
+      flagged: {},
+    },
+    commands: new Map(),
+    anonymous: 0,
   }
-  const push = (key: RunStepKey, line: RunLogLine) => {
-    see(key)
-    ;(state.lines[key] ??= []).push(line)
-  }
-  const flag = (key: RunStepKey, level: 'warn' | 'error') => {
-    if (state.flagged[key] !== 'error') state.flagged[key] = level
-  }
-  // A line about no step in particular goes to the step that is open, or else to the result.
-  const owner = (plugin?: string): RunStepKey => state.open ?? (plugin && state.order.includes(RunStepKey.PLUGINS) ? RunStepKey.PLUGINS : RunStepKey.RESULT)
-  const pass = () => (state.open && state.open in state.passes ? state.passes[state.open as PassKey] : undefined)
+  const { state } = collector
 
   for (const event of events as ReadonlyArray<GenerationEvent>) {
-    const { timestamp } = event
     const opened = OPENERS[event.type]
     if (opened) {
       state.open = opened
-      see(opened)
+      see(collector, opened)
     }
-
-    switch (event.type) {
-      case 'kubb:generation:start':
-        state.start = timestamp
-        state.plugins.total = event.data[0].plugins
-        see(RunStepKey.PARSE)
-        break
-      case 'kubb:build:start': {
-        const { adapter, nodeCounts, title, input } = event.data[0]
-        state.parse = { end: timestamp, title, counts: nodeCounts, input, adapter: adapter.name }
-        see(RunStepKey.PARSE)
-        push(RunStepKey.PARSE, { level: 'info', text: join(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
-        break
-      }
-      case 'kubb:plugin:start':
-        state.plugins.start ??= timestamp
-        state.plugins.started++
-        break
-      case 'kubb:plugin:end': {
-        const { plugin, duration, success } = event.data[0]
-        state.plugins.end = timestamp
-        state.plugins.ended++
-        if (!success) state.plugins.failed.push(plugin.name)
-        push(RunStepKey.PLUGINS, { level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
-        break
-      }
-      case 'kubb:files:processing:start':
-        state.files = { start: timestamp, total: event.data[0].total, processed: 0 }
-        break
-      case 'kubb:files:processing:update':
-        for (const file of event.data[0].files) {
-          if (state.files) state.files.processed = file.processed
-          push(RunStepKey.FILES, { level: 'info', text: file.file, verbose: true, timestamp })
-        }
-        break
-      case 'kubb:files:processing:end':
-        if (state.files) Object.assign(state.files, { end: timestamp, processed: event.data[0].total, unchanged: event.data[0].unchanged })
-        break
-      case 'kubb:format:start':
-      case 'kubb:lint:start':
-      case 'kubb:hooks:start':
-        state.passes[opened as PassKey] = { start: timestamp, commands: [] }
-        break
-      case 'kubb:format:end':
-      case 'kubb:lint:end':
-      case 'kubb:hooks:end': {
-        const current = pass()
-        if (current) current.end = timestamp
-        break
-      }
-      case 'kubb:hook:start': {
-        const { id = `anonymous-${anonymous++}`, command } = event.data[0]
-        const current = pass()
-        const entry: Command = { line: { level: 'info', text: commandLabel(event.data[0]), timestamp }, start: timestamp }
-        commands.set(id, entry)
-        if (!current) {
-          push(owner(), entry.line)
-          break
-        }
-        current.commands.push(entry)
-        current.tool ??= command
-        // The heading of a format or lint step names the tool, so its command line is extra detail.
-        if (state.open !== RunStepKey.COMMANDS) entry.line.verbose = true
-        push(state.open!, entry.line)
-        break
-      }
-      case 'kubb:hook:line': {
-        const { id, line } = event.data[0]
-        if (commands.has(id) || state.open) push(owner(), { level: 'output', text: line, timestamp })
-        break
-      }
-      case 'kubb:hook:end': {
-        const { id, success, exitCode, error } = event.data[0]
-        const entry = id ? commands.get(id) : undefined
-        if (!entry) break
-        entry.failed = !success
-        Object.assign(entry.line, {
-          level: success ? 'success' : 'error',
-          duration: timestamp - entry.start,
-          verbose: success ? entry.line.verbose : undefined,
-        })
-        if (!success) {
-          entry.line.detail = exitCode === undefined ? error?.message : `exit code ${exitCode}`
-          if (state.open) flag(state.open, 'error')
-        }
-        break
-      }
-      case 'kubb:info': {
-        const { message, info } = event.data[0]
-        const current = pass()
-        // The heading of the step says which tool was found.
-        if (current && state.open !== RunStepKey.COMMANDS && /^Auto-detected /.test(message)) {
-          current.detected = true
-          break
-        }
-        push(owner(), { level: 'info', text: message, detail: info, timestamp })
-        break
-      }
-      case 'kubb:success': {
-        // Inside a pass, the step and its commands already say that they finished.
-        if (pass()) break
-        const { message, info } = event.data[0]
-        push(owner(), { level: 'success', text: message, detail: info, timestamp })
-        break
-      }
-      case 'kubb:warn': {
-        const { message, info } = event.data[0]
-        const key = owner()
-        flag(key, 'warn')
-        push(key, { level: 'warn', text: message, detail: info, problem: true, timestamp })
-        break
-      }
-      case 'kubb:error': {
-        const key = owner()
-        flag(key, 'error')
-        push(key, { level: 'error', text: event.data[0].message, problem: true, timestamp })
-        break
-      }
-      case 'kubb:diagnostic': {
-        const { code, message, severity, help, plugin, position, docsUrl } = event.data[0]
-        const level = severity === 'error' ? 'error' : severity === 'warning' ? 'warn' : 'info'
-        const key = owner(plugin)
-        if (level !== 'info') flag(key, level)
-        const rows: NonNullable<RunLogLine['rows']> = []
-        if (position) rows.push({ label: 'at', text: `${position.file}:${position.line}:${position.column}` })
-        if (help) rows.push({ label: 'fix', text: help })
-        if (docsUrl) rows.push({ label: 'docs', text: docsUrl })
-        push(key, { level, text: plugin ? `${plugin}: ${message}` : message, detail: code, ...(rows.length && { rows }), problem: true, timestamp })
-        break
-      }
-      case 'kubb:generation:end':
-        state.ended = true
-        see(RunStepKey.RESULT)
-        break
-      case 'kubb:generation:summary':
-        state.summary = event.data[0]
-        state.ended = true
-        see(RunStepKey.RESULT)
-        break
-      default:
-        break
-    }
-
+    const handle = HANDLERS[event.type] as ((collector: Collector, event: GenerationEvent) => void) | undefined
+    handle?.(collector, event)
     if (CLOSERS.has(event.type)) state.open = undefined
   }
 
   return state
 }
+
+type Summary = NonNullable<State['summary']>
+
+/** `1 error · 2 warnings`, or nothing for a clean run. */
+const summaryProblems = ({ errors, warnings }: Summary) => join(!!errors && plural(errors, 'error'), !!warnings && plural(warnings, 'warning'))
+
+/** What a failed run names next to its heading: its problems, or else the plugins that failed. */
+const failedDetail = (summary: Summary) => summaryProblems(summary) ?? (summary.failedPlugins ? `${plural(summary.failedPlugins, 'plugin')} failed` : undefined)
+
+/** `Already up to date` when the run knows that it changed no file. */
+const resultLabel = (changed: number, unchanged: number | undefined) =>
+  unchanged !== undefined && !changed ? 'Already up to date' : `Generated ${plural(changed, 'file')}`
 
 const flaggedStatus = (flag: 'warn' | 'error' | undefined) =>
   flag === 'error' ? RunStepStatus.FAILED : flag === 'warn' ? RunStepStatus.WARNING : RunStepStatus.DONE
@@ -371,17 +408,22 @@ export function toRunLog(events: ReadonlyArray<RunLogEvent>, { inMemory = false 
     [RunStepKey.RESULT]() {
       const key = RunStepKey.RESULT
       if (!summary) return { key, status: RunStepStatus.RUNNING, label: 'Finishing', lines: lines(key) }
-      const { duration, fileCount, errors, warnings, failedPlugins } = summary
-      const problems = join(errors ? plural(errors, 'error') : undefined, warnings ? plural(warnings, 'warning') : undefined)
+      const { duration, fileCount, warnings } = summary
+      const problems = summaryProblems(summary)
       if (summary.status === 'failed') {
-        const detail = problems ?? (failedPlugins ? `${plural(failedPlugins, 'plugin')} failed` : undefined)
-        return { key, status: RunStepStatus.FAILED, label: 'Generation failed', detail, duration, lines: lines(key) }
+        return { key, status: RunStepStatus.FAILED, label: 'Generation failed', detail: failedDetail(summary), duration, lines: lines(key) }
       }
       const unchanged = state.files?.unchanged
       const changed = fileCount - (unchanged ?? 0)
-      const label = unchanged !== undefined && !changed ? 'Already up to date' : `Generated ${plural(changed, 'file')}`
       const status = warnings || flagged[key] === 'warn' ? RunStepStatus.WARNING : RunStepStatus.DONE
-      return { key, status, label, detail: join(unchanged ? `${unchanged} unchanged` : undefined, problems), duration, lines: lines(key) }
+      return {
+        key,
+        status,
+        label: resultLabel(changed, unchanged),
+        detail: join(!!unchanged && `${unchanged} unchanged`, problems),
+        duration,
+        lines: lines(key),
+      }
     },
   }
 

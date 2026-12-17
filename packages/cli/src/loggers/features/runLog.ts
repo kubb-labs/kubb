@@ -12,6 +12,7 @@ import {
 import { formatMs } from '@internals/utils'
 import { type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { LoggerContext } from './context.ts'
+import type { Spinner } from './spinner.ts'
 
 const SYMBOLS: Record<RunLogLine['level'], string> = {
   info: '',
@@ -74,7 +75,7 @@ export class RunLog {
   }
 
   /** Draws a finished step: its heading where the spinner ran, then its lines as one block. */
-  finish(key: RunStepKey, spinner: { finish: (message: string, status?: 'success' | 'failed') => void; stop: () => void }): void {
+  finish(key: RunStepKey, spinner: Spinner): void {
     const step = this.step(key)
     if (!step) {
       spinner.stop()
