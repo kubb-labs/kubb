@@ -31,7 +31,7 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "bun-types": "^1.4.5",
-    "fallow": "3.57.0",
+    "fallow": "3.58.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "taze": "^21.3.0",
