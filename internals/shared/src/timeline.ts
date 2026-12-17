@@ -288,6 +288,12 @@ class Timeline {
   }
 
   push(event: TimelineEvent): void {
+    // An older runner can end a generation without a summary, when a listener failed. The run still ended.
+    if (event.type === 'kubb:generation:end') {
+      this.#runEnded = true
+      this.#ensureStep({ key: 'result', timestamp: event.timestamp })
+    }
+
     const upgraded = upgradeEvent(event)
     if (!upgraded) return
 

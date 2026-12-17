@@ -98,7 +98,8 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
 
     if (!proposals.length) {
       const title = outdated.length ? 'No compatible updates available' : 'Already up to date'
-      summary(tracked.length ? title : 'No installed extensions to update', outdated.length ? 'warning' : 'success', [
+      // A named id that did not update fails the command, so the outcome is not a success.
+      summary(tracked.length ? title : 'No installed extensions to update', outdated.length || notUpdated.length ? 'warning' : 'success', [
         `  ${tracked.length - outdated.length} of ${tracked.length} up to date`,
         ...(ids.length ? ['', `No updates for ${ids.join(', ')}.`] : []),
       ])

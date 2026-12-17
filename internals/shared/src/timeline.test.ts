@@ -230,6 +230,16 @@ describe('createTimeline', () => {
     ).toStrictEqual(['Plugin plugin-ts v5.1.0', 'Packages  @kubb/plugin-ts', 'Dry run: nothing was installed.'])
   })
 
+  it('ends the steps of an older run that sends no summary after its end', () => {
+    const at = createClock()
+    const events = [at('kubb:generation:start', [{ plugins: 0 }]), at('kubb:format:start', []), at('kubb:generation:end', [], 5)]
+
+    expect(headings(events)).toStrictEqual([
+      ['failed', 'Formatting failed', undefined, undefined],
+      ['running', 'Finishing', undefined, undefined],
+    ])
+  })
+
   it('reads the total a step sends with its progress', () => {
     const at = createClock()
     const events = [

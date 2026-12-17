@@ -53,7 +53,7 @@ const upgrades: Upgrades = {
 /**
  * Turns an event an older runner sends into its `generationEventTypes` form, and returns `null` for one the newer
  * names leave out. An older event carries its payload as a list, which is how one is told from a newer event: that
- * one comes back as it is.
+ * one comes back as it is. An envelope that carries a `version` comes back as version 2.
  *
  * @example
  * ```ts
@@ -67,5 +67,8 @@ export function upgradeEvent<TEvent extends { type: string; data: unknown }>(eve
   const upgrade = upgrades[event.type as GenerationHookType] as (data: unknown) => Upgraded | null
   const upgraded = upgrade(event.data)
 
-  return upgraded && { ...event, ...upgraded }
+  if (!upgraded) return null
+
+  // An envelope moves to version 2 with its payload, so its version says which names and shape it carries.
+  return { ...event, ...upgraded, ...('version' in event && { version: 2 }) }
 }

@@ -29,11 +29,11 @@ describe('upgradeEvent', () => {
     })
   })
 
-  it('keeps the other fields of the event', () => {
+  it('keeps the other fields of the event, and moves its envelope to version 2', () => {
     expect(upgradeEvent({ type: 'kubb:lint:end', data: [], version: 1, timestamp: 7, run: { id: 'a' } })).toStrictEqual({
       type: 'kubb:step:end',
       data: { step: 'lint' },
-      version: 1,
+      version: 2,
       timestamp: 7,
       run: { id: 'a' },
     })
