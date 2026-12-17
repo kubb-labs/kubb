@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { createGenerationProjections, type GenerationProjections, getInputPath, positionInSpec } from '@internals/shared'
+import { createEventSerializer, type EventSerializer, getInputPath, positionInSpec } from '@internals/shared'
 import { read } from '@internals/utils'
 import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
 import { type GenerationEvent, type GenerationEventPayloads, type GenerationEventType, generationEventTypes } from './protocol.ts'
@@ -43,7 +43,7 @@ export class GenerationStream {
   readonly stream: ReadableStream<GenerationEvent>
   readonly #hooks: Hookable<KubbHooks>
   readonly #runId: string
-  readonly #projections: GenerationProjections
+  readonly #serializer: EventSerializer
   readonly #unhooks: Array<() => void> = []
   #controller!: ReadableStreamDefaultController<GenerationEvent>
   #closed = false
@@ -54,7 +54,7 @@ export class GenerationStream {
   constructor({ hooks, runId, debug = false }: GenerationStreamOptions) {
     this.#hooks = hooks
     this.#runId = runId
-    this.#projections = createGenerationProjections({ debug, positions: this.#positions })
+    this.#serializer = createEventSerializer({ debug, positions: this.#positions })
     this.stream = new ReadableStream<GenerationEvent>(
       {
         start: (value) => {
@@ -117,7 +117,7 @@ export class GenerationStream {
     this.#on({
       name: type,
       handler: (...args: KubbHooks[Type]) => {
-        this.#emit({ type, data: this.#projections[type](...args) })
+        this.#emit({ type, data: this.#serializer.serialize({ type, args }) })
         // Generators render in memory without awaiting I/O, so the socket only sends once the event loop gets a turn.
         if (!isDiscardable(type)) return new Promise<void>((resolve) => setImmediate(resolve))
       },

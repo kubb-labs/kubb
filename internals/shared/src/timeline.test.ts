@@ -4,7 +4,7 @@ import path from 'node:path'
 import { Hookable, memoryStorage, runOutputPasses } from '@kubb/core'
 import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createGenerationProjections } from './generationProjections.ts'
+import { createEventSerializer } from './eventSerializer.ts'
 import { generationEventTypes } from './generationEvents.ts'
 import type { GenerationEvent } from './generationEvents.ts'
 import { createTimeline } from './timeline.ts'
@@ -329,11 +329,11 @@ describe('createTimeline', () => {
     it('names the formatter core auto-detects and keeps the message core really sends', async () => {
       await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
       const hooks = new Hookable<KubbHooks>()
-      const projections = createGenerationProjections()
+      const serializer = createEventSerializer()
       const events: Array<TimelineEvent> = []
       for (const type of generationEventTypes) {
         hooks.hook(type, (...args: Array<unknown>) => {
-          events.push({ type, data: (projections[type] as (...args: Array<unknown>) => unknown)(...args), timestamp: 0 } as TimelineEvent)
+          events.push({ type, data: serializer.serialize({ type, args: args as KubbHooks[typeof type] }), timestamp: 0 })
         })
       }
       // The repository installs oxfmt, so `auto` finds it from here.

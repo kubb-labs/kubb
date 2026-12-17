@@ -6,18 +6,16 @@ import type { GenerationEventPayloads, GenerationEventType } from './generationE
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
 
-/**
- * How each published hook's context becomes its wire payload. A hook without a projection fails to compile.
- */
-export type GenerationProjections = { [TType in GenerationEventType]: (...args: KubbHooks[TType]) => GenerationEventPayloads[TType] }
+// One serializer per published hook. A hook without one fails to compile.
+type Serializers = { [TType in GenerationEventType]: (...args: KubbHooks[TType]) => GenerationEventPayloads[TType] }
 
-export type GenerationProjectionsOptions = {
+export type EventSerializerOptions = {
   /**
    * Sends error stacks. They hold local paths and source lines, so they stay off by default.
    */
   debug?: boolean
   /**
-   * Where each diagnostic sits in the spec, when the caller located it before the event is projected.
+   * Where each diagnostic sits in the spec, when the caller located it before the event is serialized.
    */
   positions?: WeakMap<Diagnostic, DiagnosticPosition>
 }
@@ -63,13 +61,7 @@ export function createRootPattern({ root, pathApi = path }: RootPatternOptions):
   return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
 
-/**
- * The projections that turn a Kubb hook's live context into the JSON-safe payload of a `GenerationEvent`. The Kubb
- * Studio stream sends the payloads, and the CLI feeds them to a `Timeline`, so both read the same facts.
- * Every text a plugin or child process wrote has its terminal escape codes stripped, and the project root is cut from
- * the paths in messages and command arguments.
- */
-export function createGenerationProjections({ debug = false, positions }: GenerationProjectionsOptions = {}): GenerationProjections {
+function createSerializers({ debug = false, positions }: EventSerializerOptions): Serializers {
   const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
   // The root of the generation in flight, set when it starts.
   let rootPattern: RegExp | undefined
@@ -131,6 +123,7 @@ export function createGenerationProjections({ debug = false, positions }: Genera
     ],
     'kubb:generation:start': ({ config }) => {
       setRoot(config.root)
+
       return [{ name: config.name, plugins: config.plugins.length }]
     },
     'kubb:generation:end': () => [],
@@ -159,4 +152,41 @@ export function createGenerationProjections({ debug = false, positions }: Genera
       },
     ],
   }
+}
+
+/**
+ * Turns a Kubb hook's live context into the JSON-safe payload of a `GenerationEvent`. The Kubb Studio stream sends the
+ * payloads, and the CLI feeds them to a `Timeline`, so both read the same facts. Every text a plugin or child process
+ * wrote has its terminal escape codes stripped, and the project root is cut from the paths in messages and command
+ * arguments.
+ */
+class EventSerializer {
+  readonly #serializers: Serializers
+
+  constructor(options: EventSerializerOptions) {
+    this.#serializers = createSerializers(options)
+  }
+
+  /**
+   * The wire payload of one hook call. A `kubb:build:start` or `kubb:generation:start` also sets the project root the
+   * later payloads are made relative to.
+   */
+  serialize<TType extends GenerationEventType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationEventPayloads[TType] {
+    return this.#serializers[type](...args)
+  }
+}
+
+export type { EventSerializer }
+
+/**
+ * Creates the serializer for one generation run, or for several in a row.
+ *
+ * @example
+ * ```ts
+ * const serializer = createEventSerializer({ debug: true })
+ * hooks.hook('kubb:info', (ctx) => send({ type: 'kubb:info', data: serializer.serialize({ type: 'kubb:info', args: [ctx] }) }))
+ * ```
+ */
+export function createEventSerializer(options: EventSerializerOptions = {}): EventSerializer {
+  return new EventSerializer(options)
 }
