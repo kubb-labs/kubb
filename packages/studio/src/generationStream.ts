@@ -3,7 +3,7 @@ import { createEventSerializer, type EventSerializer, getInputPath, positionInSp
 import { read } from '@internals/utils'
 import { type Adapter, type Config, type Diagnostic, type DiagnosticPosition, getInputKind, type Hookable, type KubbHooks } from '@kubb/core'
 import { version as kubbVersion } from '../package.json'
-import { type DeprecatedGenerationEvent, type GenerationEvent, type GenerationHookType, generationHookTypes } from './protocol.ts'
+import { type DeprecatedKubbEvent, type KubbEvent, type GenerationHookType, generationHookTypes } from './protocol.ts'
 
 const MAX_QUEUED_EVENTS = 1_024
 const RESERVED_EVENTS = 64
@@ -13,7 +13,7 @@ export type GenerationStreamOptions = {
   debug?: boolean
   /**
    * The names the events go out under. Version 1 sends the deprecated names, one per hook, which every Kubb Studio
-   * reads. Version 2 sends the names in `currentGenerationEventTypes`, which a Kubb Studio on an older `@kubb/studio` drops.
+   * reads. Version 2 sends the names in `currentKubbEventTypes`, which a Kubb Studio on an older `@kubb/studio` drops.
    *
    * @default 1
    */
@@ -48,13 +48,13 @@ async function readSpec(config: Config): Promise<Spec | undefined> {
  * ```
  */
 export class GenerationStream {
-  readonly stream: ReadableStream<GenerationEvent | DeprecatedGenerationEvent>
+  readonly stream: ReadableStream<KubbEvent | DeprecatedKubbEvent>
   readonly #hooks: Hookable<KubbHooks>
   readonly #runId: string
   readonly #eventVersion: 1 | 2
   readonly #serializer: EventSerializer
   readonly #unhooks: Array<() => void> = []
-  #controller!: ReadableStreamDefaultController<GenerationEvent | DeprecatedGenerationEvent>
+  #controller!: ReadableStreamDefaultController<KubbEvent | DeprecatedKubbEvent>
   #closed = false
   #config: Config | undefined
   #spec: Promise<Spec | undefined> | undefined
@@ -65,7 +65,7 @@ export class GenerationStream {
     this.#runId = runId
     this.#eventVersion = eventVersion
     this.#serializer = createEventSerializer({ debug, diagnosticPositions: this.#positions, kubbVersion })
-    this.stream = new ReadableStream<GenerationEvent | DeprecatedGenerationEvent>(
+    this.stream = new ReadableStream<KubbEvent | DeprecatedKubbEvent>(
       {
         start: (value) => {
           this.#controller = value
@@ -128,9 +128,7 @@ export class GenerationStream {
       this.fail(new Error(`Generation event stream exceeded ${MAX_QUEUED_EVENTS} queued events`))
       return
     }
-    controller.enqueue({ run: { id: this.#runId }, ...payload, version: this.#eventVersion, timestamp: Date.now() } as
-      | GenerationEvent
-      | DeprecatedGenerationEvent)
+    controller.enqueue({ run: { id: this.#runId }, ...payload, version: this.#eventVersion, timestamp: Date.now() } as KubbEvent | DeprecatedKubbEvent)
   }
 
   #forward<TType extends GenerationHookType>(type: TType): void {

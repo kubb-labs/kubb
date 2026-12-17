@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentGenerationEventTypes, deprecatedGenerationEventTypes, generationEventTypes } from './generationEvents.ts'
+import { currentKubbEventTypes, deprecatedKubbEventTypes, kubbEventTypes } from './kubbEvents.ts'
 import { upgradeEvent } from './upgradeEvent.ts'
 
 describe('upgradeEvent', () => {
@@ -66,11 +66,11 @@ describe('upgradeEvent', () => {
   })
 
   it('upgrades every deprecated name to a newer name or drops it', () => {
-    const names: ReadonlyArray<string> = currentGenerationEventTypes
+    const names: ReadonlyArray<string> = currentKubbEventTypes
     // Enough of a payload for every upgrade to read.
     const data = [{ plugin: { name: 'a' }, files: [], message: 'm' }]
 
-    for (const type of deprecatedGenerationEventTypes) {
+    for (const type of deprecatedKubbEventTypes) {
       const upgraded = upgradeEvent({ type, data })
 
       expect(upgraded === null || names.includes(upgraded.type), type).toBe(true)
@@ -78,7 +78,7 @@ describe('upgradeEvent', () => {
   })
 
   it('lists every name a reader accepts, newer and older', () => {
-    expect([...generationEventTypes].sort()).toStrictEqual([...currentGenerationEventTypes, ...deprecatedGenerationEventTypes].sort())
-    expect(new Set(generationEventTypes).size).toBe(generationEventTypes.length)
+    expect([...kubbEventTypes].sort()).toStrictEqual([...currentKubbEventTypes, ...deprecatedKubbEventTypes].sort())
+    expect(new Set(kubbEventTypes).size).toBe(kubbEventTypes.length)
   })
 })

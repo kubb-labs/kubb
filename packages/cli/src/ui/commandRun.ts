@@ -1,16 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { stripVTControlCharacters } from 'node:util'
-import type { GenerationCommand, GenerationEvent, GenerationEventPayloads, SerializedEvent } from '@internals/shared'
+import type { KubbCommand, KubbEvent, KubbEventPayloads, SerializedEvent } from '@internals/shared'
 import { getElapsedMs } from '@internals/utils'
 import { version } from '../../package.json'
 
 export type CommandRunOptions = {
-  command: GenerationCommand
+  command: KubbCommand
   /**
    * Called with each event as the run sends it.
    */
-  onEvent?: (event: GenerationEvent) => void
+  onEvent?: (event: KubbEvent) => void
 }
 
 /**
@@ -18,7 +18,7 @@ export type CommandRunOptions = {
  * command prints, and a `kubb:result`.
  */
 class CommandRun {
-  readonly events: Array<GenerationEvent> = []
+  readonly events: Array<KubbEvent> = []
   readonly #id = randomUUID()
   readonly #onEvent: CommandRunOptions['onEvent']
 
@@ -28,7 +28,7 @@ class CommandRun {
   }
 
   emit(event: SerializedEvent): void {
-    const sent: GenerationEvent = { version: 2, run: { id: this.#id }, ...event, timestamp: Date.now() }
+    const sent: KubbEvent = { version: 2, run: { id: this.#id }, ...event, timestamp: Date.now() }
     this.events.push(sent)
     this.#onEvent?.(sent)
   }
@@ -67,7 +67,7 @@ export function emitRunEvent(event: SerializedEvent): void {
 /**
  * Ends the run in flight with its outcome and the time since `hrStart`.
  */
-export function emitRunResult({ hrStart, ...result }: Omit<GenerationEventPayloads['kubb:result'], 'duration'> & { hrStart: [number, number] }): void {
+export function emitRunResult({ hrStart, ...result }: Omit<KubbEventPayloads['kubb:result'], 'duration'> & { hrStart: [number, number] }): void {
   emitRunEvent({ type: 'kubb:result', data: { ...result, duration: Math.round(getElapsedMs(hrStart)) } })
 }
 

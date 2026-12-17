@@ -148,24 +148,24 @@ export type GenerationHookPayloads = {
  * A step a run reports on. The result is not one: `kubb:result` ends the run. The list is open, so a reader shows a
  * step it does not know under the `label` the step sends.
  */
-export type GenerationStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | (string & {})
+export type KubbStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | (string & {})
 
 /**
  * The command a run belongs to. The list is open, so a reader shows a command it does not know by the labels the run
  * sends.
  */
-export type GenerationCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' | 'studio:push' | 'studio:build' | (string & {})
+export type KubbCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' | 'studio:push' | 'studio:build' | (string & {})
 
 /**
  * What an action is. The list is open, so a reader shows a kind it does not know as a plain line.
  */
-export type GenerationActionKind = 'plugin' | 'command' | (string & {})
+export type KubbActionKind = 'plugin' | 'command' | (string & {})
 
 /**
  * The event names a run sends. A step or an action says which one it is about in its payload, so a new step needs no
  * new name.
  */
-export const currentGenerationEventTypes = [
+export const currentKubbEventTypes = [
   'kubb:start',
   'kubb:step:start',
   'kubb:step:progress',
@@ -179,68 +179,68 @@ export const currentGenerationEventTypes = [
 ] as const
 
 /**
- * One of the event names in {@link currentGenerationEventTypes}.
+ * One of the event names in {@link currentKubbEventTypes}.
  */
-export type GenerationEventType = (typeof currentGenerationEventTypes)[number]
+export type KubbEventType = (typeof currentKubbEventTypes)[number]
 
 /**
- * The event names an older runner sends. `upgradeEvent` turns each into its {@link currentGenerationEventTypes} form.
+ * The event names an older runner sends. `upgradeEvent` turns each into its {@link currentKubbEventTypes} form.
  *
- * @deprecated Removed in Kubb v6. Send and read the names in `currentGenerationEventTypes`.
+ * @deprecated Removed in Kubb v6. Send and read the names in `currentKubbEventTypes`.
  */
-export const deprecatedGenerationEventTypes = generationHookTypes.filter((type): type is DeprecatedGenerationEventType => type !== 'kubb:diagnostic')
+export const deprecatedKubbEventTypes = generationHookTypes.filter((type): type is DeprecatedKubbEventType => type !== 'kubb:diagnostic')
 
 /**
- * One of the event names in {@link deprecatedGenerationEventTypes}.
+ * One of the event names in {@link deprecatedKubbEventTypes}.
  *
- * @deprecated Removed in Kubb v6. Use `GenerationEventType`.
+ * @deprecated Removed in Kubb v6. Use `KubbEventType`.
  */
-export type DeprecatedGenerationEventType = Exclude<GenerationHookType, 'kubb:diagnostic'>
+export type DeprecatedKubbEventType = Exclude<GenerationHookType, 'kubb:diagnostic'>
 
 /**
  * Every event name a reader accepts: the names a run sends now and the ones an older runner sends. Use it as the
  * allowlist for incoming events, so a reader takes both until Kubb v6 drops the older names.
  */
-export const generationEventTypes = [...currentGenerationEventTypes, ...deprecatedGenerationEventTypes] as const
+export const kubbEventTypes = [...currentKubbEventTypes, ...deprecatedKubbEventTypes] as const
 
 /**
- * The JSON-safe payload of each event in {@link currentGenerationEventTypes}: one object per event.
+ * The JSON-safe payload of each event in {@link currentKubbEventTypes}: one object per event.
  */
-export type GenerationEventPayloads = {
+export type KubbEventPayloads = {
   /**
    * A run of `command` started. `plugins` counts the plugins a generation runs, and `kubbVersion` is the Kubb version
    * of the runner. `capabilities` names what the runner supports beside these events. It is an open list: skip a
    * value you do not know.
    */
-  'kubb:start': { command: GenerationCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string> }
+  'kubb:start': { command: KubbCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string> }
   /**
    * `label` is the heading of a step the reader has no label of its own for. `total` counts what the step works
    * through, such as the files to write.
    */
-  'kubb:step:start': { step: GenerationStep; label?: string; total?: number }
+  'kubb:step:start': { step: KubbStep; label?: string; total?: number }
   /**
    * How far a running step is. `items` names what it just finished, such as the files it wrote.
    */
-  'kubb:step:progress': { step: GenerationStep; completed?: number; total?: number; items?: Array<string> }
+  'kubb:step:progress': { step: KubbStep; completed?: number; total?: number; items?: Array<string> }
   /**
    * A step ended. The parse step carries what it read, the plugins step the files it built, and the files step how
    * many it wrote and left unchanged.
    */
-  'kubb:step:end': { step: GenerationStep } & Partial<
+  'kubb:step:end': { step: KubbStep } & Partial<
     GenerationHookPayloads['kubb:build:start'][0] & GenerationHookPayloads['kubb:build:end'][0] & GenerationHookPayloads['kubb:files:processing:end'][0]
   >
   /**
    * One plugin or one command started. A plugin names its `step`. A command runs in the step that is open.
    */
-  'kubb:action:start': { id?: string; kind: GenerationActionKind; step?: GenerationStep; name?: string; command?: string; args?: Array<string> }
+  'kubb:action:start': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
   'kubb:action:line': { id: string; line: string }
   /**
    * `duration` is the plugin's own time in milliseconds. `exitCode` is set for a command that ran and failed.
    */
   'kubb:action:end': {
     id?: string
-    kind: GenerationActionKind
-    step?: GenerationStep
+    kind: KubbActionKind
+    step?: KubbStep
     name?: string
     command?: string
     args?: Array<string>
@@ -274,9 +274,9 @@ export type GenerationEventPayloads = {
 /**
  * An event under a name an older runner sends, in the version 1 envelope.
  *
- * @deprecated Removed in Kubb v6. Use `GenerationEvent`.
+ * @deprecated Removed in Kubb v6. Use `KubbEvent`.
  */
-export type DeprecatedGenerationEvent = {
+export type DeprecatedKubbEvent = {
   [TType in GenerationHookType]: { type: TType; data: GenerationHookPayloads[TType] }
 }[GenerationHookType] & { version: 1; run: { id: string }; timestamp: number }
 
@@ -284,6 +284,6 @@ export type DeprecatedGenerationEvent = {
  * Versioned envelope around one event. Cap'n Web streams preserve the order the runner emitted them in, so the
  * receiver replays a run by reading the stream straight through.
  */
-export type GenerationEvent = {
-  [TType in GenerationEventType]: { type: TType; data: GenerationEventPayloads[TType] }
-}[GenerationEventType] & { version: 2; run: { id: string }; timestamp: number }
+export type KubbEvent = {
+  [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] }
+}[KubbEventType] & { version: 2; run: { id: string }; timestamp: number }

@@ -48,19 +48,19 @@ export {
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
-export { currentGenerationEventTypes, deprecatedGenerationEventTypes, generationEventTypes, generationHookTypes } from './generationEvents.ts'
+export { currentKubbEventTypes, deprecatedKubbEventTypes, kubbEventTypes, generationHookTypes } from './kubbEvents.ts'
 export type {
-  DeprecatedGenerationEvent,
-  DeprecatedGenerationEventType,
-  GenerationEvent,
-  GenerationEventPayloads,
-  GenerationEventType,
+  DeprecatedKubbEvent,
+  DeprecatedKubbEventType,
+  KubbEvent,
+  KubbEventPayloads,
+  KubbEventType,
   GenerationHookPayloads,
   GenerationHookType,
-  GenerationActionKind,
-  GenerationCommand,
-  GenerationStep,
-} from './generationEvents.ts'
+  KubbActionKind,
+  KubbCommand,
+  KubbStep,
+} from './kubbEvents.ts'
 export { upgradeEvent } from './upgradeEvent.ts'
 export { createEventSerializer } from './eventSerializer.ts'
 export type { EventSerializer, EventSerializerOptions, SerializedEvent } from './eventSerializer.ts'

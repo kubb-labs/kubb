@@ -28,8 +28,8 @@ import {
   type ConfigRef,
   type GenerateInput,
   type GenerateResult,
-  type DeprecatedGenerationEvent,
-  type GenerationEvent,
+  type DeprecatedKubbEvent,
+  type KubbEvent,
   type Run,
 } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, runnerHarness } from './resolveConfig.ts'
@@ -58,7 +58,7 @@ export type GenerationContext = {
 }
 
 export type GenerationRunTargetOptions<TResult = GenerateResult> = {
-  stream: ReadableStream<GenerationEvent | DeprecatedGenerationEvent>
+  stream: ReadableStream<KubbEvent | DeprecatedKubbEvent>
   result: Promise<TResult>
   stop: () => void
 }

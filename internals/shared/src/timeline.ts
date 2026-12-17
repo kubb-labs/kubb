@@ -1,4 +1,4 @@
-import type { DeprecatedGenerationEventType, GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
+import type { DeprecatedKubbEventType, KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 import { upgradeEvent } from './upgradeEvent.ts'
 
 /**
@@ -46,15 +46,15 @@ export type Step = {
  * An event the timeline reads: a generation event as the Kubb Studio stream sends it, with the time it happened. An
  * event under a name an older runner sends is upgraded first.
  */
-export type TimelineEvent = { type: GenerationEventType | DeprecatedGenerationEventType; data: unknown; timestamp: number }
+export type TimelineEvent = { type: KubbEventType | DeprecatedKubbEventType; data: unknown; timestamp: number }
 
-type TimelineEventOf<TType extends GenerationEventType> = { type: TType; data: GenerationEventPayloads[TType]; timestamp: number }
+type TimelineEventOf<TType extends KubbEventType> = { type: TType; data: KubbEventPayloads[TType]; timestamp: number }
 
-type DiagnosticPayload = GenerationEventPayloads['kubb:diagnostic']
+type DiagnosticPayload = KubbEventPayloads['kubb:diagnostic']
 
-type StepEndPayload = GenerationEventPayloads['kubb:step:end']
+type StepEndPayload = KubbEventPayloads['kubb:step:end']
 
-type ActionEndPayload = GenerationEventPayloads['kubb:action:end']
+type ActionEndPayload = KubbEventPayloads['kubb:action:end']
 
 // What the events say about one step so far. `problem` is the worst level reported while the step was open, and
 // `total`, `completed`, and `failedNames` count its plugins, files, or commands.
@@ -123,7 +123,7 @@ const STEP_LABELS = {
   },
 } satisfies StepLabels
 
-type ResultPayload = GenerationEventPayloads['kubb:result']
+type ResultPayload = KubbEventPayloads['kubb:result']
 
 function problemCounts({ errors, warnings }: ResultPayload): string | undefined {
   return joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
@@ -169,7 +169,7 @@ class Timeline {
   #runEnded = false
   #summary: ResultPayload | null = null
   // One handler per event the timeline reads. An event without one changes nothing.
-  #handlers: { [TType in GenerationEventType]?: (event: TimelineEventOf<TType>) => void } = {
+  #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
     'kubb:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()
@@ -297,7 +297,7 @@ class Timeline {
     const upgraded = upgradeEvent(event)
     if (!upgraded) return
 
-    const handle = this.#handlers[upgraded.type as GenerationEventType] as ((event: unknown) => void) | undefined
+    const handle = this.#handlers[upgraded.type as KubbEventType] as ((event: unknown) => void) | undefined
     handle?.(upgraded)
   }
 

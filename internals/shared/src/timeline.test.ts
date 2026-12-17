@@ -5,13 +5,13 @@ import { Hookable, memoryStorage, runOutputPasses } from '@kubb/core'
 import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEventSerializer } from './eventSerializer.ts'
-import { generationHookTypes } from './generationEvents.ts'
-import type { DeprecatedGenerationEvent, GenerationEvent } from './generationEvents.ts'
+import { generationHookTypes } from './kubbEvents.ts'
+import type { DeprecatedKubbEvent, KubbEvent } from './kubbEvents.ts'
 import { createTimeline } from './timeline.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
 
-type AnyEvent = GenerationEvent | DeprecatedGenerationEvent
+type AnyEvent = KubbEvent | DeprecatedKubbEvent
 
 type At = <TType extends AnyEvent['type']>(type: TType, data: Extract<AnyEvent, { type: TType }>['data'], ms?: number) => TimelineEvent
 

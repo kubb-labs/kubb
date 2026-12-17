@@ -2,7 +2,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics, getInputKind } from '@kubb/core'
 import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
-import type { GenerationEventPayloads, GenerationEventType, GenerationHookPayloads, GenerationHookType } from './generationEvents.ts'
+import type { KubbEventPayloads, KubbEventType, GenerationHookPayloads, GenerationHookType } from './kubbEvents.ts'
 import { upgradeEvent } from './upgradeEvent.ts'
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
@@ -34,7 +34,7 @@ export type EventSerializerOptions = {
 /**
  * A generation event before it gets its envelope: the name and the payload.
  */
-export type SerializedEvent = { [TType in GenerationEventType]: { type: TType; data: GenerationEventPayloads[TType] } }[GenerationEventType]
+export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
 
 export type RootPatternOptions = {
   root: string
@@ -171,7 +171,7 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
 }
 
 /**
- * Turns a Kubb hook's live context into a JSON-safe `GenerationEvent`. The Kubb Studio stream sends the events, and
+ * Turns a Kubb hook's live context into a JSON-safe `KubbEvent`. The Kubb Studio stream sends the events, and
  * the CLI feeds them to a `Timeline`, so both read the same facts. Every text a plugin or child process wrote has its
  * terminal escape codes stripped, and the project root is cut from the paths in messages and command arguments.
  */
@@ -188,7 +188,7 @@ class EventSerializer {
    * The payload of one hook call, under the hook's own name. A `kubb:build:start` or `kubb:generation:start` also sets
    * the project root the later payloads are made relative to.
    *
-   * @deprecated Removed in Kubb v6. Use `toEvent`, which names the event as `currentGenerationEventTypes` does.
+   * @deprecated Removed in Kubb v6. Use `toEvent`, which names the event as `currentKubbEventTypes` does.
    */
   serialize<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationHookPayloads[TType] {
     return this.#serializers[type](...args)

@@ -1,14 +1,14 @@
-import type { GenerationEventPayloads, GenerationEventType, GenerationHookPayloads, GenerationHookType, GenerationStep } from './generationEvents.ts'
+import type { KubbEventPayloads, KubbEventType, GenerationHookPayloads, GenerationHookType, KubbStep } from './kubbEvents.ts'
 
-type Upgraded = { [TType in GenerationEventType]: { type: TType; data: GenerationEventPayloads[TType] } }[GenerationEventType]
+type Upgraded = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
 
 // One entry per older name. `null` drops an event that says nothing the newer names do not.
 type Upgrades = { [TType in GenerationHookType]?: (data: GenerationHookPayloads[TType]) => Upgraded | null }
 
-const stepStart = (step: GenerationStep) => (): Upgraded => ({ type: 'kubb:step:start', data: { step } })
-const stepEnd = (step: GenerationStep) => (): Upgraded => ({ type: 'kubb:step:end', data: { step } })
+const stepStart = (step: KubbStep) => (): Upgraded => ({ type: 'kubb:step:start', data: { step } })
+const stepEnd = (step: KubbStep) => (): Upgraded => ({ type: 'kubb:step:end', data: { step } })
 const message =
-  (level: GenerationEventPayloads['kubb:message']['level']) =>
+  (level: KubbEventPayloads['kubb:message']['level']) =>
   ([ctx]: [ctx: { message: string; info?: string; stack?: string }]): Upgraded => ({ type: 'kubb:message', data: { level, ...ctx } })
 
 const upgrades: Upgrades = {
@@ -51,7 +51,7 @@ const upgrades: Upgrades = {
 }
 
 /**
- * Turns an event an older runner sends into its `currentGenerationEventTypes` form, and returns `null` for one the newer
+ * Turns an event an older runner sends into its `currentKubbEventTypes` form, and returns `null` for one the newer
  * names leave out. An older event carries its payload as a list, which is how one is told from a newer event: that
  * one comes back as it is. An envelope that carries a `version` comes back as version 2.
  *

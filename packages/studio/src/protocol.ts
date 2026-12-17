@@ -6,9 +6,9 @@ import type {
   ConfigEditOutcome,
   ConfigFileView,
   ConfigRef,
-  DeprecatedGenerationEvent,
+  DeprecatedKubbEvent,
   ExtensionEntry,
-  GenerationEvent,
+  KubbEvent,
   PublishedBuild,
 } from '@internals/shared'
 
@@ -74,25 +74,18 @@ export type JSONKubbConfig = {
   config?: ConfigRef
 }
 
-export {
-  createTimeline,
-  currentGenerationEventTypes,
-  deprecatedGenerationEventTypes,
-  generationEventTypes,
-  generationHookTypes,
-  upgradeEvent,
-} from '@internals/shared'
+export { createTimeline, currentKubbEventTypes, deprecatedKubbEventTypes, kubbEventTypes, generationHookTypes, upgradeEvent } from '@internals/shared'
 export type {
-  DeprecatedGenerationEvent,
-  DeprecatedGenerationEventType,
-  GenerationEvent,
-  GenerationEventPayloads,
-  GenerationEventType,
+  DeprecatedKubbEvent,
+  DeprecatedKubbEventType,
+  KubbEvent,
+  KubbEventPayloads,
+  KubbEventType,
   GenerationHookPayloads,
   GenerationHookType,
-  GenerationActionKind,
-  GenerationCommand,
-  GenerationStep,
+  KubbActionKind,
+  KubbCommand,
+  KubbStep,
   Step,
   StepKey,
   StepLine,
@@ -323,7 +316,7 @@ export type RunnerMessage = ValueOf<typeof RunnerMessage>
  * read `events()` while `result()` is still pending and `cancel()` stops it early.
  */
 export type Run<TResult> = {
-  events: () => Promise<ReadableStream<GenerationEvent | DeprecatedGenerationEvent>>
+  events: () => Promise<ReadableStream<KubbEvent | DeprecatedKubbEvent>>
   result: () => Promise<TResult>
   cancel: () => Promise<void>
 }
