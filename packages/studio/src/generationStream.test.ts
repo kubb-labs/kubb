@@ -51,7 +51,12 @@ describe('Generation event stream', () => {
     await hooks.callHook('kubb:diagnostic', {
       diagnostic: { code: 'KUBB_UNKNOWN', severity: 'error', message: 'broken', cause: new Error('broken') },
     } as unknown as KubbHooks['kubb:diagnostic'][0])
-    await hooks.callHook('kubb:command:end', { id: 'h1', command: 'echo', success: false, error: new Error('broken') } as unknown as KubbHooks['kubb:command:end'][0])
+    await hooks.callHook('kubb:command:end', {
+      id: 'h1',
+      command: 'echo',
+      success: false,
+      error: new Error('broken'),
+    } as unknown as KubbHooks['kubb:command:end'][0])
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
