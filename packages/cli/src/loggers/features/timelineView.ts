@@ -1,28 +1,22 @@
 import { styleText } from 'node:util'
-import {
-  createGenerationProjections,
-  createTimeline,
-  type GenerationEventType,
-  generationEventTypes,
-  type Step,
-  type StepLine,
-  type Timeline,
-} from '@internals/shared'
+import { createGenerationProjections, createTimeline, generationEventTypes } from '@internals/shared'
+import type { GenerationEventType, Step, StepLine, Timeline } from '@internals/shared'
 import { formatMs } from '@internals/utils'
-import { type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { logLevel as logLevelMap } from '@kubb/core'
+import type { KubbHooks } from '@kubb/core'
 import type { LoggerContext } from './context.ts'
 import type { Spinner } from './spinner.ts'
 
-/** Milliseconds between redraws of the node count, about clack's spinner frame rate. */
+// Milliseconds between redraws of the node count, about clack's spinner frame rate.
 const NODE_REDRAW_MS = 80
 
-const SYMBOLS: Record<StepLine['level'], string> = {
+const LEVEL_SYMBOLS = {
   info: '',
   success: `${styleText('green', '✓')} `,
   warn: `${styleText('yellow', '⚠')} `,
   error: `${styleText('red', '✗')} `,
   output: `${styleText('dim', '│')} `,
-}
+} as const satisfies Record<StepLine['level'], string>
 
 export type TimelineViewOptions = { ctx: LoggerContext; spinner: Spinner }
 
@@ -31,7 +25,7 @@ export type TimelineViewOptions = { ctx: LoggerContext; spinner: Spinner }
  * and lines once it ends, both from the shared {@link Timeline}. Only the rich view draws steps: elsewhere a
  * `kubb:command:line` listener would also make each command stream its output.
  */
-export class TimelineView {
+class TimelineView {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   #timeline: Timeline = createTimeline()
@@ -48,27 +42,20 @@ export class TimelineView {
     }
 
     const projections = createGenerationProjections()
-    const record = <Type extends GenerationEventType>(type: Type) => {
-      ctx.onRun(type, (...args: KubbHooks[Type]) => {
-        // A new generation starts the timeline over, and the terminal prints its steps from the first one.
-        if (type === 'kubb:generation:start') this.reset()
-        this.#timeline.push({ type, data: projections[type](...args), timestamp: Date.now() })
-        // The generation feature opens the config's group first, then starts the spinner on the parse step.
-        if (type !== 'kubb:generation:start') this.#draw()
-      })
-    }
-    for (const type of generationEventTypes) record(type)
+    for (const type of generationEventTypes) this.#record({ type, projections })
 
     ctx.onRun('kubb:build:start', ({ nodeCounts }) => {
       this.#nodes.total = nodeCounts.schemas + nodeCounts.operations
     })
-    ctx.onRun('kubb:generate:schema', (node) => this.#visit(`schema:${node.name}`))
-    ctx.onRun('kubb:generate:operation', (node) => this.#visit(`operation:${node.operationId}`))
+    ctx.onRun('kubb:generate:schema', (node) => this.#countNode(`schema:${node.name}`))
+    ctx.onRun('kubb:generate:operation', (node) => this.#countNode(`operation:${node.operationId}`))
   }
 
-  /** Whether a step is open that prints a line about no step in particular when it ends, so the line waits for it. */
-  holds(): boolean {
-    return this.#timeline.openStep !== undefined
+  /**
+   * Whether a step is open that prints a line about no step in particular when it ends, so the line waits for it.
+   */
+  hasOpenStep(): boolean {
+    return this.#timeline.openStep !== null
   }
 
   reset(): void {
@@ -76,61 +63,82 @@ export class TimelineView {
     this.#nodes = { total: 0, visited: new Set(), drawnAt: 0 }
   }
 
+  #record<TType extends GenerationEventType>({ type, projections }: { type: TType; projections: ReturnType<typeof createGenerationProjections> }): void {
+    this.#ctx.onRun(type, (...args: KubbHooks[TType]) => {
+      // A new generation starts the timeline over, and the terminal prints its steps from the first one.
+      if (type === 'kubb:generation:start') this.reset()
+      this.#timeline.push({ type, data: projections[type](...args), timestamp: Date.now() })
+      // The generation feature opens the config's group first, then starts the spinner on the parse step.
+      if (type !== 'kubb:generation:start') this.#redraw()
+    })
+  }
+
   // Prints each step that ended since the last draw, then shows the one that runs on the spinner.
-  #draw(): void {
+  #redraw(): void {
     const steps = this.#timeline.steps.filter((step) => step.key !== 'result')
     for (const step of steps.slice(this.#printed)) {
       if (step.status === 'running') {
-        this.#show(step)
+        this.#showRunning(step)
         return
       }
-      this.#print(step)
+
+      this.#printStep(step)
       this.#printed++
     }
   }
 
-  #show({ key, label, detail }: Step): void {
-    const { visited, total } = this.#nodes
+  #showRunning({ key, label, detail }: Step): void {
     // Plugins all end after one shared node walk, so the node count is what moves while they run.
-    const count = key === 'plugins' && visited.size ? `${visited.size}${total ? `/${total}` : ''} nodes` : detail
+    const count = key === 'plugins' && this.#nodes.visited.size ? this.#nodeCount() : detail
     const message = count ? `${label}  ${styleText('dim', count)}` : label
     if (!this.#spinner.message(this.#ctx.text(message))) this.#spinner.start(message)
   }
 
-  #print(step: Step): void {
-    this.#spinner.finish(heading(step), step.status === 'failed' ? 'failed' : 'success')
-    const lines = this.#lines(step)
+  #nodeCount(): string {
+    const { visited, total } = this.#nodes
+
+    return total ? `${visited.size}/${total} nodes` : `${visited.size} nodes`
+  }
+
+  #printStep(step: Step): void {
+    this.#spinner.finish(formatHeading(step), step.status === 'failed' ? 'failed' : 'success')
+    const lines = this.#formatLines(step)
     if (lines.length) this.#ctx.writer.block(lines)
   }
 
   // The step's lines as the terminal prints them. Verbose lines only come with `--verbose`, and the printer draws
   // warnings, errors, and coded problems itself.
-  #lines({ lines }: Step): Array<string> {
+  #formatLines({ lines }: Step): Array<string> {
     const verbose = this.#ctx.logLevel >= logLevelMap.verbose
+
     return lines
       .filter((line) => !line.problem && (verbose || !line.verbose))
       .map((line) => {
         const rest = [line.detail, line.duration === undefined ? undefined : formatMs(line.duration)].filter(Boolean).join(' · ')
         const text = line.level === 'output' || line.verbose ? styleText('dim', line.text) : line.text
-        const drawn = `${SYMBOLS[line.level]}${text}${rest ? `  ${styleText('dim', rest)}` : ''}`
+        const drawn = `${LEVEL_SYMBOLS[line.level]}${text}${rest ? `  ${styleText('dim', rest)}` : ''}`
         // A command's own output keeps no time prefix: the time would be when the step ended, not when it was written.
         return line.level === 'output' ? drawn : this.#ctx.text(drawn)
       })
   }
 
-  #visit(key: string): void {
+  #countNode(key: string): void {
     const nodes = this.#nodes
-    nodes.visited.add(key)
     const now = Date.now()
+    nodes.visited.add(key)
     if (now - nodes.drawnAt < NODE_REDRAW_MS) return
+
     nodes.drawnAt = now
-    this.#draw()
+    this.#redraw()
   }
 }
 
-/** `Parsed spec  Pet Store · 6 schemas · 7 operations · 44ms`, with all but the label dimmed. */
-function heading({ label, detail, duration }: Step): string {
+export type { TimelineView }
+
+// `Parsed spec  Pet Store · 6 schemas · 7 operations · 44ms`, with all but the label dimmed.
+function formatHeading({ label, detail, duration }: Step): string {
   const rest = [detail, duration === undefined ? undefined : formatMs(duration)].filter(Boolean).join(' · ')
+
   return rest ? `${label}  ${styleText('dim', rest)}` : label
 }
 

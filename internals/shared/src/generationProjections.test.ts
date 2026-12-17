@@ -64,7 +64,7 @@ describe('createGenerationProjections', () => {
   })
 
   it('matches a Windows root with either separator and in any letter case', () => {
-    const pattern = createRootPattern('C:\\proj\\app', path.win32)
+    const pattern = createRootPattern({ root: 'C:\\proj\\app', pathApi: path.win32 })
 
     expect('C:\\proj\\app\\src c:/proj/app/gen C:\\proj\\application'.replace(pattern!, (_match, separator?: string) => (separator ? '' : '.'))).toBe(
       'src gen C:\\proj\\application',
@@ -85,7 +85,7 @@ describe('createGenerationProjections', () => {
     expect(projections['kubb:build:start'](ctx as unknown as KubbHooks['kubb:build:start'][0])[0].title).toBe('Pet Store')
   })
 
-  it('sends the exit code and the name of a failed command, and counts the unchanged files', () => {
+  it('sends the exit code and the name of a failed command', () => {
     const projections = createGenerationProjections()
     const end = {
       id: 'a',
@@ -103,8 +103,12 @@ describe('createGenerationProjections', () => {
       exitCode: 2,
       error: { message: 'failed', stack: undefined },
     })
-    expect(
-      projections['kubb:files:processing:end']({ files: [{}, {}], unchanged: ['a.ts'] } as unknown as KubbHooks['kubb:files:processing:end'][0]),
-    ).toStrictEqual([{ total: 2, unchanged: 1 }])
+  })
+
+  it('counts the unchanged files', () => {
+    const projections = createGenerationProjections()
+    const end = { files: [{}, {}], unchanged: ['a.ts'] } as unknown as KubbHooks['kubb:files:processing:end'][0]
+
+    expect(projections['kubb:files:processing:end'](end)).toStrictEqual([{ total: 2, unchanged: 1 }])
   })
 })

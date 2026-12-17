@@ -1,23 +1,20 @@
 import process from 'node:process'
 import { styleText } from 'node:util'
 import { getElapsedMs } from '@internals/utils'
-import { type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
+import { logLevel as logLevelMap } from '@kubb/core'
+import type { KubbHooks } from '@kubb/core'
 import { formatMsWithColor } from '../banner.ts'
 import type { LoggerContext } from './context.ts'
 import type { TimelineView } from './timelineView.ts'
 import type { Spinner } from './spinner.ts'
 
-/**
- * A command's display name: its `name`, or the command line it runs.
- */
+// A command's display name: its `name`, or the command line it runs.
 function formatCommandLabel({ command, name, args }: { command: string; name?: string; args?: ReadonlyArray<string> }): string {
   return name ?? (args?.length ? `${command} ${args.join(' ')}` : command)
 }
 
-/**
- * Drops the blank lines a subprocess leaves at either end of its output, so its block does not open
- * or close on an empty row.
- */
+// Drops the blank lines a subprocess leaves at either end of its output, so its block does not open or close on an
+// empty row.
 function trimBlankEdges(lines: ReadonlyArray<string>): Array<string> {
   const start = lines.findIndex((line) => line.trim())
   if (start === -1) {
@@ -32,6 +29,7 @@ function printFailedOutput(result: KubbHooks['kubb:command:end'][0]): void {
   if (result.success) {
     return
   }
+
   if (result.stdout) console.log(result.stdout)
   if (result.stderr) console.error(result.stderr)
 }
@@ -41,6 +39,7 @@ function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<stri
   if (result.success) {
     return []
   }
+
   const lines = trimBlankEdges([result.stdout, result.stderr].filter(Boolean).join('\n').split('\n'))
   if (!lines.length) {
     return []
@@ -49,14 +48,14 @@ function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<stri
   return [`output of \`${formatCommandLabel(result)}\`:`, ...lines.map((outputLine) => `  ${outputLine}`)]
 }
 
-export type MessagesOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView }
+export type LooseMessagesOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView }
 
 /**
  * The lines that belong to no step: info and success messages, and commands that run outside the format, lint, and
  * post-generate steps. A line that comes while a step is open waits for that step, which prints it when it ends.
  * Plain and silent output only get a failed command's own output.
  */
-export class Messages {
+class LooseMessages {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
   // The commands that run outside a step, which report on their own.
@@ -64,7 +63,7 @@ export class Messages {
   // A failed command's output, held until the plain summary prints.
   #failedOutput: Array<string> = []
 
-  constructor({ ctx, spinner, timelineView }: MessagesOptions) {
+  constructor({ ctx, spinner, timelineView }: LooseMessagesOptions) {
     this.#ctx = ctx
     this.#spinner = spinner
     const { writer, silent, logLevel, text, line, onRun } = ctx
@@ -78,21 +77,21 @@ export class Messages {
     }
 
     onRun('kubb:info', ({ message, info }) => {
-      if (timelineView.holds()) {
+      if (timelineView.hasOpenStep()) {
         return
       }
       writer.info(line(styleText('blue', 'ℹ'), message, info))
     })
 
     onRun('kubb:success', ({ message, info }) => {
-      if (timelineView.holds()) {
+      if (timelineView.hasOpenStep()) {
         return
       }
       writer.success(line(styleText('green', '✓'), message, logLevel >= logLevelMap.info ? info : undefined))
     })
 
     onRun('kubb:command:start', ({ id, command, name, args }) => {
-      if (!id || timelineView.holds()) {
+      if (!id || timelineView.hasOpenStep()) {
         return
       }
       this.#commands.set(id, { hrStart: process.hrtime() })
@@ -126,15 +125,18 @@ export class Messages {
     this.#commands.delete(id)
 
     const label = styleText('dim', formatCommandLabel({ command, name, args }))
+    const reason = error?.message ? ` (${error.message})` : ''
     const outcome = success
       ? `${styleText('green', '✓')} ${label} in ${formatMsWithColor(getElapsedMs(active.hrStart))}`
-      : `${styleText('red', '✗')} ${label} failed${error?.message ? ` (${error.message})` : ''}`
+      : `${styleText('red', '✗')} ${label} failed${reason}`
 
     this.#spinner.stop()
     this.#ctx.writer.step(this.#ctx.text(outcome))
   }
 
-  /** Hands over the failed command output held for the plain summary. */
+  /**
+   * Hands over the failed command output held for the plain summary.
+   */
   takeFailedOutput(): Array<string> {
     return this.#failedOutput.splice(0)
   }
@@ -145,6 +147,8 @@ export class Messages {
   }
 }
 
-export function createMessages(options: MessagesOptions): Messages {
-  return new Messages(options)
+export type { LooseMessages }
+
+export function createLooseMessages(options: LooseMessagesOptions): LooseMessages {
+  return new LooseMessages(options)
 }

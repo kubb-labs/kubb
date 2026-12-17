@@ -1,8 +1,9 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type Config, Hookable, type KubbHooks, memoryStorage, runOutputPasses } from '@kubb/core'
-import { describe, expect, it } from 'vitest'
+import { Hookable, memoryStorage, runOutputPasses } from '@kubb/core'
+import type { Config, KubbHooks } from '@kubb/core'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createGenerationProjections } from './generationProjections.ts'
 import { generationEventTypes } from './generationEvents.ts'
 import type { GenerationEvent } from './generationEvents.ts'
@@ -10,15 +11,27 @@ import { createTimeline } from './timeline.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
 
-const toSteps = (events: ReadonlyArray<TimelineEvent>) => createTimeline(events).steps
+type At = <TType extends GenerationEvent['type']>(type: TType, data: Extract<GenerationEvent, { type: TType }>['data'], ms?: number) => TimelineEvent
 
-let clock = 0
-const at = <Type extends GenerationEvent['type']>(type: Type, data: Extract<GenerationEvent, { type: Type }>['data'], ms = 0): TimelineEvent =>
-  ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
+// Each run gets its own clock, so the cases never share a timestamp.
+function createClock(): At {
+  let clock = 0
 
-/** A run of two plugins that writes three files, one of them unchanged, then formats and runs one command. */
+  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
+}
+
+function toSteps(events: ReadonlyArray<TimelineEvent>) {
+  return createTimeline(events).steps
+}
+
+function headings(events: ReadonlyArray<TimelineEvent>) {
+  return toSteps(events).map(({ status, label, detail, duration }) => [status, label, detail, duration])
+}
+
+// A run of two plugins that writes three files, one of them unchanged, then formats and runs one command.
 function run({ commandFails = false } = {}): Array<TimelineEvent> {
-  clock = 0
+  const at = createClock()
+
   return [
     at('kubb:generation:start', [{ name: 'petStore', plugins: 2 }]),
     at(
@@ -60,20 +73,24 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
   ]
 }
 
-const headings = (events: Array<TimelineEvent>) => toSteps(events).map(({ status, label, detail, duration }) => [status, label, detail, duration])
-
 describe('createTimeline', () => {
   it('leaves the parse step out of a run without an adapter, which goes straight to its plugins', () => {
     const plugins = run().filter(({ type }) => type !== 'kubb:build:start')
 
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
-    expect(toSteps(plugins.slice(0, 1))[0]).toMatchObject({ key: 'parse', status: 'running' })
-    expect(
-      toSteps([...plugins.slice(0, 1), at('kubb:generation:summary', [{ duration: 1, fileCount: 0, failedPlugins: 0, status: 'failed' }])])[0],
-    ).toMatchObject({
-      key: 'parse',
-      status: 'failed',
-    })
+  })
+
+  it('shows the parse step running before any later step starts', () => {
+    const start = run().slice(0, 1)
+
+    expect(toSteps(start)[0]).toMatchObject({ key: 'parse', status: 'running' })
+  })
+
+  it('fails a parse step the run ended in', () => {
+    const at = createClock()
+    const events = [...run().slice(0, 1), at('kubb:generation:summary', [{ duration: 1, fileCount: 0, failedPlugins: 0, status: 'failed' }])]
+
+    expect(toSteps(events)[0]).toMatchObject({ key: 'parse', status: 'failed' })
   })
 
   it('words each step of a finished run with its detail and duration', () => {
@@ -128,6 +145,9 @@ describe('createTimeline', () => {
         problem: true,
       },
     ])
+  })
+
+  it('fails the result with the problem count when a command failed', () => {
     expect(headings(run({ commandFails: true })).at(-1)).toStrictEqual(['failed', 'Generation failed', '1 error', 176])
   })
 
@@ -142,6 +162,7 @@ describe('createTimeline', () => {
   })
 
   it('puts a located problem that no step owns under the result, with where it sits, the fix, and the docs', () => {
+    const at = createClock()
     const events = run().slice(0, 10)
     const position = { file: 'bad.yaml', line: 336, column: 17 }
     const docsUrl = 'https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found'
@@ -153,6 +174,7 @@ describe('createTimeline', () => {
     )
 
     const result = toSteps(events).at(-1)!
+
     expect([result.key, result.status, result.label]).toStrictEqual(['result', 'failed', 'Generation failed'])
     expect(result.lines[0]?.rows).toStrictEqual([
       { label: 'at', text: 'bad.yaml:336:17' },
@@ -161,34 +183,52 @@ describe('createTimeline', () => {
     ])
   })
 
-  it('marks the plugins step failed with the plugins that failed, and a warning on the step it came in', () => {
-    clock = 0
-    const events = [
-      at('kubb:generation:start', [{ plugins: 2 }]),
-      at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]),
-      at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
-      at('kubb:plugin:start', [{ plugin: { name: 'plugin-zod' } }]),
-      at('kubb:warn', [{ message: 'Deprecated option' }]),
-      at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }]),
-    ]
+  describe('the plugins step', () => {
+    function pluginsRun(at: At): Array<TimelineEvent> {
+      return [
+        at('kubb:generation:start', [{ plugins: 2 }]),
+        at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]),
+        at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
+        at('kubb:plugin:start', [{ plugin: { name: 'plugin-zod' } }]),
+        at('kubb:warn', [{ message: 'Deprecated option' }]),
+        at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }]),
+      ]
+    }
 
-    expect(headings(events).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
-    expect(headings([...events, at('kubb:plugin:end', [{ plugin: { name: 'plugin-zod' }, duration: 5, success: true }])]).at(-1)).toStrictEqual([
-      'warning',
-      'Ran 2 plugins',
-      undefined,
-      0,
-    ])
-    expect(headings([...events, at('kubb:plugin:end', [{ plugin: { name: 'plugin-zod' }, duration: 5, success: false }])]).at(-1)).toStrictEqual([
-      'failed',
-      '1 of 2 plugins failed',
-      'plugin-zod',
-      0,
-    ])
+    it('counts the plugins that finished while the others run', () => {
+      const events = pluginsRun(createClock())
+
+      expect(headings(events).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
+    })
+
+    it('warns on the step a warning came in', () => {
+      const at = createClock()
+      const events = [...pluginsRun(at), at('kubb:plugin:end', [{ plugin: { name: 'plugin-zod' }, duration: 5, success: true }])]
+
+      expect(headings(events).at(-1)).toStrictEqual(['warning', 'Ran 2 plugins', undefined, 0])
+    })
+
+    it('fails the step with the plugins that failed', () => {
+      const at = createClock()
+      const events = [...pluginsRun(at), at('kubb:plugin:end', [{ plugin: { name: 'plugin-zod' }, duration: 5, success: false }])]
+
+      expect(headings(events).at(-1)).toStrictEqual(['failed', '1 of 2 plugins failed', 'plugin-zod', 0])
+    })
+
+    it('keeps running between two plugins that run one after the other', () => {
+      const at = createClock()
+      const timeline = createTimeline()
+      timeline.push(at('kubb:generation:start', [{ plugins: 2 }]))
+      timeline.push(at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]))
+      timeline.push(at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]))
+      timeline.push(at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5))
+
+      expect(timeline.steps.find((step) => step.key === 'plugins')?.status).toBe('running')
+    })
   })
 
   it('keeps today’s wording for a runner that does not send the newer fields', () => {
-    clock = 0
+    const at = createClock()
     const events = [
       at('kubb:generation:start', [{ plugins: 0 }]),
       at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }], 10),
@@ -205,7 +245,7 @@ describe('createTimeline', () => {
   })
 
   it('files a warning after the last plugin under the result, not the plugins', () => {
-    clock = 0
+    const at = createClock()
     const events = [
       at('kubb:generation:start', [{ plugins: 1 }]),
       at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]),
@@ -214,10 +254,6 @@ describe('createTimeline', () => {
       at('kubb:warn', [{ message: 'Barrel skipped' }]),
     ]
 
-    const timeline = createTimeline()
-    for (const event of events) timeline.push(event)
-
-    expect(timeline.openStep).toBeUndefined()
     expect(toSteps(events).map(({ key, status }) => [key, status])).toStrictEqual([
       ['parse', 'done'],
       ['plugins', 'done'],
@@ -226,19 +262,33 @@ describe('createTimeline', () => {
   })
 
   it('names the open step, so the terminal holds a line back while it runs', () => {
-    clock = 0
-    const events = [at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])]
-
-    const timeline = createTimeline()
-    for (const event of events) timeline.push(event)
+    const at = createClock()
+    const timeline = createTimeline([at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])])
 
     expect(timeline.openStep).toBe('plugins')
+  })
+
+  it('opens the next step when it starts', () => {
+    const at = createClock()
+    const timeline = createTimeline([at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])])
     timeline.push(at('kubb:files:processing:start', [{ total: 1 }]))
+
     expect(timeline.openStep).toBe('files')
   })
 
+  it('has no open step after the last plugin', () => {
+    const at = createClock()
+    const timeline = createTimeline([
+      at('kubb:generation:start', [{ plugins: 1 }]),
+      at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
+      at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5),
+    ])
+
+    expect(timeline.openStep).toBeNull()
+  })
+
   it('keeps a command without an id as a line, without mixing it up with another command', () => {
-    clock = 0
+    const at = createClock()
     const events = [
       at('kubb:generation:start', [{ plugins: 0 }]),
       at('kubb:commands:start', []),
@@ -253,7 +303,7 @@ describe('createTimeline', () => {
   })
 
   it('warns on a format step when no formatter was found, with the reason under it', () => {
-    clock = 0
+    const at = createClock()
     const events = [
       at('kubb:generation:start', [{ plugins: 0 }]),
       at('kubb:format:start', []),
@@ -265,39 +315,35 @@ describe('createTimeline', () => {
     expect([format?.status, format?.label, format?.lines[0]?.level]).toStrictEqual(['warning', 'Formatted', 'warn'])
   })
 
-  it('names the formatter core auto-detects and keeps the message core really sends', async () => {
-    const outputPath = await mkdtemp(path.join(tmpdir(), 'kubb-run-log-'))
-    await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
-    const hooks = new Hookable<KubbHooks>()
-    const projections = createGenerationProjections()
-    const events: Array<TimelineEvent> = []
-    for (const type of generationEventTypes) {
-      hooks.hook(type, (...args: Array<unknown>) => {
-        events.push({ type, data: (projections[type] as (...args: Array<unknown>) => unknown)(...args), timestamp: 0 } as TimelineEvent)
-      })
-    }
-    // The repository installs oxfmt, so `auto` finds it from here.
-    const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [], storage: memoryStorage() } as unknown as Config
+  describe('with core', () => {
+    let outputPath = ''
 
-    try {
-      await runOutputPasses({ config, outputPath, hooks })
-    } finally {
+    beforeEach(async () => {
+      outputPath = await mkdtemp(path.join(tmpdir(), 'kubb-timeline-'))
+    })
+
+    afterEach(async () => {
       await rm(outputPath, { recursive: true, force: true })
-    }
+    })
 
-    const format = toSteps(events).find((step) => step.key === 'format')
-    expect(format?.detail).toBe('oxfmt')
-    expect(format?.lines[0]?.text).toMatch(/^Auto-detected formatter/)
-  })
+    it('names the formatter core auto-detects and keeps the message core really sends', async () => {
+      await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
+      const hooks = new Hookable<KubbHooks>()
+      const projections = createGenerationProjections()
+      const events: Array<TimelineEvent> = []
+      for (const type of generationEventTypes) {
+        hooks.hook(type, (...args: Array<unknown>) => {
+          events.push({ type, data: (projections[type] as (...args: Array<unknown>) => unknown)(...args), timestamp: 0 } as TimelineEvent)
+        })
+      }
+      // The repository installs oxfmt, so `auto` finds it from here.
+      const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [], storage: memoryStorage() } as unknown as Config
 
-  it('keeps the plugins step running between two plugins that run one after the other', () => {
-    clock = 0
-    const timeline = createTimeline()
-    timeline.push(at('kubb:generation:start', [{ plugins: 2 }]))
-    timeline.push(at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]))
-    timeline.push(at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]))
-    timeline.push(at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5))
+      await runOutputPasses({ config, outputPath, hooks })
+      const format = toSteps(events).find((step) => step.key === 'format')
 
-    expect(timeline.steps.find((step) => step.key === 'plugins')?.status).toBe('running')
+      expect(format?.detail).toBe('oxfmt')
+      expect(format?.lines[0]?.text).toMatch(/^Auto-detected formatter/)
+    })
   })
 })

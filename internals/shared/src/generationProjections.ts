@@ -1,28 +1,48 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { type Config, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type KubbHooks } from '@kubb/core'
+import { Diagnostics, getInputKind } from '@kubb/core'
+import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
 import type { GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
 
-/** How each published hook's context becomes its wire payload. A hook without a projection fails to compile. */
-export type GenerationProjections = { [Type in GenerationEventType]: (...args: KubbHooks[Type]) => GenerationEventPayloads[Type] }
+/**
+ * How each published hook's context becomes its wire payload. A hook without a projection fails to compile.
+ */
+export type GenerationProjections = { [TType in GenerationEventType]: (...args: KubbHooks[TType]) => GenerationEventPayloads[TType] }
 
 export type GenerationProjectionsOptions = {
-  /** Sends error stacks. They hold local paths and source lines, so they stay off by default. */
+  /**
+   * Sends error stacks. They hold local paths and source lines, so they stay off by default.
+   */
   debug?: boolean
-  /** Where each diagnostic sits in the spec, when the caller located it before the event is projected. */
+  /**
+   * Where each diagnostic sits in the spec, when the caller located it before the event is projected.
+   */
   positions?: WeakMap<Diagnostic, DiagnosticPosition>
 }
 
-/** The config's input as a log shows it: a file path as written, or a URL without its query. `undefined` for inline data. */
-function displayInput(config: Config): string | undefined {
+export type RootPatternOptions = {
+  root: string
+  /**
+   * The path functions to read `root` with, such as `path.win32` for a Windows root.
+   *
+   * @default path
+   */
+  pathApi?: Pick<typeof path, 'parse' | 'sep'>
+}
+
+// The config's input as a log shows it: a file path as written, or a URL without its query. `undefined` for inline data.
+function formatInput(config: Config): string | undefined {
   const input = getInputPath(config)
   if (!input) return undefined
+
   const kind = getInputKind(input)
   if (kind === 'file') return input
   if (kind !== 'url' || !URL.canParse(input)) return undefined
+
   const { origin, pathname } = new URL(input)
+
   return `${origin}${pathname}`
 }
 
@@ -32,11 +52,13 @@ function displayInput(config: Config): string | undefined {
  * A Windows root also matches with forward slashes and in another letter case, as tools print it. The capture group
  * holds the separator after the root, if there is one.
  */
-export function createRootPattern(root: string, pathApi: Pick<typeof path, 'parse' | 'sep'> = path): RegExp | undefined {
+export function createRootPattern({ root, pathApi = path }: RootPatternOptions): RegExp | undefined {
   if (pathApi.parse(root).root === root) return undefined
+
   const windows = pathApi.sep === '\\'
   const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const source = windows ? escaped.replaceAll('\\\\', '[\\\\/]') : escaped
+
   // A dot after the root only blocks the match before a name, so the period that ends a sentence does not.
   return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
 }
@@ -52,7 +74,7 @@ export function createGenerationProjections({ debug = false, positions }: Genera
   // The root of the generation in flight, set when it starts.
   let rootPattern: RegExp | undefined
   const setRoot = (root: string) => {
-    rootPattern = createRootPattern(path.resolve(root))
+    rootPattern = createRootPattern({ root: path.resolve(root) })
   }
   const relative = (text: string) => (rootPattern ? text.replace(rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text)
   const clean = (text: string) => relative(stripVTControlCharacters(text))
@@ -63,7 +85,8 @@ export function createGenerationProjections({ debug = false, positions }: Genera
     'kubb:plugin:end': ({ plugin, duration, success }) => [{ plugin: { name: plugin.name }, duration, success }],
     'kubb:build:start': ({ config, adapter, meta, nodeCounts }) => {
       setRoot(config.root)
-      const input = displayInput(config)
+      const input = formatInput(config)
+
       return [
         {
           config: { name: config.name },

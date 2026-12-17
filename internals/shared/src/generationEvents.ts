@@ -49,11 +49,17 @@ export type GenerationEventPayloads = {
     ctx: {
       config: { name?: string }
       adapter: { name: string }
-      /** How many schemas and operations the spec holds. An older runner leaves it out. */
+      /**
+       * How many schemas and operations the spec holds. An older runner leaves it out.
+       */
       nodeCounts?: { schemas: number; operations: number }
-      /** The spec's `info.title`. */
+      /**
+       * The spec's `info.title`.
+       */
       title?: string
-      /** The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data. */
+      /**
+       * The config's input as the terminal shows it: a path relative to the root, or a URL. Left out for inline data.
+       */
       input?: string
     },
   ]
@@ -69,7 +75,9 @@ export type GenerationEventPayloads = {
       }>
     },
   ]
-  /** `unchanged` counts the files the storage already held with the same content. An older runner leaves it out. */
+  /**
+   * `unchanged` counts the files the storage already held with the same content. An older runner leaves it out.
+   */
   'kubb:files:processing:end': [ctx: { total: number; unchanged?: number }]
   'kubb:info': [ctx: { message: string; info?: string }]
   'kubb:success': [ctx: { message: string; info?: string }]
@@ -89,7 +97,9 @@ export type GenerationEventPayloads = {
        * data, or a file outside the root.
        */
       position?: { file: string; line: number; column: number }
-      /** The kubb.dev page for the code. Left out for an uncoded problem, and by an older runner. */
+      /**
+       * The kubb.dev page for the code. Left out for an uncoded problem, and by an older runner.
+       */
       docsUrl?: string
     },
   ]
@@ -99,7 +109,9 @@ export type GenerationEventPayloads = {
    * `readFiles` for contents.
    */
   'kubb:generation:end': []
-  /** `errors` and `warnings` count the run's problems. An older runner leaves them out. */
+  /**
+   * `errors` and `warnings` count the run's problems. An older runner leaves them out.
+   */
   'kubb:generation:summary': [
     ctx: { duration: number; fileCount: number; failedPlugins: number; status: 'success' | 'failed'; errors?: number; warnings?: number },
   ]
@@ -111,7 +123,9 @@ export type GenerationEventPayloads = {
   'kubb:lint:end': []
   'kubb:commands:start': []
   'kubb:commands:end': []
-  /** `name` is the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root. */
+  /**
+   * `name` is the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root.
+   */
   'kubb:command:start': [ctx: { id?: string; command: string; name?: string; args?: Array<string> }]
   'kubb:command:line': [ctx: { id: string; line: string }]
   'kubb:command:end': [
@@ -121,7 +135,9 @@ export type GenerationEventPayloads = {
       name?: string
       args?: Array<string>
       success: boolean
-      /** The exit code of a command that ran and failed. */
+      /**
+       * The exit code of a command that ran and failed.
+       */
       exitCode?: number
       error?: { message: string; stack?: string }
     },
@@ -133,7 +149,7 @@ export type GenerationEventPayloads = {
  * emitted them in, so the receiver replays a run by reading the stream straight through.
  */
 export type GenerationEvent = {
-  [Type in GenerationEventType]: { type: Type; data: GenerationEventPayloads[Type] }
+  [TType in GenerationEventType]: { type: TType; data: GenerationEventPayloads[TType] }
 }[GenerationEventType] & {
   version: 1
   run: { id: string }

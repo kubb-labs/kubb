@@ -4,11 +4,11 @@ import type { LogStatus } from '../types.ts'
 import { getInputPath } from '@internals/shared'
 import type { LoggerContext } from './context.ts'
 import type { Printer } from './printer.ts'
-import type { Messages } from './messages.ts'
+import type { LooseMessages } from './looseMessages.ts'
 import type { TimelineView } from './timelineView.ts'
 import type { Spinner } from './spinner.ts'
 
-export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; messages: Messages; printer: Printer }
+export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; timelineView: TimelineView; looseMessages: LooseMessages; printer: Printer }
 
 /**
  * One config's run: the group it opens, the state every feature resets at its start, and the
@@ -86,17 +86,17 @@ class Generation {
 
   // What the plain summary leaves out, after its verdict: the warnings, then a failed command's own output.
   #writeNotes(): void {
-    const { ctx, printer, messages } = this.#options
+    const { ctx, printer, looseMessages } = this.#options
     printer.flushNotes()
-    const output = messages.takeFailedOutput()
+    const output = looseMessages.takeFailedOutput()
     if (output.length) ctx.writer.raw(output)
   }
 
   #reset(): void {
-    const { spinner, timelineView, messages, printer } = this.#options
+    const { spinner, timelineView, looseMessages, printer } = this.#options
     spinner.reset()
     timelineView.reset()
-    messages.reset()
+    looseMessages.reset()
     printer.reset()
   }
 

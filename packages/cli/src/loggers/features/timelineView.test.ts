@@ -11,7 +11,7 @@ const config = { root, name: 'petStore', input: { path: './petStore.yaml' }, out
 
 /** Fires the hooks of one run through the timeline, up to the end of the format step. */
 async function run(hooks: Hookable<KubbHooks>, { betweenSteps }: { betweenSteps?: () => unknown } = {}): Promise<void> {
-  const call = <Name extends keyof KubbHooks>(name: Name, ctx?: unknown) => hooks.callHook(name, ...([ctx] as unknown as KubbHooks[Name]))
+  const call = <TName extends keyof KubbHooks>(name: TName, ctx?: unknown) => hooks.callHook(name, ...([ctx] as unknown as KubbHooks[TName]))
   await call('kubb:generation:start', { config })
   await call('kubb:build:start', { config, adapter: { name: 'oas' }, meta: { title: 'Pet Store' }, nodeCounts: { schemas: 6, operations: 7 } })
   await call('kubb:plugin:start', { plugin: { name: 'plugin-ts' } })
@@ -40,47 +40,49 @@ function richLines(level: number) {
   return { hooks, read }
 }
 
-describe('the timeline in the rich view', () => {
-  it('ends each step on its heading, with one line per plugin and command', async () => {
-    const { hooks, read } = richLines(logLevel.info)
+describe('createTimelineView', () => {
+  describe('in the rich view', () => {
+    it('ends each step on its heading, with one line per plugin and command', async () => {
+      const { hooks, read } = richLines(logLevel.info)
 
-    await run(hooks)
+      await run(hooks)
 
-    expect(read()).toEqual(
-      expect.arrayContaining([
-        'Parsed spec  Pet Store · 6 schemas · 7 operations · Nms',
-        'Ran 1 plugin  Nms',
-        '✓ plugin-ts  Nms',
-        'Wrote 1 file  Nms',
-        'Formatted  oxfmt · Nms',
-        '│ Finished in Nms',
-      ]),
-    )
-    expect(read()).not.toContain('src/gen/pet.ts')
+      expect(read()).toEqual(
+        expect.arrayContaining([
+          'Parsed spec  Pet Store · 6 schemas · 7 operations · Nms',
+          'Ran 1 plugin  Nms',
+          '✓ plugin-ts  Nms',
+          'Wrote 1 file  Nms',
+          'Formatted  oxfmt · Nms',
+          '│ Finished in Nms',
+        ]),
+      )
+      expect(read()).not.toContain('src/gen/pet.ts')
+    })
+
+    it('adds the written paths and the formatter command line with --verbose', async () => {
+      const { hooks, read } = richLines(logLevel.verbose)
+
+      await run(hooks)
+
+      expect(read()).toEqual(expect.arrayContaining([path.join('src', 'gen', 'pet.ts'), `✓ oxfmt ${path.join('src', 'gen')}  Nms`]))
+    })
+
+    it('prints a message once when it arrives while files are written', async () => {
+      const { hooks, read } = richLines(logLevel.info)
+
+      await run(hooks, { betweenSteps: () => hooks.callHook('kubb:info', { message: 'Barrel written' }) })
+
+      expect(read().filter((line) => line.includes('Barrel written'))).toHaveLength(1)
+    })
   })
 
-  it('adds the written paths and the formatter command line with --verbose', async () => {
-    const { hooks, read } = richLines(logLevel.verbose)
+  describe('outside the rich view', () => {
+    it('does not listen for command output, so core does not stream it', () => {
+      const hooks = new Hookable<KubbHooks>()
+      installLogger({ hooks, logLevel: logLevel.info, writer: createPlainWriter(() => {}) })
 
-    await run(hooks)
-
-    expect(read()).toEqual(expect.arrayContaining([path.join('src', 'gen', 'pet.ts'), `✓ oxfmt ${path.join('src', 'gen')}  Nms`]))
-  })
-
-  it('prints a message once when it arrives while files are written', async () => {
-    const { hooks, read } = richLines(logLevel.info)
-
-    await run(hooks, { betweenSteps: () => hooks.callHook('kubb:info', { message: 'Barrel written' }) })
-
-    expect(read().filter((line) => line.includes('Barrel written'))).toHaveLength(1)
-  })
-})
-
-describe('the timeline outside the rich view', () => {
-  it('does not listen for command output, so core does not stream it', () => {
-    const hooks = new Hookable<KubbHooks>()
-    installLogger({ hooks, logLevel: logLevel.info, writer: createPlainWriter(() => {}) })
-
-    expect(hooks.listenerCount('kubb:command:line')).toBe(0)
+      expect(hooks.listenerCount('kubb:command:line')).toBe(0)
+    })
   })
 })

@@ -43,7 +43,9 @@ export class Spinner {
     active.stop(this.#ctx.text(message))
   }
 
-  /** Ends the step on `message`. When something already cleared the spinner, the message prints as a line of its own. */
+  /**
+   * Ends the step on `message`. When something already cleared the spinner, the message prints as a line of its own.
+   */
   finish(message: string, status: LogStatus = 'success'): void {
     const { silent, human, writer, text } = this.#ctx
     if (this.#spinner) {

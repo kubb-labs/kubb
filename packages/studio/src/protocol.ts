@@ -65,17 +65,8 @@ export type JSONKubbConfig = {
   config?: ConfigRef
 }
 
-export {
-  generationEventTypes,
-  type GenerationEvent,
-  type GenerationEventPayloads,
-  type GenerationEventType,
-  createTimeline,
-  Timeline,
-  type Step,
-  type StepKey,
-  type StepLine,
-} from '@internals/shared'
+export { createTimeline, generationEventTypes } from '@internals/shared'
+export type { GenerationEvent, GenerationEventPayloads, GenerationEventType, Step, StepKey, StepLine, Timeline } from '@internals/shared'
 
 /**
  * Asks the runner to run one generation. `run.id` tags every event the run emits so a caller

@@ -601,9 +601,13 @@ export type KubbGenerationSummaryContext = {
   fileCount: number
   failedPlugins: number
   status: 'success' | 'failed'
-  /** How many error problems the run reported. */
+  /**
+   * How many error problems the run reported.
+   */
   errors: number
-  /** How many warning problems the run reported. */
+  /**
+   * How many warning problems the run reported.
+   */
   warnings: number
 }
 
