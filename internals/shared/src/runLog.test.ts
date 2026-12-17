@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest'
+import type { GenerationEvent } from './generationEvents.ts'
+import { type RunLogEvent, RunStepStatus, toRunLog } from './runLog.ts'
+
+let clock = 0
+const at = <Type extends GenerationEvent['type']>(type: Type, data: Extract<GenerationEvent, { type: Type }>['data'], ms = 0): RunLogEvent =>
+  ({ type, data, timestamp: (clock += ms) }) as RunLogEvent
+
+/** A run of two plugins that writes three files, one of them unchanged, then formats and runs one command. */
+function run({ commandFails = false } = {}): Array<RunLogEvent> {
+  clock = 0
+  return [
+    at('kubb:generation:start', [{ name: 'petStore', plugins: 2 }]),
+    at(
+      'kubb:build:start',
+      [{ config: {}, adapter: { name: 'oas' }, nodeCounts: { schemas: 6, operations: 1 }, title: 'Pet Store', input: './petStore.yaml' }],
+      40,
+    ),
+    at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
+    at('kubb:plugin:start', [{ plugin: { name: 'plugin-client' } }]),
+    at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 30.4, success: true }], 30),
+    at('kubb:plugin:end', [{ plugin: { name: 'plugin-client' }, duration: 32, success: true }], 2),
+    at('kubb:files:processing:start', [{ total: 3 }], 5),
+    at('kubb:files:processing:update', [{ files: [{ file: 'src/gen/Pet.ts', processed: 1, total: 3, percentage: 33 }] }], 1),
+    at('kubb:files:processing:end', [{ total: 3, unchanged: 1 }], 7),
+    at('kubb:build:end', [{ files: [], outputDir: './src/gen' }]),
+    at('kubb:format:start', []),
+    at('kubb:info', [{ message: 'Auto-detected formatter: oxfmt' }], 10),
+    at('kubb:hook:start', [{ id: 'a', command: 'oxfmt', args: ['src/gen'] }]),
+    at('kubb:hook:line', [{ id: 'a', line: 'Finished in 3ms' }], 50),
+    at('kubb:hook:end', [{ id: 'a', command: 'oxfmt', args: ['src/gen'], success: true }], 10),
+    at('kubb:success', [{ message: 'Formatting with oxfmt on src/gen successfully' }]),
+    at('kubb:format:end', []),
+    at('kubb:hooks:start', []),
+    at('kubb:hook:start', [{ id: 'b', command: 'tsc', name: 'types', args: ['--noEmit'] }]),
+    at('kubb:hook:line', [{ id: 'b', line: 'error TS1' }], 20),
+    ...(commandFails
+      ? [
+          at('kubb:hook:end', [
+            { id: 'b', command: 'tsc', name: 'types', success: false, exitCode: 2, error: { message: '`tsc --noEmit` exited with code 2' } },
+          ]),
+          at('kubb:diagnostic', [{ code: 'KUBB_POST_GENERATE_FAILED', severity: 'error', message: 'Post-generate command failed', help: 'Check the tool.' }]),
+        ]
+      : [at('kubb:hook:end', [{ id: 'b', command: 'tsc', name: 'types', success: true }])]),
+    at('kubb:hooks:end', [], 1),
+    at('kubb:generation:end', []),
+    at('kubb:generation:summary', [
+      { duration: 176, fileCount: 3, failedPlugins: 0, status: commandFails ? 'failed' : 'success', errors: commandFails ? 1 : 0, warnings: 0 },
+    ]),
+  ]
+}
+
+const headings = (events: Array<RunLogEvent>) => toRunLog(events).map(({ status, label, detail, duration }) => [status, label, detail, duration])
+
+describe('toRunLog', () => {
+  it('words each step of a finished run with its detail and duration', () => {
+    expect(headings(run())).toStrictEqual([
+      ['done', 'Parsed spec', 'Pet Store · 6 schemas · 1 operation', 40],
+      ['done', 'Ran 2 plugins', undefined, 32],
+      ['done', 'Wrote 2 files', '1 unchanged', 8],
+      ['done', 'Formatted', 'oxfmt, auto-detected', 70],
+      ['done', 'Ran 1 post-generate command', undefined, 21],
+      ['done', 'Generated 2 files', '1 unchanged', 176],
+    ])
+  })
+
+  it('gives a plugin, a file, a tool, and a command one line each, and holds back the verbose ones', () => {
+    const lines = Object.fromEntries(
+      toRunLog(run()).map((step) => [step.key, step.lines.map(({ level, text, duration, verbose }) => ({ level, text, duration, verbose }))]),
+    )
+
+    expect(lines).toStrictEqual({
+      parse: [{ level: 'info', text: './petStore.yaml · adapter oas', duration: undefined, verbose: true }],
+      plugins: [
+        { level: 'success', text: 'plugin-ts', duration: 30, verbose: undefined },
+        { level: 'success', text: 'plugin-client', duration: 32, verbose: undefined },
+      ],
+      files: [{ level: 'info', text: 'src/gen/Pet.ts', duration: undefined, verbose: true }],
+      format: [
+        { level: 'success', text: 'oxfmt src/gen', duration: 60, verbose: true },
+        { level: 'output', text: 'Finished in 3ms', duration: undefined, verbose: undefined },
+      ],
+      commands: [
+        { level: 'success', text: 'types', duration: 20, verbose: undefined },
+        { level: 'output', text: 'error TS1', duration: undefined, verbose: undefined },
+      ],
+      result: [],
+    })
+  })
+
+  it('fails the step a command failed in, with its exit code and the problem under it', () => {
+    const steps = toRunLog(run({ commandFails: true }))
+    const commands = steps.find((step) => step.key === 'commands')!
+
+    expect([commands.status, commands.label]).toStrictEqual([RunStepStatus.FAILED, 'Post-generate command failed'])
+    expect(commands.lines.map(({ level, text, detail, rows, problem }) => ({ level, text, detail, rows, problem }))).toStrictEqual([
+      { level: 'error', text: 'types', detail: 'exit code 2', rows: undefined, problem: undefined },
+      { level: 'output', text: 'error TS1', detail: undefined, rows: undefined, problem: undefined },
+      {
+        level: 'error',
+        text: 'Post-generate command failed',
+        detail: 'KUBB_POST_GENERATE_FAILED',
+        rows: [{ label: 'fix', text: 'Check the tool.' }],
+        problem: true,
+      },
+    ])
+    expect(headings(run({ commandFails: true })).at(-1)).toStrictEqual(['failed', 'Generation failed', '1 error', 176])
+  })
+
+  it('shows the step in flight as running, with its progress', () => {
+    const events = run()
+
+    expect(headings(events.slice(0, 1))).toStrictEqual([['running', 'Parsing spec', undefined, undefined]])
+    expect(headings(events.slice(0, 5)).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
+    expect(headings(events.slice(0, 8)).at(-1)).toStrictEqual(['running', 'Writing files', '1/3', undefined])
+    expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt, auto-detected', undefined])
+    expect(headings(events.slice(0, -1)).at(-1)).toStrictEqual(['running', 'Finishing', undefined, undefined])
+  })
+
+  it('puts a located problem that no step owns under the result, with where it sits, the fix, and the docs', () => {
+    const events = run().slice(0, 10)
+    const position = { file: 'bad.yaml', line: 336, column: 17 }
+    const docsUrl = 'https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found'
+    events.push(
+      at('kubb:diagnostic', [
+        { code: 'KUBB_REF_NOT_FOUND', severity: 'error', message: 'Could not find a definition.', help: 'Fix the `$ref`.', position, docsUrl },
+      ]),
+      at('kubb:generation:summary', [{ duration: 90, fileCount: 3, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 }]),
+    )
+
+    const result = toRunLog(events).at(-1)!
+    expect([result.key, result.status, result.label]).toStrictEqual(['result', 'failed', 'Generation failed'])
+    expect(result.lines[0]?.rows).toStrictEqual([
+      { label: 'at', text: 'bad.yaml:336:17' },
+      { label: 'fix', text: 'Fix the `$ref`.' },
+      { label: 'docs', text: docsUrl },
+    ])
+  })
+
+  it('marks the plugins step failed with the plugins that failed, and a warning on the step it came in', () => {
+    clock = 0
+    const events = [
+      at('kubb:generation:start', [{ plugins: 2 }]),
+      at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }]),
+      at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
+      at('kubb:plugin:start', [{ plugin: { name: 'plugin-zod' } }]),
+      at('kubb:warn', [{ message: 'Deprecated option' }]),
+      at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }]),
+    ]
+
+    expect(headings(events).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
+    expect(headings([...events, at('kubb:plugin:end', [{ plugin: { name: 'plugin-zod' }, duration: 5, success: true }])]).at(-1)).toStrictEqual([
+      'warning',
+      'Ran 2 plugins',
+      undefined,
+      0,
+    ])
+    expect(headings([...events, at('kubb:plugin:end', [{ plugin: { name: 'plugin-zod' }, duration: 5, success: false }])]).at(-1)).toStrictEqual([
+      'failed',
+      '1 of 2 plugins failed',
+      'plugin-zod',
+      0,
+    ])
+  })
+
+  it('keeps today’s wording for a runner that does not send the newer fields', () => {
+    clock = 0
+    const events = [
+      at('kubb:generation:start', [{ plugins: 0 }]),
+      at('kubb:build:start', [{ config: {}, adapter: { name: 'oas' } }], 10),
+      at('kubb:files:processing:start', [{ total: 3 }]),
+      at('kubb:files:processing:end', [{ total: 3 }], 4),
+      at('kubb:generation:summary', [{ duration: 20, fileCount: 3, failedPlugins: 0, status: 'success' }]),
+    ]
+
+    expect(headings(events)).toStrictEqual([
+      ['done', 'Parsed spec', undefined, 10],
+      ['done', 'Wrote 3 files', undefined, 4],
+      ['done', 'Generated 3 files', undefined, 20],
+    ])
+  })
+
+  it('says a run in memory generated its files', () => {
+    const [, , files] = toRunLog(run().slice(0, 9), { inMemory: true })
+
+    expect([files?.label, files?.detail]).toStrictEqual(['Generated 3 files in memory', undefined])
+  })
+})

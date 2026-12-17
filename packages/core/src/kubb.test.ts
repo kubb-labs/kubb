@@ -626,7 +626,7 @@ describe('Kubb#generate', () => {
     expect(result.success).toBe(false)
     expect(result.diagnostics).toContain(diagnostic)
     expect(endStatus).toBe('failed')
-    expect(summary).toStrictEqual({ duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed' })
+    expect(summary).toStrictEqual({ duration: expect.any(Number), fileCount: 0, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 })
   })
 
   it.each([['skips processOutput when the storage keeps the output in memory', memoryStorage, 0]])('%s', async (_name, storage, calls) => {

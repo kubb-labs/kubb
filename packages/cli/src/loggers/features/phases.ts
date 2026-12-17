@@ -4,49 +4,20 @@ import { getElapsedMs } from '@internals/utils'
 import { type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import { formatMsWithColor } from '../banner.ts'
 import type { LoggerContext } from './context.ts'
+import type { RunLog } from './runLog.ts'
 import type { Spinner } from './spinner.ts'
 
 /**
- * One output phase while its step owns the line. A phase buffers what it is told, because a spinner
- * redraws over anything written under it, and prints the lot once it knows its own result.
- */
-export type Phase = StartPhaseOptions & {
-  failed: boolean
-  hrStart: [number, number]
-  lines: Array<string>
-  /**
-   * Raw lines a command printed, drawn outside the group.
-   */
-  output: Array<string>
-}
-
-export type StartPhaseOptions = {
-  /**
-   * Shown while the phase runs.
-   */
-  running: string
-  success: string
-  failure: string
-  /**
-   * Whether each command's own result is worth a line. Format and lint run one command, so the phase
-   * result already says everything; the post-generate phase runs several.
-   */
-  showCommandResults?: boolean
-}
-
-/**
- * The three output phases, in the order the generate runner runs them.
+ * The three output phases, in the order the generate runner runs them, with what the step says while it runs. The
+ * run log words the step once it ends.
  */
 const PHASES = {
-  format: { running: 'Formatting', success: 'Formatted', failure: 'Formatting failed' },
-  lint: { running: 'Linting', success: 'Linted', failure: 'Linting failed' },
-  commands: {
-    running: 'Running post-generate hooks',
-    success: 'Post-generate hooks completed',
-    failure: 'Post-generate hooks failed',
-    showCommandResults: true,
-  },
-} as const satisfies Record<string, StartPhaseOptions>
+  format: 'Formatting',
+  lint: 'Linting',
+  commands: 'Running post-generate commands',
+} as const
+
+type PhaseKey = keyof typeof PHASES
 
 /**
  * A command's display name: its `name`, or the command line it runs.
@@ -90,30 +61,35 @@ function failedOutputLines(result: KubbHooks['kubb:command:end'][0]): Array<stri
   return [`output of \`${formatCommandLabel(result)}\`:`, ...lines.map((outputLine) => `  ${outputLine}`)]
 }
 
-export type PhasesOptions = { ctx: LoggerContext; spinner: Spinner }
+export type PhasesOptions = { ctx: LoggerContext; spinner: Spinner; runLog: RunLog }
 
 /**
- * The format, lint and post-generate phases, and the commands and messages they buffer while their step owns the line.
+ * The format, lint and post-generate phases. A spinner owns the line while a phase runs, and redraws over anything
+ * written under it, so the phase prints its heading and lines from the run log once it ends.
  */
 export class Phases {
   readonly #ctx: LoggerContext
   readonly #spinner: Spinner
-  #phase: Phase | null = null
-  #commands = new Map<string, { hrStart: [number, number]; lines: Array<string> }>()
+  readonly #runLog: RunLog
+  #phase: PhaseKey | null = null
+  // The commands that run outside a phase, which report on their own.
+  #commands = new Map<string, { hrStart: [number, number] }>()
   // A failed command's output, held until the plain summary prints.
   #failedOutput: Array<string> = []
 
-  constructor({ ctx, spinner }: PhasesOptions) {
+  constructor({ ctx, spinner, runLog }: PhasesOptions) {
     this.#ctx = ctx
     this.#spinner = spinner
+    this.#runLog = runLog
     const { writer, silent, logLevel, text, line, onRun } = ctx
 
-    onRun('kubb:format:start', () => this.#startPhase(PHASES.format))
+    onRun('kubb:format:start', () => this.#startPhase('format'))
     onRun('kubb:format:end', () => this.#endPhase())
-    onRun('kubb:lint:start', () => this.#startPhase(PHASES.lint))
+    onRun('kubb:lint:start', () => this.#startPhase('lint'))
     onRun('kubb:lint:end', () => this.#endPhase())
-    onRun('kubb:commands:start', () => this.#startPhase(PHASES.commands))
-    onRun('kubb:commands:end', () => this.#endPhase())
+    onRun('kubb:commands:start', () => this.#startPhase('commands'))
+    // The run log reads the deprecated `kubb:hooks:end`, which fires after `kubb:commands:end`.
+    onRun('kubb:hooks:end', () => this.#endPhase())
 
     onRun('kubb:command:end', (result) => this.#endCommand(result))
 
@@ -126,9 +102,8 @@ export class Phases {
     onRun('kubb:info', ({ message, info }) => {
       const formatted = line(styleText('blue', 'ℹ'), message, info)
 
-      // Info carries something new (the auto-detected tool), so inside a phase it waits for the phase to print.
+      // Inside a phase the run log holds the line, or names the auto-detected tool in the step's heading.
       if (this.#phase) {
-        this.#phase.lines.push(formatted)
         return
       }
       if (spinner.message(formatted)) {
@@ -151,68 +126,35 @@ export class Phases {
       if (!id) {
         return
       }
-      this.#commands.set(id, { hrStart: process.hrtime(), lines: [] })
+      if (!this.#phase) this.#commands.set(id, { hrStart: process.hrtime() })
       spinner.message(text(`Running ${styleText('dim', formatCommandLabel({ command, name, args }))}`))
     })
 
     onRun('kubb:command:line', ({ id, line: commandLine }) => {
-      const active = this.#commands.get(id)
-      if (!active) {
-        return
-      }
-
-      // A phase step redraws its own line, so its output waits until the phase ends.
-      if (this.#phase) {
-        active.lines.push(commandLine)
-        return
-      }
-      writer.raw([commandLine])
+      // Inside a phase the run log holds the output until the phase ends.
+      if (this.#commands.has(id)) writer.raw([commandLine])
     })
   }
 
-  /** The phase whose step owns the line, so a failure or an info line can wait for it. */
-  get phase(): Phase | null {
-    return this.#phase
-  }
-
-  #startPhase(options: StartPhaseOptions): void {
-    this.#phase = { ...options, failed: false, hrStart: process.hrtime(), lines: [], output: [] }
-    this.#spinner.start(options.running)
+  #startPhase(key: PhaseKey): void {
+    this.#phase = key
+    this.#spinner.start(PHASES[key])
   }
 
   #endPhase(): void {
-    const phase = this.#phase
+    const key = this.#phase
     this.#phase = null
 
-    if (!phase || this.#ctx.silent || !this.#ctx.human) {
+    if (!key || this.#ctx.silent || !this.#ctx.human) {
       return
     }
-
-    const duration = formatMsWithColor(getElapsedMs(phase.hrStart))
-
-    this.#spinner.stop(phase.failed ? `${phase.failure} after ${duration}` : `${phase.success} in ${duration}`, phase.failed ? 'failed' : 'success')
-
-    if (phase.lines.length) {
-      this.#ctx.writer.block(phase.lines)
-    }
-    this.#writeOutput(phase.output)
-  }
-
-  #writeOutput(lines: ReadonlyArray<string>): void {
-    const output = trimBlankEdges(lines)
-    if (output.length) {
-      this.#ctx.writer.raw(output)
-    }
+    this.#runLog.finish(key, this.#spinner)
   }
 
   #endCommand(result: KubbHooks['kubb:command:end'][0]): void {
     const { id, command, name, args, success, error } = result
     if (!id) {
       return
-    }
-
-    if (!success && this.#phase) {
-      this.#phase.failed = true
     }
 
     if (this.#ctx.silent) {
@@ -235,22 +177,8 @@ export class Phases {
       ? `${styleText('green', '✓')} ${label} in ${formatMsWithColor(getElapsedMs(active.hrStart))}`
       : `${styleText('red', '✗')} ${label} failed${error?.message ? ` (${error.message})` : ''}`
 
-    this.#reportCommand({ outcome, success, lines: active.lines })
-  }
-
-  #reportCommand({ outcome, success, lines }: { outcome: string; success: boolean; lines: Array<string> }): void {
-    const phase = this.#phase
-    if (phase) {
-      if (phase.showCommandResults || !success) {
-        phase.lines.push(outcome)
-      }
-      phase.output.push(...lines)
-      return
-    }
-
     this.#spinner.stop()
     this.#ctx.writer.step(this.#ctx.text(outcome))
-    this.#writeOutput(lines)
   }
 
   /** Hands over the failed command output held for the plain summary. */

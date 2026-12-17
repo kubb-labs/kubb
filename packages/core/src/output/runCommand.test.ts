@@ -112,8 +112,8 @@ describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names',
       args: ['-e', 'process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)'],
     })
 
-    expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom' })
-    expect(result.error?.message).toBe(`Hook execute failed: ${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)`)
+    expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom', exitCode: 1 })
+    expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
     expect(ends[0]).toMatchObject({ success: false, stderr: 'boom' })
   })
 

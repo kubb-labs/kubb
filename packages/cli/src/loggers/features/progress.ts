@@ -1,26 +1,24 @@
 import { relative } from 'node:path'
-import { styleText } from 'node:util'
 import { pluralize } from '../../ui/text.ts'
 import type { WriterProgress } from '../types.ts'
 import type { LoggerContext } from './context.ts'
+import type { RunLog } from './runLog.ts'
 import type { Spinner } from './spinner.ts'
 
-export type ProgressOptions = { ctx: LoggerContext; spinner: Spinner }
+export type ProgressOptions = { ctx: LoggerContext; spinner: Spinner; runLog: RunLog }
 
 export type ProgressState = {
   progress: WriterProgress | null
-  totalFiles: number
-  processedFiles: number
   /** Whether this run keeps its files in memory, as a `kubb studio` run without `--allow-write` does. */
   inMemory: boolean
 }
 
-/** The progress bar over the file writes, and the counts the summary line shows. */
+/** The progress bar over the file writes, which ends on the write step's heading. */
 export class Progress {
-  readonly state: ProgressState = { progress: null, totalFiles: 0, processedFiles: 0, inMemory: false }
+  readonly state: ProgressState = { progress: null, inMemory: false }
   readonly #ctx: LoggerContext
 
-  constructor({ ctx, spinner }: ProgressOptions) {
+  constructor({ ctx, spinner, runLog }: ProgressOptions) {
     this.#ctx = ctx
     const { writer, silent, human, text, onRun } = ctx
     const { state } = this
@@ -30,27 +28,22 @@ export class Progress {
 
     onRun('kubb:files:processing:start', ({ files }) => {
       spinner.stop()
-      state.totalFiles = files.length
-      state.processedFiles = 0
-
       state.progress = writer.progress(files.length)
       state.progress.start(text(`${state.inMemory ? 'Generating' : 'Writing'} ${pluralize(files.length, 'file')}`))
     })
 
     onRun('kubb:files:processing:update', ({ files }) => {
       for (const { file, config } of files) {
-        state.processedFiles++
         state.progress?.advance(`${state.inMemory ? 'Generating' : 'Writing'} ${relative(config.root, file.path)}`)
       }
     })
 
-    onRun('kubb:files:processing:end', ({ files, unchanged }) => {
-      const skipped = unchanged.length ? styleText('dim', ` · ${unchanged.length} unchanged`) : ''
-      this.stop(
-        state.inMemory
-          ? `Generated ${pluralize(state.processedFiles, 'file')} in memory`
-          : `Wrote ${pluralize(files.length - unchanged.length, 'file')}${skipped}`,
-      )
+    onRun('kubb:files:processing:end', () => {
+      const step = runLog.step('files')
+      this.stop(step && runLog.heading(step))
+      // The paths the run wrote, which only come with `--verbose`.
+      const lines = step ? runLog.lines(step) : []
+      if (lines.length) writer.block(lines)
     })
   }
 
@@ -65,7 +58,7 @@ export class Progress {
 
   reset(): void {
     this.stop()
-    Object.assign(this.state, { totalFiles: 0, processedFiles: 0, inMemory: false })
+    this.state.inMemory = false
   }
 }
 

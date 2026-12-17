@@ -6,10 +6,11 @@ import type { LoggerContext } from './context.ts'
 import type { Phases } from './phases.ts'
 import type { Printer } from './printer.ts'
 import type { Progress } from './progress.ts'
+import type { RunLog } from './runLog.ts'
 import type { Spinner } from './spinner.ts'
 import type { Walk } from './walk.ts'
 
-export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; walk: Walk; phases: Phases; printer: Printer }
+export type GenerationOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; walk: Walk; phases: Phases; printer: Printer; runLog: RunLog }
 
 /**
  * One config's run: the group it opens, the state every feature resets at its start, and the
@@ -22,7 +23,7 @@ class Generation {
 
   constructor(options: GenerationOptions) {
     this.#options = options
-    const { ctx, spinner, progress, walk, printer } = options
+    const { ctx, spinner, progress, printer, runLog } = options
     const { writer, silent, text, hooks, onRun } = ctx
 
     hooks.hook('kubb:lifecycle:start', () => {
@@ -36,8 +37,8 @@ class Generation {
       this.#reset()
       this.#name = config.name ?? ''
 
-      walk.state.totalPlugins = config.plugins?.length ?? 0
       progress.state.inMemory = config.storage?.name === 'memory'
+      runLog.inMemory = progress.state.inMemory
       printer.setSpec(config)
 
       if (silent) {

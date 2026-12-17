@@ -48,5 +48,8 @@ export {
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
+export { generationEventTypes, type GenerationEvent, type GenerationEventPayloads, type GenerationEventType } from './generationEvents.ts'
+export { createGenerationProjections, type GenerationProjections, type GenerationProjectionsOptions } from './generationProjections.ts'
+export { RunStepKey, RunStepStatus, toRunLog, type RunLogEvent, type RunLogLine, type RunLogOptions, type RunStep } from './runLog.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'
 export { defaultStudioUrl, publicApiUrl, secureUrl } from './studioUrl.ts'

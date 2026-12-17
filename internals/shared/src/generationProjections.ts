@@ -1,0 +1,112 @@
+import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
+import { type Config, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type KubbHooks } from '@kubb/core'
+import type { GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
+import { relativeStoragePath } from './generation.ts'
+import { getInputPath } from './specPosition.ts'
+
+/** How each published hook's context becomes its wire payload. A hook without a projection fails to compile. */
+export type GenerationProjections = { [Type in GenerationEventType]: (...args: KubbHooks[Type]) => GenerationEventPayloads[Type] }
+
+export type GenerationProjectionsOptions = {
+  /** Sends error stacks. They hold local paths and source lines, so they stay off by default. */
+  debug?: boolean
+  /** Where each diagnostic sits in the spec, when the caller located it before the event is projected. */
+  positions?: WeakMap<Diagnostic, DiagnosticPosition>
+}
+
+/** The config's input as a log shows it: a file path as written, or a URL without its query. `undefined` for inline data. */
+function displayInput(config: Config): string | undefined {
+  const input = getInputPath(config)
+  if (!input) return undefined
+  const kind = getInputKind(input)
+  if (kind === 'file') return input
+  if (kind !== 'url' || !URL.canParse(input)) return undefined
+  const { origin, pathname } = new URL(input)
+  return `${origin}${pathname}`
+}
+
+/**
+ * The projections that turn a Kubb hook's live context into the JSON-safe payload of a `GenerationEvent`. The Kubb
+ * Studio stream sends the payloads, and the CLI feeds them to `toRunLog`, so both logs read the same facts.
+ * Every text a plugin or child process wrote has its terminal escape codes stripped, and the project root is cut from
+ * the paths in messages and command arguments.
+ */
+export function createGenerationProjections({ debug = false, positions }: GenerationProjectionsOptions = {}): GenerationProjections {
+  // The root of the generation in flight, set when it starts.
+  let root = ''
+  const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
+  const relative = (text: string) => (root ? text.replaceAll(`${root}${path.sep}`, '').replaceAll(root, '.') : text)
+  const clean = (text: string) => relative(stripVTControlCharacters(text))
+  const cleanArgs = (args: ReadonlyArray<string> | undefined) => (args ? args.map(relative) : undefined)
+
+  return {
+    'kubb:plugin:start': ({ plugin }) => [{ plugin: { name: plugin.name } }],
+    'kubb:plugin:end': ({ plugin, duration, success }) => [{ plugin: { name: plugin.name }, duration, success }],
+    'kubb:build:start': ({ config, adapter, meta, nodeCounts }) => {
+      root = path.resolve(config.root)
+      return [{ config: { name: config.name }, adapter: { name: adapter.name }, nodeCounts, title: meta?.title, input: displayInput(config) }]
+    },
+    'kubb:build:end': ({ files, config, outputDir }) => [
+      { files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })), outputDir },
+    ],
+    'kubb:files:processing:start': ({ files }) => [{ total: files.length }],
+    'kubb:files:processing:update': ({ files }) => [
+      {
+        files: files.map(({ file, processed, total, percentage, config }) => ({
+          file: relativeStoragePath({ root: config.root, filePath: file.path }),
+          processed,
+          total,
+          percentage,
+        })),
+      },
+    ],
+    'kubb:files:processing:end': ({ files, unchanged }) => [{ total: files.length, unchanged: unchanged.length }],
+    'kubb:info': ({ message, info }) => [{ message: clean(message), info }],
+    'kubb:success': ({ message, info }) => [{ message: clean(message), info }],
+    'kubb:warn': ({ message, info }) => [{ message: clean(message), info }],
+    'kubb:error': ({ error }) => [{ message: clean(error.message), stack: stackOf(error) }],
+    'kubb:diagnostic': ({ diagnostic }) => [
+      {
+        code: diagnostic.code,
+        message: clean(diagnostic.message),
+        severity: diagnostic.severity,
+        location: 'location' in diagnostic ? diagnostic.location : undefined,
+        help: 'help' in diagnostic && diagnostic.help !== undefined ? stripVTControlCharacters(diagnostic.help) : undefined,
+        plugin: 'plugin' in diagnostic ? diagnostic.plugin : undefined,
+        stack: 'cause' in diagnostic ? stackOf(diagnostic.cause) : undefined,
+        position: positions?.get(diagnostic),
+        docsUrl: Diagnostics.isProblem(diagnostic) && diagnostic.code !== Diagnostics.code.unknown ? Diagnostics.docsUrl(diagnostic.code) : undefined,
+      },
+    ],
+    'kubb:generation:start': ({ config }) => {
+      root = path.resolve(config.root)
+      return [{ name: config.name, plugins: config.plugins.length }]
+    },
+    'kubb:generation:end': () => [],
+    'kubb:generation:summary': ({ duration, fileCount, failedPlugins, status, errors, warnings }) => [
+      { duration, fileCount, failedPlugins, status, errors, warnings },
+    ],
+    'kubb:lifecycle:start': () => [],
+    'kubb:lifecycle:end': () => [],
+    'kubb:format:start': () => [],
+    'kubb:format:end': () => [],
+    'kubb:lint:start': () => [],
+    'kubb:lint:end': () => [],
+    'kubb:hooks:start': () => [],
+    'kubb:hooks:end': () => [],
+    'kubb:hook:start': ({ id, command, name, args }) => [{ id, command, name, args: cleanArgs(args) }],
+    'kubb:hook:line': ({ id, line }) => [{ id, line: clean(line) }],
+    'kubb:hook:end': ({ id, command, name, args, success, error, ...result }) => [
+      {
+        id,
+        command,
+        name,
+        args: cleanArgs(args),
+        success,
+        exitCode: 'exitCode' in result ? result.exitCode : undefined,
+        error: error ? { message: clean(error.message), stack: stackOf(error) } : undefined,
+      },
+    ],
+  }
+}

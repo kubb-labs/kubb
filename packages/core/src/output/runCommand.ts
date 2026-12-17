@@ -10,7 +10,16 @@ import type { KubbHooks } from '../types.ts'
 /**
  * Outcome of one spawned command, also carried by the `kubb:command:end` event it emits.
  */
-export type CommandResult = { success: true; error: null } | { success: false; error: Error; stdout?: string; stderr?: string }
+export type CommandResult =
+  | { success: true; error: null }
+  | {
+      success: false
+      error: Error
+      stdout?: string
+      stderr?: string
+      /** The exit code of a command that ran and failed. Unset when it could not start or was stopped. */
+      exitCode?: number
+    }
 
 export type RunCommandOptions = {
   hooks: Hookable<KubbHooks>
@@ -81,7 +90,9 @@ async function settle(proc: Result, hooks: Hookable<KubbHooks>, id: string, comm
   const error = childError ?? relay?.error
   if (error) return { success: false, error }
   if (output?.exitCode === 0) return { success: true, error: null }
-  return { success: false, error: new Error(`Hook execute failed: ${commandWithArgs}`), stdout: output?.stdout, stderr: output?.stderr }
+  const exitCode = output?.exitCode
+  const reason = exitCode === undefined ? 'did not finish' : `exited with code ${exitCode}`
+  return { success: false, error: new Error(`\`${commandWithArgs}\` ${reason}`), stdout: output?.stdout, stderr: output?.stderr, exitCode }
 }
 
 /**

@@ -499,11 +499,14 @@ export class Kubb {
   /** Ends a run: `kubb:generation:end`, then the totals on `kubb:generation:summary`. */
   async #end(ctx: Required<KubbGenerationEndContext>): Promise<void> {
     await this.hooks.callHook('kubb:generation:end', ctx)
+    const { errors, warnings } = Diagnostics.count(ctx.diagnostics)
     await this.hooks.callHook('kubb:generation:summary', {
       duration: Math.round(getElapsedMs(ctx.hrStart)),
       fileCount: ctx.filesCreated,
       failedPlugins: Diagnostics.failedPlugins(ctx.diagnostics).length,
       status: ctx.status,
+      errors,
+      warnings,
     })
   }
 

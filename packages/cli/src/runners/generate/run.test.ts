@@ -458,19 +458,20 @@ describe('output passes', () => {
     return config as unknown as Config
   }
 
-  it('runs the post-generate hooks from core and reports each one', async () => {
+  it('runs the post-generate commands from core and reports each one', async () => {
     const lines = await bootstrap({ configs: [withPostGenerate([{ name: 'types', command: `"${node}" -e "process.exit(0)"` }])], rich: true })
 
-    expect(lines.some((line) => line.startsWith('✓ types in '))).toBe(true)
-    expect(lines.some((line) => line.startsWith('Post-generate hooks completed in '))).toBe(true)
+    expect(lines.some((line) => /^✓ types {2}\d+ms$/.test(line))).toBe(true)
+    expect(lines.some((line) => line.startsWith('Ran 1 post-generate command  '))).toBe(true)
     expect(lines.some((line) => line.includes('✓ Generated ') || line.includes('✓ Already up to date'))).toBe(true)
     expect(lines.filter((line) => line.startsWith('exit '))).toStrictEqual([])
   })
 
-  it('fails the run when a post-generate hook exits non-zero', async () => {
+  it('fails the run when a post-generate command exits non-zero, under a failed step heading', async () => {
     const lines = await bootstrap({ configs: [withPostGenerate([{ name: 'types', command: `"${node}" -e "process.exit(1)"` }])], rich: true })
 
-    expect(lines.some((line) => line.startsWith('✗ types failed (Hook execute failed: '))).toBe(true)
+    expect(lines.some((line) => line.startsWith('✗ Post-generate command failed'))).toBe(true)
+    expect(lines.some((line) => line.startsWith('✗ types  exit code 1 · '))).toBe(true)
     expect(lines.some((line) => line.includes('Post-generate command failed: ') && line.includes('KUBB_POST_GENERATE_FAILED'))).toBe(true)
     expect(lines.some((line) => line.includes('✗ Generation failed · 1 error'))).toBe(true)
     expect(lines.at(-1)).toBe('exit 1')
