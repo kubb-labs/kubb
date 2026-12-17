@@ -77,8 +77,6 @@ After an error-free build, `.generate()` with `fsStorage` fires these for each p
 | `kubb:command:line`                        | `{ id, line }`                                | For each output line of a command.                                                     |
 | `kubb:command:end`                         | `{ id, command, name, args, success, error }` | After one command. A failed command also carries `stdout` and `stderr`.                |
 
-Until Kubb v6, the command events also fire under their [deprecated names](/docs/5.x/reference/deprecations#kubb-core) `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end`, and `kubb:hooks:end`.
-
 ## Messaging
 
 These fire at any point.

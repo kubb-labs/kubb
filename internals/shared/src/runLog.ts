@@ -83,10 +83,10 @@ const OPENERS: Partial<Record<GenerationEvent['type'], RunStepKey>> = {
   'kubb:files:processing:start': RunStepKey.FILES,
   'kubb:format:start': RunStepKey.FORMAT,
   'kubb:lint:start': RunStepKey.LINT,
-  'kubb:hooks:start': RunStepKey.COMMANDS,
+  'kubb:commands:start': RunStepKey.COMMANDS,
 }
 
-const CLOSERS = new Set<GenerationEvent['type']>(['kubb:files:processing:end', 'kubb:format:end', 'kubb:lint:end', 'kubb:hooks:end'])
+const CLOSERS = new Set<GenerationEvent['type']>(['kubb:files:processing:end', 'kubb:format:end', 'kubb:lint:end', 'kubb:commands:end'])
 
 type Command = { line: RunLogLine; start: number; failed?: boolean }
 
@@ -208,11 +208,11 @@ const HANDLERS: Handlers = {
   },
   'kubb:format:start': startPass,
   'kubb:lint:start': startPass,
-  'kubb:hooks:start': startPass,
+  'kubb:commands:start': startPass,
   'kubb:format:end': endPass,
   'kubb:lint:end': endPass,
-  'kubb:hooks:end': endPass,
-  'kubb:hook:start'(collector, { data, timestamp }) {
+  'kubb:commands:end': endPass,
+  'kubb:command:start'(collector, { data, timestamp }) {
     const { state } = collector
     const id = data[0].id ?? `anonymous-${collector.anonymous++}`
     const current = openPass(collector)
@@ -228,11 +228,11 @@ const HANDLERS: Handlers = {
     if (state.open !== RunStepKey.COMMANDS) entry.line.verbose = true
     push(collector, state.open!, entry.line)
   },
-  'kubb:hook:line'(collector, { data, timestamp }) {
+  'kubb:command:line'(collector, { data, timestamp }) {
     const { id, line } = data[0]
     if (collector.commands.has(id) || collector.state.open) push(collector, owner(collector), { level: 'output', text: line, timestamp })
   },
-  'kubb:hook:end'(collector, { data, timestamp }) {
+  'kubb:command:end'(collector, { data, timestamp }) {
     const { id, success, exitCode, error } = data[0]
     const entry = id ? collector.commands.get(id) : undefined
     if (!entry) return

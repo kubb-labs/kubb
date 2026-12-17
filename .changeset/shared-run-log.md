@@ -11,3 +11,4 @@
 - `@kubb/studio/protocol` exports `toRunLog`, which turns a generation's events into those steps.
 - The events a runner sends hold more: the spec title and its schema and operation counts, the unchanged file count, a command's `name` and exit code, a problem's docs link, and the run's error and warning counts. Paths in command arguments and messages are relative to the project root.
 - A command that exits with an error reports `` `<command>` exited with code <n> `` in place of `Hook execute failed: <command>`, and its result holds the `exitCode`.
+- The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end`, and `kubb:hooks:end` events are removed, from Kubb and from the events a runner sends to Kubb Studio. To upgrade, listen to `kubb:commands:start`, `kubb:command:start`, `kubb:command:line`, `kubb:command:end`, and `kubb:commands:end`, which carry the same payloads.

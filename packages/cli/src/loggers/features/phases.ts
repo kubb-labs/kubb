@@ -88,8 +88,7 @@ export class Phases {
     onRun('kubb:lint:start', () => this.#startPhase('lint'))
     onRun('kubb:lint:end', () => this.#endPhase())
     onRun('kubb:commands:start', () => this.#startPhase('commands'))
-    // The run log reads the deprecated `kubb:hooks:end`, which fires after `kubb:commands:end`.
-    onRun('kubb:hooks:end', () => this.#endPhase())
+    onRun('kubb:commands:end', () => this.#endPhase())
 
     onRun('kubb:command:end', (result) => this.#endCommand(result))
 

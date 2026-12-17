@@ -51,12 +51,12 @@ describe('Generation event stream', () => {
     await hooks.callHook('kubb:diagnostic', {
       diagnostic: { code: 'KUBB_UNKNOWN', severity: 'error', message: 'broken', cause: new Error('broken') },
     } as unknown as KubbHooks['kubb:diagnostic'][0])
-    await hooks.callHook('kubb:hook:end', { id: 'h1', command: 'echo', success: false, error: new Error('broken') } as unknown as KubbHooks['kubb:hook:end'][0])
+    await hooks.callHook('kubb:command:end', { id: 'h1', command: 'echo', success: false, error: new Error('broken') } as unknown as KubbHooks['kubb:command:end'][0])
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
     expect(events.find((event) => event.type === 'kubb:diagnostic')?.data).toMatchObject([{ stack }])
-    expect(events.find((event) => event.type === 'kubb:hook:end')?.data).toMatchObject([{ error: { stack } }])
+    expect(events.find((event) => event.type === 'kubb:command:end')?.data).toMatchObject([{ error: { stack } }])
   })
 
   it('strips terminal escape codes from error, diagnostic, and hook texts', async () => {
@@ -69,8 +69,8 @@ describe('Generation event stream', () => {
     await hooks.callHook('kubb:diagnostic', {
       diagnostic: { code: 'KUBB_PLUGIN_FAILED', severity: 'error', message: red('broken'), help: red('fix it'), cause: error },
     } as unknown as KubbHooks['kubb:diagnostic'][0])
-    await hooks.callHook('kubb:hook:line', { id: 'h1', line: red('line') } as unknown as KubbHooks['kubb:hook:line'][0])
-    await hooks.callHook('kubb:hook:end', { id: 'h1', command: 'echo', success: false, error } as unknown as KubbHooks['kubb:hook:end'][0])
+    await hooks.callHook('kubb:command:line', { id: 'h1', line: red('line') } as unknown as KubbHooks['kubb:command:line'][0])
+    await hooks.callHook('kubb:command:end', { id: 'h1', command: 'echo', success: false, error } as unknown as KubbHooks['kubb:command:end'][0])
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
@@ -136,10 +136,10 @@ describe('hook events from a command core runs', () => {
     const id = (events[0]?.data.at(0) as { id?: string } | undefined)?.id
     expect(id).toMatch(/^[0-9a-f-]{36}$/)
     expect(events.map((event) => [event.type, event.data.at(0)])).toStrictEqual([
-      ['kubb:hook:start', { id, command: process.execPath, name: undefined, args }],
-      ['kubb:hook:line', { id, line: 'first' }],
-      ['kubb:hook:line', { id, line: 'second' }],
-      ['kubb:hook:end', { id, command: process.execPath, name: undefined, args, success: true, exitCode: undefined, error: undefined }],
+      ['kubb:command:start', { id, command: process.execPath, name: undefined, args }],
+      ['kubb:command:line', { id, line: 'first' }],
+      ['kubb:command:line', { id, line: 'second' }],
+      ['kubb:command:end', { id, command: process.execPath, name: undefined, args, success: true, exitCode: undefined, error: undefined }],
     ])
   })
 

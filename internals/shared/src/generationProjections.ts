@@ -93,11 +93,11 @@ export function createGenerationProjections({ debug = false, positions }: Genera
     'kubb:format:end': () => [],
     'kubb:lint:start': () => [],
     'kubb:lint:end': () => [],
-    'kubb:hooks:start': () => [],
-    'kubb:hooks:end': () => [],
-    'kubb:hook:start': ({ id, command, name, args }) => [{ id, command, name, args: cleanArgs(args) }],
-    'kubb:hook:line': ({ id, line }) => [{ id, line: clean(line) }],
-    'kubb:hook:end': ({ id, command, name, args, success, error, ...result }) => [
+    'kubb:commands:start': () => [],
+    'kubb:commands:end': () => [],
+    'kubb:command:start': ({ id, command, name, args }) => [{ id, command, name, args: cleanArgs(args) }],
+    'kubb:command:line': ({ id, line }) => [{ id, line: clean(line) }],
+    'kubb:command:end': ({ id, command, name, args, success, error, ...result }) => [
       {
         id,
         command,

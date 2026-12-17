@@ -32,7 +32,7 @@ describe('createGenerationProjections', () => {
     const output = path.join(root, 'src', 'gen')
     projections['kubb:generation:start']({ config } as KubbHooks['kubb:generation:start'][0])
 
-    expect(projections['kubb:hook:start']({ id: 'a', command: 'oxfmt', args: [output] })).toStrictEqual([
+    expect(projections['kubb:command:start']({ id: 'a', command: 'oxfmt', args: [output] })).toStrictEqual([
       { id: 'a', command: 'oxfmt', name: undefined, args: [path.join('src', 'gen')] },
     ])
     expect(projections['kubb:success']({ message: `Formatting with oxfmt on ${output} successfully` })[0].message).toBe(
@@ -42,9 +42,22 @@ describe('createGenerationProjections', () => {
 
   it('sends the exit code and the name of a failed command, and counts the unchanged files', () => {
     const projections = createGenerationProjections()
-    const end = { id: 'a', command: 'tsc', name: 'types', args: [], success: false, error: new Error('failed'), exitCode: 2 } as KubbHooks['kubb:hook:end'][0]
+    const end = {
+      id: 'a',
+      command: 'tsc',
+      name: 'types',
+      args: [],
+      success: false,
+      error: new Error('failed'),
+      exitCode: 2,
+    } as KubbHooks['kubb:command:end'][0]
 
-    expect(projections['kubb:hook:end'](end)[0]).toMatchObject({ name: 'types', success: false, exitCode: 2, error: { message: 'failed', stack: undefined } })
+    expect(projections['kubb:command:end'](end)[0]).toMatchObject({
+      name: 'types',
+      success: false,
+      exitCode: 2,
+      error: { message: 'failed', stack: undefined },
+    })
     expect(
       projections['kubb:files:processing:end']({ files: [{}, {}], unchanged: ['a.ts'] } as unknown as KubbHooks['kubb:files:processing:end'][0]),
     ).toStrictEqual([{ total: 2, unchanged: 1 }])

@@ -76,7 +76,6 @@ async function runPostGenerate({
   if (commands.length === 0) return
 
   await hooks.callHook('kubb:commands:start')
-  await hooks.callHook('kubb:hooks:start')
   try {
     for (const entry of commands) {
       const { command, name } = typeof entry === 'string' ? { command: entry, name: undefined } : entry
@@ -90,11 +89,7 @@ async function runPostGenerate({
     }
   } finally {
     // Fires on an abort too, so a listener that opened a phase on start can close it.
-    try {
-      await hooks.callHook('kubb:commands:end')
-    } finally {
-      await hooks.callHook('kubb:hooks:end')
-    }
+    await hooks.callHook('kubb:commands:end')
   }
 }
 

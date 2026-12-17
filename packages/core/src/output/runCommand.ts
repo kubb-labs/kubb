@@ -37,7 +37,7 @@ const KILL_GRACE_MS = 2_000
 
 type LineRelayOptions = { proc: Result; hooks: Hookable<KubbHooks>; id: string }
 
-// Each line fires `kubb:command:line`, then the deprecated `kubb:hook:line`.
+// Each line fires `kubb:command:line`, in order.
 class LineRelay {
   #lines: Promise<void> = Promise.resolve()
   #error: Error | null = null
@@ -46,11 +46,7 @@ class LineRelay {
     for (const input of [proc.process?.stdout, proc.process?.stderr]) {
       if (!input) continue
       createInterface({ input }).on('line', (line) => {
-        this.#lines = this.#lines
-          .then(() => hooks.callHook('kubb:command:line', { id, line }))
-          .catch((error) => this.#keep(error))
-          .then(() => hooks.callHook('kubb:hook:line', { id, line }))
-          .catch((error) => this.#keep(error))
+        this.#lines = this.#lines.then(() => hooks.callHook('kubb:command:line', { id, line })).catch((error) => this.#keep(error))
       })
     }
   }
@@ -70,7 +66,7 @@ class LineRelay {
 
 // Lines are only read when a logger listens, so a quiet host does not pay to iterate them.
 function createLineRelay({ proc, hooks, id }: LineRelayOptions): LineRelay | undefined {
-  if (hooks.listenerCount('kubb:command:line') === 0 && hooks.listenerCount('kubb:hook:line') === 0) return undefined
+  if (hooks.listenerCount('kubb:command:line') === 0) return undefined
   return new LineRelay({ proc, hooks, id })
 }
 
@@ -103,7 +99,6 @@ export async function runCommand({ hooks, command, args = [], name, cwd = host.c
   const id = randomUUID()
   const start = { id, command, name, args }
   await hooks.callHook('kubb:command:start', start)
-  await hooks.callHook('kubb:hook:start', start)
 
   const proc = x(command, [...args], {
     signal,
@@ -113,7 +108,6 @@ export async function runCommand({ hooks, command, args = [], name, cwd = host.c
   const result = await settle(proc, hooks, id, [command, ...args].join(' '))
   const end = { id, command, name, args, ...result }
   await hooks.callHook('kubb:command:end', end)
-  await hooks.callHook('kubb:hook:end', end)
 
   return result
 }

@@ -26,23 +26,23 @@ function run({ commandFails = false } = {}): Array<RunLogEvent> {
     at('kubb:build:end', [{ files: [], outputDir: './src/gen' }]),
     at('kubb:format:start', []),
     at('kubb:info', [{ message: 'Auto-detected formatter: oxfmt' }], 10),
-    at('kubb:hook:start', [{ id: 'a', command: 'oxfmt', args: ['src/gen'] }]),
-    at('kubb:hook:line', [{ id: 'a', line: 'Finished in 3ms' }], 50),
-    at('kubb:hook:end', [{ id: 'a', command: 'oxfmt', args: ['src/gen'], success: true }], 10),
+    at('kubb:command:start', [{ id: 'a', command: 'oxfmt', args: ['src/gen'] }]),
+    at('kubb:command:line', [{ id: 'a', line: 'Finished in 3ms' }], 50),
+    at('kubb:command:end', [{ id: 'a', command: 'oxfmt', args: ['src/gen'], success: true }], 10),
     at('kubb:success', [{ message: 'Formatting with oxfmt on src/gen successfully' }]),
     at('kubb:format:end', []),
-    at('kubb:hooks:start', []),
-    at('kubb:hook:start', [{ id: 'b', command: 'tsc', name: 'types', args: ['--noEmit'] }]),
-    at('kubb:hook:line', [{ id: 'b', line: 'error TS1' }], 20),
+    at('kubb:commands:start', []),
+    at('kubb:command:start', [{ id: 'b', command: 'tsc', name: 'types', args: ['--noEmit'] }]),
+    at('kubb:command:line', [{ id: 'b', line: 'error TS1' }], 20),
     ...(commandFails
       ? [
-          at('kubb:hook:end', [
+          at('kubb:command:end', [
             { id: 'b', command: 'tsc', name: 'types', success: false, exitCode: 2, error: { message: '`tsc --noEmit` exited with code 2' } },
           ]),
           at('kubb:diagnostic', [{ code: 'KUBB_POST_GENERATE_FAILED', severity: 'error', message: 'Post-generate command failed', help: 'Check the tool.' }]),
         ]
-      : [at('kubb:hook:end', [{ id: 'b', command: 'tsc', name: 'types', success: true }])]),
-    at('kubb:hooks:end', [], 1),
+      : [at('kubb:command:end', [{ id: 'b', command: 'tsc', name: 'types', success: true }])]),
+    at('kubb:commands:end', [], 1),
     at('kubb:generation:end', []),
     at('kubb:generation:summary', [
       { duration: 176, fileCount: 3, failedPlugins: 0, status: commandFails ? 'failed' : 'success', errors: commandFails ? 1 : 0, warnings: 0 },

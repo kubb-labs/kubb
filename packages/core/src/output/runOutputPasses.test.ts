@@ -42,12 +42,12 @@ function record(hooks: Hookable<KubbHooks>): {
   hooks.hook('kubb:success', ({ message }) => {
     successes.push(message)
   })
-  for (const name of ['kubb:format:start', 'kubb:format:end', 'kubb:lint:start', 'kubb:lint:end', 'kubb:hooks:start', 'kubb:hooks:end'] as const) {
+  for (const name of ['kubb:format:start', 'kubb:format:end', 'kubb:lint:start', 'kubb:lint:end', 'kubb:commands:start', 'kubb:commands:end'] as const) {
     hooks.hook(name, () => {
       names.push(name)
     })
   }
-  hooks.hook('kubb:hook:start', (ctx) => {
+  hooks.hook('kubb:command:start', (ctx) => {
     starts.push(ctx)
   })
   hooks.hook('kubb:diagnostic', ({ diagnostic }) => {
@@ -75,7 +75,7 @@ describe('runOutputPasses', () => {
     const diagnostics = await runOutputPasses({ config, outputPath: '/nowhere', hooks })
 
     expect(diagnostics).toStrictEqual([])
-    expect(seen.names).toStrictEqual(['kubb:hooks:start', 'kubb:hooks:end'])
+    expect(seen.names).toStrictEqual(['kubb:commands:start', 'kubb:commands:end'])
     expect(seen.starts.map((ctx) => ({ command: ctx.command, name: ctx.name }))).toStrictEqual([
       { command: node, name: undefined },
       { command: node, name: 'types' },
@@ -84,7 +84,7 @@ describe('runOutputPasses', () => {
     expect(seen.successes[1]).toContain('types')
   })
 
-  it('still emits kubb:hooks:end when the run is aborted between commands', async () => {
+  it('still emits kubb:commands:end when the run is aborted between commands', async () => {
     const hooks = new Hookable<KubbHooks>()
     const seen = record(hooks)
     const controller = new AbortController()
@@ -93,35 +93,17 @@ describe('runOutputPasses', () => {
 
     await expect(runOutputPasses({ config, outputPath: '/nowhere', hooks, signal: controller.signal })).rejects.toThrow()
 
-    expect(seen.names).toStrictEqual(['kubb:hooks:start', 'kubb:hooks:end'])
+    expect(seen.names).toStrictEqual(['kubb:commands:start', 'kubb:commands:end'])
   })
 
-  it('emits kubb:commands:start and kubb:commands:end before the deprecated kubb:hooks:* names', async () => {
+  it('rethrows when a kubb:commands:end listener rejects', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const names: Array<string> = []
-    for (const name of ['kubb:commands:start', 'kubb:hooks:start', 'kubb:commands:end', 'kubb:hooks:end'] as const) {
-      hooks.hook(name, () => {
-        names.push(name)
-      })
-    }
-    const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`] })
-
-    await runOutputPasses({ config, outputPath: '/nowhere', hooks })
-
-    expect(names).toStrictEqual(['kubb:commands:start', 'kubb:hooks:start', 'kubb:commands:end', 'kubb:hooks:end'])
-  })
-
-  it('still emits kubb:hooks:end and rethrows when a kubb:commands:end listener rejects', async () => {
-    const hooks = new Hookable<KubbHooks>()
-    const seen = record(hooks)
     hooks.hook('kubb:commands:end', () => {
       throw new Error('listener failed')
     })
     const config = makeConfig({ postGenerate: [`"${node}" -e "process.exit(0)"`] })
 
     await expect(runOutputPasses({ config, outputPath: '/nowhere', hooks })).rejects.toThrow('Error in async listener for "kubb:commands:end"')
-
-    expect(seen.names).toStrictEqual(['kubb:hooks:start', 'kubb:hooks:end'])
   })
 
   it('reports a failing postGenerate command as a coded diagnostic and keeps going', async () => {

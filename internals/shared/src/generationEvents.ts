@@ -26,11 +26,11 @@ export const generationEventTypes = [
   'kubb:format:end',
   'kubb:lint:start',
   'kubb:lint:end',
-  'kubb:hooks:start',
-  'kubb:hooks:end',
-  'kubb:hook:start',
-  'kubb:hook:line',
-  'kubb:hook:end',
+  'kubb:commands:start',
+  'kubb:commands:end',
+  'kubb:command:start',
+  'kubb:command:line',
+  'kubb:command:end',
 ] as const satisfies ReadonlyArray<keyof KubbHooks>
 
 /**
@@ -109,12 +109,12 @@ export type GenerationEventPayloads = {
   'kubb:format:end': []
   'kubb:lint:start': []
   'kubb:lint:end': []
-  'kubb:hooks:start': []
-  'kubb:hooks:end': []
+  'kubb:commands:start': []
+  'kubb:commands:end': []
   /** `name` is the label of a named `output.postGenerate` command. Paths in `args` are relative to the project root. */
-  'kubb:hook:start': [ctx: { id?: string; command: string; name?: string; args?: Array<string> }]
-  'kubb:hook:line': [ctx: { id: string; line: string }]
-  'kubb:hook:end': [
+  'kubb:command:start': [ctx: { id?: string; command: string; name?: string; args?: Array<string> }]
+  'kubb:command:line': [ctx: { id: string; line: string }]
+  'kubb:command:end': [
     ctx: {
       id?: string
       command: string
