@@ -2,12 +2,13 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { Diagnostics, getInputKind } from '@kubb/core'
 import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
-import type { GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
+import type { GenerationEventPayloads, GenerationEventType, GenerationHookPayloads, GenerationHookType } from './generationEvents.ts'
+import { upgradeEvent } from './upgradeEvent.ts'
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
 
 // One serializer per published hook. A hook without one fails to compile.
-type Serializers = { [TType in GenerationEventType]: (...args: KubbHooks[TType]) => GenerationEventPayloads[TType] }
+type Serializers = { [TType in GenerationHookType]: (...args: KubbHooks[TType]) => GenerationHookPayloads[TType] }
 
 export type EventSerializerOptions = {
   /**
@@ -19,6 +20,11 @@ export type EventSerializerOptions = {
    */
   diagnosticPositions?: WeakMap<Diagnostic, DiagnosticPosition>
 }
+
+/**
+ * A generation event before it gets its envelope: the name and the payload.
+ */
+export type SerializedEvent = { [TType in GenerationEventType]: { type: TType; data: GenerationEventPayloads[TType] } }[GenerationEventType]
 
 export type RootPatternOptions = {
   root: string
@@ -155,10 +161,9 @@ function createSerializers({ debug = false, diagnosticPositions }: EventSerializ
 }
 
 /**
- * Turns a Kubb hook's live context into the JSON-safe payload of a `GenerationEvent`. The Kubb Studio stream sends the
- * payloads, and the CLI feeds them to a `Timeline`, so both read the same facts. Every text a plugin or child process
- * wrote has its terminal escape codes stripped, and the project root is cut from the paths in messages and command
- * arguments.
+ * Turns a Kubb hook's live context into a JSON-safe `GenerationEvent`. The Kubb Studio stream sends the events, and
+ * the CLI feeds them to a `Timeline`, so both read the same facts. Every text a plugin or child process wrote has its
+ * terminal escape codes stripped, and the project root is cut from the paths in messages and command arguments.
  */
 class EventSerializer {
   readonly #serializers: Serializers
@@ -168,11 +173,20 @@ class EventSerializer {
   }
 
   /**
-   * The wire payload of one hook call. A `kubb:build:start` or `kubb:generation:start` also sets the project root the
-   * later payloads are made relative to.
+   * The payload of one hook call, under the hook's own name. A `kubb:build:start` or `kubb:generation:start` also sets
+   * the project root the later payloads are made relative to.
+   *
+   * @deprecated Removed in Kubb v6. Use `toEvent`, which names the event as `generationEventTypes` does.
    */
-  serialize<TType extends GenerationEventType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationEventPayloads[TType] {
+  serialize<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationHookPayloads[TType] {
     return this.#serializers[type](...args)
+  }
+
+  /**
+   * The event of one hook call, or `null` for a hook that sends none, such as `kubb:lifecycle:start`.
+   */
+  toEvent<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): SerializedEvent | null {
+    return upgradeEvent({ type, data: this.serialize({ type, args }) }) as SerializedEvent | null
   }
 }
 
@@ -184,7 +198,7 @@ export type { EventSerializer }
  * @example
  * ```ts
  * const serializer = createEventSerializer({ debug: true })
- * hooks.hook('kubb:info', (ctx) => send({ type: 'kubb:info', data: serializer.serialize({ type: 'kubb:info', args: [ctx] }) }))
+ * hooks.hook('kubb:info', (ctx) => send(serializer.toEvent({ type: 'kubb:info', args: [ctx] })))
  * ```
  */
 export function createEventSerializer(options: EventSerializerOptions = {}): EventSerializer {

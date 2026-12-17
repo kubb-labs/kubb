@@ -1,7 +1,16 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
 import type { FileChange } from '@kubb/core'
-import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, GenerationEvent, PublishedBuild } from '@internals/shared'
+import type {
+  ConfigEdit,
+  ConfigEditOutcome,
+  ConfigFileView,
+  ConfigRef,
+  DeprecatedGenerationEvent,
+  ExtensionEntry,
+  GenerationEvent,
+  PublishedBuild,
+} from '@internals/shared'
 
 // The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
@@ -65,8 +74,21 @@ export type JSONKubbConfig = {
   config?: ConfigRef
 }
 
-export { createTimeline, generationEventTypes } from '@internals/shared'
-export type { GenerationEvent, GenerationEventPayloads, GenerationEventType, Step, StepKey, StepLine, Timeline } from '@internals/shared'
+export { createTimeline, deprecatedGenerationEventTypes, generationEventTypes, generationHookTypes, upgradeEvent } from '@internals/shared'
+export type {
+  DeprecatedGenerationEvent,
+  DeprecatedGenerationEventType,
+  GenerationEvent,
+  GenerationEventPayloads,
+  GenerationEventType,
+  GenerationHookPayloads,
+  GenerationHookType,
+  GenerationStep,
+  Step,
+  StepKey,
+  StepLine,
+  Timeline,
+} from '@internals/shared'
 
 /**
  * Asks the runner to run one generation. `run.id` tags every event the run emits so a caller
@@ -292,7 +314,7 @@ export type RunnerMessage = ValueOf<typeof RunnerMessage>
  * read `events()` while `result()` is still pending and `cancel()` stops it early.
  */
 export type Run<TResult> = {
-  events: () => Promise<ReadableStream<GenerationEvent>>
+  events: () => Promise<ReadableStream<GenerationEvent | DeprecatedGenerationEvent>>
   result: () => Promise<TResult>
   cancel: () => Promise<void>
 }

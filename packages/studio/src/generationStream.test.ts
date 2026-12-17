@@ -30,6 +30,23 @@ describe('Generation event stream', () => {
     await expect(reader.read()).resolves.toStrictEqual({ done: true, value: undefined })
   })
 
+  it('sends the newer event names on version 2, and nothing for a hook they leave out', async () => {
+    const hooks = new Hookable<KubbHooks>()
+    const generation = createGenerationStream({ hooks, runId: 'run-1', eventVersion: 2 })
+    const reader = generation.stream.getReader()
+    const reading = reader.read()
+
+    await hooks.callHook('kubb:lifecycle:end')
+    await hooks.callHook('kubb:format:start')
+    await generation.close()
+
+    await expect(reading).resolves.toStrictEqual({
+      done: false,
+      value: { version: 2, run: { id: 'run-1' }, type: 'kubb:step:start', data: [{ step: 'format' }], timestamp: expect.any(Number) },
+    })
+    await expect(reader.read()).resolves.toStrictEqual({ done: true, value: undefined })
+  })
+
   it('sends error stacks only in debug mode', async () => {
     const hooks = new Hookable<KubbHooks>()
     const generation = new GenerationStream({ hooks, runId: 'run-1', debug: true })

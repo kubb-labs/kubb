@@ -1,6 +1,6 @@
 import { styleText } from 'node:util'
-import { createEventSerializer, createTimeline, generationEventTypes } from '@internals/shared'
-import type { EventSerializer, GenerationEventType, Step, StepLine, Timeline } from '@internals/shared'
+import { createEventSerializer, createTimeline, generationHookTypes } from '@internals/shared'
+import type { EventSerializer, GenerationHookType, Step, StepLine, Timeline } from '@internals/shared'
 import { formatMs } from '@internals/utils'
 import { logLevel as logLevelMap } from '@kubb/core'
 import type { KubbHooks } from '@kubb/core'
@@ -42,7 +42,7 @@ class TimelineView {
     }
 
     const serializer = createEventSerializer()
-    for (const type of generationEventTypes) this.#recordEvent({ type, serializer })
+    for (const type of generationHookTypes) this.#recordEvent({ type, serializer })
 
     ctx.onRun('kubb:build:start', ({ nodeCounts }) => {
       this.#nodeProgress.total = nodeCounts.schemas + nodeCounts.operations
@@ -63,11 +63,12 @@ class TimelineView {
     this.#nodeProgress = { total: 0, visited: new Set(), drawnAt: 0 }
   }
 
-  #recordEvent<TType extends GenerationEventType>({ type, serializer }: { type: TType; serializer: EventSerializer }): void {
+  #recordEvent<TType extends GenerationHookType>({ type, serializer }: { type: TType; serializer: EventSerializer }): void {
     this.#ctx.onRun(type, (...args: KubbHooks[TType]) => {
       // A new generation starts the timeline over, and the terminal prints its steps from the first one.
       if (type === 'kubb:generation:start') this.reset()
-      this.#timeline.push({ type, data: serializer.serialize({ type, args }), timestamp: Date.now() })
+      const event = serializer.toEvent({ type, args })
+      if (event) this.#timeline.push({ ...event, timestamp: Date.now() })
       // The generation feature opens the config's group first, then starts the spinner on the parse step.
       if (type !== 'kubb:generation:start') this.#redraw()
     })

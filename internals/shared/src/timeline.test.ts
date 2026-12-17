@@ -5,13 +5,15 @@ import { Hookable, memoryStorage, runOutputPasses } from '@kubb/core'
 import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEventSerializer } from './eventSerializer.ts'
-import { generationEventTypes } from './generationEvents.ts'
-import type { GenerationEvent } from './generationEvents.ts'
+import { generationHookTypes } from './generationEvents.ts'
+import type { DeprecatedGenerationEvent, GenerationEvent } from './generationEvents.ts'
 import { createTimeline } from './timeline.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
 
-type At = <TType extends GenerationEvent['type']>(type: TType, data: Extract<GenerationEvent, { type: TType }>['data'], ms?: number) => TimelineEvent
+type AnyEvent = GenerationEvent | DeprecatedGenerationEvent
+
+type At = <TType extends AnyEvent['type']>(type: TType, data: Extract<AnyEvent, { type: TType }>['data'], ms?: number) => TimelineEvent
 
 // Each run gets its own clock, so the cases never share a timestamp.
 function createClock(): At {
@@ -158,7 +160,33 @@ describe('createTimeline', () => {
     expect(headings(events.slice(0, 5)).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
     expect(headings(events.slice(0, 8)).at(-1)).toStrictEqual(['running', 'Writing files', '1/3', undefined])
     expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt', undefined])
-    expect(headings(events.slice(0, -1)).at(-1)).toStrictEqual(['running', 'Finishing', undefined, undefined])
+  })
+
+  it('reads a run under the newer names the same as under the older ones', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:generation:start', [{ name: 'petStore', plugins: 1 }]),
+      at('kubb:step:end', [{ step: 'parse', config: {}, adapter: { name: 'oas' }, title: 'Pet Store' }], 40),
+      at('kubb:action:start', [{ id: 'plugin:plugin-ts', step: 'plugins', name: 'plugin-ts' }]),
+      at('kubb:action:end', [{ id: 'plugin:plugin-ts', step: 'plugins', name: 'plugin-ts', duration: 12, success: true }], 12),
+      at('kubb:step:start', [{ step: 'files', total: 2 }]),
+      at('kubb:step:progress', [{ step: 'files', completed: 1, total: 2, items: ['pet.ts'] }], 3),
+      at('kubb:step:end', [{ step: 'files', total: 2, unchanged: 1 }], 3),
+      at('kubb:step:start', [{ step: 'commands' }]),
+      at('kubb:action:start', [{ id: '1', command: 'tsc', args: ['--noEmit'] }]),
+      at('kubb:action:end', [{ id: '1', command: 'tsc', args: ['--noEmit'], success: false, exitCode: 2 }], 20),
+      at('kubb:step:end', [{ step: 'commands' }]),
+      at('kubb:message', [{ level: 'warn', message: 'Check the output' }]),
+      at('kubb:result', [{ duration: 78, fileCount: 2, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 }]),
+    ]
+
+    expect(headings(events)).toStrictEqual([
+      ['done', 'Parsed spec', 'Pet Store', 40],
+      ['done', 'Ran 1 plugin', undefined, 12],
+      ['done', 'Wrote 1 file', '1 unchanged', 6],
+      ['failed', 'Post-generate command failed', undefined, 20],
+      ['failed', 'Generation failed', '1 error', 78],
+    ])
   })
 
   it('puts a located problem that no step owns under the result, with where it sits, the fix, and the docs', () => {
@@ -331,7 +359,7 @@ describe('createTimeline', () => {
       const hooks = new Hookable<KubbHooks>()
       const serializer = createEventSerializer()
       const events: Array<TimelineEvent> = []
-      for (const type of generationEventTypes) {
+      for (const type of generationHookTypes) {
         hooks.hook(type, (...args: Array<unknown>) => {
           events.push({ type, data: serializer.serialize({ type, args: args as KubbHooks[typeof type] }), timestamp: 0 })
         })

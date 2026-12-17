@@ -28,6 +28,7 @@ import {
   type ConfigRef,
   type GenerateInput,
   type GenerateResult,
+  type DeprecatedGenerationEvent,
   type GenerationEvent,
   type Run,
 } from './protocol.ts'
@@ -56,7 +57,11 @@ export type GenerationContext = {
   logCommand: (command: 'generate', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
 }
 
-export type GenerationRunTargetOptions<TResult = GenerateResult> = { stream: ReadableStream<GenerationEvent>; result: Promise<TResult>; stop: () => void }
+export type GenerationRunTargetOptions<TResult = GenerateResult> = {
+  stream: ReadableStream<GenerationEvent | DeprecatedGenerationEvent>
+  result: Promise<TResult>
+  stop: () => void
+}
 
 /** The RPC target of a generation or a build in flight. */
 export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget implements Run<TResult> {

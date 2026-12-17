@@ -98,3 +98,24 @@ v6 types a template's `ctx.printer` as possibly `undefined`, as at runtime witho
 | `@kubb/renderer-jsx` | `JSDoc` type                                              | `JSDocNode` from `@kubb/ast`             |
 | `@kubb/parser-ts`    | `TsNode` passed to `print` (warns `KUBB_PRINT_TS_NODE`)   | Printed strings                          |
 | `unplugin-kubb`      | `Options` type                                            | `UnpluginKubbOptions`                    |
+
+### Run events in `@kubb/studio/protocol` {#run-events}
+
+A runner's older event names are deprecated. `createTimeline` still reads them, and `upgradeEvent` turns one into its newer form.
+
+| Deprecated event                                                                                 | Use instead                                              |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `kubb:build:start`                                                                               | `kubb:step:end` with `step: 'parse'`                     |
+| `kubb:build:end`                                                                                 | `kubb:step:end` with `step: 'plugins'`                   |
+| `kubb:files:processing:start`, `kubb:format:start`, `kubb:lint:start`, `kubb:commands:start`     | `kubb:step:start` with the `step`                        |
+| `kubb:files:processing:update`                                                                   | `kubb:step:progress` with `step: 'files'`                |
+| `kubb:files:processing:end`, `kubb:format:end`, `kubb:lint:end`, `kubb:commands:end`             | `kubb:step:end` with the `step`                          |
+| `kubb:plugin:start`, `kubb:command:start`                                                        | `kubb:action:start`                                      |
+| `kubb:command:line`                                                                              | `kubb:action:line`                                       |
+| `kubb:plugin:end`, `kubb:command:end`                                                            | `kubb:action:end`                                        |
+| `kubb:info`, `kubb:success`, `kubb:warn`, `kubb:error`                                           | `kubb:message` with a `level`                            |
+| `kubb:generation:summary`                                                                        | `kubb:result`                                            |
+| `kubb:generation:end`, `kubb:lifecycle:start`, `kubb:lifecycle:end`                              | Nothing. `kubb:result` ends the run.                     |
+| `serializer.serialize({ type, args })`, `GenerationHookPayloads`, `DeprecatedGenerationEvent`    | `serializer.toEvent({ type, args })`, `GenerationEvent`  |
+
+The Kubb hooks a plugin or logger listens to, such as `kubb:format:start`, keep their names. Only the events a runner sends to Kubb Studio change.

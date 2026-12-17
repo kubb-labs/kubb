@@ -1,10 +1,10 @@
 import type { KubbHooks } from '@kubb/core'
 
 /**
- * The public, JSON-safe subset of Kubb lifecycle hooks. The core registry remains extensible.
- * Adding a core hook does not publish it to Studio until it is listed here and serialized in `eventSerializer.ts`.
+ * The Kubb lifecycle hooks a run publishes. The core registry remains extensible.
+ * Adding a core hook does not publish it until it is listed here and serialized in `eventSerializer.ts`.
  */
-export const generationEventTypes = [
+export const generationHookTypes = [
   'kubb:plugin:start',
   'kubb:plugin:end',
   'kubb:build:start',
@@ -34,15 +34,15 @@ export const generationEventTypes = [
 ] as const satisfies ReadonlyArray<keyof KubbHooks>
 
 /**
- * One of the lifecycle hooks {@link generationEventTypes} publishes.
+ * One of the lifecycle hooks {@link generationHookTypes} publishes.
  */
-export type GenerationEventType = (typeof generationEventTypes)[number]
+export type GenerationHookType = (typeof generationHookTypes)[number]
 
 /**
- * The JSON-safe payload each published event carries. These are flattened on purpose: a core hook
+ * The JSON-safe payload of each published hook. These are flattened on purpose: a core hook
  * context holds live objects (a `Config`, a `Storage`) that cannot cross the wire.
  */
-export type GenerationEventPayloads = {
+export type GenerationHookPayloads = {
   'kubb:plugin:start': [ctx: { plugin: { name: string } }]
   'kubb:plugin:end': [ctx: { plugin: { name: string }; duration: number; success: boolean }]
   'kubb:build:start': [
@@ -145,13 +145,112 @@ export type GenerationEventPayloads = {
 }
 
 /**
- * Versioned envelope around one lifecycle event. Cap'n Web streams preserve the order the runner
- * emitted them in, so the receiver replays a run by reading the stream straight through.
+ * A step a run reports on. The result is not one: `kubb:result` ends the run.
+ */
+export type GenerationStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands'
+
+/**
+ * The event names a run sends. A step or an action says which one it is about in its payload, so a new step needs no
+ * new name.
+ */
+export const generationEventTypes = [
+  'kubb:generation:start',
+  'kubb:step:start',
+  'kubb:step:progress',
+  'kubb:step:end',
+  'kubb:action:start',
+  'kubb:action:line',
+  'kubb:action:end',
+  'kubb:message',
+  'kubb:diagnostic',
+  'kubb:result',
+] as const
+
+/**
+ * One of the event names in {@link generationEventTypes}.
+ */
+export type GenerationEventType = (typeof generationEventTypes)[number]
+
+/**
+ * The event names an older runner sends. `upgradeEvent` turns each into its {@link generationEventTypes} form.
+ *
+ * @deprecated Removed in Kubb v6. Send and read the names in `generationEventTypes`.
+ */
+export const deprecatedGenerationEventTypes = generationHookTypes.filter(
+  (type): type is DeprecatedGenerationEventType => type !== 'kubb:generation:start' && type !== 'kubb:diagnostic',
+)
+
+/**
+ * One of the event names in {@link deprecatedGenerationEventTypes}.
+ *
+ * @deprecated Removed in Kubb v6. Use `GenerationEventType`.
+ */
+export type DeprecatedGenerationEventType = Exclude<GenerationHookType, 'kubb:generation:start' | 'kubb:diagnostic'>
+
+/**
+ * The JSON-safe payload of each event in {@link generationEventTypes}.
+ */
+export type GenerationEventPayloads = {
+  'kubb:generation:start': GenerationHookPayloads['kubb:generation:start']
+  /**
+   * `total` counts what the step works through, such as the files to write.
+   */
+  'kubb:step:start': [ctx: { step: GenerationStep; total?: number }]
+  /**
+   * How far a running step is. `items` names what it just finished, such as the files it wrote.
+   */
+  'kubb:step:progress': [ctx: { step: GenerationStep; completed?: number; total?: number; items?: Array<string> }]
+  /**
+   * A step ended. The parse step carries what it read, the plugins step the files it built, and the files step how
+   * many it wrote and left unchanged.
+   */
+  'kubb:step:end': [
+    ctx: { step: GenerationStep } & Partial<
+      GenerationHookPayloads['kubb:build:start'][0] & GenerationHookPayloads['kubb:build:end'][0] & GenerationHookPayloads['kubb:files:processing:end'][0]
+    >,
+  ]
+  /**
+   * One plugin or one command started. A plugin names its `step`. A command runs in the step that is open.
+   */
+  'kubb:action:start': [ctx: { id?: string; step?: GenerationStep; name?: string; command?: string; args?: Array<string> }]
+  'kubb:action:line': [ctx: { id: string; line: string }]
+  /**
+   * `duration` is the plugin's own time in milliseconds. `exitCode` is set for a command that ran and failed.
+   */
+  'kubb:action:end': [
+    ctx: {
+      id?: string
+      step?: GenerationStep
+      name?: string
+      command?: string
+      args?: Array<string>
+      success: boolean
+      duration?: number
+      exitCode?: number
+      error?: { message: string; stack?: string }
+    },
+  ]
+  'kubb:message': [ctx: { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string; stack?: string }]
+  'kubb:diagnostic': GenerationHookPayloads['kubb:diagnostic']
+  /**
+   * The run ended. `errors` and `warnings` count its problems.
+   */
+  'kubb:result': GenerationHookPayloads['kubb:generation:summary']
+}
+
+/**
+ * An event under a name an older runner sends, in the version 1 envelope.
+ *
+ * @deprecated Removed in Kubb v6. Use `GenerationEvent`.
+ */
+export type DeprecatedGenerationEvent = {
+  [TType in GenerationHookType]: { type: TType; data: GenerationHookPayloads[TType] }
+}[GenerationHookType] & { version: 1; run: { id: string }; timestamp: number }
+
+/**
+ * Versioned envelope around one event. Cap'n Web streams preserve the order the runner emitted them in, so the
+ * receiver replays a run by reading the stream straight through.
  */
 export type GenerationEvent = {
   [TType in GenerationEventType]: { type: TType; data: GenerationEventPayloads[TType] }
-}[GenerationEventType] & {
-  version: 1
-  run: { id: string }
-  timestamp: number
-}
+}[GenerationEventType] & { version: 2; run: { id: string }; timestamp: number }

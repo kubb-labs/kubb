@@ -48,10 +48,20 @@ export {
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
-export { generationEventTypes } from './generationEvents.ts'
-export type { GenerationEvent, GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
+export { deprecatedGenerationEventTypes, generationEventTypes, generationHookTypes } from './generationEvents.ts'
+export type {
+  DeprecatedGenerationEvent,
+  DeprecatedGenerationEventType,
+  GenerationEvent,
+  GenerationEventPayloads,
+  GenerationEventType,
+  GenerationHookPayloads,
+  GenerationHookType,
+  GenerationStep,
+} from './generationEvents.ts'
+export { upgradeEvent } from './upgradeEvent.ts'
 export { createEventSerializer } from './eventSerializer.ts'
-export type { EventSerializer, EventSerializerOptions } from './eventSerializer.ts'
+export type { EventSerializer, EventSerializerOptions, SerializedEvent } from './eventSerializer.ts'
 export { createTimeline } from './timeline.ts'
 export type { Step, StepKey, StepLine, Timeline } from './timeline.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'
