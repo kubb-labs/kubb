@@ -93,30 +93,15 @@ npx kubb generate
 
 Kubb writes this tree:
 
-:::file-tree
----
-
-tree:
-
-- name: src
-  type: dir
-  children:
-  - name: gen
-    type: dir
-    children:
-    - name: .kubb
-      type: dir
-    - name: clients
-      type: dir
-      children:
-      - name: getPetById.ts
-    - name: models
-      type: dir
-      children:
-      - name: Pet.ts
-
----
-:::
+```tree
+src/
+└── gen/
+    ├── .kubb/
+    ├── clients/
+    │   └── getPetById.ts
+    └── models/
+        └── Pet.ts
+```
 
 ## Change the spec {#_5-regenerate-after-a-change}
 

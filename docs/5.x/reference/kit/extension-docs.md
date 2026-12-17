@@ -40,7 +40,7 @@ Start each file with a `#` title line, no frontmatter, then the description para
 
 ## Markdown
 
-Use absolute `https://` link and image URLs. A fence can carry a title, such as ` ```ts [kubb.config.ts] `. Validation reports what does not render.
+Use absolute `https://` link and image URLs. A fence can carry a title, such as ` ```ts [kubb.config.ts] `. A ` ```tree ` fence renders a file structure as a file tree. Validation reports what does not render.
 
 | Renders                                                                                                     | Does not render                                                        |
 | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
