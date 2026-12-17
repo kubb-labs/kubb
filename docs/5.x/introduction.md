@@ -51,7 +51,7 @@ export default defineConfig({
 - New to Kubb: [Generate your first client](/docs/5.x/tutorials/quickstart) or [Installation](/docs/5.x/introduction/installation).
 - Pick a stack: [Configure generation](/docs/5.x/how-to/recipes).
 - Change names or generated code: [resolvers](/docs/5.x/how-to/customize#resolvers), [macros](/docs/5.x/how-to/customize#macros), and [printers](/docs/5.x/how-to/customize#printers).
-- Generate elsewhere: [build tools](/docs/5.x/integrations/build-tools), [CI](/docs/5.x/integrations/ci), [Studio](/docs/5.x/integrations/studio), and [AI assistants](/docs/5.x/ai).
+- Generate elsewhere: [build tools](/docs/5.x/integrations/build-tools), [CI](https://kubb.studio/docs/builds/publish-from-ci), [Studio](https://kubb.studio/docs/runners/connect-a-project), and [AI assistants](/docs/5.x/ai).
 - Build a plugin: [Create a plugin](/docs/5.x/tutorials/creating-plugins).
 - Reference: [Configuration](/docs/5.x/reference/configuration), [commands](/docs/5.x/reference/commands/), and [Kit API](/docs/5.x/reference/kit).
 - Understand or compare: [Architecture](/docs/5.x/introduction/architecture), [Comparison](/docs/5.x/introduction/comparison).

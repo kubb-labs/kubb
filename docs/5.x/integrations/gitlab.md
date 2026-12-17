@@ -11,7 +11,7 @@ navigation:
 
 # Publish Kubb builds with GitLab CI
 
-A GitLab job runs `kubb studio build` on each merge request and protected branch, and needs the [prerequisites](/docs/5.x/integrations/ci#prerequisites) and a committed npm lockfile. [CI builds](/docs/5.x/integrations/ci#install-the-build) covers review and install.
+A GitLab job runs `kubb studio build` on each merge request and protected branch, and needs the [prerequisites](https://kubb.studio/docs/builds/publish-from-ci#prerequisites) and a committed npm lockfile. [CI builds](https://kubb.studio/docs/builds/publish-from-ci#install-the-build) covers review and install.
 
 ## Add the job
 
@@ -37,7 +37,7 @@ The second rule builds protected branches such as `main`, so merge requests have
 > Merge request pipelines get no protected variables by default. In GitLab 18.1 or later, select **Allow merge request pipelines to access protected variables and runners** under **Settings › CI/CD › Variables**. The pipeline then gets `KUBB_TOKEN` when both branches are protected in one project and its user can merge into the target ([details](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#control-access-to-protected-variables-and-runners)).
 
 > [!WARNING]
-> A merge request build is a [release](/docs/5.x/integrations/ci#build-versions) that becomes `latest`, and fails unless its version beats the last release. For a preview, pass a higher prerelease, such as `--package-version 1.2.1-mr.$CI_MERGE_REQUEST_IID.$CI_PIPELINE_IID`.
+> A merge request build is a [release](https://kubb.studio/docs/builds/publish-from-ci#build-versions) that becomes `latest`, and fails unless its version beats the last release. For a preview, pass a higher prerelease, such as `--package-version 1.2.1-mr.$CI_MERGE_REQUEST_IID.$CI_PIPELINE_IID`.
 
 > [!WARNING]
 > Kubb names a branch build after its GitLab slug, so `release/1.0` and `release-1.0` share a build. Keep protected branch slugs distinct.

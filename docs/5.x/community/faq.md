@@ -50,7 +50,7 @@ Either works. Commit the output so CI can skip generation, or ignore the output 
 :::
 
 :::accordion-item{label="Can Kubb generate during my build or in CI?"}
-Yes, with [build tool plugins](/docs/5.x/integrations/build-tools) and [CI builds](/docs/5.x/integrations/ci), which publish a package per pull request.
+Yes, with [build tool plugins](/docs/5.x/integrations/build-tools) and [CI builds](https://kubb.studio/docs/builds/publish-from-ci), which publish a package per pull request.
 :::
 
 ::

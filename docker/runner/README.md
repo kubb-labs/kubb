@@ -145,7 +145,7 @@ The same image is on GitHub Container Registry as `ghcr.io/kubb-labs/kubb-runner
 
 ## Links
 
-- [Kubb Studio docs](https://kubb.dev/docs/5.x/integrations/studio)
+- [Kubb Studio docs](https://kubb.studio/docs/runners/connect-a-project)
 - [Source](https://github.com/kubb-labs/kubb/tree/main/docker/runner)
 - [Report a bug or request a feature](https://github.com/kubb-labs/kubb/issues)
 

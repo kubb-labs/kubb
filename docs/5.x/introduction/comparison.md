@@ -98,12 +98,12 @@ Kubb, orval, and HeyAPI handle multiple 2xx responses, `default` and wildcard (`
 
 ## Kubb Studio
 
-[Kubb Studio](https://kubb.studio) is Kubb's web IDE. A runner on your machine runs Kubb and shares the parsed spec only with [`--allow-read-input`](/docs/5.x/integrations/studio#permissions). The others have no equivalent for:
+[Kubb Studio](https://kubb.studio) is Kubb's web IDE. A runner on your machine runs Kubb and shares the parsed spec only with [`--allow-read-input`](https://kubb.studio/docs/runners/connect-a-project#permissions). The others have no equivalent for:
 
 - Shared team runners.
-- [Reviewing changed files](/docs/5.x/integrations/studio#review-and-save-generated-files) before you save them.
+- [Reviewing changed files](https://kubb.studio/docs/runners/connect-a-project#review-and-save-generated-files) before you save them.
 - Editing `kubb.config.ts` in the browser.
-- [An installable build per pull request](/docs/5.x/integrations/github-actions).
+- [An installable build per pull request](https://kubb.studio/docs/builds/github-actions).
 - A no-install browser trial.
 
 orval has a [playground](https://orval.dev/playground), and HeyAPI a StackBlitz demo.
