@@ -72,12 +72,9 @@ export {
   type GenerationEventType,
   createTimeline,
   Timeline,
-  StepKey,
-  StepStatus,
-  type TimelineEvent,
-  type TimelineLine,
-  type TimelineOptions,
-  type TimelineStep,
+  type Step,
+  type StepKey,
+  type StepLine,
 } from '@internals/shared'
 
 /**

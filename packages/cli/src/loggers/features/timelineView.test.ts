@@ -52,7 +52,7 @@ describe('the timeline in the rich view', () => {
         'Ran 1 plugin  Nms',
         '✓ plugin-ts  Nms',
         'Wrote 1 file  Nms',
-        'Formatted  oxfmt, auto-detected · Nms',
+        'Formatted  oxfmt · Nms',
         '│ Finished in Nms',
       ]),
     )

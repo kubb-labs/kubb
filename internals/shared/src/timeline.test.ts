@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest'
 import { createGenerationProjections } from './generationProjections.ts'
 import { generationEventTypes } from './generationEvents.ts'
 import type { GenerationEvent } from './generationEvents.ts'
-import { createTimeline, StepStatus, type TimelineEvent, type TimelineOptions } from './timeline.ts'
+import { createTimeline } from './timeline.ts'
 
-const toSteps = (events: ReadonlyArray<TimelineEvent>, options: TimelineOptions = {}) => createTimeline({ ...options, events }).steps
+type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
+
+const toSteps = (events: ReadonlyArray<TimelineEvent>) => createTimeline(events).steps
 
 let clock = 0
 const at = <Type extends GenerationEvent['type']>(type: Type, data: Extract<GenerationEvent, { type: Type }>['data'], ms = 0): TimelineEvent =>
@@ -65,12 +67,12 @@ describe('createTimeline', () => {
     const plugins = run().filter(({ type }) => type !== 'kubb:build:start')
 
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
-    expect(toSteps(plugins.slice(0, 1))[0]).toMatchObject({ key: 'parse', status: StepStatus.RUNNING })
+    expect(toSteps(plugins.slice(0, 1))[0]).toMatchObject({ key: 'parse', status: 'running' })
     expect(
       toSteps([...plugins.slice(0, 1), at('kubb:generation:summary', [{ duration: 1, fileCount: 0, failedPlugins: 0, status: 'failed' }])])[0],
     ).toMatchObject({
       key: 'parse',
-      status: StepStatus.FAILED,
+      status: 'failed',
     })
   })
 
@@ -79,9 +81,9 @@ describe('createTimeline', () => {
       ['done', 'Parsed spec', 'Pet Store · 6 schemas · 1 operation', 40],
       ['done', 'Ran 2 plugins', undefined, 32],
       ['done', 'Wrote 2 files', '1 unchanged', 8],
-      ['done', 'Formatted', 'oxfmt, auto-detected', 70],
+      ['done', 'Formatted', 'oxfmt', 70],
       ['done', 'Ran 1 post-generate command', undefined, 21],
-      ['done', 'Generated 2 files', '1 unchanged', 176],
+      ['done', 'Generated 3 files', undefined, 176],
     ])
   })
 
@@ -98,6 +100,7 @@ describe('createTimeline', () => {
       ],
       files: [{ level: 'info', text: 'src/gen/Pet.ts', duration: undefined, verbose: true }],
       format: [
+        { level: 'info', text: 'Auto-detected formatter: oxfmt', duration: undefined, verbose: undefined },
         { level: 'success', text: 'oxfmt src/gen', duration: 60, verbose: true },
         { level: 'output', text: 'Finished in 3ms', duration: undefined, verbose: undefined },
       ],
@@ -113,7 +116,7 @@ describe('createTimeline', () => {
     const steps = toSteps(run({ commandFails: true }))
     const commands = steps.find((step) => step.key === 'commands')!
 
-    expect([commands.status, commands.label]).toStrictEqual([StepStatus.FAILED, 'Post-generate command failed'])
+    expect([commands.status, commands.label]).toStrictEqual(['failed', 'Post-generate command failed'])
     expect(commands.lines.map(({ level, text, detail, rows, problem }) => ({ level, text, detail, rows, problem }))).toStrictEqual([
       { level: 'error', text: 'types', detail: 'exit code 2', rows: undefined, problem: undefined },
       { level: 'output', text: 'error TS1', detail: undefined, rows: undefined, problem: undefined },
@@ -134,7 +137,7 @@ describe('createTimeline', () => {
     expect(headings(events.slice(0, 1))).toStrictEqual([['running', 'Parsing spec', undefined, undefined]])
     expect(headings(events.slice(0, 5)).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
     expect(headings(events.slice(0, 8)).at(-1)).toStrictEqual(['running', 'Writing files', '1/3', undefined])
-    expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt, auto-detected', undefined])
+    expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt', undefined])
     expect(headings(events.slice(0, -1)).at(-1)).toStrictEqual(['running', 'Finishing', undefined, undefined])
   })
 
@@ -201,12 +204,6 @@ describe('createTimeline', () => {
     ])
   })
 
-  it('says a run in memory generated its files', () => {
-    const [, , files] = toSteps(run().slice(0, 9), { inMemory: true })
-
-    expect([files?.label, files?.detail]).toStrictEqual(['Generated 3 files in memory', undefined])
-  })
-
   it('files a warning after the last plugin under the result, not the plugins', () => {
     clock = 0
     const events = [
@@ -255,7 +252,7 @@ describe('createTimeline', () => {
     expect(commands?.lines.map(({ level, text, duration }) => [level, text, duration])).toStrictEqual([['info', 'tsc', undefined]])
   })
 
-  it('says a format step was skipped when no formatter was found', () => {
+  it('warns on a format step when no formatter was found, with the reason under it', () => {
     clock = 0
     const events = [
       at('kubb:generation:start', [{ plugins: 0 }]),
@@ -265,10 +262,10 @@ describe('createTimeline', () => {
     ]
     const format = toSteps(events).find((step) => step.key === 'format')
 
-    expect([format?.status, format?.label]).toStrictEqual([StepStatus.WARNING, 'Formatting skipped'])
+    expect([format?.status, format?.label, format?.lines[0]?.level]).toStrictEqual(['warning', 'Formatted', 'warn'])
   })
 
-  it('names the formatter core auto-detects, from the message core really sends', async () => {
+  it('names the formatter core auto-detects and keeps the message core really sends', async () => {
     const outputPath = await mkdtemp(path.join(tmpdir(), 'kubb-run-log-'))
     await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
     const hooks = new Hookable<KubbHooks>()
@@ -288,7 +285,9 @@ describe('createTimeline', () => {
       await rm(outputPath, { recursive: true, force: true })
     }
 
-    expect(toSteps(events).find((step) => step.key === 'format')?.detail).toMatch(/, auto-detected$/)
+    const format = toSteps(events).find((step) => step.key === 'format')
+    expect(format?.detail).toBe('oxfmt')
+    expect(format?.lines[0]?.text).toMatch(/^Auto-detected formatter/)
   })
 
   it('keeps the plugins step running between two plugins that run one after the other', () => {

@@ -50,6 +50,6 @@ export {
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
 export { generationEventTypes, type GenerationEvent, type GenerationEventPayloads, type GenerationEventType } from './generationEvents.ts'
 export { createGenerationProjections, type GenerationProjections, type GenerationProjectionsOptions } from './generationProjections.ts'
-export { createTimeline, Timeline, StepKey, StepStatus, type TimelineEvent, type TimelineLine, type TimelineOptions, type TimelineStep } from './timeline.ts'
+export { createTimeline, Timeline, type Step, type StepKey, type StepLine } from './timeline.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'
 export { defaultStudioUrl, publicApiUrl, secureUrl } from './studioUrl.ts'

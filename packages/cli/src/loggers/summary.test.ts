@@ -190,8 +190,8 @@ describe('installSummary', () => {
     await hooks.callHook('kubb:files:processing:end', { files, unchanged: [] })
 
     const text = stripVTControlCharacters(lines.join('\n'))
-    expect(text.includes('Generating files  0/2')).toBe(shown)
-    expect(text.includes('Generated 2 files in memory')).toBe(shown)
+    expect(text.includes('Writing files  0/2')).toBe(shown)
+    expect(text.includes('Wrote 2 files')).toBe(shown)
   })
 
   describe('changed files', () => {
