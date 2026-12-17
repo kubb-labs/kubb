@@ -27,6 +27,21 @@ function displayInput(config: Config): string | undefined {
 }
 
 /**
+ * The pattern that finds the project root in a text, or `undefined` for a filesystem root, which would match every
+ * separator. The root matches only as a whole path, so `/srv/app` leaves `/srv/application` and `/home/srv/app` alone.
+ * A Windows root also matches with forward slashes and in another letter case, as tools print it. The capture group
+ * holds the separator after the root, if there is one.
+ */
+export function createRootPattern(root: string, pathApi: Pick<typeof path, 'parse' | 'sep'> = path): RegExp | undefined {
+  if (pathApi.parse(root).root === root) return undefined
+  const windows = pathApi.sep === '\\'
+  const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const source = windows ? escaped.replaceAll('\\\\', '[\\\\/]') : escaped
+  // A dot after the root only blocks the match before a name, so the period that ends a sentence does not.
+  return new RegExp(`(?<![\\w.-])${source}(?:([\\\\/])|(?![\\w-]|\\.\\w))`, windows ? 'gi' : 'g')
+}
+
+/**
  * The projections that turn a Kubb hook's live context into the JSON-safe payload of a `GenerationEvent`. The Kubb
  * Studio stream sends the payloads, and the CLI feeds them to `toRunLog`, so both logs read the same facts.
  * Every text a plugin or child process wrote has its terminal escape codes stripped, and the project root is cut from
@@ -34,12 +49,10 @@ function displayInput(config: Config): string | undefined {
  */
 export function createGenerationProjections({ debug = false, positions }: GenerationProjectionsOptions = {}): GenerationProjections {
   const stackOf = (error: Error | undefined) => (debug && error?.stack ? stripVTControlCharacters(error.stack) : undefined)
-  // The root of the generation in flight, set when it starts. It matches only as a whole path, so `/srv/app` leaves
-  // `/srv/application` and `/home/srv/app` alone.
+  // The root of the generation in flight, set when it starts.
   let rootPattern: RegExp | undefined
   const setRoot = (root: string) => {
-    const escaped = path.resolve(root).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    rootPattern = new RegExp(`(?<![\\w.-])${escaped}(?:([\\\\/])|(?![\\w.-]))`, 'g')
+    rootPattern = createRootPattern(path.resolve(root))
   }
   const relative = (text: string) => (rootPattern ? text.replace(rootPattern, (_match, separator?: string) => (separator ? '' : '.')) : text)
   const clean = (text: string) => relative(stripVTControlCharacters(text))
@@ -50,7 +63,8 @@ export function createGenerationProjections({ debug = false, positions }: Genera
     'kubb:plugin:end': ({ plugin, duration, success }) => [{ plugin: { name: plugin.name }, duration, success }],
     'kubb:build:start': ({ config, adapter, meta, nodeCounts }) => {
       setRoot(config.root)
-      return [{ config: { name: config.name }, adapter: { name: adapter.name }, nodeCounts, title: meta?.title, input: displayInput(config) }]
+      const input = displayInput(config)
+      return [{ config: { name: config.name }, adapter: { name: adapter.name }, nodeCounts, title: meta?.title, input: input && relative(input) }]
     },
     'kubb:build:end': ({ files, config, outputDir }) => [
       { files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })), outputDir },

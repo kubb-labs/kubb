@@ -1,6 +1,12 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { type Config, Hookable, type KubbHooks, memoryStorage, runOutputPasses } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
+import { createGenerationProjections } from './generationProjections.ts'
+import { generationEventTypes } from './generationEvents.ts'
 import type { GenerationEvent } from './generationEvents.ts'
-import { type RunLogEvent, RunStepStatus, toRunLog } from './runLog.ts'
+import { openRunStep, type RunLogEvent, RunStepStatus, toRunLog } from './runLog.ts'
 
 let clock = 0
 const at = <Type extends GenerationEvent['type']>(type: Type, data: Extract<GenerationEvent, { type: Type }>['data'], ms = 0): RunLogEvent =>
@@ -184,5 +190,81 @@ describe('toRunLog', () => {
     const [, , files] = toRunLog(run().slice(0, 9), { inMemory: true })
 
     expect([files?.label, files?.detail]).toStrictEqual(['Generated 3 files in memory', undefined])
+  })
+
+  it('files a warning after the last plugin under the result, not the plugins', () => {
+    clock = 0
+    const events = [
+      at('kubb:generation:start', [{ plugins: 1 }]),
+      at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }]),
+      at('kubb:plugin:end', [{ plugin: { name: 'plugin-ts' }, duration: 5, success: true }], 5),
+      at('kubb:warn', [{ message: 'Barrel skipped' }]),
+    ]
+
+    expect(openRunStep(events)).toBeUndefined()
+    expect(toRunLog(events).map(({ key, status }) => [key, status])).toStrictEqual([
+      ['parse', 'running'],
+      ['plugins', 'done'],
+      ['result', 'running'],
+    ])
+  })
+
+  it('names the open step, so the terminal holds a line back while it runs', () => {
+    clock = 0
+    const events = [at('kubb:generation:start', [{ plugins: 2 }]), at('kubb:plugin:start', [{ plugin: { name: 'plugin-ts' } }])]
+
+    expect(openRunStep(events)).toBe('plugins')
+    expect(openRunStep([...events, at('kubb:files:processing:start', [{ total: 1 }])])).toBe('files')
+  })
+
+  it('keeps a command without an id as a line, without mixing it up with another command', () => {
+    clock = 0
+    const events = [
+      at('kubb:generation:start', [{ plugins: 0 }]),
+      at('kubb:commands:start', []),
+      at('kubb:command:start', [{ command: 'tsc' }]),
+      at('kubb:command:end', [{ command: 'tsc', success: false, error: { message: 'failed' } }], 3),
+      at('kubb:commands:end', []),
+    ]
+    const commands = toRunLog(events).find((step) => step.key === 'commands')
+
+    expect(commands?.label).toBe('Ran 1 post-generate command')
+    expect(commands?.lines.map(({ level, text, duration }) => [level, text, duration])).toStrictEqual([['info', 'tsc', undefined]])
+  })
+
+  it('says a format step was skipped when no formatter was found', () => {
+    clock = 0
+    const events = [
+      at('kubb:generation:start', [{ plugins: 0 }]),
+      at('kubb:format:start', []),
+      at('kubb:warn', [{ message: 'No formatter found (oxfmt, biome, prettier). Skipping formatting.' }]),
+      at('kubb:format:end', [], 1),
+    ]
+    const format = toRunLog(events).find((step) => step.key === 'format')
+
+    expect([format?.status, format?.label]).toStrictEqual([RunStepStatus.WARNING, 'Formatting skipped'])
+  })
+
+  it('names the formatter core auto-detects, from the message core really sends', async () => {
+    const outputPath = await mkdtemp(path.join(tmpdir(), 'kubb-run-log-'))
+    await writeFile(path.join(outputPath, 'pet.ts'), 'export const a = 1\n')
+    const hooks = new Hookable<KubbHooks>()
+    const projections = createGenerationProjections()
+    const events: Array<RunLogEvent> = []
+    for (const type of generationEventTypes) {
+      hooks.hook(type, (...args: Array<unknown>) => {
+        events.push({ type, data: (projections[type] as (...args: Array<unknown>) => unknown)(...args), timestamp: 0 } as RunLogEvent)
+      })
+    }
+    // The repository installs oxfmt, so `auto` finds it from here.
+    const config = { root: process.cwd(), output: { path: outputPath, format: 'auto' }, plugins: [], storage: memoryStorage() } as unknown as Config
+
+    try {
+      await runOutputPasses({ config, outputPath, hooks })
+    } finally {
+      await rm(outputPath, { recursive: true, force: true })
+    }
+
+    expect(toRunLog(events).find((step) => step.key === 'format')?.detail).toMatch(/, auto-detected$/)
   })
 })

@@ -45,6 +45,7 @@ export function createPlainWriter(write: (line: string) => void): LoggerWriter {
       start: print,
       advance: print,
       stop: (text) => text && print(text),
+      error: (text) => print(`${SYMBOLS.error} ${text}`),
     }),
   }
 }

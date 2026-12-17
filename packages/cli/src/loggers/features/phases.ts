@@ -105,7 +105,8 @@ export class Phases {
       if (this.#phase) {
         return
       }
-      if (spinner.message(formatted)) {
+      // An open step prints the line when it ends.
+      if (spinner.message(formatted) || runLog.holds()) {
         return
       }
       writer.info(formatted)
@@ -115,7 +116,7 @@ export class Phases {
       const formatted = line(styleText('green', '✓'), message, logLevel >= logLevelMap.info ? info : undefined)
 
       // The phase step's own result already reports these successes, so let the step carry them.
-      if (spinner.message(formatted)) {
+      if (spinner.message(formatted) || runLog.holds()) {
         return
       }
       writer.success(formatted)

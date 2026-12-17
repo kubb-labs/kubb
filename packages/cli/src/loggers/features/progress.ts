@@ -1,6 +1,6 @@
 import { relative } from 'node:path'
 import { pluralize } from '../../ui/text.ts'
-import type { WriterProgress } from '../types.ts'
+import type { LogStatus, WriterProgress } from '../types.ts'
 import type { LoggerContext } from './context.ts'
 import type { RunLog } from './runLog.ts'
 import type { Spinner } from './spinner.ts'
@@ -40,19 +40,23 @@ export class Progress {
 
     onRun('kubb:files:processing:end', () => {
       const step = runLog.step('files')
-      this.stop(step && runLog.heading(step))
+      this.stop(step && runLog.heading(step), step?.status === 'failed' ? 'failed' : 'success')
       // The paths the run wrote, which only come with `--verbose`.
       const lines = step ? runLog.lines(step) : []
       if (lines.length) writer.block(lines)
     })
   }
 
-  stop(message?: string): void {
+  stop(message?: string, status: LogStatus = 'success'): void {
     const { progress } = this.state
     if (!progress) {
       return
     }
     this.state.progress = null
+    if (message !== undefined && status === 'failed') {
+      progress.error(this.#ctx.text(message))
+      return
+    }
     progress.stop(message === undefined ? '' : this.#ctx.text(message))
   }
 

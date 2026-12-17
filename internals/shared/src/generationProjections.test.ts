@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { Config, KubbHooks } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
-import { createGenerationProjections } from './generationProjections.ts'
+import { createGenerationProjections, createRootPattern } from './generationProjections.ts'
 
 const root = path.resolve('/projects/app')
 const config = { root, name: 'petStore', input: './petStore.yaml', plugins: [] } as unknown as Config
@@ -47,6 +47,35 @@ describe('createGenerationProjections', () => {
     const nested = `${path.sep}home${root}`
 
     expect(projections['kubb:info']({ message: `${sibling} and ${nested} in ${root}` })[0].message).toBe(`${sibling} and ${nested} in .`)
+  })
+
+  it('cuts the project root before the period that ends a sentence', () => {
+    const projections = createGenerationProjections()
+    projections['kubb:generation:start']({ config } as KubbHooks['kubb:generation:start'][0])
+
+    expect(projections['kubb:info']({ message: `Formatted ${root}. Kept ${root}.bak` })[0].message).toBe(`Formatted .. Kept ${root}.bak`)
+  })
+
+  it('cuts nothing for a filesystem root, which would break every URL', () => {
+    const projections = createGenerationProjections()
+    projections['kubb:generation:start']({ config: { ...config, root: path.parse(root).root } } as KubbHooks['kubb:generation:start'][0])
+
+    expect(projections['kubb:info']({ message: 'See https://kubb.dev/docs' })[0].message).toBe('See https://kubb.dev/docs')
+  })
+
+  it('matches a Windows root with either separator and in any letter case', () => {
+    const pattern = createRootPattern('C:\\proj\\app', path.win32)
+
+    expect('C:\\proj\\app\\src c:/proj/app/gen C:\\proj\\application'.replace(pattern!, (_match, separator?: string) => (separator ? '' : '.'))).toBe(
+      'src gen C:\\proj\\application',
+    )
+  })
+
+  it('sends an absolute file input relative to the project root', () => {
+    const projections = createGenerationProjections()
+    const ctx = { config: { ...config, input: path.join(root, 'specs', 'petStore.yaml') }, adapter: { name: 'oas' } }
+
+    expect(projections['kubb:build:start'](ctx as unknown as KubbHooks['kubb:build:start'][0])[0].input).toBe(path.join('specs', 'petStore.yaml'))
   })
 
   it('sends the exit code and the name of a failed command, and counts the unchanged files', () => {

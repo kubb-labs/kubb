@@ -53,8 +53,11 @@ export class Spinner {
     if (silent || !human) {
       return
     }
-    if (status === 'failed') writer.error(text(message))
-    else writer.step(text(message))
+    if (status === 'failed') {
+      writer.error(text(message))
+      return
+    }
+    writer.step(text(message))
   }
 
   /** Redraws the spinner's line. `false` when no spinner is running, so the caller prints the line itself. */

@@ -72,8 +72,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const join = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(' · ') || undefined
 
 const PASSES = {
-  [RunStepKey.FORMAT]: { running: 'Formatting', done: 'Formatted', failed: 'Formatting failed' },
-  [RunStepKey.LINT]: { running: 'Linting', done: 'Linted', failed: 'Linting failed' },
+  [RunStepKey.FORMAT]: { running: 'Formatting', done: 'Formatted', failed: 'Formatting failed', skipped: 'Formatting skipped' },
+  [RunStepKey.LINT]: { running: 'Linting', done: 'Linted', failed: 'Linting failed', skipped: 'Linting skipped' },
 } as const
 
 type PassKey = keyof typeof PASSES
@@ -111,9 +111,8 @@ function commandLabel({ command, name, args }: { command: string; name?: string;
 
 type Collector = {
   state: State
+  /** The commands that are running, by id. A command without an id cannot be matched to its end. */
   commands: Map<string, Command>
-  /** Counts the commands that came without an id. */
-  anonymous: number
 }
 
 type EventOf<Type extends GenerationEvent['type']> = Extract<GenerationEvent, { type: Type }>
@@ -190,6 +189,8 @@ const HANDLERS: Handlers = {
     const { plugins } = collector.state
     plugins.end = timestamp
     plugins.ended++
+    // Later lines belong to the result, not to the plugins.
+    if (plugins.ended >= Math.max(plugins.total, plugins.started)) collector.state.open = undefined
     if (!success) plugins.failed.push(plugin.name)
     push(collector, RunStepKey.PLUGINS, { level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
   },
@@ -214,10 +215,9 @@ const HANDLERS: Handlers = {
   'kubb:commands:end': endPass,
   'kubb:command:start'(collector, { data, timestamp }) {
     const { state } = collector
-    const id = data[0].id ?? `anonymous-${collector.anonymous++}`
     const current = openPass(collector)
     const entry: Command = { line: { level: 'info', text: commandLabel(data[0]), timestamp }, start: timestamp }
-    collector.commands.set(id, entry)
+    if (data[0].id) collector.commands.set(data[0].id, entry)
     if (!current) {
       push(collector, owner(collector), entry.line)
       return
@@ -299,7 +299,6 @@ function collect(events: ReadonlyArray<RunLogEvent>): State {
       flagged: {},
     },
     commands: new Map(),
-    anonymous: 0,
   }
   const { state } = collector
 
@@ -328,6 +327,14 @@ const failedDetail = (summary: Summary) => summaryProblems(summary) ?? (summary.
 /** `Already up to date` when the run knows that it changed no file. */
 const resultLabel = (changed: number, unchanged: number | undefined) =>
   unchanged !== undefined && !changed ? 'Already up to date' : `Generated ${plural(changed, 'file')}`
+
+/**
+ * The step a line without a step of its own goes to right now, such as `plugins` while plugins run, or `undefined`
+ * between steps. The terminal holds such a line back while a step is open, since the step prints it when it ends.
+ */
+export function openRunStep(events: ReadonlyArray<RunLogEvent>): RunStepKey | undefined {
+  return collect(events).open
+}
 
 const flaggedStatus = (flag: 'warn' | 'error' | undefined) =>
   flag === 'error' ? RunStepStatus.FAILED : flag === 'warn' ? RunStepStatus.WARNING : RunStepStatus.DONE
@@ -359,7 +366,7 @@ export function toRunLog(events: ReadonlyArray<RunLogEvent>, { inMemory = false 
         return { key, status: RunStepStatus.FAILED, label: 'Parsing spec failed', lines: lines(key) }
       }
       const detail = join(parse.title, parse.counts && plural(parse.counts.schemas, 'schema'), parse.counts && plural(parse.counts.operations, 'operation'))
-      return { key, status: flaggedStatus(flagged[key]), label: 'Parsed spec', detail, duration: parse.end - state.start, lines: lines(key) }
+      return { key, status: RunStepStatus.DONE, label: 'Parsed spec', detail, duration: parse.end - state.start, lines: lines(key) }
     },
     [RunStepKey.PLUGINS]() {
       const key = RunStepKey.PLUGINS
@@ -435,7 +442,9 @@ export function toRunLog(events: ReadonlyArray<RunLogEvent>, { inMemory = false 
     const duration = current.end === undefined ? undefined : current.end - current.start
     if (flagged[key] === 'error') return { key, status: RunStepStatus.FAILED, label: names.failed, detail, duration, lines: lines(key) }
     if (current.end === undefined && !ended) return { key, status: RunStepStatus.RUNNING, label: names.running, detail, lines: lines(key) }
-    return { key, status: flaggedStatus(flagged[key]), label: names.done, detail, duration, lines: lines(key) }
+    // No tool was found, so nothing ran.
+    const label = current.commands.length ? names.done : names.skipped
+    return { key, status: flaggedStatus(flagged[key]), label, detail, duration, lines: lines(key) }
   }
 
   return Object.values(RunStepKey).flatMap((key) => {

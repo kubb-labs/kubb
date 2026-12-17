@@ -2,7 +2,7 @@ import type { KubbHooks } from '@kubb/core'
 
 /**
  * The public, JSON-safe subset of Kubb lifecycle hooks. The core registry remains extensible;
- * adding a core hook does not publish it to Studio until it is listed here and projected below.
+ * adding a core hook does not publish it to Studio until it is listed here and projected in `generationProjections.ts`.
  */
 export const generationEventTypes = [
   'kubb:plugin:start',
@@ -49,7 +49,7 @@ export type GenerationEventPayloads = {
     ctx: {
       config: { name?: string }
       adapter: { name: string }
-      /** How many schemas and operations the spec holds. A runner before 5.42.0 leaves it out. */
+      /** How many schemas and operations the spec holds. An older runner leaves it out. */
       nodeCounts?: { schemas: number; operations: number }
       /** The spec's `info.title`. */
       title?: string
@@ -69,7 +69,7 @@ export type GenerationEventPayloads = {
       }>
     },
   ]
-  /** `unchanged` counts the files the storage already held with the same content. A runner before 5.42.0 leaves it out. */
+  /** `unchanged` counts the files the storage already held with the same content. An older runner leaves it out. */
   'kubb:files:processing:end': [ctx: { total: number; unchanged?: number }]
   'kubb:info': [ctx: { message: string; info?: string }]
   'kubb:success': [ctx: { message: string; info?: string }]
@@ -89,7 +89,7 @@ export type GenerationEventPayloads = {
        * data, or a file outside the root.
        */
       position?: { file: string; line: number; column: number }
-      /** The kubb.dev page for the code. Left out for an uncoded problem, and by a runner before 5.42.0. */
+      /** The kubb.dev page for the code. Left out for an uncoded problem, and by an older runner. */
       docsUrl?: string
     },
   ]
@@ -99,7 +99,7 @@ export type GenerationEventPayloads = {
    * `readFiles` for contents.
    */
   'kubb:generation:end': []
-  /** `errors` and `warnings` count the run's problems. A runner before 5.42.0 leaves them out. */
+  /** `errors` and `warnings` count the run's problems. An older runner leaves them out. */
   'kubb:generation:summary': [
     ctx: { duration: number; fileCount: number; failedPlugins: number; status: 'success' | 'failed'; errors?: number; warnings?: number },
   ]

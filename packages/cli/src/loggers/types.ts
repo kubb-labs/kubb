@@ -22,6 +22,7 @@ export type WriterProgress = {
   start: (text: string) => void
   advance: (text: string) => void
   stop: (text: string) => void
+  error: (text: string) => void
 }
 
 /**

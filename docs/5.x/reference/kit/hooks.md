@@ -35,14 +35,14 @@ kubb.hooks.hook('kubb:plugin:end', ({ plugin, duration }) => {
 
 Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the CLI fires `lifecycle`.
 
-| Hook                                 | Payload                                                           | Fires                                                                   |
-| ------------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `kubb:lifecycle:start`               | `{ version }`                                                     | CLI only, before the first config.                                      |
-| `kubb:generation:start`              | `{ config }`                                                      | Before setup.                                                           |
-| `kubb:setup:start`, `kubb:setup:end` | none                                                              | Around the driver and storage setup. `end` also fires when setup fails. |
-| `kubb:generation:end`                | `{ config, storage, status, diagnostics, filesCreated, hrStart }` | After the output passes.                                                |
-| `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status }`                  | Right after `kubb:generation:end`. `duration` is in milliseconds.       |
-| `kubb:lifecycle:end`                 | none                                                              | CLI only, after the last config.                                        |
+| Hook                                 | Payload                                                            | Fires                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `kubb:lifecycle:start`               | `{ version }`                                                      | CLI only, before the first config.                                      |
+| `kubb:generation:start`              | `{ config }`                                                       | Before setup.                                                           |
+| `kubb:setup:start`, `kubb:setup:end` | none                                                               | Around the driver and storage setup. `end` also fires when setup fails. |
+| `kubb:generation:end`                | `{ config, storage, status, diagnostics, filesCreated, hrStart }`  | After the output passes.                                                |
+| `kubb:generation:summary`            | `{ duration, fileCount, failedPlugins, status, errors, warnings }` | Right after `kubb:generation:end`. `duration` is in milliseconds.       |
+| `kubb:lifecycle:end`                 | none                                                               | CLI only, after the last config.                                        |
 
 ## Build pipeline
 
@@ -68,14 +68,14 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 
 After an error-free build, `.generate()` with `fsStorage` fires these for each pass set in `output.format`, `output.lint`, or `output.postGenerate`.
 
-| Hook                                       | Payload                                       | Fires                                                                                  |
-| ------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `kubb:format:start`, `kubb:format:end`     | none                                          | Around the formatter.                                                                  |
-| `kubb:lint:start`, `kubb:lint:end`         | none                                          | Around the linter.                                                                     |
-| `kubb:commands:start`, `kubb:commands:end` | none                                          | Around the `postGenerate` commands. `end` also fires when the run aborts between them. |
-| `kubb:command:start`                       | `{ id, command, name, args }`                 | Before one command.                                                                    |
-| `kubb:command:line`                        | `{ id, line }`                                | For each output line of a command.                                                     |
-| `kubb:command:end`                         | `{ id, command, name, args, success, error }` | After one command. A failed command also carries `stdout` and `stderr`.                |
+| Hook                                       | Payload                                       | Fires                                                                                    |
+| ------------------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `kubb:format:start`, `kubb:format:end`     | none                                          | Around the formatter.                                                                    |
+| `kubb:lint:start`, `kubb:lint:end`         | none                                          | Around the linter.                                                                       |
+| `kubb:commands:start`, `kubb:commands:end` | none                                          | Around the `postGenerate` commands. `end` also fires when the run aborts between them.   |
+| `kubb:command:start`                       | `{ id, command, name, args }`                 | Before one command.                                                                      |
+| `kubb:command:line`                        | `{ id, line }`                                | For each output line of a command.                                                       |
+| `kubb:command:end`                         | `{ id, command, name, args, success, error }` | After one command. A failed command also carries `stdout`, `stderr`, and its `exitCode`. |
 
 ## Messaging
 

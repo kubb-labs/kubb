@@ -39,6 +39,7 @@ export const clackWriter: LoggerWriter = {
       start: (text) => bar.start(text),
       advance: (text) => bar.advance(1, text),
       stop: (text) => bar.stop(text),
+      error: (text) => bar.error(text),
     }
   },
 }
