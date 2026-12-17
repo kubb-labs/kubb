@@ -324,6 +324,8 @@ function buildSteps(state: State, inMemory: boolean): Array<TimelineStep> {
       const { parse } = state
       if (!parse) {
         if (!closed(key)) return { key, status: StepStatus.RUNNING, label: 'Parsing spec', lines: lines(key) }
+        // A run without an adapter goes straight to its plugins, so it parsed nothing and the step did not run.
+        if (state.order.some((step) => step !== key && step !== StepKey.RESULT)) return undefined
         return { key, status: StepStatus.FAILED, label: 'Parsing spec failed', lines: lines(key) }
       }
       const detail = join(parse.title, parse.counts && plural(parse.counts.schemas, 'schema'), parse.counts && plural(parse.counts.operations, 'operation'))

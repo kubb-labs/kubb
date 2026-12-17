@@ -78,6 +78,13 @@ describe('createGenerationProjections', () => {
     expect(projections['kubb:build:start'](ctx as unknown as KubbHooks['kubb:build:start'][0])[0].input).toBe(path.join('specs', 'petStore.yaml'))
   })
 
+  it('strips terminal control codes from the spec title', () => {
+    const projections = createGenerationProjections()
+    const ctx = { config, adapter: { name: 'oas' }, meta: { title: 'Pet\u001b[2J Store' } }
+
+    expect(projections['kubb:build:start'](ctx as unknown as KubbHooks['kubb:build:start'][0])[0].title).toBe('Pet Store')
+  })
+
   it('sends the exit code and the name of a failed command, and counts the unchanged files', () => {
     const projections = createGenerationProjections()
     const end = {

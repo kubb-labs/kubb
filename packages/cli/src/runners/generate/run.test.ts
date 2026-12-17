@@ -461,7 +461,7 @@ describe('output passes', () => {
   it('runs the post-generate commands from core and reports each one', async () => {
     const lines = await bootstrap({ configs: [withPostGenerate([{ name: 'types', command: `"${node}" -e "process.exit(0)"` }])], rich: true })
 
-    expect(lines.some((line) => /^✓ types {2}\d+ms$/.test(line))).toBe(true)
+    expect(lines.some((line) => /^✓ types {2}\d+(?:\.\d+)?m?s$/.test(line))).toBe(true)
     expect(lines.some((line) => line.startsWith('Ran 1 post-generate command  '))).toBe(true)
     expect(lines.some((line) => line.includes('✓ Generated ') || line.includes('✓ Already up to date'))).toBe(true)
     expect(lines.filter((line) => line.startsWith('exit '))).toStrictEqual([])

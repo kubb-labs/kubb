@@ -64,7 +64,15 @@ export function createGenerationProjections({ debug = false, positions }: Genera
     'kubb:build:start': ({ config, adapter, meta, nodeCounts }) => {
       setRoot(config.root)
       const input = displayInput(config)
-      return [{ config: { name: config.name }, adapter: { name: adapter.name }, nodeCounts, title: meta?.title, input: input && relative(input) }]
+      return [
+        {
+          config: { name: config.name },
+          adapter: { name: adapter.name },
+          nodeCounts,
+          title: meta?.title && stripVTControlCharacters(meta.title),
+          input: input && relative(input),
+        },
+      ]
     },
     'kubb:build:end': ({ files, config, outputDir }) => [
       { files: files.map((file) => ({ path: relativeStoragePath({ root: config.root, filePath: file.path }), name: file.name })), outputDir },

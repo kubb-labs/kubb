@@ -61,6 +61,19 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
 const headings = (events: Array<TimelineEvent>) => toSteps(events).map(({ status, label, detail, duration }) => [status, label, detail, duration])
 
 describe('createTimeline', () => {
+  it('leaves the parse step out of a run without an adapter, which goes straight to its plugins', () => {
+    const plugins = run().filter(({ type }) => type !== 'kubb:build:start')
+
+    expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
+    expect(toSteps(plugins.slice(0, 1))[0]).toMatchObject({ key: 'parse', status: StepStatus.RUNNING })
+    expect(
+      toSteps([...plugins.slice(0, 1), at('kubb:generation:summary', [{ duration: 1, fileCount: 0, failedPlugins: 0, status: 'failed' }])])[0],
+    ).toMatchObject({
+      key: 'parse',
+      status: StepStatus.FAILED,
+    })
+  })
+
   it('words each step of a finished run with its detail and duration', () => {
     expect(headings(run())).toStrictEqual([
       ['done', 'Parsed spec', 'Pet Store · 6 schemas · 1 operation', 40],
