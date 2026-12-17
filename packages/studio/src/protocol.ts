@@ -1,7 +1,7 @@
 import type { ValueOf } from '@internals/utils'
 import type { InputNode } from '@kubb/ast'
-import type { FileChange, KubbHooks } from '@kubb/core'
-import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, PublishedBuild } from '@internals/shared'
+import type { FileChange } from '@kubb/core'
+import type { ConfigEdit, ConfigEditOutcome, ConfigFileView, ConfigRef, ExtensionEntry, GenerationEvent, PublishedBuild } from '@internals/shared'
 
 // The CI build upload `@kubb/build` sends. Shared with it, so the wire types stay importable from here.
 export { MAX_BUILD_BYTES, type BranchBuildChanges, type BuildChanges, type BuildUploadMetadata, type PublishedBuild } from '@internals/shared'
@@ -65,124 +65,8 @@ export type JSONKubbConfig = {
   config?: ConfigRef
 }
 
-/**
- * The public, JSON-safe subset of Kubb lifecycle hooks. The core registry remains extensible;
- * adding a core hook does not publish it to Studio until it is listed here and projected below.
- */
-export const generationEventTypes = [
-  'kubb:plugin:start',
-  'kubb:plugin:end',
-  'kubb:build:start',
-  'kubb:build:end',
-  'kubb:files:processing:start',
-  'kubb:files:processing:update',
-  'kubb:files:processing:end',
-  'kubb:info',
-  'kubb:success',
-  'kubb:warn',
-  'kubb:error',
-  'kubb:diagnostic',
-  'kubb:generation:start',
-  'kubb:generation:end',
-  'kubb:generation:summary',
-  'kubb:lifecycle:start',
-  'kubb:lifecycle:end',
-  'kubb:format:start',
-  'kubb:format:end',
-  'kubb:lint:start',
-  'kubb:lint:end',
-  'kubb:hooks:start',
-  'kubb:hooks:end',
-  'kubb:hook:start',
-  'kubb:hook:line',
-  'kubb:hook:end',
-] as const satisfies ReadonlyArray<keyof KubbHooks>
-
-/**
- * One of the lifecycle hooks {@link generationEventTypes} publishes.
- */
-export type GenerationEventType = (typeof generationEventTypes)[number]
-
-/**
- * The JSON-safe payload each published event carries. These are flattened on purpose: a core hook
- * context holds live objects (a `Config`, a `Storage`) that cannot cross the wire.
- */
-export type GenerationEventPayloads = {
-  'kubb:plugin:start': [ctx: { plugin: { name: string } }]
-  'kubb:plugin:end': [ctx: { plugin: { name: string }; duration: number; success: boolean }]
-  'kubb:build:start': [ctx: { config: { name?: string }; adapter: { name: string } }]
-  'kubb:build:end': [ctx: { files: Array<{ path: string; name: string }>; outputDir: string }]
-  'kubb:files:processing:start': [ctx: { total: number }]
-  'kubb:files:processing:update': [
-    ctx: {
-      files: Array<{
-        file: string
-        processed: number
-        total: number
-        percentage: number
-      }>
-    },
-  ]
-  'kubb:files:processing:end': [ctx: { total: number }]
-  'kubb:info': [ctx: { message: string; info?: string }]
-  'kubb:success': [ctx: { message: string; info?: string }]
-  'kubb:warn': [ctx: { message: string; info?: string }]
-  'kubb:error': [ctx: { message: string; stack?: string }]
-  'kubb:diagnostic': [
-    ctx: {
-      code: string
-      message: string
-      severity: string
-      location?: { kind: string; pointer?: string; ref?: string }
-      help?: string
-      plugin?: string
-      stack?: string
-      /**
-       * Where the problem sits in the spec, with `file` relative to the project root. Left out for a URL, inline
-       * data, or a file outside the root.
-       */
-      position?: { file: string; line: number; column: number }
-    },
-  ]
-  'kubb:generation:start': [ctx: { name?: string; plugins: number }]
-  /**
-   * A run finished. See `kubb:build:end` for files, `kubb:generation:summary` for the count, and
-   * `readFiles` for contents.
-   */
-  'kubb:generation:end': []
-  'kubb:generation:summary': [ctx: { duration: number; fileCount: number; failedPlugins: number; status: 'success' | 'failed' }]
-  'kubb:lifecycle:start': []
-  'kubb:lifecycle:end': []
-  'kubb:format:start': []
-  'kubb:format:end': []
-  'kubb:lint:start': []
-  'kubb:lint:end': []
-  'kubb:hooks:start': []
-  'kubb:hooks:end': []
-  'kubb:hook:start': [ctx: { id?: string; command: string; args?: Array<string> }]
-  'kubb:hook:line': [ctx: { id: string; line: string }]
-  'kubb:hook:end': [
-    ctx: {
-      id?: string
-      command: string
-      args?: Array<string>
-      success: boolean
-      error?: { message: string; stack?: string }
-    },
-  ]
-}
-
-/**
- * Versioned envelope around one lifecycle event. Cap'n Web streams preserve the order the runner
- * emitted them in, so the receiver replays a run by reading the stream straight through.
- */
-export type GenerationEvent = {
-  [Type in GenerationEventType]: { type: Type; data: GenerationEventPayloads[Type] }
-}[GenerationEventType] & {
-  version: 1
-  run: { id: string }
-  timestamp: number
-}
+export { createTimeline, generationEventTypes } from '@internals/shared'
+export type { GenerationEvent, GenerationEventPayloads, GenerationEventType, Step, StepKey, StepLine, Timeline } from '@internals/shared'
 
 /**
  * Asks the runner to run one generation. `run.id` tags every event the run emits so a caller

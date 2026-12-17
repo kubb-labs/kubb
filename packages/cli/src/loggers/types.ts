@@ -18,12 +18,6 @@ export type WriterSpinner = {
 /**
  * A step with a known number of items to work through.
  */
-export type WriterProgress = {
-  start: (text: string) => void
-  advance: (text: string) => void
-  stop: (text: string) => void
-}
-
 /**
  * How one logger draws. `installLogger` decides what a run says and in what order, and a writer how
  * each line looks. The rich writer gets the live view, the plain one each config's summary.
@@ -60,5 +54,4 @@ export type LoggerWriter = {
    */
   update: (lines: Array<string>, title: string) => void
   spinner: () => WriterSpinner
-  progress: (max: number) => WriterProgress
 }

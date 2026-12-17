@@ -418,26 +418,6 @@ declare global {
       'kubb:command:start': [ctx: KubbCommandStartContext]
       'kubb:command:line': [ctx: KubbCommandLineContext]
       'kubb:command:end': [ctx: KubbCommandEndContext]
-      /**
-       * @deprecated Use `kubb:commands:start` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hooks:start': []
-      /**
-       * @deprecated Use `kubb:commands:end` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hooks:end': []
-      /**
-       * @deprecated Use `kubb:command:start` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hook:start': [ctx: KubbCommandStartContext]
-      /**
-       * @deprecated Use `kubb:command:line` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hook:line': [ctx: KubbCommandLineContext]
-      /**
-       * @deprecated Use `kubb:command:end` instead. Still fires. Removed in Kubb v6.
-       */
-      'kubb:hook:end': [ctx: KubbCommandEndContext]
       'kubb:info': [ctx: KubbMessageContext]
       'kubb:error': [ctx: KubbErrorContext]
       'kubb:success': [ctx: KubbMessageContext]
@@ -621,6 +601,14 @@ export type KubbGenerationSummaryContext = {
   fileCount: number
   failedPlugins: number
   status: 'success' | 'failed'
+  /**
+   * How many error problems the run reported.
+   */
+  errors: number
+  /**
+   * How many warning problems the run reported.
+   */
+  warnings: number
 }
 
 export type KubbFilesProcessingStartContext = {

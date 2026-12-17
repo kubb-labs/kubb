@@ -48,5 +48,11 @@ export {
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
+export { generationEventTypes } from './generationEvents.ts'
+export type { GenerationEvent, GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
+export { createEventSerializer } from './eventSerializer.ts'
+export type { EventSerializer, EventSerializerOptions } from './eventSerializer.ts'
+export { createTimeline } from './timeline.ts'
+export type { Step, StepKey, StepLine, Timeline } from './timeline.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'
 export { defaultStudioUrl, publicApiUrl, secureUrl } from './studioUrl.ts'

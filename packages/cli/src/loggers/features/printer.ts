@@ -8,11 +8,9 @@ import { pluralize } from '../../ui/text.ts'
 import { locateInSpec } from '../specFrame.ts'
 import { getInputPath } from '@internals/shared'
 import type { LoggerContext } from './context.ts'
-import type { Phases } from './phases.ts'
-import type { Progress } from './progress.ts'
 import type { Spinner } from './spinner.ts'
 
-export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner; progress: Progress; phases: Phases }
+export type PrinterOptions = { ctx: LoggerContext; spinner: Spinner }
 
 export type PrinterState = {
   /** Whether diagnostics wait for the build to end. In plain output, errors and warnings wait too, so the verdict comes first. */
@@ -33,7 +31,7 @@ export class Printer {
   readonly #ctx: LoggerContext
   readonly #formatOptions: DiagnosticFormatOptions
 
-  constructor({ ctx, spinner, progress, phases }: PrinterOptions) {
+  constructor({ ctx, spinner }: PrinterOptions) {
     this.#ctx = ctx
     const { writer, silent, human, logLevel, text, line, hooks } = ctx
     const audience = human ? 'human' : 'agent'
@@ -61,11 +59,6 @@ export class Printer {
 
     // Unguarded: a failure stays visible even at silent.
     hooks.hook('kubb:error', ({ error }) => {
-      const phase = phases.phase
-      if (phase) {
-        phase.failed = true
-      }
-
       // Rendered as a `KUBB_UNKNOWN` diagnostic, so the output alone says what broke and where. The
       // name tells a `TypeError` from a plain `Error`.
       const message = error.name === 'Error' || Diagnostics.isError(error) ? error.message : `${error.name}: ${error.message}`
@@ -102,8 +95,13 @@ export class Printer {
         return
       }
 
+      // A held problem prints nothing yet, so the step that is running keeps its line and ends on its own heading.
+      if (state.holding && !Diagnostics.isUpdate(diagnostic)) {
+        state.problems.push(diagnostic)
+        return
+      }
+
       spinner.stop()
-      progress.stop()
 
       // The update notice is for a person who can act on it, not for CI or an agent.
       if (Diagnostics.isUpdate(diagnostic)) {
@@ -117,10 +115,6 @@ export class Printer {
         return
       }
 
-      if (state.holding) {
-        state.problems.push(diagnostic)
-        return
-      }
       await this.#writeProblems([diagnostic])
     })
   }

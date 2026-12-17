@@ -11,12 +11,12 @@ import { runHook } from './runHook.ts'
 const node = process.execPath
 
 describe('runCommand', () => {
-  it('announces the command under kubb:command:* and then the deprecated kubb:hook:* names', async () => {
+  it('announces the command under kubb:command:start, kubb:command:line, and kubb:command:end', async () => {
     const hooks = new Hookable<KubbHooks>()
     const events: Array<string> = []
     const starts: Array<KubbCommandStartContext> = []
     const ends: Array<KubbCommandEndContext> = []
-    for (const name of ['kubb:command:start', 'kubb:hook:start', 'kubb:command:line', 'kubb:hook:line', 'kubb:command:end', 'kubb:hook:end'] as const) {
+    for (const name of ['kubb:command:start', 'kubb:command:line', 'kubb:command:end'] as const) {
       hooks.hook(name, () => {
         events.push(name)
       })
@@ -24,25 +24,15 @@ describe('runCommand', () => {
     hooks.hook('kubb:command:start', (ctx) => {
       starts.push(ctx)
     })
-    hooks.hook('kubb:hook:start', (ctx) => {
-      starts.push(ctx)
-    })
     hooks.hook('kubb:command:end', (ctx) => {
-      ends.push(ctx)
-    })
-    hooks.hook('kubb:hook:end', (ctx) => {
       ends.push(ctx)
     })
 
     const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("only")'], name: 'types' })
 
     expect(result).toStrictEqual({ success: true, error: null })
-    expect(events).toStrictEqual(['kubb:command:start', 'kubb:hook:start', 'kubb:command:line', 'kubb:hook:line', 'kubb:command:end', 'kubb:hook:end'])
-    expect(starts[1]).toStrictEqual(starts[0])
-    expect(ends).toStrictEqual([
-      { ...starts[0], success: true, error: null },
-      { ...starts[0], success: true, error: null },
-    ])
+    expect(events).toStrictEqual(['kubb:command:start', 'kubb:command:line', 'kubb:command:end'])
+    expect(ends).toStrictEqual([{ ...starts[0], success: true, error: null }])
   })
 
   it('streams lines when only a kubb:command:line listener is attached', async () => {
@@ -57,25 +47,20 @@ describe('runCommand', () => {
     expect(lines).toStrictEqual(['first'])
   })
 
-  it('still emits kubb:hook:line and reports the error when a kubb:command:line listener rejects', async () => {
+  it('reports the error when a kubb:command:line listener rejects', async () => {
     const hooks = new Hookable<KubbHooks>()
-    const legacy: Array<string> = []
     hooks.hook('kubb:command:line', () => {
       throw new Error('listener failed')
-    })
-    hooks.hook('kubb:hook:line', ({ line }) => {
-      legacy.push(line)
     })
 
     const result = await runCommand({ hooks, command: node, args: ['-e', 'console.log("first")'] })
 
-    expect(legacy).toStrictEqual(['first'])
     expect(result.success).toBe(false)
     expect(result.error?.message).toBe('Error in async listener for "kubb:command:line"')
   })
 })
 
-describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names', () => {
+describe('runHook, the deprecated alias', () => {
   const roots: Array<string> = []
   afterEach(() => {
     for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
@@ -85,10 +70,10 @@ describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names',
     const hooks = new Hookable<KubbHooks>()
     const starts: Array<KubbHookStartContext> = []
     const ends: Array<KubbHookEndContext> = []
-    hooks.hook('kubb:hook:start', (ctx) => {
+    hooks.hook('kubb:command:start', (ctx) => {
       starts.push(ctx)
     })
-    hooks.hook('kubb:hook:end', (ctx) => {
+    hooks.hook('kubb:command:end', (ctx) => {
       ends.push(ctx)
     })
 
@@ -102,7 +87,7 @@ describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names',
   it('returns the captured output and success=false when the command exits non-zero', async () => {
     const hooks = new Hookable<KubbHooks>()
     const ends: Array<KubbHookEndContext> = []
-    hooks.hook('kubb:hook:end', (ctx) => {
+    hooks.hook('kubb:command:end', (ctx) => {
       ends.push(ctx)
     })
 
@@ -112,8 +97,8 @@ describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names',
       args: ['-e', 'process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)'],
     })
 
-    expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom' })
-    expect(result.error?.message).toBe(`Hook execute failed: ${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)`)
+    expect(result).toMatchObject({ success: false, stdout: 'out', stderr: 'boom', exitCode: 1 })
+    expect(result.error?.message).toBe(`\`${node} -e process.stdout.write("out"); process.stderr.write("boom"); process.exit(1)\` exited with code 1`)
     expect(ends[0]).toMatchObject({ success: false, stderr: 'boom' })
   })
 
@@ -146,14 +131,14 @@ describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names',
     expect(Date.now() - started).toBeLessThan(5_000)
   }, 10_000)
 
-  it('streams each stdout and stderr line through kubb:hook:line when a listener is attached', async () => {
+  it('streams each stdout and stderr line through kubb:command:line when a listener is attached', async () => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     let id = ''
-    hooks.hook('kubb:hook:start', (ctx) => {
+    hooks.hook('kubb:command:start', (ctx) => {
       id = ctx.id ?? ''
     })
-    hooks.hook('kubb:hook:line', (ctx) => {
+    hooks.hook('kubb:command:line', (ctx) => {
       lines.push(`${ctx.id}:${ctx.line}`)
     })
 
@@ -174,7 +159,7 @@ describe('runHook, the deprecated alias, with the deprecated kubb:hook:* names',
     fs.writeFileSync(path.join(binDir, 'kubb-local-tool-for-tests'), '#!/bin/sh\necho local\n', { mode: 0o755 })
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
-    hooks.hook('kubb:hook:line', ({ line }) => {
+    hooks.hook('kubb:command:line', ({ line }) => {
       lines.push(line)
     })
 

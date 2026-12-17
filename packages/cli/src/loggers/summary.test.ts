@@ -176,7 +176,7 @@ describe('installSummary', () => {
   it.each([
     ['rich', createRichLines, true],
     ['plain', createPlainWriter, false],
-  ] as const)('shows the write progress, naming each file, only in %s output', async (_mode, createWriter, shown) => {
+  ] as const)('shows the write count while files are written, only in %s output', async (_mode, createWriter, shown) => {
     const hooks = new Hookable<KubbHooks>()
     const lines: Array<string> = []
     installSummary({ hooks, logLevel: logLevel.info, writer: createWriter((line) => lines.push(line)) })
@@ -190,9 +190,8 @@ describe('installSummary', () => {
     await hooks.callHook('kubb:files:processing:end', { files, unchanged: [] })
 
     const text = stripVTControlCharacters(lines.join('\n'))
-    expect(text.includes('Generating 2 files')).toBe(shown)
-    expect(text.includes('Generating gen/a.ts')).toBe(shown)
-    expect(text.includes('Generated 2 files in memory')).toBe(shown)
+    expect(text.includes('Writing files  0/2')).toBe(shown)
+    expect(text.includes('Wrote 2 files')).toBe(shown)
   })
 
   describe('changed files', () => {

@@ -41,10 +41,5 @@ export function createPlainWriter(write: (line: string) => void): LoggerWriter {
       stop: (text) => text && print(text),
       error: (text) => print(`${SYMBOLS.error} ${text}`),
     }),
-    progress: () => ({
-      start: print,
-      advance: print,
-      stop: (text) => text && print(text),
-    }),
   }
 }
