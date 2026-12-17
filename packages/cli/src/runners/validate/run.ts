@@ -9,6 +9,7 @@ import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
+import { emitRunEvent, emitRunResult } from '../../ui/commandRun.ts'
 import { logCommandSummary } from '../../ui/summary.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 
@@ -157,7 +158,9 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
           severity: 'error',
           message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
         })
+      emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating with ${target.adapter.name}` } })
       await validateTarget({ ...target, adapter: target.adapter })
+      emitRunEvent({ type: 'kubb:step:end', data: { step: 'validate' } })
     }
     await report({ status: 'success' })
 
@@ -178,12 +181,20 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       root: current?.root ?? process.cwd(),
       diagnostics: [diagnostic],
     })
+    emitDiagnostic({ diagnostic, position: positions.get(diagnostic) })
     if (!plain) {
       printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
       return
     }
     printPlainResult({ status: 'failed', input, adapters: adapterName ? [adapterName] : [], hrStart, diagnostics: [diagnostic], positions })
   }
+}
+
+// The failure as the run's events carry it.
+function emitDiagnostic({ diagnostic, position }: { diagnostic: Diagnostic; position: DiagnosticPosition | undefined }): void {
+  const { code, severity, message } = diagnostic
+  const help = 'help' in diagnostic ? diagnostic.help : undefined
+  emitRunEvent({ type: 'kubb:diagnostic', data: { code, severity, message, help, position } })
 }
 
 // A missing fallback adapter gets the install command as its fix, so the plain text shows it too.
@@ -222,5 +233,6 @@ function printPlainResult({
     lines.push('', ...Diagnostics.format(diagnostic, { audience: 'agent', position: positions?.get(diagnostic) }))
   }
   if (status === 'failed') lines.push('', 'next: fix the spec, then run `kubb validate` again')
+  emitRunResult({ status, label: status === 'success' ? 'Validation passed' : 'Validation failed', errors: diagnostics.length, hrStart })
   console.log(lines.join('\n'))
 }

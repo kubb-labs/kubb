@@ -151,6 +151,12 @@ export type GenerationHookPayloads = {
 export type GenerationStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | (string & {})
 
 /**
+ * The command a run belongs to. The list is open, so a reader shows a command it does not know by the labels the run
+ * sends.
+ */
+export type GenerationCommand = 'generate' | 'validate' | 'add' | 'remove' | 'update' | 'studio:push' | 'studio:build' | (string & {})
+
+/**
  * What an action is. The list is open, so a reader shows a kind it does not know as a plain line.
  */
 export type GenerationActionKind = 'plugin' | 'command' | (string & {})
@@ -196,11 +202,11 @@ export type DeprecatedGenerationEventType = Exclude<GenerationHookType, 'kubb:di
  */
 export type GenerationEventPayloads = {
   /**
-   * A run started. `plugins` counts the plugins it runs, and `kubbVersion` is the Kubb version of the runner.
-   * `capabilities` names what the runner supports beside these events. It is an open list: skip a value you do not
-   * know.
+   * A run of `command` started. `plugins` counts the plugins a generation runs, and `kubbVersion` is the Kubb version
+   * of the runner. `capabilities` names what the runner supports beside these events. It is an open list: skip a
+   * value you do not know.
    */
-  'kubb:start': GenerationHookPayloads['kubb:generation:start'][0] & { kubbVersion?: string; capabilities?: Array<string> }
+  'kubb:start': { command: GenerationCommand; name?: string; plugins?: number; kubbVersion?: string; capabilities?: Array<string> }
   /**
    * `label` is the heading of a step the reader has no label of its own for. `total` counts what the step works
    * through, such as the files to write.
@@ -237,12 +243,26 @@ export type GenerationEventPayloads = {
     exitCode?: number
     error?: { message: string; stack?: string }
   }
-  'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string; stack?: string }
+  /**
+   * `details` are the lines under the message, such as the packages a step installs.
+   */
+  'kubb:message': { level: 'info' | 'success' | 'warn' | 'error'; message: string; info?: string; stack?: string; details?: Array<string> }
   'kubb:diagnostic': GenerationHookPayloads['kubb:diagnostic'][0]
   /**
-   * The run ended. `errors` and `warnings` count its problems.
+   * The run ended. `status` is an open list: read one you do not know as a warning. `label` is the outcome in words,
+   * which a generation leaves to the reader, and `details` are the lines under it. `fileCount` and `failedPlugins`
+   * come from a generation, and `errors` and `warnings` count the run's problems.
    */
-  'kubb:result': GenerationHookPayloads['kubb:generation:summary'][0]
+  'kubb:result': {
+    duration: number
+    status: 'success' | 'failed' | 'warning' | 'planned' | 'canceled' | (string & {})
+    label?: string
+    details?: Array<string>
+    fileCount?: number
+    failedPlugins?: number
+    errors?: number
+    warnings?: number
+  }
 }
 
 /**

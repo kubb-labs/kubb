@@ -58,6 +58,7 @@ export type {
   GenerationHookPayloads,
   GenerationHookType,
   GenerationActionKind,
+  GenerationCommand,
   GenerationStep,
 } from './generationEvents.ts'
 export { upgradeEvent } from './upgradeEvent.ts'

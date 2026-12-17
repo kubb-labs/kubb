@@ -42,7 +42,7 @@ describe('upgradeEvent', () => {
   it('renames the start of a run', () => {
     expect(upgradeEvent({ type: 'kubb:generation:start', data: [{ name: 'petStore', plugins: 2 }] })).toStrictEqual({
       type: 'kubb:start',
-      data: { name: 'petStore', plugins: 2 },
+      data: { command: 'generate', name: 'petStore', plugins: 2 },
     })
   })
 

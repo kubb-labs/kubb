@@ -21,7 +21,7 @@ describe('createEventSerializer', () => {
 
     expect(serializer.toEvent({ type: 'kubb:generation:start', args: [{ config } as KubbHooks['kubb:generation:start'][0]] })).toStrictEqual({
       type: 'kubb:start',
-      data: { name: 'petStore', plugins: 0, kubbVersion: '5.1.0', capabilities: [] },
+      data: { command: 'generate', name: 'petStore', plugins: 0, kubbVersion: '5.1.0', capabilities: [] },
     })
   })
 

@@ -65,6 +65,7 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
   try {
     const wanted = new Set(ids.map(toRegistryId))
     const [entries, installed] = await withSpinner({
+      step: 'registry',
       message: 'Checking the registry',
       promise: Promise.all([fetchRegistryIndex({ registry: registryUrl() }), readInstalledPackages({ root: cwd })]),
     })

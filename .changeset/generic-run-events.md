@@ -12,3 +12,5 @@ A newer event is built to take additions without a new version:
 - `step` is an open list. A reader shows a step it does not know under the `label` the step sends.
 - An action says what it is in `kind`: `plugin`, `command`, or a later one.
 - `kubb:start` carries the runner's `kubbVersion` and an open `capabilities` list.
+- `kubb:start` names the `command` of the run, such as `generate`, `validate`, or `add`, so the same events describe any command.
+- `kubb:result` can carry its own `label` and `details`, and its `status` is an open list with `warning`, `planned`, and `canceled`.

@@ -1,9 +1,10 @@
 import path from 'node:path'
 import process from 'node:process'
 import { styleText } from 'node:util'
-import { read } from '@internals/utils'
+import { getErrorMessage, read } from '@internals/utils'
 import { type Config, Diagnostics, logLevel as logLevelMap } from '@kubb/core'
 import { pushInput } from '@kubb/studio'
+import { emitRunEvent, emitRunResult, withCommandRun } from '../../ui/commandRun.ts'
 import { loadProjectConfigs, runStudio, type StudioOptions } from './run.ts'
 import type { command } from '../../commands/studio/push.ts'
 import type { CommandRunner } from 'gunshi'
@@ -60,10 +61,16 @@ async function resolveSpecPath(options: PushOptions): Promise<string> {
  * queues a generation. A `--json` run prints the queued run as one JSON object.
  */
 export async function push(options: PushOptions): Promise<void> {
+  const hrStart = process.hrtime()
   const quiet = logLevelMap[options.logLevel ?? 'info'] <= logLevelMap.silent
   const write = options.json ? (line: string) => console.error(line) : (line: string) => console.log(line)
   const step = (message: string) => {
     if (!quiet) write(message)
+  }
+  // The checked line also goes out on the run's events, without its symbol.
+  const done = (message: string) => {
+    emitRunEvent({ type: 'kubb:message', data: { level: 'success', message } })
+    step(`✓ ${message}`)
   }
 
   try {
@@ -88,12 +95,15 @@ export async function push(options: PushOptions): Promise<void> {
       runnerUrl: new URL(`/runners/${run.runner?.slug ?? runner}`, `${options.studioUrl}/`).toString(),
     }
 
-    step(`✓ Pushed ${path.relative(process.cwd(), specPath) || specPath} to ${run.runner?.slug ?? runner}`)
-    step(result.queuePosition ? `✓ Queued run ${result.id} at position ${result.queuePosition}` : `✓ Started run ${result.id}`)
+    done(`Pushed ${path.relative(process.cwd(), specPath) || specPath} to ${run.runner?.slug ?? runner}`)
+    done(result.queuePosition ? `Queued run ${result.id} at position ${result.queuePosition}` : `Started run ${result.id}`)
+    emitRunResult({ status: 'success', label: 'Pushed', details: [`View ${result.runnerUrl}`], hrStart })
 
     if (options.json) console.log(JSON.stringify(result))
     else if (!quiet) console.log(`\n  ${styleText('dim', 'View'.padEnd(7))} ${styleText('cyan', result.runnerUrl)}`)
   } catch (error) {
+    emitRunEvent({ type: 'kubb:message', data: { level: 'error', message: getErrorMessage(error) } })
+    emitRunResult({ status: 'failed', label: 'Push failed', hrStart })
     step('✖ Push failed')
     if (options.json) console.log(JSON.stringify({ status: 'failed', diagnostics: [Diagnostics.serialize(Diagnostics.from(error))] }))
     throw error
@@ -101,6 +111,13 @@ export async function push(options: PushOptions): Promise<void> {
 }
 
 export const runner: CommandRunner<{ args: typeof command.args; extensions: {} }> = ({ values }) =>
-  runStudio(values, (options) => push({ ...options, input: values.input, runner: values.runner, entry: values.entry, json: values.json }), {
-    json: values.json,
-  })
+  runStudio(
+    values,
+    (options) =>
+      withCommandRun({ command: 'studio:push' }, () =>
+        push({ ...options, input: values.input, runner: values.runner, entry: values.entry, json: values.json }),
+      ),
+    {
+      json: values.json,
+    },
+  )

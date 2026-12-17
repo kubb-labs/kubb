@@ -123,6 +123,25 @@ const STEP_LABELS = {
   },
 } satisfies StepLabels
 
+type ResultPayload = GenerationEventPayloads['kubb:result']
+
+function problemCounts({ errors, warnings }: ResultPayload): string | undefined {
+  return joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
+}
+
+// A generation leaves its outcome to the reader. Another command sends its own `label`.
+function failedResult(result: ResultPayload): StepLabel {
+  const { label = 'Generation failed', failedPlugins } = result
+
+  return { label, detail: problemCounts(result) ?? (failedPlugins ? `${pluralize({ count: failedPlugins, noun: 'plugin' })} failed` : undefined) }
+}
+
+function passedResult(result: ResultPayload): StepLabel {
+  const { fileCount = 0, label = `Generated ${pluralize({ count: fileCount, noun: 'file' })}` } = result
+
+  return { label, detail: problemCounts(result) }
+}
+
 // A step without a label here shows what the runner sent, or else its key.
 function unknownStepLabel({ key, label = key, completed, total }: StepState, status: Step['status']): StepLabel {
   return { label: status === 'failed' ? `${label} failed` : label, detail: status === 'running' && total ? `${completed}/${total}` : undefined }
@@ -148,18 +167,19 @@ class Timeline {
   #pluginCount = 0
   #startedPlugins = 0
   #runEnded = false
-  #summary: GenerationEventPayloads['kubb:result'] | null = null
+  #summary: ResultPayload | null = null
   // One handler per event the timeline reads. An event without one changes nothing.
   #handlers: { [TType in GenerationEventType]?: (event: TimelineEventOf<TType>) => void } = {
     'kubb:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()
       this.#openKey = null
-      this.#pluginCount = data.plugins
+      this.#pluginCount = data.plugins ?? 0
       this.#startedPlugins = 0
       this.#runEnded = false
       this.#summary = null
-      this.#ensureStep({ key: 'parse', timestamp })
+      // A generation parses first. Another command opens its own steps.
+      if (data.command === 'generate') this.#ensureStep({ key: 'parse', timestamp })
     },
     'kubb:step:start': ({ data, timestamp }) => {
       const { step, label, total } = data
@@ -218,12 +238,13 @@ class Timeline {
       step?.failedNames.push(line.text)
     },
     'kubb:message': ({ data, timestamp }) => {
-      const { level, message, info } = data
+      const { level, message, info, details = [] } = data
       // A format, lint, or commands step and its commands already say that they finished.
       if (level === 'success' && (this.#openKey === 'format' || this.#openKey === 'lint' || this.#openKey === 'commands')) return
       if (level === 'error') return this.#addLine({ line: { level, text: message, isProblem: true, timestamp } })
 
       this.#addLine({ line: { level, text: message, detail: info, ...(level === 'warn' && { isProblem: true as const }), timestamp } })
+      for (const text of details) this.#addLine({ line: { level: 'info', text, timestamp } })
     },
     'kubb:diagnostic': ({ data, timestamp }) => {
       const { code, message, severity, plugin } = data
@@ -362,22 +383,15 @@ class Timeline {
     const summary = this.#summary
     if (!summary) return { key, status: 'running', label: 'Finishing', lines }
 
-    const { status, fileCount, duration, errors, warnings, failedPlugins } = summary
-    const problems = joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
-    if (status === 'failed') {
-      const detail = problems ?? (failedPlugins ? `${pluralize({ count: failedPlugins, noun: 'plugin' })} failed` : undefined)
+    const { status, duration, warnings, details = [] } = summary
+    const timestamp = lines.at(-1)?.timestamp ?? 0
+    const step = { key, duration, lines: [...lines, ...details.map((text) => ({ level: 'info' as const, text, timestamp }))] }
+    if (status === 'failed') return { ...step, status: 'failed', ...failedResult(summary) }
 
-      return { key, status: 'failed', label: 'Generation failed', detail, duration, lines }
-    }
+    // A status other than success, such as a canceled or a planned run, reads as a warning.
+    const hasWarning = status !== 'success' || !!warnings || problem === 'warn'
 
-    return {
-      key,
-      status: warnings || problem === 'warn' ? 'warning' : 'done',
-      label: `Generated ${pluralize({ count: fileCount, noun: 'file' })}`,
-      detail: problems,
-      duration,
-      lines,
-    }
+    return { ...step, status: hasWarning ? 'warning' : 'done', ...passedResult(summary) }
   }
 }
 

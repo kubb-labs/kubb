@@ -16,6 +16,7 @@ export const command = define({
   },
   async run({ values }) {
     const { run } = await import('../runners/validate/run.ts')
-    await run({ input: values.input, configPath: values.config })
+    const { withCommandRun } = await import('../ui/commandRun.ts')
+    await withCommandRun({ command: 'validate' }, () => run({ input: values.input, configPath: values.config }))
   },
 })

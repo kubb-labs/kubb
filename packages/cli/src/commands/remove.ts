@@ -31,6 +31,9 @@ export const command = defineWithTypes<{ extensions: DryRunExtensions }>()({
   async run({ values, extensions }) {
     // Imported here, so `kubb --help` does not load the runner.
     const { run } = await import('../runners/remove/run.ts')
-    await run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, uninstall: values.uninstall, dryRun: extensions[dryRunId].enabled })
+    const { withCommandRun } = await import('../ui/commandRun.ts')
+    await withCommandRun({ command: 'remove' }, () =>
+      run({ ids: values.ids ?? [], configPath: values.config, yes: values.yes, uninstall: values.uninstall, dryRun: extensions[dryRunId].enabled }),
+    )
   },
 })

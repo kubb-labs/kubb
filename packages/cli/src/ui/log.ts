@@ -3,6 +3,7 @@ import { isRichOutput } from '../utils/env.ts'
 import { clackWriter } from '../loggers/clackWriter.ts'
 import { createPlainWriter, SYMBOLS } from '../loggers/plainWriter.ts'
 import type { LoggerWriter } from '../loggers/types.ts'
+import { emitRunEvent, toEventText } from './commandRun.ts'
 
 /** The writer the loggers draw with on this terminal, so a command's own lines look like its run. */
 export function writer(): LoggerWriter {
@@ -11,8 +12,14 @@ export function writer(): LoggerWriter {
 
 type Level = keyof typeof SYMBOLS
 
+// A step the command took reads as a success in the run's events.
+const EVENT_LEVELS = { info: 'info', step: 'success', warn: 'warn', error: 'error' } as const
+
 // Not through the writers: in plain output a command's own info and warning carry their symbol, and clack's step keeps its spacing.
 function write(level: Level, message: string): void {
+  if (Object.hasOwn(EVENT_LEVELS, level)) {
+    emitRunEvent({ type: 'kubb:message', data: { level: EVENT_LEVELS[level as keyof typeof EVENT_LEVELS], message: toEventText(message) } })
+  }
   if (isRichOutput()) {
     prompts.log[level](message)
 
@@ -24,6 +31,8 @@ function write(level: Level, message: string): void {
 
 /** Prints lines as one block, without a symbol in front of them. Not the writer's block, which drops clack's spacing around it. */
 export function logBlock(lines: string | Array<string>): void {
+  const [message = '', ...details] = [lines].flat().map(toEventText)
+  emitRunEvent({ type: 'kubb:message', data: { level: 'info', message, details } })
   if (isRichOutput()) {
     prompts.log.message(lines)
 

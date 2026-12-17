@@ -165,7 +165,7 @@ describe('createTimeline', () => {
   it('reads a run under the newer names the same as under the older ones', () => {
     const at = createClock()
     const events = [
-      at('kubb:start', { name: 'petStore', plugins: 1 }),
+      at('kubb:start', { command: 'generate', name: 'petStore', plugins: 1 }),
       at('kubb:step:end', { step: 'parse', config: {}, adapter: { name: 'oas' }, title: 'Pet Store' }, 40),
       at('kubb:action:start', { id: 'plugin:plugin-ts', kind: 'plugin', step: 'plugins', name: 'plugin-ts' }),
       at('kubb:action:end', { id: 'plugin:plugin-ts', kind: 'plugin', step: 'plugins', name: 'plugin-ts', duration: 12, success: true }, 12),
@@ -192,7 +192,7 @@ describe('createTimeline', () => {
   it('shows a step it has no label for under the label the runner sent, where it started', () => {
     const at = createClock()
     const events = [
-      at('kubb:start', { plugins: 0 }),
+      at('kubb:start', { command: 'generate', plugins: 0 }),
       at('kubb:step:end', { step: 'parse', config: {}, adapter: { name: 'oas' } }, 5),
       at('kubb:step:start', { step: 'typecheck', label: 'Type checking', total: 4 }),
       at('kubb:step:progress', { step: 'typecheck', completed: 1 }, 2),
@@ -209,10 +209,31 @@ describe('createTimeline', () => {
     ])
   })
 
+  it('shows a run of another command by its own steps and the label of its result', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'add' }),
+      at('kubb:step:start', { step: 'registry', label: 'Reading the registry' }),
+      at('kubb:step:end', { step: 'registry' }, 30),
+      at('kubb:message', { level: 'success', message: 'Plugin plugin-ts v5.1.0', details: ['Packages  @kubb/plugin-ts'] }),
+      at('kubb:result', { duration: 90, status: 'planned', label: 'Plugin not added', details: ['Dry run: nothing was installed.'] }),
+    ]
+
+    expect(headings(events)).toStrictEqual([
+      ['done', 'Reading the registry', undefined, 30],
+      ['warning', 'Plugin not added', undefined, 90],
+    ])
+    expect(
+      toSteps(events)
+        .at(-1)
+        ?.lines.map(({ text }) => text),
+    ).toStrictEqual(['Plugin plugin-ts v5.1.0', 'Packages  @kubb/plugin-ts', 'Dry run: nothing was installed.'])
+  })
+
   it('shows an action of a kind it does not know as a line in the open step', () => {
     const at = createClock()
     const events = [
-      at('kubb:start', { plugins: 0 }),
+      at('kubb:start', { command: 'generate', plugins: 0 }),
       at('kubb:step:start', { step: 'lint' }),
       at('kubb:action:start', { id: '1', kind: 'rule', name: 'no-unused' }),
       at('kubb:action:end', { id: '1', kind: 'rule', name: 'no-unused', success: true }, 4),
