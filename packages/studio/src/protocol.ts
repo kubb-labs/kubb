@@ -74,7 +74,14 @@ export type JSONKubbConfig = {
   config?: ConfigRef
 }
 
-export { createTimeline, deprecatedGenerationEventTypes, generationEventTypes, generationHookTypes, upgradeEvent } from '@internals/shared'
+export {
+  createTimeline,
+  currentGenerationEventTypes,
+  deprecatedGenerationEventTypes,
+  generationEventTypes,
+  generationHookTypes,
+  upgradeEvent,
+} from '@internals/shared'
 export type {
   DeprecatedGenerationEvent,
   DeprecatedGenerationEventType,

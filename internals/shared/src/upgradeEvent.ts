@@ -51,7 +51,7 @@ const upgrades: Upgrades = {
 }
 
 /**
- * Turns an event an older runner sends into its `generationEventTypes` form, and returns `null` for one the newer
+ * Turns an event an older runner sends into its `currentGenerationEventTypes` form, and returns `null` for one the newer
  * names leave out. An older event carries its payload as a list, which is how one is told from a newer event: that
  * one comes back as it is. An envelope that carries a `version` comes back as version 2.
  *

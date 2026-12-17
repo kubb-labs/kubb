@@ -48,7 +48,7 @@ export {
   type TrackedGeneration,
 } from './fileChanges.ts'
 export { generationFailure, hashOf, relativeStoragePath } from './generation.ts'
-export { deprecatedGenerationEventTypes, generationEventTypes, generationHookTypes } from './generationEvents.ts'
+export { currentGenerationEventTypes, deprecatedGenerationEventTypes, generationEventTypes, generationHookTypes } from './generationEvents.ts'
 export type {
   DeprecatedGenerationEvent,
   DeprecatedGenerationEventType,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deprecatedGenerationEventTypes, generationEventTypes } from './generationEvents.ts'
+import { currentGenerationEventTypes, deprecatedGenerationEventTypes, generationEventTypes } from './generationEvents.ts'
 import { upgradeEvent } from './upgradeEvent.ts'
 
 describe('upgradeEvent', () => {
@@ -66,7 +66,7 @@ describe('upgradeEvent', () => {
   })
 
   it('upgrades every deprecated name to a newer name or drops it', () => {
-    const names: ReadonlyArray<string> = generationEventTypes
+    const names: ReadonlyArray<string> = currentGenerationEventTypes
     // Enough of a payload for every upgrade to read.
     const data = [{ plugin: { name: 'a' }, files: [], message: 'm' }]
 
@@ -75,5 +75,10 @@ describe('upgradeEvent', () => {
 
       expect(upgraded === null || names.includes(upgraded.type), type).toBe(true)
     }
+  })
+
+  it('lists every name a reader accepts, newer and older', () => {
+    expect([...generationEventTypes].sort()).toStrictEqual([...currentGenerationEventTypes, ...deprecatedGenerationEventTypes].sort())
+    expect(new Set(generationEventTypes).size).toBe(generationEventTypes.length)
   })
 })

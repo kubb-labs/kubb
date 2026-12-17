@@ -188,7 +188,7 @@ class EventSerializer {
    * The payload of one hook call, under the hook's own name. A `kubb:build:start` or `kubb:generation:start` also sets
    * the project root the later payloads are made relative to.
    *
-   * @deprecated Removed in Kubb v6. Use `toEvent`, which names the event as `generationEventTypes` does.
+   * @deprecated Removed in Kubb v6. Use `toEvent`, which names the event as `currentGenerationEventTypes` does.
    */
   serialize<TType extends GenerationHookType>({ type, args }: { type: TType; args: KubbHooks[TType] }): GenerationHookPayloads[TType] {
     return this.#serializers[type](...args)

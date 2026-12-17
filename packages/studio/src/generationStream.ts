@@ -13,7 +13,7 @@ export type GenerationStreamOptions = {
   debug?: boolean
   /**
    * The names the events go out under. Version 1 sends the deprecated names, one per hook, which every Kubb Studio
-   * reads. Version 2 sends the names in `generationEventTypes`, which a Kubb Studio on an older `@kubb/studio` drops.
+   * reads. Version 2 sends the names in `currentGenerationEventTypes`, which a Kubb Studio on an older `@kubb/studio` drops.
    *
    * @default 1
    */

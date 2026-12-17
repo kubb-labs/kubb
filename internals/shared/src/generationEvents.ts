@@ -165,7 +165,7 @@ export type GenerationActionKind = 'plugin' | 'command' | (string & {})
  * The event names a run sends. A step or an action says which one it is about in its payload, so a new step needs no
  * new name.
  */
-export const generationEventTypes = [
+export const currentGenerationEventTypes = [
   'kubb:start',
   'kubb:step:start',
   'kubb:step:progress',
@@ -179,14 +179,14 @@ export const generationEventTypes = [
 ] as const
 
 /**
- * One of the event names in {@link generationEventTypes}.
+ * One of the event names in {@link currentGenerationEventTypes}.
  */
-export type GenerationEventType = (typeof generationEventTypes)[number]
+export type GenerationEventType = (typeof currentGenerationEventTypes)[number]
 
 /**
- * The event names an older runner sends. `upgradeEvent` turns each into its {@link generationEventTypes} form.
+ * The event names an older runner sends. `upgradeEvent` turns each into its {@link currentGenerationEventTypes} form.
  *
- * @deprecated Removed in Kubb v6. Send and read the names in `generationEventTypes`.
+ * @deprecated Removed in Kubb v6. Send and read the names in `currentGenerationEventTypes`.
  */
 export const deprecatedGenerationEventTypes = generationHookTypes.filter((type): type is DeprecatedGenerationEventType => type !== 'kubb:diagnostic')
 
@@ -198,7 +198,13 @@ export const deprecatedGenerationEventTypes = generationHookTypes.filter((type):
 export type DeprecatedGenerationEventType = Exclude<GenerationHookType, 'kubb:diagnostic'>
 
 /**
- * The JSON-safe payload of each event in {@link generationEventTypes}: one object per event.
+ * Every event name a reader accepts: the names a run sends now and the ones an older runner sends. Use it as the
+ * allowlist for incoming events, so a reader takes both until Kubb v6 drops the older names.
+ */
+export const generationEventTypes = [...currentGenerationEventTypes, ...deprecatedGenerationEventTypes] as const
+
+/**
+ * The JSON-safe payload of each event in {@link currentGenerationEventTypes}: one object per event.
  */
 export type GenerationEventPayloads = {
   /**
