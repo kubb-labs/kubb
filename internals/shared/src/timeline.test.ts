@@ -165,7 +165,7 @@ describe('createTimeline', () => {
   it('reads a run under the newer names the same as under the older ones', () => {
     const at = createClock()
     const events = [
-      at('kubb:generation:start', [{ name: 'petStore', plugins: 1 }]),
+      at('kubb:start', [{ name: 'petStore', plugins: 1 }]),
       at('kubb:step:end', [{ step: 'parse', config: {}, adapter: { name: 'oas' }, title: 'Pet Store' }], 40),
       at('kubb:action:start', [{ id: 'plugin:plugin-ts', step: 'plugins', name: 'plugin-ts' }]),
       at('kubb:action:end', [{ id: 'plugin:plugin-ts', step: 'plugins', name: 'plugin-ts', duration: 12, success: true }], 12),

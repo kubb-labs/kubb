@@ -12,6 +12,7 @@ const message =
   ([ctx]: [ctx: { message: string; info?: string; stack?: string }]): Upgraded => ({ type: 'kubb:message', data: [{ level, ...ctx }] })
 
 const upgrades: Upgrades = {
+  'kubb:generation:start': (data) => ({ type: 'kubb:start', data }),
   'kubb:build:start': ([ctx]) => ({ type: 'kubb:step:end', data: [{ step: 'parse', ...ctx }] }),
   'kubb:build:end': ([ctx]) => ({ type: 'kubb:step:end', data: [{ step: 'plugins', ...ctx }] }),
   'kubb:plugin:start': ([{ plugin }]) => ({ type: 'kubb:action:start', data: [{ id: `plugin:${plugin.name}`, step: 'plugins', name: plugin.name }] }),

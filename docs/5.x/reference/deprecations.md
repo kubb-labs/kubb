@@ -105,6 +105,7 @@ A runner's older event names are deprecated. `createTimeline` still reads them, 
 
 | Deprecated event                                                                                 | Use instead                                              |
 | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `kubb:generation:start`                                                                          | `kubb:start`                                             |
 | `kubb:build:start`                                                                               | `kubb:step:end` with `step: 'parse'`                     |
 | `kubb:build:end`                                                                                 | `kubb:step:end` with `step: 'plugins'`                   |
 | `kubb:files:processing:start`, `kubb:format:start`, `kubb:lint:start`, `kubb:commands:start`     | `kubb:step:start` with the `step`                        |

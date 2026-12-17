@@ -154,7 +154,7 @@ export type GenerationStep = 'parse' | 'plugins' | 'files' | 'format' | 'lint' |
  * new name.
  */
 export const generationEventTypes = [
-  'kubb:generation:start',
+  'kubb:start',
   'kubb:step:start',
   'kubb:step:progress',
   'kubb:step:end',
@@ -176,22 +176,23 @@ export type GenerationEventType = (typeof generationEventTypes)[number]
  *
  * @deprecated Removed in Kubb v6. Send and read the names in `generationEventTypes`.
  */
-export const deprecatedGenerationEventTypes = generationHookTypes.filter(
-  (type): type is DeprecatedGenerationEventType => type !== 'kubb:generation:start' && type !== 'kubb:diagnostic',
-)
+export const deprecatedGenerationEventTypes = generationHookTypes.filter((type): type is DeprecatedGenerationEventType => type !== 'kubb:diagnostic')
 
 /**
  * One of the event names in {@link deprecatedGenerationEventTypes}.
  *
  * @deprecated Removed in Kubb v6. Use `GenerationEventType`.
  */
-export type DeprecatedGenerationEventType = Exclude<GenerationHookType, 'kubb:generation:start' | 'kubb:diagnostic'>
+export type DeprecatedGenerationEventType = Exclude<GenerationHookType, 'kubb:diagnostic'>
 
 /**
  * The JSON-safe payload of each event in {@link generationEventTypes}.
  */
 export type GenerationEventPayloads = {
-  'kubb:generation:start': GenerationHookPayloads['kubb:generation:start']
+  /**
+   * A run started. `plugins` counts the plugins it runs.
+   */
+  'kubb:start': GenerationHookPayloads['kubb:generation:start']
   /**
    * `total` counts what the step works through, such as the files to write.
    */

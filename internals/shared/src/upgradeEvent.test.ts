@@ -39,6 +39,13 @@ describe('upgradeEvent', () => {
     })
   })
 
+  it('renames the start of a run', () => {
+    expect(upgradeEvent({ type: 'kubb:generation:start', data: [{ name: 'petStore', plugins: 2 }] })).toStrictEqual({
+      type: 'kubb:start',
+      data: [{ name: 'petStore', plugins: 2 }],
+    })
+  })
+
   it('drops an event the newer names leave out', () => {
     expect(upgradeEvent({ type: 'kubb:lifecycle:start', data: [] })).toBeNull()
     expect(upgradeEvent({ type: 'kubb:generation:end', data: [] })).toBeNull()

@@ -134,7 +134,7 @@ function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLin
 
 /**
  * A generation as the steps the terminal and Kubb Studio both show. Push each event as it arrives, then read `steps`.
- * A `kubb:generation:start` starts over, so one timeline follows a watch run or several configs.
+ * A `kubb:start` starts over, so one timeline follows a watch run or several configs.
  */
 class Timeline {
   #steps = new Map<StepKey, StepState>()
@@ -146,7 +146,7 @@ class Timeline {
   #summary: GenerationEventPayloads['kubb:result'][0] | null = null
   // One handler per event the timeline reads. An event without one changes nothing.
   #handlers: { [TType in GenerationEventType]?: (event: TimelineEventOf<TType>) => void } = {
-    'kubb:generation:start': ({ data, timestamp }) => {
+    'kubb:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()
       this.#openKey = null
