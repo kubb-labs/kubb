@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@kubb/build": "5.41.7",
-    "@kubb/core": "5.41.7",
-    "@kubb/renderer-jsx": "5.41.7",
-    "@kubb/studio": "5.41.7",
+    "@kubb/build": "5.42.0",
+    "@kubb/core": "5.42.0",
+    "@kubb/renderer-jsx": "5.42.0",
+    "@kubb/studio": "5.42.0",
     "jiti": "2.7.0",
-    "kubb": "5.41.7",
+    "kubb": "5.42.0",
     "tinyexec": "1.5.1"
   }
 }
