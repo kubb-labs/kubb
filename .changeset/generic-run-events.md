@@ -7,7 +7,7 @@
 This replaces the older events. A runner sends only the new names, so Kubb Studio must read them to show a run:
 
 - The older names, such as `kubb:generation:start` and `kubb:format:start`, are gone.
-- `data` is one object, not a list, and the envelope is `version: 2`.
+- `data` is one object, not a list, and the envelope has no `version` field.
 - The exports are named for Kubb, since the events describe every command: `GenerationEvent` is `KubbEvent`, `GenerationEventType` is `KubbEventType`, `GenerationEventPayloads` is `KubbEventPayloads`, and `generationEventTypes` is `kubbEventTypes`.
 
 An event is built to take additions:

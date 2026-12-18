@@ -28,7 +28,7 @@ class CommandRun {
   }
 
   emit(event: SerializedEvent): void {
-    const sent: KubbEvent = { version: 2, run: { id: this.#id }, ...event, timestamp: Date.now() }
+    const sent: KubbEvent = { run: { id: this.#id }, ...event, timestamp: Date.now() }
     this.events.push(sent)
     this.#onEvent?.(sent)
   }

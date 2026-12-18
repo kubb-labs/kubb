@@ -252,9 +252,9 @@ export type KubbEventPayloads = {
 }
 
 /**
- * Versioned envelope around one event. Cap'n Web streams preserve the order the runner emitted them in, so the
+ * The envelope around one event: the run it belongs to and when it happened. Cap'n Web streams preserve the order the runner emitted them in, so the
  * receiver replays a run by reading the stream straight through.
  */
 export type KubbEvent = {
   [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] }
-}[KubbEventType] & { version: 2; run: { id: string }; timestamp: number }
+}[KubbEventType] & { run: { id: string }; timestamp: number }

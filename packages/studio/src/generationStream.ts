@@ -112,7 +112,7 @@ export class GenerationStream {
       this.fail(new Error(`Generation event stream exceeded ${MAX_QUEUED_EVENTS} queued events`))
       return
     }
-    controller.enqueue({ version: 2, run: { id: this.#runId }, ...payload, timestamp: Date.now() })
+    controller.enqueue({ run: { id: this.#runId }, ...payload, timestamp: Date.now() })
   }
 
   #forward<TType extends GenerationHookType>(type: TType): void {
