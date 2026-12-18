@@ -1,5 +1,66 @@
 # Changelog
 
+## v5.42.0 — Dec 18, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Update `@napi-rs/keyring` to 2.1.3, `@scalar/openapi-upgrader` to 0.5.8, and `unplugin` to 3.8.0. ([#5043](https://github.com/kubb-labs/kubb/pull/5043), [`6d07f18`](https://github.com/kubb-labs/kubb/commit/6d07f18ef7b2c210e540843cf4097905a612b439))
+
+### @kubb/build
+
+#### Features
+
+- Builds now ship type declarations (`.d.mts` and `.d.cts`) next to the compiled `dist` files, so a package that imports a build gets its types. ([#5036](https://github.com/kubb-labs/kubb/pull/5036), [`a17f88c`](https://github.com/kubb-labs/kubb/commit/a17f88c6f731642cdb0b02f4d7673333c7c5dac1))
+
+### @kubb/cli
+
+#### Features
+
+- `kubb generate` and Kubb Studio show a run the same way, as steps of one shared timeline. While a step runs, the spinner shows its count, and the live plugin table and file progress bar are gone. `@kubb/studio/protocol` exports `createTimeline`.
+  
+  The deprecated `kubb:hooks:*` and `kubb:hook:*` events are removed. Listen to `kubb:commands:*` and `kubb:command:*`, which carry the same payloads. ([#5041](https://github.com/kubb-labs/kubb/pull/5041), [`6f126b9`](https://github.com/kubb-labs/kubb/commit/6f126b9b2a8dc3c9c53c7db102b209208dd7e145))
+
+#### Bug Fixes
+
+- Update `@napi-rs/keyring` to 2.1.3, `@scalar/openapi-upgrader` to 0.5.8, and `unplugin` to 3.8.0. ([#5043](https://github.com/kubb-labs/kubb/pull/5043), [`6d07f18`](https://github.com/kubb-labs/kubb/commit/6d07f18ef7b2c210e540843cf4097905a612b439))
+
+### @kubb/core
+
+#### Features
+
+- `kubb generate` and Kubb Studio show a run the same way, as steps of one shared timeline. While a step runs, the spinner shows its count, and the live plugin table and file progress bar are gone. `@kubb/studio/protocol` exports `createTimeline`.
+  
+  The deprecated `kubb:hooks:*` and `kubb:hook:*` events are removed. Listen to `kubb:commands:*` and `kubb:command:*`, which carry the same payloads. ([#5041](https://github.com/kubb-labs/kubb/pull/5041), [`6f126b9`](https://github.com/kubb-labs/kubb/commit/6f126b9b2a8dc3c9c53c7db102b209208dd7e145))
+
+### @kubb/studio
+
+#### Features
+
+- Run events use 10 names in place of one per hook: `kubb:start`, `kubb:step:*`, `kubb:action:*`, `kubb:message`, `kubb:diagnostic`, and `kubb:result`. A step or action names itself in its payload, so a new step needs no new name.
+  
+  Breaking for readers of `@kubb/studio/protocol`:
+  
+  - The older names, such as `kubb:generation:start`, are gone.
+  - `data` is one object, not a list.
+  - `GenerationEvent*` exports are now `KubbEvent*`, and `generationEventTypes` is `kubbEventTypes`. ([#5042](https://github.com/kubb-labs/kubb/pull/5042), [`036f2a1`](https://github.com/kubb-labs/kubb/commit/036f2a1558aec86d14555f5b90bf605758d1c087))
+- `kubb generate` and Kubb Studio show a run the same way, as steps of one shared timeline. While a step runs, the spinner shows its count, and the live plugin table and file progress bar are gone. `@kubb/studio/protocol` exports `createTimeline`.
+  
+  The deprecated `kubb:hooks:*` and `kubb:hook:*` events are removed. Listen to `kubb:commands:*` and `kubb:command:*`, which carry the same payloads. ([#5041](https://github.com/kubb-labs/kubb/pull/5041), [`6f126b9`](https://github.com/kubb-labs/kubb/commit/6f126b9b2a8dc3c9c53c7db102b209208dd7e145))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Update `@napi-rs/keyring` to 2.1.3, `@scalar/openapi-upgrader` to 0.5.8, and `unplugin` to 3.8.0. ([#5043](https://github.com/kubb-labs/kubb/pull/5043), [`6d07f18`](https://github.com/kubb-labs/kubb/commit/6d07f18ef7b2c210e540843cf4097905a612b439))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@smeng9](https://github.com/smeng9), [@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.41.7 — Dec 15, 2026
 
 ### @kubb/cli
