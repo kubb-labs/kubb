@@ -9,6 +9,39 @@ outline: 2
 
 # Changelog
 
+## v5.42.0 — Dec 18, 2026
+
+### @kubb/cli
+
+#### Features
+
+- `kubb generate` and Kubb Studio show a run the same way, as steps of one timeline. The live plugin table and file progress bar are gone. ([#5041](https://github.com/kubb-labs/kubb/pull/5041))
+
+#### Breaking Changes
+
+- The deprecated `kubb:hooks:*` and `kubb:hook:*` events are removed. Listen to `kubb:commands:*` and `kubb:command:*`, which carry the same payloads. ([#5041](https://github.com/kubb-labs/kubb/pull/5041))
+
+### @kubb/studio
+
+#### Breaking Changes
+
+- Run events use 10 names in place of one per hook: `kubb:start`, `kubb:step:*`, `kubb:action:*`, `kubb:message`, `kubb:diagnostic`, and `kubb:result`. Names such as `kubb:generation:start` are gone, `data` is one object, and the `GenerationEvent*` exports are now `KubbEvent*`. ([#5042](https://github.com/kubb-labs/kubb/pull/5042))
+
+### @kubb/build
+
+#### Features
+
+- Builds ship type declarations (`.d.mts` and `.d.cts`) next to the `dist` files, so a package that imports a build gets its types. ([#5036](https://github.com/kubb-labs/kubb/pull/5036))
+
+## v5.41.7 — Dec 15, 2026
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- `kubb search` and `kubb list` are removed. Find extensions on the [registry](https://kubb.dev/extensions), and run `kubb update` to see and apply updates. ([#5030](https://github.com/kubb-labs/kubb/pull/5030))
+- `kubb studio list` and the other CLI tables line up when a cell is colored. ([#5031](https://github.com/kubb-labs/kubb/pull/5031))
+
 ## v5.41.6 — Dec 14, 2026
 
 ### @kubb/cli
