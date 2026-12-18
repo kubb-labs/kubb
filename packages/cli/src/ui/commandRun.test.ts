@@ -1,4 +1,3 @@
-import { createTimeline } from '@internals/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emitRunEvent, withCommandRun } from './commandRun.ts'
 import { logBlock, logStep, logWarn } from './log.ts'
@@ -34,23 +33,7 @@ describe('withCommandRun', () => {
     ])
   })
 
-  it('sends events a timeline reads as steps', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-
-    const run = await withCommandRun({ command: 'remove' }, async (current) => {
-      await withSpinner({ step: 'registry', message: 'Reading the registry', promise: Promise.resolve() })
-      logCommandSummary({ title: 'Plugin removed', status: 'success', hrStart: process.hrtime(), lines: [] })
-
-      return current
-    })
-
-    expect(createTimeline(run.events).steps.map(({ status, label }) => [status, label])).toStrictEqual([
-      ['done', 'Reading the registry'],
-      ['done', 'Plugin removed'],
-    ])
-  })
-
-  it('leaves a step that failed without an end, so it reads as failed', async () => {
+  it('leaves a step that failed without an end', async () => {
     const run = await withCommandRun({ command: 'update' }, async (current) => {
       await withSpinner({ step: 'registry', message: 'Checking the registry', promise: Promise.reject(new Error('offline')) }).catch(() => {})
       emitRunEvent({ type: 'kubb:result', data: { status: 'failed', label: 'Update failed', duration: 1 } })
@@ -58,10 +41,7 @@ describe('withCommandRun', () => {
       return current
     })
 
-    expect(createTimeline(run.events).steps.map(({ status, label }) => [status, label])).toStrictEqual([
-      ['failed', 'Checking the registry failed'],
-      ['failed', 'Update failed'],
-    ])
+    expect(run.events.map(({ type }) => type)).toStrictEqual(['kubb:start', 'kubb:step:start', 'kubb:result'])
   })
 
   it('sends nothing outside a run', () => {

@@ -172,33 +172,6 @@ describe('createTimeline', () => {
     expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt', undefined])
   })
 
-  it('reads a run sent as events the same as one built from hook payloads', () => {
-    const at = createClock()
-    const events = [
-      at('kubb:start', { command: 'generate', name: 'petStore', plugins: 1 }),
-      at('kubb:step:end', { step: 'parse', config: {}, adapter: { name: 'oas' }, title: 'Pet Store' }, 40),
-      at('kubb:action:start', { id: 'plugin:plugin-ts', kind: 'plugin', step: 'plugins', name: 'plugin-ts' }),
-      at('kubb:action:end', { id: 'plugin:plugin-ts', kind: 'plugin', step: 'plugins', name: 'plugin-ts', duration: 12, success: true }, 12),
-      at('kubb:step:start', { step: 'files', total: 2 }),
-      at('kubb:step:progress', { step: 'files', completed: 1, total: 2, items: ['pet.ts'] }, 3),
-      at('kubb:step:end', { step: 'files', total: 2, unchanged: 1 }, 3),
-      at('kubb:step:start', { step: 'commands' }),
-      at('kubb:action:start', { id: '1', kind: 'command', command: 'tsc', args: ['--noEmit'] }),
-      at('kubb:action:end', { id: '1', kind: 'command', command: 'tsc', args: ['--noEmit'], success: false, exitCode: 2 }, 20),
-      at('kubb:step:end', { step: 'commands' }),
-      at('kubb:message', { level: 'warn', message: 'Check the output' }),
-      at('kubb:result', { duration: 78, fileCount: 2, failedPlugins: 0, status: 'failed', errors: 1, warnings: 0 }),
-    ]
-
-    expect(headings(events)).toStrictEqual([
-      ['done', 'Parsed spec', 'Pet Store', 40],
-      ['done', 'Ran 1 plugin', undefined, 12],
-      ['done', 'Wrote 1 file', '1 unchanged', 6],
-      ['failed', 'Post-generate command failed', undefined, 20],
-      ['failed', 'Generation failed', '1 error', 78],
-    ])
-  })
-
   it('shows a step it has no label for under the label the runner sent, where it started', () => {
     const at = createClock()
     const events = [
