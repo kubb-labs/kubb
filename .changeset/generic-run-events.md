@@ -2,7 +2,7 @@
 '@kubb/studio': minor
 ---
 
-`@kubb/studio/protocol` has 10 event names for a run in place of one per hook: `kubb:start`, `kubb:step:start`, `kubb:step:progress`, `kubb:step:end`, `kubb:action:start`, `kubb:action:line`, `kubb:action:end`, `kubb:message`, `kubb:result`, and `kubb:diagnostic`. A step or an action names itself in its payload, so a new step needs no new event name.
+`@kubb/studio/protocol` has 10 event names for a run in place of one per hook: `kubb:start`, `kubb:step:start`, `kubb:step:progress`, `kubb:step:end`, `kubb:action:start`, `kubb:action:output`, `kubb:action:end`, `kubb:message`, `kubb:result`, and `kubb:diagnostic`. A step or an action names itself in its payload, so a new step needs no new event name.
 
 This replaces the older events. A runner sends only the new names, so Kubb Studio must read them to show a run:
 

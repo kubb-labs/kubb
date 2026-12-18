@@ -39,7 +39,7 @@ const converters: Converters = {
   'kubb:commands:start': stepStart('commands'),
   'kubb:commands:end': stepEnd('commands'),
   'kubb:command:start': ([ctx]) => ({ type: 'kubb:action:start', data: { kind: 'command', ...ctx } }),
-  'kubb:command:line': ([ctx]) => ({ type: 'kubb:action:line', data: ctx }),
+  'kubb:command:line': ([ctx]) => ({ type: 'kubb:action:output', data: ctx }),
   'kubb:command:end': ([ctx]) => ({ type: 'kubb:action:end', data: { kind: 'command', ...ctx } }),
   'kubb:info': message('info'),
   'kubb:success': message('success'),

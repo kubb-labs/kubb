@@ -171,7 +171,7 @@ export const kubbEventTypes = [
   'kubb:step:progress',
   'kubb:step:end',
   'kubb:action:start',
-  'kubb:action:line',
+  'kubb:action:output',
   'kubb:action:end',
   'kubb:message',
   'kubb:diagnostic',
@@ -213,7 +213,7 @@ export type KubbEventPayloads = {
    * One plugin or one command started. A plugin names its `step`. A command runs in the step that is open.
    */
   'kubb:action:start': { id?: string; kind: KubbActionKind; step?: KubbStep; name?: string; command?: string; args?: Array<string> }
-  'kubb:action:line': { id: string; line: string }
+  'kubb:action:output': { id: string; line: string }
   /**
    * `duration` is the plugin's own time in milliseconds. `exitCode` is set for a command that ran and failed.
    */

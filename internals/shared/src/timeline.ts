@@ -219,7 +219,7 @@ class Timeline {
       if (id) this.#commandLines.set(id, { line, step })
       this.#addLine({ line })
     },
-    'kubb:action:line': ({ data, timestamp }) => {
+    'kubb:action:output': ({ data, timestamp }) => {
       if (this.#commandLines.has(data.id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data.line, timestamp } })
     },
     'kubb:action:end': ({ data, timestamp }) => {

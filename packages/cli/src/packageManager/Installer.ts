@@ -93,7 +93,7 @@ export class Installer {
     const action = { id, kind: 'install', name: names, command: name }
     const guarded = async (onLine: (line: string) => void): Promise<void> => {
       const report = (line: string) => {
-        emitRunEvent({ type: 'kubb:action:line', data: { id, line: toEventText(line) } })
+        emitRunEvent({ type: 'kubb:action:output', data: { id, line: toEventText(line) } })
         onLine(line)
       }
       emitRunEvent({ type: 'kubb:action:start', data: action })

@@ -158,8 +158,8 @@ describe('hook events from a command core runs', () => {
     expect(id).toMatch(/^[0-9a-f-]{36}$/)
     expect(events.map((event) => [event.type, event.data])).toStrictEqual([
       ['kubb:action:start', { id, kind: 'command', command: process.execPath, name: undefined, args }],
-      ['kubb:action:line', { id, line: 'first' }],
-      ['kubb:action:line', { id, line: 'second' }],
+      ['kubb:action:output', { id, line: 'first' }],
+      ['kubb:action:output', { id, line: 'second' }],
       ['kubb:action:end', { id, kind: 'command', command: process.execPath, name: undefined, args, success: true, exitCode: undefined, error: undefined }],
     ])
   })

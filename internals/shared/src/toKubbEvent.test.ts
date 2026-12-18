@@ -18,7 +18,7 @@ describe('toKubbEvent', () => {
       data: { id: 'plugin:plugin-ts', kind: 'plugin', step: 'plugins', name: 'plugin-ts', duration: 12, success: true },
     })
     expect(toKubbEvent({ type: 'kubb:command:line', data: [{ id: '1', line: 'done' }] })).toStrictEqual({
-      type: 'kubb:action:line',
+      type: 'kubb:action:output',
       data: { id: '1', line: 'done' },
     })
   })
