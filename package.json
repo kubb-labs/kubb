@@ -36,7 +36,7 @@
     "oxlint": "catalog:",
     "taze": "^21.3.0",
     "tsdown": "catalog:",
-    "turbo": "^2.11.14",
+    "turbo": "^2.11.16",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

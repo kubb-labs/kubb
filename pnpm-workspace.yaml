@@ -14,7 +14,7 @@ catalog:
   "@vitest/coverage-v8": ^5.1.2
   js-yaml: ^5.6.0
   oxfmt: ^0.82.0
-  oxlint: ^1.97.0
+  oxlint: ^1.98.0
   pretty-ms: ^10.0.0
   "tinyexec": ^1.5.1
   tsdown: ^0.23.10

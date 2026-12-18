@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "tsdown": "catalog:",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   },
   "engines": {
     "node": ">=22.22"
