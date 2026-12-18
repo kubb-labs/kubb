@@ -16,3 +16,5 @@ An event is built to take additions:
 - An action says what it is in `kind`: `plugin`, `command`, or a later one.
 - `kubb:start` carries the runner's `kubbVersion`, an open `capabilities` list, and the `command` of the run, such as `generate`, `validate`, or `add`.
 - `kubb:result` can carry its own `label` and `details`, and its `status` is an open list with `warning`, `planned`, and `canceled`.
+
+The CLI also builds these events for `add`, `remove`, `update`, `validate`, and `studio build` and `push`. Nothing reads them yet: a later release sends them to a reader.

@@ -2,7 +2,8 @@ import type { KubbHooks } from '@kubb/core'
 
 /**
  * The Kubb lifecycle hooks a run publishes. The core registry remains extensible.
- * Adding a core hook does not publish it until it is listed here and serialized in `eventSerializer.ts`.
+ * Adding a core hook does not publish it until it is listed here, serialized in `eventSerializer.ts`, and converted in
+ * `toKubbEvent.ts`.
  */
 export const generationHookTypes = [
   'kubb:plugin:start',
@@ -252,9 +253,12 @@ export type KubbEventPayloads = {
 }
 
 /**
+ * A Kubb event before it gets its envelope: the name and the payload.
+ */
+export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
+
+/**
  * The envelope around one event: the run it belongs to and when it happened. Cap'n Web streams preserve the order the runner emitted them in, so the
  * receiver replays a run by reading the stream straight through.
  */
-export type KubbEvent = {
-  [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] }
-}[KubbEventType] & { run: { id: string }; timestamp: number }
+export type KubbEvent = SerializedEvent & { run: { id: string }; timestamp: number }

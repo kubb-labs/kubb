@@ -40,6 +40,13 @@ export type UpdateOptions = {
   yes: boolean
 }
 
+/** The title of the closing summary when nothing gets installed: a named id that failed comes first. */
+function noUpdatesTitle({ notUpdated, outdated }: { notUpdated: Array<string>; outdated: Array<unknown> }): string {
+  if (notUpdated.length) return 'Some extensions not updated'
+
+  return outdated.length ? 'No compatible updates available' : 'Already up to date'
+}
+
 /** The title of the closing summary: the first problem the user has to act on, or `Update complete`. */
 function summaryTitle({ namedFailed, runtimeFailed }: { namedFailed: boolean; runtimeFailed: boolean }): string {
   // Checked before the runtime libraries, so Studio never reads a skipped named id as a successful update
@@ -97,12 +104,12 @@ export async function run({ ids, dryRun, yes }: UpdateOptions): Promise<void> {
     })
 
     if (!proposals.length) {
-      const title = outdated.length ? 'No compatible updates available' : 'Already up to date'
       // A named id that did not update fails the command, so the outcome is not a success.
-      summary(tracked.length ? title : 'No installed extensions to update', outdated.length || notUpdated.length ? 'warning' : 'success', [
-        `  ${tracked.length - outdated.length} of ${tracked.length} up to date`,
-        ...(ids.length ? ['', `No updates for ${ids.join(', ')}.`] : []),
-      ])
+      summary(
+        tracked.length ? noUpdatesTitle({ notUpdated, outdated }) : 'No installed extensions to update',
+        outdated.length || notUpdated.length ? 'warning' : 'success',
+        [`  ${tracked.length - outdated.length} of ${tracked.length} up to date`, ...(ids.length ? ['', `No updates for ${ids.join(', ')}.`] : [])],
+      )
       return
     }
 

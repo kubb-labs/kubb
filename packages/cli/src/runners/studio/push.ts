@@ -4,7 +4,7 @@ import { styleText } from 'node:util'
 import { getErrorMessage, read } from '@internals/utils'
 import { type Config, Diagnostics, logLevel as logLevelMap } from '@kubb/core'
 import { pushInput } from '@kubb/studio'
-import { emitRunEvent, emitRunResult, withCommandRun } from '../../ui/commandRun.ts'
+import { emitRunEvent, emitRunResult, toEventText, withCommandRun } from '../../ui/commandRun.ts'
 import { loadProjectConfigs, runStudio, type StudioOptions } from './run.ts'
 import type { command } from '../../commands/studio/push.ts'
 import type { CommandRunner } from 'gunshi'
@@ -102,7 +102,7 @@ export async function push(options: PushOptions): Promise<void> {
     if (options.json) console.log(JSON.stringify(result))
     else if (!quiet) console.log(`\n  ${styleText('dim', 'View'.padEnd(7))} ${styleText('cyan', result.runnerUrl)}`)
   } catch (error) {
-    emitRunEvent({ type: 'kubb:message', data: { level: 'error', message: getErrorMessage(error) } })
+    emitRunEvent({ type: 'kubb:message', data: { level: 'error', message: toEventText(getErrorMessage(error)) } })
     emitRunResult({ status: 'failed', label: 'Push failed', hrStart })
     step('✖ Push failed')
     if (options.json) console.log(JSON.stringify({ status: 'failed', diagnostics: [Diagnostics.serialize(Diagnostics.from(error))] }))

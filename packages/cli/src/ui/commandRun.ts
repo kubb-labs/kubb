@@ -38,10 +38,6 @@ export type { CommandRun }
 
 const activeRun = new AsyncLocalStorage<CommandRun>()
 
-function createCommandRun(options: CommandRunOptions): CommandRun {
-  return new CommandRun(options)
-}
-
 /**
  * Runs `task` as one run of a command. What the task prints through the `ui` helpers also goes out as the run's
  * events.
@@ -52,7 +48,7 @@ function createCommandRun(options: CommandRunOptions): CommandRun {
  * ```
  */
 export function withCommandRun<TResult>(options: CommandRunOptions, task: (run: CommandRun) => Promise<TResult>): Promise<TResult> {
-  const run = createCommandRun(options)
+  const run = new CommandRun(options)
 
   return activeRun.run(run, () => task(run))
 }

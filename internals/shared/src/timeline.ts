@@ -1,7 +1,7 @@
 import type { KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 
 /**
- * A step of one generation. The list is open: a runner can send a step this timeline has no label for.
+ * A step of one run. The list is open: a runner can send a step this timeline has no label for.
  */
 export type StepKey = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | 'result' | (string & {})
 

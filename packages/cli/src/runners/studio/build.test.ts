@@ -29,6 +29,7 @@ const { detectCi } = await import('./ci.ts')
 const { read } = await import('@internals/utils')
 const { loadConfigs } = await import('../../config.ts')
 const { formatBranchChanges, formatChanges, build } = await import('./build.ts')
+const { withCommandRun } = await import('../../ui/commandRun.ts')
 
 const published: PublishedBuild = {
   id: 'build-1',
@@ -171,6 +172,31 @@ describe('build', () => {
 
     await expect(build(baseOptions())).rejects.toMatchObject({ message: '/project/package.json is not valid JSON' })
     expect(publishBuild).not.toHaveBeenCalled()
+  })
+
+  it('sends the published build and its result as events', async () => {
+    const run = await withCommandRun({ command: 'studio:build' }, async (current) => {
+      await build(baseOptions())
+
+      return current
+    })
+
+    expect(run.events.at(-1)?.data).toMatchObject({ status: 'success', label: 'Build published' })
+  })
+
+  it('sends a failed build as an error message without terminal codes', async () => {
+    vi.mocked(publishBuild).mockRejectedValue(new Error('\u001B[31mtsdown failed\u001B[39m'))
+
+    const run = await withCommandRun({ command: 'studio:build' }, async (current) => {
+      await expect(build(baseOptions())).rejects.toThrow('tsdown failed')
+
+      return current
+    })
+
+    expect(run.events.slice(-2).map(({ type, data }) => [type, data])).toStrictEqual([
+      ['kubb:message', { level: 'error', message: 'tsdown failed' }],
+      ['kubb:result', { status: 'failed', label: 'Build failed', duration: expect.any(Number) }],
+    ])
   })
 
   it('publishes outside CI with KUBB_TOKEN under a local identity', async () => {

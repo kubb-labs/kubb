@@ -58,9 +58,10 @@ export type {
   KubbActionKind,
   KubbCommand,
   KubbStep,
+  SerializedEvent,
 } from './kubbEvents.ts'
 export { createEventSerializer } from './eventSerializer.ts'
-export type { EventSerializer, EventSerializerOptions, SerializedEvent } from './eventSerializer.ts'
+export type { EventSerializer, EventSerializerOptions } from './eventSerializer.ts'
 export { createTimeline } from './timeline.ts'
 export type { Step, StepKey, StepLine, Timeline } from './timeline.ts'
 export { getInputPath, positionInSpec } from './specPosition.ts'

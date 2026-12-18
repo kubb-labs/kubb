@@ -7,7 +7,7 @@ import { getConfigFolder } from '@internals/shared'
 import { formatMs, getElapsedMs, getErrorMessage, read, toError } from '@internals/utils'
 import { type Diagnostic, Diagnostics, Hookable, type KubbHooks, logLevel as logLevelMap } from '@kubb/core'
 import type { BranchBuildChanges, BuildChanges, BuildUploadMetadata, PublishedBuild } from '@kubb/build'
-import { emitRunEvent, emitRunResult, withCommandRun } from '../../ui/commandRun.ts'
+import { emitRunEvent, emitRunResult, toEventText, withCommandRun } from '../../ui/commandRun.ts'
 import { pluralize } from '../../ui/text.ts'
 import { createPlainWriter } from '../../loggers/plainWriter.ts'
 import { installSummary } from '../../loggers/summary.ts'
@@ -289,7 +289,7 @@ export async function build(options: BuildOptions): Promise<void> {
     if (options.json) console.log(JSON.stringify(result))
     else printSummary(result)
   } catch (error) {
-    emitRunEvent({ type: 'kubb:message', data: { level: 'error', message: getErrorMessage(error) } })
+    emitRunEvent({ type: 'kubb:message', data: { level: 'error', message: toEventText(getErrorMessage(error)) } })
     emitRunResult({ status: 'failed', label: 'Build failed', hrStart: runStart })
     step('✖ Build failed')
     if (options.json) console.log(problems.failureJson(error))

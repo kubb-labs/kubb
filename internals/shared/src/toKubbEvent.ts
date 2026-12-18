@@ -1,9 +1,4 @@
-import type { KubbEventPayloads, KubbEventType, GenerationHookPayloads, GenerationHookType, KubbStep } from './kubbEvents.ts'
-
-/**
- * A Kubb event before it gets its envelope: the name and the payload.
- */
-export type SerializedEvent = { [TType in KubbEventType]: { type: TType; data: KubbEventPayloads[TType] } }[KubbEventType]
+import type { GenerationHookPayloads, GenerationHookType, KubbEventPayloads, KubbStep, SerializedEvent } from './kubbEvents.ts'
 
 // One entry per hook. `null` sends no event for a hook that says nothing the other events do not.
 type Converters = { [TType in GenerationHookType]: (data: GenerationHookPayloads[TType]) => SerializedEvent | null }

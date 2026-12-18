@@ -4,7 +4,7 @@ import { Diagnostics, getInputKind } from '@kubb/core'
 import type { Config, Diagnostic, DiagnosticPosition, KubbHooks } from '@kubb/core'
 import type { GenerationHookPayloads, GenerationHookType } from './kubbEvents.ts'
 import { toKubbEvent } from './toKubbEvent.ts'
-import type { SerializedEvent } from './toKubbEvent.ts'
+import type { SerializedEvent } from './kubbEvents.ts'
 import { relativeStoragePath } from './generation.ts'
 import { getInputPath } from './specPosition.ts'
 
@@ -31,8 +31,6 @@ export type EventSerializerOptions = {
    */
   capabilities?: Array<string>
 }
-
-export type { SerializedEvent } from './toKubbEvent.ts'
 
 export type RootPatternOptions = {
   root: string

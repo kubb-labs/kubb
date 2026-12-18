@@ -87,7 +87,7 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
 
 describe('createTimeline', () => {
   it('leaves the parse step out of a run without an adapter, which goes straight to its plugins', () => {
-    const plugins = run().filter((_, index) => index !== 1)
+    const plugins = run().filter(({ type, data }) => !(type === 'kubb:step:end' && (data as { step: string }).step === 'parse'))
 
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
   })

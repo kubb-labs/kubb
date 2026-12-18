@@ -13,13 +13,11 @@ export function writer(): LoggerWriter {
 type Level = keyof typeof SYMBOLS
 
 // A step the command took reads as a success in the run's events.
-const EVENT_LEVELS = { info: 'info', step: 'success', warn: 'warn', error: 'error' } as const
+const EVENT_LEVELS = { info: 'info', step: 'success', warn: 'warn', error: 'error' } as const satisfies Record<Level, string>
 
 // Not through the writers: in plain output a command's own info and warning carry their symbol, and clack's step keeps its spacing.
 function write(level: Level, message: string): void {
-  if (Object.hasOwn(EVENT_LEVELS, level)) {
-    emitRunEvent({ type: 'kubb:message', data: { level: EVENT_LEVELS[level as keyof typeof EVENT_LEVELS], message: toEventText(message) } })
-  }
+  emitRunEvent({ type: 'kubb:message', data: { level: EVENT_LEVELS[level], message: toEventText(message) } })
   if (isRichOutput()) {
     prompts.log[level](message)
 

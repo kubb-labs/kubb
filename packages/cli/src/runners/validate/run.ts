@@ -1,9 +1,19 @@
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { findConfigFile } from '@internals/shared'
-import { formatMs, getElapsedMs, toError } from '@internals/utils'
-import { type Config, checkoutGitInput, createHarness, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type Harness } from '@kubb/core'
+import { createEventSerializer, findConfigFile } from '@internals/shared'
+import { formatMs, getElapsedMs, redactUrl, toError } from '@internals/utils'
+import {
+  type Config,
+  checkoutGitInput,
+  createHarness,
+  type Diagnostic,
+  type DiagnosticPosition,
+  Diagnostics,
+  type ProblemDiagnostic,
+  getInputKind,
+  type Harness,
+} from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
@@ -92,7 +102,7 @@ function printPassed({ input, targets, hrStart }: { input: string; targets: Arra
     hrStart,
     lines: [
       `  ${styleText('bold', `${pluralize(specifications, 'specification')} validated`)}`,
-      `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
+      `  ${styleText('dim', 'Input')}    ${styleText('cyan', redactUrl(input))}`,
       `  ${styleText('dim', adapterNames.length === 1 ? 'Adapter' : 'Adapters')}  ${adapterNames.join(', ')}`,
     ],
   })
@@ -121,7 +131,7 @@ function printFailed({
     status: 'failed',
     hrStart,
     lines: [
-      `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
+      `  ${styleText('dim', 'Input')}    ${styleText('cyan', redactUrl(input))}`,
       `  ${styleText('dim', 'Adapter')}  ${adapterName ?? 'not configured'}${missingAdapter ? ' · not installed' : ''}`,
       '',
       styleText('bold', missingAdapter ? 'Required package' : 'Validation error'),
@@ -151,7 +161,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
   try {
     const targets = await loadTargets({ input, configPath })
     // One step for every target. A failed validation sends no end, so the step reads as failed.
-    emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating ${input}`, total: targets.length } })
+    emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating ${redactUrl(input)}`, total: targets.length } })
     for (const [index, target] of targets.entries()) {
       current = target
       if (!target.adapter)
@@ -192,16 +202,16 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
   }
 }
 
-// The failure as the run's events carry it.
-function emitDiagnostic({ diagnostic, position }: { diagnostic: Diagnostic; position: DiagnosticPosition | undefined }): void {
-  const { code, severity, message } = diagnostic
-  const help = 'help' in diagnostic ? diagnostic.help : undefined
-  emitRunEvent({ type: 'kubb:diagnostic', data: { code, severity, message, help, position } })
+// The failure as the run's events carry it, built as `kubb generate` builds its diagnostics.
+function emitDiagnostic({ diagnostic, position }: { diagnostic: ProblemDiagnostic; position: DiagnosticPosition | undefined }): void {
+  const diagnosticPositions = new WeakMap(position ? [[diagnostic, position]] : [])
+  const event = createEventSerializer({ diagnosticPositions }).toEvent({ type: 'kubb:diagnostic', args: [{ diagnostic }] })
+  if (event) emitRunEvent(event)
 }
 
 // A missing fallback adapter gets the install command as its fix, so the plain text shows it too.
 function describeFailure({ error, current }: { error: unknown; current: Target | undefined }): {
-  diagnostic: Diagnostic
+  diagnostic: ProblemDiagnostic
   adapterName: string | undefined
   missingAdapter: boolean
 } {
@@ -230,7 +240,7 @@ function printPlainResult({
 }): void {
   const durationMs = getElapsedMs(hrStart)
   const head = status === 'success' ? '✓ kubb validate' : '✗ kubb validate failed'
-  const lines = [[head, input, adapters.join(', ') || undefined, formatMs(durationMs)].filter(Boolean).join(' · ')]
+  const lines = [[head, redactUrl(input), adapters.join(', ') || undefined, formatMs(durationMs)].filter(Boolean).join(' · ')]
   for (const diagnostic of diagnostics) {
     lines.push('', ...Diagnostics.format(diagnostic, { audience: 'agent', position: positions?.get(diagnostic) }))
   }

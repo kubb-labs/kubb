@@ -22,6 +22,7 @@ vi.mock('@kubb/studio', async (importOriginal) => ({
 const { read } = await import('@internals/utils')
 const { pushInput } = await import('@kubb/studio')
 const { push } = await import('./push.ts')
+const { withCommandRun } = await import('../../ui/commandRun.ts')
 
 const SPEC = 'openapi: 3.0.3\n'
 
@@ -108,5 +109,30 @@ describe('push', () => {
     await expect(push(baseOptions({ json: true }))).rejects.toThrow('status 409')
 
     expect(printedJson()).toMatchObject({ status: 'failed', diagnostics: [{ message: expect.stringContaining('status 409') }] })
+  })
+
+  it('sends the push and its result as events', async () => {
+    const run = await withCommandRun({ command: 'studio:push' }, async (current) => {
+      await push(baseOptions())
+
+      return current
+    })
+
+    expect(run.events.at(-1)?.data).toMatchObject({ status: 'success', label: 'Pushed', details: ['View http://localhost:3000/runners/petstore'] })
+  })
+
+  it('sends a failed push as an error message without terminal codes', async () => {
+    vi.mocked(pushInput).mockRejectedValue(new Error('\u001B[31mKubb Studio refused the push\u001B[39m'))
+
+    const run = await withCommandRun({ command: 'studio:push' }, async (current) => {
+      await expect(push(baseOptions())).rejects.toThrow('refused')
+
+      return current
+    })
+
+    expect(run.events.slice(-2).map(({ type, data }) => [type, data])).toStrictEqual([
+      ['kubb:message', { level: 'error', message: 'Kubb Studio refused the push' }],
+      ['kubb:result', { status: 'failed', label: 'Push failed', duration: expect.any(Number) }],
+    ])
   })
 })
