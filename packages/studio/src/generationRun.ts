@@ -28,7 +28,7 @@ import {
   type ConfigRef,
   type GenerateInput,
   type GenerateResult,
-  type GenerationEvent,
+  type KubbEvent,
   type Run,
 } from './protocol.ts'
 import { assertOutputPaths, mergeAdapter, mergeOutput, mergeParsers, mergePlugins, runnerHarness } from './resolveConfig.ts'
@@ -56,7 +56,11 @@ export type GenerationContext = {
   logCommand: (command: 'generate', info: string, requestedBy?: string, failed?: boolean) => Promise<void>
 }
 
-export type GenerationRunTargetOptions<TResult = GenerateResult> = { stream: ReadableStream<GenerationEvent>; result: Promise<TResult>; stop: () => void }
+export type GenerationRunTargetOptions<TResult = GenerateResult> = {
+  stream: ReadableStream<KubbEvent>
+  result: Promise<TResult>
+  stop: () => void
+}
 
 /** The RPC target of a generation or a build in flight. */
 export class GenerationRunTarget<TResult = GenerateResult> extends RpcTarget implements Run<TResult> {

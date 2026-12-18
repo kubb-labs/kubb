@@ -893,8 +893,8 @@ describe('generation reports', () => {
     const [seen] = await Promise.all([events(run), run.result()])
 
     expect(seen).toContainEqual({
-      type: 'kubb:warn',
-      data: [{ message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner', info: undefined }],
+      type: 'kubb:message',
+      data: { level: 'warn', message: 'Ignored the spec from Studio: generating from a Studio spec is only available to a managed runner', info: undefined },
     })
   })
 

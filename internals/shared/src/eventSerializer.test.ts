@@ -16,6 +16,15 @@ describe('createEventSerializer', () => {
     ])
   })
 
+  it('sends the Kubb version and the capabilities of the runner with the start of a run', () => {
+    const serializer = createEventSerializer({ kubbVersion: '5.1.0' })
+
+    expect(serializer.toEvent({ type: 'kubb:generation:start', args: [{ config } as KubbHooks['kubb:generation:start'][0]] })).toStrictEqual({
+      type: 'kubb:start',
+      data: { command: 'generate', name: 'petStore', plugins: 0, kubbVersion: '5.1.0', capabilities: [] },
+    })
+  })
+
   it('leaves the query of a URL input out, since it can hold a token', () => {
     const serializer = createEventSerializer()
     const ctx = {

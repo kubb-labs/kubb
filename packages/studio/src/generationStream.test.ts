@@ -20,10 +20,9 @@ describe('Generation event stream', () => {
     await expect(reading).resolves.toStrictEqual({
       done: false,
       value: {
-        version: 1,
         run: { id: 'run-1' },
-        type: 'kubb:error',
-        data: [{ message: 'broken', stack: undefined }],
+        type: 'kubb:message',
+        data: { level: 'error', message: 'broken', stack: undefined },
         timestamp: expect.any(Number),
       },
     })
@@ -38,7 +37,7 @@ describe('Generation event stream', () => {
     await generation.close()
 
     const [event] = await Array.fromAsync(generation.stream)
-    expect(event?.data).toStrictEqual([{ message: 'broken', stack: expect.stringContaining('broken') }])
+    expect(event?.data).toStrictEqual({ level: 'error', message: 'broken', stack: expect.stringContaining('broken') })
   })
 
   it.each([
@@ -60,8 +59,8 @@ describe('Generation event stream', () => {
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
-    expect(events.find((event) => event.type === 'kubb:diagnostic')?.data).toMatchObject([{ stack }])
-    expect(events.find((event) => event.type === 'kubb:command:end')?.data).toMatchObject([{ error: { stack } }])
+    expect(events.find((event) => event.type === 'kubb:diagnostic')?.data).toMatchObject({ stack })
+    expect(events.find((event) => event.type === 'kubb:action:end')?.data).toMatchObject({ error: { stack } })
   })
 
   it('strips terminal escape codes from error, diagnostic, and hook texts', async () => {
@@ -80,7 +79,7 @@ describe('Generation event stream', () => {
 
     const events = await Array.fromAsync(generation.stream)
     expect(JSON.stringify(events.map((event) => event.data))).not.toContain('\\u001b')
-    expect(events.find((event) => event.type === 'kubb:diagnostic')?.data).toMatchObject([{ message: 'broken', help: 'fix it', stack: 'stack' }])
+    expect(events.find((event) => event.type === 'kubb:diagnostic')?.data).toMatchObject({ message: 'broken', help: 'fix it', stack: 'stack' })
   })
 
   it('keeps errors when progress fills the event queue', async () => {
@@ -93,7 +92,7 @@ describe('Generation event stream', () => {
 
     const events = await Array.fromAsync(generation.stream)
     expect(events.length).toBeLessThan(1_024)
-    expect(events.at(-1)?.type).toBe('kubb:error')
+    expect(events.at(-1)).toMatchObject({ type: 'kubb:message', data: { level: 'error' } })
   })
 
   it('lets the event loop run after a step event, so a run busy rendering in memory still sends it', async () => {
@@ -118,7 +117,7 @@ describe('Generation event stream', () => {
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
-    expect(events[0]?.data.at(0)).toStrictEqual({ message: 'Formatting with prettier successfully', info: undefined })
+    expect(events[0]?.data).toStrictEqual({ level: 'success', message: 'Formatting with prettier successfully', info: undefined })
   })
 })
 
@@ -138,13 +137,13 @@ describe('hook events from a command core runs', () => {
     await generation.close()
 
     const events = await Array.fromAsync(generation.stream)
-    const id = (events[0]?.data.at(0) as { id?: string } | undefined)?.id
+    const id = (events[0]?.data as { id?: string } | undefined)?.id
     expect(id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(events.map((event) => [event.type, event.data.at(0)])).toStrictEqual([
-      ['kubb:command:start', { id, command: process.execPath, name: undefined, args }],
-      ['kubb:command:line', { id, line: 'first' }],
-      ['kubb:command:line', { id, line: 'second' }],
-      ['kubb:command:end', { id, command: process.execPath, name: undefined, args, success: true, exitCode: undefined, error: undefined }],
+    expect(events.map((event) => [event.type, event.data])).toStrictEqual([
+      ['kubb:action:start', { id, kind: 'command', command: process.execPath, name: undefined, args }],
+      ['kubb:action:output', { id, line: 'first' }],
+      ['kubb:action:output', { id, line: 'second' }],
+      ['kubb:action:end', { id, kind: 'command', command: process.execPath, name: undefined, args, success: true, exitCode: undefined, error: undefined }],
     ])
   })
 
@@ -172,7 +171,7 @@ describe('hook events from a command core runs', () => {
       } as unknown as KubbHooks['kubb:diagnostic'][0])
       await generation.close()
       const events = await Array.fromAsync(generation.stream)
-      return (events.find((event) => event.type === 'kubb:diagnostic')?.data as Array<{ position?: unknown }>)[0]?.position
+      return events.find((event) => event.type === 'kubb:diagnostic')?.data.position
     }
 
     expect(await positionFor('./specs/openapi.yaml')).toStrictEqual({ file: 'specs/openapi.yaml', line: 3, column: 3 })

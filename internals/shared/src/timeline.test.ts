@@ -5,19 +5,32 @@ import { Hookable, memoryStorage, runOutputPasses } from '@kubb/core'
 import type { Config, KubbHooks } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEventSerializer } from './eventSerializer.ts'
-import { generationEventTypes } from './generationEvents.ts'
-import type { GenerationEvent } from './generationEvents.ts'
+import { generationHookTypes } from './kubbEvents.ts'
+import type { GenerationHookPayloads, GenerationHookType, KubbEvent } from './kubbEvents.ts'
 import { createTimeline } from './timeline.ts'
+import { toKubbEvent } from './toKubbEvent.ts'
 
 type TimelineEvent = Parameters<ReturnType<typeof createTimeline>['push']>[0]
 
-type At = <TType extends GenerationEvent['type']>(type: TType, data: Extract<GenerationEvent, { type: TType }>['data'], ms?: number) => TimelineEvent
+type Payloads = GenerationHookPayloads & {
+  [TType in KubbEvent['type']]: Extract<KubbEvent, { type: TType }>['data'] | GenerationHookPayloads[TType & GenerationHookType]
+}
 
-// Each run gets its own clock, so the cases never share a timestamp.
+type At = <TType extends keyof Payloads>(type: TType, data: Payloads[TType], ms?: number) => TimelineEvent
+
+// Each run gets its own clock, so the cases never share a timestamp. A payload given as a list is a hook's, and goes
+// through the same conversion the serializer runs.
 function createClock(): At {
   let clock = 0
 
-  return (type, data, ms = 0) => ({ type, data, timestamp: (clock += ms) }) as TimelineEvent
+  return (type, data, ms = 0) => {
+    const event = Array.isArray(data)
+      ? toKubbEvent({ type: type as GenerationHookType, data: data as GenerationHookPayloads[GenerationHookType] })
+      : { type, data }
+    if (!event) throw new Error(`${type} sends no event`)
+
+    return { ...event, timestamp: (clock += ms) } as TimelineEvent
+  }
 }
 
 function toSteps(events: ReadonlyArray<TimelineEvent>) {
@@ -66,7 +79,6 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
         ]
       : [at('kubb:command:end', [{ id: 'b', command: 'tsc', name: 'types', success: true }])]),
     at('kubb:commands:end', [], 1),
-    at('kubb:generation:end', []),
     at('kubb:generation:summary', [
       { duration: 176, fileCount: 3, failedPlugins: 0, status: commandFails ? 'failed' : 'success', errors: commandFails ? 1 : 0, warnings: 0 },
     ]),
@@ -75,7 +87,7 @@ function run({ commandFails = false } = {}): Array<TimelineEvent> {
 
 describe('createTimeline', () => {
   it('leaves the parse step out of a run without an adapter, which goes straight to its plugins', () => {
-    const plugins = run().filter(({ type }) => type !== 'kubb:build:start')
+    const plugins = run().filter(({ type, data }) => !(type === 'kubb:step:end' && (data as { step: string }).step === 'parse'))
 
     expect(toSteps(plugins).map(({ key }) => key)).not.toContain('parse')
   })
@@ -158,7 +170,104 @@ describe('createTimeline', () => {
     expect(headings(events.slice(0, 5)).at(-1)).toStrictEqual(['running', 'Running plugins', '1/2', undefined])
     expect(headings(events.slice(0, 8)).at(-1)).toStrictEqual(['running', 'Writing files', '1/3', undefined])
     expect(headings(events.slice(0, 13)).at(-1)).toStrictEqual(['running', 'Formatting', 'oxfmt', undefined])
-    expect(headings(events.slice(0, -1)).at(-1)).toStrictEqual(['running', 'Finishing', undefined, undefined])
+  })
+
+  it('shows a step it has no label for under the label the runner sent, where it started', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'generate', plugins: 0 }),
+      at('kubb:step:end', { step: 'parse', config: {}, adapter: { name: 'oas' } }, 5),
+      at('kubb:step:start', { step: 'typecheck', label: 'Type checking', total: 4 }),
+      at('kubb:step:progress', { step: 'typecheck', completed: 1 }, 2),
+    ]
+
+    expect(headings(events).at(-1)).toStrictEqual(['running', 'Type checking', '1/4', undefined])
+
+    events.push(at('kubb:step:end', { step: 'typecheck' }, 8), at('kubb:step:start', { step: 'format' }))
+
+    expect(headings(events).map(([status, label]) => [status, label])).toStrictEqual([
+      ['done', 'Parsed spec'],
+      ['done', 'Type checking'],
+      ['running', 'Formatting'],
+    ])
+  })
+
+  it('shows a run of another command by its own steps and the label of its result', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'add' }),
+      at('kubb:step:start', { step: 'registry', label: 'Reading the registry' }),
+      at('kubb:step:end', { step: 'registry' }, 30),
+      at('kubb:message', { level: 'success', message: 'Plugin plugin-ts v5.1.0', details: ['Packages  @kubb/plugin-ts'] }),
+      at('kubb:result', { duration: 90, status: 'planned', label: 'Plugin not added', details: ['Dry run: nothing was installed.'] }),
+    ]
+
+    expect(headings(events)).toStrictEqual([
+      ['done', 'Reading the registry', undefined, 30],
+      ['warning', 'Plugin not added', undefined, 90],
+    ])
+    expect(
+      toSteps(events)
+        .at(-1)
+        ?.lines.map(({ text }) => text),
+    ).toStrictEqual(['Plugin plugin-ts v5.1.0', 'Packages  @kubb/plugin-ts', 'Dry run: nothing was installed.'])
+  })
+
+  it('reads the total a step sends with its progress', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'validate' }),
+      at('kubb:step:start', { step: 'validate', label: 'Validating' }),
+      at('kubb:step:progress', { step: 'validate', completed: 2, total: 5 }),
+    ]
+
+    expect(headings(events)).toStrictEqual([['running', 'Validating', '2/5', undefined]])
+  })
+
+  it('counts a plugin under the step it names, and keeps the total that step was given', () => {
+    const at = createClock()
+    const plugin = { kind: 'plugin', step: 'custom-plugins', name: 'plugin-ts' }
+    const events = [
+      at('kubb:start', { command: 'generate' }),
+      at('kubb:step:start', { step: 'custom-plugins', label: 'Running custom plugins', total: 2 }),
+      at('kubb:action:start', plugin),
+      at('kubb:action:end', { ...plugin, success: true, duration: 3 }, 3),
+    ]
+
+    expect(headings(events).at(-1)).toStrictEqual(['running', 'Running custom plugins', '1/2', undefined])
+  })
+
+  it('keeps the lines under an error message', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'validate' }),
+      at('kubb:message', { level: 'error', message: 'Validation failed', details: ['Missing schema Pet'] }),
+    ]
+
+    expect(
+      toSteps(events)
+        .at(-1)
+        ?.lines.map(({ level, text }) => [level, text]),
+    ).toStrictEqual([
+      ['error', 'Validation failed'],
+      ['info', 'Missing schema Pet'],
+    ])
+  })
+
+  it('shows an action of a kind it does not know as a line in the open step', () => {
+    const at = createClock()
+    const events = [
+      at('kubb:start', { command: 'generate', plugins: 0 }),
+      at('kubb:step:start', { step: 'lint' }),
+      at('kubb:action:start', { id: '1', kind: 'rule', name: 'no-unused' }),
+      at('kubb:action:end', { id: '1', kind: 'rule', name: 'no-unused', success: true }, 4),
+    ]
+
+    expect(
+      toSteps(events)
+        .at(-1)
+        ?.lines.map(({ level, text, duration }) => [level, text, duration]),
+    ).toStrictEqual([['success', 'no-unused', 4]])
   })
 
   it('puts a located problem that no step owns under the result, with where it sits, the fix, and the docs', () => {
@@ -331,9 +440,10 @@ describe('createTimeline', () => {
       const hooks = new Hookable<KubbHooks>()
       const serializer = createEventSerializer()
       const events: Array<TimelineEvent> = []
-      for (const type of generationEventTypes) {
+      for (const type of generationHookTypes) {
         hooks.hook(type, (...args: Array<unknown>) => {
-          events.push({ type, data: serializer.serialize({ type, args: args as KubbHooks[typeof type] }), timestamp: 0 })
+          const event = serializer.toEvent({ type, args: args as KubbHooks[typeof type] })
+          if (event) events.push({ ...event, timestamp: 0 })
         })
       }
       // The repository installs oxfmt, so `auto` finds it from here.

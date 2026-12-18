@@ -454,7 +454,7 @@ export async function run({ ids, configPath, yes, install, dryRun = false }: Add
   try {
     const registry = registryUrl()
     const named = toRegistryIds({ command: 'add', ids, yes })
-    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex({ registry }) })
+    const entries = await withSpinner({ step: 'registry', message: 'Reading the registry', promise: fetchRegistryIndex({ registry }) })
     const picked = named.length ? named : await pickToAdd({ entries, cwd, registry, summary })
     const foundConfig = configPath ? path.resolve(configPath) : findConfigFile(cwd)
     const context: AddContext = { entries, foundConfig, cwd, yes, install, dryRun, declined: new Set() }

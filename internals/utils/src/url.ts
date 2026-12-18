@@ -11,17 +11,20 @@ export function isSecureUrl(url: URL): boolean {
   return url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname))
 }
 
+const REDACTED_PROTOCOLS = new Set(['http:', 'https:', 'git+http:', 'git+https:'])
+
 /**
  * `value` without the query string, fragment, or credentials of a URL, safe to log. A presigned URL keeps its
- * signature in the query string. Any value that is not an absolute URL comes back as-is.
+ * signature in the query string. A git input (`git+https://…#<ref>:<path>`) keeps its fragment, which names the ref
+ * and path. Any value that is not an absolute URL comes back as-is.
  */
 export function redactUrl(value: string): string {
   if (!URL.canParse(value)) return value
   const url = new URL(value)
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return value
+  if (!REDACTED_PROTOCOLS.has(url.protocol)) return value
   url.username = ''
   url.password = ''
   url.search = ''
-  url.hash = ''
+  if (!url.protocol.startsWith('git+')) url.hash = ''
   return url.href
 }

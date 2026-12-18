@@ -5,6 +5,7 @@ import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
 import { PackageManager } from '../../packageManager/PackageManager.ts'
+import { withCommandRun } from '../../ui/commandRun.ts'
 import { run } from './run.ts'
 
 vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
@@ -193,7 +194,18 @@ describe('kubb update', () => {
     await run({ ids: ['acme/plugin-x'], dryRun: false, yes: true })
 
     expect(output.join('\n')).toContain('Skipped acme/plugin-x: "plugin-x" requires Kubb >=999.0.0')
+    expect(output.join('\n')).toContain('Some extensions not updated')
     expect(install).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
+  })
+
+  it('ends the run with a warning when a named extension is not updated', async () => {
+    const commandRun = await withCommandRun({ command: 'update' }, async (current) => {
+      await run({ ids: ['acme/plugin-missing'], dryRun: false, yes: true })
+
+      return current
+    })
+
+    expect(commandRun.events.at(-1)?.data).toMatchObject({ status: 'warning', label: 'No installed extensions to update' })
   })
 })

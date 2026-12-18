@@ -1,9 +1,9 @@
-import type { GenerationEventPayloads, GenerationEventType } from './generationEvents.ts'
+import type { KubbEventPayloads, KubbEventType } from './kubbEvents.ts'
 
 /**
- * The steps of one generation, in the order they run.
+ * A step of one run. The list is open: a runner can send a step this timeline has no label for.
  */
-export type StepKey = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | 'result'
+export type StepKey = 'parse' | 'plugins' | 'files' | 'format' | 'lint' | 'commands' | 'result' | (string & {})
 
 /**
  * One line under a step. `detail` is a short note after the text, such as a problem's code or `exit code 2`, and
@@ -42,13 +42,17 @@ export type Step = {
 }
 
 /**
- * An event the timeline reads: a generation event as the Kubb Studio stream sends it, with the time it happened.
+ * An event the timeline reads: a Kubb event as the Kubb Studio stream sends it, with the time it happened.
  */
-export type TimelineEvent = { type: GenerationEventType; data: unknown; timestamp: number }
+export type TimelineEvent = { type: KubbEventType; data: unknown; timestamp: number }
 
-type TimelineEventOf<TType extends GenerationEventType> = { type: TType; data: GenerationEventPayloads[TType]; timestamp: number }
+type TimelineEventOf<TType extends KubbEventType> = { type: TType; data: KubbEventPayloads[TType]; timestamp: number }
 
-type DiagnosticPayload = GenerationEventPayloads['kubb:diagnostic'][0]
+type DiagnosticPayload = KubbEventPayloads['kubb:diagnostic']
+
+type StepEndPayload = KubbEventPayloads['kubb:step:end']
+
+type ActionEndPayload = KubbEventPayloads['kubb:action:end']
 
 // What the events say about one step so far. `problem` is the worst level reported while the step was open, and
 // `total`, `completed`, and `failedNames` count its plugins, files, or commands.
@@ -62,13 +66,13 @@ type StepState = {
   completed: number
   failedNames: Array<string>
   detail?: string
+  // The heading a runner sent for a step without a label here.
+  label?: string
 }
 
 type StepLabel = { label: string; detail?: string }
 
-type StepLabels = { [TKey in Exclude<StepKey, 'result'>]: (state: StepState, status: Step['status']) => StepLabel }
-
-const STEP_ORDER = ['parse', 'plugins', 'files', 'format', 'lint', 'commands', 'result'] as const satisfies ReadonlyArray<StepKey>
+type StepLabels = { [key: string]: (state: StepState, status: Step['status']) => StepLabel }
 
 const SEVERITY_LEVELS = new Map<string, StepLine['level']>([
   ['error', 'error'],
@@ -115,7 +119,31 @@ const STEP_LABELS = {
 
     return { label: 'Post-generate command failed' }
   },
-} as const satisfies StepLabels
+} satisfies StepLabels
+
+type ResultPayload = KubbEventPayloads['kubb:result']
+
+function problemCounts({ errors, warnings }: ResultPayload): string | undefined {
+  return joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
+}
+
+// A generation leaves its outcome to the reader. Another command sends its own `label`.
+function failedResult(result: ResultPayload): StepLabel {
+  const { label = 'Generation failed', failedPlugins } = result
+
+  return { label, detail: problemCounts(result) ?? (failedPlugins ? `${pluralize({ count: failedPlugins, noun: 'plugin' })} failed` : undefined) }
+}
+
+function passedResult(result: ResultPayload): StepLabel {
+  const { fileCount = 0, label = `Generated ${pluralize({ count: fileCount, noun: 'file' })}` } = result
+
+  return { label, detail: problemCounts(result) }
+}
+
+// A step without a label here shows what the runner sent, or else its key.
+function unknownStepLabel({ key, label = key, completed, total }: StepState, status: Step['status']): StepLabel {
+  return { label: status === 'failed' ? `${label} failed` : label, detail: status === 'running' && total ? `${completed}/${total}` : undefined }
+}
 
 function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLine['rows'] {
   const rows: NonNullable<StepLine['rows']> = []
@@ -128,7 +156,7 @@ function diagnosticRows({ position, help, docsUrl }: DiagnosticPayload): StepLin
 
 /**
  * A generation as the steps the terminal and Kubb Studio both show. Push each event as it arrives, then read `steps`.
- * A `kubb:generation:start` starts over, so one timeline follows a watch run or several configs.
+ * A `kubb:start` starts over, so one timeline follows a watch run or several configs.
  */
 class Timeline {
   #steps = new Map<StepKey, StepState>()
@@ -137,65 +165,53 @@ class Timeline {
   #pluginCount = 0
   #startedPlugins = 0
   #runEnded = false
-  #summary: GenerationEventPayloads['kubb:generation:summary'][0] | null = null
+  #summary: ResultPayload | null = null
   // One handler per event the timeline reads. An event without one changes nothing.
-  #handlers: { [TType in GenerationEventType]?: (event: TimelineEventOf<TType>) => void } = {
-    'kubb:generation:start': ({ data, timestamp }) => {
+  #handlers: { [TType in KubbEventType]?: (event: TimelineEventOf<TType>) => void } = {
+    'kubb:start': ({ data, timestamp }) => {
       this.#steps.clear()
       this.#commandLines.clear()
       this.#openKey = null
-      this.#pluginCount = data[0].plugins
+      this.#pluginCount = data.plugins ?? 0
       this.#startedPlugins = 0
       this.#runEnded = false
       this.#summary = null
-      this.#ensureStep({ key: 'parse', timestamp })
+      // A generation parses first. Another command opens its own steps.
+      if (data.command === 'generate') this.#ensureStep({ key: 'parse', timestamp })
     },
-    'kubb:build:start': ({ data, timestamp }) => {
-      const { adapter, nodeCounts, title, input } = data[0]
-      const parse = this.#ensureStep({ key: 'parse', timestamp })
-      const counts = nodeCounts && [pluralize({ count: nodeCounts.schemas, noun: 'schema' }), pluralize({ count: nodeCounts.operations, noun: 'operation' })]
+    'kubb:step:start': ({ data, timestamp }) => {
+      const { step, label, total } = data
+      const state = this.#openStep({ key: step, timestamp })
+      if (label !== undefined) state.label = label
+      if (total !== undefined) state.total = total
+    },
+    'kubb:step:progress': ({ data, timestamp }) => {
+      const { step, completed, total, items = [] } = data
+      const state = this.#ensureStep({ key: step, timestamp })
+      if (completed !== undefined) state.completed = completed
+      if (total !== undefined) state.total = total
+      for (const item of items) state.lines.push({ level: 'info', text: item, verbose: true, timestamp })
+    },
+    'kubb:step:end': ({ data, timestamp }) => {
+      const { step } = data
+      // Only the parse and files steps can end without a start event of their own.
+      const state = step === 'parse' || step === 'files' ? this.#ensureStep({ key: step, timestamp }) : this.#steps.get(step)
+      if (!state) return
 
-      parse.end = timestamp
-      parse.detail = joinDetail(title, ...(counts ?? []))
-      parse.lines.push({ level: 'info', text: joinDetail(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
+      this.#readStepEnd({ state, ctx: data, timestamp })
+      state.end ??= timestamp
+      if (this.#openKey === step) this.#openKey = null
     },
-    'kubb:plugin:start': ({ timestamp }) => {
-      this.#openStep({ key: 'plugins', timestamp }).total = Math.max(this.#pluginCount, ++this.#startedPlugins)
-    },
-    'kubb:plugin:end': ({ data, timestamp }) => {
-      const { plugin, duration, success } = data[0]
-      const plugins = this.#ensureStep({ key: 'plugins', timestamp })
-      plugins.completed++
-      if (!success) plugins.failedNames.push(plugin.name)
-      plugins.lines.push({ level: success ? 'success' : 'error', text: plugin.name, duration: Math.round(duration), timestamp })
-      // Lines after the last plugin belong to the result.
-      if (plugins.completed >= plugins.total) this.#closeStep(timestamp)
-    },
-    'kubb:files:processing:start': ({ data, timestamp }) => {
-      this.#openStep({ key: 'files', timestamp }).total = data[0].total
-    },
-    'kubb:files:processing:update': ({ data, timestamp }) => {
-      const files = this.#ensureStep({ key: 'files', timestamp })
-      for (const file of data[0].files) {
-        files.completed = file.processed
-        files.lines.push({ level: 'info', text: file.file, verbose: true, timestamp })
+    'kubb:action:start': ({ data, timestamp }) => {
+      const { id, kind, step: stepKey = 'plugins', command = '', name, args } = data
+      if (kind === 'plugin') {
+        // The step keeps a total it was given when that is the larger one.
+        const plugins = this.#openStep({ key: stepKey, timestamp })
+        plugins.total = Math.max(plugins.total, this.#pluginCount, ++this.#startedPlugins)
+
+        return
       }
-    },
-    'kubb:files:processing:end': ({ data, timestamp }) => {
-      const { total, unchanged } = data[0]
-      const files = this.#ensureStep({ key: 'files', timestamp })
-      files.completed = total - (unchanged ?? 0)
-      if (unchanged) files.detail = `${unchanged} unchanged`
-      this.#closeStep(timestamp)
-    },
-    'kubb:format:start': ({ timestamp }) => void this.#openStep({ key: 'format', timestamp }),
-    'kubb:lint:start': ({ timestamp }) => void this.#openStep({ key: 'lint', timestamp }),
-    'kubb:commands:start': ({ timestamp }) => void this.#openStep({ key: 'commands', timestamp }),
-    'kubb:format:end': ({ timestamp }) => this.#closeStep(timestamp),
-    'kubb:lint:end': ({ timestamp }) => this.#closeStep(timestamp),
-    'kubb:commands:end': ({ timestamp }) => this.#closeStep(timestamp),
-    'kubb:command:start': ({ data, timestamp }) => {
-      const { id, command, name, args } = data[0]
+
       const step = this.#openKey ? this.#steps.get(this.#openKey) : undefined
       const line: StepLine = { level: 'info', text: name ?? [command, ...(args ?? [])].join(' '), timestamp }
 
@@ -203,11 +219,13 @@ class Timeline {
       if (id) this.#commandLines.set(id, { line, step })
       this.#addLine({ line })
     },
-    'kubb:command:line': ({ data, timestamp }) => {
-      if (this.#commandLines.has(data[0].id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data[0].line, timestamp } })
+    'kubb:action:output': ({ data, timestamp }) => {
+      if (this.#commandLines.has(data.id) || this.#openKey) this.#addLine({ line: { level: 'output', text: data.line, timestamp } })
     },
-    'kubb:command:end': ({ data, timestamp }) => {
-      const { id, success, exitCode, error } = data[0]
+    'kubb:action:end': ({ data, timestamp }) => {
+      const { id, kind, success, exitCode, error } = data
+      if (kind === 'plugin') return this.#endPlugin({ ctx: data, timestamp })
+
       const command = id ? this.#commandLines.get(id) : undefined
       if (!command) return
 
@@ -220,28 +238,30 @@ class Timeline {
       line.detail = exitCode === undefined ? error?.message : `exit code ${exitCode}`
       step?.failedNames.push(line.text)
     },
-    'kubb:info': ({ data, timestamp }) => this.#addLine({ line: { level: 'info', text: data[0].message, detail: data[0].info, timestamp } }),
-    'kubb:success': ({ data, timestamp }) => {
+    'kubb:message': ({ data, timestamp }) => {
+      const { level, message, info, details = [] } = data
       // A format, lint, or commands step and its commands already say that they finished.
-      if (this.#openKey === 'format' || this.#openKey === 'lint' || this.#openKey === 'commands') return
+      if (level === 'success' && (this.#openKey === 'format' || this.#openKey === 'lint' || this.#openKey === 'commands')) return
+      // An error shows without its `info`, which the terminal prints with the problem itself.
+      const line: StepLine = level === 'error' ? { level, text: message, timestamp } : { level, text: message, detail: info, timestamp }
+      if (level === 'error' || level === 'warn') line.isProblem = true
 
-      this.#addLine({ line: { level: 'success', text: data[0].message, detail: data[0].info, timestamp } })
+      this.#addLine({ line })
+      for (const text of details) this.#addLine({ line: { level: 'info', text, timestamp } })
     },
-    'kubb:warn': ({ data, timestamp }) => this.#addLine({ line: { level: 'warn', text: data[0].message, detail: data[0].info, isProblem: true, timestamp } }),
-    'kubb:error': ({ data, timestamp }) => this.#addLine({ line: { level: 'error', text: data[0].message, isProblem: true, timestamp } }),
     'kubb:diagnostic': ({ data, timestamp }) => {
-      const { code, message, severity, plugin } = data[0]
+      const { code, message, severity, plugin } = data
       const level = SEVERITY_LEVELS.get(severity) ?? 'info'
-      const rows = diagnosticRows(data[0])
+      const rows = diagnosticRows(data)
       const text = plugin ? `${plugin}: ${message}` : message
 
       this.#addLine({ line: { level, text, detail: code, isProblem: true, timestamp, ...(rows && { rows }) }, plugin })
     },
-    'kubb:generation:summary': ({ data, timestamp }) => {
-      this.#summary = data[0]
-      this.#endRun(timestamp)
+    'kubb:result': ({ data, timestamp }) => {
+      this.#summary = data
+      this.#runEnded = true
+      this.#ensureStep({ key: 'result', timestamp }).end = timestamp
     },
-    'kubb:generation:end': ({ timestamp }) => this.#endRun(timestamp),
   }
 
   constructor(events: ReadonlyArray<TimelineEvent> = []) {
@@ -256,15 +276,13 @@ class Timeline {
   }
 
   /**
-   * The steps so far, in the order they run.
+   * The steps so far, in the order they started, with the result last.
    */
   get steps(): Array<Step> {
-    return STEP_ORDER.flatMap((key) => {
-      const state = this.#steps.get(key)
-      const step = state && this.#toStep(state)
+    const result = this.#steps.get('result')
+    const states = [...this.#steps.values()].filter((state) => state.key !== 'result')
 
-      return step ? [step] : []
-    })
+    return [...states, ...(result ? [result] : [])].flatMap((state) => this.#toStep(state) ?? [])
   }
 
   push(event: TimelineEvent): void {
@@ -288,15 +306,29 @@ class Timeline {
     return this.#ensureStep({ key, timestamp })
   }
 
-  #closeStep(timestamp: number): void {
-    const state = this.#openKey && this.#steps.get(this.#openKey)
-    if (state) state.end = timestamp
-    this.#openKey = null
+  // What a step's end event says about it: what the parse step read, and how many files the files step wrote.
+  #readStepEnd({ state, ctx, timestamp }: { state: StepState; ctx: StepEndPayload; timestamp: number }): void {
+    const { adapter, nodeCounts, title, input, total, unchanged } = ctx
+    if (adapter) {
+      const counts = nodeCounts && [pluralize({ count: nodeCounts.schemas, noun: 'schema' }), pluralize({ count: nodeCounts.operations, noun: 'operation' })]
+      state.detail = joinDetail(title, ...(counts ?? []))
+      state.lines.push({ level: 'info', text: joinDetail(input, `adapter ${adapter.name}`)!, verbose: true, timestamp })
+    }
+    if (total !== undefined) state.completed = total - (unchanged ?? 0)
+    if (unchanged) state.detail = `${unchanged} unchanged`
   }
 
-  #endRun(timestamp: number): void {
-    this.#runEnded = true
-    this.#ensureStep({ key: 'result', timestamp }).end = timestamp
+  #endPlugin({ ctx, timestamp }: { ctx: ActionEndPayload; timestamp: number }): void {
+    const { step = 'plugins', name = '', duration = 0, success } = ctx
+    const plugins = this.#ensureStep({ key: step, timestamp })
+    plugins.completed++
+    if (!success) plugins.failedNames.push(name)
+    plugins.lines.push({ level: success ? 'success' : 'error', text: name, duration: Math.round(duration), timestamp })
+    // Lines after the last plugin belong to the result.
+    if (plugins.completed < plugins.total) return
+
+    plugins.end = timestamp
+    if (this.#openKey === step) this.#openKey = null
   }
 
   // A format or lint heading names the tool, so its command line is extra detail there.
@@ -316,9 +348,11 @@ class Timeline {
     if (line.isProblem && (line.level === 'warn' || line.level === 'error') && state.problem !== 'error') state.problem = line.level
   }
 
-  // Whether a step after `key`, other than the result, has started.
+  // Whether a step other than the result started after `key`.
   #hasLaterStep(key: StepKey): boolean {
-    return STEP_ORDER.slice(STEP_ORDER.indexOf(key) + 1).some((later) => later !== 'result' && this.#steps.has(later))
+    const keys = [...this.#steps.keys()].filter((started) => started !== 'result')
+
+    return keys.indexOf(key) < keys.length - 1
   }
 
   // A step runs until its end event, a later step, or the end of the run.
@@ -336,8 +370,8 @@ class Timeline {
     if (key === 'parse' && end === undefined && this.#hasLaterStep(key)) return undefined
 
     const status = this.#statusOf(state)
-    const labels: StepLabels = STEP_LABELS
-    const { label, detail = state.detail } = labels[key](state, status)
+    const toLabel = Object.hasOwn(STEP_LABELS, key) ? (STEP_LABELS as StepLabels)[key]! : unknownStepLabel
+    const { label, detail = state.detail } = toLabel(state, status)
 
     return { key, status, label, detail, duration: end === undefined ? undefined : end - start, lines }
   }
@@ -346,22 +380,15 @@ class Timeline {
     const summary = this.#summary
     if (!summary) return { key, status: 'running', label: 'Finishing', lines }
 
-    const { status, fileCount, duration, errors, warnings, failedPlugins } = summary
-    const problems = joinDetail(!!errors && pluralize({ count: errors, noun: 'error' }), !!warnings && pluralize({ count: warnings, noun: 'warning' }))
-    if (status === 'failed') {
-      const detail = problems ?? (failedPlugins ? `${pluralize({ count: failedPlugins, noun: 'plugin' })} failed` : undefined)
+    const { status, duration, warnings, details = [] } = summary
+    const timestamp = lines.at(-1)?.timestamp ?? 0
+    const step = { key, duration, lines: [...lines, ...details.map((text) => ({ level: 'info' as const, text, timestamp }))] }
+    if (status === 'failed') return { ...step, status: 'failed', ...failedResult(summary) }
 
-      return { key, status: 'failed', label: 'Generation failed', detail, duration, lines }
-    }
+    // A status other than success, such as a canceled or a planned run, reads as a warning.
+    const hasWarning = status !== 'success' || !!warnings || problem === 'warn'
 
-    return {
-      key,
-      status: warnings || problem === 'warn' ? 'warning' : 'done',
-      label: `Generated ${pluralize({ count: fileCount, noun: 'file' })}`,
-      detail: problems,
-      duration,
-      lines,
-    }
+    return { ...step, status: hasWarning ? 'warning' : 'done', ...passedResult(summary) }
   }
 }
 

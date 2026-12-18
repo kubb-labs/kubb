@@ -1,14 +1,25 @@
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { styleText } from 'node:util'
-import { findConfigFile } from '@internals/shared'
-import { formatMs, getElapsedMs, toError } from '@internals/utils'
-import { type Config, checkoutGitInput, createHarness, type Diagnostic, type DiagnosticPosition, Diagnostics, getInputKind, type Harness } from '@kubb/core'
+import { createEventSerializer, findConfigFile } from '@internals/shared'
+import { formatMs, getElapsedMs, redactUrl, toError } from '@internals/utils'
+import {
+  type Config,
+  checkoutGitInput,
+  createHarness,
+  type Diagnostic,
+  type DiagnosticPosition,
+  Diagnostics,
+  type ProblemDiagnostic,
+  getInputKind,
+  type Harness,
+} from '@kubb/core'
 import { locateDiagnostics } from '../../loggers/specFrame.ts'
 import { isRichOutput } from '../../utils/env.ts'
 import { trackRun } from '../../telemetry.ts'
 import { loadConfigs } from '../../config.ts'
 import { pluralize } from '../../ui/text.ts'
+import { emitRunEvent, emitRunResult } from '../../ui/commandRun.ts'
 import { logCommandSummary } from '../../ui/summary.ts'
 import { exitCodeOf } from '../../utils/exitCode.ts'
 
@@ -91,7 +102,7 @@ function printPassed({ input, targets, hrStart }: { input: string; targets: Arra
     hrStart,
     lines: [
       `  ${styleText('bold', `${pluralize(specifications, 'specification')} validated`)}`,
-      `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
+      `  ${styleText('dim', 'Input')}    ${styleText('cyan', redactUrl(input))}`,
       `  ${styleText('dim', adapterNames.length === 1 ? 'Adapter' : 'Adapters')}  ${adapterNames.join(', ')}`,
     ],
   })
@@ -120,7 +131,7 @@ function printFailed({
     status: 'failed',
     hrStart,
     lines: [
-      `  ${styleText('dim', 'Input')}    ${styleText('cyan', input)}`,
+      `  ${styleText('dim', 'Input')}    ${styleText('cyan', redactUrl(input))}`,
       `  ${styleText('dim', 'Adapter')}  ${adapterName ?? 'not configured'}${missingAdapter ? ' · not installed' : ''}`,
       '',
       styleText('bold', missingAdapter ? 'Required package' : 'Validation error'),
@@ -149,7 +160,9 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
 
   try {
     const targets = await loadTargets({ input, configPath })
-    for (const target of targets) {
+    // One step for every target. A failed validation sends no end, so the step reads as failed.
+    emitRunEvent({ type: 'kubb:step:start', data: { step: 'validate', label: `Validating ${redactUrl(input)}`, total: targets.length } })
+    for (const [index, target] of targets.entries()) {
       current = target
       if (!target.adapter)
         throw new Diagnostics.Error({
@@ -158,7 +171,9 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
           message: 'No adapter is configured. Set adapter in your Kubb config to validate this specification.',
         })
       await validateTarget({ ...target, adapter: target.adapter })
+      emitRunEvent({ type: 'kubb:step:progress', data: { step: 'validate', completed: index + 1, items: [target.adapter.name] } })
     }
+    emitRunEvent({ type: 'kubb:step:end', data: { step: 'validate' } })
     await report({ status: 'success' })
 
     if (!plain) {
@@ -178,6 +193,7 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
       root: current?.root ?? process.cwd(),
       diagnostics: [diagnostic],
     })
+    emitDiagnostic({ diagnostic, position: positions.get(diagnostic) })
     if (!plain) {
       printFailed({ error, diagnostic, position: positions.get(diagnostic), input, adapterName, missingAdapter, hrStart })
       return
@@ -186,9 +202,16 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
   }
 }
 
+// The failure as the run's events carry it, built as `kubb generate` builds its diagnostics.
+function emitDiagnostic({ diagnostic, position }: { diagnostic: ProblemDiagnostic; position: DiagnosticPosition | undefined }): void {
+  const diagnosticPositions = new WeakMap(position ? [[diagnostic, position]] : [])
+  const event = createEventSerializer({ diagnosticPositions }).toEvent({ type: 'kubb:diagnostic', args: [{ diagnostic }] })
+  if (event) emitRunEvent(event)
+}
+
 // A missing fallback adapter gets the install command as its fix, so the plain text shows it too.
 function describeFailure({ error, current }: { error: unknown; current: Target | undefined }): {
-  diagnostic: Diagnostic
+  diagnostic: ProblemDiagnostic
   adapterName: string | undefined
   missingAdapter: boolean
 } {
@@ -217,10 +240,11 @@ function printPlainResult({
 }): void {
   const durationMs = getElapsedMs(hrStart)
   const head = status === 'success' ? '✓ kubb validate' : '✗ kubb validate failed'
-  const lines = [[head, input, adapters.join(', ') || undefined, formatMs(durationMs)].filter(Boolean).join(' · ')]
+  const lines = [[head, redactUrl(input), adapters.join(', ') || undefined, formatMs(durationMs)].filter(Boolean).join(' · ')]
   for (const diagnostic of diagnostics) {
     lines.push('', ...Diagnostics.format(diagnostic, { audience: 'agent', position: positions?.get(diagnostic) }))
   }
   if (status === 'failed') lines.push('', 'next: fix the spec, then run `kubb validate` again')
+  emitRunResult({ status, label: status === 'success' ? 'Validation passed' : 'Validation failed', errors: diagnostics.length, hrStart })
   console.log(lines.join('\n'))
 }

@@ -262,7 +262,7 @@ export async function run({ ids, configPath, yes, uninstall, dryRun = false }: R
         message: 'No kubb.config.ts found. Pass its path with --config.',
         help: 'Run `kubb remove <id> --config <path>`.',
       })
-    const entries = await withSpinner({ message: 'Reading the registry', promise: fetchRegistryIndex({ registry: registryUrl() }) })
+    const entries = await withSpinner({ step: 'registry', message: 'Reading the registry', promise: fetchRegistryIndex({ registry: registryUrl() }) })
     const picked = named.length ? named : await pickToRemove({ entries, cwd, summary })
     const configName = path.relative(cwd, configFile) || configFile
     const context: RemoveContext = { entries, configFile, configName, cwd, yes, uninstall, dryRun, kept: new Set() }
