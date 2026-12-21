@@ -92,7 +92,7 @@ export type SchemaObject = {
    * Allowed values for this schema.
    */
   enum?: Array<string | number | boolean | null>
-} & (OpenAPIV3_1.SchemaObject | JSONSchema4 | JSONSchema6 | JSONSchema7)
+} & (Exclude<OpenAPIV3_1.SchemaObject, boolean> | JSONSchema4 | JSONSchema6 | JSONSchema7)
 
 /**
  * Normalized OpenAPI document after parsing.
@@ -163,6 +163,11 @@ export type TagObject = OpenAPIV3_1.TagObject & { summary?: string; parent?: str
  * OpenAPI server object describing a base URL and its `{variable}` substitutions, with the OpenAPI 3.2 `name`.
  */
 export type ServerObject = OpenAPIV3_1.ServerObject & { name?: string }
+
+/**
+ * One `{variable}` of a server URL. `default` can be a number, as in `default: 8443`.
+ */
+export type ServerVariableObject = OpenAPIV3_1.ServerVariableObject
 
 /**
  * Selects which entry in the spec's `servers` array becomes the base URL and

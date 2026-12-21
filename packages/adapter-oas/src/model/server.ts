@@ -1,5 +1,5 @@
 import { type ast, Diagnostics } from '@kubb/kit'
-import type { Document, ServerObject, ServerOptions } from '../types.ts'
+import type { Document, ServerObject, ServerOptions, ServerVariableObject } from '../types.ts'
 
 /**
  * Reads the server URL from the document's `servers` array at `server.index`,
@@ -62,6 +62,21 @@ export function resolveServerUrl(server: ServerObject, overrides?: Record<string
   return url
 }
 
+type InputServerVariable = NonNullable<ast.InputServer['variables']>[string]
+
+/**
+ * Writes the `default` and `enum` values of a server variable as strings, since YAML reads a value such as `default: 8443` as a number.
+ */
+function toInputServerVariable(variable: ServerVariableObject | null): InputServerVariable {
+  const { default: defaultValue, enum: values, ...rest } = variable ?? {}
+
+  return {
+    ...rest,
+    ...(defaultValue != null && { default: String(defaultValue) }),
+    ...(Array.isArray(values) && { enum: values.map(String) }),
+  }
+}
+
 /**
  * Maps OpenAPI servers to `InputServer` entries: drops entries without a `url` and fills `{variable}` defaults.
  */
@@ -69,7 +84,8 @@ export function toInputServers(servers: Array<ServerObject>): Array<ast.InputSer
   return servers
     .filter((entry) => entry.url)
     .map(({ url, name, description, variables }) => {
-      const declared = { ...(name !== undefined && { name }), ...(variables && Object.keys(variables).length > 0 && { variables }) }
+      const inputVariables = Object.entries(variables ?? {}).map(([key, variable]) => [key, toInputServerVariable(variable)] as const)
+      const declared = { ...(name !== undefined && { name }), ...(inputVariables.length > 0 && { variables: Object.fromEntries(inputVariables) }) }
       try {
         return { url: resolveServerUrl({ url, variables }), description, ...declared }
       } catch {

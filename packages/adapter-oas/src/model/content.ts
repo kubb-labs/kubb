@@ -92,14 +92,14 @@ type BodySchemaContext = {
  * Returns the schema for one media type of a `content` map, before its `$ref` is resolved, with the binary fallback
  * for an emptied non-JSON entry. For a stream this is the item schema, so `schema: string` next to `itemSchema` types one item.
  */
-function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | null {
+function getDeclaredBodySchema({ content, contentType, refs, document }: BodySchemaContext): SchemaObject | boolean | null {
   const entry = getMediaType({ content, contentType, refs })
   if (!contentType || !entry) return null
 
   const schema = getItemSchema({ contentType, mediaType: entry, refs, document }) ?? entry.schema
   // A declared `itemSchema`, even an empty one, is a schema of its own and not an emptied binary entry.
   const binary = entry.itemSchema ? undefined : getBinaryFallbackSchema(contentType, schema)
-  return binary ?? (schema as SchemaObject | undefined) ?? null
+  return binary ?? (schema as SchemaObject | boolean | undefined) ?? null
 }
 
 function getStreamField({
@@ -139,8 +139,8 @@ function mediaTypePointer(content: ContentMap, contentType: string, fallback: st
 export type ReadWriteFlag = 'readOnly' | 'writeOnly'
 
 // Reads the properties of the schema, its `$ref` target and its `allOf` members.
-function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
-  if (!schema) return null
+function collectPropertyKeysByFlag({ schema, flag, refs }: { schema: SchemaObject | boolean | null; flag: ReadWriteFlag; refs: Refs }): Array<string> | null {
+  if (!schema || schema === true) return null
 
   const keys = Object.entries(collectSiblingProperties([schema], refs)).flatMap(([key, prop]) => (hasFlag({ prop, flag, refs }) ? [key] : []))
   return keys.length ? keys : null
@@ -175,8 +175,10 @@ export type ContentEntry = Omit<ast.ContentNode, 'kind' | 'contentType'>
  * Builds the fields of a request or response content node for one media type of a `content` map.
  * `parse` turns the body schema into a node, and returning `null` drops the entry.
  */
-export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode }): ContentEntry
-export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode | null }): ContentEntry | null
+export function parseContentEntry(options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode }): ContentEntry
+export function parseContentEntry(
+  options: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode | null },
+): ContentEntry | null
 export function parseContentEntry({
   content,
   contentType,
@@ -185,7 +187,7 @@ export function parseContentEntry({
   refs,
   document,
   parse,
-}: ContentEntryOptions & { parse: (schema: SchemaObject | null) => ast.SchemaNode | null }): ContentEntry | null {
+}: ContentEntryOptions & { parse: (schema: SchemaObject | boolean | null) => ast.SchemaNode | null }): ContentEntry | null {
   const declared = getDeclaredBodySchema({ content, contentType, refs, document })
   const schema = declared ? refs.derefKeepingRef(declared) : null
   const node = parse(schema)
