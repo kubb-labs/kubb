@@ -73,8 +73,8 @@
   "dependencies": {
     "@kubb/core": "workspace:*",
     "@kubb/kit": "workspace:*",
-    "@readme/openapi-parser": "^12.0.0",
-    "@scalar/openapi-upgrader": "^0.5.8",
+    "@readme/openapi-parser": "^12.0.2",
+    "@scalar/openapi-upgrader": "^0.5.10",
     "api-ref-bundler": "1.2.0",
     "js-yaml": "catalog:"
   },

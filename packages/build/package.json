@@ -69,7 +69,7 @@
   "dependencies": {
     "@kubb/core": "workspace:*",
     "ofetch": "^1.5.1",
-    "tsdown": "0.23.10",
+    "tsdown": "0.23.11",
     "typescript": "catalog:"
   },
   "devDependencies": {
