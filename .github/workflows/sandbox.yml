@@ -52,7 +52,7 @@ jobs:
 
       # Unkernel runs its kernel on Node 24 or later.
       - name: Setup Tools
-        uses: kubb-labs/config/.github/setup@b8c038fe821ddf423bb6752dc0b35a3044091aad # main
+        uses: kubb-labs/config/.github/setup@581bb7927752df62f5fd1d392414116b790c63e9 # main
         with:
           node-version: 24
           cache: 'false'
