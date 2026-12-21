@@ -40,7 +40,7 @@
     "@kubb/studio": "workspace:*",
     "jiti": "2.7.0",
     "kubb": "workspace:*",
-    "tinyexec": "1.5.1"
+    "tinyexec": "1.6.0"
   },
   "devDependencies": {
     "tsdown": "catalog:",

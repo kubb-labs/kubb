@@ -128,10 +128,10 @@
     "@nuxt/schema": "^4.7.1",
     "@rspack/core": "^2.3.7",
     "esbuild": "^0.28.2",
-    "rolldown": "^1.5.0",
+    "rolldown": "^1.5.1",
     "rollup": "^4.71.1",
     "vite": "^8.4.4",
-    "webpack": "^5.113.0"
+    "webpack": "^5.114.1"
   },
   "peerDependencies": {
     "@farmfe/core": "^1.7.0 || ^2.0.0",
