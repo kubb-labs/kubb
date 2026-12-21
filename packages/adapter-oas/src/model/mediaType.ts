@@ -123,12 +123,13 @@ function declaresEventFields(schema: SchemaObject | ReferenceObject, refs: Refs,
 /**
  * Returns `'event'` when the item is a whole event, directly or in a composition member (see `declaresEventFields`), else `'data'`.
  */
-export function getItemShape(schema: SchemaObject | ReferenceObject, refs: Refs): 'event' | 'data' {
-  return declaresEventFields(schema, refs, new Set()) ? 'event' : 'data'
+export function getItemShape(schema: SchemaObject | ReferenceObject | true, refs: Refs): 'event' | 'data' {
+  return schema !== true && declaresEventFields(schema, refs, new Set()) ? 'event' : 'data'
 }
 
 /**
  * Returns the raw item schema: `itemSchema`, or `schema` on `text/event-stream` as 3.0 and 3.1 documents write one event.
+ * `true` is the JSON Schema boolean that accepts any item.
  */
 export function getItemSchema({
   contentType,
@@ -140,11 +141,11 @@ export function getItemSchema({
   mediaType: MediaTypeObject | null
   refs: Refs
   document: Document
-}): SchemaObject | ReferenceObject | null {
+}): SchemaObject | ReferenceObject | true | null {
   if (!mediaType || !isStream(contentType, mediaType)) return null
   // Below 3.2 there is no `itemSchema`, so `schema` on an event stream is the event by convention; from 3.2 it is the whole stream.
   const raw = mediaType.itemSchema ?? (isEventStream(contentType) && !isOpenApi32(document) ? mediaType.schema : undefined)
   if (!raw) return null
 
-  return isEventStream(contentType) ? toEventSchema(raw, refs) : raw
+  return raw !== true && isEventStream(contentType) ? toEventSchema(raw, refs) : raw
 }

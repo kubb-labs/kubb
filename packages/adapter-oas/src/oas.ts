@@ -126,7 +126,7 @@ const annotationKeywords = new Set([...metaDataKeys, 'externalDocs'])
  * `application/octet-stream`. Without the fallback such a body resolves to the empty schema type
  * instead of a blob. Annotations such as `description` survive the upgrade and are kept.
  */
-export function getBinaryFallbackSchema(mediaType: string | undefined, schema: SchemaObject | ReferenceObject | undefined): SchemaObject | undefined {
+export function getBinaryFallbackSchema(mediaType: string | undefined, schema: SchemaObject | ReferenceObject | boolean | undefined): SchemaObject | undefined {
   if (!mediaType || isJsonMimeType(mediaType)) return undefined
   if (schema && Object.keys(schema).some((key) => !annotationKeywords.has(key) && !key.startsWith('x-'))) return undefined
 

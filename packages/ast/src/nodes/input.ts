@@ -20,8 +20,9 @@ export type InputServer = {
   name?: string
   description?: string
   /**
-   * Variables of the source URL template, copied as-is. `url` already has their defaults filled in, so
-   * this tells a templated server apart from a literal one. Absent when the server declares none.
+   * Variables of the source URL template, with `default` and `enum` values as strings. `url` already
+   * has their defaults filled in, so this tells a templated server apart from a literal one.
+   * Absent when the server declares none.
    */
   variables?: Record<string, InputServerVariable>
 }

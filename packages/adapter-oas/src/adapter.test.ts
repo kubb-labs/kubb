@@ -420,6 +420,31 @@ describe('adapterOas.parse', () => {
     expect(node.meta.servers?.[0]).not.toHaveProperty('variables')
   })
 
+  it('writes numeric server variable values as strings', async () => {
+    const adapter = adapterOas({ validate: false })
+    const { node } = await adapter.parse({
+      type: 'data',
+      data: {
+        ...minimalSpec,
+        servers: [{ url: 'https://api.example.com:{port}', variables: { port: { default: 8443, enum: [8443, 443], description: 'Port' } } }],
+      },
+    })
+
+    expect(node.meta.servers).toEqual([
+      { url: 'https://api.example.com:8443', variables: { port: { default: '8443', enum: ['8443', '443'], description: 'Port' } } },
+    ])
+  })
+
+  it('keeps a server whose variable has no fields', async () => {
+    const adapter = adapterOas({ validate: false })
+    const { node } = await adapter.parse({
+      type: 'data',
+      data: { ...minimalSpec, servers: [{ url: 'https://{env}.example.com', variables: { env: null } }] },
+    })
+
+    expect(node.meta.servers).toEqual([{ url: 'https://{env}.example.com', variables: { env: {} } }])
+  })
+
   it('puts operation servers, else path item servers, on the operation node', async () => {
     const adapter = adapterOas({ validate: false })
     const { node } = await adapter.parse({

@@ -2912,6 +2912,12 @@ describe('OpenAPI 3.2', () => {
     expect(content?.stream).not.toHaveProperty('shape')
   })
 
+  it('reads a boolean itemSchema as any item', async () => {
+    const content = firstContent(await parseOas(streamingDocument({ 'text/event-stream': { itemSchema: true } })))
+
+    expect(content).toMatchObject({ schema: { type: 'unknown' }, stream: { shape: 'data' } })
+  })
+
   it('types an empty itemSchema as the empty schema type instead of a blob', async () => {
     const content = firstContent(await parseOas(streamingDocument({ 'application/jsonl': { itemSchema: {} } })))
 
