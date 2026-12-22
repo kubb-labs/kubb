@@ -11,7 +11,7 @@ navigation:
 
 # Customize generated code
 
-Change what a plugin generates without forking it, with one of three plugin options:
+Change what a plugin generates without forking it, in one of three ways:
 
 | You want to change                                              | Use                          | Applies to                                                                                       |
 | --------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -116,11 +116,23 @@ export const macroUntagged = defineMacro({
 
 ### Register the macro
 
-Pass the macro to the adapter to change what every plugin sees. It runs once, right after the spec is parsed:
+Pass the macro to the adapter to change what every plugin sees. It runs right after the spec is parsed:
 
 ```typescript [kubb.config.ts]
-adapter: adapterOas({ macros: [macroUntagged] }),
+import { defineConfig } from 'kubb/config'
+import { adapterOas } from '@kubb/adapter-oas'
+import { pluginTs } from '@kubb/plugin-ts'
+import { macroUntagged } from './macroUntagged'
+
+export default defineConfig({
+  input: './petStore.yaml',
+  output: { path: './src/gen' },
+  adapter: adapterOas({ macros: [macroUntagged] }),
+  plugins: [pluginTs()],
+})
 ```
+
+Keep an adapter macro free of state, such as a counter, since a config with `shared` is parsed twice.
 
 Pass it in a plugin's `macros` option to change only that plugin. These macros run after the adapter's and never change the nodes another plugin sees.
 
@@ -138,7 +150,8 @@ import { ast, defineMacro } from 'kubb/kit'
 
 export function macroRenameSchema({ from, to }: { from: string; to: string }) {
   return defineMacro({
-    name: 'rename-schema',
+    // Kubb skips an unchanged build, and only sees new arguments through the name.
+    name: `rename-schema-${from}-${to}`,
     schema(node) {
       const refNode = ast.schema.narrow(node, 'ref')
       if (!refNode) return node.name === from ? { ...node, name: to } : undefined
@@ -160,7 +173,7 @@ export function macroRenameSchema({ from, to }: { from: string; to: string }) {
 
 Pass it to the adapter:
 
-```typescript [kubb.config.ts]
+```typescript
 adapter: adapterOas({ macros: [macroRenameSchema({ from: 'Order', to: 'StoreOrder' })] }),
 ```
 
@@ -183,7 +196,9 @@ export const macroOperationIdCasing = defineMacro({
 })
 ```
 
-Register it on the adapter, so every plugin uses the same names. Enums lifted with [`enums: 'root'`](/extensions/kubb-labs/adapter-oas/options#enums) keep the lowercased name.
+Register it on the adapter, so every plugin uses the same names. Named enums inside an operation keep the lowercased name, because the adapter names them before macros run.
+
+The macro skips a path whose parameters [`pathParamsCasing`](/extensions/kubb-labs/adapter-oas/options#pathparamscasing) renamed. Paths such as `/fooBar` and `/foo-bar` get the same name without a warning. It also rewrites an `operationId` you declared, when that equals the lowercased one.
 
 ### Use the built-in macros
 

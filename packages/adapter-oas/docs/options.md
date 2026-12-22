@@ -291,7 +291,7 @@ Type of a schema with nothing to infer a type from, such as `{}` or a response w
 
 #### macros
 
-Rewrites the parsed schemas and operations once, before any plugin reads them. Each plugin's own `macros` run after these.
+Rewrites the parsed schemas and operations before any plugin reads them. Each plugin's own `macros` run after these. Keep them free of state, since a config with `shared` is parsed twice.
 
 |          |                |
 | -------- | -------------- |
@@ -299,7 +299,7 @@ Rewrites the parsed schemas and operations once, before any plugin reads them. E
 | Required | `false`        |
 | Default  | `[]`           |
 
-```typescript [kubb.config.ts]
+```typescript
 import { adapterOas } from '@kubb/adapter-oas'
 import { defineMacro } from 'kubb/kit'
 
@@ -313,6 +313,6 @@ const macroUntagged = defineMacro({
 adapterOas({ macros: [macroUntagged] })
 ```
 
-Macros run after the other adapter options. A macro that renames an operation does not rename the enums [`enums: 'root'`](#enums) lifted from it, and two operations it gives the same name are not reported as [`KUBB_DUPLICATE_OPERATION_ID`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-duplicate-operation-id).
+Macros run after the other adapter options. A macro that renames an operation does not rename the named enums inside it, because the adapter names them first. Two operations it gives the same name are not reported as [`KUBB_DUPLICATE_OPERATION_ID`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-duplicate-operation-id).
 
 See [Macros](https://kubb.dev/docs/5.x/how-to/customize#macros) for how to write one.
