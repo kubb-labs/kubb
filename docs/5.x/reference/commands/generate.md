@@ -143,7 +143,7 @@ When nothing it reads changed since the last run, `kubb generate` skips the buil
 Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, a storage other than `fs`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed, unless `--force` is passed.
 
 > [!WARNING]
-> Kubb misses changes to files the config imports, such as a helper module or a local plugin under the same version, and to formatter or linter config files. Run `kubb generate --force` after editing one.
+> Kubb misses changes to files the config imports, such as a helper module or a local plugin under the same version, to formatter or linter config files, and to a value a config function captured, such as a macro's argument. Run `kubb generate --force` after editing one.
 
 ### `kubb-lock.json` {#kubb-lock}
 

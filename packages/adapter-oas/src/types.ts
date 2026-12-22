@@ -1,4 +1,4 @@
-import type { AdapterFactoryOptions } from '@kubb/kit'
+import type { AdapterFactoryOptions, ast } from '@kubb/kit'
 import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import type { ParserOptions } from './parserOptions.ts'
@@ -251,6 +251,13 @@ export type AdapterOasOptions = {
    * `{pet_id}` to `petId`). The HTTP request stays the same. Omit to keep the names from the spec.
    */
   pathParamsCasing?: 'camelcase'
+  /**
+   * Macros that rewrite the parsed schemas and operations before any plugin reads them.
+   * Each plugin's own `macros` run after these. Keep them free of state, since a config with `shared` is parsed twice.
+   *
+   * @default []
+   */
+  macros?: Array<ast.Macro>
 } & Partial<ParserOptions>
 
 /**
@@ -263,6 +270,7 @@ export type AdapterOasResolvedOptions = {
   discriminator: NonNullable<AdapterOasOptions['discriminator']>
   enums: NonNullable<AdapterOasOptions['enums']>
   pathParamsCasing: AdapterOasOptions['pathParamsCasing']
+  macros: NonNullable<AdapterOasOptions['macros']>
   dateType: NonNullable<AdapterOasOptions['dateType']>
   integerType: NonNullable<AdapterOasOptions['integerType']>
   unknownType: NonNullable<AdapterOasOptions['unknownType']>

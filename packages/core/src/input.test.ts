@@ -1,4 +1,4 @@
-import { ast } from '@kubb/ast'
+import { ast, defineMacro, type InputNode } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
@@ -83,5 +83,33 @@ describe('parseAdapterSource', () => {
     const adapter = { ...createMockedAdapter({ parse }), sources }
 
     await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: null, sources: ['/spec.yaml'] })
+  })
+
+  it.each([
+    ['a parse result', (node: InputNode) => ({ node, document: null, sources: [] })],
+    ['a bare node', (node: InputNode) => node],
+  ])('runs the adapter macros in order on %s', async (_name, toResult) => {
+    const input = ast.factory.createInput({ operations: [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet' })] })
+    const append = (suffix: string) => defineMacro({ name: suffix, operation: (node) => ({ ...node, operationId: `${node.operationId}${suffix}` }) })
+    const adapter = { ...createMockedAdapter({ parse: async () => toResult(input) }), macros: [append('A'), append('B')] }
+
+    const { node } = await parseAdapterSource({ adapter, source })
+
+    expect(node.operations[0]?.operationId).toBe('getPetAB')
+    expect(input.operations[0]?.operationId).toBe('getPet')
+  })
+
+  it('reports a macro that throws as a failure of the adapter', async () => {
+    const macro = defineMacro({
+      name: 'broken',
+      input() {
+        throw new Error('broken macro')
+      },
+    })
+    const adapter = { ...createMockedAdapter(), macros: [macro] }
+
+    await expect(parseAdapterSource({ adapter, source })).rejects.toMatchObject({
+      diagnostic: { code: Diagnostics.code.adapterFailed, message: 'adapter "oas" crashed: broken macro' },
+    })
   })
 })

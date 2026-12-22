@@ -249,7 +249,7 @@ Rewrite AST nodes before the plugin prints them, without forking its templates. 
 
 ::
 
-Macros run in order, each on the previous output. `@kubb/plugin-fetch`, `@kubb/plugin-axios`, and `@kubb/plugin-client` run their built-in macros first. Filters match the rewritten node, so `include` can keep operations a macro tagged.
+Macros run in order, each on the previous output, after the [adapter's `macros`](/extensions/kubb-labs/adapter-oas/options#macros). `@kubb/plugin-fetch`, `@kubb/plugin-axios`, and `@kubb/plugin-client` run their built-in macros first. Filters match the rewritten node, so `include` can keep operations a macro tagged.
 
 See [Macros](/docs/5.x/how-to/customize#macros) for a walkthrough, and [`ast.macro`](/docs/5.x/reference/kit/ast#macros) for callbacks and built-in macros.
 

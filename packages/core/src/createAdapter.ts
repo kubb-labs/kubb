@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { InputNode } from '@kubb/ast'
+import type { InputNode, Macro } from '@kubb/ast'
 import { defineExtension } from './defineExtension.ts'
 import type { ExtensionFactory, ExtensionMeta } from './defineExtension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
@@ -86,6 +86,12 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    * as `emptySchemaType` from `unknownType`, follows a change to it.
    */
   options: TOptions['options']
+  /**
+   * Macros Kubb runs on the node each `parse` returns, so every plugin reads the rewritten tree. They run
+   * before each plugin's own macros. Keep them free of state, since a config with `shared` is parsed twice.
+   * An adapter that takes a `macros` option returns it here and does not apply it itself.
+   */
+  macros?: ReadonlyArray<Macro>
   /**
    * Parsed source document of the last `parse()` call. `null` before parsing.
    * @deprecated Return `document` from `parse`. Removed in Kubb v6.

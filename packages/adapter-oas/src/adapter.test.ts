@@ -1,5 +1,6 @@
 import path from 'node:path'
-import { ast, createHarness, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { createKubb, memoryStorage } from '@kubb/core'
+import { ast, createHarness, defineExtension, defineMacro, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
 
@@ -1731,5 +1732,62 @@ describe('discriminator base type', () => {
 
   it.each(['preserve', 'propagate'] as const)('narrows the child to its own value in OpenAPI 3.1 with %s', async (discriminator) => {
     expect((await parseShapes({ openapi: '3.1.0', discriminator })).pinned).toStrictEqual([['circle']])
+  })
+})
+
+describe('adapterOas macros', () => {
+  const spec = {
+    openapi: '3.0.0',
+    info: { title: 'Docs', version: '1.0.0' },
+    paths: {
+      '/api/doc/{documentName}': { get: { responses: { '200': { description: 'ok' } } } },
+      '/pets': { get: { operationId: 'listPets', responses: { '200': { description: 'ok' } } } },
+    },
+  }
+
+  // The example in docs/5.x/how-to/customize.md.
+  const macroOperationIdCasing = defineMacro({
+    name: 'operation-id-casing',
+    operation(node) {
+      if (!node.method || !node.path) return undefined
+      const slug = node.path
+        .split(/[^a-zA-Z0-9]+/)
+        .filter(Boolean)
+        .join('-')
+      const operationId = `${node.method.toLowerCase()}_${slug}`
+
+      return node.operationId === operationId.toLowerCase() ? { ...node, operationId } : undefined
+    },
+  })
+
+  async function readOperationIds(adapter: ReturnType<typeof adapterOas>): Promise<Record<string, Array<string>>> {
+    const seen: Record<string, Array<string>> = { 'plugin-a': [], 'plugin-b': [] }
+    const plugins = Object.entries(seen).map(([name, ids]) =>
+      defineExtension({
+        kind: 'plugin',
+        meta: { name },
+        hooks: {
+          'kubb:plugin:visit:operation'(node) {
+            ids.push(node.operationId)
+          },
+        },
+      })(),
+    )
+    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, storage: memoryStorage(), adapter, plugins }).safeBuild()
+
+    expect(Diagnostics.hasError(diagnostics)).toBe(false)
+    return seen
+  }
+
+  it('gives every plugin the lowercased fallback operationId without macros', async () => {
+    const ids = ['get_api-doc-documentname', 'listPets']
+
+    await expect(readOperationIds(adapterOas())).resolves.toStrictEqual({ 'plugin-a': ids, 'plugin-b': ids })
+  })
+
+  it('gives every plugin the operations its macros rewrote', async () => {
+    const ids = ['get_api-doc-documentName', 'listPets']
+
+    await expect(readOperationIds(adapterOas({ macros: [macroOperationIdCasing] }))).resolves.toStrictEqual({ 'plugin-a': ids, 'plugin-b': ids })
   })
 })
