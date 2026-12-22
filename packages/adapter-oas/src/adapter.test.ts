@@ -1750,7 +1750,10 @@ describe('adapterOas macros', () => {
     name: 'operation-id-casing',
     operation(node) {
       if (!node.method || !node.path) return undefined
-      const slug = node.path.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '')
+      const slug = node.path
+        .split(/[^a-zA-Z0-9]+/)
+        .filter(Boolean)
+        .join('-')
       const operationId = `${node.method.toLowerCase()}_${slug}`
 
       return node.operationId === operationId.toLowerCase() ? { ...node, operationId } : undefined
