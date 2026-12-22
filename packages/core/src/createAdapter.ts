@@ -87,8 +87,9 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
    */
   options: TOptions['options']
   /**
-   * Macros Kubb runs once on the node `parse` returns, so every plugin reads the rewritten tree. They run
-   * before each plugin's own macros. An adapter that takes a `macros` option returns it here and does not apply it itself.
+   * Macros Kubb runs on the node each `parse` returns, so every plugin reads the rewritten tree. They run
+   * before each plugin's own macros. Keep them free of state, since a config with `shared` is parsed twice.
+   * An adapter that takes a `macros` option returns it here and does not apply it itself.
    */
   macros?: ReadonlyArray<Macro>
   /**

@@ -108,6 +108,8 @@ describe('parseAdapterSource', () => {
     })
     const adapter = { ...createMockedAdapter(), macros: [macro] }
 
-    await expect(parseAdapterSource({ adapter, source })).rejects.toThrow('broken macro')
+    await expect(parseAdapterSource({ adapter, source })).rejects.toMatchObject({
+      diagnostic: { code: Diagnostics.code.adapterFailed, message: 'adapter "oas" crashed: broken macro' },
+    })
   })
 })

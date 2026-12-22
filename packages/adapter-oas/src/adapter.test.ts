@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { createKubb } from '@kubb/core'
+import { createKubb, memoryStorage } from '@kubb/core'
 import { ast, createHarness, defineExtension, defineMacro, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
@@ -1770,7 +1770,7 @@ describe('adapterOas macros', () => {
         },
       })(),
     )
-    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, adapter, plugins }).safeBuild()
+    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, storage: memoryStorage(), adapter, plugins }).safeBuild()
 
     expect(Diagnostics.hasError(diagnostics)).toBe(false)
     return seen

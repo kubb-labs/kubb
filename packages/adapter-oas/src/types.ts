@@ -252,8 +252,8 @@ export type AdapterOasOptions = {
    */
   pathParamsCasing?: 'camelcase'
   /**
-   * Macros that rewrite the parsed schemas and operations once, before any plugin reads them.
-   * Each plugin's own `macros` run after these.
+   * Macros that rewrite the parsed schemas and operations before any plugin reads them.
+   * Each plugin's own `macros` run after these. Keep them free of state, since a config with `shared` is parsed twice.
    *
    * @default []
    */
