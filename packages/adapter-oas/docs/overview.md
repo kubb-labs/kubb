@@ -22,6 +22,7 @@ No setup is needed. `defineConfig` uses `adapterOas()` by default. Set `adapter`
 | [`pathParamsCasing`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#pathparamscasing) | None             | `'camelcase'` renames path parameters, such as `{pet-id}` to `petId`.                                            |
 | [`server`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#server)                     | None             | Picks the `servers` entry that becomes the document `baseURL`. It does not change where a client sends requests. |
 | [`contentType`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#contenttype)           | Every media type | Keeps one media type when an operation declares several.                                                         |
+| [`macros`](https://kubb.dev/extensions/kubb-labs/adapter-oas/options#macros)                     | `[]`             | Rewrites the parsed schemas and operations once, for every plugin.                                               |
 
 Run [`kubb validate`](https://kubb.dev/docs/5.x/reference/commands/validate) to list every spec error.
 

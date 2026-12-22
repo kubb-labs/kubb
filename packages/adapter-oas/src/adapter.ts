@@ -36,7 +36,7 @@ type InputCacheEntry = {
 
 type AdapterSettings = Pick<AdapterOasResolvedOptions, 'validate' | 'contentType' | 'server' | 'discriminator' | 'enums' | 'pathParamsCasing'>
 
-type ParserOptions = Omit<AdapterOasResolvedOptions, keyof AdapterSettings>
+type ParserOptions = Omit<AdapterOasResolvedOptions, keyof AdapterSettings | 'macros'>
 
 type ParseInputContext = {
   document: Document
@@ -54,6 +54,7 @@ type ParsedSchemas = {
 
 class Adapter {
   readonly locate = locate
+  readonly macros: AdapterOasResolvedOptions['macros']
   readonly #settings: AdapterSettings
   readonly #parserOptions: ParserOptions
   #document: Document | null = null
@@ -66,7 +67,8 @@ class Adapter {
   // fresh for each document, scoped to this one pass.
   readonly #inputCache = new WeakMap<AdapterSource, InputCacheEntry>()
 
-  constructor({ validate, contentType, server, discriminator, enums, pathParamsCasing, ...parserOptions }: AdapterOasResolvedOptions) {
+  constructor({ validate, contentType, server, discriminator, enums, pathParamsCasing, macros, ...parserOptions }: AdapterOasResolvedOptions) {
+    this.macros = macros
     this.#settings = { validate, contentType, server, discriminator, enums, pathParamsCasing }
     this.#parserOptions = parserOptions
   }
@@ -337,11 +339,12 @@ export const adapterOas = defineExtension<AdapterOas>({
     discriminator = 'preserve',
     enums = 'inline',
     pathParamsCasing,
+    macros = [],
     dateType = DEFAULT_PARSER_OPTIONS.dateType,
     integerType = DEFAULT_PARSER_OPTIONS.integerType,
     unknownType = DEFAULT_PARSER_OPTIONS.unknownType,
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
     emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
-  }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
+  }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, macros, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
   build: (options) => new Adapter(options),
 })

@@ -20,6 +20,8 @@ Pass these options to `adapterOas()`. All are optional.
 | [`integerType`](#integertype)           | Type of `int64` and `uint64` fields. | `'bigint'`            |
 | [`unknownType`](#unknowntype)           | Type of open values.                 | `'unknown'`           |
 | [`emptySchemaType`](#emptyschematype)   | Type of empty schemas.               | Same as `unknownType` |
+| **Rewriting**                           |                                      |                       |
+| [`macros`](#macros)                     | Rewrite nodes for every plugin.      | `[]`                  |
 
 ## Option details
 
@@ -284,3 +286,33 @@ Type of a schema with nothing to infer a type from, such as `{}` or a response w
 
 > [!TIP]
 > Pair `unknownType: 'unknown'` with `emptySchemaType: 'any'` to keep empty 204 bodies easy to use.
+
+### Rewriting
+
+#### macros
+
+Rewrites the parsed schemas and operations once, before any plugin reads them. Each plugin's own `macros` run after these.
+
+|          |                |
+| -------- | -------------- |
+| Type     | `Array<Macro>` |
+| Required | `false`        |
+| Default  | `[]`           |
+
+```typescript [kubb.config.ts]
+import { adapterOas } from '@kubb/adapter-oas'
+import { defineMacro } from 'kubb/kit'
+
+const macroUntagged = defineMacro({
+  name: 'untagged',
+  operation(node) {
+    return node.tags?.length ? undefined : { ...node, tags: ['untagged'] }
+  },
+})
+
+adapterOas({ macros: [macroUntagged] })
+```
+
+Macros run after the other adapter options. A macro that renames an operation does not rename the enums [`enums: 'root'`](#enums) lifted from it, and two operations it gives the same name are not reported as [`KUBB_DUPLICATE_OPERATION_ID`](https://kubb.dev/docs/5.x/reference/diagnostics#kubb-duplicate-operation-id).
+
+See [Macros](https://kubb.dev/docs/5.x/how-to/customize#macros) for how to write one.
