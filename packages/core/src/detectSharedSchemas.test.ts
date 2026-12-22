@@ -148,6 +148,18 @@ describe('detectSharedSchemas', () => {
     expect(result.map((entry) => entry?.clean)).toStrictEqual([true, false, true])
   })
 
+  it('keeps the files of a shared directory when one of its specs fails to parse, and still cleans another directory', async () => {
+    const withClean = (config: Config): Config => ({ ...config, output: { ...config.output, clean: true } })
+    const animals = withClean(makeConfig([string()]))
+    const fruits = withClean(makeConfig([string()]))
+    const other = withClean(makeConfig([string()], { path: './gen/other' }))
+    vi.mocked(fruits.adapter!.parse).mockRejectedValue(new Error('broken'))
+
+    const { result } = await detect([animals, fruits, other])
+
+    expect(result.map((entry) => entry?.clean)).toStrictEqual([false, false, true])
+  })
+
   it('keeps the schemas whose refs every sharing spec also shares, on random specs', async () => {
     let seed = 11
     const random = (max: number) => {

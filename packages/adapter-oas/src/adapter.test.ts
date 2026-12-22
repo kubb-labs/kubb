@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { createKubb, memoryStorage } from '@kubb/core'
-import { ast, createHarness, defineExtension, defineMacro, type Diagnostic, Diagnostics } from '@kubb/kit'
+import { addMacro, addTemplate, ast, createHarness, defineExtension, defineMacro, defineTemplate, type Diagnostic, Diagnostics } from '@kubb/kit'
 import { describe, expect, it, vi } from 'vitest'
 import { adapterOas } from './adapter.ts'
 
@@ -1789,5 +1789,32 @@ describe('adapterOas macros', () => {
     const ids = ['get_api-doc-documentName', 'listPets']
 
     await expect(readOperationIds(adapterOas({ macros: [macroOperationIdCasing] }))).resolves.toStrictEqual({ 'plugin-a': ids, 'plugin-b': ids })
+  })
+
+  it('runs the macros of a plugin on the operations its own macros rewrote', async () => {
+    const seen: Array<string> = []
+    const plugin = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'plugin-a' },
+      setup(options) {
+        addMacro(defineMacro({ name: 'suffix', operation: (node) => ({ ...node, operationId: `${node.operationId}Suffix` }) }))
+        addTemplate(
+          defineTemplate({
+            kind: 'Operation',
+            render(node) {
+              seen.push(node.operationId)
+              return null
+            },
+          }),
+        )
+        return options
+      },
+    })()
+    const adapter = adapterOas({ macros: [macroOperationIdCasing] })
+
+    const { diagnostics } = await createKubb({ input: spec, output: { path: './gen' }, storage: memoryStorage(), adapter, plugins: [plugin] }).safeBuild()
+
+    expect(Diagnostics.hasError(diagnostics)).toBe(false)
+    expect(seen).toStrictEqual(['get_api-doc-documentNameSuffix', 'listPetsSuffix'])
   })
 })

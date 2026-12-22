@@ -28,7 +28,8 @@ export type SharedSchemas = {
   names: Array<string>
   /**
    * Empties `shared.path` before this config writes. Set on the first config of each shared directory when any of them
-   * sets `output.clean`, so a later config never deletes what an earlier one wrote.
+   * sets `output.clean`, so a later config never deletes what an earlier one wrote. Off for the whole directory when a
+   * spec fails to parse.
    */
   clean: boolean
   /**
@@ -122,7 +123,11 @@ async function detectGroup({
   // Sequential, since configs may share one adapter instance.
   for (const [specIndex, { config, root }] of group.entries()) {
     const input = await parseSpec({ config, root, harness })
-    if (!input) return
+    if (!input) {
+      // The failing config keeps its previous output, which can still import from the shared directory.
+      for (const { index } of group) result[index]!.clean = false
+      return
+    }
     refsBySpec.push(indexSchemas({ schemas: input.schemas, specIndex, byName }))
   }
 
@@ -136,7 +141,8 @@ async function detectGroup({
  * `Kubb.generate` hands to its build, and `undefined` for a config without `shared`. Configs are compared per shared directory. A
  * schema is shared by the largest group of two or more configs that define it identically, the first group on a tie. A
  * config shares it only when it also shares every schema it references. Schemas the configs define differently are
- * reported as `kubb:warn`. When any config of a shared directory sets `output.clean`, the first one empties it.
+ * reported as `kubb:warn`. When any config of a shared directory sets `output.clean`, the first one empties it,
+ * unless a spec of that directory fails to parse.
  *
  * Each build parses its spec again, so memory holds one parsed spec at a time.
  */
