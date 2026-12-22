@@ -60,4 +60,5 @@ await delay(500)
 const snapshot = encodeSnapshot(await kernel.snapshot({ stop: true }))
 writeFileSync(`${dist}/kubb.snap.gz`, gzipSync(snapshot, { level: 9 }))
 console.log(`Warmed up. Snapshot: ${Math.round(snapshot.length / 2 ** 20)} MiB.`)
-process.exit(0) // The kernel's threads keep the process alive.
+// No process.exit() here: the stopped kernel leaves nothing that keeps the process alive, and on Node 24 process.exit()
+// can wait forever for a V8 thread that waits for a garbage collection (https://github.com/nodejs/node/issues/64274).
