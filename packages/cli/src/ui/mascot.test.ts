@@ -36,14 +36,15 @@ describe('getBanner', () => {
     using _tty = fakeTerminal({ hasColors: () => true, columns: 200 })
     const banner = getBanner('5.0.0', 'generate')
     expect(banner.split('\n')).toHaveLength(6)
-    expect(banner).toContain('38;2;236;123;39')
+    expect(banner).toContain('48;2;255;243;206')
   })
 
   it('falls back to xterm-256 codes without 24-bit color', () => {
     using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(true)
     using _tty = fakeTerminal({ hasColors: (count: number) => count <= 256, columns: 200 })
     const banner = getBanner('5.0.0', 'generate')
-    expect(banner).toContain('38;5;208')
+    // Only the head uses code 230, the highlight; the title also uses the hoodie's 208.
+    expect(banner).toContain('48;5;230')
     expect(banner).not.toContain('38;2;')
   })
 })
