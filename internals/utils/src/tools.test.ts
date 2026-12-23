@@ -1,6 +1,6 @@
 import { x } from 'tinyexec'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { detectTool, tokenize } from './tools.ts'
+import { configProblem, detectTool, FORMATTER_PREFERENCE, formatters, LINTER_PREFERENCE, linters, tokenize } from './tools.ts'
 
 vi.mock('tinyexec', () => ({
   x: vi.fn(),
@@ -42,6 +42,24 @@ describe('detectTool', () => {
     await detectTool(['oxfmt'], '/repo/app')
 
     expect(x).toHaveBeenCalledWith('oxfmt', ['--version'], { throwOnError: false, nodeOptions: { cwd: '/repo/app', stdio: 'ignore' } })
+  })
+})
+
+describe('bun', () => {
+  it('formats with `bun fmt`, past a `fmt` script and `.gitignore`', () => {
+    expect(formatters.bun.command).toBe('bun')
+    expect(formatters.bun.args('/repo/src/gen')).toStrictEqual(['fmt', '--no-script', '--ignore-path=.prettierignore', '/repo/src/gen'])
+  })
+
+  it('lints with `bun lint --fix`, past a `lint` script and `.gitignore`', () => {
+    expect(linters.bun.command).toBe('bun')
+    expect(linters.bun.args('/repo/src/gen')).toStrictEqual(['lint', '--fix', '--no-script', '--no-ignore', '/repo/src/gen'])
+  })
+
+  it('is a known tool that `auto` never picks', () => {
+    expect(configProblem({ path: './src/gen', format: 'bun', lint: 'bun' })).toBeUndefined()
+    expect(FORMATTER_PREFERENCE).not.toContain('bun')
+    expect(LINTER_PREFERENCE).not.toContain('bun')
   })
 })
 
