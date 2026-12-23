@@ -1,5 +1,60 @@
 # Changelog
 
+## v5.43.0 — Dec 23, 2026
+
+### @kubb/adapter-oas
+
+#### Features
+
+- Add `macros` to `adapterOas()`, so one macro rewrites the schemas and operations every plugin reads. A custom adapter supports it by returning `macros` next to `parse`. ([#5051](https://github.com/kubb-labs/kubb/pull/5051), [`f88fb1d`](https://github.com/kubb-labs/kubb/commit/f88fb1d7d7e1115da2eff7a9ca1a4c7aec35168f))
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12.0.2, `@scalar/openapi-upgrader` to 0.5.10, `js-yaml` to 5.6.1, `tinyexec` to 1.6.0, and `tsdown` to 0.23.11. ([#5046](https://github.com/kubb-labs/kubb/pull/5046), [`7ba5130`](https://github.com/kubb-labs/kubb/commit/7ba513073b7d0b731689b17a6e86621793a95538))
+- Update the bundled `openapi-types` to 13, so the exported OpenAPI types accept boolean schemas. A numeric server variable value, such as `default: 8443`, now reaches plugins as a string. ([#5048](https://github.com/kubb-labs/kubb/pull/5048), [`6556b12`](https://github.com/kubb-labs/kubb/commit/6556b12df87be8496177174a9f53cdc92132114e))
+
+### @kubb/build
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12.0.2, `@scalar/openapi-upgrader` to 0.5.10, `js-yaml` to 5.6.1, `tinyexec` to 1.6.0, and `tsdown` to 0.23.11. ([#5046](https://github.com/kubb-labs/kubb/pull/5046), [`7ba5130`](https://github.com/kubb-labs/kubb/commit/7ba513073b7d0b731689b17a6e86621793a95538))
+
+### @kubb/cli
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12.0.2, `@scalar/openapi-upgrader` to 0.5.10, `js-yaml` to 5.6.1, `tinyexec` to 1.6.0, and `tsdown` to 0.23.11. ([#5046](https://github.com/kubb-labs/kubb/pull/5046), [`7ba5130`](https://github.com/kubb-labs/kubb/commit/7ba513073b7d0b731689b17a6e86621793a95538))
+
+### @kubb/core
+
+#### Features
+
+- Add `macros` to `adapterOas()`, so one macro rewrites the schemas and operations every plugin reads. A custom adapter supports it by returning `macros` next to `parse`. ([#5051](https://github.com/kubb-labs/kubb/pull/5051), [`f88fb1d`](https://github.com/kubb-labs/kubb/commit/f88fb1d7d7e1115da2eff7a9ca1a4c7aec35168f))
+- Add `'bun'` to `output.format` and `output.lint`, which run `bun fmt` and `bun lint --fix` over the generated files. `'auto'` never picks it. ([#5057](https://github.com/kubb-labs/kubb/pull/5057), [`76437a5`](https://github.com/kubb-labs/kubb/commit/76437a5fce74ec2e1671fc5e76be538c3f70398e))
+
+#### Bug Fixes
+
+- Keep the files in `shared.path` when one of the specs that share it fails to parse. Before, `output.clean` emptied the directory, and the output of the failing config imported files that no longer existed. ([#5052](https://github.com/kubb-labs/kubb/pull/5052), [`798c569`](https://github.com/kubb-labs/kubb/commit/798c569c62d278e19ba2b7ab13b5f10a212cf870))
+- Update `@readme/openapi-parser` to 12.0.2, `@scalar/openapi-upgrader` to 0.5.10, `js-yaml` to 5.6.1, `tinyexec` to 1.6.0, and `tsdown` to 0.23.11. ([#5046](https://github.com/kubb-labs/kubb/pull/5046), [`7ba5130`](https://github.com/kubb-labs/kubb/commit/7ba513073b7d0b731689b17a6e86621793a95538))
+
+### @kubb/studio
+
+#### Bug Fixes
+
+- Update `@readme/openapi-parser` to 12.0.2, `@scalar/openapi-upgrader` to 0.5.10, `js-yaml` to 5.6.1, `tinyexec` to 1.6.0, and `tsdown` to 0.23.11. ([#5046](https://github.com/kubb-labs/kubb/pull/5046), [`7ba5130`](https://github.com/kubb-labs/kubb/commit/7ba513073b7d0b731689b17a6e86621793a95538))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Support Rollup 5 by widening the `rollup` peer dependency range to `^3 || ^4 || ^5`. ([#5046](https://github.com/kubb-labs/kubb/pull/5046), [`7ba5130`](https://github.com/kubb-labs/kubb/commit/7ba513073b7d0b731689b17a6e86621793a95538))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.42.0 — Dec 18, 2026
 
 ### @kubb/adapter-oas
