@@ -9,6 +9,36 @@ outline: 2
 
 # Changelog
 
+## v5.43.0 — Dec 23, 2026
+
+### @kubb/core
+
+#### Features
+
+- `output.format` and `output.lint` accept `'bun'`, which runs `bun fmt` (Bun 1.4.4 or later) and `bun lint --fix` (Bun 1.5 or later) over the generated files. `'auto'` never picks it. ([#5057](https://github.com/kubb-labs/kubb/pull/5057))
+- A custom adapter can return `macros` next to `parse`, and Kubb runs them before any plugin reads the schemas and operations. ([#5051](https://github.com/kubb-labs/kubb/pull/5051))
+
+#### Bug Fixes
+
+- `output.clean` keeps the files in `shared.path` when one of the specs that share it fails to parse. ([#5052](https://github.com/kubb-labs/kubb/pull/5052))
+
+### @kubb/adapter-oas
+
+#### Features
+
+- `adapterOas()` takes a `macros` option, so one macro rewrites the schemas and operations every plugin reads. Each plugin's own macros run after these. ([#5051](https://github.com/kubb-labs/kubb/pull/5051))
+
+#### Bug Fixes
+
+- `openapi-types` is updated to 13, so the exported OpenAPI types accept boolean schemas. A numeric server variable value, such as `default: 8443`, reaches plugins as a string. ([#5048](https://github.com/kubb-labs/kubb/pull/5048))
+- `@readme/openapi-parser` is updated to 12.0.2, and other runtime dependencies to their latest minor and patch versions. This also covers `@kubb/build`, `@kubb/cli`, `@kubb/core`, and `@kubb/studio`. ([#5046](https://github.com/kubb-labs/kubb/pull/5046))
+
+### unplugin-kubb
+
+#### Bug Fixes
+
+- Rollup 5 is supported. The `rollup` peer range is `^3 || ^4 || ^5`. ([#5046](https://github.com/kubb-labs/kubb/pull/5046))
+
 ## v5.42.0 — Dec 18, 2026
 
 ### @kubb/cli
