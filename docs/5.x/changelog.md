@@ -31,7 +31,6 @@ outline: 2
 #### Bug Fixes
 
 - `openapi-types` is updated to 13, so the exported OpenAPI types accept boolean schemas. A numeric server variable value, such as `default: 8443`, reaches plugins as a string. ([#5048](https://github.com/kubb-labs/kubb/pull/5048))
-- `@readme/openapi-parser` is updated to 12.0.2, and other runtime dependencies to their latest minor and patch versions. This also covers `@kubb/build`, `@kubb/cli`, `@kubb/core`, and `@kubb/studio`. ([#5046](https://github.com/kubb-labs/kubb/pull/5046))
 
 ### unplugin-kubb
 
