@@ -147,14 +147,14 @@ Empties `output.path`, and the [`shared`](#shared) directory when set, before ge
 
 #### `output.format`
 
-:::field{type="'auto' | 'prettier' | 'biome' | 'oxfmt' | false"}
-The formatter for the generated files. `'auto'` runs the first installed of oxfmt, Biome, and Prettier. A tool name forces that tool, which reads its own config. Default: `false`.
+:::field{type="'auto' | 'prettier' | 'biome' | 'oxfmt' | 'bun' | false"}
+The formatter for the generated files. `'auto'` runs the first installed of oxfmt, Biome, and Prettier. A tool name forces that tool, which reads its own config. `'bun'` runs [`bun fmt`](https://bun.com/docs/format), needs Bun 1.4.4 or later, and is never picked by `'auto'`. Default: `false`.
 :::
 
 #### `output.lint`
 
-:::field{type="'auto' | 'eslint' | 'biome' | 'oxlint' | false"}
-The linter for the generated files. `'auto'` runs the first installed of oxlint, Biome, and ESLint. A tool name forces that tool. Default: `false`.
+:::field{type="'auto' | 'eslint' | 'biome' | 'oxlint' | 'bun' | false"}
+The linter for the generated files. `'auto'` runs the first installed of oxlint, Biome, and ESLint. A tool name forces that tool. `'bun'` runs [`bun lint --fix`](https://bun.com/docs/lint), needs Bun 1.5 or later, and is never picked by `'auto'`. Default: `false`.
 :::
 
 #### `output.postGenerate`

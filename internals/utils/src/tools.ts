@@ -29,6 +29,13 @@ export const formatters = {
     args: (outputPath: string) => [outputPath],
     errorMessage: 'Oxfmt not found',
   },
+  bun: {
+    command: 'bun',
+    // --no-script so a `fmt` script in package.json does not run in place of the formatter.
+    // --ignore-path so `.gitignore` is not read: generated output dirs are usually gitignored, and bun skips those even when named.
+    args: (outputPath: string) => ['fmt', '--no-script', '--ignore-path=.prettierignore', outputPath],
+    errorMessage: 'Bun not found',
+  },
 } as const satisfies Record<string, ToolCommand>
 
 /**
@@ -50,6 +57,12 @@ export const linters = {
     // --no-ignore so oxlint lints the folder even when it's gitignored (generated output dirs usually are).
     args: (outputPath: string) => ['--fix', '--no-ignore', outputPath],
     errorMessage: 'Oxlint not found',
+  },
+  bun: {
+    command: 'bun',
+    // --no-script so a `lint` script in package.json does not run in place of the linter.
+    args: (outputPath: string) => ['lint', '--fix', '--no-script', '--no-ignore', outputPath],
+    errorMessage: 'Bun not found',
   },
 } as const satisfies Record<string, ToolCommand>
 
@@ -79,11 +92,14 @@ export function configProblem(output: { path?: unknown; format?: unknown; lint?:
 /**
  * Preference order for `format: 'auto'`, most-preferred first. Spelled out rather than taken from
  * the table's key order, which is arbitrary and would silently change what `auto` picks.
+ *
+ * `bun` is left out: a `bun` on PATH does not mean the project formats with it, and one older than
+ * 1.4.4 has no `bun fmt`.
  */
 export const FORMATTER_PREFERENCE = ['oxfmt', 'biome', 'prettier'] as const
 
 /**
- * Preference order for `lint: 'auto'`, most-preferred first.
+ * Preference order for `lint: 'auto'`, most-preferred first. `bun` is left out, as it is for the formatter.
  */
 export const LINTER_PREFERENCE = ['oxlint', 'biome', 'eslint'] as const
 

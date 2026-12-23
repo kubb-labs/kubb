@@ -136,27 +136,31 @@ export type Config<TInput = Input> = {
     /**
      * Format the generated files after generation. `'auto'` runs the first formatter it finds
      * (oxfmt, biome, or prettier), a named tool forces that one, and `false` skips formatting.
+     * `'bun'` runs `bun fmt` and needs Bun 1.4.4 or later.
      *
      * @example
      * ```ts
      * format: 'auto'        // auto-detect oxfmt, biome, or prettier
      * format: 'prettier'    // force prettier
+     * format: 'bun'         // force `bun fmt`
      * format: false         // skip formatting
      * ```
      */
-    format?: 'auto' | 'prettier' | 'biome' | 'oxfmt' | false
+    format?: 'auto' | 'prettier' | 'biome' | 'oxfmt' | 'bun' | false
     /**
      * Lint the generated files after generation. `'auto'` runs the first linter it finds
      * (oxlint, biome, or eslint), a named tool forces that one, and `false` skips linting.
+     * `'bun'` runs `bun lint` and needs Bun 1.5 or later.
      *
      * @example
      * ```ts
      * lint: 'auto'      // auto-detect oxlint, biome, or eslint
      * lint: 'eslint'    // force eslint
+     * lint: 'bun'       // force `bun lint`
      * lint: false       // skip linting
      * ```
      */
-    lint?: 'auto' | 'eslint' | 'biome' | 'oxlint' | false
+    lint?: 'auto' | 'eslint' | 'biome' | 'oxlint' | 'bun' | false
     /**
      * Shell commands to run after the generated files are formatted and linted, for post-processing
      * such as a type check or a custom script. Steps run in sequence from the `root` directory. Pass

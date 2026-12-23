@@ -238,13 +238,13 @@ const diagnosticCatalog = {
     code: 'KUBB_FORMAT_FAILED',
     title: 'Format failed',
     cause: 'The formatter pass over the generated files failed.',
-    fix: 'Check the formatter (oxfmt, biome, or prettier) is installed and its config is valid, then run it manually on the output.',
+    fix: 'Check the formatter (oxfmt, biome, prettier, or bun) is installed and its config is valid, then run it manually on the output.',
   },
   lintFailed: {
     code: 'KUBB_LINT_FAILED',
     title: 'Lint failed',
     cause: 'The linter pass over the generated files failed.',
-    fix: 'Check the linter (oxlint, biome, or eslint) is installed and its config is valid, then run it manually on the output.',
+    fix: 'Check the linter (oxlint, biome, eslint, or bun) is installed and its config is valid, then run it manually on the output.',
   },
   sharedFileMismatch: {
     code: 'KUBB_SHARED_FILE_MISMATCH',
