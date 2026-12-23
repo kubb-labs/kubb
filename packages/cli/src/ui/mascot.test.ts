@@ -30,4 +30,20 @@ describe('getBanner', () => {
     expect(banner).toContain('KUBB v5.0.0')
     expect(banner).toContain('kubb generate')
   })
+
+  it('draws the head five rows tall in the exact game colors on a 24-bit terminal', () => {
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(true)
+    using _tty = fakeTerminal({ hasColors: () => true, columns: 200 })
+    const banner = getBanner('5.0.0', 'generate')
+    expect(banner.split('\n')).toHaveLength(6)
+    expect(banner).toContain('38;2;236;123;39')
+  })
+
+  it('falls back to xterm-256 codes without 24-bit color', () => {
+    using _rich = vi.spyOn(env, 'isRichOutput').mockReturnValue(true)
+    using _tty = fakeTerminal({ hasColors: (count: number) => count <= 256, columns: 200 })
+    const banner = getBanner('5.0.0', 'generate')
+    expect(banner).toContain('38;5;208')
+    expect(banner).not.toContain('38;2;')
+  })
 })
