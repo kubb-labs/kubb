@@ -15,6 +15,7 @@ outline: 2
 
 #### Features
 
+- Telemetry sends `kubb.project_id`, a hash of the git `origin` remote, to count how many projects hit a problem. See [Project ID](/docs/5.x/reference/telemetry#project-id). ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
 - Telemetry sends anonymous failure details: where a diagnostic points and the error's class and Node.js code. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ### @kubb/adapter-oas

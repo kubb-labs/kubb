@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import os from 'node:os'
+import path from 'node:path'
 import process from 'node:process'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '@kubb/core'
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
@@ -168,6 +170,41 @@ function toDiagnosticAttributes({ code, severity, plugin, location, cause }: Pro
 }
 
 /**
+ * The `origin` remote of a git config as `host/path`, lowercase, without credentials, protocol, port, or `.git`.
+ * The same repository gets the same result over HTTPS and SSH.
+ *
+ * @example
+ * toRemoteSlug('[remote "origin"]\n\turl = git@github.com:Acme/Api.git') // 'github.com/acme/api'
+ */
+export function toRemoteSlug(gitConfig: string): string | undefined {
+  const url = gitConfig.match(/\[remote "origin"\][^[]*?^\s*url\s*=\s*(\S+)/m)?.[1]
+  const slug = url
+    ?.replace(/^[a-z+]+:\/\//i, '')
+    .replace(/^[^@/]*@/, '')
+    .replace(/^([^/:]+):(?:\d+\/)?/, '$1/')
+    .replace(/\.git$|\/+$/g, '')
+    .toLowerCase()
+  return slug?.includes('/') ? slug : undefined
+}
+
+/**
+ * An anonymous id for the project in `cwd`: the first 16 hex characters of the SHA-256 of its git `origin` remote.
+ * It is the same on every machine and in CI, so runs of one project can be counted together.
+ * `undefined` outside a git repository or without an `origin` remote.
+ */
+export function getProjectId(cwd: string = process.cwd()): string | undefined {
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    try {
+      const slug = toRemoteSlug(readFileSync(path.join(dir, '.git', 'config'), 'utf8'))
+      return slug && createHash('sha256').update(slug).digest('hex').slice(0, 16)
+    } catch (_e) {
+      // No git config here: a worktree or submodule keeps `.git` as a file, and a parent may hold the repository.
+    }
+    if (dir === path.dirname(dir)) return undefined
+  }
+}
+
+/**
  * The OTLP trace payload for one run: a span named after the command whose attributes are the
  * anonymous run facts. The attribute keys are the contract with otlp.kubb.dev.
  *
@@ -180,6 +217,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
   const startTimeNs = endTimeNs - BigInt(duration) * 1_000_000n
   const pluginNames = [...new Set(plugins.map((plugin) => plugin.name))].sort()
   const agent = getAgentProfile()
+  const projectId = getProjectId()
 
   const attributes: Array<OtlpAttribute> = [
     { key: 'kubb.command', value: { stringValue: command } },
@@ -192,6 +230,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
     { key: 'kubb.tty', value: { boolValue: process.stdin.isTTY === true } },
     ...(agent.isAgent && agent.name ? [{ key: 'kubb.agent', value: { stringValue: agent.name } }] : []),
+    ...(projectId ? [{ key: 'kubb.project_id', value: { stringValue: projectId } }] : []),
     { key: 'kubb.files_created', value: { intValue: filesCreated } },
     { key: 'kubb.status', value: { stringValue: status } },
     {

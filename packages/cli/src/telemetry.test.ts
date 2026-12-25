@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, trackRun } from './telemetry.ts'
+import { buildOtlpPayload, getProjectId, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, toRemoteSlug, trackRun } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
@@ -368,5 +368,54 @@ describe('trackRun', () => {
     await trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'success' })
 
     expect(spawn).not.toHaveBeenCalled()
+  })
+})
+
+describe('toRemoteSlug', () => {
+  it.each([
+    ['git@github.com:Acme/Api.git', 'github.com/acme/api'],
+    ['https://github.com/acme/api.git', 'github.com/acme/api'],
+    ['https://jane:ghp_secret@github.com/acme/api', 'github.com/acme/api'],
+    ['ssh://git@gitlab.acme.dev:2222/team/sub/api.git', 'gitlab.acme.dev/team/sub/api'],
+    ['https://github.com/acme/api/', 'github.com/acme/api'],
+  ])('reads %s as %s', (url, expected) => {
+    expect(toRemoteSlug(`[core]\n\tbare = false\n[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`)).toBe(expected)
+  })
+
+  it.each([
+    ['no remote', '[core]\n\tbare = false\n'],
+    ['another remote only', '[remote "upstream"]\n\turl = git@github.com:acme/api.git\n'],
+    ['a local path', '[remote "origin"]\n\turl = backup\n'],
+  ])('returns undefined for %s', (_name, config) => {
+    expect(toRemoteSlug(config)).toBeUndefined()
+  })
+})
+
+describe('getProjectId', () => {
+  it('hashes the origin remote of the nearest repository, the same from a subfolder and over HTTPS or SSH', async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const root = await mkdtemp(join(tmpdir(), 'kubb-project-'))
+    try {
+      await mkdir(join(root, '.git'))
+      await mkdir(join(root, 'packages', 'api'), { recursive: true })
+      await writeFile(join(root, '.git', 'config'), '[remote "origin"]\n\turl = https://jane:ghp_secret@github.com/acme/api.git\n')
+      const id = getProjectId(join(root, 'packages', 'api'))
+
+      expect(id).toMatch(/^[0-9a-f]{16}$/)
+      expect(id).toBe(getProjectId(root))
+
+      await writeFile(join(root, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:acme/api.git\n')
+      expect(getProjectId(root)).toBe(id)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns undefined outside a git repository', async () => {
+    const { tmpdir } = await import('node:os')
+
+    expect(getProjectId(tmpdir())).toBeUndefined()
   })
 })
