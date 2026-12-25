@@ -7,7 +7,7 @@ import { readInstalledPackageDirs } from './installedPackages.ts'
 import type { Config } from './types.ts'
 
 /**
- * What a build read: one hash, plus the source files to hash again on the next run.
+ * What a build read, as `kubb-lock.json` records it: one hash, plus the source files to hash again on the next run.
  */
 export type LockfileInputs = { hash: string; sources: Array<string> }
 
@@ -65,7 +65,40 @@ const installState = [
   'node_modules/.yarn-integrity',
 ]
 
-type InstalledVersions = { versions: Array<string>; manifests: Array<string>; manifestState: string }
+// The npm package of each tool `output.format` and `output.lint` can run. `bun` is not an installed package.
+const toolPackages: Record<string, string> = { prettier: 'prettier', biome: '@biomejs/biome', oxfmt: 'oxfmt', eslint: 'eslint', oxlint: 'oxlint' }
+const autoTools = { format: ['oxfmt', 'biome', 'prettier'], lint: ['oxlint', 'biome', 'eslint'] }
+
+/**
+ * The packages of the formatter and linter `output` runs over the generated files. `'auto'` counts each tool it can pick.
+ *
+ * @example
+ * `outputToolPackages({ format: 'biome', lint: false }) // ['@biomejs/biome']`
+ */
+export function outputToolPackages({ format, lint }: Pick<Config['output'], 'format' | 'lint'>): Array<string> {
+  const tools = [...(format === 'auto' ? autoTools.format : [format]), ...(lint === 'auto' ? autoTools.lint : [lint])]
+
+  return [...new Set(tools.flatMap((tool) => (tool && Object.hasOwn(toolPackages, tool) ? [toolPackages[tool]!] : [])))]
+}
+
+const isKubbPackage = (name: string): boolean => name === 'kubb' || name.startsWith('@kubb/')
+
+// A package that depends on Kubb is a plugin, an adapter, or a parser, whatever its name.
+function dependsOnKubb(text: string | null | undefined): boolean {
+  try {
+    const manifest = JSON.parse(text ?? '') as Record<string, unknown>
+    return [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies].some(
+      (record) => typeof record === 'object' && record !== null && Object.keys(record).some(isKubbPackage),
+    )
+  } catch {
+    return false
+  }
+}
+
+// `generates` marks a package that takes part in generating: Kubb itself, or an extension of it.
+type InstalledVersion = { name: string; id: string; generates: boolean }
+
+type InstalledVersions = { versions: Array<InstalledVersion>; manifests: Array<string>; manifestState: string }
 
 // The text of each installed `package.json`, so a linked workspace package that changes its version ends the entry.
 async function readManifestTexts(manifests: Array<string>): Promise<Array<string | null>> {
@@ -86,7 +119,7 @@ function versionIn(text: string | null | undefined): string | undefined {
 class VersionCache {
   readonly #entries = new Map<string, { state: string; installed: Promise<InstalledVersions> }>()
 
-  async get({ key, state, read }: { key: string; state: string; read: () => Promise<InstalledVersions> }): Promise<Array<string>> {
+  async get({ key, state, read }: { key: string; state: string; read: () => Promise<InstalledVersions> }): Promise<Array<InstalledVersion>> {
     const cached = this.#entries.get(key)
     if (cached?.state === state) {
       const installed = await cached.installed
@@ -130,13 +163,8 @@ async function isWorkspaceRoot({ dir, packageJSON }: { dir: string; packageJSON:
   return (await Promise.all(workspaceMarkers.map((marker) => isPresent(join(dir, marker))))).includes(true)
 }
 
-/**
- * Every folder with a `package.json` from `root` up to the workspace or repository root, nearest first.
- * Without such a root, the walk goes up to the filesystem root.
- *
- * @internal
- */
-export async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
+// Without a workspace or repository root, the walk goes up to the filesystem root.
+async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
   const roots: Array<{ dir: string; packageJSON: string }> = []
   for (let dir = resolve(root); ; dir = dirname(dir)) {
     const packageJSON = await readFile(join(dir, 'package.json'), 'utf8').catch(() => null)
@@ -159,17 +187,19 @@ async function readInstallState(dir: string): Promise<Array<string | null>> {
 }
 
 /**
- * The installed version of every package the project depends on, read from each `package.json` from
- * `root` up to the workspace root, so a workspace root counts too, and a stray `package.json` above it does not.
- * `null` when there is none to read. Cached per process until a `package.json`, an installed one, or an install changes.
+ * The installed version of each dependency that can change the generated files: Kubb, the packages that depend on it
+ * or ship a `kubb-extension.json`, and `tools`. Any other dependency is left out, so updating it changes no hash.
+ * Read from each `package.json` from `root` up to the workspace root, so a workspace root counts too, and a stray
+ * `package.json` above it does not. `null` when there is none to read. Cached per process until a `package.json`,
+ * an installed one, or an install changes.
  */
-async function readPackageVersions(root: string): Promise<Array<string> | null> {
+async function readPackageVersions({ root, tools }: { root: string; tools: Array<string> }): Promise<Array<string> | null> {
   const roots = await findPackageRoots(root)
   if (!roots.length) return null
 
   const key = JSON.stringify(roots.map(({ dir }) => dir))
   const state = JSON.stringify(await Promise.all(roots.map(async ({ packageJSON, dir }) => [packageJSON, ...(await readInstallState(dir))])))
-  return versionCache.get({
+  const versions = await versionCache.get({
     key,
     state,
     read: async () => {
@@ -178,12 +208,15 @@ async function readPackageVersions(root: string): Promise<Array<string> | null> 
       const texts = await readManifestTexts(manifests)
       // Versions come from the same read as the cached state, so a manifest edited in between cannot pin an old version.
       const textOf = new Map(manifests.map((file, index) => [file, texts[index]]))
-      const versions = [
-        ...new Set(installed.map(({ package: name, dir }) => `${name}@${dir ? versionIn(textOf.get(join(dir, 'package.json'))) : undefined}`)),
-      ].sort()
+      const versions = installed.map(({ package: name, dir, manifest }): InstalledVersion => {
+        const text = dir ? textOf.get(join(dir, 'package.json')) : undefined
+        return { name, id: `${name}@${versionIn(text)}`, generates: isKubbPackage(name) || Boolean(manifest) || dependsOnKubb(text) }
+      })
       return { versions, manifests, manifestState: JSON.stringify(texts) }
     },
   })
+
+  return [...new Set(versions.filter(({ name, generates }) => generates || tools.includes(name)).map(({ id }) => id))].sort()
 }
 
 // `null` when the file cannot be read, or changed after `since`.
@@ -198,26 +231,31 @@ async function readSource({ file, since }: { file: string; since?: number }): Pr
 }
 
 /**
- * Hashes everything a build reads: `configText`, the versions of Kubb and of the project's
- * dependencies, and each source file. `null` when that cannot be told: a source that is not a
+ * Hashes everything a build reads: `configText`, the versions of Kubb, of its extensions and of
+ * `tools`, and each source file. `null` when that cannot be told: a source that is not a
  * readable local file, such as a URL, one that changed after `since`, or no `package.json`.
  */
 export async function hashInputs({
   root,
   configText,
   sources,
+  tools = [],
   since,
 }: {
   root: string
   configText: string
   sources: Array<string>
   /**
+   * The packages of the formatter and linter that run over the output, from `outputToolPackages`.
+   */
+  tools?: Array<string>
+  /**
    * When the build started, in milliseconds. A source saved later is not what the build read.
    */
   since?: number
 }): Promise<LockfileInputs | null> {
   const files = [...new Set(sources.map((source) => resolve(root, source)))].sort()
-  const [packages, ...contents] = await Promise.all([readPackageVersions(root), ...files.map((file) => readSource({ file, since }))])
+  const [packages, ...contents] = await Promise.all([readPackageVersions({ root, tools }), ...files.map((file) => readSource({ file, since }))])
   if (!packages || contents.includes(null)) return null
 
   const paths = files.map((file) => toPosixPath(relative(root, file)))

@@ -11,7 +11,6 @@ import { defineExtension } from './defineExtension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
 import type { Adapter } from './createAdapter.ts'
 import type { Filter, Plugin } from './definePlugin.ts'
-import type { Storage } from './createStorage.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
 import { createHarness, type Harness } from './harness/Harness.ts'
@@ -735,8 +734,6 @@ describe('Kubb#generate', () => {
     const root = tempRoot()
     // The installed package versions are part of what a build reads.
     fs.writeFileSync(path.join(root, 'package.json'), '{}')
-    // Keeps the inputs cache inside the project, which is removed after the test.
-    fs.mkdirSync(path.join(root, 'node_modules'))
 
     const filePath = path.join(root, 'gen', 'world.ts')
     const storage = fsStorage()
@@ -824,75 +821,15 @@ describe('Kubb#generate', () => {
     expect(await Kubb.isUpToDate(project.config())).toBe(expected)
   })
 
-  it('records the inputs outside kubb-lock.json, under the output path of a config without a name', async () => {
+  it('records the inputs under the output path of a config without a name', async () => {
     const project = createProject({ format: false })
     await project.generate()
-    const root = path.dirname(path.dirname(project.filePath))
 
-    const lockfile = JSON.parse(fs.readFileSync(path.join(root, 'kubb-lock.json'), 'utf8')) as Record<string, unknown>
-    const cacheDir = path.join(root, 'node_modules/.cache/kubb/inputs')
-    const caches = fs.readdirSync(cacheDir).map((name) => JSON.parse(fs.readFileSync(path.join(cacheDir, name), 'utf8')) as { key: string })
-
-    expect(Object.keys(lockfile)).toStrictEqual(['lockfileVersion', 'files'])
-    expect(caches.map(({ key }) => key)).toStrictEqual(['["","gen"]'])
-  })
-
-  it('is not up to date once kubb-lock.json holds another record of the generated files', async () => {
-    const project = createProject({ format: false })
-    await project.generate()
-    const lockfilePath = path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json')
-    const lockfile = fs.readFileSync(lockfilePath, 'utf8')
-    const output = project.read()
-
-    await project.generate({ source: `export const hello = 'there'` })
-    // As a checkout does: the files and the lockfile agree again, but not with what the last run here generated.
-    fs.writeFileSync(lockfilePath, lockfile)
-    fs.writeFileSync(project.filePath, output)
-
-    expect(await Kubb.isUpToDate(project.config(`export const hello = 'there'`))).toBe(false)
-  })
-
-  it('leaves the inputs cache alone for a storage that stages its files in another folder', async () => {
-    const project = createProject({ format: false })
-    await project.generate()
-    const root = path.dirname(path.dirname(project.filePath))
-    const cacheDir = path.join(root, 'node_modules/.cache/kubb/inputs')
-    const readCache = () => fs.readdirSync(cacheDir).map((name) => fs.readFileSync(path.join(cacheDir, name), 'utf8'))
-    const cache = readCache()
-
-    const staged = tempRoot()
-    const disk = fsStorage()
-    const target = (key: string) => path.join(staged, path.relative(root, path.resolve(root, key)))
-    // Named `fs` like the storage Kubb Studio stages a run in, so the output passes still run.
-    const storage: Storage = {
-      name: 'fs',
-      readItem: (key) => disk.readItem(target(key)),
-      writeItem: (key, value) => disk.writeItem(target(key), value),
-      removeItem: (key) => disk.removeItem(target(key)),
-      readKeys: (base) => disk.readKeys(base ? target(base) : staged),
-      empty: async (base) => (base ? disk.empty(target(base)) : undefined),
+    const lockfile = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')) as {
+      inputs: Record<string, unknown>
     }
-    await createKubb({ ...project.config(`export const hello = 'there'`), storage }, { hooks: new Hookable<KubbHooks>() }).generate({
-      processOutput: async () => [],
-    })
 
-    expect(fs.existsSync(path.join(staged, 'kubb-lock.json'))).toBe(true)
-    expect(readCache()).toStrictEqual(cache)
-    expect(await Kubb.isUpToDate(project.config())).toBe(true)
-  })
-
-  it('is not up to date without kubb-lock.json for a config that generates no files', async () => {
-    const root = tempRoot()
-    fs.writeFileSync(path.join(root, 'package.json'), '{}')
-    fs.mkdirSync(path.join(root, 'node_modules'))
-    const config = makeConfig({ root, output: { path: './gen', format: false }, storage: fsStorage(), adapter: undefined, plugins: [] })
-    await createKubb(config, { hooks: new Hookable<KubbHooks>() }).generate()
-
-    expect(await Kubb.isUpToDate(config)).toBe(true)
-
-    fs.rmSync(path.join(root, 'kubb-lock.json'))
-
-    expect(await Kubb.isUpToDate(config)).toBe(false)
+    expect(Object.keys(lockfile.inputs)).toStrictEqual(['gen'])
   })
 
   it('records no inputs for an adapter that does not list the files it read', async () => {

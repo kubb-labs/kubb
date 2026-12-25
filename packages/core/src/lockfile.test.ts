@@ -120,31 +120,19 @@ describe('createLockfile', () => {
     expect(lockfile.matches({ key: file('a.ts'), source: 'const a = 1', disk: formatted })).toBe(false)
   })
 
-  it('returns what it recorded for the files of this run, which an edit to one of them ends', async () => {
-    const { root, file } = await recorded()
-    const lockfile = await createLockfile({ storage, root })
-    lockfile.add({ key: file('a.ts'), source: 'const a = 1' })
-    const record = await lockfile.write()
+  it('keeps the inputs of each config, and drops a record that cannot be made', async () => {
+    const { root, readLock } = project()
+    const first = await createLockfile({ storage, root })
+    await first.write({ name: 'api', inputs: { hash: 'a', sources: ['openapi.yaml'] } })
+    const second = await createLockfile({ storage, root })
+    await second.write({ name: 'admin', inputs: { hash: 'b', sources: [] } })
 
-    expect(record?.files).toStrictEqual(['gen/a.ts'])
-    expect((await createLockfile({ storage, root })).recordOf(record!.files)).toBe(record!.record)
+    expect((await createLockfile({ storage, root })).inputs('api')).toStrictEqual({ hash: 'a', sources: ['openapi.yaml'] })
 
-    writeFileSync(file('a.ts'), 'const a = 999\n')
-    await (await createLockfile({ storage, root })).write()
+    const third = await createLockfile({ storage, root })
+    await third.write({ name: 'api', inputs: null })
 
-    expect((await createLockfile({ storage, root })).recordOf(record!.files)).not.toBe(record!.record)
-  })
-
-  it('leaves out the inputs an older Kubb recorded', async () => {
-    const { root, lock, readLock } = project()
-    writeFileSync(lock, JSON.stringify({ lockfileVersion: 1, inputs: { api: { hash: 'a', sources: ['openapi.yaml'] } }, files: {} }))
-    const lockfile = await createLockfile({ storage, root })
-
-    expect(lockfile.exists).toBe(true)
-
-    await lockfile.write()
-
-    expect(readLock()).toStrictEqual({ lockfileVersion: 1, files: {} })
+    expect(readLock()).toStrictEqual({ lockfileVersion: 1, inputs: { admin: { hash: 'b', sources: [] } }, files: {} })
   })
 
   it.each([
@@ -172,6 +160,46 @@ describe('createLockfile', () => {
     lockfile.add({ key: file('b.ts'), source: 'const b = 2' })
 
     expect(lockfile.unchanged).toBe(false)
+  })
+
+  it('drops the inputs of the other configs when one of their files no longer holds its recorded output', async () => {
+    const { root, file, readLock } = await recorded()
+    const first = await createLockfile({ storage, root })
+    await first.write({ name: 'api', inputs: { hash: 'a', sources: [] } })
+    writeFileSync(file('a.ts'), 'const a = 999\n')
+
+    const second = await createLockfile({ storage, root })
+    await second.write({ name: 'admin', inputs: { hash: 'b', sources: [] } })
+
+    expect(readLock()).toStrictEqual({ lockfileVersion: 1, inputs: { admin: { hash: 'b', sources: [] } }, files: {} })
+  })
+
+  it.each([
+    [
+      'keeps the inputs of the other configs when the missing file is in a folder this run cleaned',
+      true,
+      { api: { hash: 'a', sources: [] }, admin: { hash: 'b', sources: [] } },
+    ],
+    ['drops the inputs of the other configs when a file went missing outside a cleaned folder', false, { admin: { hash: 'b', sources: [] } }],
+  ])('%s', async (_name, isCleaned, inputs) => {
+    const { root, file, readLock } = await recorded()
+    const first = await createLockfile({ storage, root })
+    await first.write({ name: 'api', inputs: { hash: 'a', sources: [] } })
+    rmSync(file('a.ts'))
+
+    const second = await createLockfile({ storage, root })
+    await second.write({ name: 'admin', inputs: { hash: 'b', sources: [] }, cleaned: isCleaned ? [join(root, 'gen')] : [] })
+
+    expect(readLock()).toStrictEqual({ lockfileVersion: 1, inputs, files: {} })
+  })
+
+  it('ignores an inputs record that is not a hash with a list of sources', async () => {
+    const { root, lock } = project()
+    writeFileSync(lock, JSON.stringify({ lockfileVersion: 1, inputs: { api: { hash: 'a' }, admin: { hash: 'b', sources: ['openapi.yaml'] } }, files: {} }))
+    const lockfile = await createLockfile({ storage, root })
+
+    expect(lockfile.inputs('api')).toBeUndefined()
+    expect(lockfile.inputs('admin')).toStrictEqual({ hash: 'b', sources: ['openapi.yaml'] })
   })
 
   it('writes the lockfile through the storage, so a run that stages its files leaves the project alone', async () => {
@@ -203,6 +231,6 @@ describe('createLockfile', () => {
     const lockfile = await createLockfile({ storage, root })
     lockfile.add({ key: file('a.ts'), source: 'const a = 1' })
 
-    await expect(lockfile.write()).resolves.toBeNull()
+    await expect(lockfile.write()).resolves.toBeUndefined()
   })
 })

@@ -2,8 +2,4 @@
 '@kubb/core': patch
 ---
 
-`kubb-lock.json` no longer holds `inputs`, the hash of the config, the spec, and the installed version of every dependency. The file changed with each dependency update, which gave a project with Renovate or Dependabot a new diff and merge conflicts on unrelated pull requests. The hash now lives under `node_modules/.cache/kubb/inputs`, so the lockfile changes only when a generated file changes. `--check` and `--dry-run` work as before.
-
-A fresh checkout has no hash yet, so its first `kubb generate` builds and runs `output.format` and `output.lint` instead of skipping. A CI job that runs a plain `kubb generate` needs the formatter and linter installed.
-
-`Lockfile#inputs()` and the options of `Lockfile#write()` are removed. `write()` now returns a `LockfileRecord` for the files it wrote, and `Lockfile#recordOf(files)` compares against it.
+`kubb-lock.json` no longer changes when an unrelated dependency is updated. Its `inputs` hash covered the installed version of every dependency, so a project with Renovate or Dependabot got a new lockfile diff and merge conflicts on each dependency pull request. The hash now covers only what can change the generated files: Kubb, each dependency that depends on Kubb or ships a `kubb-extension.json`, and the formatter or linter that `output.format` and `output.lint` name. The first run after this update writes a new hash once.
