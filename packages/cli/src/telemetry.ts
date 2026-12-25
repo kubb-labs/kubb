@@ -33,8 +33,7 @@ export type RunResult = {
   plugins?: Array<TelemetryPlugin>
   filesCreated?: number
   /**
-   * Diagnostics the run collected. Each problem leaves the machine as its code, severity, and plugin, plus the
-   * anonymous facts {@link toDiagnosticAttributes} reads from it. Its message stays here.
+   * Diagnostics the run collected. {@link toDiagnosticAttributes} picks what is sent of each problem.
    */
   diagnostics?: Array<Diagnostic>
 }
@@ -103,12 +102,12 @@ export function toOptionShape(value: unknown, depth = 0, key = ''): unknown {
   return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, toOptionShape(item, depth + 1, name)]))
 }
 
-// An error code as Node.js and libraries write it, such as `ENOENT` or `ERR_MODULE_NOT_FOUND`.
+// An error code such as `ENOENT` or `ERR_MODULE_NOT_FOUND`.
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
 // A stack frame's file inside a Kubb package, with its line and column.
 const KUBB_FRAME_FILE = /^(?:@kubb\/[\w.-]+|kubb)\/[\w./-]+:\d+:\d+$/
 const MAX_STACK_FRAMES = 8
-// Words the OpenAPI and JSON Schema specifications define. Every other pointer segment is a name the user chose.
+// OpenAPI and JSON Schema keywords. Any other pointer segment is a name the user chose.
 const POINTER_KEYWORDS = new Set(
   [
     'components definitions $defs schemas responses parameters requestBodies headers examples securitySchemes links callbacks pathItems',
@@ -118,9 +117,8 @@ const POINTER_KEYWORDS = new Set(
 )
 
 /**
- * The shape of a JSON pointer or `$ref`. Specification keywords and numbers keep their value. Every other
- * segment becomes `*` and a file or URL before the `#` becomes `<file>`, so a schema name, a path, or a URL
- * never leaves the machine.
+ * The shape of a JSON pointer or `$ref`. Keywords and numbers keep their value. Every other segment becomes
+ * `*`, and a file or URL before the `#` becomes `<file>`.
  *
  * @example
  * toPointerShape('#/components/schemas/Pet') // '#/components/schemas/*'
@@ -136,10 +134,9 @@ export function toPointerShape(pointer: string): string {
 }
 
 /**
- * The frames of a stack that are safe to send. A frame inside a Kubb package keeps its function, file,
- * line, and column, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`, and a Node.js internal keeps
- * its `node:` location. A run of other frames, such as the user's own code, becomes one `<external>`. The
- * error message on the first line is left out.
+ * The frames of a stack that are safe to send. A frame inside a Kubb package keeps its function, file, line,
+ * and column, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. A Node.js internal keeps its
+ * `node:` location. A run of other frames becomes one `<external>`.
  */
 export function toStackShape(stack: string | undefined): string | undefined {
   const frames: Array<string> = []
@@ -157,8 +154,7 @@ export function toStackShape(stack: string | undefined): string | undefined {
 }
 
 /**
- * The span event attributes for one problem: its code, severity, and plugin, where in the input it points,
- * and what the error it wraps was. Messages, names, and paths are left out.
+ * The span event attributes for one problem. Messages, names, and paths are left out.
  */
 function toDiagnosticAttributes({ code, severity, plugin, location, cause }: ProblemDiagnostic): Array<OtlpAttribute> {
   const chain = getErrorChain(cause)
@@ -233,8 +229,8 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
   ]
 
   // Messages can hold file paths or schema names, so each problem is reduced to its code, severity, and plugin.
-  // Grouping by those keeps the payload small when a large spec repeats the same warning. The first problem
-  // of a group lends it its details.
+  // Grouping by those keeps the payload small when a large spec repeats the same warning. A group takes
+  // its details from its first problem.
   const problems = new Map<string, { attributes: Array<OtlpAttribute>; count: number }>()
   for (const diagnostic of diagnostics.filter(Diagnostics.isProblem)) {
     const key = `${diagnostic.code}\0${diagnostic.severity}\0${diagnostic.plugin ?? ''}`

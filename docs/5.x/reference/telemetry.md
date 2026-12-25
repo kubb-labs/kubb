@@ -79,9 +79,9 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 > `kubb.plugin_options` holds the options' shape. Booleans, numbers, and enum-like strings (one word of letters and digits, up to 32 characters, such as `asConst`) keep their value. Other values become their type name, so `output.path` becomes `"string"`, an array `"array"`, a function `"function"`, and an object nested four or more levels `"object"`. A string under a secret-like key, such as `token` or `apiKey`, is always `"string"`.
 
 > [!WARNING]
-> `kubb.diagnostic.pointer` holds the shape of a JSON pointer. OpenAPI and JSON Schema keywords and numbers keep their value. Every other segment, such as a schema name or a path, becomes `*`, and a file or URL before the `#` becomes `<file>`.
+> `kubb.diagnostic.pointer` holds a JSON pointer's shape. OpenAPI and JSON Schema keywords and numbers keep their value. Every other segment becomes `*`, and a file or URL before the `#` becomes `<file>`.
 >
-> `kubb.diagnostic.stack` holds up to eight frames. A frame inside `kubb` or an `@kubb/*` package keeps its function, file inside the package, line, and column, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. A Node.js internal keeps its `node:` location. Every other run of frames, such as your own code or another package, becomes `<external>`. The error message is left out.
+> `kubb.diagnostic.stack` holds up to eight frames. A frame inside `kubb` or an `@kubb/*` package keeps its function, file, line, and column, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. A Node.js internal keeps its `node:` location. Other frames, such as your own code, become `<external>`.
 
 ## What is not collected
 

@@ -2,4 +2,4 @@
 '@kubb/cli': patch
 ---
 
-Send anonymous crash details with telemetry so a failed run can be traced to its cause. Each `kubb.diagnostic` span event now also holds the location kind, the pointer's shape with names replaced by `*`, the wrapped error's class and code, and the Kubb and Node.js frames of its stack. The span lists the error codes as `kubb.errors` and `kubb.error.<code>`. A failed `kubb validate`, a failed `kubb studio`, and a config that fails to load now send their diagnostic too. Messages, names, and paths still stay on your machine.
+Send anonymous crash details with telemetry. Each `kubb.diagnostic` span event adds the location kind, the pointer's shape, the wrapped error's class and code, and the Kubb and Node.js stack frames. `kubb.errors` lists the error codes. A failed `kubb validate`, a failed `kubb studio`, and a config that fails to load send their diagnostic. Messages, names, and paths stay on your machine.
