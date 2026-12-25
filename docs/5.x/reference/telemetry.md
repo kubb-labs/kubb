@@ -57,8 +57,7 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.plugins`                                                       | Sorted plugin names, such as `["plugin-ts", "plugin-zod"]`                         |
 | `kubb.plugin.<name>`                                                 | `true` per plugin, such as `kubb.plugin.plugin-ts`                                 |
 | `kubb.plugin_options`                                                | Per plugin, `name` and the options shape as JSON, such as `{"enumType":"asConst"}` |
-| `kubb.errors`                                                        | The error codes, sorted, such as `["KUBB_REF_NOT_FOUND"]`                          |
-| `kubb.error.<code>`                                                  | `true` per error code, such as `kubb.error.KUBB_REF_NOT_FOUND`                     |
+| `kubb.errors`                                                        | The error codes, sorted and joined by a comma. Only on a run with errors           |
 | **`kubb.diagnostic` span event, one per code, severity, and plugin** |                                                                                    |
 | `kubb.diagnostic.code`                                               | The diagnostic code                                                                |
 | `kubb.diagnostic.severity`                                           | The event's severity                                                               |

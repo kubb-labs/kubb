@@ -237,12 +237,9 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
   }))
   // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
-  // A plugin written in JavaScript can report any string as a code, and a code becomes an attribute key.
+  // A plugin written in JavaScript can report any string as a code, so only code-shaped ones are listed.
   const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].sort()
-  attributes.push(
-    { key: 'kubb.errors', value: { arrayValue: { values: errorCodes.map((code) => ({ stringValue: code })) } } },
-    ...errorCodes.map((code) => ({ key: `kubb.error.${code}`, value: { boolValue: true } })),
-  )
+  if (errorCodes.length) attributes.push({ key: 'kubb.errors', value: { stringValue: errorCodes.join(',') } })
 
   return {
     resourceSpans: [

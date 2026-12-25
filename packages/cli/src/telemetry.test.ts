@@ -227,9 +227,7 @@ describe('buildOtlpPayload', () => {
       'kubb.diagnostic.location',
       'kubb.diagnostic.count',
     ])
-    expect(span.attributes.filter((attribute) => attribute.key.startsWith('kubb.error.')).map((attribute) => attribute.key)).toStrictEqual([
-      'kubb.error.KUBB_PLUGIN_FAILED',
-    ])
+    expect(span.attributes.find((attribute) => attribute.key === 'kubb.errors')?.value).toStrictEqual({ stringValue: 'KUBB_PLUGIN_FAILED' })
   })
 
   it.each([
@@ -262,9 +260,7 @@ describe('buildOtlpPayload', () => {
     })
 
     expect(attributes.filter((attribute) => attribute.key.startsWith('kubb.error'))).toStrictEqual([
-      { key: 'kubb.errors', value: { arrayValue: { values: [{ stringValue: 'KUBB_INPUT_NOT_FOUND' }, { stringValue: 'KUBB_REF_NOT_FOUND' }] } } },
-      { key: 'kubb.error.KUBB_INPUT_NOT_FOUND', value: { boolValue: true } },
-      { key: 'kubb.error.KUBB_REF_NOT_FOUND', value: { boolValue: true } },
+      { key: 'kubb.errors', value: { stringValue: 'KUBB_INPUT_NOT_FOUND,KUBB_REF_NOT_FOUND' } },
     ])
   })
 
