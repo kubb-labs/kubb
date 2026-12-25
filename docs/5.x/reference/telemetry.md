@@ -57,7 +57,7 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.plugins`                                                       | Sorted plugin names, such as `["plugin-ts", "plugin-zod"]`                         |
 | `kubb.plugin.<name>`                                                 | `true` per plugin, such as `kubb.plugin.plugin-ts`                                 |
 | `kubb.plugin_options`                                                | Per plugin, `name` and the options shape as JSON, such as `{"enumType":"asConst"}` |
-| `kubb.errors`                                                        | Sorted codes of the error diagnostics, such as `["KUBB_REF_NOT_FOUND"]`            |
+| `kubb.errors`                                                        | The error codes, sorted, such as `["KUBB_REF_NOT_FOUND"]`                          |
 | `kubb.error.<code>`                                                  | `true` per error code, such as `kubb.error.KUBB_REF_NOT_FOUND`                     |
 | **`kubb.diagnostic` span event, one per code, severity, and plugin** |                                                                                    |
 | `kubb.diagnostic.code`                                               | The diagnostic code                                                                |
@@ -65,11 +65,11 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.diagnostic.plugin`                                             | The reporting plugin, when one reported it                                         |
 | `kubb.diagnostic.location`                                           | What it points at: `schema`, `operation`, `document`, or `config`                  |
 | `kubb.diagnostic.pointer`                                            | The pointer's shape, such as `#/components/schemas/*`                              |
-| `kubb.diagnostic.error_type`                                         | The built-in class of the error it wraps, such as `TypeError`                      |
-| `kubb.diagnostic.error_code`                                         | The Node.js code of the error it wraps, such as `ENOENT` or `ERR_INVALID_ARG_TYPE` |
+| `kubb.diagnostic.error_type`                                         | The wrapped error's built-in class, such as `TypeError`                            |
+| `kubb.diagnostic.error_code`                                         | The wrapped error's Node.js code, such as `ENOENT`                                 |
 | `kubb.diagnostic.count`                                              | How often it was reported                                                          |
 
-A `kubb.diagnostic` event that counts several reports takes its location, pointer, and error fields from the first.
+An event with a count above 1 takes its location, pointer, and error fields from the first report.
 
 The resource attributes are `service.name: "kubb"`, `service.version`, and `telemetry.sdk.language: "nodejs"`. The request headers are `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
 
@@ -77,15 +77,14 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 > `kubb.plugin_options` holds the options' shape. Booleans, numbers, and enum-like strings (one word of letters and digits, up to 32 characters, such as `asConst`) keep their value. Other values become their type name, so `output.path` becomes `"string"`, an array `"array"`, a function `"function"`, and an object nested four or more levels `"object"`. A string under a secret-like key, such as `token` or `apiKey`, is always `"string"`.
 
 > [!WARNING]
-> `kubb.diagnostic.pointer` keeps OpenAPI and JSON Schema keywords and numbers up to four digits, also when one is a name you chose, such as a schema named `default`. Other segments become `*`, and a file or URL becomes `<file>`.
+> `kubb.diagnostic.pointer` keeps OpenAPI and JSON Schema keywords and numbers up to four digits. Other segments become `*`, and a file or URL becomes `<file>`. A schema named after a keyword, such as `default`, is kept.
 
 ## What is not collected
 
 - The spec contents
 - The input path, project root, or generated file names
 - Source code or generated code
-- Diagnostic and error messages, which can hold paths or schema names
-- Stack traces
+- Diagnostic and error messages, or stack traces
 - A user, machine, or project identifier
 
 Object keys in `kubb.plugin_options` are the exception: they are sent as written, such as file paths used as keys.
