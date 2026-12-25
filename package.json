@@ -34,7 +34,7 @@
     "fallow": "3.59.1",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "taze": "^21.3.0",
+    "taze": "^21.4.0",
     "tsdown": "catalog:",
     "turbo": "^2.11.17",
     "typescript": "catalog:",
