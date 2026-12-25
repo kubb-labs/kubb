@@ -88,8 +88,7 @@ describe('run', () => {
 
     expect(log.mock.calls.flat().join('\n')).toContain(message)
     expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')
-    if (written) expect(telemetrySettings.writeTelemetrySettings).toHaveBeenCalledWith(written)
-    else expect(telemetrySettings.writeTelemetrySettings).not.toHaveBeenCalled()
+    expect(vi.mocked(telemetrySettings.writeTelemetrySettings).mock.calls).toStrictEqual(written ? [[written]] : [])
   })
 
   it('ends kubb telemetry with an unknown action with exit code 2', async () => {

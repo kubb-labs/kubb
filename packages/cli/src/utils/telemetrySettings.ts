@@ -1,9 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { resolveKubbDir } from '@kubb/core'
 
 /** What `kubb telemetry` and the first-run notice store for this machine, in `~/.kubb/telemetry.json` (or `KUBB_HOME`). */
-export type TelemetrySettings = {
+type TelemetrySettings = {
   /** `false` after `kubb telemetry disable`. Unset means enabled. */
   enabled?: boolean
   /** When the telemetry notice was printed on this machine, in milliseconds since the epoch. */
@@ -22,10 +23,15 @@ export function readTelemetrySettings(): TelemetrySettings {
   }
 }
 
-/** Merges `settings` into the stored ones. Returns `false` when the file cannot be written. */
+/**
+ * Merges `settings` into the stored ones. Returns `false` when the file cannot be written, or when
+ * the Kubb folder fell back to the OS temp directory, where a setting does not last.
+ */
 export function writeTelemetrySettings(settings: TelemetrySettings): boolean {
   try {
-    writeFileSync(path.join(resolveKubbDir(), FILE), `${JSON.stringify({ ...readTelemetrySettings(), ...settings })}\n`)
+    const dir = resolveKubbDir()
+    if (dir !== path.resolve(process.env.KUBB_HOME ?? path.join(homedir(), '.kubb'))) return false
+    writeFileSync(path.join(dir, FILE), `${JSON.stringify({ ...readTelemetrySettings(), ...settings })}\n`)
     return true
   } catch {
     return false

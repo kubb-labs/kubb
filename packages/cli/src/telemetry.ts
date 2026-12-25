@@ -35,6 +35,7 @@ export type TelemetryStep = {
   name: 'format' | 'lint' | 'post_generate'
   /** The executable as the run started it. Only a known tool name is sent, see {@link KNOWN_TOOLS}. */
   tool?: string
+  /** How long the command ran, in milliseconds. */
   duration: number
   success: boolean
   exitCode?: number
@@ -102,8 +103,7 @@ export function isDisabled(): boolean {
 
 /** Returns `true` when `KUBB_TELEMETRY_DEBUG` asks to print the payload instead of sending it. */
 export function isDebug(): boolean {
-  const value = process.env.KUBB_TELEMETRY_DEBUG
-  return !!value && value !== '0' && value !== 'false'
+  return ['1', 'true'].includes(process.env.KUBB_TELEMETRY_DEBUG ?? '')
 }
 
 /** Tracks one command run for the running CLI version; returns the reporter the command calls once it knows how it ended. */
@@ -213,20 +213,24 @@ export function toRemoteSlug(gitConfig: string): string | undefined {
   let url: string | undefined
   for (const line of gitConfig.split(/\r?\n/)) {
     const section = line.match(/^\s*\[\s*([^\]]*?)\s*\]/)?.[1]
-    if (section !== undefined) inOrigin = /^remote\s+"origin"$/i.test(section)
-    else if (inOrigin) url = line.match(/^\s*url\s*=\s*"?([^"\s]+)"?\s*$/i)?.[1] ?? url
+    if (section !== undefined) {
+      inOrigin = /^remote\s+"origin"$/i.test(section)
+      continue
+    }
+    if (inOrigin) url = line.match(/^\s*url\s*=\s*"?([^"\s]+)"?\s*$/i)?.[1] ?? url
   }
   if (!url || /^(?:[/.~\\]|file:|[a-z]:[\\/])/i.test(url)) return undefined
 
   // `ssh://git@host:2222/owner/name` has a port after the host. `git@host:owner/name` has the path there.
   const hostAndPath = /^[a-z][a-z0-9+.-]*:\/\//i.test(url)
-    ? url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]+)(?::\d+)?/i, '$1')
+    ? url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*@)?([^/:]+)(?::\d+)?/i, '$1')
     : url
         .match(/^(?:[^/@:]*@)?([^/:]+):(.+)$/)
         ?.slice(1)
         .join('/')
   const slug = hostAndPath
     ?.replace(/\/+$/, '')
+    .replace(/\/{2,}/g, '/')
     .replace(/\.git$/i, '')
     .toLowerCase()
   return slug?.includes('/') ? slug : undefined
@@ -291,6 +295,8 @@ const CI_PROVIDERS = {
 const HOST_ARCH: Record<string, string> = { x64: 'amd64', arm64: 'arm64', arm: 'arm32', ia32: 'x86', ppc64: 'ppc64', s390x: 's390x' }
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'deno'])
 // A `postGenerate` command can be any program, such as a private script, so only these names are sent.
+// `AI_AGENT` can hold any text, such as an internal agent name, so only these names are sent.
+const KNOWN_AGENTS = new Set('claude claude-code codex cursor gemini opencode replit pi auggie goose devin kiro'.split(' '))
 const KNOWN_TOOLS = new Set('prettier biome oxfmt eslint oxlint dprint tsc tsgo npm npx pnpm yarn bun bunx deno node'.split(' '))
 
 /**
@@ -307,13 +313,14 @@ export function getPackageManager(userAgent: string | undefined = process.env.np
 }
 
 /**
- * The attributes that describe where the CLI runs: runtime, operating system, CI, package manager, and AI agent.
- * Every value is from a fixed list or a version number.
+ * The attributes that describe where the CLI runs: runtime, operating system, CI, Docker, package manager, AI agent,
+ * and the project ID. Every value is from a fixed list, a version number, or the hash from {@link getProjectId}.
  */
 function getEnvironmentAttributes(): Array<OtlpAttribute> {
   const agent = getAgentProfile()
   const platform = os.platform()
-  const ciName = Object.entries(CI_PROVIDERS).find(([name]) => process.env[name])?.[1]
+  const ci = isCIEnvironment()
+  const ciName = ci ? Object.entries(CI_PROVIDERS).find(([name]) => process.env[name])?.[1] : undefined
   const packageManager = getPackageManager()
   const strings = {
     'process.runtime.name': runtime.name,
@@ -324,12 +331,12 @@ function getEnvironmentAttributes(): Array<OtlpAttribute> {
     'kubb.package_manager': packageManager.name,
     'kubb.package_manager_version': packageManager.version,
     // An agent can put its version in the name, such as `claude-code_2-1-358_agent`.
-    'kubb.agent': agent.isAgent ? agent.name?.split('_')[0] : undefined,
+    'kubb.agent': agent.isAgent ? allow(agent.name?.split('_')[0], (name) => KNOWN_AGENTS.has(name)) : undefined,
     'kubb.project_id': getProjectId(),
   }
   return [
     ...Object.entries(strings).flatMap(([key, value]) => (value ? [{ key, value: { stringValue: value } }] : [])),
-    { key: 'kubb.ci', value: { boolValue: isCIEnvironment() } },
+    { key: 'kubb.ci', value: { boolValue: ci } },
     { key: 'kubb.docker', value: { boolValue: existsSync('/.dockerenv') } },
     // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
     { key: 'process.interactive', value: { boolValue: process.stdin.isTTY === true } },
@@ -363,7 +370,7 @@ export function buildOtlpPayload({
     { key: 'kubb.status', value: { stringValue: status === 'success' ? 'success' : 'failure' } },
     ...getEnvironmentAttributes(),
     { key: 'kubb.file_count', value: { intValue: filesCreated } },
-    // Both are zero when no build started, such as after a config that did not load.
+    // The operation and schema counts are zero when no build started, such as after a config that did not load.
     ...(nodeCounts && nodeCounts.operations + nodeCounts.schemas > 0
       ? [
           { key: 'kubb.operation_count', value: { intValue: nodeCounts.operations } },
@@ -477,9 +484,9 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => (body += chunk)).on('end
 })`
 
 /**
- * Send an OTLP payload to the Kubb endpoint. Respects `DO_NOT_TRACK` and
- * `KUBB_DISABLE_TELEMETRY`, and fails silently so telemetry never interrupts a run. No file
- * paths, OpenAPI specs, or secrets are sent.
+ * Send an OTLP payload to the Kubb endpoint. Sends nothing when {@link isDisabled}, and with
+ * `KUBB_TELEMETRY_DEBUG` prints the payload to stderr instead. Fails silently so telemetry never
+ * interrupts a run. No file paths, OpenAPI specs, or secrets are sent.
  *
  * A detached process sends the request, so the CLI exits without waiting on the network.
  */

@@ -51,7 +51,7 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
   // Once per machine: the notice is stored after it is printed. `kubb telemetry` prints the state itself.
-  if (name !== 'telemetry' && !isTelemetryDisabled() && !isQuietFlag && !isAgent() && !readTelemetrySettings().notifiedAt) {
+  if (name !== 'telemetry' && !isQuietFlag && !isAgent() && !isTelemetryDisabled() && !readTelemetrySettings().notifiedAt) {
     console.error(
       `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, run ${styleText('cyan', 'kubb telemetry disable')} or set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )

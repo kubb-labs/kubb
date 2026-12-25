@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import process from 'node:process'
 import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
@@ -76,6 +79,7 @@ describe('buildOtlpPayload', () => {
     { profile: { isAgent: true, name: 'claude' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude' } }] },
     { profile: { isAgent: true, name: 'codex' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'codex' } }] },
     { profile: { isAgent: true, name: 'claude-code_2-1-358_agent' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude-code' } }] },
+    { profile: { isAgent: true, name: 'acme-internal-agent' }, expected: [] },
     { profile: { isAgent: false }, expected: [] },
   ])('reports the AI coding agent that ran the command as kubb.agent: $profile.name', ({ profile, expected }) => {
     vi.mocked(getAgentProfile).mockReturnValueOnce(profile)
@@ -397,6 +401,17 @@ describe('sendTelemetry', () => {
     expect(error.mock.calls[0]![0]).toContain('"kubb.command"')
   })
 
+  it.each(['0', 'false', 'no', 'off', ''])('sends as usual when KUBB_TELEMETRY_DEBUG=%j', async (value) => {
+    vi.stubEnv('DO_NOT_TRACK', '')
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    vi.stubEnv('KUBB_TELEMETRY_DEBUG', value)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await sendTelemetry(payload())
+
+    expect(error).not.toHaveBeenCalled()
+  })
+
   it('pipes the payload to a detached sender process and lets the CLI exit without it', async () => {
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
@@ -488,6 +503,8 @@ describe('toRemoteSlug', () => {
     ['https://github.com/acme/api.git/', 'github.com/acme/api'],
     ['"https://jane:ghp_secret@github.com/acme/api.git"', 'github.com/acme/api'],
     ['git@gitlab.acme.dev:123/api.git', 'gitlab.acme.dev/123/api'],
+    ['https://jane:p@ss@github.com/acme/api', 'github.com/acme/api'],
+    ['git@gitlab.acme.dev:/srv/api.git', 'gitlab.acme.dev/srv/api'],
   ])('reads %s as %s', (url, expected) => {
     expect(toRemoteSlug(`[core]\n\tbare = false\n[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`)).toBe(expected)
   })
@@ -503,13 +520,14 @@ describe('toRemoteSlug', () => {
   ])('returns undefined for %s', (_name, config) => {
     expect(toRemoteSlug(config)).toBeUndefined()
   })
+
+  it('reads uppercase section and key names', () => {
+    expect(toRemoteSlug('[REMOTE "origin"]\n\tURL = git@github.com:acme/api.git\n')).toBe('github.com/acme/api')
+  })
 })
 
 describe('getProjectId', () => {
   it('hashes the origin remote of the nearest repository, the same from a subfolder and over HTTPS or SSH', async () => {
-    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
     const root = await mkdtemp(join(tmpdir(), 'kubb-project-'))
     try {
       await mkdir(join(root, '.git'))
@@ -527,14 +545,7 @@ describe('getProjectId', () => {
     }
   })
 
-  it('reads uppercase section and key names', () => {
-    expect(toRemoteSlug('[REMOTE "origin"]\n\tURL = git@github.com:acme/api.git\n')).toBe('github.com/acme/api')
-  })
-
   it('follows a .git file to the shared config of a worktree, and never falls through to a parent repository', async () => {
-    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
     const root = await mkdtemp(join(tmpdir(), 'kubb-project-'))
     try {
       await mkdir(join(root, '.git', 'worktrees', 'feature'), { recursive: true })
@@ -553,9 +564,7 @@ describe('getProjectId', () => {
     }
   })
 
-  it('returns undefined outside a git repository', async () => {
-    const { tmpdir } = await import('node:os')
-
+  it('returns undefined outside a git repository', () => {
     expect(getProjectId(tmpdir())).toBeUndefined()
   })
 })

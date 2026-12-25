@@ -35,4 +35,11 @@ describe('telemetrySettings', () => {
     await writeFile(join(home, 'telemetry.json'), '{"enabled":"no","notifiedAt":"today"}')
     expect(readTelemetrySettings()).toStrictEqual({ enabled: undefined, notifiedAt: undefined })
   })
+
+  it('stores nothing when the Kubb folder cannot be created, so the setting never lands in a temp folder', async () => {
+    await writeFile(join(home, 'blocked'), '')
+    vi.stubEnv('KUBB_HOME', join(home, 'blocked', 'kubb'))
+
+    expect(writeTelemetrySettings({ enabled: false })).toBe(false)
+  })
 })
