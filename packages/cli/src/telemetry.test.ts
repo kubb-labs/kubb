@@ -205,7 +205,7 @@ describe('buildOtlpPayload', () => {
         { key: 'kubb.diagnostic.pointer', value: { stringValue: '#/components/schemas/*/properties/*' } },
         { key: 'kubb.diagnostic.error_type', value: { stringValue: 'TypeError' } },
         { key: 'kubb.diagnostic.error_code', value: { stringValue: 'ERR_INVALID_ARG_TYPE' } },
-        { key: 'kubb.diagnostic.stack', value: { stringValue: 'resolveRef @kubb/adapter-oas/dist/index.js:120:11\n<external>' } },
+        { key: 'kubb.diagnostic.stack', value: { stringValue: '@kubb/adapter-oas/dist/index.js:120:11\n<external>' } },
         { key: 'kubb.diagnostic.count', value: { intValue: 1 } },
       ],
     ])
@@ -231,6 +231,24 @@ describe('buildOtlpPayload', () => {
     expect(span.attributes.filter((attribute) => attribute.key.startsWith('kubb.error.')).map((attribute) => attribute.key)).toStrictEqual([
       'kubb.error.KUBB_PLUGIN_FAILED',
     ])
+  })
+
+  it.each([
+    ['ENOENT', 'ENOENT'],
+    ['EAI_AGAIN', 'EAI_AGAIN'],
+    ['ERR_MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND'],
+    ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT'],
+    ['ACME_BILLING_FAILED', undefined],
+    ['E_ACME', undefined],
+  ])('sends the error code %s only when it is a Node.js code', (code, expected) => {
+    const span = getSpan({
+      status: 'failed',
+      diagnostics: [{ code: Diagnostics.code.pluginFailed, severity: 'error', message: 'boom', cause: Object.assign(new Error('boom'), { code }) }],
+    })
+
+    expect(span.events[0]!.attributes.find((attribute) => attribute.key === 'kubb.diagnostic.error_code')?.value).toStrictEqual(
+      expected && { stringValue: expected },
+    )
   })
 
   it('lists the codes that failed the run as span attributes, warnings left out', () => {
@@ -349,8 +367,8 @@ describe('toStackShape', () => {
 
     expect(toStackShape(stack)).toBe(
       [
-        'parse @kubb/core/dist/index.js:10:5',
-        'run kubb/dist/cli.js:3:1',
+        '@kubb/core/dist/index.js:10:5',
+        'kubb/dist/cli.js:3:1',
         '@kubb/kit/dist/index.js:7:9',
         '<external>',
         'node:internal/process/task_queues:105:5',
@@ -367,6 +385,11 @@ describe('toStackShape', () => {
 
   it('does not read a path that holds node: as a Node.js frame', () => {
     expect(toStackShape('Error: x\n    at fn (/home/me/my-node:acme/src/run.js:4:2)')).toBe('<external>')
+    expect(toStackShape('Error: x\n    at fn (/home/me/ node:acme/src/run.js:4:2)')).toBe('<external>')
+  })
+
+  it('does not keep a package nested inside a Kubb package', () => {
+    expect(toStackShape('Error: x\n    at fn (/app/node_modules/@kubb/core/node_modules/acme/index.js:1:1)')).toBe('<external>')
   })
 
   it.each([undefined, '', 'Error: at /home/me/spec.yaml the ref is missing'])('returns undefined for a stack without frames: %s', (stack) => {
