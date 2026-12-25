@@ -4,7 +4,7 @@ import path from 'node:path'
 import { resolveKubbDir } from '@kubb/core'
 
 /** What `kubb telemetry` and the first-run notice store for this machine, in `~/.kubb/telemetry.json` (or `KUBB_HOME`). */
-type TelemetrySettings = {
+export type TelemetrySettings = {
   /** `false` after `kubb telemetry disable`. Unset means enabled. */
   enabled?: boolean
   /** When the telemetry notice was printed on this machine, in milliseconds since the epoch. */
