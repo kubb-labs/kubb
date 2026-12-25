@@ -5,12 +5,26 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, getProjectId, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, toRemoteSlug, trackRun } from './telemetry.ts'
+import {
+  buildOtlpPayload,
+  getPackageManager,
+  getProjectId,
+  isDisabled,
+  SENDER_SCRIPT,
+  sendTelemetry,
+  toOptionShape,
+  toPointerShape,
+  toRemoteSlug,
+  trackRun,
+} from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
+import { readTelemetrySettings } from './utils/telemetrySettings.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
 // Detection reads the environment once, at import, so the tests set the agent through the mock.
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
+// Keeps every test away from the real `~/.kubb/telemetry.json`.
+vi.mock('./utils/telemetrySettings.ts', () => ({ readTelemetrySettings: vi.fn(() => ({})) }))
 
 afterEach(() => {
   vi.mocked(spawn).mockReset()
@@ -61,6 +75,7 @@ describe('buildOtlpPayload', () => {
   it.each([
     { profile: { isAgent: true, name: 'claude' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude' } }] },
     { profile: { isAgent: true, name: 'codex' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'codex' } }] },
+    { profile: { isAgent: true, name: 'claude-code_2-1-358_agent' }, expected: [{ key: 'kubb.agent', value: { stringValue: 'claude-code' } }] },
     { profile: { isAgent: false }, expected: [] },
   ])('reports the AI coding agent that ran the command as kubb.agent: $profile.name', ({ profile, expected }) => {
     vi.mocked(getAgentProfile).mockReturnValueOnce(profile)
@@ -71,13 +86,13 @@ describe('buildOtlpPayload', () => {
   it.each([
     [true, true],
     [undefined, false],
-  ])('reports kubb.tty when stdin.isTTY is %s', (isTTY, expected) => {
+  ])('reports process.interactive when stdin.isTTY is %s', (isTTY, expected) => {
     const original = process.stdin.isTTY
     process.stdin.isTTY = isTTY as true
-    const attribute = getSpan().attributes.find((attribute) => attribute.key === 'kubb.tty')
+    const attribute = getSpan().attributes.find((attribute) => attribute.key === 'process.interactive')
     process.stdin.isTTY = original
 
-    expect(attribute).toStrictEqual({ key: 'kubb.tty', value: { boolValue: expected } })
+    expect(attribute).toStrictEqual({ key: 'process.interactive', value: { boolValue: expected } })
   })
 
   it.each([
@@ -87,11 +102,7 @@ describe('buildOtlpPayload', () => {
     const span = getSpan({ plugins: names.map((name) => ({ name, options: {} })) })
     const filters = span.attributes.filter((attribute) => attribute.key.startsWith('kubb.plugin') && attribute.key !== 'kubb.plugin_options')
 
-    expect(filters).toStrictEqual([
-      { key: 'kubb.plugins', value: { arrayValue: { values: [{ stringValue: 'plugin-ts' }, { stringValue: 'plugin-zod' }] } } },
-      { key: 'kubb.plugin.plugin-ts', value: { boolValue: true } },
-      { key: 'kubb.plugin.plugin-zod', value: { boolValue: true } },
-    ])
+    expect(filters).toStrictEqual([{ key: 'kubb.plugins', value: { stringValue: 'plugin-ts,plugin-zod' } }])
   })
 
   it('sends the shape of the plugin options with enum-like values, without usedEnumNames', () => {
@@ -201,10 +212,10 @@ describe('buildOtlpPayload', () => {
         { key: 'kubb.diagnostic.code', value: { stringValue: 'KUBB_PLUGIN_FAILED' } },
         { key: 'kubb.diagnostic.severity', value: { stringValue: 'error' } },
         { key: 'kubb.diagnostic.plugin', value: { stringValue: 'plugin-ts' } },
-        { key: 'kubb.diagnostic.location', value: { stringValue: 'schema' } },
-        { key: 'kubb.diagnostic.pointer', value: { stringValue: '#/components/schemas/*/properties/*' } },
-        { key: 'kubb.diagnostic.error_type', value: { stringValue: 'TypeError' } },
-        { key: 'kubb.diagnostic.error_code', value: { stringValue: 'ERR_INVALID_ARG_TYPE' } },
+        { key: 'kubb.diagnostic.location.kind', value: { stringValue: 'schema' } },
+        { key: 'kubb.diagnostic.location.pointer', value: { stringValue: '#/components/schemas/*/properties/*' } },
+        { key: 'kubb.diagnostic.cause_code', value: { stringValue: 'ERR_INVALID_ARG_TYPE' } },
+        { key: 'error.type', value: { stringValue: 'TypeError' } },
         { key: 'kubb.diagnostic.count', value: { intValue: 1 } },
       ],
     ])
@@ -224,7 +235,7 @@ describe('buildOtlpPayload', () => {
     expect(span.events[0]!.attributes.map((attribute) => attribute.key)).toStrictEqual([
       'kubb.diagnostic.code',
       'kubb.diagnostic.severity',
-      'kubb.diagnostic.location',
+      'kubb.diagnostic.location.kind',
       'kubb.diagnostic.count',
     ])
     expect(span.attributes.find((attribute) => attribute.key === 'kubb.error_codes')?.value).toStrictEqual({ stringValue: 'KUBB_PLUGIN_FAILED' })
@@ -243,7 +254,7 @@ describe('buildOtlpPayload', () => {
       diagnostics: [{ code: Diagnostics.code.pluginFailed, severity: 'error', message: 'boom', cause: Object.assign(new Error('boom'), { code }) }],
     })
 
-    expect(span.events[0]!.attributes.find((attribute) => attribute.key === 'kubb.diagnostic.error_code')?.value).toStrictEqual(
+    expect(span.events[0]!.attributes.find((attribute) => attribute.key === 'kubb.diagnostic.cause_code')?.value).toStrictEqual(
       expected && { stringValue: expected },
     )
   })
@@ -279,7 +290,78 @@ describe('buildOtlpPayload', () => {
     expect(span!.spanId).toMatch(/^[0-9a-f]{16}$/)
     expect(typeof span!.startTimeUnixNano).toBe('string')
     expect(typeof span!.endTimeUnixNano).toBe('string')
-    expect(span!.attributes.find((attribute) => attribute.key === 'kubb.status')?.value).toStrictEqual({ stringValue: 'failed' })
+    expect(span!.attributes.find((attribute) => attribute.key === 'kubb.status')?.value).toStrictEqual({ stringValue: 'failure' })
+  })
+
+  it('describes the environment with standard names and sends neither kubb.version nor kubb.node_version', () => {
+    vi.stubEnv('GITHUB_ACTIONS', 'true')
+    vi.stubEnv('npm_config_user_agent', 'pnpm/10.4.1 npm/? node/v22.14.0 linux x64')
+    const attributes = Object.fromEntries(getSpan().attributes.map(({ key, value }) => [key, Object.values(value)[0]]))
+
+    expect(attributes).toMatchObject({
+      'process.runtime.name': 'node',
+      'process.runtime.version': process.versions.node.split('.')[0],
+      'kubb.ci': true,
+      'kubb.ci_name': 'GitHub Actions',
+      'kubb.package_manager': 'pnpm',
+      'kubb.package_manager_version': '10',
+    })
+    expect(attributes['os.type']).toBe(process.platform === 'win32' ? 'windows' : process.platform)
+    expect(typeof attributes['kubb.docker']).toBe('boolean')
+    expect(Object.keys(attributes)).not.toContain('kubb.version')
+    expect(Object.keys(attributes)).not.toContain('kubb.node_version')
+  })
+
+  it('sends the file, operation, and schema counts', () => {
+    const attributes = getSpan({ filesCreated: 12, nodeCounts: { operations: 212, schemas: 148 } }).attributes
+
+    expect(attributes).toContainEqual({ key: 'kubb.file_count', value: { intValue: 12 } })
+    expect(attributes).toContainEqual({ key: 'kubb.operation_count', value: { intValue: 212 } })
+    expect(attributes).toContainEqual({ key: 'kubb.schema_count', value: { intValue: 148 } })
+  })
+
+  it('sends one kubb.step event per command, with the tool only when it is a known name', () => {
+    const span = getSpan({
+      status: 'failed',
+      steps: [
+        { name: 'format', tool: 'prettier', duration: 38.4, success: false, exitCode: 127 },
+        { name: 'post_generate', tool: './scripts/acme-deploy.sh', duration: 5, success: true, exitCode: 0 },
+      ],
+    })
+
+    expect(span.events.map((event) => [event.name, event.attributes])).toStrictEqual([
+      [
+        'kubb.step',
+        [
+          { key: 'kubb.step.name', value: { stringValue: 'format' } },
+          { key: 'kubb.step.tool', value: { stringValue: 'prettier' } },
+          { key: 'kubb.step.status', value: { stringValue: 'failure' } },
+          { key: 'kubb.step.duration_ms', value: { intValue: 38 } },
+          { key: 'kubb.step.exit_code', value: { intValue: 127 } },
+        ],
+      ],
+      [
+        'kubb.step',
+        [
+          { key: 'kubb.step.name', value: { stringValue: 'post_generate' } },
+          { key: 'kubb.step.status', value: { stringValue: 'success' } },
+          { key: 'kubb.step.duration_ms', value: { intValue: 5 } },
+          { key: 'kubb.step.exit_code', value: { intValue: 0 } },
+        ],
+      ],
+    ])
+    expect(JSON.stringify(span)).not.toContain('acme')
+  })
+})
+
+describe('getPackageManager', () => {
+  it.each([
+    ['pnpm/10.4.1 npm/? node/v22.14.0 linux x64', { name: 'pnpm', version: '10' }],
+    ['npm/11.0.0 node/v22.14.0 linux x64 workspaces/false', { name: 'npm', version: '11' }],
+    ['acme-installer/1.0.0', {}],
+    ['', {}],
+  ])('reads %j', (userAgent, expected) => {
+    expect(getPackageManager(userAgent)).toStrictEqual(expected)
   })
 })
 
@@ -290,6 +372,29 @@ describe('sendTelemetry', () => {
     await sendTelemetry(payload({ plugins: [{ name: 'plugin-ts', options: {} }] }))
 
     expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('starts no process after kubb telemetry disable', async () => {
+    vi.stubEnv('DO_NOT_TRACK', '')
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    vi.mocked(readTelemetrySettings).mockReturnValueOnce({ enabled: false })
+
+    await sendTelemetry(payload())
+
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('prints the payload and starts no process when KUBB_TELEMETRY_DEBUG=1', async () => {
+    vi.stubEnv('DO_NOT_TRACK', '')
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    vi.stubEnv('KUBB_TELEMETRY_DEBUG', '1')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await sendTelemetry(payload())
+
+    expect(spawn).not.toHaveBeenCalled()
+    expect(error.mock.calls[0]![0]).toContain('[telemetry] not sent, debug mode')
+    expect(error.mock.calls[0]![0]).toContain('"kubb.command"')
   })
 
   it('pipes the payload to a detached sender process and lets the CLI exit without it', async () => {

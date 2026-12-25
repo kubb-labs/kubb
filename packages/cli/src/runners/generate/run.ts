@@ -17,7 +17,7 @@ import {
   memoryStorage,
 } from '@kubb/core'
 import { version } from '../../../package.json'
-import { type RunResult, trackRun } from '../../telemetry.ts'
+import { type RunResult, type TelemetryStep, trackRun } from '../../telemetry.ts'
 import { pluralize } from '../../ui/text.ts'
 import { installSummary } from '../../loggers/summary.ts'
 import { logIntro, logOutro, logSpacer, logTip } from '../../ui/intro.ts'
@@ -79,6 +79,31 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
       diagnostics,
     })
   })
+  const nodeCounts = { operations: 0, schemas: 0 }
+  const steps: Array<TelemetryStep> = []
+  // The format, lint, and post-generate phases run one command at a time, so one start time is enough.
+  let phase: TelemetryStep['name'] | undefined
+  let commandStart = process.hrtime()
+  const unhooks = [
+    hooks.hook('kubb:build:start', ({ nodeCounts: counts }) => {
+      nodeCounts.operations += counts.operations
+      nodeCounts.schemas += counts.schemas
+    }),
+    hooks.hook('kubb:format:start', () => void (phase = 'format')),
+    hooks.hook('kubb:lint:start', () => void (phase = 'lint')),
+    hooks.hook('kubb:commands:start', () => void (phase = 'post_generate')),
+    hooks.hook('kubb:command:start', () => void (commandStart = process.hrtime())),
+    hooks.hook('kubb:command:end', (result) => {
+      if (!phase) return
+      steps.push({
+        name: phase,
+        tool: result.command,
+        duration: getElapsedMs(commandStart),
+        success: result.success,
+        exitCode: result.success ? 0 : result.exitCode,
+      })
+    }),
+  ]
   // A config that fails before `kubb:generation:end`, such as an invalid config, is missing from `results`.
   const yielded: Array<Diagnostic> = []
   let succeeded = true
@@ -90,11 +115,14 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
     }
   } finally {
     untrack()
+    for (const unhook of unhooks) unhook()
     // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
     if (track && (results.length > 0 || !succeeded)) {
       void trackRun({ command: 'generate', hrStart })({
         plugins: results.flatMap((result) => result.plugins),
         filesCreated: results.reduce((total, result) => total + result.filesCreated, 0),
+        nodeCounts,
+        steps,
         status: succeeded && results.every((result) => result.status === 'success') ? 'success' : 'failed',
         // The hook and the yield hand over the same objects, so the Set drops the repeats.
         diagnostics: [...new Set([...results.flatMap((result) => result.diagnostics), ...yielded])],

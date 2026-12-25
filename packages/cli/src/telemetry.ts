@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -9,6 +9,7 @@ import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internal
 import { getAgentProfile } from 'gunshi/agent'
 import { version } from '../package.json'
 import { cliHarness, TELEMETRY_URL } from './utils/harness.ts'
+import { readTelemetrySettings } from './utils/telemetrySettings.ts'
 
 /** OpenTelemetry ingestion endpoint for anonymous usage telemetry. */
 const OTLP_ENDPOINT = TELEMETRY_URL
@@ -29,11 +30,25 @@ export type TelemetryPlugin = {
   options: Record<string, unknown>
 }
 
+/** One command a run started after generating: a formatter, a linter, or a `postGenerate` command. */
+export type TelemetryStep = {
+  name: 'format' | 'lint' | 'post_generate'
+  /** The executable as the run started it. Only a known tool name is sent, see {@link KNOWN_TOOLS}. */
+  tool?: string
+  duration: number
+  success: boolean
+  exitCode?: number
+}
+
 /** How a command run ended, as the command reports it to the function {@link trackRun} returned. */
 export type RunResult = {
   status: 'success' | 'failed'
   plugins?: Array<TelemetryPlugin>
   filesCreated?: number
+  /** How many operations and schemas the parsed input holds, summed over the configs. */
+  nodeCounts?: { operations: number; schemas: number }
+  /** The format, lint, and post-generate commands the run started. */
+  steps?: Array<TelemetryStep>
   /**
    * Diagnostics the run collected. Each problem is sent as its code, severity, plugin, pointer shape, and the
    * wrapped error's class and code, never its message.
@@ -74,8 +89,21 @@ export type OtlpPayloadOptions = RunResult & { command: TelemetryCommand; durati
 /**
  * Returns `true` when the security rules of this run refuse the telemetry host, which `DO_NOT_TRACK` and `KUBB_DISABLE_TELEMETRY` make them do.
  */
-export function isDisabled(): boolean {
+export function isDisabledByEnv(): boolean {
   return !cliHarness().allows(OTLP_ENDPOINT)
+}
+
+/**
+ * Returns `true` when telemetry is off: by `DO_NOT_TRACK` or `KUBB_DISABLE_TELEMETRY`, or by `kubb telemetry disable` on this machine.
+ */
+export function isDisabled(): boolean {
+  return isDisabledByEnv() || readTelemetrySettings().enabled === false
+}
+
+/** Returns `true` when `KUBB_TELEMETRY_DEBUG` asks to print the payload instead of sending it. */
+export function isDebug(): boolean {
+  const value = process.env.KUBB_TELEMETRY_DEBUG
+  return !!value && value !== '0' && value !== 'false'
 }
 
 /** Tracks one command run for the running CLI version; returns the reporter the command calls once it knows how it ended. */
@@ -161,12 +189,15 @@ function toDiagnosticAttributes({ code, severity, plugin, location, cause }: Pro
     code,
     severity,
     plugin,
-    location: location?.kind,
-    pointer: location && 'pointer' in location ? toPointerShape(location.pointer) : undefined,
-    error_type: allow(root?.name, (name) => ERROR_TYPES.has(name)),
-    error_code: allow(root?.code, (code) => NODE_ERROR_CODE.test(code)),
+    'location.kind': location?.kind,
+    'location.pointer': location && 'pointer' in location ? toPointerShape(location.pointer) : undefined,
+    cause_code: allow(root?.code, (code) => NODE_ERROR_CODE.test(code)),
   }
-  return Object.entries(details).flatMap(([name, value]) => (value ? [{ key: `kubb.diagnostic.${name}`, value: { stringValue: value } }] : []))
+  const errorType = allow(root?.name, (name) => ERROR_TYPES.has(name))
+  return [
+    ...Object.entries(details).flatMap(([name, value]) => (value ? [{ key: `kubb.diagnostic.${name}`, value: { stringValue: value } }] : [])),
+    ...(errorType ? [{ key: 'error.type', value: { stringValue: errorType } }] : []),
+  ]
 }
 
 /**
@@ -242,40 +273,105 @@ export function getProjectId(cwd: string = process.cwd()): string | undefined {
   }
 }
 
+// CI providers by the environment variable each one sets. The order decides when two are set.
+const CI_PROVIDERS = {
+  GITHUB_ACTIONS: 'GitHub Actions',
+  GITLAB_CI: 'GitLab CI',
+  BITBUCKET_BUILD_NUMBER: 'Bitbucket Pipelines',
+  JENKINS_URL: 'Jenkins',
+  CIRCLECI: 'CircleCI',
+  TRAVIS: 'Travis CI',
+  TEAMCITY_VERSION: 'TeamCity',
+  BUILDKITE: 'Buildkite',
+  TF_BUILD: 'Azure Pipelines',
+  VERCEL: 'Vercel',
+  NETLIFY: 'Netlify',
+} as const
+// `process.arch` to the OpenTelemetry `host.arch` values.
+const HOST_ARCH: Record<string, string> = { x64: 'amd64', arm64: 'arm64', arm: 'arm32', ia32: 'x86', ppc64: 'ppc64', s390x: 's390x' }
+const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'deno'])
+// A `postGenerate` command can be any program, such as a private script, so only these names are sent.
+const KNOWN_TOOLS = new Set('prettier biome oxfmt eslint oxlint dprint tsc tsgo npm npx pnpm yarn bun bunx deno node'.split(' '))
+
+/**
+ * The package manager that started the run and its major version, read from `npm_config_user_agent`.
+ * Empty when the CLI did not run through a package manager.
+ *
+ * @example
+ * // npm_config_user_agent = 'pnpm/10.4.1 npm/? node/v22.14.0 linux x64'
+ * getPackageManager() // { name: 'pnpm', version: '10' }
+ */
+export function getPackageManager(userAgent: string | undefined = process.env.npm_config_user_agent): { name?: string; version?: string } {
+  const [, name, version] = userAgent?.match(/^([a-z]+)\/(\d+)/) ?? []
+  return name && PACKAGE_MANAGERS.has(name) ? { name, version } : {}
+}
+
+/**
+ * The attributes that describe where the CLI runs: runtime, operating system, CI, package manager, and AI agent.
+ * Every value is from a fixed list or a version number.
+ */
+function getEnvironmentAttributes(): Array<OtlpAttribute> {
+  const agent = getAgentProfile()
+  const platform = os.platform()
+  const ciName = Object.entries(CI_PROVIDERS).find(([name]) => process.env[name])?.[1]
+  const packageManager = getPackageManager()
+  const strings = {
+    'process.runtime.name': runtime.name,
+    'process.runtime.version': runtime.version.split('.')[0],
+    'os.type': platform === 'win32' ? 'windows' : platform,
+    'host.arch': HOST_ARCH[process.arch],
+    'kubb.ci_name': ciName,
+    'kubb.package_manager': packageManager.name,
+    'kubb.package_manager_version': packageManager.version,
+    // An agent can put its version in the name, such as `claude-code_2-1-358_agent`.
+    'kubb.agent': agent.isAgent ? agent.name?.split('_')[0] : undefined,
+    'kubb.project_id': getProjectId(),
+  }
+  return [
+    ...Object.entries(strings).flatMap(([key, value]) => (value ? [{ key, value: { stringValue: value } }] : [])),
+    { key: 'kubb.ci', value: { boolValue: isCIEnvironment() } },
+    { key: 'kubb.docker', value: { boolValue: existsSync('/.dockerenv') } },
+    // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
+    { key: 'process.interactive', value: { boolValue: process.stdin.isTTY === true } },
+  ]
+}
+
 /**
  * The OTLP trace payload for one run: a span named after the command whose attributes are the
  * anonymous run facts. The attribute keys are the contract with otlp.kubb.dev.
  *
  * @see https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/
  */
-export function buildOtlpPayload({ command, duration, status, plugins = [], filesCreated = 0, diagnostics = [] }: OtlpPayloadOptions): OtlpPayload {
+export function buildOtlpPayload({
+  command,
+  duration,
+  status,
+  plugins = [],
+  filesCreated = 0,
+  nodeCounts,
+  steps = [],
+  diagnostics = [],
+}: OtlpPayloadOptions): OtlpPayload {
   const traceId = randomBytes(16).toString('hex')
   const spanId = randomBytes(8).toString('hex')
   const endTimeNs = BigInt(Date.now()) * 1_000_000n
   const startTimeNs = endTimeNs - BigInt(duration) * 1_000_000n
   const pluginNames = [...new Set(plugins.map((plugin) => plugin.name))].sort()
-  const agent = getAgentProfile()
-  const projectId = getProjectId()
 
   const attributes: Array<OtlpAttribute> = [
     { key: 'kubb.command', value: { stringValue: command } },
-    { key: 'kubb.version', value: { stringValue: version } },
-    { key: 'kubb.node_version', value: { stringValue: process.versions.node.split('.')[0] as string } },
-    { key: 'kubb.runtime', value: { stringValue: runtime.name } },
-    { key: 'kubb.runtime_version', value: { stringValue: runtime.version.split('.')[0] as string } },
-    { key: 'kubb.platform', value: { stringValue: os.platform() } },
-    { key: 'kubb.ci', value: { boolValue: isCIEnvironment() } },
-    // A terminal on stdin means a person typed the command; agents, scripts, and CI pipe it.
-    { key: 'kubb.tty', value: { boolValue: process.stdin.isTTY === true } },
-    ...(agent.isAgent && agent.name ? [{ key: 'kubb.agent', value: { stringValue: agent.name } }] : []),
-    ...(projectId ? [{ key: 'kubb.project_id', value: { stringValue: projectId } }] : []),
-    { key: 'kubb.files_created', value: { intValue: filesCreated } },
-    { key: 'kubb.status', value: { stringValue: status } },
-    {
-      key: 'kubb.plugins',
-      value: { arrayValue: { values: pluginNames.map((name) => ({ stringValue: name })) } },
-    },
-    ...pluginNames.map((name) => ({ key: `kubb.plugin.${name}`, value: { boolValue: true } })),
+    { key: 'kubb.status', value: { stringValue: status === 'success' ? 'success' : 'failure' } },
+    ...getEnvironmentAttributes(),
+    { key: 'kubb.file_count', value: { intValue: filesCreated } },
+    // Both are zero when no build started, such as after a config that did not load.
+    ...(nodeCounts && nodeCounts.operations + nodeCounts.schemas > 0
+      ? [
+          { key: 'kubb.operation_count', value: { intValue: nodeCounts.operations } },
+          { key: 'kubb.schema_count', value: { intValue: nodeCounts.schemas } },
+        ]
+      : []),
+    // One string, since the telemetry backend filters on text and not on list items.
+    ...(pluginNames.length ? [{ key: 'kubb.plugins', value: { stringValue: pluginNames.join(',') } }] : []),
     {
       key: 'kubb.plugin_options',
       value: {
@@ -308,11 +404,24 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     group.count++
     groups.set(key, group)
   }
-  const events = [...groups.values()].map(({ details, count }) => ({
-    name: 'kubb.diagnostic',
-    timeUnixNano: String(endTimeNs),
-    attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
-  }))
+  const events = [
+    ...[...groups.values()].map(({ details, count }) => ({
+      name: 'kubb.diagnostic',
+      timeUnixNano: String(endTimeNs),
+      attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
+    })),
+    ...steps.map((step) => ({
+      name: 'kubb.step',
+      timeUnixNano: String(endTimeNs),
+      attributes: [
+        { key: 'kubb.step.name', value: { stringValue: step.name } },
+        ...(step.tool && KNOWN_TOOLS.has(step.tool) ? [{ key: 'kubb.step.tool', value: { stringValue: step.tool } }] : []),
+        { key: 'kubb.step.status', value: { stringValue: step.success ? 'success' : 'failure' } },
+        { key: 'kubb.step.duration_ms', value: { intValue: Math.round(step.duration) } },
+        ...(step.exitCode === undefined ? [] : [{ key: 'kubb.step.exit_code', value: { intValue: step.exitCode } }]),
+      ],
+    })),
+  ]
   // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
   // A plugin written in JavaScript can report any string as a code, so only code-shaped ones are listed.
   const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].sort()
@@ -376,6 +485,11 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => (body += chunk)).on('end
  */
 export async function sendTelemetry(payload: OtlpPayload): Promise<void> {
   if (isDisabled()) return
+  if (isDebug()) {
+    // stderr, so the payload never lands in a stream a script parses.
+    console.error(`[telemetry] not sent, debug mode\n${JSON.stringify(payload, null, 2)}`)
+    return
+  }
 
   try {
     const child = spawn(process.execPath, ['-e', SENDER_SCRIPT], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
