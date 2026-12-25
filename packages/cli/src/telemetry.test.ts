@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape } from './telemetry.ts'
+import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, toStackShape } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
@@ -175,6 +175,61 @@ describe('buildOtlpPayload', () => {
     expect(JSON.stringify(span)).not.toContain('/home/me')
   })
 
+  it('sends where a problem points and what its cause was, without names, paths, or messages', () => {
+    const cause = Object.assign(new TypeError("Cannot read properties of undefined (reading 'petName')"), { code: 'ERR_INVALID_ARG_TYPE' })
+    cause.stack = [
+      "TypeError: Cannot read properties of undefined (reading 'petName')",
+      '    at resolveRef (/home/me/app/node_modules/.pnpm/@kubb+adapter-oas@5.0.0/node_modules/@kubb/adapter-oas/dist/index.js:120:11)',
+      '    at myGenerator (/home/me/app/kubb.config.ts:4:2)',
+    ].join('\n')
+    const span = getSpan({
+      status: 'failed',
+      diagnostics: [
+        {
+          code: Diagnostics.code.pluginFailed,
+          severity: 'error',
+          message: 'plugin-ts crashed in /home/me/app',
+          plugin: 'plugin-ts',
+          location: { kind: 'schema', pointer: '#/components/schemas/Pet/properties/petName' },
+          cause: new Error('wrapper', { cause }),
+        },
+      ],
+    })
+
+    expect(span.events.map((event) => event.attributes)).toStrictEqual([
+      [
+        { key: 'kubb.diagnostic.code', value: { stringValue: 'KUBB_PLUGIN_FAILED' } },
+        { key: 'kubb.diagnostic.severity', value: { stringValue: 'error' } },
+        { key: 'kubb.diagnostic.plugin', value: { stringValue: 'plugin-ts' } },
+        { key: 'kubb.diagnostic.location', value: { stringValue: 'schema' } },
+        { key: 'kubb.diagnostic.pointer', value: { stringValue: '#/components/schemas/*/properties/*' } },
+        { key: 'kubb.diagnostic.error_type', value: { stringValue: 'TypeError' } },
+        { key: 'kubb.diagnostic.error_code', value: { stringValue: 'ERR_INVALID_ARG_TYPE' } },
+        { key: 'kubb.diagnostic.stack', value: { stringValue: 'resolveRef @kubb/adapter-oas/dist/index.js:120:11\n<external>' } },
+        { key: 'kubb.diagnostic.count', value: { intValue: 1 } },
+      ],
+    ])
+    expect(JSON.stringify(span)).not.toMatch(/home|petName|Pet\b/)
+  })
+
+  it('lists the codes that failed the run as span attributes, warnings left out', () => {
+    const { attributes } = getSpan({
+      status: 'failed',
+      diagnostics: [
+        { code: Diagnostics.code.refNotFound, severity: 'error', message: 'a' },
+        { code: Diagnostics.code.refNotFound, severity: 'error', message: 'b' },
+        { code: Diagnostics.code.inputNotFound, severity: 'error', message: 'c' },
+        { code: Diagnostics.code.deprecated, severity: 'warning', message: 'd' },
+      ],
+    })
+
+    expect(attributes.filter((attribute) => attribute.key.startsWith('kubb.error'))).toStrictEqual([
+      { key: 'kubb.errors', value: { arrayValue: { values: [{ stringValue: 'KUBB_INPUT_NOT_FOUND' }, { stringValue: 'KUBB_REF_NOT_FOUND' }] } } },
+      { key: 'kubb.error.KUBB_INPUT_NOT_FOUND', value: { boolValue: true } },
+      { key: 'kubb.error.KUBB_REF_NOT_FOUND', value: { boolValue: true } },
+    ])
+  })
+
   it('builds a valid OTLP trace payload with status code 2 for a failed run', () => {
     const [resourceSpan] = payload({ plugins: [{ name: 'plugin-ts', options: { output: { path: 'types' } } }], status: 'failed' }).resourceSpans
     expect(resourceSpan!.resource.attributes).toContainEqual({
@@ -239,5 +294,56 @@ describe('SENDER_SCRIPT', () => {
       'https://otlp.kubb.dev/v1/traces',
       expect.objectContaining({ method: 'POST', body: '{"resourceSpans":[]}', headers: expect.objectContaining({ 'Kubb-Telemetry-Source': 'kubb-cli' }) }),
     )
+  })
+})
+
+describe('toPointerShape', () => {
+  it.each([
+    ['#/components/schemas/Pet', '#/components/schemas/*'],
+    ['#/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema', '#/paths/*/get/responses/200/content/*/schema'],
+    ['#/definitions/Pet/allOf/0', '#/definitions/*/allOf/0'],
+    ['/components/schemas/Pet', '/components/schemas/*'],
+    ['./shared/pets.yaml#/Pet', '<file>#/*'],
+    ['https://example.com/spec.json#/components/schemas/Pet', '<file>#/components/schemas/*'],
+    ['pets.yaml', '*'],
+    ['', ''],
+  ])('reduces %s to %s', (pointer, expected) => {
+    expect(toPointerShape(pointer)).toBe(expected)
+  })
+})
+
+describe('toStackShape', () => {
+  it('keeps Kubb and Node.js frames and folds every other run of frames into <external>', () => {
+    const stack = [
+      'Error: could not read /home/me/secret.yaml',
+      '    at parse (file:///home/me/app/node_modules/@kubb/core/dist/index.js:10:5)',
+      '    at async Object.run (C:\\Users\\me\\app\\node_modules\\kubb\\dist\\cli.js:3:1)',
+      '    at /home/me/app/node_modules/.pnpm/@kubb+kit@5.0.0/node_modules/@kubb/kit/dist/index.js:7:9',
+      '    at userHook (/home/me/app/kubb.config.ts:4:2)',
+      '    at helper (/home/me/app/node_modules/@acme/private-plugin/dist/index.js:1:1)',
+      '    at node:internal/process/task_queues:105:5',
+      '    at ModuleJob.run (node:internal/modules/esm/module_job:274:25)',
+    ].join('\n')
+
+    expect(toStackShape(stack)).toBe(
+      [
+        'parse @kubb/core/dist/index.js:10:5',
+        'Object.run kubb/dist/cli.js:3:1',
+        '@kubb/kit/dist/index.js:7:9',
+        '<external>',
+        'node:internal/process/task_queues:105:5',
+        'node:internal/modules/esm/module_job:274:25',
+      ].join('\n'),
+    )
+  })
+
+  it('keeps the first eight frames', () => {
+    const stack = Array.from({ length: 12 }, (_, index) => `    at step (/app/node_modules/@kubb/core/dist/index.js:${index + 1}:1)`).join('\n')
+
+    expect(toStackShape(stack)?.split('\n')).toHaveLength(8)
+  })
+
+  it.each([undefined, '', 'Error: at /home/me/spec.yaml the ref is missing'])('returns undefined for a stack without frames: %s', (stack) => {
+    expect(toStackShape(stack)).toBeUndefined()
   })
 })

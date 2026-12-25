@@ -17,6 +17,7 @@ import {
   redeemPairingCode,
   renewRunnerToken,
 } from '@kubb/studio'
+import * as telemetry from '../../telemetry.ts'
 import * as env from '../../utils/env.ts'
 import * as config from '../../config.ts'
 import * as credentialsStore from './credentials.ts'
@@ -180,6 +181,18 @@ describe('runStudio', () => {
     expect(printed.mock.calls.join('\n')).toContain('fix: Try again later.')
     expect(process.exitCode).toBe(1)
     process.exitCode = undefined
+  })
+
+  it('sends the failure as a diagnostic with the telemetry event', async () => {
+    const report = vi.fn(async () => {})
+    using _track = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    using _error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failure = new Diagnostics.Error({ code: Diagnostics.code.studioNotPaired, severity: 'error', message: 'Pair first.' })
+
+    await runStudio({ logLevel: 'silent' }, async () => Promise.reject(failure), { json: true })
+
+    process.exitCode = undefined
+    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [failure.diagnostic] })
   })
 
   it('exits with code 2 for an invalid argument', async () => {

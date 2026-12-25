@@ -183,6 +183,20 @@ describe('runValidate', () => {
     expect(text).toContain('next: fix the spec, then run `kubb validate` again')
   })
 
+  it('sends the failure as a diagnostic with the telemetry event', async () => {
+    vi.doMock('@kubb/adapter-oas', failingAdapter)
+    using _log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const report = vi.fn(async () => {})
+    const telemetry = await import('../../telemetry.ts')
+    using _track = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const { run } = await import('./run.ts')
+
+    await run({ input: 'spec.yaml' })
+
+    process.exitCode = undefined
+    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'KUBB_UNKNOWN', severity: 'error' })] })
+  })
+
   it('prints one success line outside an interactive terminal', async () => {
     vi.doMock('@kubb/adapter-oas', () => ({ adapterOas: () => ({ name: 'oas', validate: async () => undefined }) }))
     using log = vi.spyOn(console, 'log').mockImplementation(() => undefined)

@@ -30,7 +30,11 @@ import * as utils from './utils.ts'
 
 // The update check reads `KUBB_HOME`, so a notice stored by a real run never leaks into these tests.
 const kubbHome = mkdtempSync(join(tmpdir(), 'kubb-cli-home-'))
-beforeEach(() => void vi.stubEnv('KUBB_HOME', kubbHome))
+beforeEach(() => {
+  vi.stubEnv('KUBB_HOME', kubbHome)
+  // A failing run sends an event, and a test must not send a real one.
+  vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
+})
 afterEach(() => void vi.unstubAllEnvs())
 afterAll(() => rmSync(kubbHome, { recursive: true, force: true }))
 
@@ -401,6 +405,17 @@ describe('telemetry', () => {
       }),
     )
   })
+
+  it('sends a failed event with the diagnostic when the config cannot load', async () => {
+    const report = vi.fn(async () => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const cause = new Diagnostics.Error({ code: Diagnostics.code.configFailed, severity: 'error', message: 'kubb.config.ts threw' })
+
+    await bootstrap({ fail: new Error('Config failed loading', { cause }) })
+
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [expect.objectContaining({ code: Diagnostics.code.configFailed })] })
+  })
 })
 
 describe('generate', () => {
@@ -425,7 +440,9 @@ describe('generate', () => {
 
     expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>() })).toBe(false)
     expect(trackRun).toHaveBeenCalledTimes(1)
-    expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', diagnostics: expect.arrayContaining([expect.objectContaining({ code: Diagnostics.code.invalidConfig })]) }),
+    )
   })
 })
 

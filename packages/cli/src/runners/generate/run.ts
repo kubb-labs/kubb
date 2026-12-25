@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { styleText } from 'node:util'
 import { formatMs, formatters, getElapsedMs, linters } from '@internals/utils'
 import {
+  type Diagnostic,
   Hookable,
   type CLIOptions,
   type Config,
@@ -78,22 +79,26 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
       diagnostics,
     })
   })
+  // A config that fails before `kubb:generation:end`, such as an invalid config, is missing from `results`.
+  const early: Array<Diagnostic> = []
   let succeeded = true
   try {
-    for await (const { success, error } of Kubb.generate(configs, { hooks, force, lockfile })) {
+    let ended = 0
+    for await (const { success, error, diagnostics } of Kubb.generate(configs, { hooks, force, lockfile })) {
       if (error) await Diagnostics.emit(hooks, error)
+      if (results.length === ended) early.push(...diagnostics)
+      ended = results.length
       succeeded &&= success
     }
   } finally {
     untrack()
     // Not awaited: a detached process sends the request, so it never delays the summary or the exit.
-    // A config that fails before `kubb:generation:end`, such as an invalid config, is missing from `results`.
     if (track && (results.length > 0 || !succeeded)) {
       void trackRun({ command: 'generate', hrStart })({
         plugins: results.flatMap((result) => result.plugins),
         filesCreated: results.reduce((total, result) => total + result.filesCreated, 0),
         status: succeeded && results.every((result) => result.status === 'success') ? 'success' : 'failed',
-        diagnostics: results.flatMap((result) => result.diagnostics),
+        diagnostics: [...results.flatMap((result) => result.diagnostics), ...early],
       })
     }
   }
@@ -367,6 +372,7 @@ async function loadGenerationConfigs({
 
   if (!quiet) logIntro({ title: 'Configuration' })
 
+  const hrStart = process.hrtime()
   const configSpinner = createSpinner()
   try {
     if (!quiet) configSpinner.start('Loading config')
@@ -375,6 +381,8 @@ async function loadGenerationConfigs({
     return loaded.configs
   } catch (error) {
     if (!quiet) configSpinner.error('Config failed loading')
+    // No config means no `generate`, so the failure is tracked here.
+    void trackRun({ command: 'generate', hrStart })({ status: 'failed', diagnostics: [Diagnostics.from(error)] })
     await reportConfigFailure({ error, hooks, logLevel, quiet, plain })
     return undefined
   }
