@@ -821,15 +821,31 @@ describe('Kubb#generate', () => {
     expect(await Kubb.isUpToDate(project.config())).toBe(expected)
   })
 
-  it('records the inputs under the output path of a config without a name', async () => {
+  it('records the inputs outside kubb-lock.json, under the output path of a config without a name', async () => {
     const project = createProject({ format: false })
     await project.generate()
+    const root = path.dirname(path.dirname(project.filePath))
 
-    const lockfile = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json'), 'utf8')) as {
-      inputs: Record<string, unknown>
-    }
+    const lockfile = JSON.parse(fs.readFileSync(path.join(root, 'kubb-lock.json'), 'utf8')) as Record<string, unknown>
+    const cache = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.cache/kubb/inputs.json'), 'utf8')) as { inputs: Record<string, unknown> }
 
-    expect(Object.keys(lockfile.inputs)).toStrictEqual(['gen'])
+    expect(Object.keys(lockfile)).toStrictEqual(['lockfileVersion', 'files'])
+    expect(Object.keys(cache.inputs)).toStrictEqual([':gen'])
+  })
+
+  it('is not up to date once kubb-lock.json holds another record of the generated files', async () => {
+    const project = createProject({ format: false })
+    await project.generate()
+    const lockfilePath = path.join(path.dirname(path.dirname(project.filePath)), 'kubb-lock.json')
+    const lockfile = fs.readFileSync(lockfilePath, 'utf8')
+    const output = project.read()
+
+    await project.generate({ source: `export const hello = 'there'` })
+    // As a checkout does: the files and the lockfile agree again, but not with what the last run here generated.
+    fs.writeFileSync(lockfilePath, lockfile)
+    fs.writeFileSync(project.filePath, output)
+
+    expect(await Kubb.isUpToDate(project.config(`export const hello = 'there'`))).toBe(false)
   })
 
   it('records no inputs for an adapter that does not list the files it read', async () => {

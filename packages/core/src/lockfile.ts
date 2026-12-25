@@ -1,8 +1,8 @@
 import { relative, resolve } from 'node:path'
-import { inParallel, isPathInside, isRecord, toPosixPath } from '@internals/utils'
+import { inParallel, isRecord, toPosixPath } from '@internals/utils'
 import type { Storage } from './createStorage.ts'
 import { FILE_CONCURRENCY } from './fileManager.ts'
-import { digest, type LockfileInputs } from './lockfileInputs.ts'
+import { digest } from './lockfileInputs.ts'
 
 // Bumped when the stored shape changes, so an older lockfile is discarded instead of misread.
 const LOCKFILE_VERSION = 1
@@ -20,19 +20,18 @@ export type LockfileEntry = {
 
 export type LockfileObject = {
   lockfileVersion: number
-  /**
-   * What each config last generated from, keyed by the config's name.
-   */
-  inputs?: Record<string, LockfileInputs>
   files: Record<string, LockfileEntry>
 }
+
+/**
+ * The files one run generated, as paths from `root`, with one hash over their entries. A run's inputs
+ * are stored next to it, so they stop counting once `kubb-lock.json` says something else about one of the files.
+ */
+export type LockfileRecord = { files: Array<string>; record: string }
 
 export type LockfileOptions = { storage: Storage; root: string }
 
 const isEntry = (value: unknown): value is LockfileEntry => isRecord(value) && typeof value.source === 'string' && typeof value.output === 'string'
-
-const isInputs = (value: unknown): value is LockfileInputs =>
-  isRecord(value) && typeof value.hash === 'string' && Array.isArray(value.sources) && value.sources.every((source) => typeof source === 'string')
 
 function pick<T>({ record, isValid }: { record: unknown; isValid: (value: unknown) => value is T }): Record<string, T> {
   if (!isRecord(record)) return {}
@@ -40,14 +39,19 @@ function pick<T>({ record, isValid }: { record: unknown; isValid: (value: unknow
   return Object.fromEntries(Object.entries(record).filter((pair): pair is [string, T] => isValid(pair[1])))
 }
 
-function toLockfile(data: unknown): Pick<LockfileObject, 'files' | 'inputs'> | null {
+// An `inputs` field from an older Kubb is ignored, and the next write leaves it out.
+function toLockfile(data: unknown): Pick<LockfileObject, 'files'> | null {
   if (!isRecord(data) || data.lockfileVersion !== LOCKFILE_VERSION || !isRecord(data.files)) return null
 
-  return { files: pick({ record: data.files, isValid: isEntry }), inputs: pick({ record: data.inputs, isValid: isInputs }) }
+  return { files: pick({ record: data.files, isValid: isEntry }) }
+}
+
+function recordOf({ files, entries }: { files: Array<string>; entries: Record<string, LockfileEntry> }): string {
+  return digest(JSON.stringify(files.map((key) => (Object.hasOwn(entries, key) ? [key, entries[key]!.source, entries[key]!.output] : [key]))))
 }
 
 // Through the storage, like the write, so a storage that stages its files reads the lockfile it staged.
-async function readLockfile({ storage, path }: { storage: Storage; path: string }): Promise<Pick<LockfileObject, 'files' | 'inputs'> | null> {
+async function readLockfile({ storage, path }: { storage: Storage; path: string }): Promise<Pick<LockfileObject, 'files'> | null> {
   try {
     const text = await storage.readItem(path)
 
@@ -70,16 +74,14 @@ export class Lockfile {
   readonly #storage: Storage
   readonly #root: string
   readonly #entries: Record<string, LockfileEntry>
-  readonly #inputs: Record<string, LockfileInputs>
   readonly #added = new Map<string, string>()
   readonly #matched = new Set<string>()
 
-  constructor({ storage, root, object }: LockfileOptions & { object: Pick<LockfileObject, 'files' | 'inputs'> | null }) {
+  constructor({ storage, root, object }: LockfileOptions & { object: Pick<LockfileObject, 'files'> | null }) {
     this.exists = object !== null
     this.#storage = storage
     this.#root = root
     this.#entries = object?.files ?? {}
-    this.#inputs = object?.inputs ?? {}
   }
 
   #toKey(key: string): string {
@@ -112,10 +114,10 @@ export class Lockfile {
   }
 
   /**
-   * What the config called `name` last generated from, when the lockfile recorded it.
+   * The hash over the entries of `files` as they were read, to compare with the `record` an earlier `write` returned.
    */
-  inputs(name: string): LockfileInputs | undefined {
-    return Object.hasOwn(this.#inputs, name) ? this.#inputs[name] : undefined
+  recordOf(files: Array<string>): string {
+    return recordOf({ files, entries: this.#entries })
   }
 
   /**
@@ -138,30 +140,21 @@ export class Lockfile {
   }
 
   /**
-   * Writes `kubb-lock.json` with one entry for each file generated this run. An entry from an earlier run
-   * stays while its file still holds the recorded output. `inputs` records what the config called
-   * `name` generated from, and drops that record when it is `null`. `cleaned` lists the folders
-   * `output.clean` emptied this run.
+   * Writes `kubb-lock.json` with one entry for each file generated this run, and returns what it recorded
+   * for them. An entry from an earlier run stays while its file still holds the recorded output.
+   * `null` when the file could not be written.
    */
-  async write(options?: { name: string; inputs: LockfileInputs | null; cleaned?: ReadonlyArray<string> }): Promise<void> {
+  async write(): Promise<LockfileRecord | null> {
     try {
       const next: Record<string, LockfileEntry> = {}
       const written = new Set([...this.#added.keys()].map((key) => this.#toKey(key)))
-      const dropped: Array<string> = []
 
       await inParallel({
         items: Object.entries(this.#entries).filter(([key]) => !written.has(key)),
         limit: FILE_CONCURRENCY,
         run: async ([key, entry]) => {
-          const path = resolve(this.#root, key)
-          const stored = await this.#storage.readItem(path)
-          if (stored !== null && digest(stored) === entry.output) {
-            next[key] = entry
-            return
-          }
-          // A file this run cleaned away is one this config no longer generates, which says nothing about the others.
-          if (stored === null && options?.cleaned?.some((dir) => isPathInside(path, dir))) return
-          dropped.push(key)
+          const stored = await this.#storage.readItem(resolve(this.#root, key))
+          if (stored !== null && digest(stored) === entry.output) next[key] = entry
         },
       })
       // Reads the tree back through the same pool that wrote it, rather than one file at a time.
@@ -180,15 +173,15 @@ export class Lockfile {
           .sort()
           .map((key) => [key, next[key]!]),
       )
-      // A file that changed or went missing outside a cleaned folder can belong to another config, whose output is then no longer what it recorded.
-      const inputs = dropped.length > 0 ? {} : { ...this.#inputs }
-      if (options) delete inputs[options.name]
-      if (options?.inputs) inputs[options.name] = options.inputs
-      const object: LockfileObject = { lockfileVersion: LOCKFILE_VERSION, ...(Object.keys(inputs).length > 0 && { inputs }), files }
+      const object: LockfileObject = { lockfileVersion: LOCKFILE_VERSION, files }
       // Through the storage, so a run that stages its files stages the lockfile with them.
       await this.#storage.writeItem(resolve(this.#root, LOCKFILE_NAME), `${JSON.stringify(object, null, 2)}\n`)
+
+      const generated = [...written].sort()
+      return { files: generated, record: recordOf({ files: generated, entries: files }) }
     } catch {
       /* the record is an optimization, so a storage failure here must not fail a finished build */
+      return null
     }
   }
 }

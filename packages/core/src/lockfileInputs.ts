@@ -7,7 +7,7 @@ import { readInstalledPackageDirs } from './installedPackages.ts'
 import type { Config } from './types.ts'
 
 /**
- * What a build read, as `kubb-lock.json` records it: one hash, plus the source files to hash again on the next run.
+ * What a build read: one hash, plus the source files to hash again on the next run.
  */
 export type LockfileInputs = { hash: string; sources: Array<string> }
 
@@ -131,7 +131,7 @@ async function isWorkspaceRoot({ dir, packageJSON }: { dir: string; packageJSON:
 }
 
 // Without a workspace or repository root, the walk goes up to the filesystem root.
-async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
+export async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
   const roots: Array<{ dir: string; packageJSON: string }> = []
   for (let dir = resolve(root); ; dir = dirname(dir)) {
     const packageJSON = await readFile(join(dir, 'package.json'), 'utf8').catch(() => null)

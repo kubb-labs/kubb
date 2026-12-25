@@ -8,6 +8,7 @@ import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.t
 import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
+import { type RecordedInputs, readRecordedInputs, writeRecordedInputs } from './inputsCache.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import type { Harness } from './harness/Harness.ts'
@@ -61,8 +62,16 @@ async function openLockfile({ config, enabled = true }: { config: Config; enable
   return createLockfile({ storage: config.storage, root: config.root })
 }
 
+// What `config` last generated from on this machine. `undefined` once `kubb-lock.json` no longer holds what that run
+// recorded for its files, such as after a checkout, so the inputs of one run never vouch for the output of another.
+async function readRecorded({ config, lockfile }: { config: Config; lockfile: Lockfile }): Promise<RecordedInputs | undefined> {
+  const recorded = await readRecordedInputs({ root: config.root, name: lockfileKey(config) })
+
+  return recorded && lockfile.recordOf(recorded.files) === recorded.record ? recorded : undefined
+}
+
 async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfile: Lockfile }): Promise<boolean> {
-  const recorded = lockfile.inputs(lockfileKey(config))
+  const recorded = await readRecorded({ config, lockfile })
   const configText = recorded && serializeConfig(config)
   if (!recorded || !configText) return false
 
@@ -226,7 +235,7 @@ export class Kubb {
   readonly config: Config
   #driver: Driver | null = null
   #lockfile: Lockfile | null = null
-  #cleanPaths: Array<string> = []
+  #recorded: RecordedInputs | undefined
   readonly #signal: AbortSignal | undefined
   #sharedSchemas: SharedSchemas | undefined
   readonly #harness: Harness | undefined
@@ -239,8 +248,8 @@ export class Kubb {
   }
 
   /**
-   * Whether a build of `userConfig` would leave the output as it is: its inputs match what
-   * `kubb-lock.json` recorded, and every generated file still holds its recorded output. `false`
+   * Whether a build of `userConfig` would leave the output as it is: its inputs match what the last run on this
+   * machine recorded, and every generated file still holds the output `kubb-lock.json` recorded. `false`
    * whenever that cannot be told, such as for a URL input.
    *
    * @example
@@ -322,7 +331,7 @@ export class Kubb {
 
     this.#driver = driver
     this.#lockfile = lockfile ?? null
-    this.#cleanPaths = cleanPaths
+    this.#recorded = lockfile && (await readRecorded({ config, lockfile }))
   }
 
   /**
@@ -435,7 +444,7 @@ export class Kubb {
     // The formatter and linter have had their turn, so what sits on disk now is what the next run
     // has to recognize as unchanged. Only record it when they finished: a pass that failed halfway
     // leaves files Kubb has to stay free to regenerate.
-    if (!failed) await this.#lockfile?.write({ name: lockfileKey(config), inputs, cleaned: this.#cleanPaths })
+    if (!failed) await this.#record(inputs)
 
     await this.#end({
       config,
@@ -470,7 +479,17 @@ export class Kubb {
     return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
   }
 
-  // `null` without a lockfile to record the inputs in, or when they cannot be compared.
+  // The inputs go to a cache outside the repository: they hold the installed version of every dependency, so in
+  // `kubb-lock.json` they would change with each dependency update.
+  async #record(inputs: LockfileInputs | null): Promise<void> {
+    const { config } = this
+    if (!this.#lockfile) return
+
+    const record = await this.#lockfile.write()
+    await writeRecordedInputs({ root: config.root, name: lockfileKey(config), inputs: inputs && record ? { ...inputs, ...record } : null })
+  }
+
+  // `null` without a lockfile to record the inputs for, or when they cannot be compared.
   async #hashInputs({
     configText,
     since,
@@ -490,8 +509,7 @@ export class Kubb {
   // Drops the formatter and linter when the inputs and every file are unchanged.
   #passesConfig({ inputs, force }: { inputs: LockfileInputs | null; force?: boolean }): Config {
     const { config } = this
-    const lockfile = this.#lockfile
-    if (force || !inputs || !lockfile?.unchanged || inputs.hash !== lockfile.inputs(lockfileKey(config))?.hash) return config
+    if (force || !inputs || !this.#lockfile?.unchanged || inputs.hash !== this.#recorded?.hash) return config
 
     return { ...config, output: { ...config.output, format: false, lint: false } }
   }
