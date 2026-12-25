@@ -29,12 +29,11 @@ The opt-out also makes the [security rules](/docs/5.x/reference/security) deny t
 
 A detached process sends the event, so the CLI exits without waiting. The request fails silently after 5 seconds, never interrupting a run.
 
-| Command         | Sends one event                                                                      |
-| --------------- | ------------------------------------------------------------------------------------ |
-| `kubb generate` | Per run, after every config, with each config's plugins. `--watch`: first build only |
-|                 | Also when the config fails to load                                                   |
-| `kubb validate` | When validation finishes or fails                                                    |
-| `kubb studio`   | When the command finishes or fails                                                   |
+| Command         | Sends one event                                                                  |
+| --------------- | -------------------------------------------------------------------------------- |
+| `kubb generate` | Per run, after every config or a failed config load. `--watch`: first build only |
+| `kubb validate` | When validation finishes or fails                                                |
+| `kubb studio`   | When the command finishes or fails                                               |
 
 Each command prints a notice to stderr at start, except with `--json` or under an AI coding agent, which still send. `--help`, `-h`, `--version`, and `-v` print no notice and send no event.
 
@@ -66,12 +65,12 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.diagnostic.plugin`                                             | The reporting plugin, when one reported it                                         |
 | `kubb.diagnostic.location`                                           | What it points at: `schema`, `operation`, `document`, or `config`                  |
 | `kubb.diagnostic.pointer`                                            | The pointer's shape, such as `#/components/schemas/*`                              |
-| `kubb.diagnostic.error_type`                                         | The class of the error it wraps, such as `TypeError`                               |
+| `kubb.diagnostic.error_type`                                         | The built-in class of the error it wraps, such as `TypeError`                      |
 | `kubb.diagnostic.error_code`                                         | The code of the error it wraps, such as `ENOENT`                                   |
 | `kubb.diagnostic.stack`                                              | The Kubb and Node.js frames of that error's stack                                  |
 | `kubb.diagnostic.count`                                              | How often it was reported                                                          |
 
-A code reported more than once takes its location, pointer, and error fields from the first report.
+A `kubb.diagnostic` event that counts several reports takes its location, pointer, and error fields from the first.
 
 The resource attributes are `service.name: "kubb"`, `service.version`, and `telemetry.sdk.language: "nodejs"`. The request headers are `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
 
@@ -79,9 +78,9 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 > `kubb.plugin_options` holds the options' shape. Booleans, numbers, and enum-like strings (one word of letters and digits, up to 32 characters, such as `asConst`) keep their value. Other values become their type name, so `output.path` becomes `"string"`, an array `"array"`, a function `"function"`, and an object nested four or more levels `"object"`. A string under a secret-like key, such as `token` or `apiKey`, is always `"string"`.
 
 > [!WARNING]
-> `kubb.diagnostic.pointer` keeps OpenAPI and JSON Schema keywords and numbers. Other segments become `*`, and a file or URL becomes `<file>`.
+> `kubb.diagnostic.pointer` keeps OpenAPI and JSON Schema keywords and numbers up to four digits, also when one is a name you chose, such as a schema named `default`. Other segments become `*`, and a file or URL becomes `<file>`.
 >
-> `kubb.diagnostic.stack` keeps up to eight frames from `kubb`, `@kubb/*`, and `node:`, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. Other frames become `<external>`.
+> `kubb.diagnostic.stack` keeps up to eight lines: frames from `kubb`, `@kubb/*`, and `node:`, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. A run of other frames becomes one `<external>`.
 
 ## What is not collected
 

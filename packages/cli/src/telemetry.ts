@@ -33,7 +33,8 @@ export type RunResult = {
   plugins?: Array<TelemetryPlugin>
   filesCreated?: number
   /**
-   * Diagnostics the run collected. {@link toDiagnosticAttributes} picks what is sent of each problem.
+   * Diagnostics the run collected. Each problem is sent as its code, severity, plugin, pointer shape, and the
+   * wrapped error's class, code, and Kubb stack frames, never its message.
    */
   diagnostics?: Array<Diagnostic>
 }
@@ -77,7 +78,14 @@ export function isDisabled(): boolean {
 
 /** Tracks one command run for the running CLI version; returns the reporter the command calls once it knows how it ended. */
 export function trackRun({ command, hrStart }: { command: TelemetryCommand; hrStart: [number, number] }): (result: RunResult) => Promise<void> {
-  return (result) => sendTelemetry(buildOtlpPayload({ command, duration: Math.round(getElapsedMs(hrStart)), ...result }))
+  return async (result) => {
+    if (isDisabled()) return
+    try {
+      await sendTelemetry(buildOtlpPayload({ command, duration: Math.round(getElapsedMs(hrStart)), ...result }))
+    } catch (_e) {
+      // Fail silently, telemetry must never break the run
+    }
+  }
 }
 
 // An enum-like option value: one word of letters and digits, such as `asConst`, `camelcase` or `zod`.
@@ -106,6 +114,10 @@ export function toOptionShape(value: unknown, depth = 0, key = ''): unknown {
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
 const KUBB_FRAME_FILE = /^(?:@kubb\/[\w.-]+|kubb)\/[\w./-]+:\d+:\d+$/
 const MAX_STACK_FRAMES = 8
+// A class a user or a private plugin defines can name their company, so only these are sent.
+const ERROR_TYPES = new Set(
+  'Error TypeError RangeError ReferenceError SyntaxError EvalError URIError AggregateError AbortError TimeoutError DiagnosticError'.split(' '),
+)
 // OpenAPI and JSON Schema keywords. Any other pointer segment is a name the user chose.
 const POINTER_KEYWORDS = new Set(
   [
@@ -127,23 +139,29 @@ export function toPointerShape(pointer: string): string {
   const segments = pointer
     .slice(hash + 1)
     .split('/')
-    .map((segment) => (segment === '' || POINTER_KEYWORDS.has(segment) || /^\d+$/.test(segment) ? segment : '*'))
+    .map((segment) => (segment === '' || POINTER_KEYWORDS.has(segment) || /^\d{1,4}$/.test(segment) ? segment : '*'))
   return `${hash > 0 ? '<file>' : ''}${hash === -1 ? '' : '#'}${segments.join('/')}`
 }
 
 /**
  * The Kubb and `node:` frames of a stack, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`.
- * A run of other frames becomes one `<external>`.
+ * A run of other frames becomes one `<external>`. Keeps the first eight lines, and returns `undefined`
+ * for a stack without frames.
  */
-export function toStackShape(stack: string | undefined): string | undefined {
+export function toStackShape(stack: unknown): string | undefined {
+  if (typeof stack !== 'string') return undefined
   const frames: Array<string> = []
-  for (const line of stack?.split('\n') ?? []) {
+  for (const line of stack.split('\n')) {
     const frame = line.trim().replaceAll('\\', '/')
     if (!frame.startsWith('at ')) continue
     // pnpm nests the package under `.pnpm/<name>/node_modules`, so the last one wins.
     const packagePath = frame.split('/node_modules/').slice(1).at(-1)?.replace(/\)$/, '') ?? ''
-    const name = frame.match(/^at (?:async )?([\w$.<>#]+) \(/)?.[1]
-    const internal = frame.match(/\(?(node:[\w/.-]+:\d+:\d+)\)?$/)?.[1]
+    // `Receiver.method` names the class of `this`, which can be the user's, so only the method is kept.
+    const name = frame
+      .match(/^at (?:async )?([\w$.<>#]+) \(/)?.[1]
+      ?.split('.')
+      .at(-1)
+    const internal = frame.match(/^at (?:(?:async )?[\w$.<>#]+ \()?(node:[\w/.-]+:\d+:\d+)\)?$/)?.[1]
     const shape = KUBB_FRAME_FILE.test(packagePath) ? `${name ? `${name} ` : ''}${packagePath}` : (internal ?? '<external>')
     if (frames.at(-1) !== shape) frames.push(shape)
   }
@@ -156,17 +174,17 @@ export function toStackShape(stack: string | undefined): string | undefined {
 function toDiagnosticAttributes({ code, severity, plugin, location, cause }: ProblemDiagnostic): Array<OtlpAttribute> {
   const chain = getErrorChain(cause)
   const root = chain.at(-1)
-  const errorCode = chain.map((error) => (error as { code?: unknown }).code).findLast((value) => typeof value === 'string' && ERROR_CODE.test(value))
-  const stack = toStackShape(root?.stack)
   const details = {
     code,
     severity,
     plugin,
     location: location?.kind,
-    pointer: location && 'pointer' in location ? toPointerShape(location.pointer) : undefined,
-    error_type: root && ENUM_VALUE.test(root.name) ? root.name : undefined,
-    error_code: errorCode as string | undefined,
-    stack,
+    pointer: location && 'pointer' in location && typeof location.pointer === 'string' ? toPointerShape(location.pointer) : undefined,
+    error_type: root && ERROR_TYPES.has(root.name) ? root.name : undefined,
+    error_code: chain
+      .map((error) => ('code' in error ? error.code : undefined))
+      .findLast((value): value is string => typeof value === 'string' && ERROR_CODE.test(value)),
+    stack: toStackShape(root?.stack),
   }
   return Object.entries(details).flatMap(([name, value]) => (value ? [{ key: `kubb.diagnostic.${name}`, value: { stringValue: value } }] : []))
 }
@@ -225,24 +243,24 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     },
   ]
 
-  // Messages can hold file paths or schema names, so each problem is reduced to its code, severity, and plugin.
-  // Grouping by those keeps the payload small when a large spec repeats the same warning.
-  const problems = new Map<string, { attributes: Array<OtlpAttribute>; count: number }>()
-  for (const diagnostic of diagnostics.filter(Diagnostics.isProblem)) {
-    const key = `${diagnostic.code}\0${diagnostic.severity}\0${diagnostic.plugin ?? ''}`
-    const entry = problems.get(key)
-    if (entry) entry.count++
-    else problems.set(key, { attributes: toDiagnosticAttributes(diagnostic), count: 1 })
+  // Messages can hold file paths or schema names, so `toDiagnosticAttributes` picks what is sent. Grouping by
+  // code, severity, and plugin keeps the payload small when a large spec repeats the same warning.
+  const problems = diagnostics.filter(Diagnostics.isProblem)
+  const groups = new Map<string, { details: Array<OtlpAttribute>; count: number }>()
+  for (const problem of problems) {
+    const key = `${problem.code}\0${problem.severity}\0${problem.plugin ?? ''}`
+    const group = groups.get(key) ?? { details: toDiagnosticAttributes(problem), count: 0 }
+    group.count++
+    groups.set(key, group)
   }
-  const events = [...problems.values()].map(({ attributes, count }) => ({
+  const events = [...groups.values()].map(({ details, count }) => ({
     name: 'kubb.diagnostic',
     timeUnixNano: String(endTimeNs),
-    attributes: [...attributes, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
+    attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
   }))
-  // Span events cannot be filtered on, so the error codes are span attributes too.
-  const errorCodes = [
-    ...new Set(diagnostics.filter(Diagnostics.isProblem).flatMap((diagnostic) => (diagnostic.severity === 'error' ? [diagnostic.code] : []))),
-  ].sort()
+  // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
+  // A plugin written in JavaScript can report any string as a code, and a code becomes an attribute key.
+  const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].sort()
   attributes.push(
     { key: 'kubb.errors', value: { arrayValue: { values: errorCodes.map((code) => ({ stringValue: code })) } } },
     ...errorCodes.map((code) => ({ key: `kubb.error.${code}`, value: { boolValue: true } })),

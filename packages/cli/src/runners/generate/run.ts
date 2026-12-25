@@ -64,7 +64,7 @@ export type GenerateOptions = {
 
 /**
  * Generates the configs and returns whether every build succeeded. Sends one telemetry event for the whole run,
- * with the plugins, files and diagnostics of every config that finished. Its status is `failed` when any config failed.
+ * with the plugins and files of every config that finished and the diagnostics of every config. Its status is `failed` when any config failed.
  */
 export async function generate({ configs, hooks, force, lockfile, track = true }: GenerateOptions): Promise<boolean> {
   const hrStart = process.hrtime()
@@ -80,14 +80,12 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
     })
   })
   // A config that fails before `kubb:generation:end`, such as an invalid config, is missing from `results`.
-  const early: Array<Diagnostic> = []
+  const yielded: Array<Diagnostic> = []
   let succeeded = true
   try {
-    let ended = 0
     for await (const { success, error, diagnostics } of Kubb.generate(configs, { hooks, force, lockfile })) {
       if (error) await Diagnostics.emit(hooks, error)
-      if (results.length === ended) early.push(...diagnostics)
-      ended = results.length
+      yielded.push(...diagnostics)
       succeeded &&= success
     }
   } finally {
@@ -98,7 +96,8 @@ export async function generate({ configs, hooks, force, lockfile, track = true }
         plugins: results.flatMap((result) => result.plugins),
         filesCreated: results.reduce((total, result) => total + result.filesCreated, 0),
         status: succeeded && results.every((result) => result.status === 'success') ? 'success' : 'failed',
-        diagnostics: [...results.flatMap((result) => result.diagnostics), ...early],
+        // The hook and the yield hand over the same objects, so the Set drops the repeats.
+        diagnostics: [...new Set([...results.flatMap((result) => result.diagnostics), ...yielded])],
       })
     }
   }

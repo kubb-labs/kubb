@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, toStackShape } from './telemetry.ts'
+import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, toStackShape, trackRun } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
@@ -212,6 +212,27 @@ describe('buildOtlpPayload', () => {
     expect(JSON.stringify(span)).not.toMatch(/home|petName|Pet\b/)
   })
 
+  it('leaves out a custom error class, a code that is not a code, and a pointer or stack that is not a string', () => {
+    const cause = Object.assign(new Error('boom'), { code: '/home/me/spec.yaml', name: 'AcmeBillingError', stack: ['at /home/me'] })
+    const span = getSpan({
+      status: 'failed',
+      diagnostics: [
+        { code: Diagnostics.code.pluginFailed, severity: 'error', message: 'boom', location: { kind: 'schema', pointer: undefined as never }, cause },
+        { code: 'my.custom key' as never, severity: 'error', message: 'boom' },
+      ],
+    })
+
+    expect(span.events[0]!.attributes.map((attribute) => attribute.key)).toStrictEqual([
+      'kubb.diagnostic.code',
+      'kubb.diagnostic.severity',
+      'kubb.diagnostic.location',
+      'kubb.diagnostic.count',
+    ])
+    expect(span.attributes.filter((attribute) => attribute.key.startsWith('kubb.error.')).map((attribute) => attribute.key)).toStrictEqual([
+      'kubb.error.KUBB_PLUGIN_FAILED',
+    ])
+  })
+
   it('lists the codes that failed the run as span attributes, warnings left out', () => {
     const { attributes } = getSpan({
       status: 'failed',
@@ -302,6 +323,7 @@ describe('toPointerShape', () => {
     ['#/components/schemas/Pet', '#/components/schemas/*'],
     ['#/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema', '#/paths/*/get/responses/200/content/*/schema'],
     ['#/definitions/Pet/allOf/0', '#/definitions/*/allOf/0'],
+    ['#/components/schemas/20240131', '#/components/schemas/*'],
     ['/components/schemas/Pet', '/components/schemas/*'],
     ['./shared/pets.yaml#/Pet', '<file>#/*'],
     ['https://example.com/spec.json#/components/schemas/Pet', '<file>#/components/schemas/*'],
@@ -328,7 +350,7 @@ describe('toStackShape', () => {
     expect(toStackShape(stack)).toBe(
       [
         'parse @kubb/core/dist/index.js:10:5',
-        'Object.run kubb/dist/cli.js:3:1',
+        'run kubb/dist/cli.js:3:1',
         '@kubb/kit/dist/index.js:7:9',
         '<external>',
         'node:internal/process/task_queues:105:5',
@@ -343,7 +365,35 @@ describe('toStackShape', () => {
     expect(toStackShape(stack)?.split('\n')).toHaveLength(8)
   })
 
+  it('does not read a path that holds node: as a Node.js frame', () => {
+    expect(toStackShape('Error: x\n    at fn (/home/me/my-node:acme/src/run.js:4:2)')).toBe('<external>')
+  })
+
   it.each([undefined, '', 'Error: at /home/me/spec.yaml the ref is missing'])('returns undefined for a stack without frames: %s', (stack) => {
     expect(toStackShape(stack)).toBeUndefined()
+  })
+})
+
+describe('trackRun', () => {
+  it('never throws into the run when the payload cannot be built', async () => {
+    vi.stubEnv('DO_NOT_TRACK', '')
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    const diagnostic = Object.defineProperty({ code: Diagnostics.code.unknown, message: 'boom' }, 'severity', {
+      get() {
+        throw new Error('not readable')
+      },
+    })
+    const diagnostics = [diagnostic as never]
+
+    await expect(trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'failed', diagnostics })).resolves.toBeUndefined()
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('builds no payload when telemetry is disabled', async () => {
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
+
+    await trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'success' })
+
+    expect(spawn).not.toHaveBeenCalled()
   })
 })
