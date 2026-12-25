@@ -129,9 +129,9 @@
     "@rspack/core": "^2.3.7",
     "esbuild": "^0.28.2",
     "rolldown": "^1.5.1",
-    "rollup": "^5.1.0",
-    "vite": "^8.4.4",
-    "webpack": "^5.114.1"
+    "rollup": "^5.2.0",
+    "vite": "^8.4.5",
+    "webpack": "^5.114.2"
   },
   "peerDependencies": {
     "@farmfe/core": "^1.7.0 || ^2.0.0",

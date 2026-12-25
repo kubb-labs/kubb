@@ -14,7 +14,7 @@ catalog:
   "@vitest/coverage-v8": ^5.1.2
   js-yaml: ^5.6.1
   oxfmt: ^0.83.0
-  oxlint: ^1.98.0
+  oxlint: ^1.99.0
   pretty-ms: ^10.0.0
   "tinyexec": ^1.6.0
   tsdown: ^0.23.11
@@ -36,7 +36,7 @@ pmOnFail: warn
 resolutionMode: highest
 overrides:
   # @farmfe/core 2.0.1 (dev only, already latest) pins vite ^5, which carries the vite and esbuild advisories. Farm's tests pass on vite 6.
-  "@farmfe/core>vite": ^6.4.4
+  "@farmfe/core>vite": ^6.4.6
 auditConfig:
   ignoreGhsas:
     # zod 3 under @farmfe/core 2.0.1 (dev only): farm's config schema calls zod 3 APIs that the patched zod 4.6.6 removed.
