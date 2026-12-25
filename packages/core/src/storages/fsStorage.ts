@@ -2,9 +2,19 @@ import { readdir, rename } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { listFiles, readIfExists, rm, write } from '@internals/utils'
 import { host } from '../host.ts'
-import { createStorage } from '../createStorage.ts'
+import { createStorage, type Storage } from '../createStorage.ts'
 
 const toPath = (key: string) => resolve(host.cwd(), key)
+
+const instances = new WeakSet<Storage>()
+
+/**
+ * Whether `storage` came from {@link fsStorage}, so a key is the path the file is written to. A storage that only
+ * takes the name `fs`, such as one that stages its files in another folder, is not.
+ *
+ * @internal
+ */
+export const isFsStorage = (storage: Storage): boolean => instances.has(storage)
 
 /**
  * Built-in filesystem storage driver.
@@ -33,42 +43,47 @@ const toPath = (key: string) => resolve(host.cwd(), key)
  * })
  * ```
  */
-export const fsStorage = createStorage(() => ({
-  name: 'fs',
-  async readItem(key: string) {
-    return readIfExists(toPath(key))
-  },
-  async writeItem(key: string, value: string, options?: { stored?: string | null }) {
-    await write(toPath(key), value, { sanity: false, stored: options?.stored })
-  },
-  async removeItem(key: string) {
-    await rm(toPath(key), { force: true })
-  },
-  async readKeys(base?: string) {
-    // Hidden files count, as in `memoryStorage`: `output.clean` deletes them too, and a run writes its runtime files to
-    // `.kubb`. An empty list when the base directory does not exist yet.
-    return Array.fromAsync(listFiles(toPath(base ?? '.'), { dot: true })).catch(() => [])
-  },
-  async empty(base?: string) {
-    if (!base) {
-      return
-    }
+export const fsStorage = createStorage(() => {
+  const storage: Storage = {
+    name: 'fs',
+    async readItem(key: string) {
+      return readIfExists(toPath(key))
+    },
+    async writeItem(key: string, value: string, options?: { stored?: string | null }) {
+      await write(toPath(key), value, { sanity: false, stored: options?.stored })
+    },
+    async removeItem(key: string) {
+      await rm(toPath(key), { force: true })
+    },
+    async readKeys(base?: string) {
+      // Hidden files count, as in `memoryStorage`: `output.clean` deletes them too, and a run writes its runtime files to
+      // `.kubb`. An empty list when the base directory does not exist yet.
+      return Array.fromAsync(listFiles(toPath(base ?? '.'), { dot: true })).catch(() => [])
+    },
+    async empty(base?: string) {
+      if (!base) {
+        return
+      }
 
-    const dir = toPath(base)
-    // Renaming is near instant, so the slow recursive delete of a large previous output runs
-    // alongside the next write instead of before it. Falls back to deleting in place when the
-    // rename fails (missing directory, Windows file locks).
-    const parent = dirname(dir)
-    const prefix = `.${basename(dir)}.kubb-old-`
-    try {
-      await rename(dir, join(parent, `${prefix}${process.pid}-${Date.now()}`))
-    } catch (_error) {
-      await rm(dir, { recursive: true, force: true })
-      return
-    }
-    // Deletes this run's trash plus any a killed or failed earlier run left behind, so a failed
-    // delete is retried next run instead of lingering.
-    const trash = (await readdir(parent)).filter((name) => name.startsWith(prefix))
-    void Promise.all(trash.map((name) => rm(join(parent, name), { recursive: true, force: true }))).catch(() => {})
-  },
-}))
+      const dir = toPath(base)
+      // Renaming is near instant, so the slow recursive delete of a large previous output runs
+      // alongside the next write instead of before it. Falls back to deleting in place when the
+      // rename fails (missing directory, Windows file locks).
+      const parent = dirname(dir)
+      const prefix = `.${basename(dir)}.kubb-old-`
+      try {
+        await rename(dir, join(parent, `${prefix}${process.pid}-${Date.now()}`))
+      } catch (_error) {
+        await rm(dir, { recursive: true, force: true })
+        return
+      }
+      // Deletes this run's trash plus any a killed or failed earlier run left behind, so a failed
+      // delete is retried next run instead of lingering.
+      const trash = (await readdir(parent)).filter((name) => name.startsWith(prefix))
+      void Promise.all(trash.map((name) => rm(join(parent, name), { recursive: true, force: true }))).catch(() => {})
+    },
+  }
+  instances.add(storage)
+
+  return storage
+})

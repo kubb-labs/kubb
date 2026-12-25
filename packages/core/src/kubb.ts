@@ -9,7 +9,7 @@ import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInpu
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import { type RecordedInputs, readRecordedInputs, writeRecordedInputs } from './inputsCache.ts'
-import { fsStorage } from './storages/fsStorage.ts'
+import { fsStorage, isFsStorage } from './storages/fsStorage.ts'
 import type { BuildOutput, Config, KubbGenerationEndContext, KubbHooks, UserConfig } from './types.ts'
 import type { Harness } from './harness/Harness.ts'
 import { Hookable } from './hookable.ts'
@@ -64,7 +64,9 @@ async function openLockfile({ config, enabled = true }: { config: Config; enable
 
 // What `config` last generated from on this machine. `undefined` once `kubb-lock.json` no longer holds what that run
 // recorded for its files, such as after a checkout, so the inputs of one run never vouch for the output of another.
+// Also `undefined` for a storage that puts the files somewhere other than `root`, since the record is about `root`.
 async function readRecorded({ config, lockfile }: { config: Config; lockfile: Lockfile }): Promise<RecordedInputs | undefined> {
+  if (!isFsStorage(config.storage) || !lockfile.exists) return undefined
   const recorded = await readRecordedInputs({ root: config.root, name: lockfileKey(config) })
 
   return recorded && lockfile.recordOf(recorded.files) === recorded.record ? recorded : undefined
@@ -479,13 +481,15 @@ export class Kubb {
     return processOutput({ config, outputPath: getOutputDir(this.config), hooks, signal: this.#signal })
   }
 
-  // The inputs go to a cache outside the repository: they hold the installed version of every dependency, so in
+  // The inputs go to a cache that is never committed: they hold the installed version of every dependency, so in
   // `kubb-lock.json` they would change with each dependency update.
   async #record(inputs: LockfileInputs | null): Promise<void> {
     const { config } = this
     if (!this.#lockfile) return
 
     const record = await this.#lockfile.write()
+    // A run that stages its files leaves the cache of the project alone, like the project itself.
+    if (!isFsStorage(config.storage)) return
     await writeRecordedInputs({ root: config.root, name: lockfileKey(config), inputs: inputs && record ? { ...inputs, ...record } : null })
   }
 

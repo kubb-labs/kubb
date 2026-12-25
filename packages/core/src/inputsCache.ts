@@ -4,12 +4,10 @@ import { dirname, join, relative } from 'node:path'
 import { isRecord, toPosixPath } from '@internals/utils'
 import type { LockfileRecord } from './lockfile.ts'
 import { findPackageRoots, type LockfileInputs } from './lockfileInputs.ts'
+import { resolveCacheDir } from './storages/cacheStorage.ts'
 
 // Bumped when the stored shape changes, so an older cache is discarded instead of misread.
 const CACHE_VERSION = 1
-
-// Under `node_modules`, so it is never committed: the hash holds the installed version of every dependency.
-export const INPUTS_CACHE_DIR = 'node_modules/.cache/kubb/inputs'
 
 /**
  * What a config last generated from, with what `kubb-lock.json` then recorded for the files it generated.
@@ -26,14 +24,16 @@ const isStrings = (value: unknown): value is Array<string> => Array.isArray(valu
 const isRecordedInputs = (value: unknown): value is RecordedInputs =>
   isRecord(value) && typeof value.hash === 'string' && typeof value.record === 'string' && isStrings(value.sources) && isStrings(value.files)
 
-// In the nearest folder with a `package.json`, which several roots can share, so the key holds the way to `root`.
+// In the cache of the nearest folder with a `package.json`, so it is never committed: the hash holds the installed
+// version of every dependency. Several roots can share that folder, so the key starts with the path from it to `root`.
 // One file per config, so two runs that record different configs at once never write the same file.
 async function locate({ root, name }: InputsLocation): Promise<{ file: string; key: string } | null> {
   const [nearest] = await findPackageRoots(root)
   if (!nearest) return null
 
-  const key = `${toPosixPath(relative(nearest.dir, root))}:${name}`
-  return { file: join(nearest.dir, INPUTS_CACHE_DIR, `${hash('sha256', key)}.json`), key }
+  // As JSON, so a `:` or a `/` in a name cannot make two configs share a key.
+  const key = JSON.stringify([toPosixPath(relative(nearest.dir, root)), name])
+  return { file: join(resolveCacheDir(nearest.dir), 'inputs', `${hash('sha256', key)}.json`), key }
 }
 
 /**

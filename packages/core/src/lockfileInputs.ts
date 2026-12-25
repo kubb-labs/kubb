@@ -130,7 +130,12 @@ async function isWorkspaceRoot({ dir, packageJSON }: { dir: string; packageJSON:
   return (await Promise.all(workspaceMarkers.map((marker) => isPresent(join(dir, marker))))).includes(true)
 }
 
-// Without a workspace or repository root, the walk goes up to the filesystem root.
+/**
+ * Every folder with a `package.json` from `root` up to the workspace or repository root, nearest first.
+ * Without such a root, the walk goes up to the filesystem root.
+ *
+ * @internal
+ */
 export async function findPackageRoots(root: string): Promise<Array<{ dir: string; packageJSON: string }>> {
   const roots: Array<{ dir: string; packageJSON: string }> = []
   for (let dir = resolve(root); ; dir = dirname(dir)) {

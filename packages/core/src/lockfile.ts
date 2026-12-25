@@ -24,8 +24,8 @@ export type LockfileObject = {
 }
 
 /**
- * The files one run generated, as paths from `root`, with one hash over their entries. A run's inputs
- * are stored next to it, so they stop counting once `kubb-lock.json` says something else about one of the files.
+ * The files one run generated, as paths from `root`, with one hash over their entries. The inputs cache stores a
+ * run's hash with this record, so the hash stops counting once `kubb-lock.json` says something else about one of the files.
  */
 export type LockfileRecord = { files: Array<string>; record: string }
 

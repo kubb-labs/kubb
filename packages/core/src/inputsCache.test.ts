@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { INPUTS_CACHE_DIR, readRecordedInputs, writeRecordedInputs } from './inputsCache.ts'
+import { readRecordedInputs, writeRecordedInputs } from './inputsCache.ts'
+import { resolveCacheDir } from './storages/cacheStorage.ts'
 
 describe('inputs cache', () => {
   const roots: Array<string> = []
@@ -12,14 +13,15 @@ describe('inputs cache', () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
   })
 
-  function project({ hasPackage = true } = {}) {
+  function project({ hasPackage = true, hasNodeModules = true } = {}) {
     const root = mkdtempSync(join(tmpdir(), 'kubb-cache-'))
-    roots.push(root)
     // Ends the walk up at `root`, like a repository does.
     mkdirSync(join(root, '.git'))
     if (hasPackage) writeFileSync(join(root, 'package.json'), '{}')
-
-    const dir = join(root, INPUTS_CACHE_DIR)
+    if (hasNodeModules) mkdirSync(join(root, 'node_modules'))
+    const dir = join(resolveCacheDir(root), 'inputs')
+    // The cache of a project without `node_modules` is in the OS temp directory.
+    roots.push(root, resolveCacheDir(root))
 
     return { root, dir, files: () => readdirSync(dir).map((name) => join(dir, name)) }
   }
@@ -60,14 +62,29 @@ describe('inputs cache', () => {
   it.each([
     ['a file that is not JSON', () => 'not json'],
     ['another version', (key: string) => JSON.stringify({ version: 0, key, inputs })],
-    ['the record of another config', () => JSON.stringify({ version: 1, key: ':admin', inputs })],
+    ['the record of another config', () => JSON.stringify({ version: 1, key: JSON.stringify(['', 'admin']), inputs })],
     ['a record that is not a hash with its sources and files', (key: string) => JSON.stringify({ version: 1, key, inputs: { hash: 'a' } })],
   ])('reads nothing from %s', async (_name, text) => {
     const { root, files } = project()
     await writeRecordedInputs({ root, name: 'api', inputs })
-    writeFileSync(files()[0]!, text(':api'))
+    writeFileSync(files()[0]!, text(JSON.stringify(['', 'api'])))
 
     expect(await readRecordedInputs({ root, name: 'api' })).toBeUndefined()
+  })
+
+  it('keeps a root with a colon in its path apart from a name with one', async () => {
+    const { root } = project()
+    await writeRecordedInputs({ root: join(root, 'a'), name: 'b:c', inputs })
+
+    expect(await readRecordedInputs({ root: join(root, 'a:b'), name: 'c' })).toBeUndefined()
+  })
+
+  it('records in the OS temp directory for a project without node_modules, and creates none', async () => {
+    const { root } = project({ hasNodeModules: false })
+    await writeRecordedInputs({ root, name: 'api', inputs })
+
+    expect(await readRecordedInputs({ root, name: 'api' })).toStrictEqual(inputs)
+    expect(existsSync(join(root, 'node_modules'))).toBe(false)
   })
 
   it('records nothing without a package.json', async () => {

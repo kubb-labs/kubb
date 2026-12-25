@@ -140,9 +140,9 @@ When nothing it reads changed since the last run, `kubb generate` skips the buil
 - The versions of Kubb and of the dependencies in each `package.json` from `root` up to the workspace root: the first folder with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`.
 - Every generated file on disk, and its entry in [`kubb-lock.json`](#kubb-lock).
 
-Kubb stores the first three as one hash per config under `node_modules/.cache/kubb/inputs`, in the nearest folder with a `package.json`. The hash is not in `kubb-lock.json`, so a dependency update does not change that file. A fresh checkout has no hash yet, so its first run generates.
+Kubb stores the first three as one hash per config under `node_modules/.cache/kubb/inputs`, in the nearest folder with a `package.json`. When that folder has no `node_modules`, the hash goes to the OS temp directory. The hash is not in `kubb-lock.json`, so a dependency update does not change that file. A fresh checkout has no hash yet, so its first run generates and runs `output.format` and `output.lint`.
 
-Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, a storage other than `fs`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed, unless `--force` is passed.
+Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, a storage other than `fs`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed since the last run on this machine, unless `--force` is passed.
 
 > [!WARNING]
 > Kubb misses changes to files the config imports, such as a helper module or a local plugin under the same version, to formatter or linter config files, and to a value a config function captured, such as a macro's argument. Run `kubb generate --force` after editing one.
