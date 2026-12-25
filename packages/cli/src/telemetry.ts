@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -171,36 +171,74 @@ function toDiagnosticAttributes({ code, severity, plugin, location, cause }: Pro
 
 /**
  * The `origin` remote of a git config as `host/path`, lowercase, without credentials, protocol, port, or `.git`.
- * The same repository gets the same result over HTTPS and SSH.
+ * The same repository gets the same result over HTTPS and SSH. A local path or `file://` remote gives `undefined`,
+ * since it differs per machine.
  *
  * @example
  * toRemoteSlug('[remote "origin"]\n\turl = git@github.com:Acme/Api.git') // 'github.com/acme/api'
  */
 export function toRemoteSlug(gitConfig: string): string | undefined {
-  const url = gitConfig.match(/\[remote "origin"\][^[]*?^\s*url\s*=\s*(\S+)/m)?.[1]
-  const slug = url
-    ?.replace(/^[a-z+]+:\/\//i, '')
-    .replace(/^[^@/]*@/, '')
-    .replace(/^([^/:]+):(?:\d+\/)?/, '$1/')
-    .replace(/\.git$|\/+$/g, '')
+  let inOrigin = false
+  let url: string | undefined
+  for (const line of gitConfig.split(/\r?\n/)) {
+    const section = line.match(/^\s*\[\s*([^\]]*?)\s*\]/)?.[1]
+    if (section !== undefined) inOrigin = /^remote\s+"origin"$/i.test(section)
+    else if (inOrigin) url = line.match(/^\s*url\s*=\s*"?([^"\s]+)"?\s*$/i)?.[1] ?? url
+  }
+  if (!url || /^(?:[/.~\\]|file:|[a-z]:[\\/])/i.test(url)) return undefined
+
+  // `ssh://git@host:2222/owner/name` has a port after the host. `git@host:owner/name` has the path there.
+  const hostAndPath = /^[a-z][a-z0-9+.-]*:\/\//i.test(url)
+    ? url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]+)(?::\d+)?/i, '$1')
+    : url
+        .match(/^(?:[^/@:]*@)?([^/:]+):(.+)$/)
+        ?.slice(1)
+        .join('/')
+  const slug = hostAndPath
+    ?.replace(/\/+$/, '')
+    .replace(/\.git$/i, '')
     .toLowerCase()
   return slug?.includes('/') ? slug : undefined
 }
 
 /**
+ * The folder that holds the git `config` for the repository at `dir`, or `undefined` when `dir` has no `.git`.
+ * A worktree or submodule keeps `.git` as a file that points to the real folder.
+ */
+function findGitDir(dir: string): string | undefined {
+  const dotGit = path.join(dir, '.git')
+  const stat = statSync(dotGit, { throwIfNoEntry: false })
+  if (!stat || stat.isDirectory()) return stat && dotGit
+
+  const pointer = readFileSync(dotGit, 'utf8').match(/^gitdir:\s*(.+)$/m)?.[1]
+  if (!pointer) return undefined
+  const gitDir = path.resolve(dir, pointer.trim())
+  try {
+    // A linked worktree shares the config of the main repository.
+    return path.resolve(gitDir, readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim())
+  } catch (_e) {
+    return gitDir
+  }
+}
+
+/**
  * An anonymous id for the project in `cwd`: the first 16 hex characters of the SHA-256 of its git `origin` remote.
  * It is the same on every machine and in CI, so runs of one project can be counted together.
- * `undefined` outside a git repository or without an `origin` remote.
+ * `undefined` outside a git repository or without an `origin` remote. The nearest repository decides, so a
+ * repository without a remote never gets the id of a parent repository.
  */
 export function getProjectId(cwd: string = process.cwd()): string | undefined {
-  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
-    try {
-      const slug = toRemoteSlug(readFileSync(path.join(dir, '.git', 'config'), 'utf8'))
-      return slug && createHash('sha256').update(slug).digest('hex').slice(0, 16)
-    } catch (_e) {
-      // No git config here: a worktree or submodule keeps `.git` as a file, and a parent may hold the repository.
+  try {
+    for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+      const gitDir = findGitDir(dir)
+      if (gitDir) {
+        const slug = toRemoteSlug(readFileSync(path.join(gitDir, 'config'), 'utf8'))
+        return slug && createHash('sha256').update(slug).digest('hex').slice(0, 16)
+      }
+      if (dir === path.dirname(dir)) return undefined
     }
-    if (dir === path.dirname(dir)) return undefined
+  } catch (_e) {
+    return undefined
   }
 }
 

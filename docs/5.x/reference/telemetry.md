@@ -86,7 +86,7 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 - It is the first 16 characters of the SHA-256 hash of the git `origin` remote, read from `.git/config` as `host/owner/name`.
 - A user name, password, or token in that URL is dropped before hashing.
 - The remote itself is never sent, and the hash cannot be turned back into it. Someone who already knows the remote can compute the same hash.
-- A project outside git, or without an `origin` remote, sends no ID.
+- A project outside git, without an `origin` remote, or with a local path as remote sends no ID.
 
 Kubb sends no user, machine, or session ID.
 

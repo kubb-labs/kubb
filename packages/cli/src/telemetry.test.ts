@@ -380,6 +380,9 @@ describe('toRemoteSlug', () => {
     ['https://jane:ghp_secret@github.com/acme/api', 'github.com/acme/api'],
     ['ssh://git@gitlab.acme.dev:2222/team/sub/api.git', 'gitlab.acme.dev/team/sub/api'],
     ['https://github.com/acme/api/', 'github.com/acme/api'],
+    ['https://github.com/acme/api.git/', 'github.com/acme/api'],
+    ['"https://jane:ghp_secret@github.com/acme/api.git"', 'github.com/acme/api'],
+    ['git@gitlab.acme.dev:123/api.git', 'gitlab.acme.dev/123/api'],
   ])('reads %s as %s', (url, expected) => {
     expect(toRemoteSlug(`[core]\n\tbare = false\n[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`)).toBe(expected)
   })
@@ -388,6 +391,10 @@ describe('toRemoteSlug', () => {
     ['no remote', '[core]\n\tbare = false\n'],
     ['another remote only', '[remote "upstream"]\n\turl = git@github.com:acme/api.git\n'],
     ['a local path', '[remote "origin"]\n\turl = backup\n'],
+    ['an absolute path', '[remote "origin"]\n\turl = /srv/git/api.git\n'],
+    ['a relative path', '[remote "origin"]\n\turl = ../api.git\n'],
+    ['a file URL', '[remote "origin"]\n\turl = file:///srv/git/api.git\n'],
+    ['a Windows path', '[remote "origin"]\n\turl = C:\\git\\api.git\n'],
   ])('returns undefined for %s', (_name, config) => {
     expect(toRemoteSlug(config)).toBeUndefined()
   })
@@ -410,6 +417,32 @@ describe('getProjectId', () => {
 
       await writeFile(join(root, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:acme/api.git\n')
       expect(getProjectId(root)).toBe(id)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reads uppercase section and key names', () => {
+    expect(toRemoteSlug('[REMOTE "origin"]\n\tURL = git@github.com:acme/api.git\n')).toBe('github.com/acme/api')
+  })
+
+  it('follows a .git file to the shared config of a worktree, and never falls through to a parent repository', async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const root = await mkdtemp(join(tmpdir(), 'kubb-project-'))
+    try {
+      await mkdir(join(root, '.git', 'worktrees', 'feature'), { recursive: true })
+      await writeFile(join(root, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:acme/api.git\n')
+      await writeFile(join(root, '.git', 'worktrees', 'feature', 'commondir'), '../..\n')
+      await mkdir(join(root, 'worktree'))
+      await writeFile(join(root, 'worktree', '.git'), `gitdir: ${join(root, '.git', 'worktrees', 'feature')}\n`)
+      await mkdir(join(root, 'nested', '.git'), { recursive: true })
+      await writeFile(join(root, 'nested', '.git', 'config'), '[core]\n\tbare = false\n')
+
+      expect(getProjectId(join(root, 'worktree'))).toBe(getProjectId(root))
+      expect(getProjectId(root)).toMatch(/^[0-9a-f]{16}$/)
+      expect(getProjectId(join(root, 'nested'))).toBeUndefined()
     } finally {
       await rm(root, { recursive: true, force: true })
     }
