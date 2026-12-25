@@ -278,7 +278,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
   // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
   // A plugin written in JavaScript can report any string as a code, so only code-shaped ones are listed.
   const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].sort()
-  if (errorCodes.length) attributes.push({ key: 'kubb.errors', value: { stringValue: errorCodes.join(',') } })
+  if (errorCodes.length) attributes.push({ key: 'kubb.error_codes', value: { stringValue: errorCodes.join(',') } })
 
   return {
     resourceSpans: [
@@ -292,7 +292,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
         },
         scopeSpans: [
           {
-            scope: { name: 'kubb-core', version },
+            scope: { name: 'kubb-cli', version },
             spans: [
               {
                 traceId,

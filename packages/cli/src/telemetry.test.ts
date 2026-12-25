@@ -227,7 +227,7 @@ describe('buildOtlpPayload', () => {
       'kubb.diagnostic.location',
       'kubb.diagnostic.count',
     ])
-    expect(span.attributes.find((attribute) => attribute.key === 'kubb.errors')?.value).toStrictEqual({ stringValue: 'KUBB_PLUGIN_FAILED' })
+    expect(span.attributes.find((attribute) => attribute.key === 'kubb.error_codes')?.value).toStrictEqual({ stringValue: 'KUBB_PLUGIN_FAILED' })
   })
 
   it.each([
@@ -260,7 +260,7 @@ describe('buildOtlpPayload', () => {
     })
 
     expect(attributes.filter((attribute) => attribute.key.startsWith('kubb.error'))).toStrictEqual([
-      { key: 'kubb.errors', value: { stringValue: 'KUBB_INPUT_NOT_FOUND,KUBB_REF_NOT_FOUND' } },
+      { key: 'kubb.error_codes', value: { stringValue: 'KUBB_INPUT_NOT_FOUND,KUBB_REF_NOT_FOUND' } },
     ])
   })
 
@@ -271,6 +271,8 @@ describe('buildOtlpPayload', () => {
       value: { stringValue: 'kubb' },
     })
     const [span] = resourceSpan!.scopeSpans[0]!.spans
+
+    expect(resourceSpan!.scopeSpans[0]!.scope.name).toBe('kubb-cli')
     expect(span!.name).toBe('generate')
     expect(span!.status?.code).toBe(2)
     expect(span!.traceId).toMatch(/^[0-9a-f]{32}$/)
