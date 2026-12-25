@@ -9,6 +9,14 @@ outline: 2
 
 # Changelog
 
+## v5.43.1 — Unreleased
+
+### @kubb/cli
+
+#### Features
+
+- Telemetry sends anonymous crash details: each `kubb.diagnostic` event adds the location kind, the pointer's shape with names replaced by `*`, the wrapped error's class and code, and the Kubb and Node.js stack frames. `kubb.errors` lists the error codes, and a failed `kubb validate`, a failed `kubb studio`, and a config that fails to load send their diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
+
 ## v5.43.0 — Dec 23, 2026
 
 ### @kubb/core
