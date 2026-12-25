@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import process from 'node:process'
 import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '@kubb/core'
 import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
@@ -200,83 +199,6 @@ function toDiagnosticAttributes({ code, severity, plugin, location, cause }: Pro
   ]
 }
 
-/**
- * The `origin` remote of a git config as `host/path`, lowercase, without credentials, protocol, port, or `.git`.
- * The same repository gets the same result over HTTPS and SSH. A local path or `file://` remote gives `undefined`,
- * since it differs per machine.
- *
- * @example
- * toRemoteSlug('[remote "origin"]\n\turl = git@github.com:Acme/Api.git') // 'github.com/acme/api'
- */
-export function toRemoteSlug(gitConfig: string): string | undefined {
-  let inOrigin = false
-  let url: string | undefined
-  for (const line of gitConfig.split(/\r?\n/)) {
-    const section = line.match(/^\s*\[\s*([^\]]*?)\s*\]/)?.[1]
-    if (section !== undefined) {
-      inOrigin = /^remote\s+"origin"$/i.test(section)
-      continue
-    }
-    if (inOrigin) url = line.match(/^\s*url\s*=\s*"?([^"\s]+)"?\s*$/i)?.[1] ?? url
-  }
-  if (!url || /^(?:[/.~\\]|file:|[a-z]:[\\/])/i.test(url)) return undefined
-
-  // `ssh://git@host:2222/owner/name` has a port after the host. `git@host:owner/name` has the path there.
-  const hostAndPath = /^[a-z][a-z0-9+.-]*:\/\//i.test(url)
-    ? url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*@)?([^/:]+)(?::\d+)?/i, '$1')
-    : url
-        .match(/^(?:[^/@:]*@)?([^/:]+):(.+)$/)
-        ?.slice(1)
-        .join('/')
-  const slug = hostAndPath
-    ?.replace(/\/+$/, '')
-    .replace(/\/{2,}/g, '/')
-    .replace(/\.git$/i, '')
-    .toLowerCase()
-  return slug?.includes('/') ? slug : undefined
-}
-
-/**
- * The folder that holds the git `config` for the repository at `dir`, or `undefined` when `dir` has no `.git`.
- * A worktree or submodule keeps `.git` as a file that points to the real folder.
- */
-function findGitDir(dir: string): string | undefined {
-  const dotGit = path.join(dir, '.git')
-  const stat = statSync(dotGit, { throwIfNoEntry: false })
-  if (!stat || stat.isDirectory()) return stat && dotGit
-
-  const pointer = readFileSync(dotGit, 'utf8').match(/^gitdir:\s*(.+)$/m)?.[1]
-  if (!pointer) return undefined
-  const gitDir = path.resolve(dir, pointer.trim())
-  try {
-    // A linked worktree shares the config of the main repository.
-    return path.resolve(gitDir, readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim())
-  } catch (_e) {
-    return gitDir
-  }
-}
-
-/**
- * An anonymous id for the project in `cwd`: the first 16 hex characters of the SHA-256 of its git `origin` remote.
- * It is the same on every machine and in CI, so runs of one project can be counted together.
- * `undefined` outside a git repository or without an `origin` remote. The nearest repository decides, so a
- * repository without a remote never gets the id of a parent repository.
- */
-export function getProjectId(cwd: string = process.cwd()): string | undefined {
-  try {
-    for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
-      const gitDir = findGitDir(dir)
-      if (gitDir) {
-        const slug = toRemoteSlug(readFileSync(path.join(gitDir, 'config'), 'utf8'))
-        return slug && createHash('sha256').update(slug).digest('hex').slice(0, 16)
-      }
-      if (dir === path.dirname(dir)) return undefined
-    }
-  } catch (_e) {
-    return undefined
-  }
-}
-
 // CI providers by the environment variable each one sets. The order decides when two are set.
 const CI_PROVIDERS = {
   GITHUB_ACTIONS: 'GitHub Actions',
@@ -294,10 +216,21 @@ const CI_PROVIDERS = {
 // `process.arch` to the OpenTelemetry `host.arch` values.
 const HOST_ARCH: Record<string, string> = { x64: 'amd64', arm64: 'arm64', arm: 'arm32', ia32: 'x86', ppc64: 'ppc64', s390x: 's390x' }
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'deno'])
-// A `postGenerate` command can be any program, such as a private script, so only these names are sent.
 // `AI_AGENT` can hold any text, such as an internal agent name, so only these names are sent.
-const KNOWN_AGENTS = new Set('claude claude-code codex cursor gemini opencode replit pi auggie goose devin kiro'.split(' '))
+const KNOWN_AGENTS = new Set('claude claude-code codex cursor gemini github-copilot opencode replit pi auggie goose devin kiro amp'.split(' '))
+// A `postGenerate` command can be any program, such as a private script, so only these names are sent.
 const KNOWN_TOOLS = new Set('prettier biome oxfmt eslint oxlint dprint tsc tsgo npm npx pnpm yarn bun bunx deno node'.split(' '))
+
+/**
+ * The agent's name without what follows it, such as a version or an editor.
+ *
+ * @example
+ * toAgentName('claude-code_2-1-358_agent') // 'claude-code'
+ * toAgentName('github_copilot_vscode_agent') // 'github-copilot'
+ */
+function toAgentName(name: string | undefined): string | undefined {
+  return name?.startsWith('github_copilot') ? 'github-copilot' : name?.split('_')[0]
+}
 
 /**
  * The package manager that started the run and its major version, read from `npm_config_user_agent`.
@@ -313,8 +246,8 @@ export function getPackageManager(userAgent: string | undefined = process.env.np
 }
 
 /**
- * The attributes that describe where the CLI runs: runtime, operating system, CI, Docker, package manager, AI agent,
- * and the project ID. Every value is from a fixed list, a version number, or the hash from {@link getProjectId}.
+ * The attributes that describe where the CLI runs: runtime, operating system, CI, Docker, package manager, and AI agent.
+ * Every value is from a fixed list or a version number.
  */
 function getEnvironmentAttributes(): Array<OtlpAttribute> {
   const agent = getAgentProfile()
@@ -330,9 +263,7 @@ function getEnvironmentAttributes(): Array<OtlpAttribute> {
     'kubb.ci_name': ciName,
     'kubb.package_manager': packageManager.name,
     'kubb.package_manager_version': packageManager.version,
-    // An agent can put its version in the name, such as `claude-code_2-1-358_agent`.
-    'kubb.agent': agent.isAgent ? allow(agent.name?.split('_')[0], (name) => KNOWN_AGENTS.has(name)) : undefined,
-    'kubb.project_id': getProjectId(),
+    'kubb.agent': agent.isAgent ? allow(toAgentName(agent.name), (name) => KNOWN_AGENTS.has(name)) : undefined,
   }
   return [
     ...Object.entries(strings).flatMap(([key, value]) => (value ? [{ key, value: { stringValue: value } }] : [])),

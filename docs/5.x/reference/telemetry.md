@@ -70,7 +70,6 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.package_manager`                                                      | `"npm"`, `"pnpm"`, `"yarn"`, `"bun"`, or `"deno"`, when one started the CLI                         |
 | `kubb.package_manager_version`                                              | The package manager's major version, such as `"10"`                                                 |
 | `kubb.agent`                                                                | The detected AI coding agent, such as `"claude-code"`. Only a known agent name                      |
-| `kubb.project_id`                                                           | An anonymous [project ID](#project-id), such as `"3f2a9c1b7d4e8a06"`                                |
 | `kubb.file_count`                                                           | Files generated, `0` outside `kubb generate`                                                        |
 | `kubb.operation_count`                                                      | Operations in the parsed input. Only on `kubb generate` with at least one operation or schema       |
 | `kubb.schema_count`                                                         | Schemas in the parsed input. Only on `kubb generate` with at least one operation or schema          |
@@ -103,26 +102,14 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 > [!WARNING]
 > `kubb.diagnostic.location.pointer` keeps OpenAPI and JSON Schema keywords and numbers up to four digits. Other segments become `*`, and a file or URL becomes `<file>`. A schema named after a keyword, such as `default`, is kept.
 
-## Project ID
-
-`kubb.project_id` lets Kubb count how many projects hit a problem, so one CI job that fails in a loop is not read as thousands of users.
-
-- It is the first 16 characters of the SHA-256 hash of the git `origin` remote, read from `.git/config` as `host/owner/name`.
-- A user name, password, or token in that URL is dropped before hashing.
-- The remote itself is never sent. The hash has no salt, so someone who knows or guesses the remote, such as a public repository, can compute the same hash.
-- A project outside git, without an `origin` remote, or with a local path as remote sends no ID.
-
-Kubb sends no user, machine, or session ID.
-
 ## What is not collected
 
 - The spec contents
 - The input path, project root, or generated file names
 - Source code or generated code
 - Diagnostic and error messages, or stack traces
-- The git remote, branch, or commit
-- A user, machine, or session identifier
+- A user, machine, or project identifier
 
 Object keys in `kubb.plugin_options` are the exception: they are sent as written, such as file paths used as keys.
 
-Telemetry reads `.git/config` for the project ID (in a worktree or submodule also the `.git` file and `commondir`) and `~/.kubb/telemetry.json` for the `kubb telemetry` setting. It checks whether `/.dockerenv` exists. It reads environment variables only to detect CI, the package manager, an AI agent, debug mode, and the opt-out. A `postGenerate` command is never sent, only the name of a known tool.
+Telemetry reads no credential files. It reads `~/.kubb/telemetry.json` for the `kubb telemetry` setting. It checks whether `/.dockerenv` exists. It reads environment variables only to detect CI, the package manager, an AI agent, debug mode, and the opt-out. A `postGenerate` command is never sent, only the name of a known tool.
