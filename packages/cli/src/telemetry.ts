@@ -34,7 +34,7 @@ export type RunResult = {
   filesCreated?: number
   /**
    * Diagnostics the run collected. Each problem is sent as its code, severity, plugin, pointer shape, and the
-   * wrapped error's class, code, and Kubb stack frames, never its message.
+   * wrapped error's class and code, never its message.
    */
   diagnostics?: Array<Diagnostic>
 }
@@ -114,10 +114,6 @@ export function toOptionShape(value: unknown, depth = 0, key = ''): unknown {
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
 // A Node.js error code: a system code such as `ENOENT` or `EAI_AGAIN`, or an `ERR_` code. A code a plugin made up can name its owner.
 const NODE_ERROR_CODE = /^(?:E[A-Z0-9]{2,15}|EAI_[A-Z]{2,15}|(?:UND_)?ERR_[A-Z0-9_]{1,56})$/
-// The file of a stack frame inside a Kubb package. pnpm nests packages, so no `node_modules` may follow.
-const KUBB_FRAME = /\/node_modules\/((?:@kubb\/[\w.-]+|kubb)(?!.*\/node_modules\/)\/[\w./-]+:\d+:\d+)\)?$/
-const NODE_FRAME = /^\s*at (?:[^(]* \()?(node:[\w/.-]+:\d+:\d+)\)?$/
-const MAX_STACK_FRAMES = 8
 // A class a user or a private plugin defines can name their company, so only these are sent.
 const ERROR_TYPES = new Set(
   'Error TypeError RangeError ReferenceError SyntaxError EvalError URIError AggregateError AbortError TimeoutError DiagnosticError'.split(' '),
@@ -138,7 +134,8 @@ const POINTER_KEYWORDS = new Set(
  * toPointerShape('#/components/schemas/Pet') // '#/components/schemas/*'
  * toPointerShape('./pets.yaml#/Pet') // '<file>#/*'
  */
-export function toPointerShape(pointer: string): string {
+export function toPointerShape(pointer: unknown): string | undefined {
+  if (typeof pointer !== 'string') return undefined
   const hash = pointer.indexOf('#')
   const segments = pointer
     .slice(hash + 1)
@@ -147,20 +144,9 @@ export function toPointerShape(pointer: string): string {
   return `${hash > 0 ? '<file>' : ''}${hash === -1 ? '' : '#'}${segments.join('/')}`
 }
 
-/**
- * The Kubb and `node:` frames of a stack as `file:line:column`, such as `@kubb/adapter-oas/dist/index.js:120:11`.
- * A run of other frames becomes one `<external>`. Keeps the first eight lines, and returns `undefined`
- * for a stack without frames.
- */
-export function toStackShape(stack: unknown): string | undefined {
-  if (typeof stack !== 'string') return undefined
-  const frames = stack
-    .replaceAll('\\', '/')
-    .split('\n')
-    .filter((line) => line.trimStart().startsWith('at '))
-    .map((line) => line.match(KUBB_FRAME)?.[1] ?? line.match(NODE_FRAME)?.[1] ?? '<external>')
-    .filter((frame, index, all) => frame !== all[index - 1])
-  return frames.slice(0, MAX_STACK_FRAMES).join('\n') || undefined
+/** `value` when it is a string that passes `test`. Anything else could hold a name or a path. */
+function allow(value: unknown, test: (value: string) => boolean): string | undefined {
+  return typeof value === 'string' && test(value) ? value : undefined
 }
 
 /**
@@ -174,10 +160,9 @@ function toDiagnosticAttributes({ code, severity, plugin, location, cause }: Pro
     severity,
     plugin,
     location: location?.kind,
-    pointer: location && 'pointer' in location && typeof location.pointer === 'string' ? toPointerShape(location.pointer) : undefined,
-    error_type: root && ERROR_TYPES.has(root.name) ? root.name : undefined,
-    error_code: typeof root?.code === 'string' && NODE_ERROR_CODE.test(root.code) ? root.code : undefined,
-    stack: toStackShape(root?.stack),
+    pointer: location && 'pointer' in location ? toPointerShape(location.pointer) : undefined,
+    error_type: allow(root?.name, (name) => ERROR_TYPES.has(name)),
+    error_code: allow(root?.code, (code) => NODE_ERROR_CODE.test(code)),
   }
   return Object.entries(details).flatMap(([name, value]) => (value ? [{ key: `kubb.diagnostic.${name}`, value: { stringValue: value } }] : []))
 }

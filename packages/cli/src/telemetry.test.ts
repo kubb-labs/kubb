@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, toStackShape, trackRun } from './telemetry.ts'
+import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, trackRun } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
@@ -205,15 +205,14 @@ describe('buildOtlpPayload', () => {
         { key: 'kubb.diagnostic.pointer', value: { stringValue: '#/components/schemas/*/properties/*' } },
         { key: 'kubb.diagnostic.error_type', value: { stringValue: 'TypeError' } },
         { key: 'kubb.diagnostic.error_code', value: { stringValue: 'ERR_INVALID_ARG_TYPE' } },
-        { key: 'kubb.diagnostic.stack', value: { stringValue: '@kubb/adapter-oas/dist/index.js:120:11\n<external>' } },
         { key: 'kubb.diagnostic.count', value: { intValue: 1 } },
       ],
     ])
     expect(JSON.stringify(span)).not.toMatch(/home|petName|Pet\b/)
   })
 
-  it('leaves out a custom error class, a code that is not a code, and a pointer or stack that is not a string', () => {
-    const cause = Object.assign(new Error('boom'), { code: '/home/me/spec.yaml', name: 'AcmeBillingError', stack: ['at /home/me'] })
+  it('leaves out a custom error class, a code that is not a code, and a pointer that is not a string', () => {
+    const cause = Object.assign(new Error('boom'), { code: '/home/me/spec.yaml', name: 'AcmeBillingError' })
     const span = getSpan({
       status: 'failed',
       diagnostics: [
@@ -349,51 +348,6 @@ describe('toPointerShape', () => {
     ['', ''],
   ])('reduces %s to %s', (pointer, expected) => {
     expect(toPointerShape(pointer)).toBe(expected)
-  })
-})
-
-describe('toStackShape', () => {
-  it('keeps Kubb and Node.js frames and folds every other run of frames into <external>', () => {
-    const stack = [
-      'Error: could not read /home/me/secret.yaml',
-      '    at parse (file:///home/me/app/node_modules/@kubb/core/dist/index.js:10:5)',
-      '    at async Object.run (C:\\Users\\me\\app\\node_modules\\kubb\\dist\\cli.js:3:1)',
-      '    at /home/me/app/node_modules/.pnpm/@kubb+kit@5.0.0/node_modules/@kubb/kit/dist/index.js:7:9',
-      '    at userHook (/home/me/app/kubb.config.ts:4:2)',
-      '    at helper (/home/me/app/node_modules/@acme/private-plugin/dist/index.js:1:1)',
-      '    at node:internal/process/task_queues:105:5',
-      '    at ModuleJob.run (node:internal/modules/esm/module_job:274:25)',
-    ].join('\n')
-
-    expect(toStackShape(stack)).toBe(
-      [
-        '@kubb/core/dist/index.js:10:5',
-        'kubb/dist/cli.js:3:1',
-        '@kubb/kit/dist/index.js:7:9',
-        '<external>',
-        'node:internal/process/task_queues:105:5',
-        'node:internal/modules/esm/module_job:274:25',
-      ].join('\n'),
-    )
-  })
-
-  it('keeps the first eight frames', () => {
-    const stack = Array.from({ length: 12 }, (_, index) => `    at step (/app/node_modules/@kubb/core/dist/index.js:${index + 1}:1)`).join('\n')
-
-    expect(toStackShape(stack)?.split('\n')).toHaveLength(8)
-  })
-
-  it('does not read a path that holds node: as a Node.js frame', () => {
-    expect(toStackShape('Error: x\n    at fn (/home/me/my-node:acme/src/run.js:4:2)')).toBe('<external>')
-    expect(toStackShape('Error: x\n    at fn (/home/me/ node:acme/src/run.js:4:2)')).toBe('<external>')
-  })
-
-  it('does not keep a package nested inside a Kubb package', () => {
-    expect(toStackShape('Error: x\n    at fn (/app/node_modules/@kubb/core/node_modules/acme/index.js:1:1)')).toBe('<external>')
-  })
-
-  it.each([undefined, '', 'Error: at /home/me/spec.yaml the ref is missing'])('returns undefined for a stack without frames: %s', (stack) => {
-    expect(toStackShape(stack)).toBeUndefined()
   })
 })
 

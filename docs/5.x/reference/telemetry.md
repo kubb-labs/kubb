@@ -67,7 +67,6 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.diagnostic.pointer`                                            | The pointer's shape, such as `#/components/schemas/*`                              |
 | `kubb.diagnostic.error_type`                                         | The built-in class of the error it wraps, such as `TypeError`                      |
 | `kubb.diagnostic.error_code`                                         | The Node.js code of the error it wraps, such as `ENOENT` or `ERR_INVALID_ARG_TYPE` |
-| `kubb.diagnostic.stack`                                              | The Kubb and Node.js frames of that error's stack                                  |
 | `kubb.diagnostic.count`                                              | How often it was reported                                                          |
 
 A `kubb.diagnostic` event that counts several reports takes its location, pointer, and error fields from the first.
@@ -79,8 +78,6 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 
 > [!WARNING]
 > `kubb.diagnostic.pointer` keeps OpenAPI and JSON Schema keywords and numbers up to four digits, also when one is a name you chose, such as a schema named `default`. Other segments become `*`, and a file or URL becomes `<file>`.
->
-> `kubb.diagnostic.stack` keeps up to eight lines: frames from `kubb`, `@kubb/*`, and `node:`, as `file:line:column`, such as `@kubb/adapter-oas/dist/index.js:120:11`. A run of other frames becomes one `<external>`.
 
 ## What is not collected
 
@@ -88,7 +85,7 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 - The input path, project root, or generated file names
 - Source code or generated code
 - Diagnostic and error messages, which can hold paths or schema names
-- Stack frames outside Kubb and Node.js
+- Stack traces
 - A user, machine, or project identifier
 
 Object keys in `kubb.plugin_options` are the exception: they are sent as written, such as file paths used as keys.

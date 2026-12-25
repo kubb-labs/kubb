@@ -15,7 +15,7 @@ outline: 2
 
 #### Features
 
-- Telemetry sends anonymous crash details: where a diagnostic points and the wrapped error's class, code, and Kubb stack frames. The error codes are also span attributes, `kubb.errors` and `kubb.error.<code>`. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
+- Telemetry sends anonymous crash details: where a diagnostic points and the wrapped error's class and code. The error codes are also span attributes, `kubb.errors` and `kubb.error.<code>`. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ### @kubb/adapter-oas
 
