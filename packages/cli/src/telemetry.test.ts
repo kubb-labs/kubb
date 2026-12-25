@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { Diagnostics, Harness } from '@kubb/core'
 import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape } from './telemetry.ts'
+import { buildOtlpPayload, isDisabled, SENDER_SCRIPT, sendTelemetry, toOptionShape, toPointerShape, trackRun } from './telemetry.ts'
 import type { OtlpPayloadOptions } from './telemetry.ts'
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
@@ -175,6 +175,95 @@ describe('buildOtlpPayload', () => {
     expect(JSON.stringify(span)).not.toContain('/home/me')
   })
 
+  it('sends where a problem points and what its cause was, without names, paths, or messages', () => {
+    const cause = Object.assign(new TypeError("Cannot read properties of undefined (reading 'petName')"), { code: 'ERR_INVALID_ARG_TYPE' })
+    cause.stack = [
+      "TypeError: Cannot read properties of undefined (reading 'petName')",
+      '    at resolveRef (/home/me/app/node_modules/.pnpm/@kubb+adapter-oas@5.0.0/node_modules/@kubb/adapter-oas/dist/index.js:120:11)',
+      '    at myGenerator (/home/me/app/kubb.config.ts:4:2)',
+    ].join('\n')
+    const span = getSpan({
+      status: 'failed',
+      diagnostics: [
+        {
+          code: Diagnostics.code.pluginFailed,
+          severity: 'error',
+          message: 'plugin-ts crashed in /home/me/app',
+          plugin: 'plugin-ts',
+          location: { kind: 'schema', pointer: '#/components/schemas/Pet/properties/petName' },
+          cause: new Error('wrapper', { cause }),
+        },
+      ],
+    })
+
+    expect(span.events.map((event) => event.attributes)).toStrictEqual([
+      [
+        { key: 'kubb.diagnostic.code', value: { stringValue: 'KUBB_PLUGIN_FAILED' } },
+        { key: 'kubb.diagnostic.severity', value: { stringValue: 'error' } },
+        { key: 'kubb.diagnostic.plugin', value: { stringValue: 'plugin-ts' } },
+        { key: 'kubb.diagnostic.location', value: { stringValue: 'schema' } },
+        { key: 'kubb.diagnostic.pointer', value: { stringValue: '#/components/schemas/*/properties/*' } },
+        { key: 'kubb.diagnostic.error_type', value: { stringValue: 'TypeError' } },
+        { key: 'kubb.diagnostic.error_code', value: { stringValue: 'ERR_INVALID_ARG_TYPE' } },
+        { key: 'kubb.diagnostic.count', value: { intValue: 1 } },
+      ],
+    ])
+    expect(JSON.stringify(span)).not.toMatch(/home|petName|Pet\b/)
+  })
+
+  it('leaves out a custom error class, a code that is not a code, and a pointer that is not a string', () => {
+    const cause = Object.assign(new Error('boom'), { code: '/home/me/spec.yaml', name: 'AcmeBillingError' })
+    const span = getSpan({
+      status: 'failed',
+      diagnostics: [
+        { code: Diagnostics.code.pluginFailed, severity: 'error', message: 'boom', location: { kind: 'schema', pointer: undefined as never }, cause },
+        { code: 'my.custom key' as never, severity: 'error', message: 'boom' },
+      ],
+    })
+
+    expect(span.events[0]!.attributes.map((attribute) => attribute.key)).toStrictEqual([
+      'kubb.diagnostic.code',
+      'kubb.diagnostic.severity',
+      'kubb.diagnostic.location',
+      'kubb.diagnostic.count',
+    ])
+    expect(span.attributes.find((attribute) => attribute.key === 'kubb.errors')?.value).toStrictEqual({ stringValue: 'KUBB_PLUGIN_FAILED' })
+  })
+
+  it.each([
+    ['ENOENT', 'ENOENT'],
+    ['EAI_AGAIN', 'EAI_AGAIN'],
+    ['ERR_MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND'],
+    ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT'],
+    ['ACME_BILLING_FAILED', undefined],
+    ['E_ACME', undefined],
+  ])('sends the error code %s only when it is a Node.js code', (code, expected) => {
+    const span = getSpan({
+      status: 'failed',
+      diagnostics: [{ code: Diagnostics.code.pluginFailed, severity: 'error', message: 'boom', cause: Object.assign(new Error('boom'), { code }) }],
+    })
+
+    expect(span.events[0]!.attributes.find((attribute) => attribute.key === 'kubb.diagnostic.error_code')?.value).toStrictEqual(
+      expected && { stringValue: expected },
+    )
+  })
+
+  it('lists the codes that failed the run as span attributes, warnings left out', () => {
+    const { attributes } = getSpan({
+      status: 'failed',
+      diagnostics: [
+        { code: Diagnostics.code.refNotFound, severity: 'error', message: 'a' },
+        { code: Diagnostics.code.refNotFound, severity: 'error', message: 'b' },
+        { code: Diagnostics.code.inputNotFound, severity: 'error', message: 'c' },
+        { code: Diagnostics.code.deprecated, severity: 'warning', message: 'd' },
+      ],
+    })
+
+    expect(attributes.filter((attribute) => attribute.key.startsWith('kubb.error'))).toStrictEqual([
+      { key: 'kubb.errors', value: { stringValue: 'KUBB_INPUT_NOT_FOUND,KUBB_REF_NOT_FOUND' } },
+    ])
+  })
+
   it('builds a valid OTLP trace payload with status code 2 for a failed run', () => {
     const [resourceSpan] = payload({ plugins: [{ name: 'plugin-ts', options: { output: { path: 'types' } } }], status: 'failed' }).resourceSpans
     expect(resourceSpan!.resource.attributes).toContainEqual({
@@ -239,5 +328,45 @@ describe('SENDER_SCRIPT', () => {
       'https://otlp.kubb.dev/v1/traces',
       expect.objectContaining({ method: 'POST', body: '{"resourceSpans":[]}', headers: expect.objectContaining({ 'Kubb-Telemetry-Source': 'kubb-cli' }) }),
     )
+  })
+})
+
+describe('toPointerShape', () => {
+  it.each([
+    ['#/components/schemas/Pet', '#/components/schemas/*'],
+    ['#/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema', '#/paths/*/get/responses/200/content/*/schema'],
+    ['#/definitions/Pet/allOf/0', '#/definitions/*/allOf/0'],
+    ['#/components/schemas/20240131', '#/components/schemas/*'],
+    ['/components/schemas/Pet', '/components/schemas/*'],
+    ['./shared/pets.yaml#/Pet', '<file>#/*'],
+    ['https://example.com/spec.json#/components/schemas/Pet', '<file>#/components/schemas/*'],
+    ['pets.yaml', '*'],
+    ['', ''],
+  ])('reduces %s to %s', (pointer, expected) => {
+    expect(toPointerShape(pointer)).toBe(expected)
+  })
+})
+
+describe('trackRun', () => {
+  it('never throws into the run when the payload cannot be built', async () => {
+    vi.stubEnv('DO_NOT_TRACK', '')
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
+    const diagnostic = Object.defineProperty({ code: Diagnostics.code.unknown, message: 'boom' }, 'severity', {
+      get() {
+        throw new Error('not readable')
+      },
+    })
+    const diagnostics = [diagnostic as never]
+
+    await expect(trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'failed', diagnostics })).resolves.toBeUndefined()
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('builds no payload when telemetry is disabled', async () => {
+    vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
+
+    await trackRun({ command: 'generate', hrStart: process.hrtime() })({ status: 'success' })
+
+    expect(spawn).not.toHaveBeenCalled()
   })
 })

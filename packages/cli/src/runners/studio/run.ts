@@ -535,8 +535,9 @@ export async function runStudio(
 
     await report({ status: 'success' })
   } catch (error) {
-    await report({ status: 'failed' })
-    console.error(Diagnostics.format(Diagnostics.from(error)).join('\n'))
+    const diagnostic = Diagnostics.from(error)
+    await report({ status: 'failed', diagnostics: [diagnostic] })
+    console.error(Diagnostics.format(diagnostic).join('\n'))
     process.exitCode = exitCodeOf(error)
   }
 }

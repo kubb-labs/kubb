@@ -9,6 +9,20 @@ outline: 2
 
 # Changelog
 
+## v5.43.1 — Unreleased
+
+### @kubb/cli
+
+#### Features
+
+- Telemetry sends anonymous failure details: where a diagnostic points and the error's class and Node.js code. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
+
+### @kubb/adapter-oas
+
+#### Features
+
+- `KUBB_INPUT_NOT_FOUND` prints the file system error as `caused by`, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
+
 ## v5.43.0 — Dec 23, 2026
 
 ### @kubb/core

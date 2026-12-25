@@ -18,7 +18,7 @@ import {
   resolveMeta,
   type UserConfig,
 } from '@kubb/core'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import * as config from '../../config.ts'
 import { createRichLines } from '../../__tests__/richLines.ts'
 import * as telemetry from '../../telemetry.ts'
@@ -30,7 +30,11 @@ import * as utils from './utils.ts'
 
 // The update check reads `KUBB_HOME`, so a notice stored by a real run never leaks into these tests.
 const kubbHome = mkdtempSync(join(tmpdir(), 'kubb-cli-home-'))
-beforeEach(() => void vi.stubEnv('KUBB_HOME', kubbHome))
+beforeEach(() => {
+  vi.stubEnv('KUBB_HOME', kubbHome)
+  // A failing run sends an event, and a test must not send a real one.
+  vi.stubEnv('KUBB_DISABLE_TELEMETRY', '1')
+})
 afterEach(() => void vi.unstubAllEnvs())
 afterAll(() => rmSync(kubbHome, { recursive: true, force: true }))
 
@@ -370,9 +374,14 @@ describe('shared schemas', () => {
   })
 })
 
+/** The code of each diagnostic a run handed to telemetry. */
+function sentCodes(report: Mock<(result: telemetry.RunResult) => Promise<void>>): Array<string> {
+  return report.mock.calls.flatMap(([result]) => (result.diagnostics ?? []).map((diagnostic) => diagnostic.code))
+}
+
 describe('telemetry', () => {
   it('sends one event for a run of several configs, failed when one of them failed', async () => {
-    const report = vi.fn(async () => {})
+    const report = vi.fn(async (_result: telemetry.RunResult) => {})
     using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
     const spec = (name: string, ref: string) =>
       ({
@@ -397,9 +406,20 @@ describe('telemetry', () => {
       expect.objectContaining({
         status: 'failed',
         plugins: [expect.objectContaining({ name: 'plugin-pets' }), expect.objectContaining({ name: 'plugin-shop' })],
-        diagnostics: expect.arrayContaining([expect.objectContaining({ code: Diagnostics.code.refNotFound })]),
       }),
     )
+    expect(sentCodes(report).filter((code) => code === Diagnostics.code.refNotFound)).toHaveLength(1)
+  })
+
+  it('sends a failed event with the diagnostic when the config cannot load', async () => {
+    const report = vi.fn(async (_result: telemetry.RunResult) => {})
+    using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
+    const cause = new Diagnostics.Error({ code: Diagnostics.code.configFailed, severity: 'error', message: 'kubb.config.ts threw' })
+
+    await bootstrap({ fail: new Error('Config failed loading', { cause }) })
+
+    expect(trackRun).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [expect.objectContaining({ code: Diagnostics.code.configFailed })] })
   })
 })
 
@@ -417,15 +437,16 @@ describe('generate', () => {
   const invalid = () => config({ format: 'unknown' as never })
 
   it.each([
-    ['one config fails early and one succeeds', () => [invalid(), config()]],
-    ['every config fails early', () => [invalid(), invalid()]],
-  ])('sends one failed telemetry event when %s', async (_name, configs) => {
-    const report = vi.fn(async () => {})
+    ['one config fails early and one succeeds', () => [invalid(), config()], 1],
+    ['every config fails early', () => [invalid(), invalid()], 2],
+  ])('sends one failed telemetry event when %s', async (_name, configs, failures) => {
+    const report = vi.fn(async (_result: telemetry.RunResult) => {})
     using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
 
     expect(await generate({ configs: configs(), hooks: new Hookable<KubbHooks>() })).toBe(false)
     expect(trackRun).toHaveBeenCalledTimes(1)
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
+    expect(sentCodes(report).filter((code) => code === Diagnostics.code.invalidConfig)).toHaveLength(failures)
   })
 })
 
@@ -820,7 +841,7 @@ describe('check', () => {
     const spec = join(target.root, 'openapi.json')
     writeFileSync(spec, JSON.stringify(target.config.input))
     const watched = { ...target.config, input: spec } as Config
-    const report = vi.fn(async () => {})
+    const report = vi.fn(async (_result: telemetry.RunResult) => {})
     using trackRun = vi.spyOn(telemetry, 'trackRun').mockReturnValue(report)
     let rebuilt: Promise<void> | undefined
     // The watcher fires one change right away, so the session builds twice.

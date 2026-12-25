@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import os from 'node:os'
 import process from 'node:process'
-import { type Diagnostic, Diagnostics } from '@kubb/core'
-import { getElapsedMs, isCIEnvironment, runtime } from '@internals/utils'
+import { type Diagnostic, Diagnostics, type ProblemDiagnostic } from '@kubb/core'
+import { getElapsedMs, getErrorChain, isCIEnvironment, runtime } from '@internals/utils'
 import { getAgentProfile } from 'gunshi/agent'
 import { version } from '../package.json'
 import { cliHarness, TELEMETRY_URL } from './utils/harness.ts'
@@ -33,7 +33,8 @@ export type RunResult = {
   plugins?: Array<TelemetryPlugin>
   filesCreated?: number
   /**
-   * Diagnostics the run collected. Only the code, severity, and plugin of each problem leave the machine.
+   * Diagnostics the run collected. Each problem is sent as its code, severity, plugin, pointer shape, and the
+   * wrapped error's class and code, never its message.
    */
   diagnostics?: Array<Diagnostic>
 }
@@ -77,7 +78,14 @@ export function isDisabled(): boolean {
 
 /** Tracks one command run for the running CLI version; returns the reporter the command calls once it knows how it ended. */
 export function trackRun({ command, hrStart }: { command: TelemetryCommand; hrStart: [number, number] }): (result: RunResult) => Promise<void> {
-  return (result) => sendTelemetry(buildOtlpPayload({ command, duration: Math.round(getElapsedMs(hrStart)), ...result }))
+  return async (result) => {
+    if (isDisabled()) return
+    try {
+      await sendTelemetry(buildOtlpPayload({ command, duration: Math.round(getElapsedMs(hrStart)), ...result }))
+    } catch (_e) {
+      // Fail silently, telemetry must never break the run
+    }
+  }
 }
 
 // An enum-like option value: one word of letters and digits, such as `asConst`, `camelcase` or `zod`.
@@ -102,6 +110,63 @@ export function toOptionShape(value: unknown, depth = 0, key = ''): unknown {
   return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, toOptionShape(item, depth + 1, name)]))
 }
 
+// A diagnostic code such as `KUBB_REF_NOT_FOUND`.
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
+// A Node.js error code: a system code such as `ENOENT` or `EAI_AGAIN`, or an `ERR_` code. A code a plugin made up can name its owner.
+const NODE_ERROR_CODE = /^(?:E[A-Z0-9]{2,15}|EAI_[A-Z]{2,15}|(?:UND_)?ERR_[A-Z0-9_]{1,56})$/
+// A class a user or a private plugin defines can name their company, so only these are sent.
+const ERROR_TYPES = new Set(
+  'Error TypeError RangeError ReferenceError SyntaxError EvalError URIError AggregateError AbortError TimeoutError DiagnosticError'.split(' '),
+)
+// OpenAPI and JSON Schema keywords. Any other pointer segment is a name the user chose.
+const POINTER_KEYWORDS = new Set(
+  [
+    'components definitions $defs schemas responses parameters requestBodies headers examples securitySchemes links callbacks pathItems',
+    'paths webhooks servers variables get put post delete patch options head trace requestBody content schema',
+    'properties patternProperties additionalProperties items prefixItems allOf anyOf oneOf not discriminator mapping enum default',
+  ].flatMap((words) => words.split(' ')),
+)
+
+/**
+ * The shape of a JSON pointer or `$ref`: names become `*`, and a file or URL becomes `<file>`.
+ *
+ * @example
+ * toPointerShape('#/components/schemas/Pet') // '#/components/schemas/*'
+ * toPointerShape('./pets.yaml#/Pet') // '<file>#/*'
+ */
+export function toPointerShape(pointer: unknown): string | undefined {
+  if (typeof pointer !== 'string') return undefined
+  const hash = pointer.indexOf('#')
+  const segments = pointer
+    .slice(hash + 1)
+    .split('/')
+    .map((segment) => (segment === '' || POINTER_KEYWORDS.has(segment) || /^\d{1,4}$/.test(segment) ? segment : '*'))
+  return `${hash > 0 ? '<file>' : ''}${hash === -1 ? '' : '#'}${segments.join('/')}`
+}
+
+/** `value` when it is a string that passes `test`. Anything else could hold a name or a path. */
+function allow(value: unknown, test: (value: string) => boolean): string | undefined {
+  return typeof value === 'string' && test(value) ? value : undefined
+}
+
+/**
+ * The span event attributes for one problem. Messages, names, and paths are left out.
+ */
+function toDiagnosticAttributes({ code, severity, plugin, location, cause }: ProblemDiagnostic): Array<OtlpAttribute> {
+  // The innermost error is the one that was thrown first.
+  const root: (Error & { code?: unknown }) | undefined = getErrorChain(cause).at(-1)
+  const details = {
+    code,
+    severity,
+    plugin,
+    location: location?.kind,
+    pointer: location && 'pointer' in location ? toPointerShape(location.pointer) : undefined,
+    error_type: allow(root?.name, (name) => ERROR_TYPES.has(name)),
+    error_code: allow(root?.code, (code) => NODE_ERROR_CODE.test(code)),
+  }
+  return Object.entries(details).flatMap(([name, value]) => (value ? [{ key: `kubb.diagnostic.${name}`, value: { stringValue: value } }] : []))
+}
+
 /**
  * The OTLP trace payload for one run: a span named after the command whose attributes are the
  * anonymous run facts. The attribute keys are the contract with otlp.kubb.dev.
@@ -116,7 +181,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
   const pluginNames = [...new Set(plugins.map((plugin) => plugin.name))].sort()
   const agent = getAgentProfile()
 
-  const attributes = [
+  const attributes: Array<OtlpAttribute> = [
     { key: 'kubb.command', value: { stringValue: command } },
     { key: 'kubb.version', value: { stringValue: version } },
     { key: 'kubb.node_version', value: { stringValue: process.versions.node.split('.')[0] as string } },
@@ -156,25 +221,25 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     },
   ]
 
-  // Messages can hold file paths or schema names, so each problem is reduced to its code, severity, and plugin.
-  // Grouping by those keeps the payload small when a large spec repeats the same warning.
-  const problems = new Map<string, { code: string; severity: string; plugin?: string; count: number }>()
-  for (const diagnostic of diagnostics.filter(Diagnostics.isProblem)) {
-    const key = `${diagnostic.code}\0${diagnostic.severity}\0${diagnostic.plugin ?? ''}`
-    const entry = problems.get(key)
-    if (entry) entry.count++
-    else problems.set(key, { code: diagnostic.code, severity: diagnostic.severity, plugin: diagnostic.plugin, count: 1 })
+  // Messages can hold file paths or schema names, so `toDiagnosticAttributes` picks what is sent. Grouping by
+  // code, severity, and plugin keeps the payload small when a large spec repeats the same warning.
+  const problems = diagnostics.filter(Diagnostics.isProblem)
+  const groups = new Map<string, { details: Array<OtlpAttribute>; count: number }>()
+  for (const problem of problems) {
+    const key = `${problem.code}\0${problem.severity}\0${problem.plugin ?? ''}`
+    const group = groups.get(key) ?? { details: toDiagnosticAttributes(problem), count: 0 }
+    group.count++
+    groups.set(key, group)
   }
-  const events = [...problems.values()].map(({ code, severity, plugin, count }) => ({
+  const events = [...groups.values()].map(({ details, count }) => ({
     name: 'kubb.diagnostic',
     timeUnixNano: String(endTimeNs),
-    attributes: [
-      { key: 'kubb.diagnostic.code', value: { stringValue: code } },
-      { key: 'kubb.diagnostic.severity', value: { stringValue: severity } },
-      ...(plugin ? [{ key: 'kubb.diagnostic.plugin', value: { stringValue: plugin } }] : []),
-      { key: 'kubb.diagnostic.count', value: { intValue: count } },
-    ],
+    attributes: [...details, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
   }))
+  // The telemetry backend filters on span attributes, not on span events, so the error codes are repeated here.
+  // A plugin written in JavaScript can report any string as a code, so only code-shaped ones are listed.
+  const errorCodes = [...new Set(problems.filter(({ severity, code }) => severity === 'error' && ERROR_CODE.test(code)).map(({ code }) => code))].sort()
+  if (errorCodes.length) attributes.push({ key: 'kubb.errors', value: { stringValue: errorCodes.join(',') } })
 
   return {
     resourceSpans: [

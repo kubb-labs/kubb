@@ -183,10 +183,10 @@ export async function run({ input, configPath }: ValidateOptions): Promise<void>
     const adapters = [...new Set(targets.flatMap((target) => target.adapter?.name ?? []))]
     printPlainResult({ status: 'success', input, adapters, hrStart, diagnostics: [] })
   } catch (error) {
-    await report({ status: 'failed' })
+    const { diagnostic, adapterName, missingAdapter } = describeFailure({ error, current })
+    await report({ status: 'failed', diagnostics: [diagnostic] })
     // `exitCode`, not `exit()`, so the telemetry payload queued by `report` is flushed first.
     process.exitCode = exitCodeOf(error)
-    const { diagnostic, adapterName, missingAdapter } = describeFailure({ error, current })
     const positions = await locateDiagnostics({
       adapter: current?.adapter,
       input: current?.input,
