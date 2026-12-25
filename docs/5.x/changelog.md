@@ -17,6 +17,12 @@ outline: 2
 
 - Telemetry sends anonymous crash details: where a diagnostic points and the wrapped error's class, code, and Kubb stack frames. The error codes are also span attributes, `kubb.errors` and `kubb.error.<code>`. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
+### @kubb/adapter-oas
+
+#### Features
+
+- `KUBB_INPUT_NOT_FOUND` prints the file system error as `caused by`, so a missing file (`ENOENT`) reads differently from one without access (`EACCES`). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
+
 ## v5.43.0 — Dec 23, 2026
 
 ### @kubb/core

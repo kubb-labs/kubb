@@ -1,4 +1,5 @@
-import { exists, getErrorMessage, read, redactUrl, toError } from '@internals/utils'
+import { access } from 'node:fs/promises'
+import { getErrorMessage, read, redactUrl, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
 import { rememberEvents } from '../sourceLocator.ts'
@@ -199,13 +200,19 @@ export async function assertInputExists(input: string): Promise<void> {
   if (urlRegExp.test(input)) {
     return
   }
-  if (!(await exists(input))) {
+  // The file system error is kept as the cause: its code tells a missing file (`ENOENT`) from one without access (`EACCES`).
+  const cause = await access(input).then(
+    () => undefined,
+    (error: unknown) => toError(error),
+  )
+  if (cause) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.inputNotFound,
       severity: 'error',
       message: `Cannot read the file set as \`input\` (or via \`kubb generate PATH\`): ${input}`,
       help: 'Check that the path exists and is readable, then set it as `input` or pass it as `kubb generate PATH`.',
       location: { kind: 'config' },
+      cause,
     })
   }
 }

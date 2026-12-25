@@ -164,6 +164,12 @@ describe('assertInputExists', () => {
       expect(codeOf(error)).toBe(Diagnostics.code.inputNotFound)
     }
   })
+
+  it('keeps the file system error as the cause, so its code says why the file cannot be read', async () => {
+    const error = await assertInputExists('/no/such/dir/openapi.yaml').catch((thrown: unknown) => thrown)
+
+    expect(Diagnostics.isError(error) && error.diagnostic.cause).toMatchObject({ code: 'ENOENT' })
+  })
 })
 
 describe('Kubb Studio S3 input', () => {
