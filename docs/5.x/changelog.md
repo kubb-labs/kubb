@@ -9,12 +9,17 @@ outline: 2
 
 # Changelog
 
-## v5.43.1 — Unreleased
+## v5.44.0 — Unreleased
 
 ### @kubb/cli
 
 #### Features
 
+- Add `kubb telemetry status`, `enable`, and `disable` to turn telemetry on or off for a machine. See [`kubb telemetry`](/docs/5.x/reference/commands/telemetry). ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
+- `KUBB_TELEMETRY_DEBUG=1` prints the telemetry payload and sends nothing. ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
+- The telemetry notice prints once per machine instead of on every run. ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
+- Telemetry sends the CI provider, package manager, CPU architecture, the number of operations and schemas, and one `kubb.step` event per format, lint, or `postGenerate` command. ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
+- Telemetry attributes follow the OpenTelemetry names, such as `process.runtime.name` and `os.type`. `kubb.errors` is now `kubb.error_codes`, `kubb.files_created` is `kubb.file_count`, `kubb.plugins` is one comma-joined string, and a failed run has `kubb.status: "failure"`. `kubb.version`, `kubb.node_version`, and `kubb.plugin.<name>` are removed. See [What is collected](/docs/5.x/reference/telemetry#what-is-collected). ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
 - Telemetry sends anonymous failure details: where a diagnostic points and the error's class and Node.js code. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ### @kubb/adapter-oas

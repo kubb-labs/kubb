@@ -22,7 +22,7 @@ Yes. The output is plain TypeScript, with no decorators or runtime dependency on
 :::
 
 :::accordion-item{label="How do I turn off telemetry?"}
-Set `DO_NOT_TRACK=1` or `KUBB_DISABLE_TELEMETRY=1`. See [Telemetry](/docs/5.x/reference/telemetry).
+Run `kubb telemetry disable`, or set `DO_NOT_TRACK=1` or `KUBB_DISABLE_TELEMETRY=1`. To see what Kubb would send, set `KUBB_TELEMETRY_DEBUG=1`. See [Telemetry](/docs/5.x/reference/telemetry).
 :::
 
 :::accordion-item{label="Which Node.js version do I need?"}

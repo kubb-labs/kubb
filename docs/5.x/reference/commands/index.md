@@ -18,15 +18,16 @@ kubb <command> [options]
 
 ## Commands
 
-| Command                                                          | What it does                                  |
-| ---------------------------------------------------------------- | --------------------------------------------- |
-| [`kubb init`](/docs/5.x/reference/commands/init)                 | Set up a config and plugins, then generate.   |
-| [`kubb generate [input]`](/docs/5.x/reference/commands/generate) | Generate code from `kubb.config.ts`.          |
-| [`kubb validate <input>`](/docs/5.x/reference/commands/validate) | Check a spec without generating.              |
-| [`kubb add [ids...]`](/docs/5.x/reference/commands/add)          | Install extensions from the registry.         |
-| [`kubb update [ids...]`](/docs/5.x/reference/commands/update)    | Update extensions to the pinned version.      |
-| [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)    | Remove plugins or parsers and uninstall them. |
-| [`kubb studio [action]`](/docs/5.x/reference/commands/studio)    | Connect the project to Kubb Studio.           |
+| Command                                                             | What it does                                  |
+| ------------------------------------------------------------------- | --------------------------------------------- |
+| [`kubb init`](/docs/5.x/reference/commands/init)                    | Set up a config and plugins, then generate.   |
+| [`kubb generate [input]`](/docs/5.x/reference/commands/generate)    | Generate code from `kubb.config.ts`.          |
+| [`kubb validate <input>`](/docs/5.x/reference/commands/validate)    | Check a spec without generating.              |
+| [`kubb add [ids...]`](/docs/5.x/reference/commands/add)             | Install extensions from the registry.         |
+| [`kubb update [ids...]`](/docs/5.x/reference/commands/update)       | Update extensions to the pinned version.      |
+| [`kubb remove [ids...]`](/docs/5.x/reference/commands/remove)       | Remove plugins or parsers and uninstall them. |
+| [`kubb studio [action]`](/docs/5.x/reference/commands/studio)       | Connect the project to Kubb Studio.           |
+| [`kubb telemetry [action]`](/docs/5.x/reference/commands/telemetry) | Show, enable, or disable telemetry.           |
 
 ## Extension commands {#extension-commands}
 
@@ -60,9 +61,10 @@ An npm pin installs as `<package>@<version>`, a GitHub release pin as `github:<o
 | Variable                         | Read by                       | What it does                                                                                                                            |
 | -------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `KUBB_DISABLE_TELEMETRY`         | all                           | `1` or `true` turns off telemetry and its notice. `DO_NOT_TRACK` does the same.                                                         |
+| `KUBB_TELEMETRY_DEBUG`           | all                           | `1` or `true` prints the [telemetry](/docs/5.x/reference/telemetry#see-what-is-sent) payload to stderr and sends nothing.               |
 | `KUBB_DEBUG`                     | all                           | `1` or `true` adds source maps to stack traces. Slows startup.                                                                          |
 | `CI`                             | all                           | Any value but `false` or `0`, or a provider variable such as `GITHUB_ACTIONS`: plain output, no update check or Studio browser pairing. |
-| `KUBB_HOME`                      | all                           | Folder for update checks and Studio credentials, state, and log. Default: `~/.kubb`.                                                    |
+| `KUBB_HOME`                      | all                           | Folder for update checks, the telemetry setting, and Studio credentials, state, and log. Default: `~/.kubb`.                            |
 | `KUBB_REGISTRY`                  | `init`, extension commands    | Registry URL: `https://`, or `http://` only on `localhost`, `127.0.0.1` or `[::1]`. Default: `https://kubb.dev/registry`.               |
 | `KUBB_TOKEN`                     | `studio build`, `studio push` | CI token for `build`, or an organization API key with `runner:push` for `push`.                                                         |
 | `KUBB_RUNNER_ID`                 | `studio push`                 | Runner that takes the spec without `--runner`.                                                                                          |

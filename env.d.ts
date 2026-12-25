@@ -18,6 +18,10 @@ declare global {
        */
       KUBB_DISABLE_TELEMETRY?: string
       /**
+       * "1" or "true" prints the telemetry payload to stderr and sends nothing.
+       */
+      KUBB_TELEMETRY_DEBUG?: string
+      /**
        * "1" or "true" turns on source maps in CLI stack traces.
        */
       KUBB_DEBUG?: string

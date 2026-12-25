@@ -2,6 +2,7 @@ import { styleText } from 'node:util'
 import dryrun from '@gunshi/plugin-dryrun'
 import { cli } from 'gunshi'
 import { isDisabled as isTelemetryDisabled } from './telemetry.ts'
+import { readTelemetrySettings, writeTelemetrySettings } from './utils/telemetrySettings.ts'
 import { isAgent } from './utils/env.ts'
 import { exitCode, exitCodeOf } from './utils/exitCode.ts'
 import { version } from '../package.json'
@@ -16,6 +17,7 @@ const commandLoaders = {
   add: () => import('./commands/add.ts'),
   update: () => import('./commands/update.ts'),
   remove: () => import('./commands/remove.ts'),
+  telemetry: () => import('./commands/telemetry.ts'),
 } as const
 
 type CommandName = keyof typeof commandLoaders
@@ -30,7 +32,7 @@ const PRINT_FLAGS = new Set<string>([...HELP_FLAGS, '--version', '-v'])
 const QUIET_FLAGS = new Set<string>([...PRINT_FLAGS, '--json'])
 
 /**
- * Entry point for the `kubb` CLI. Prints the telemetry notice unless telemetry is disabled, a quiet
+ * Entry point for the `kubb` CLI. Prints the telemetry notice once per machine unless telemetry is disabled, a quiet
  * flag is passed, or an AI coding agent runs it, then runs the given command, or `generate` when none is given.
  */
 export async function run(argv: Array<string> = process.argv.slice(2)): Promise<void> {
@@ -48,10 +50,12 @@ export async function run(argv: Array<string> = process.argv.slice(2)): Promise<
   const isJsonOutput = args.includes('--json')
 
   // stderr, so the notice never lands in a stream a script parses. An agent reads stderr too, and the notice is noise there on every run.
-  if (!isTelemetryDisabled() && !isQuietFlag && !isAgent()) {
+  // Once per machine: the notice is stored after it is printed. `kubb telemetry` prints the state itself.
+  if (name !== 'telemetry' && !isQuietFlag && !isAgent() && !isTelemetryDisabled() && !readTelemetrySettings().notifiedAt) {
     console.error(
-      `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
+      `${styleText('yellow', 'Notice:')} Kubb collects anonymous telemetry data to help improve the tool. No personal data or file contents are collected. \nTo disable, run ${styleText('cyan', 'kubb telemetry disable')} or set ${styleText('cyan', 'KUBB_DISABLE_TELEMETRY=1')}.\n`,
     )
+    writeTelemetrySettings({ notifiedAt: Date.now() })
   }
 
   // `generate` prints its own update notice.

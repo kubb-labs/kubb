@@ -2,6 +2,7 @@ import { getAgentProfile } from 'gunshi/agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { run } from './index.ts'
 import * as updateCheck from './utils/updateCheck.ts'
+import * as telemetrySettings from './utils/telemetrySettings.ts'
 import * as updateNotice from './utils/updateNotice.ts'
 
 vi.mock('gunshi/agent', () => ({ getAgentProfile: vi.fn(() => ({ isAgent: false })) }))
@@ -17,6 +18,9 @@ describe('run', () => {
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('KUBB_DISABLE_TELEMETRY', '')
     vi.stubEnv('CI', '')
+    // Keeps every run away from the real `~/.kubb/telemetry.json`.
+    vi.spyOn(telemetrySettings, 'readTelemetrySettings').mockReturnValue({})
+    vi.spyOn(telemetrySettings, 'writeTelemetrySettings').mockReturnValue(true)
     // Keeps every run away from the real update check, which reads ~/.kubb and calls npm.
     vi.spyOn(updateNotice, 'startUpdateNotice').mockReturnValue({ print: async () => {} })
   })
@@ -48,10 +52,50 @@ describe('run', () => {
     expect(process.exitCode).toBe(2)
   })
 
-  it('prints the telemetry notice for a person', async () => {
+  it('prints the telemetry notice for a person and stores that it did', async () => {
     await run(['--nope'])
 
     expect(stderr.join('\n')).toContain('Kubb collects anonymous telemetry data')
+    expect(telemetrySettings.writeTelemetrySettings).toHaveBeenCalledWith({ notifiedAt: expect.any(Number) })
+  })
+
+  it('leaves the telemetry notice out once this machine has seen it', async () => {
+    vi.mocked(telemetrySettings.readTelemetrySettings).mockReturnValue({ notifiedAt: 1 })
+
+    await run(['--nope'])
+
+    expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')
+  })
+
+  it('leaves the telemetry notice out after kubb telemetry disable', async () => {
+    vi.mocked(telemetrySettings.readTelemetrySettings).mockReturnValue({ enabled: false })
+
+    await run(['--nope'])
+
+    expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')
+  })
+
+  it.each([
+    [['telemetry'], {}, 'Telemetry is enabled on this machine.', undefined],
+    [['telemetry', 'status'], { enabled: false }, 'Telemetry is disabled on this machine.', undefined],
+    [['telemetry', 'disable'], { enabled: false }, 'Telemetry is disabled on this machine.', { enabled: false }],
+    [['telemetry', 'enable'], { enabled: true }, 'Telemetry is enabled on this machine.', { enabled: true }],
+  ])('runs kubb %j', async (argv, stored, message, written) => {
+    vi.mocked(telemetrySettings.readTelemetrySettings).mockReturnValue(stored)
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await run(argv)
+
+    expect(log.mock.calls.flat().join('\n')).toContain(message)
+    expect(stderr.join('\n')).not.toContain('Kubb collects anonymous telemetry data')
+    expect(vi.mocked(telemetrySettings.writeTelemetrySettings).mock.calls).toStrictEqual(written ? [[written]] : [])
+  })
+
+  it('ends kubb telemetry with an unknown action with exit code 2', async () => {
+    await run(['telemetry', 'pause'])
+
+    expect(process.exitCode).toBe(2)
+    expect(telemetrySettings.writeTelemetrySettings).not.toHaveBeenCalled()
   })
 
   it('leaves the telemetry notice out when an AI coding agent runs it', async () => {
