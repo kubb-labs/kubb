@@ -15,7 +15,10 @@ export const INPUTS_CACHE_PATH = 'node_modules/.cache/kubb/inputs.json'
  */
 export type RecordedInputs = LockfileInputs & LockfileRecord
 
-type Location = { root: string; name: string }
+/**
+ * Where a config generates: its `root`, and the `name` its inputs are recorded under.
+ */
+export type InputsLocation = { root: string; name: string }
 
 const isStrings = (value: unknown): value is Array<string> => Array.isArray(value) && value.every((item) => typeof item === 'string')
 
@@ -23,7 +26,7 @@ const isRecordedInputs = (value: unknown): value is RecordedInputs =>
   isRecord(value) && typeof value.hash === 'string' && typeof value.record === 'string' && isStrings(value.sources) && isStrings(value.files)
 
 // In the nearest folder with a `package.json`, which several roots can share, so the key holds the way to `root`.
-async function locate({ root, name }: Location): Promise<{ file: string; key: string } | null> {
+async function locate({ root, name }: InputsLocation): Promise<{ file: string; key: string } | null> {
   const [nearest] = await findPackageRoots(root)
   if (!nearest) return null
 
@@ -43,7 +46,7 @@ async function readEntries(file: string): Promise<Record<string, unknown>> {
 /**
  * What the config called `name` last generated from at `root`. `undefined` when no run recorded it on this machine.
  */
-export async function readRecordedInputs(location: Location): Promise<RecordedInputs | undefined> {
+export async function readRecordedInputs(location: InputsLocation): Promise<RecordedInputs | undefined> {
   const found = await locate(location)
   if (!found) return undefined
 
@@ -55,7 +58,7 @@ export async function readRecordedInputs(location: Location): Promise<RecordedIn
 /**
  * Records what the config called `name` generated from at `root`, and drops that record when `inputs` is `null`.
  */
-export async function writeRecordedInputs({ inputs, ...location }: Location & { inputs: RecordedInputs | null }): Promise<void> {
+export async function writeRecordedInputs({ inputs, ...location }: InputsLocation & { inputs: RecordedInputs | null }): Promise<void> {
   try {
     const found = await locate(location)
     if (!found) return
