@@ -71,7 +71,7 @@ Each event is an [OpenTelemetry OTLP](https://opentelemetry.io/docs/languages/sd
 | `kubb.diagnostic.stack`                                              | The Kubb and Node.js frames of that error's stack                                  |
 | `kubb.diagnostic.count`                                              | How often it was reported                                                          |
 
-When a code is reported more than once, the first report supplies the location, pointer, and error fields.
+A code reported more than once takes its location, pointer, and error fields from the first report.
 
 The resource attributes are `service.name: "kubb"`, `service.version`, and `telemetry.sdk.language: "nodejs"`. The request headers are `Kubb-Telemetry-Version: 1` and `Kubb-Telemetry-Source: kubb-cli`.
 
@@ -79,9 +79,9 @@ The resource attributes are `service.name: "kubb"`, `service.version`, and `tele
 > `kubb.plugin_options` holds the options' shape. Booleans, numbers, and enum-like strings (one word of letters and digits, up to 32 characters, such as `asConst`) keep their value. Other values become their type name, so `output.path` becomes `"string"`, an array `"array"`, a function `"function"`, and an object nested four or more levels `"object"`. A string under a secret-like key, such as `token` or `apiKey`, is always `"string"`.
 
 > [!WARNING]
-> `kubb.diagnostic.pointer` holds a JSON pointer's shape. OpenAPI and JSON Schema keywords and numbers keep their value. Every other segment becomes `*`, and a file or URL before the `#` becomes `<file>`.
+> `kubb.diagnostic.pointer` keeps OpenAPI and JSON Schema keywords and numbers. Other segments become `*`, and a file or URL becomes `<file>`.
 >
-> `kubb.diagnostic.stack` holds up to eight frames. A frame inside `kubb` or an `@kubb/*` package keeps its function, file, line, and column, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. A Node.js internal keeps its `node:` location. Other frames, such as your own code, become `<external>`.
+> `kubb.diagnostic.stack` keeps up to eight frames from `kubb`, `@kubb/*`, and `node:`, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. Other frames become `<external>`.
 
 ## What is not collected
 

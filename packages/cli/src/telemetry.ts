@@ -104,7 +104,6 @@ export function toOptionShape(value: unknown, depth = 0, key = ''): unknown {
 
 // An error code such as `ENOENT` or `ERR_MODULE_NOT_FOUND`.
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{1,63}$/
-// A stack frame's file inside a Kubb package, with its line and column.
 const KUBB_FRAME_FILE = /^(?:@kubb\/[\w.-]+|kubb)\/[\w./-]+:\d+:\d+$/
 const MAX_STACK_FRAMES = 8
 // OpenAPI and JSON Schema keywords. Any other pointer segment is a name the user chose.
@@ -117,8 +116,7 @@ const POINTER_KEYWORDS = new Set(
 )
 
 /**
- * The shape of a JSON pointer or `$ref`. Keywords and numbers keep their value. Every other segment becomes
- * `*`, and a file or URL before the `#` becomes `<file>`.
+ * The shape of a JSON pointer or `$ref`: names become `*`, and a file or URL becomes `<file>`.
  *
  * @example
  * toPointerShape('#/components/schemas/Pet') // '#/components/schemas/*'
@@ -134,16 +132,15 @@ export function toPointerShape(pointer: string): string {
 }
 
 /**
- * The frames of a stack that are safe to send. A frame inside a Kubb package keeps its function, file, line,
- * and column, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`. A Node.js internal keeps its
- * `node:` location. A run of other frames becomes one `<external>`.
+ * The Kubb and `node:` frames of a stack, such as `resolveRef @kubb/adapter-oas/dist/index.js:120:11`.
+ * A run of other frames becomes one `<external>`.
  */
 export function toStackShape(stack: string | undefined): string | undefined {
   const frames: Array<string> = []
   for (const line of stack?.split('\n') ?? []) {
     const frame = line.trim().replaceAll('\\', '/')
     if (!frame.startsWith('at ')) continue
-    // The last `node_modules` wins, since pnpm nests the package under `.pnpm/<name>/node_modules`.
+    // pnpm nests the package under `.pnpm/<name>/node_modules`, so the last one wins.
     const packagePath = frame.split('/node_modules/').slice(1).at(-1)?.replace(/\)$/, '') ?? ''
     const name = frame.match(/^at (?:async )?([\w$.<>#]+) \(/)?.[1]
     const internal = frame.match(/\(?(node:[\w/.-]+:\d+:\d+)\)?$/)?.[1]
@@ -229,8 +226,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
   ]
 
   // Messages can hold file paths or schema names, so each problem is reduced to its code, severity, and plugin.
-  // Grouping by those keeps the payload small when a large spec repeats the same warning. A group takes
-  // its details from its first problem.
+  // Grouping by those keeps the payload small when a large spec repeats the same warning.
   const problems = new Map<string, { attributes: Array<OtlpAttribute>; count: number }>()
   for (const diagnostic of diagnostics.filter(Diagnostics.isProblem)) {
     const key = `${diagnostic.code}\0${diagnostic.severity}\0${diagnostic.plugin ?? ''}`
@@ -243,7 +239,7 @@ export function buildOtlpPayload({ command, duration, status, plugins = [], file
     timeUnixNano: String(endTimeNs),
     attributes: [...attributes, { key: 'kubb.diagnostic.count', value: { intValue: count } }],
   }))
-  // Span events cannot be filtered on, so the codes that failed the run are span attributes too.
+  // Span events cannot be filtered on, so the error codes are span attributes too.
   const errorCodes = [
     ...new Set(diagnostics.filter(Diagnostics.isProblem).flatMap((diagnostic) => (diagnostic.severity === 'error' ? [diagnostic.code] : []))),
   ].sort()
