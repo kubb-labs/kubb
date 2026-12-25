@@ -5,7 +5,7 @@ import { host } from './host.ts'
 import { type Diagnostic, type DiagnosticError, Diagnostics } from './diagnostics.ts'
 import type { Storage } from './createStorage.ts'
 import { detectSharedSchemas, type SharedSchemas } from './detectSharedSchemas.ts'
-import { serializeConfig, hashInputs, type LockfileInputs } from './lockfileInputs.ts'
+import { serializeConfig, hashInputs, outputToolPackages, type LockfileInputs } from './lockfileInputs.ts'
 import { Driver } from './driver.ts'
 import { createLockfile, type Lockfile } from './lockfile.ts'
 import { fsStorage } from './storages/fsStorage.ts'
@@ -66,7 +66,7 @@ async function satisfiesLockfile({ config, lockfile }: { config: Config; lockfil
   const configText = recorded && serializeConfig(config)
   if (!recorded || !configText) return false
 
-  return (await hashInputs({ root: config.root, configText, sources: recorded.sources }))?.hash === recorded.hash
+  return (await hashInputs({ root: config.root, configText, sources: recorded.sources, tools: outputToolPackages(config.output) }))?.hash === recorded.hash
 }
 
 // Throws `KUBB_CLEAN_ROOT` when a directory `output.clean` empties is the project root or a parent of it.
@@ -484,7 +484,7 @@ export class Kubb {
     const recorded = readSources({ ...config, sources })
     if (!this.#lockfile || !configText || !recorded) return null
 
-    return hashInputs({ root: config.root, configText, sources: recorded, since })
+    return hashInputs({ root: config.root, configText, sources: recorded, tools: outputToolPackages(config.output), since })
   }
 
   // Drops the formatter and linter when the inputs and every file are unchanged.

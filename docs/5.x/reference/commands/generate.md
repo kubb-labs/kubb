@@ -137,7 +137,7 @@ When nothing it reads changed since the last run, `kubb generate` skips the buil
 
 - The config, with the source of every function in it.
 - The spec and every local `$ref` file.
-- The versions of Kubb and of the dependencies in each `package.json` from `root` up to the workspace root: the first folder with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`.
+- The versions of Kubb, of each dependency that depends on Kubb or ships a `kubb-extension.json`, and of the tools set in `output.format` and `output.lint`. Kubb reads them from each `package.json` from `root` up to the workspace root: the first folder with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`.
 - Every generated file on disk.
 
 Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, a storage other than `fs`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed, unless `--force` is passed.
@@ -149,13 +149,13 @@ Kubb always generates for a URL or git input, a spec that references a URL, an a
 
 Every run that writes files writes `kubb-lock.json` to `root`. Commit it with the generated files, and do not edit it: after a merge conflict, run `kubb generate`. `--check` and `--dry-run` read it, so they work on a fresh checkout without a formatter. Without it, `--check` reports formatted files as out of date. [Keep generated diffs reviewable](/docs/5.x/how-to/recipes#reviewable-diffs) collapses it in pull requests.
 
-| Field                   | Value                                                                                                                                                                                         |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lockfileVersion`       | The format version. Kubb ignores a file with another version.                                                                                                                                 |
-| `inputs.<name>.hash`    | SHA-256 of the config, the package versions, and the `sources` content. `<name>` is the config's `name`, else its `output.path`. The whole `inputs.<name>` entry is left out for a URL input. |
-| `inputs.<name>.sources` | The spec and the local files it references, as paths from `root`.                                                                                                                             |
-| `files.<path>.source`   | SHA-256 of the generated code, keyed by its path from `root`.                                                                                                                                 |
-| `files.<path>.output`   | SHA-256 of the file after `output.format`, `output.lint`, and `output.postGenerate`.                                                                                                          |
+| Field                   | Value                                                                                                                                                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lockfileVersion`       | The format version. Kubb ignores a file with another version.                                                                                                                                                                       |
+| `inputs.<name>.hash`    | SHA-256 of the config, the `sources` content, and the versions of Kubb, its extensions, and the output tools. `<name>` is the config's `name`, else its `output.path`. The whole `inputs.<name>` entry is left out for a URL input. |
+| `inputs.<name>.sources` | The spec and the local files it references, as paths from `root`.                                                                                                                                                                   |
+| `files.<path>.source`   | SHA-256 of the generated code, keyed by its path from `root`.                                                                                                                                                                       |
+| `files.<path>.output`   | SHA-256 of the file after `output.format`, `output.lint`, and `output.postGenerate`.                                                                                                                                                |
 
 Hashes count line endings as `\n`.
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as installedPackages from './installedPackages.ts'
-import { serializeConfig, hashInputs } from './lockfileInputs.ts'
+import { serializeConfig, hashInputs, outputToolPackages } from './lockfileInputs.ts'
 import type { Config } from './types.ts'
 
 // `exists` as under Bun, where it is `false` for a directory.
@@ -66,6 +66,18 @@ describe('serializeConfig', () => {
   })
 })
 
+describe('outputToolPackages', () => {
+  it.each([
+    ['no tool', { format: false, lint: false } as const, []],
+    ['the named tools', { format: 'prettier', lint: 'eslint' } as const, ['prettier', 'eslint']],
+    ['one package for a tool that formats and lints', { format: 'biome', lint: 'biome' } as const, ['@biomejs/biome']],
+    ['every tool auto can pick', { format: 'auto', lint: false } as const, ['oxfmt', '@biomejs/biome', 'prettier']],
+    ['no package for bun', { format: 'bun', lint: 'bun' } as const, []],
+  ])('returns %s', (_name, output, expected) => {
+    expect(outputToolPackages(output)).toStrictEqual(expected)
+  })
+})
+
 describe('hashInputs', () => {
   const roots: Array<string> = []
 
@@ -94,7 +106,7 @@ describe('hashInputs', () => {
   it.each([
     ['a source file', (root: string) => void writeFileSync(join(root, 'openapi.yaml'), 'openapi: 3.1.0'), '{}'],
     ['the config', () => {}, '{"output":{}}'],
-    ['an installed package', (root: string) => void writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { vitest: '*' } })), '{}'],
+    ['a Kubb package', (root: string) => void writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@kubb/plugin-ts': '*' } })), '{}'],
   ])('changes when %s changes', async (_name, change, configText) => {
     const root = project()
     const sources = ['openapi.yaml']
@@ -117,7 +129,7 @@ describe('hashInputs', () => {
     const root = join(workspace, 'packages', 'api')
     mkdirSync(root, { recursive: true })
     const before = await hashInputs({ root, configText: '{}', sources: [] })
-    writeFileSync(join(workspace, 'package.json'), JSON.stringify({ dependencies: { vitest: '*' } }))
+    writeFileSync(join(workspace, 'package.json'), JSON.stringify({ dependencies: { '@kubb/plugin-ts': '*' } }))
 
     expect(before).not.toBeNull()
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
@@ -140,19 +152,53 @@ describe('hashInputs', () => {
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(before?.hash)
   })
 
-  it('changes when an install changes the version of a dependency', async () => {
+  /** A project with `name` installed at 1.0.0, and a way to install another version of it. */
+  function installedProject({ name, manifest = {} }: { name: string; manifest?: Record<string, unknown> }) {
     const root = project()
-    const installed = join(root, 'node_modules', 'left-pad')
+    const installed = join(root, 'node_modules', name)
     mkdirSync(installed, { recursive: true })
-    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { 'left-pad': '^1.0.0' } }))
-    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.0.0' }))
-    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.0.0"}')
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { [name]: '^1.0.0' } }))
+    const install = (version: string) => {
+      writeFileSync(join(installed, 'package.json'), JSON.stringify({ name, version, ...manifest }))
+      // A different length per version, so the change shows even where file times are coarse.
+      writeFileSync(join(root, 'package-lock.json'), JSON.stringify({ version }))
+    }
+    install('1.0.0')
+
+    return { root, install }
+  }
+
+  it.each([
+    ['a Kubb package', { name: '@kubb/plugin-ts' }],
+    ['a package that depends on Kubb', { name: 'acme-plugin', manifest: { peerDependencies: { '@kubb/core': '*' } } }],
+  ])('changes when an install changes the version of %s', async (_name, options) => {
+    const { root, install } = installedProject(options)
     const before = await hashInputs({ root, configText: '{}', sources: [] })
-    writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'left-pad', version: '1.1.0' }))
-    // A different length, so the change shows even where file times are coarse.
-    writeFileSync(join(root, 'package-lock.json'), '{"version":"1.10.0"}')
+    install('1.10.0')
 
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
+  })
+
+  it('is the same when an install changes the version of a dependency that does not generate', async () => {
+    const { root, install } = installedProject({ name: 'left-pad' })
+    const before = await hashInputs({ root, configText: '{}', sources: [] })
+    install('1.10.0')
+
+    expect(before).not.toBeNull()
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(before?.hash)
+  })
+
+  it('counts the formatter only for an output that runs it', async () => {
+    const { root, install } = installedProject({ name: 'oxfmt' })
+    const tools = outputToolPackages({ format: 'oxfmt', lint: false })
+    const before = {
+      without: await hashInputs({ root, configText: '{}', sources: [] }),
+      with: await hashInputs({ root, configText: '{}', sources: [], tools }),
+    }
+    install('1.10.0')
+
+    expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).toBe(before.without?.hash)
+    expect((await hashInputs({ root, configText: '{}', sources: [], tools }))?.hash).not.toBe(before.with?.hash)
   })
 
   it('changes when a linked workspace package changes its version without an install', async () => {
@@ -162,9 +208,9 @@ describe('hashInputs', () => {
     mkdirSync(join(root, 'node_modules', '@acme'), { recursive: true })
     symlinkSync(linked, join(root, 'node_modules', '@acme', 'lib'), 'dir')
     writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@acme/lib': 'workspace:*' } }))
-    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.0.0' }))
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.0.0', peerDependencies: { kubb: '*' } }))
     const before = await hashInputs({ root, configText: '{}', sources: [] })
-    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0' }))
+    writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0', peerDependencies: { kubb: '*' } }))
 
     expect((await hashInputs({ root, configText: '{}', sources: [] }))?.hash).not.toBe(before?.hash)
   })
@@ -177,7 +223,7 @@ describe('hashInputs', () => {
       mkdirSync(join(root, 'node_modules', '@acme'), { recursive: true })
       symlinkSync(linked, join(root, 'node_modules', '@acme', 'lib'), 'dir')
       writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@acme/lib': 'workspace:*' } }))
-      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version }))
+      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version, peerDependencies: { kubb: '*' } }))
       return { root, linked }
     }
     const expected = await hashInputs({ root: linkedProject('1.1.0').root, configText: '{}', sources: [] })
@@ -185,7 +231,7 @@ describe('hashInputs', () => {
     const readInstalledPackageDirs = installedPackages.readInstalledPackageDirs
     using spy = vi.spyOn(installedPackages, 'readInstalledPackageDirs').mockImplementationOnce(async (options) => {
       const installed = await readInstalledPackageDirs(options)
-      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0' }))
+      writeFileSync(join(linked, 'package.json'), JSON.stringify({ name: '@acme/lib', version: '1.1.0', peerDependencies: { kubb: '*' } }))
       return installed
     })
 
