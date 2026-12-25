@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
 import { access, readFile, stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
-import { readIfExists, toPosixPath } from '@internals/utils'
+import { FORMATTER_PREFERENCE, LINTER_PREFERENCE, readIfExists, toPosixPath } from '@internals/utils'
 import { version as kubbVersion } from '../package.json'
 import { readInstalledPackageDirs } from './installedPackages.ts'
 import type { Config } from './types.ts'
@@ -67,7 +67,6 @@ const installState = [
 
 // The npm package of each tool `output.format` and `output.lint` can run. `bun` is not an installed package.
 const toolPackages: Record<string, string> = { prettier: 'prettier', biome: '@biomejs/biome', oxfmt: 'oxfmt', eslint: 'eslint', oxlint: 'oxlint' }
-const autoTools = { format: ['oxfmt', 'biome', 'prettier'], lint: ['oxlint', 'biome', 'eslint'] }
 
 /**
  * The packages of the formatter and linter `output` runs over the generated files. `'auto'` counts each tool it can pick.
@@ -76,24 +75,12 @@ const autoTools = { format: ['oxfmt', 'biome', 'prettier'], lint: ['oxlint', 'bi
  * `outputToolPackages({ format: 'biome', lint: false }) // ['@biomejs/biome']`
  */
 export function outputToolPackages({ format, lint }: Pick<Config['output'], 'format' | 'lint'>): Array<string> {
-  const tools = [...(format === 'auto' ? autoTools.format : [format]), ...(lint === 'auto' ? autoTools.lint : [lint])]
+  const tools = [...(format === 'auto' ? FORMATTER_PREFERENCE : [format]), ...(lint === 'auto' ? LINTER_PREFERENCE : [lint])]
 
   return [...new Set(tools.flatMap((tool) => (tool && Object.hasOwn(toolPackages, tool) ? [toolPackages[tool]!] : [])))]
 }
 
 const isKubbPackage = (name: string): boolean => name === 'kubb' || name.startsWith('@kubb/')
-
-// A package that depends on Kubb is a plugin, an adapter, or a parser, whatever its name.
-function dependsOnKubb(text: string | null | undefined): boolean {
-  try {
-    const manifest = JSON.parse(text ?? '') as Record<string, unknown>
-    return [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies].some(
-      (record) => typeof record === 'object' && record !== null && Object.keys(record).some(isKubbPackage),
-    )
-  } catch {
-    return false
-  }
-}
 
 // `generates` marks a package that takes part in generating: Kubb itself, or an extension of it.
 type InstalledVersion = { name: string; id: string; generates: boolean }
@@ -105,12 +92,17 @@ async function readManifestTexts(manifests: Array<string>): Promise<Array<string
   return Promise.all(manifests.map((file) => readFile(file, 'utf8').catch(() => null)))
 }
 
-function versionIn(text: string | null | undefined): string | undefined {
+// The version in the text of a `package.json`, and whether the package depends on Kubb: then it is a plugin, an
+// adapter, or a parser, whatever its name.
+function readManifest(text: string | null | undefined): { version?: string; dependsOnKubb: boolean } {
   try {
-    const { version } = JSON.parse(text ?? '') as { version?: unknown }
-    return typeof version === 'string' ? version : undefined
+    const { version, dependencies, peerDependencies, optionalDependencies } = JSON.parse(text ?? '') as Record<string, unknown>
+    const dependsOnKubb = [dependencies, peerDependencies, optionalDependencies].some(
+      (record) => typeof record === 'object' && record !== null && Object.keys(record).some(isKubbPackage),
+    )
+    return { version: typeof version === 'string' ? version : undefined, dependsOnKubb }
   } catch {
-    return undefined
+    return { dependsOnKubb: false }
   }
 }
 
@@ -209,8 +201,8 @@ async function readPackageVersions({ root, tools }: { root: string; tools: Array
       // Versions come from the same read as the cached state, so a manifest edited in between cannot pin an old version.
       const textOf = new Map(manifests.map((file, index) => [file, texts[index]]))
       const versions = installed.map(({ package: name, dir, manifest }): InstalledVersion => {
-        const text = dir ? textOf.get(join(dir, 'package.json')) : undefined
-        return { name, id: `${name}@${versionIn(text)}`, generates: isKubbPackage(name) || Boolean(manifest) || dependsOnKubb(text) }
+        const { version, dependsOnKubb } = readManifest(dir ? textOf.get(join(dir, 'package.json')) : undefined)
+        return { name, id: `${name}@${version}`, generates: isKubbPackage(name) || Boolean(manifest) || dependsOnKubb }
       })
       return { versions, manifests, manifestState: JSON.stringify(texts) }
     },
