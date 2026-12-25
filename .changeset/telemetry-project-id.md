@@ -1,5 +1,5 @@
 ---
-'@kubb/cli': patch
+'@kubb/cli': minor
 ---
 
 Telemetry changes:

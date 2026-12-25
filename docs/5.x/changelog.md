@@ -9,7 +9,7 @@ outline: 2
 
 # Changelog
 
-## v5.43.1 — Unreleased
+## v5.44.0 — Unreleased
 
 ### @kubb/cli
 
