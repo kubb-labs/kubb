@@ -140,7 +140,7 @@ When nothing it reads changed since the last run, `kubb generate` skips the buil
 - The versions of Kubb and of the dependencies in each `package.json` from `root` up to the workspace root: the first folder with a `pnpm-workspace.yaml`, a `.git`, or a `package.json` that sets `workspaces`.
 - Every generated file on disk, and its entry in [`kubb-lock.json`](#kubb-lock).
 
-Kubb stores the first three as one hash in `node_modules/.cache/kubb/inputs.json`, in the nearest folder with a `package.json`. The hash is not in `kubb-lock.json`, so a dependency update does not change that file. A fresh checkout has no hash yet, so its first run generates.
+Kubb stores the first three as one hash per config under `node_modules/.cache/kubb/inputs`, in the nearest folder with a `package.json`. The hash is not in `kubb-lock.json`, so a dependency update does not change that file. A fresh checkout has no hash yet, so its first run generates.
 
 Kubb always generates for a URL or git input, a spec that references a URL, an adapter that does not list the files it read, no `package.json` in or above `root`, `output.postGenerate`, a storage other than `fs`, or `--watch`, `--check`, or `--dry-run`. Such a run still skips `output.format` and `output.lint` when nothing changed, unless `--force` is passed.
 

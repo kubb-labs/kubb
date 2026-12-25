@@ -827,10 +827,11 @@ describe('Kubb#generate', () => {
     const root = path.dirname(path.dirname(project.filePath))
 
     const lockfile = JSON.parse(fs.readFileSync(path.join(root, 'kubb-lock.json'), 'utf8')) as Record<string, unknown>
-    const cache = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/.cache/kubb/inputs.json'), 'utf8')) as { inputs: Record<string, unknown> }
+    const cacheDir = path.join(root, 'node_modules/.cache/kubb/inputs')
+    const caches = fs.readdirSync(cacheDir).map((name) => JSON.parse(fs.readFileSync(path.join(cacheDir, name), 'utf8')) as { key: string })
 
     expect(Object.keys(lockfile)).toStrictEqual(['lockfileVersion', 'files'])
-    expect(Object.keys(cache.inputs)).toStrictEqual([':gen'])
+    expect(caches.map(({ key }) => key)).toStrictEqual([':gen'])
   })
 
   it('is not up to date once kubb-lock.json holds another record of the generated files', async () => {

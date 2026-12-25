@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { hash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { isRecord, toPosixPath } from '@internals/utils'
 import type { LockfileRecord } from './lockfile.ts'
@@ -8,7 +9,7 @@ import { findPackageRoots, type LockfileInputs } from './lockfileInputs.ts'
 const CACHE_VERSION = 1
 
 // Under `node_modules`, so it is never committed: the hash holds the installed version of every dependency.
-export const INPUTS_CACHE_PATH = 'node_modules/.cache/kubb/inputs.json'
+export const INPUTS_CACHE_DIR = 'node_modules/.cache/kubb/inputs'
 
 /**
  * What a config last generated from, with what `kubb-lock.json` then recorded for the files it generated.
@@ -26,33 +27,30 @@ const isRecordedInputs = (value: unknown): value is RecordedInputs =>
   isRecord(value) && typeof value.hash === 'string' && typeof value.record === 'string' && isStrings(value.sources) && isStrings(value.files)
 
 // In the nearest folder with a `package.json`, which several roots can share, so the key holds the way to `root`.
+// One file per config, so two runs that record different configs at once never write the same file.
 async function locate({ root, name }: InputsLocation): Promise<{ file: string; key: string } | null> {
   const [nearest] = await findPackageRoots(root)
   if (!nearest) return null
 
-  return { file: join(nearest.dir, INPUTS_CACHE_PATH), key: `${toPosixPath(relative(nearest.dir, root))}:${name}` }
-}
-
-async function readEntries(file: string): Promise<Record<string, unknown>> {
-  try {
-    const data: unknown = JSON.parse(await readFile(file, 'utf8'))
-
-    return isRecord(data) && data.version === CACHE_VERSION && isRecord(data.inputs) ? data.inputs : {}
-  } catch {
-    return {}
-  }
+  const key = `${toPosixPath(relative(nearest.dir, root))}:${name}`
+  return { file: join(nearest.dir, INPUTS_CACHE_DIR, `${hash('sha256', key)}.json`), key }
 }
 
 /**
  * What the config called `name` last generated from at `root`. `undefined` when no run recorded it on this machine.
  */
 export async function readRecordedInputs(location: InputsLocation): Promise<RecordedInputs | undefined> {
-  const found = await locate(location)
-  if (!found) return undefined
+  try {
+    const found = await locate(location)
+    if (!found) return undefined
 
-  const entries = await readEntries(found.file)
-  const entry = Object.hasOwn(entries, found.key) ? entries[found.key] : undefined
-  return isRecordedInputs(entry) ? entry : undefined
+    const data: unknown = JSON.parse(await readFile(found.file, 'utf8'))
+    if (!isRecord(data) || data.version !== CACHE_VERSION || data.key !== found.key) return undefined
+
+    return isRecordedInputs(data.inputs) ? data.inputs : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -62,14 +60,16 @@ export async function writeRecordedInputs({ inputs, ...location }: InputsLocatio
   try {
     const found = await locate(location)
     if (!found) return
+    if (!inputs) return await rm(found.file, { force: true })
 
-    const entries = await readEntries(found.file)
-    if (!inputs && !Object.hasOwn(entries, found.key)) return
-    delete entries[found.key]
-    if (inputs) entries[found.key] = inputs
-
+    // Written beside the file and renamed over it, so a reader never sees half a record.
+    const draft = `${found.file}.${process.pid}.${randomUUID()}.tmp`
     await mkdir(dirname(found.file), { recursive: true })
-    await writeFile(found.file, `${JSON.stringify({ version: CACHE_VERSION, inputs: entries }, null, 2)}\n`)
+    await writeFile(draft, `${JSON.stringify({ version: CACHE_VERSION, key: found.key, inputs }, null, 2)}\n`)
+    await rename(draft, found.file).catch(async (error: unknown) => {
+      await rm(draft, { force: true })
+      throw error
+    })
   } catch {
     /* the record is an optimization, so a failed write must not fail a finished build */
   }
