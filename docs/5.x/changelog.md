@@ -26,13 +26,13 @@ outline: 2
 
 #### Features
 
-- Plugins can generate code for OpenAPI webhooks and callbacks. A `Webhook` template from `kubb/kit` runs once per webhook and callback, a plugin's `kubb:plugin:visit:webhook` hook gets each one, and `ctx.webhooks` lists them. See [Webhooks and callbacks](/docs/5.x/reference/kit/ast#webhooks). ([#PR_NUMBER](https://github.com/kubb-labs/kubb/pull/PR_NUMBER))
+- Plugins can generate code for OpenAPI webhooks and callbacks. A `Webhook` template from `kubb/kit` runs once per webhook and callback, a plugin's `kubb:plugin:visit:webhook` hook gets each one, and `ctx.webhooks` lists them. See [Webhooks and callbacks](/docs/5.x/reference/kit/ast#webhooks). ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 
 ### @kubb/adapter-oas
 
 #### Features
 
-- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `webhooks` on the input node, also through a `$ref` to `components.pathItems` or `components.callbacks`. A webhook-only document parses. Operations are unchanged. ([#PR_NUMBER](https://github.com/kubb-labs/kubb/pull/PR_NUMBER))
+- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `webhooks` on the input node, also through a `$ref` to `components.pathItems` or `components.callbacks`. A webhook-only document parses. Operations are unchanged. ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 - `KUBB_INPUT_NOT_FOUND` prints the file system error as `caused by`, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ## v5.43.0 — Dec 23, 2026
