@@ -1,5 +1,42 @@
 # Changelog
 
+## v5.44.0 — Dec 26, 2026
+
+### @kubb/adapter-oas
+
+#### Bug Fixes
+
+- Telemetry sends anonymous failure details: where a diagnostic points and the error's class and Node.js code. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. `KUBB_INPUT_NOT_FOUND` shows the file system error, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065), [`a3258c2`](https://github.com/kubb-labs/kubb/commit/a3258c2ac43a732b553cda7cfc722b37da358e2c))
+
+### @kubb/cli
+
+#### Features
+
+- Telemetry changes:
+  
+  - `kubb telemetry status`, `enable`, and `disable` turn telemetry on or off for a machine.
+  - `KUBB_TELEMETRY_DEBUG=1` prints the payload and sends nothing.
+  - The notice prints once per machine.
+  - New fields: the CI provider, package manager, CPU architecture, operation and schema counts, and one `kubb.step` event per format, lint, or `postGenerate` command.
+  - Attributes follow the OpenTelemetry names, such as `process.runtime.name` and `os.type`. `kubb.errors` is now `kubb.error_codes`, `kubb.files_created` is `kubb.file_count`, `kubb.plugins` is one comma-joined string, and a failed run has `kubb.status: "failure"`. `kubb.version`, `kubb.node_version`, and `kubb.plugin.<name>` are removed. ([#5066](https://github.com/kubb-labs/kubb/pull/5066), [`60d1bfa`](https://github.com/kubb-labs/kubb/commit/60d1bfaed66719cf1c2e0c108db0b4402cf4b6c6))
+
+#### Bug Fixes
+
+- Draw the mascot in the CLI banner as Kubb's head from Kubb World, the game at kubb.dev/game. The head is now five rows tall instead of three and uses the game's exact colors in a 24-bit terminal, with xterm-256 codes elsewhere. ([#5061](https://github.com/kubb-labs/kubb/pull/5061), [`6146ab7`](https://github.com/kubb-labs/kubb/commit/6146ab723f876f4d86d0acc5daf98c414a262ab1))
+- Telemetry sends anonymous failure details: where a diagnostic points and the error's class and Node.js code. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. `KUBB_INPUT_NOT_FOUND` shows the file system error, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065), [`a3258c2`](https://github.com/kubb-labs/kubb/commit/a3258c2ac43a732b553cda7cfc722b37da358e2c))
+
+### @kubb/core
+
+#### Bug Fixes
+
+- `kubb-lock.json` no longer changes when an unrelated dependency is updated. Its `inputs` hash now covers only Kubb, its plugins and adapters, and the formatter or linter set in `output.format` and `output.lint`. The first run after this update writes a new hash once. ([#5064](https://github.com/kubb-labs/kubb/pull/5064), [`7e9fe55`](https://github.com/kubb-labs/kubb/commit/7e9fe55834df7ae242b50d5bc2199b541b626b46))
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+[@stijnvanhulle](https://github.com/stijnvanhulle)
+
 ## v5.43.0 — Dec 23, 2026
 
 ### @kubb/adapter-oas
