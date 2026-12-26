@@ -45,7 +45,6 @@ jobs:
       # Refreshes the library, and adds it again when Context7 no longer has it.
       - name: Refresh or add the Context7 library
         if: env.CONTEXT7_API_KEY != ''
-        continue-on-error: true
         env:
           REPOSITORY: ${{ github.repository }}
         run: |
