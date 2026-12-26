@@ -104,6 +104,24 @@ describe('transform', () => {
     expect(untouched).toBe(root)
   })
 
+  it('walks the received operations of an input with the operation callback, and the schemas inside them', () => {
+    const payload = createSchema({ type: 'ref', name: 'Event' })
+    const webhook = createOperation({
+      direction: 'receive',
+      operationId: 'post_newPet',
+      name: 'newPet',
+      method: 'POST',
+      requestBody: { content: [createContent({ contentType: 'application/json', schema: payload })] },
+    })
+    const root = createInput({ operations: [webhook] })
+
+    const renamed = transform(root, { operation: (node) => ({ ...node, operationId: `on_${node.operationId}` }) })
+
+    expect(renamed.operations[0]?.operationId).toBe('on_post_newPet')
+    expect(collect<string>(root, { operation: (node) => node.name })).toStrictEqual(['newPet'])
+    expect(collect<SchemaNode>(root, { schema: (node) => node })).toStrictEqual([payload])
+  })
+
   it('walks the operations of an OperationsNode', () => {
     const root = createOperations({ operations: [createOperation({ operationId: 'listPets' }), createOperation({ operationId: 'getPet' })] })
 

@@ -13,6 +13,17 @@ import type { ResponseNode } from './response.ts'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'TRACE' | 'QUERY' | (string & {})
 
 /**
+ * A transport other than HTTP that an operation can use. `'http'` is set by `HttpOperationNode` instead, so
+ * `node.protocol === 'http'` still narrows to an HTTP operation.
+ */
+export type OperationProtocol = 'kafka' | 'mqtt' | 'amqp' | 'nats' | 'ws' | 'grpc' | 'graphql' | 'jsonrpc'
+
+/**
+ * Who starts an operation: the consumer (`'send'`) or the API (`'receive'`).
+ */
+export type OperationDirection = 'send' | 'receive'
+
+/**
  * Fields shared by every operation, regardless of transport.
  */
 export type OperationNodeBase = BaseNode & {
@@ -63,6 +74,39 @@ export type OperationNodeBase = BaseNode & {
    * Ways to authenticate, from the operation or else the document. Any one entry is enough. `[]` means no auth.
    */
   auth?: Array<AuthRequirement>
+  /**
+   * Who starts the exchange. `'send'` is a call the consumer makes. `'receive'` is a request or message the API
+   * sends to the consumer, such as an OpenAPI webhook or callback. Absent means `'send'`.
+   */
+  direction?: OperationDirection
+  /**
+   * Name of a received operation in the source, such as the key under `webhooks` or `callbacks`.
+   */
+  name?: string
+  /**
+   * Where a received message goes, as the source writes it: a URL, a channel, or a runtime expression such as
+   * `{$request.body#/callbackUrl}`, which is not evaluated. Absent when the source names none, as for an OpenAPI webhook.
+   */
+  address?: string
+  /**
+   * Protocol-specific settings the shared fields have no place for, keyed by protocol and kept as the source writes them.
+   * Absent when the source has none.
+   *
+   * @example
+   * ```ts
+   * bindings: { kafka: { groupId: 'billing' }, mqtt: { qos: 1 } }
+   * ```
+   */
+  bindings?: Record<string, unknown>
+  /**
+   * Set for a callback: the operation that defines it.
+   */
+  callback?: {
+    /**
+     * `operationId` of the operation that defines the callback.
+     */
+    operationId: string
+  }
 }
 
 /**
@@ -98,10 +142,43 @@ export type HttpOperationNode = OperationNodeBase & {
 }
 
 /**
+ * HTTP request the API sends to the consumer, such as an OpenAPI webhook or callback. `method` is guaranteed,
+ * and there is no `path`: the consumer chooses where to receive it.
+ *
+ * @example
+ * ```ts
+ * const webhook: HttpReceivedOperationNode = {
+ *   kind: 'Operation',
+ *   direction: 'receive',
+ *   operationId: 'post_newPet',
+ *   name: 'newPet',
+ *   protocol: 'http',
+ *   method: 'POST',
+ *   tags: [],
+ *   parameters: [],
+ *   responses: [],
+ * }
+ * ```
+ */
+export type HttpReceivedOperationNode = OperationNodeBase & {
+  protocol?: 'http'
+  direction: 'receive'
+  /**
+   * HTTP method the API sends the request with, like `'POST'`.
+   */
+  method: HttpMethod
+  path?: never
+}
+
+/**
  * Operation for a non-HTTP transport. HTTP-only fields are forbidden.
  */
 export type GenericOperationNode = OperationNodeBase & {
-  protocol?: never
+  /**
+   * The transport of an operation that is not HTTP, such as `'kafka'` for a topic or `'grpc'` for an RPC method.
+   * Absent when the source names none.
+   */
+  protocol?: OperationProtocol
   method?: never
   path?: never
 }
@@ -109,24 +186,36 @@ export type GenericOperationNode = OperationNodeBase & {
 /**
  * AST node representing one API operation.
  *
- * Discriminated on `protocol`: an {@link HttpOperationNode} (`protocol: 'http'`) guarantees
- * `method` and `path`, while a {@link GenericOperationNode} omits them. Narrow with
+ * An {@link HttpOperationNode} guarantees `method` and `path`, an {@link HttpReceivedOperationNode} guarantees
+ * `method` only, and a {@link GenericOperationNode} omits both. Narrow with
  * `ast.http.isOperation(node)` or `node.protocol === 'http'` before reading `method`/`path`.
  */
-export type OperationNode = HttpOperationNode | GenericOperationNode
+export type OperationNode = HttpOperationNode | HttpReceivedOperationNode | GenericOperationNode
+
+/**
+ * An {@link OperationNode} the API starts: a webhook, a callback, or a message the consumer receives.
+ * It sits in `InputNode.operations` after the sent ones. Check `direction` before building a request from an operation.
+ */
+export type ReceivedOperationNode = OperationNode & { direction: 'receive' }
+
+/**
+ * A received operation that an operation defines as a callback.
+ */
+export type CallbackNode = ReceivedOperationNode & { callback: NonNullable<OperationNode['callback']> }
 
 export type OperationInput = {
   operationId: string
   method?: HttpOperationNode['method']
   path?: HttpOperationNode['path']
+  direction?: OperationDirection
   requestBody?: Omit<RequestBodyNode, 'kind'>
   [key: string]: unknown
 }
 
 /**
  * Creates an `OperationNode` with default empty arrays for `tags`, `parameters`, and `responses`.
- * HTTP operations (those carrying both `method` and `path`) are tagged with `protocol: 'http'`,
- * and the request body is normalized into a `RequestBodyNode`.
+ * HTTP operations (those with `method` and `path`, or a received one with `method`) are tagged with
+ * `protocol: 'http'`, and the request body is normalized into a `RequestBodyNode`.
  *
  * @example
  * ```ts
@@ -141,14 +230,26 @@ export function createOperation(
     },
 ): HttpOperationNode
 export function createOperation(
+  props: Pick<HttpReceivedOperationNode, 'operationId' | 'method' | 'direction'> &
+    Partial<Omit<HttpReceivedOperationNode, 'kind' | 'operationId' | 'method' | 'direction' | 'requestBody'>> & {
+      requestBody?: Omit<RequestBodyNode, 'kind'>
+    },
+): HttpReceivedOperationNode
+export function createOperation(
+  props: Pick<GenericOperationNode, 'operationId'> & { direction: 'receive' } & Partial<Omit<GenericOperationNode, 'kind' | 'operationId' | 'requestBody'>> & {
+      requestBody?: Omit<RequestBodyNode, 'kind'>
+    },
+): GenericOperationNode & { direction: 'receive' }
+export function createOperation(
   props: Pick<GenericOperationNode, 'operationId'> &
     Partial<Omit<GenericOperationNode, 'kind' | 'operationId' | 'requestBody'>> & {
       requestBody?: Omit<RequestBodyNode, 'kind'>
     },
 ): GenericOperationNode
+export function createOperation(props: OperationInput): OperationNode
 export function createOperation(props: OperationInput): OperationNode {
   const { requestBody, ...rest } = props
-  const isHttp = rest.method !== undefined && rest.path !== undefined
+  const isHttp = rest.method !== undefined && (rest.path !== undefined || rest.direction === 'receive')
 
   const node = {
     tags: [],

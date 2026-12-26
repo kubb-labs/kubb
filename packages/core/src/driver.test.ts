@@ -285,6 +285,46 @@ describe('Driver visit hooks', () => {
     ])
   })
 
+  it('walks received operations with the operation hook, and names the one a plugin crashed on', async () => {
+    const log: Array<string> = []
+    const webhooks = [
+      ast.factory.createOperation({ direction: 'receive', operationId: 'post_newPet', name: 'newPet', method: 'POST' }),
+      ast.factory.createOperation({
+        direction: 'receive',
+        operationId: 'getPet_settled_post',
+        name: 'settled',
+        method: 'POST',
+        pointer: '#/paths/~1pet/get/callbacks/settled/{$url}/post',
+        address: '{$url}',
+        callback: { operationId: 'getPet' },
+      }),
+    ]
+    const operations = [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet' })]
+    const plugin: Plugin = {
+      name: 'webhooks',
+      hooks: {
+        'kubb:plugin:visit:operation'(node, ctx) {
+          log.push(`${node.direction ?? 'send'}:${node.operationId}:${ctx.operations.length}`)
+          if (node.callback) throw new Error('boom')
+        },
+      },
+    }
+    const adapter = createMockedAdapter({ parse: async () => ast.factory.createInput({ operations: [...operations, ...webhooks] }) })
+    const driver = makeDriver(makeConfig({ adapter, plugins: [plugin] }))
+    await driver.setup()
+
+    const { diagnostics } = await driver.run()
+
+    expect(log).toStrictEqual(['send:getPet:3', 'receive:post_newPet:3', 'receive:getPet_settled_post:3'])
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        message: 'While generating callback "settled" (POST): boom',
+        location: { kind: 'operation', pointer: '#/paths/~1pet/get/callbacks/settled/{$url}/post' },
+      }),
+    )
+  })
+
   it('stops a failing visit plugin with its crash site, and every plugin still ends with a timing', async () => {
     const log: Array<string> = []
     const ended: Array<string> = []

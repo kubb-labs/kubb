@@ -19,7 +19,10 @@ type VisitState = {
   context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
   macros: Array<Macro>
   // One list per kind, so the walk skips the work for a kind no template writes.
-  templates: Record<TemplateKind, Array<RegisteredTemplate>>
+  templates: Record<TemplateKind, Array<RegisteredTemplate>> & {
+    // The `Operation` templates that ask for received operations: webhooks, callbacks and received messages.
+    Received: Array<RegisteredTemplate>
+  }
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
   // Names the walk leaves out whatever the rules say.
   skipped: ReadonlySet<string>
@@ -83,8 +86,10 @@ function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state
   }
 }
 
+// The operations the rules keep, plus the received ones they keep when a template of the plugin renders them.
 function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode> {
-  return ctx.operations.flatMap((operation) => {
+  const nodes = state.templates.Received.length ? ctx.operations : ctx.operations.filter((operation) => !ast.http.isReceived(operation))
+  return nodes.flatMap((operation) => {
     try {
       const resolved = resolveOperation({ ctx, state, node: operation })
       return resolved ? [resolved.transformedNode] : []
@@ -259,7 +264,13 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const state: VisitState = {
         context: { ...ctx, resolver, getResolver: ((pluginName: string) => getResolver(pluginName, ctx.memo)) as VisitState['context']['getResolver'] },
         macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
-        templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations') },
+        templates: {
+          Schema: ofKind('Schema'),
+          // An `Operation` template renders sent operations unless its `direction` leaves them out.
+          Operation: ofKind('Operation').filter((template) => !template.direction || template.direction.includes('send')),
+          Operations: ofKind('Operations'),
+          Received: ofKind('Operation').filter((template) => template.direction?.includes('receive')),
+        },
         schemas: new Map(),
         skipped: NO_NAMES,
         failed: false,
@@ -294,16 +305,20 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const pruned = state?.resolvedOperations.get(node)
       // A macro that failed while pruning schemas is reported here, even when no operation template runs.
       if (pruned instanceof Error) throw pruned
-      if (!state || (!state.templates.Operation.length && !state.templates.Operations.length)) return
+      if (!state) return
+      // A received operation goes only to the templates that ask for it, and stays out of the `Operations` list.
+      const received = ast.http.isReceived(node)
+      const templates = received ? state.templates.Received : state.templates.Operation
+      if (!templates.length && (received || !state.templates.Operations.length)) return
       const resolved = resolveOperation({ ctx, state, node })
       if (!resolved) return
 
-      state.operations.push(resolved.transformedNode)
-      if (!state.templates.Operation.length) return
+      if (!received) state.operations.push(resolved.transformedNode)
+      if (!templates.length) return
 
       const { transformedNode, options } = resolved
       const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
+      await render(templates, transformedNode, generatorContext, transformedNode.pointer)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:end'(ctx) {

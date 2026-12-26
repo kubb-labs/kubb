@@ -13,7 +13,7 @@ import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
 import { getExternalDocs, pickExtensions, pickStrings } from './oas.ts'
-import { camelCasePathParams, getOperations, parseOperation } from './operation.ts'
+import { camelCasePathParams, getOperations, getWebhooks, parseOperation, parseWebhook } from './operation.ts'
 import type { ParseFn } from './emit/parseSchema.ts'
 import { createSchemaParser } from './schemaParser.ts'
 import { collectInlineEnums, refPromotedEnums } from './promoteEnums.ts'
@@ -164,16 +164,23 @@ class Adapter {
     const parserOptions = this.#parserOptions
     const parsed = this.#parseSchemas({ schemas, pointers, parseSchema })
 
-    const operationNodes = getOperations(document, refs).map((operation) => {
+    const sources = getOperations(document, refs)
+    const operationNodes = sources.map((operation) => {
       const node = parseOperation({ operation, document, refs, contentType, options: parserOptions, parseSchema })
       return pathParamsCasing === 'camelcase' ? camelCasePathParams(node) : node
     })
+    const webhookNodes = getWebhooks({ document, refs, operations: sources }).map((webhook) =>
+      parseWebhook({ webhook, document, refs, contentType, options: parserOptions, parseSchema }),
+    )
 
-    const promotedEnums = enums === 'root' ? collectInlineEnums([...parsed.parsedByName.values(), ...operationNodes], new Set(Object.keys(schemas))) : null
+    const promotedEnums =
+      enums === 'root' ? collectInlineEnums([...parsed.parsedByName.values(), ...operationNodes, ...webhookNodes], new Set(Object.keys(schemas))) : null
 
     const schemaNodes = resolveSchemaNodes({ names: Object.keys(schemas), parsed, promotedEnums })
 
-    const operations = promotedEnums ? operationNodes.map((node) => refPromotedEnums(node, promotedEnums!)) : operationNodes
+    // Received operations follow the ones the consumer calls: every webhook, then every operation's callbacks.
+    const nodes = [...operationNodes, ...webhookNodes]
+    const operations = promotedEnums ? nodes.map((node) => refPromotedEnums(node, promotedEnums!)) : nodes
 
     const authSchemes = toAuthSchemes(document.components?.securitySchemes, refs)
 

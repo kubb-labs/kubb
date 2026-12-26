@@ -22,10 +22,17 @@ outline: 2
 - Telemetry attributes follow the OpenTelemetry names, such as `process.runtime.name` and `os.type`. `kubb.errors` is now `kubb.error_codes`, `kubb.files_created` is `kubb.file_count`, `kubb.plugins` is one comma-joined string, and a failed run has `kubb.status: "failure"`. `kubb.version`, `kubb.node_version`, and `kubb.plugin.<name>` are removed. See [What is collected](/docs/5.x/reference/telemetry#what-is-collected). ([#5066](https://github.com/kubb-labs/kubb/pull/5066))
 - Telemetry sends anonymous failure details: where a diagnostic points and the error's class and Node.js code. A failed `kubb validate`, `kubb studio`, or config load sends its diagnostic. See [Telemetry](/docs/5.x/reference/telemetry). ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
+### @kubb/core
+
+#### Features
+
+- Plugins can generate code for OpenAPI webhooks and callbacks. Each one is an operation with `direction: 'receive'`, listed in `operations` after the operations a consumer calls. An `Operation` template from `kubb/kit` gets them when it sets `direction: ['send', 'receive']`. See [Sent and received operations](/docs/5.x/reference/kit/ast#webhooks). ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
+
 ### @kubb/adapter-oas
 
 #### Features
 
+- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `operations` on the input node, as received operations, also through a `$ref` to `components.pathItems` or `components.callbacks`. A webhook-only document parses. A plugin hook that reads `ctx.operations` or uses `kubb:plugin:visit:operation` now also gets them, and can skip them with `ast.http.isReceived`. ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 - `KUBB_INPUT_NOT_FOUND` prints the file system error as `caused by`, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ## v5.43.0 — Dec 23, 2026

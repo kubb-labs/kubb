@@ -21,6 +21,21 @@ export type Operation = {
   method: string
   schema: OperationObject
   pathItem: PathItemObject
+  /**
+   * JSON pointer of the path item, for one outside `paths`. Defaults to `#/paths/<path>`.
+   */
+  pathPointer?: string
+}
+
+/**
+ * A webhook or callback operation: its name, and for a callback the operation that defines it. `path` holds
+ * the callback's URL expression, or the webhook's name.
+ */
+export type Webhook = Operation & {
+  name: string
+  pathPointer: string
+  address?: string
+  callback?: NonNullable<ast.OperationNode['callback']>
 }
 
 export type OperationContext = {
@@ -47,8 +62,12 @@ function slugify(value: string): string {
 /**
  * Returns the operation's JSON pointer, under `additionalOperations` for an OpenAPI 3.2 method outside the fixed fields.
  */
-function getOperationPointer({ path, method }: Pick<Operation, 'path' | 'method'>): string {
-  const pathPointer = `#/paths/${escapePointerToken(path)}`
+function getPathPointer({ path, pathPointer }: Pick<Operation, 'path' | 'pathPointer'>): string {
+  return pathPointer ?? `#/paths/${escapePointerToken(path)}`
+}
+
+function getOperationPointer({ method, ...operation }: Pick<Operation, 'path' | 'method' | 'pathPointer'>): string {
+  const pathPointer = getPathPointer(operation)
 
   return SUPPORTED_METHODS.has(method.toLowerCase())
     ? `${pathPointer}/${method.toLowerCase()}`
@@ -110,7 +129,7 @@ export function getParameters({ operation, refs }: OperationContext): Array<{ pa
         : []
     })
 
-  const pathPointer = `#/paths/${escapePointerToken(operation.path)}`
+  const pathPointer = getPathPointer(operation)
   const operationParams = resolveParams(operation.schema?.parameters || [], getOperationPointer(operation))
   const pathLevelParams = resolveParams((operation.pathItem as { parameters?: Array<unknown> }).parameters ?? [], pathPointer)
 
@@ -161,26 +180,97 @@ export function getOperations(document: Document, refs: Refs): Array<Operation> 
       continue
     }
 
-    const item = pathItem as unknown as Record<string, unknown>
-    for (const method of Object.keys(item)) {
-      if (!SUPPORTED_METHODS.has(method)) {
-        continue
-      }
-      const schema = item[method]
-      if (!schema || typeof schema !== 'object') {
-        continue
-      }
-      operations.push({ path, method, schema: schema as OperationObject, pathItem })
-    }
-    for (const [method, schema] of Object.entries(pathItem.additionalOperations ?? {})) {
-      // The spec forbids a fixed method here; such an entry would also take the fixed operation's pointer.
-      if (schema && typeof schema === 'object' && !SUPPORTED_METHODS.has(method.toLowerCase())) {
-        operations.push({ path, method, schema, pathItem })
-      }
-    }
+    operations.push(...getPathItemOperations({ path, pathItem }))
   }
 
   return withUniqueOperationIds(operations)
+}
+
+/**
+ * Builds an `Operation` for every supported HTTP method and every OpenAPI 3.2 `additionalOperations` entry of one path item.
+ */
+function getPathItemOperations<T extends Omit<Operation, 'method' | 'schema'>>(base: T): Array<T & Pick<Operation, 'method' | 'schema'>> {
+  const operations: Array<T & Pick<Operation, 'method' | 'schema'>> = []
+  const item = base.pathItem as unknown as Record<string, unknown>
+  for (const method of Object.keys(item)) {
+    if (!SUPPORTED_METHODS.has(method)) {
+      continue
+    }
+    const schema = item[method]
+    if (!schema || typeof schema !== 'object') {
+      continue
+    }
+    operations.push({ ...base, method, schema: schema as OperationObject })
+  }
+  for (const [method, schema] of Object.entries(base.pathItem.additionalOperations ?? {})) {
+    // The spec forbids a fixed method here; such an entry would also take the fixed operation's pointer.
+    if (schema && typeof schema === 'object' && !SUPPORTED_METHODS.has(method.toLowerCase())) {
+      operations.push({ ...base, method, schema })
+    }
+  }
+  return operations
+}
+
+function withFallbackId(webhook: Webhook, fallback: string): Webhook {
+  return typeof webhook.schema.operationId === 'string' && webhook.schema.operationId
+    ? webhook
+    : { ...webhook, schema: { ...webhook.schema, operationId: fallback } }
+}
+
+/**
+ * The entries of an object that hold a path item, each resolved through its `$ref`. Non-objects are left out.
+ * `named` is for a map keyed by a name the author chose, where `x-pet` is a valid entry. Without it, `x-*` keys
+ * are the extensions of the object and are left out.
+ */
+function getPathItems(value: unknown, refs: Refs, { named = false }: { named?: boolean } = {}): Array<[key: string, pathItem: PathItemObject]> {
+  return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, item]) => {
+    if (!item || typeof item !== 'object' || (!named && key.startsWith('x-'))) return []
+    const pathItem = refs.deref<PathItemObject>(item)
+    return pathItem ? [[key, pathItem] as [string, PathItemObject]] : []
+  })
+}
+
+/** A `Webhook` for every callback of one operation, named `<operationId>_<name>_<method>` without an `operationId`. */
+function getCallbacks(operation: Operation, refs: Refs): Array<Webhook> {
+  const operationId = getOperationId(operation)
+  const callbacksPointer = `${getOperationPointer(operation)}/callbacks`
+
+  // A callback is an object of path items keyed by a runtime expression, so it resolves like a path item does.
+  return getPathItems(operation.schema.callbacks, refs, { named: true }).flatMap(([name, callback]) =>
+    getPathItems(callback, refs).flatMap(([expression, pathItem]) =>
+      getPathItemOperations({
+        name,
+        path: expression,
+        pathItem,
+        pathPointer: `${callbacksPointer}/${escapePointerToken(name)}/${escapePointerToken(expression)}`,
+        address: expression,
+        callback: { operationId },
+      }).map((webhook) => withFallbackId(webhook, `${operationId}_${slugify(name)}_${webhook.method}`)),
+    ),
+  )
+}
+
+/**
+ * Builds a `Webhook` for every operation under the document's `webhooks`, then for every callback of `operations`,
+ * in document order. A webhook without an `operationId` is named `<method>_<name>`, and a callback
+ * `<operationId>_<name>_<method>` after the operation that defines it. An id an operation or an earlier entry
+ * already uses gets a suffix.
+ */
+export function getWebhooks({ document, refs, operations }: { document: Document; refs: Refs; operations: Array<Operation> }): Array<Webhook> {
+  const webhooks = getPathItems(document.webhooks, refs, { named: true }).flatMap(([name, pathItem]) =>
+    getPathItemOperations({ name, path: name, pathItem, pathPointer: `#/webhooks/${escapePointerToken(name)}` }).map((webhook) =>
+      withFallbackId(webhook, `${webhook.method}_${slugify(name)}`),
+    ),
+  )
+  const callbacks = operations.flatMap((operation) => getCallbacks(operation, refs))
+
+  return withUniqueOperationIds([...webhooks, ...callbacks], operations.map(getOperationId))
+}
+
+function getLabel(operation: Operation | Webhook): string {
+  const method = operation.method.toUpperCase()
+  if (!('name' in operation)) return `${method} ${operation.path}`
+  return operation.callback ? `callback "${operation.name}" (${method} ${operation.path})` : `webhook "${operation.name}" (${method})`
 }
 
 // Names come from `pascalCase(operationId)`, so `getPets_2` and `getPets2` would clash too.
@@ -192,12 +282,14 @@ function suffixed(id: string, taken: Set<string>, counts: Map<string, number>): 
 }
 
 // Two operations with one id would share every generated name and file.
-function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> {
+// `reserved` holds the ids of operations named earlier, such as the `paths` operations before the webhooks.
+function withUniqueOperationIds<T extends Operation>(operations: Array<T>, reserved: Array<string> = []): Array<T> {
+  const claimed = new Set(reserved.map((id) => pascalCase(id)))
   // Declared ids are reserved first, so a suffix never takes an id a later operation declares.
-  const taken = new Set(
-    operations.flatMap(({ schema }) => (typeof schema.operationId === 'string' && schema.operationId ? [pascalCase(schema.operationId)] : [])),
-  )
-  const claimed = new Set<string>()
+  const taken = new Set([
+    ...claimed,
+    ...operations.flatMap(({ schema }) => (typeof schema.operationId === 'string' && schema.operationId ? [pascalCase(schema.operationId)] : [])),
+  ])
   const counts = new Map<string, number>()
 
   return operations.map((operation) => {
@@ -215,7 +307,7 @@ function withUniqueOperationIds(operations: Array<Operation>): Array<Operation> 
     Diagnostics.report({
       code: Diagnostics.code.duplicateOperationId,
       severity: 'warning',
-      message: `operationId "${operationId}" of ${operation.method.toUpperCase()} ${operation.path} is already used, so it is renamed to "${unique}".`,
+      message: `operationId "${operationId}" of ${getLabel(operation)} is already used, so it is renamed to "${unique}".`,
       help: 'Give each operation its own `operationId`.',
       location: { kind: 'operation', pointer: getOperationPointer(operation) },
     })
@@ -329,11 +421,9 @@ function parseResponse({ operation, key, operationName, pointer, ctx }: Response
   })
 }
 
-/**
- * Converts an OAS `Operation` into an `OperationNode`.
- */
-export function parseOperation({ operation, ...ctx }: OperationParseContext & { operation: Operation }): ast.OperationNode {
-  const { document, refs, options, parseSchema } = ctx
+// The fields an operation and a webhook share.
+function parseOperationFields({ operation, ...ctx }: OperationParseContext & { operation: Operation }) {
+  const { refs, options, parseSchema } = ctx
   const operationId = getOperationId(operation)
   const operationName = operationId ? pascalCase(operationId) : undefined
   const pointer = getOperationPointer(operation)
@@ -344,17 +434,11 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
   const requestBody = parseRequestBody({ operation, operationName, pointer, ctx })
   const responses = getResponseStatusCodes(operation).map((key) => parseResponse({ operation, key, operationName, pointer, ctx }))
 
-  // An empty operation `servers` list overrides nothing, so the path item's servers still apply.
-  const servers = operation.schema.servers?.length ? operation.schema.servers : operation.pathItem.servers
-  const auth = toAuthRequirements(operation.schema.security ?? document.security, document)
-
-  return ast.factory.createOperation({
+  return {
     pointer,
     operationId,
-    protocol: 'http',
     // An `additionalOperations` key is sent with its own capitalization, so only the fixed lowercase fields are uppercased.
     method: (SUPPORTED_METHODS.has(operation.method) ? operation.method.toUpperCase() : operation.method) as ast.HttpMethod,
-    path: operation.path,
     tags: Array.isArray(operation.schema.tags) ? operation.schema.tags.map(String) : [],
     summary: pickDoc({ operation, key: 'summary' }) || undefined,
     description: pickDoc({ operation, key: 'description' }) || undefined,
@@ -364,7 +448,40 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
     requestBody,
     responses,
     extensions: pickExtensions(operation.schema),
+  }
+}
+
+/**
+ * Converts an OAS `Operation` into an `OperationNode`.
+ */
+export function parseOperation({ operation, ...ctx }: OperationParseContext & { operation: Operation }): ast.OperationNode {
+  const { document } = ctx
+  // An empty operation `servers` list overrides nothing, so the path item's servers still apply.
+  const servers = operation.schema.servers?.length ? operation.schema.servers : operation.pathItem.servers
+  const auth = toAuthRequirements(operation.schema.security ?? document.security, document)
+
+  return ast.factory.createOperation({
+    ...parseOperationFields({ operation, ...ctx }),
+    protocol: 'http',
+    path: operation.path,
     ...(servers && { servers: toInputServers(servers) }),
+    ...(auth && { auth }),
+  })
+}
+
+/**
+ * Converts a webhook or callback into a received `OperationNode`. Only its own `security` becomes `auth`, since the
+ * document's `security` describes calls to the API, not the calls the API makes.
+ */
+export function parseWebhook({ webhook, ...ctx }: OperationParseContext & { webhook: Webhook }): ast.HttpReceivedOperationNode {
+  const auth = toAuthRequirements(webhook.schema.security, ctx.document)
+
+  return ast.factory.createOperation({
+    ...parseOperationFields({ operation: webhook, ...ctx }),
+    direction: 'receive',
+    name: webhook.name,
+    ...(webhook.address !== undefined && { address: webhook.address }),
+    ...(webhook.callback && { callback: webhook.callback }),
     ...(auth && { auth }),
   })
 }

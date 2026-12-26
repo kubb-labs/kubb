@@ -106,6 +106,24 @@ export type SchemaNodeBase = BaseNode & {
 }
 
 /**
+ * A key of an object schema from a database source.
+ */
+export type SchemaKey = {
+  /**
+   * `'primary'` identifies a record, `'unique'` forbids two records with the same values, and `'index'` only speeds up lookups.
+   */
+  kind: 'primary' | 'unique' | 'index'
+  /**
+   * Names of the properties the key covers, in key order.
+   */
+  properties: Array<string>
+  /**
+   * Name of the key in the source, such as a constraint name.
+   */
+  name?: string
+}
+
+/**
  * Object schema with ordered properties.
  *
  * @example
@@ -165,6 +183,19 @@ export type ObjectSchemaNode = SchemaNodeBase & {
    * Maximum number of properties allowed.
    */
   max?: number
+  /**
+   * Keys of a record from a database source, such as a SQL table: its primary key, unique constraints, and indexes.
+   * Each names one or more entries of `properties`. Absent for a source without keys, such as OpenAPI.
+   *
+   * @example
+   * ```ts
+   * keys: [
+   *   { kind: 'primary', properties: ['id'] },
+   *   { kind: 'unique', properties: ['tenantId', 'email'] },
+   * ]
+   * ```
+   */
+  keys?: Array<SchemaKey>
   /**
    * @deprecated Use `min`. Removed in Kubb v6.
    */

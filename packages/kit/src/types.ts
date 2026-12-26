@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { FileNode, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
+import type { FileNode, OperationNode, OperationsNode, SchemaNode, OperationDirection } from '@kubb/ast'
 import type { PluginType as CorePluginType, PluginName, PluginVisitContext, RendererFactory, ResolvePluginOptions } from '@kubb/core'
 import type { FileOptions, FileTarget } from './file.ts'
 import type { From, SourceResolver } from './from.ts'
@@ -88,6 +88,13 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
 /** A {@link Template} of one kind. */
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
+  /**
+   * Only on an `Operation` template: which operations it renders. `'send'` is a call the consumer makes.
+   * `'receive'` is a webhook, callback, or other message the API sends to the consumer.
+   *
+   * @default ['send']
+   */
+  direction?: TKind extends 'Operation' ? ReadonlyArray<OperationDirection> : never
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
 } & ThisType<TemplateContext<TOptions>>
 

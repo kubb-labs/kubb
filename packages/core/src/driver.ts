@@ -139,6 +139,14 @@ function assertPluginEntry(entry: unknown, index: number): asserts entry is Plug
 
 type CrashSite = { label: string; location?: DiagnosticLocation }
 
+function getOperationLabel(node: OperationNode): string {
+  const method = node.method ? node.method.toUpperCase() : undefined
+  if (node.direction === 'receive') {
+    return `${node.callback ? 'callback' : 'webhook'} "${node.name ?? node.operationId}"${method ? ` (${method})` : ''}`
+  }
+  return method && node.path ? `operation "${node.operationId}" (${method} ${node.path})` : `operation "${node.operationId}"`
+}
+
 /**
  * Where a generator crashed: a label naming the node and, when the adapter set one, the node's
  * pointer into the input.
@@ -148,8 +156,7 @@ function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
     const label = node.name ? `schema "${node.name}"` : 'an inline schema'
     return { label, location: node.pointer ? { kind: 'schema', pointer: node.pointer } : undefined }
   }
-  const label = node.method && node.path ? `operation "${node.operationId}" (${node.method.toUpperCase()} ${node.path})` : `operation "${node.operationId}"`
-  return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
+  return { label: getOperationLabel(node), location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
 }
 
 export class Driver {

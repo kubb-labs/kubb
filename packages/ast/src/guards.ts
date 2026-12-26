@@ -1,4 +1,4 @@
-import type { HttpOperationNode, OperationNode } from './nodes/operation.ts'
+import type { CallbackNode, HttpOperationNode, OperationNode, ReceivedOperationNode } from './nodes/operation.ts'
 import type { SchemaNode, SchemaNodeByType } from './nodes/schema.ts'
 
 /**
@@ -25,5 +25,33 @@ export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | un
  * ```
  */
 export function isHttpOperationNode(node: OperationNode): node is HttpOperationNode {
-  return node.protocol === 'http' || (node.method !== undefined && node.path !== undefined)
+  return node.path !== undefined && (node.protocol === 'http' || node.method !== undefined)
+}
+
+/**
+ * Narrows an `OperationNode` to one the API starts: a webhook, a callback, or a received message.
+ *
+ * @example
+ * ```ts
+ * if (ast.http.isReceived(node)) {
+ *   console.log(node.name, node.address)
+ * }
+ * ```
+ */
+export function isReceivedOperationNode(node: OperationNode): node is ReceivedOperationNode {
+  return node.direction === 'receive'
+}
+
+/**
+ * Narrows an `OperationNode` to a `CallbackNode`, the received operation another operation defines.
+ *
+ * @example
+ * ```ts
+ * if (ast.http.isCallback(node)) {
+ *   console.log(node.address, node.callback.operationId)
+ * }
+ * ```
+ */
+export function isCallbackNode(node: OperationNode): node is CallbackNode {
+  return node.direction === 'receive' && node.callback !== undefined
 }
