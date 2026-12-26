@@ -34,6 +34,7 @@ export type Operation = {
 export type Webhook = Operation & {
   name: string
   pathPointer: string
+  address?: string
   callback?: NonNullable<ast.WebhookNode['callback']>
 }
 
@@ -247,7 +248,8 @@ export function getWebhooks({ document, refs, operations }: { document: Document
           path: expression,
           pathItem,
           pathPointer: `${callbacksPointer}/${escapePointerToken(name)}/${escapePointerToken(expression)}`,
-          callback: { expression, operationId },
+          address: expression,
+          callback: { operationId },
         })
         webhooks.push(...entries.map((webhook) => withId(webhook, `${operationId}_${slugify(name)}_${webhook.method}`)))
       }
@@ -469,6 +471,7 @@ export function parseWebhook({ webhook, ...ctx }: OperationParseContext & { webh
   return ast.factory.createWebhook({
     ...parseOperationFields({ operation: webhook, ...ctx }),
     name: webhook.name,
+    ...(webhook.address !== undefined && { address: webhook.address }),
     ...(webhook.callback && { callback: webhook.callback }),
     ...(auth && { auth }),
   })

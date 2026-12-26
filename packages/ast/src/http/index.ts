@@ -1,1 +1,1 @@
-export { isCallbackNode as isCallback, isHttpOperationNode as isOperation } from '../guards.ts'
+export { isCallbackNode as isCallback, isHttpOperationNode as isOperation, isHttpWebhookNode as isWebhook } from '../guards.ts'

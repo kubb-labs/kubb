@@ -1,6 +1,6 @@
 import type { HttpOperationNode, OperationNode } from './nodes/operation.ts'
 import type { SchemaNode, SchemaNodeByType } from './nodes/schema.ts'
-import type { CallbackNode, WebhookNode } from './nodes/webhook.ts'
+import type { CallbackNode, HttpWebhookNode, WebhookNode } from './nodes/webhook.ts'
 
 /**
  * Narrows a `SchemaNode` to the variant that matches `type`.
@@ -35,10 +35,24 @@ export function isHttpOperationNode(node: OperationNode): node is HttpOperationN
  * @example
  * ```ts
  * if (ast.http.isCallback(node)) {
- *   console.log(node.callback.expression, node.callback.operationId)
+ *   console.log(node.address, node.callback.operationId)
  * }
  * ```
  */
 export function isCallbackNode(node: WebhookNode): node is CallbackNode {
   return node.callback !== undefined
+}
+
+/**
+ * Narrows a `WebhookNode` to an `HttpWebhookNode` so `method` is present.
+ *
+ * @example
+ * ```ts
+ * if (ast.http.isWebhook(node)) {
+ *   console.log(node.method)
+ * }
+ * ```
+ */
+export function isHttpWebhookNode(node: WebhookNode): node is HttpWebhookNode {
+  return node.protocol === 'http' || node.method !== undefined
 }

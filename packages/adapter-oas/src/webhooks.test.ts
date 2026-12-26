@@ -61,7 +61,9 @@ describe('webhooks', () => {
 
     const [newPet] = node.webhooks!
     expect(newPet).toMatchObject({ summary: 'A pet was added', tags: ['pets'] })
+    expect(newPet).toMatchObject({ protocol: 'http' })
     expect(newPet!.callback).toBeUndefined()
+    expect(newPet).not.toHaveProperty('address')
     expect(newPet!.parameters.map(({ name, in: location, required }) => ({ name, in: location, required }))).toStrictEqual([
       { name: 'X-Signature', in: 'header', required: true },
     ])
@@ -123,19 +125,23 @@ describe('callbacks', () => {
     const node = await parse(withCallbacks)
 
     expect(node.operations.map((operation) => operation.operationId)).toStrictEqual(['createPayment'])
-    expect(node.webhooks?.map(({ operationId, name, method, callback, pointer }) => ({ operationId, name, method, callback, pointer }))).toStrictEqual([
+    expect(
+      node.webhooks?.map(({ operationId, name, method, address, callback, pointer }) => ({ operationId, name, method, address, callback, pointer })),
+    ).toStrictEqual([
       {
         operationId: 'createPayment_settled_post',
         name: 'settled',
         method: 'POST',
-        callback: { expression: '{$request.body#/callbackUrl}', operationId: 'createPayment' },
+        address: '{$request.body#/callbackUrl}',
+        callback: { operationId: 'createPayment' },
         pointer: '#/paths/~1payments/post/callbacks/settled/{$request.body#~1callbackUrl}/post',
       },
       {
         operationId: 'onRefunded',
         name: 'shared',
         method: 'PUT',
-        callback: { expression: 'https://example.com/refunded', operationId: 'createPayment' },
+        address: 'https://example.com/refunded',
+        callback: { operationId: 'createPayment' },
         pointer: '#/paths/~1payments/post/callbacks/shared/https:~1~1example.com~1refunded/put',
       },
     ])

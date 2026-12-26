@@ -22,7 +22,8 @@ function adapter() {
       method: 'POST',
       tags: ['pay'],
       requestBody: body('Receipt'),
-      callback: { expression: '{$request.body#/callbackUrl}', operationId: 'pay' },
+      address: '{$request.body#/callbackUrl}',
+      callback: { operationId: 'pay' },
     }),
   ]
   return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations, webhooks }) })

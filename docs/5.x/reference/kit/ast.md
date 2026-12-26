@@ -49,12 +49,16 @@ A `WebhookNode` is a request the API sends to the consumer. The OpenAPI adapter 
 
 A `WebhookNode` has the `operationId`, `tags`, `parameters`, `requestBody`, and `responses` of an operation, with these fields in place of `path`:
 
-| Field         | Holds                                                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                     |
-| `method`      | The HTTP method the API sends, such as `'POST'`                                                                               |
-| `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback           |
-| `callback`    | Only on a callback: `expression`, the URL as written, such as `{$request.body#/callbackUrl}`, and the defining `operationId` |
+| Field         | Holds                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                         |
+| `protocol`    | `'http'` when the message is an HTTP request. Absent for another transport, such as a queue                                       |
+| `method`      | Only with `protocol: 'http'`: the HTTP method the API sends, such as `'POST'`                                                     |
+| `address`     | Where the message goes, as written: a callback's URL expression, such as `{$request.body#/callbackUrl}`. Absent on a webhook      |
+| `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback               |
+| `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                            |
+
+The node is not tied to OpenAPI. An adapter for a message-based spec can fill `webhooks` with the messages an application receives, without `protocol` and `method`.
 
 ### Schema types
 
@@ -208,6 +212,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
 | `ast.http.isOperation`  | Whether an operation is HTTP, narrowing it to have `method` and `path`                 |
 | `ast.http.isCallback`   | Whether a webhook node is a callback, narrowing it to have `callback`                  |
+| `ast.http.isWebhook`    | Whether a webhook node is HTTP, narrowing it to have `method`                          |
 
 ## Printers {#printers}
 

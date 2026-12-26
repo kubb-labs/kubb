@@ -155,7 +155,7 @@ function getCrashSite(node: SchemaNode | OperationNode | WebhookNode): CrashSite
     return { label, location: node.pointer ? { kind: 'schema', pointer: node.pointer } : undefined }
   }
   if (node.kind === ast.node.kinds.webhook) {
-    const label = `${node.callback ? 'callback' : 'webhook'} "${node.name}" (${node.method.toUpperCase()})`
+    const label = `${node.callback ? 'callback' : 'webhook'} "${node.name}"${node.method ? ` (${node.method.toUpperCase()})` : ''}`
     return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
   }
   const label = node.method && node.path ? `operation "${node.operationId}" (${node.method.toUpperCase()} ${node.path})` : `operation "${node.operationId}"`

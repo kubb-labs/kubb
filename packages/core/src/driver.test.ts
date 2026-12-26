@@ -294,7 +294,8 @@ describe('Driver visit hooks', () => {
         name: 'settled',
         method: 'POST',
         pointer: '#/paths/~1pet/get/callbacks/settled/{$url}/post',
-        callback: { expression: '{$url}', operationId: 'getPet' },
+        address: '{$url}',
+        callback: { operationId: 'getPet' },
       }),
     ]
     const operations = [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet' })]
