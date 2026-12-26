@@ -13,4 +13,4 @@ OpenAPI webhooks and callbacks reach plugins as `WebhookNode`s:
 - `@kubb/core` adds the `kubb:plugin:visit:webhook` hook and `ctx.webhooks`.
 - `@kubb/kit` adds the `Webhook` template kind and the `kubb:generate:webhook` hook. `include`, `exclude`, and `override` rules apply to webhooks as they do to operations.
 
-Webhooks and callbacks stay out of `operations`, so existing plugins generate the same files as before.
+Webhooks and callbacks stay out of `operations`, so existing plugins generate the same files as before. One exception: with `enums: 'root'` on the adapter, an enum declared inline in a webhook or callback becomes a schema, which schema templates render.

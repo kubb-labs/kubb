@@ -211,20 +211,21 @@ function getPathItemOperations<T extends Omit<Operation, 'method' | 'schema'>>(b
   return operations
 }
 
-function isEntry(key: string, value: unknown): boolean {
-  return !key.startsWith('x-') && !!value && typeof value === 'object'
-}
-
 function withFallbackId(webhook: Webhook, fallback: string): Webhook {
   return typeof webhook.schema.operationId === 'string' && webhook.schema.operationId
     ? webhook
     : { ...webhook, schema: { ...webhook.schema, operationId: fallback } }
 }
 
-/** The entries of an object that hold a path item, each resolved through its `$ref`. `x-*` keys and non-objects are left out. */
-function getPathItems(value: unknown, refs: Refs): Array<[key: string, pathItem: PathItemObject]> {
+/**
+ * The entries of an object that hold a path item, each resolved through its `$ref`. Non-objects are left out.
+ * `named` is for a map keyed by a name the author chose, where `x-pet` is a valid entry. Without it, `x-*` keys
+ * are the extensions of the object and are left out.
+ */
+function getPathItems(value: unknown, refs: Refs, { named = false }: { named?: boolean } = {}): Array<[key: string, pathItem: PathItemObject]> {
   return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, item]) => {
-    const pathItem = isEntry(key, item) ? refs.deref<PathItemObject>(item) : null
+    if (!item || typeof item !== 'object' || (!named && key.startsWith('x-'))) return []
+    const pathItem = refs.deref<PathItemObject>(item)
     return pathItem ? [[key, pathItem] as [string, PathItemObject]] : []
   })
 }
@@ -235,7 +236,7 @@ function getCallbacks(operation: Operation, refs: Refs): Array<Webhook> {
   const callbacksPointer = `${getOperationPointer(operation)}/callbacks`
 
   // A callback is an object of path items keyed by a runtime expression, so it resolves like a path item does.
-  return getPathItems(operation.schema.callbacks, refs).flatMap(([name, callback]) =>
+  return getPathItems(operation.schema.callbacks, refs, { named: true }).flatMap(([name, callback]) =>
     getPathItems(callback, refs).flatMap(([expression, pathItem]) =>
       getPathItemOperations({
         name,
@@ -256,7 +257,7 @@ function getCallbacks(operation: Operation, refs: Refs): Array<Webhook> {
  * already uses gets a suffix.
  */
 export function getWebhooks({ document, refs, operations }: { document: Document; refs: Refs; operations: Array<Operation> }): Array<Webhook> {
-  const webhooks = getPathItems(document.webhooks, refs).flatMap(([name, pathItem]) =>
+  const webhooks = getPathItems(document.webhooks, refs, { named: true }).flatMap(([name, pathItem]) =>
     getPathItemOperations({ name, path: name, pathItem, pathPointer: `#/webhooks/${escapePointerToken(name)}` }).map((webhook) =>
       withFallbackId(webhook, `${webhook.method}_${slugify(name)}`),
     ),

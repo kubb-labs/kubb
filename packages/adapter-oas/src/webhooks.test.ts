@@ -120,6 +120,32 @@ describe('webhooks', () => {
   })
 })
 
+describe('names that start with x-', () => {
+  it('keeps a webhook and a callback named like an extension, and skips an extension inside a callback', async () => {
+    const node = await parse({
+      openapi: '3.1.0',
+      info: { title: 'Events', version: '1.0.0' },
+      paths: {
+        '/pay': {
+          post: {
+            operationId: 'pay',
+            callbacks: {
+              'x-settled': { 'x-internal': { note: 'not a path item' }, '{$request.body#/url}': { post: { requestBody: body(event), responses: ok } } },
+            },
+            responses: ok,
+          },
+        },
+      },
+      webhooks: { 'x-new-pet': { post: { requestBody: body(event), responses: ok } } },
+    })
+
+    expect(node.webhooks?.map(({ name, address }) => ({ name, address }))).toStrictEqual([
+      { name: 'x-new-pet', address: undefined },
+      { name: 'x-settled', address: '{$request.body#/url}' },
+    ])
+  })
+})
+
 describe('callbacks', () => {
   it('reads one node per callback method, with its expression and the operation that defines it', async () => {
     const node = await parse(withCallbacks)
