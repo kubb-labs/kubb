@@ -33,7 +33,7 @@ export function isHttpOperationNode(node: OperationNode): node is HttpOperationN
  *
  * @example
  * ```ts
- * if (ast.http.isReceived(node)) {
+ * if (ast.operation.isReceived(node)) {
  *   console.log(node.name, node.address)
  * }
  * ```
@@ -47,7 +47,7 @@ export function isReceivedOperationNode(node: OperationNode): node is ReceivedOp
  *
  * @example
  * ```ts
- * if (ast.http.isCallback(node)) {
+ * if (ast.operation.isCallback(node)) {
  *   console.log(node.address, node.callback.operationId)
  * }
  * ```

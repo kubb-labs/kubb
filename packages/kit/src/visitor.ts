@@ -88,7 +88,7 @@ function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state
 
 // The operations the rules keep, plus the received ones they keep when a template of the plugin renders them.
 function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode> {
-  const nodes = state.templates.Received.length ? ctx.operations : ctx.operations.filter((operation) => !ast.http.isReceived(operation))
+  const nodes = state.templates.Received.length ? ctx.operations : ctx.operations.filter((operation) => !ast.operation.isReceived(operation))
   return nodes.flatMap((operation) => {
     try {
       const resolved = resolveOperation({ ctx, state, node: operation })
@@ -307,7 +307,7 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       if (pruned instanceof Error) throw pruned
       if (!state) return
       // A received operation goes only to the templates that ask for it, and stays out of the `Operations` list.
-      const received = ast.http.isReceived(node)
+      const received = ast.operation.isReceived(node)
       const templates = received ? state.templates.Received : state.templates.Operation
       if (!templates.length && (received || !state.templates.Operations.length)) return
       const resolved = resolveOperation({ ctx, state, node })

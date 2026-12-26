@@ -122,6 +122,16 @@
         "default": "./dist/node.cjs"
       }
     },
+    "./operation": {
+      "import": {
+        "types": "./dist/operation.d.ts",
+        "default": "./dist/operation.js"
+      },
+      "require": {
+        "types": "./dist/operation.d.cts",
+        "default": "./dist/operation.cjs"
+      }
+    },
     "./ref": {
       "import": {
         "types": "./dist/ref.d.ts",

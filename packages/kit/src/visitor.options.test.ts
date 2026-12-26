@@ -1,4 +1,4 @@
-import { ast, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type HttpOperationNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type Plugin, setOptions } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
@@ -33,7 +33,7 @@ function optionsPlugin(options: Record<string, unknown>, generator: Generator, m
   })()
 }
 
-const operation = (operationId: string, extra: Partial<OperationNode> = {}) =>
+const operation = (operationId: string, extra: Partial<HttpOperationNode> = {}) =>
   ast.factory.createOperation({ operationId, method: 'GET', path: `/${operationId}`, parameters: [], responses: [], tags: [], ...extra })
 
 describe('generatorVisitor options', () => {

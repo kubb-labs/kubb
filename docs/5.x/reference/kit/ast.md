@@ -48,7 +48,7 @@ Both sit in `operations`: the sent ones first, then the received ones. The OpenA
 A received operation has no `path`, so `ast.http.isOperation` is false for it. Code that builds a request from `operations` must skip the received ones:
 
 ```ts
-const callable = input.operations.filter((operation) => !ast.http.isReceived(operation))
+const callable = input.operations.filter((operation) => !ast.operation.isReceived(operation))
 ```
 
 An `Operation` [template](/docs/5.x/reference/kit/templates#definetemplate) does this for you: it gets sent operations only, unless it asks for received ones.
@@ -77,7 +77,7 @@ The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec
 | Protocol settings, such as an MQTT QoS   | `bindings`, keyed by protocol: `{ mqtt: { qos: 1 } }`                                          |
 | Server transport, such as `kafka-secure` | `protocol` on the server in `meta.servers`                                                     |
 
-`protocol`, `address`, and `bindings` are optional on every operation, sent or received. `node.protocol === 'http'` still narrows to an HTTP operation.
+`protocol`, `address`, and `bindings` are optional on every operation, sent or received. `node.protocol === 'http'` guarantees `method`. Use `ast.http.isOperation(node)` before reading `path`, since a received HTTP operation has none.
 
 A server-sent event stream is a sent HTTP operation whose response has the `text/event-stream` content type.
 
@@ -246,8 +246,8 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry |
 | `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
 | `ast.http.isOperation`  | Whether an operation is HTTP with a path, narrowing it to have `method` and `path`     |
-| `ast.http.isReceived`   | Whether an operation has `direction: 'receive'`: a webhook, callback, or message       |
-| `ast.http.isCallback`   | Whether a received operation is a callback, narrowing it to have `callback`            |
+| `ast.operation.isReceived`   | Whether an operation has `direction: 'receive'`: a webhook, callback, or message       |
+| `ast.operation.isCallback`   | Whether a received operation is a callback, narrowing it to have `callback`            |
 
 ## Printers {#printers}
 

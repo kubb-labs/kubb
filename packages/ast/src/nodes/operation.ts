@@ -13,8 +13,8 @@ import type { ResponseNode } from './response.ts'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'TRACE' | 'QUERY' | (string & {})
 
 /**
- * A transport other than HTTP that an operation can use. `'http'` is set by `HttpOperationNode` instead, so
- * `node.protocol === 'http'` still narrows to an HTTP operation.
+ * A transport other than HTTP that an operation can use. `'http'` is set on an HTTP operation instead, sent or
+ * received, so `node.protocol === 'http'` guarantees `method`.
  */
 export type OperationProtocol = 'kafka' | 'mqtt' | 'amqp' | 'nats' | 'ws' | 'grpc' | 'graphql' | 'jsonrpc'
 
@@ -132,6 +132,10 @@ export type HttpOperationNode = OperationNodeBase & {
    */
   protocol?: 'http'
   /**
+   * An operation with a `path` is one the consumer sends. A received one has no `path`.
+   */
+  direction?: 'send'
+  /**
    * HTTP method like `'GET'`.
    */
   method: HttpMethod
@@ -187,8 +191,8 @@ export type GenericOperationNode = OperationNodeBase & {
  * AST node representing one API operation.
  *
  * An {@link HttpOperationNode} guarantees `method` and `path`, an {@link HttpReceivedOperationNode} guarantees
- * `method` only, and a {@link GenericOperationNode} omits both. Narrow with
- * `ast.http.isOperation(node)` or `node.protocol === 'http'` before reading `method`/`path`.
+ * `method` only, and a {@link GenericOperationNode} omits both. Narrow with `ast.http.isOperation(node)` before
+ * reading `path`. `node.protocol === 'http'` guarantees `method` only, since a received HTTP operation has no `path`.
  */
 export type OperationNode = HttpOperationNode | HttpReceivedOperationNode | GenericOperationNode
 
@@ -246,7 +250,6 @@ export function createOperation(
       requestBody?: Omit<RequestBodyNode, 'kind'>
     },
 ): GenericOperationNode
-export function createOperation(props: OperationInput): OperationNode
 export function createOperation(props: OperationInput): OperationNode {
   const { requestBody, ...rest } = props
   const isHttp = rest.method !== undefined && (rest.path !== undefined || rest.direction === 'receive')

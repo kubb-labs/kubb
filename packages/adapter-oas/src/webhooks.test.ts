@@ -7,8 +7,8 @@ const info = { title: 'Events', version: '1.0.0' }
 const callback = { '{$request.body#/url}': { post: { responses: ok } } }
 
 async function received(data: object, options: Parameters<typeof adapterOas>[0] = {}) {
-  const { node } = await adapterOas({ validate: false, ...options }).parse({ type: 'data', data } as never)
-  return node.operations.filter(ast.http.isReceived)
+  const { node } = await adapterOas({ validate: false, ...options }).parse({ type: 'data', data })
+  return node.operations.filter(ast.operation.isReceived)
 }
 
 const withCallbacks = (callbacks: object, components: object = {}) => ({
@@ -98,7 +98,7 @@ test('lifts an inline enum of a webhook payload with `enums: root`', async () =>
   const { node } = await adapterOas({ validate: false, enums: 'root' }).parse({
     type: 'data',
     data: { openapi: '3.1.0', info, webhooks: { newPet: { post: { requestBody: { content: { 'application/json': { schema } } }, responses: ok } } } },
-  } as never)
+  })
 
   expect(node.schemas).toMatchObject([{ type: 'enum' }])
 })

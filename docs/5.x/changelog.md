@@ -32,7 +32,7 @@ outline: 2
 
 #### Features
 
-- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `operations` on the input node, as received operations, also through a `$ref` to `components.pathItems` or `components.callbacks`. A webhook-only document parses. A plugin hook that reads `ctx.operations` or uses `kubb:plugin:visit:operation` now also gets them, and can skip them with `ast.http.isReceived`. ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
+- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `operations` on the input node, as received operations, also through a `$ref` to `components.pathItems` or `components.callbacks`. A webhook-only document parses. A plugin hook that reads `ctx.operations` or uses `kubb:plugin:visit:operation` now also gets them, and can skip them with `ast.operation.isReceived`. ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 - `KUBB_INPUT_NOT_FOUND` prints the file system error as `caused by`, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ## v5.43.0 — Dec 23, 2026

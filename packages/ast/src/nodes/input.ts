@@ -20,6 +20,10 @@ export type InputServer = {
   name?: string
   description?: string
   /**
+   * Transport of the server, such as `'kafka-secure'`. Absent for an HTTP server.
+   */
+  protocol?: string
+  /**
    * Variables of the source URL template, with `default` and `enum` values as strings. `url` already
    * has their defaults filled in, so this tells a templated server apart from a literal one.
    * Absent when the server declares none.
