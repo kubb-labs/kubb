@@ -188,8 +188,8 @@
     "@nuxt/kit": "^4.7.1",
     "@nuxt/schema": "^4.7.1",
     "esbuild": "^0.28.2",
-    "rolldown": "^1.5.1",
-    "rollup": "^5.2.0",
+    "rolldown": "^1.6.0",
+    "rollup": "^5.2.1",
     "typescript": "catalog:",
     "vite": "^8.4.5",
     "webpack": "^5.114.2"
