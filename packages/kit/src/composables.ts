@@ -1,4 +1,4 @@
-import type { Macro, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
+import type { Macro, OperationDirection, OperationNode, OperationsNode, SchemaNode } from '@kubb/ast'
 import { isSetupContext } from '@internals/utils'
 import { Diagnostics, type KubbContext, type KubbPluginSetupContext, type Memo, type PluginName, type RendererFactory, tryUseKubb, useKubb } from '@kubb/core'
 import { Resolver } from './resolver/resolver.ts'
@@ -103,7 +103,7 @@ export type RegisteredTemplate = {
   name: string
   kind: TemplateKind
   /** For an `Operation` template, the directions it renders. Absent means sent operations only. */
-  direction?: ReadonlyArray<'send' | 'receive'>
+  direction?: ReadonlyArray<OperationDirection>
   render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
   renderer?: RendererFactory | null
 }

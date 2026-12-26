@@ -140,7 +140,7 @@ function assertPluginEntry(entry: unknown, index: number): asserts entry is Plug
 type CrashSite = { label: string; location?: DiagnosticLocation }
 
 function getOperationLabel(node: OperationNode): string {
-  const method = node.method ? node.method.toUpperCase() : undefined
+  const method = node.method?.toUpperCase()
   if (node.direction === 'receive') {
     const kind = node.callback ? 'callback' : node.protocol === 'http' ? 'webhook' : 'received operation'
     return `${kind} "${node.name ?? node.operationId}"${method ? ` (${method})` : ''}`

@@ -170,7 +170,7 @@ Generates only the operations and schemas that match an entry, such as `include:
 | `schemaName`  | The `#/components/schemas` name                                                              |
 | `extension`   | No pattern. Matches an `x-*` `key` on the operation, and `value` by strict equality when set |
 
-In a plugin that generates code for webhooks and callbacks, the operation types match those too. Neither has a path, so `path` never matches one.
+In a plugin that generates code for webhooks and callbacks, `tag`, `operationId`, `method`, `contentType`, and `extension` also match a webhook or callback. A webhook or callback has no path, so `path` never matches it.
 
 > [!WARNING]
 > A string `pattern` becomes `new RegExp(pattern)`, so `'pet'` also matches `'petType'`. Write `'^pet$'` for an exact match. An invalid regular expression, such as `'('`, fails the run with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options) before generation.

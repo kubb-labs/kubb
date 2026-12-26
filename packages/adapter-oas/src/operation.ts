@@ -60,12 +60,15 @@ function slugify(value: string): string {
 }
 
 /**
- * Returns the operation's JSON pointer, under `additionalOperations` for an OpenAPI 3.2 method outside the fixed fields.
+ * Returns the JSON pointer of the path item that holds the operation: one under `paths`, or the webhook or callback it came from.
  */
 function getPathPointer({ path, pathPointer }: Pick<Operation, 'path' | 'pathPointer'>): string {
   return pathPointer ?? `#/paths/${escapePointerToken(path)}`
 }
 
+/**
+ * Returns the operation's JSON pointer, under `additionalOperations` for an OpenAPI 3.2 method outside the fixed fields.
+ */
 function getOperationPointer({ method, ...operation }: Pick<Operation, 'path' | 'method' | 'pathPointer'>): string {
   const pathPointer = getPathPointer(operation)
 

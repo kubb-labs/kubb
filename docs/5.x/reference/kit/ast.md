@@ -43,7 +43,7 @@ Input, operation, schema, parameter, request body, response, and content nodes k
 
 An `OperationNode` has a `direction`. `'send'` is a call the consumer makes, and it is the default when `direction` is absent. `'receive'` is a request or message the API sends to the consumer, such as an OpenAPI webhook or callback.
 
-Both sit in `operations`: the sent ones first, then the received ones. The OpenAPI adapter adds a received operation for each `webhooks.<name>.<method>`, then for each `callbacks.<name>.<expression>.<method>` of an operation.
+Sent and received operations sit in `operations`: the sent ones first, then the received ones. The OpenAPI adapter adds a received operation for each `webhooks.<name>.<method>`, then for each `callbacks.<name>.<expression>.<method>` of an operation.
 
 A received operation has no `path`, so `ast.http.isOperation` is false for it. Code that builds a request from `operations` must skip the received ones:
 
@@ -59,7 +59,7 @@ A received operation has the `operationId`, `tags`, `parameters`, `requestBody`,
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `direction`   | `'receive'`                                                                                                                  |
 | `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                    |
-| `protocol`    | `'http'` when the message is an HTTP request. Absent for another transport, such as a queue                                  |
+| `protocol`    | `'http'` for an HTTP request. Another transport's name, such as `'kafka'`, or absent when the source names none |
 | `method`      | Only with `protocol: 'http'`: the HTTP method the API sends, such as `'POST'`                                                |
 | `address`     | Where the message goes, as written: a callback's URL expression, such as `{$request.body#/callbackUrl}`. Absent on a webhook |
 | `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback          |
