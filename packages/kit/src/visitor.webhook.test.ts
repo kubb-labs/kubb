@@ -34,7 +34,7 @@ function adapter(messages: Array<ReceivedOperationNode> = []) {
       callback: { operationId: 'pay' },
     }),
   ]
-  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations, webhooks: [...webhooks, ...messages] }) })
+  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations: [...operations, ...webhooks, ...messages] }) })
 }
 
 async function build({ include, webhooks = true, messages }: { include?: Array<Filter>; webhooks?: boolean; messages?: Array<ReceivedOperationNode> } = {}) {

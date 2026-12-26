@@ -23,7 +23,7 @@ export type VisitorDepth = 'shallow' | 'deep'
  * Child node fields per node kind, in traversal order (Babel's `VISITOR_KEYS`).
  */
 const VISITOR_KEYS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
-  Input: ['schemas', 'operations', 'webhooks'],
+  Input: ['schemas', 'operations'],
   Operations: ['operations'],
   Operation: ['parameters', 'requestBody', 'responses'],
   RequestBody: ['content'],

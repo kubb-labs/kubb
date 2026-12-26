@@ -23,11 +23,7 @@ An adapter returns one `InputNode`. Every node has a `kind`. A `ref` schema poin
 flowchart TD
   input[InputNode]:::core --> schemas["schemas: SchemaNode[]"]
   input --> operations["operations: OperationNode[]"]
-  input --> webhooks["webhooks: OperationNode[]"]
   input --> meta["meta: InputMeta"]
-  webhooks --> parameters
-  webhooks --> requestBody
-  webhooks --> responses
   operations --> parameters["parameters: ParameterNode[]"]
   operations --> requestBody["requestBody: RequestBodyNode"]
   operations --> responses["responses: ResponseNode[]"]
@@ -47,7 +43,15 @@ Input, operation, schema, parameter, request body, response, and content nodes k
 
 An `OperationNode` has a `direction`. `'send'` is a call the consumer makes, and it is the default when `direction` is absent. `'receive'` is a request or message the API sends to the consumer, such as an OpenAPI webhook or callback.
 
-Received operations live in `webhooks`, never in `operations`, and `webhooks` is absent when the document has none. So a plugin that reads `operations` only ever gets calls it can make. The OpenAPI adapter fills `webhooks` with each `webhooks.<name>.<method>`, then each `callbacks.<name>.<expression>.<method>` of an operation.
+Both sit in `operations`: the sent ones first, then the received ones. The OpenAPI adapter adds a received operation for each `webhooks.<name>.<method>`, then for each `callbacks.<name>.<expression>.<method>` of an operation.
+
+A received operation has no `path`, so `ast.http.isOperation` is false for it. Code that builds a request from `operations` must skip the received ones:
+
+```ts
+const callable = input.operations.filter((operation) => !ast.http.isReceived(operation))
+```
+
+An `Operation` [template](/docs/5.x/reference/kit/templates#definetemplate) does this for you: it gets sent operations only, unless it asks for received ones.
 
 A received operation has the `operationId`, `tags`, `parameters`, `requestBody`, and `responses` of any operation, no `path`, and these fields:
 
@@ -61,7 +65,7 @@ A received operation has the `operationId`, `tags`, `parameters`, `requestBody`,
 | `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback          |
 | `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                       |
 
-The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to an operation in `operations` and a `receive` action to one in `webhooks`. Such an operation has no `method` or `path`.
+The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to a sent operation and a `receive` action to a received one. Such an operation has no `method` or `path`.
 
 | Source                                   | Becomes                                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |

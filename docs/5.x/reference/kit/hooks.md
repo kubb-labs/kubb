@@ -108,8 +108,7 @@ A plugin's `hooks` map can also hold visit hooks, called for that plugin only wh
 | `kubb:plugin:visit:start`     | `(ctx)`       | Once, before the first schema.     |
 | `kubb:plugin:visit:schema`    | `(node, ctx)` | Per schema, before the operations. |
 | `kubb:plugin:visit:operation` | `(node, ctx)` | Per operation.                     |
-| `kubb:plugin:visit:webhook`   | `(node, ctx)` | Per received operation.            |
-| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last node.         |
+| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.    |
 
 - `ctx` is the template context without `resolver`, `getResolver`, per-node `options`, `printer`, `file`, and `from`. Composables work.
 - Each node reaches every plugin, in order, before the walk moves on. A `kubb/kit` plugin runs its templates first.

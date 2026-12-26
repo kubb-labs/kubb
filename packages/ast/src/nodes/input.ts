@@ -1,6 +1,6 @@
 import { nodeKinds } from '../constants.ts'
 import type { BaseNode } from './base.ts'
-import type { OperationNode, ReceivedOperationNode } from './operation.ts'
+import type { OperationNode } from './operation.ts'
 import type { SchemaNode } from './schema.ts'
 
 /**
@@ -19,11 +19,6 @@ export type InputServer = {
   url: string
   name?: string
   description?: string
-  /**
-   * The transport the server speaks, such as `'https'`, `'kafka'`, or `'mqtt'`, when the source names one.
-   * An OpenAPI server has none, since its `url` carries the scheme.
-   */
-  protocol?: string
   /**
    * Variables of the source URL template, with `default` and `enum` values as strings. `url` already
    * has their defaults filled in, so this tells a templated server apart from a literal one.
@@ -153,11 +148,6 @@ export type InputNode = BaseNode & {
    * All operation nodes in the document.
    */
   operations: Array<OperationNode>
-  /**
-   * Received operations, those with `direction: 'receive'`: every webhook, then every operation's callbacks.
-   * Kept apart from `operations` so a plugin generates for them only when it asks to. Absent when the document has none.
-   */
-  webhooks?: Array<ReceivedOperationNode>
   /**
    * Document metadata populated by the adapter.
    */

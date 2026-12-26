@@ -194,7 +194,7 @@ export type OperationNode = HttpOperationNode | HttpReceivedOperationNode | Gene
 
 /**
  * An {@link OperationNode} the API starts: a webhook, a callback, or a message the consumer receives.
- * Received operations live in `InputNode.webhooks`, never in `operations`.
+ * It sits in `InputNode.operations` after the sent ones. Check `direction` before building a request from an operation.
  */
 export type ReceivedOperationNode = OperationNode & { direction: 'receive' }
 

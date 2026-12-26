@@ -38,6 +38,10 @@ const withCallbacks = {
   },
 }
 
+// Received operations follow the sent ones in `operations`.
+const received = (node: ast.InputNode) => node.operations.filter(ast.http.isReceived)
+const sent = (node: ast.InputNode) => node.operations.filter((operation) => !ast.http.isReceived(operation))
+
 describe('webhooks', () => {
   it('reads one node per webhook method from a document without paths', async () => {
     const node = await parse({
@@ -53,13 +57,12 @@ describe('webhooks', () => {
       components: { schemas: { Event: event } },
     })
 
-    expect(node.operations).toStrictEqual([])
-    expect(node.webhooks?.map(({ kind, operationId, name, method, pointer }) => ({ kind, operationId, name, method, pointer }))).toStrictEqual([
+    expect(received(node).map(({ kind, operationId, name, method, pointer }) => ({ kind, operationId, name, method, pointer }))).toStrictEqual([
       { kind: 'Operation', operationId: 'post_newPet', name: 'newPet', method: 'POST', pointer: '#/webhooks/newPet/post' },
       { kind: 'Operation', operationId: 'petReplaced', name: 'newPet', method: 'PUT', pointer: '#/webhooks/newPet/put' },
     ])
 
-    const [newPet] = node.webhooks!
+    const [newPet] = received(node)
     expect(newPet).toMatchObject({ summary: 'A pet was added', tags: ['pets'] })
     expect(newPet).toMatchObject({ protocol: 'http' })
     expect(newPet!.callback).toBeUndefined()
@@ -82,8 +85,8 @@ describe('webhooks', () => {
 
     const referenced = await parse(document({ $ref: '#/components/pathItems/NewPet' }))
 
-    expect(referenced.webhooks).toStrictEqual((await parse(document(item))).webhooks)
-    expect(referenced.webhooks).toHaveLength(1)
+    expect(received(referenced)).toStrictEqual(received(await parse(document(item))))
+    expect(received(referenced)).toHaveLength(1)
   })
 
   it('throws for a $ref that cannot be resolved', async () => {
@@ -96,12 +99,12 @@ describe('webhooks', () => {
     await expect(parse(document)).rejects.toThrow('Could not find a definition for #/components/pathItems/Missing.')
   })
 
-  it('leaves `webhooks` out and keeps the operations of a document that has none', async () => {
+  it('adds no received operation for a document without webhooks or callbacks', async () => {
     const { callbacks: _callbacks, ...post } = withCallbacks.paths['/payments'].post
     const node = await parse({ ...withCallbacks, paths: { '/payments': { post } } })
 
-    expect(node).not.toHaveProperty('webhooks')
-    expect(node.operations.map((operation) => operation.operationId)).toStrictEqual(['createPayment'])
+    expect(received(node)).toStrictEqual([])
+    expect(sent(node).map((operation) => operation.operationId)).toStrictEqual(['createPayment'])
   })
 
   it('lifts an inline enum of a webhook payload with `enums: root`', async () => {
@@ -116,7 +119,7 @@ describe('webhooks', () => {
 
     const [promoted] = node.schemas
     expect(promoted).toMatchObject({ type: 'enum' })
-    expect(ast.graph.getUsedNames(node.webhooks!, node.schemas)).toStrictEqual(new Set([promoted!.name]))
+    expect(ast.graph.getUsedNames(received(node), node.schemas)).toStrictEqual(new Set([promoted!.name]))
   })
 })
 
@@ -139,7 +142,7 @@ describe('names that start with x-', () => {
       webhooks: { 'x-new-pet': { post: { requestBody: body(event), responses: ok } } },
     })
 
-    expect(node.webhooks?.map(({ name, address }) => ({ name, address }))).toStrictEqual([
+    expect(received(node).map(({ name, address }) => ({ name, address }))).toStrictEqual([
       { name: 'x-new-pet', address: undefined },
       { name: 'x-settled', address: '{$request.body#/url}' },
     ])
@@ -150,9 +153,9 @@ describe('callbacks', () => {
   it('reads one node per callback method, with its expression and the operation that defines it', async () => {
     const node = await parse(withCallbacks)
 
-    expect(node.operations.map((operation) => operation.operationId)).toStrictEqual(['createPayment'])
+    expect(sent(node).map((operation) => operation.operationId)).toStrictEqual(['createPayment'])
     expect(
-      node.webhooks?.map(({ operationId, name, method, address, callback, pointer }) => ({ operationId, name, method, address, callback, pointer })),
+      received(node).map(({ operationId, name, method, address, callback, pointer }) => ({ operationId, name, method, address, callback, pointer })),
     ).toStrictEqual([
       {
         operationId: 'createPayment_settled_post',
@@ -171,8 +174,8 @@ describe('callbacks', () => {
         pointer: '#/paths/~1payments/post/callbacks/shared/https:~1~1example.com~1refunded/put',
       },
     ])
-    expect(node.webhooks!.every(ast.http.isCallback)).toBe(true)
-    expect(node.webhooks![0]!.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'ref', name: 'Event' })
+    expect(received(node).every(ast.http.isCallback)).toBe(true)
+    expect(received(node)[0]!.requestBody?.content?.[0]?.schema).toMatchObject({ type: 'ref', name: 'Event' })
   })
 
   it('reads a callback behind a $ref to components.callbacks like an inline one', async () => {
@@ -182,7 +185,7 @@ describe('callbacks', () => {
       paths: { '/payments': { post: { ...post, callbacks: { ...post.callbacks, shared: withCallbacks.components.callbacks.Refunded } } } },
     }
 
-    expect((await parse(withCallbacks)).webhooks).toStrictEqual((await parse(inline)).webhooks)
+    expect(received(await parse(withCallbacks))).toStrictEqual(received(await parse(inline)))
   })
 
   it('throws for a $ref that cannot be resolved', async () => {
@@ -200,7 +203,7 @@ describe('callbacks', () => {
       webhooks: { newPet: { post: { responses: ok } }, 'new-pet': { post: { operationId: 'post_newPet', responses: ok } } },
     })
 
-    expect(node.operations.map((operation) => operation.operationId)).toStrictEqual(['post_newPet'])
-    expect(node.webhooks?.map((webhook) => webhook.operationId)).toStrictEqual(['post_newPet_2', 'post_newPet_3'])
+    expect(sent(node).map((operation) => operation.operationId)).toStrictEqual(['post_newPet'])
+    expect(received(node).map((webhook) => webhook.operationId)).toStrictEqual(['post_newPet_2', 'post_newPet_3'])
   })
 })

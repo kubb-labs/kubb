@@ -82,8 +82,7 @@ In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [C
 | `ctx.adapter`    | `Adapter`                      | The adapter that parsed the input.                                                                                          |
 | `ctx.meta`       | `InputMeta`                    | Document metadata: `title`, `version`, `baseURL`, `serverIndex`, `servers`, and the `auth` schemes.                         |
 | `ctx.schemas`    | `ReadonlyArray<SchemaNode>`    | Every schema in the spec, in adapter order. The OpenAPI adapter puts a referenced schema first, except in reference cycles. |
-| `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec, in adapter order.                                                                              |
-| `ctx.webhooks`   | `ReadonlyArray<OperationNode>` | Every received operation in the spec: the webhooks first, then each operation's callbacks.                                  |
+| `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec, in adapter order: the sent ones, then the received ones, such as webhooks.                     |
 | `ctx.hooks`      | `Hookable<KubbHooks>`          | The build's [hook](/docs/5.x/reference/kit/hooks) emitter.                                                                  |
 | `ctx.signal`     | `AbortSignal \| undefined`     | Stops generation at the next safe checkpoint.                                                                               |
 

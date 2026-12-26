@@ -178,15 +178,15 @@ class Adapter {
 
     const schemaNodes = resolveSchemaNodes({ names: Object.keys(schemas), parsed, promotedEnums })
 
-    const operations = promotedEnums ? operationNodes.map((node) => refPromotedEnums(node, promotedEnums!)) : operationNodes
-    const webhooks = promotedEnums ? webhookNodes.map((node) => refPromotedEnums(node, promotedEnums!)) : webhookNodes
+    // Received operations follow the ones the consumer calls: every webhook, then every operation's callbacks.
+    const nodes = [...operationNodes, ...webhookNodes]
+    const operations = promotedEnums ? nodes.map((node) => refPromotedEnums(node, promotedEnums!)) : nodes
 
     const authSchemes = toAuthSchemes(document.components?.securitySchemes, refs)
 
     return ast.factory.createInput({
       schemas: schemaNodes,
       operations,
-      ...(webhooks.length && { webhooks }),
       meta: toInputMeta({ document, server, authSchemes }),
     })
   }

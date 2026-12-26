@@ -88,7 +88,7 @@ function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state
 
 // The operations the rules keep, plus the received ones they keep when a template of the plugin renders them.
 function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode> {
-  const nodes = state.templates.Received.length ? [...ctx.operations, ...ctx.webhooks] : ctx.operations
+  const nodes = state.templates.Received.length ? ctx.operations : ctx.operations.filter((operation) => !ast.http.isReceived(operation))
   return nodes.flatMap((operation) => {
     try {
       const resolved = resolveOperation({ ctx, state, node: operation })
@@ -305,31 +305,20 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const pruned = state?.resolvedOperations.get(node)
       // A macro that failed while pruning schemas is reported here, even when no operation template runs.
       if (pruned instanceof Error) throw pruned
-      if (!state || (!state.templates.Operation.length && !state.templates.Operations.length)) return
+      if (!state) return
+      // A received operation goes only to the templates that ask for it, and stays out of the `Operations` list.
+      const received = ast.http.isReceived(node)
+      const templates = received ? state.templates.Received : state.templates.Operation
+      if (!templates.length && (received || !state.templates.Operations.length)) return
       const resolved = resolveOperation({ ctx, state, node })
       if (!resolved) return
 
-      state.operations.push(resolved.transformedNode)
-      if (!state.templates.Operation.length) return
+      if (!received) state.operations.push(resolved.transformedNode)
+      if (!templates.length) return
 
       const { transformedNode, options } = resolved
       const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Operation, transformedNode, generatorContext, transformedNode.pointer)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
-    },
-    async 'kubb:plugin:visit:webhook'(node, ctx) {
-      const state = getState(ctx)
-      const pruned = state?.resolvedOperations.get(node)
-      // A macro that failed while pruning schemas is reported here.
-      if (pruned instanceof Error) throw pruned
-      if (!state?.templates.Received.length) return
-      const resolved = resolveOperation({ ctx, state, node })
-      if (!resolved) return
-
-      // A received operation stays out of `state.operations`, so the `Operations` template never lists it.
-      const { transformedNode, options } = resolved
-      const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Received, transformedNode, generatorContext, transformedNode.pointer)
+      await render(templates, transformedNode, generatorContext, transformedNode.pointer)
       await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:end'(ctx) {

@@ -113,11 +113,11 @@ describe('transform', () => {
       method: 'POST',
       requestBody: { content: [createContent({ contentType: 'application/json', schema: payload })] },
     })
-    const root = createInput({ webhooks: [webhook] })
+    const root = createInput({ operations: [webhook] })
 
     const renamed = transform(root, { operation: (node) => ({ ...node, operationId: `on_${node.operationId}` }) })
 
-    expect(renamed.webhooks?.[0]?.operationId).toBe('on_post_newPet')
+    expect(renamed.operations[0]?.operationId).toBe('on_post_newPet')
     expect(collect<string>(root, { operation: (node) => node.name })).toStrictEqual(['newPet'])
     expect(collect<SchemaNode>(root, { schema: (node) => node })).toStrictEqual([payload])
   })
