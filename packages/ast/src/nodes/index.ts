@@ -8,6 +8,7 @@ import type { PropertyNode } from './property.ts'
 import type { RequestBodyNode } from './requestBody.ts'
 import type { ResponseNode } from './response.ts'
 import type { SchemaNode } from './schema.ts'
+import type { WebhookNode } from './webhook.ts'
 
 export { createArrowFunction, createBreak, createConst, createFunction, createJsx, createText, createType } from './code.ts'
 export { createContent } from './content.ts'
@@ -20,6 +21,7 @@ export { createProperty } from './property.ts'
 export { createRequestBody } from './requestBody.ts'
 export { createResponse } from './response.ts'
 export { createSchema } from './schema.ts'
+export { createWebhook } from './webhook.ts'
 
 /**
  * Union of all AST node types.
@@ -42,6 +44,7 @@ export type Node =
   | InputNode
   | OperationNode
   | OperationsNode
+  | WebhookNode
   | SchemaNode
   | PropertyNode
   | ParameterNode

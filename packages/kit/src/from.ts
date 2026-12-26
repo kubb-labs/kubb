@@ -1,4 +1,4 @@
-import { ast, type ImportNode, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type ImportNode, type OperationNode, type SchemaNode, type WebhookNode } from '@kubb/ast'
 import type { PluginName } from '@kubb/core'
 import { type FileContext, resolveLocation, resolvePluginOptions, useFileContext } from './file.ts'
 import { isNamespace, type Resolver } from './resolver/resolver.ts'
@@ -46,7 +46,7 @@ export type From<T extends Resolver = Resolver> = {
   /**
    * `name` with the import from the plugin's file for `node`, for a name that no resolver member returns.
    */
-  ref(node: SchemaNode | OperationNode, name: string): RefName
+  ref(node: SchemaNode | OperationNode | WebhookNode, name: string): RefName
 }
 
 /**
@@ -64,18 +64,18 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
-function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | null {
+function toNode(ctx: FileContext, arg: unknown): SchemaNode | OperationNode | WebhookNode | null {
   const schemas = ctx.memo(slot.fromSchemas, () => new Map(ctx.schemas.flatMap((schema) => (schema.name ? [[schema.name, schema] as const] : []))))
   if (typeof arg === 'string') return schemas.get(arg) ?? null
   if (!isNamespace(arg)) return null
-  if (arg.kind === 'Operation') return arg as unknown as OperationNode
+  if (arg.kind === 'Operation' || arg.kind === 'Webhook') return arg as unknown as OperationNode | WebhookNode
   return (arg.kind === undefined || arg.kind === 'Schema') && typeof arg.name === 'string' ? (schemas.get(arg.name) ?? null) : null
 }
 
 /**
  * Another plugin's resolver, read from the current generator context, whose name members return the name plus the import from that plugin's file.
  * `source` is a plugin name, or a provided name such as `'types'` that reads the plugin that registers it with `provide()`. Without `source`, it wraps the current plugin's resolver. A `source` that is neither fails with `KUBB_PLUGIN_NOT_FOUND`. The first argument of a name member picks the file:
- * - an operation node: the plugin's file for that operation
+ * - an operation or webhook node: the plugin's file for that node
  * - a schema node, `{ name }` or a schema name: the plugin's file for that schema, when the document has that schema
  *
  * The plugin's resolver decides the file's name through `file.name`, so callers pass only the node.
@@ -97,7 +97,7 @@ export function resolveFrom<TSource extends PluginName | ProvideName = never>(ct
   if (source !== undefined && !provided) ctx.requirePlugin(source as PluginName)
   const resolver = (provided ?? ctx.getResolver((source ?? ctx.plugin.name) as PluginName)) as Resolver & Record<string, unknown>
   const pluginName = (provided ? resolver.pluginName : (source ?? ctx.plugin.name)) as PluginName
-  const toRefName = (name: string, node: SchemaNode | OperationNode | null): RefName => {
+  const toRefName = (name: string, node: SchemaNode | OperationNode | WebhookNode | null): RefName => {
     const nodeOptions = node && resolvePluginOptions({ ctx, node, plugin: pluginName })
     if (!node || !nodeOptions) return { name, import: null, toString: () => name }
     const { path } = resolveLocation({ ctx, node, options: { plugin: pluginName, exportName: name }, pluginOptions: nodeOptions, resolver }).file

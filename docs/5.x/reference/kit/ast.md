@@ -23,10 +23,14 @@ An adapter returns one `InputNode`. Every node has a `kind`. A `ref` schema poin
 flowchart TD
   input[InputNode]:::core --> schemas["schemas: SchemaNode[]"]
   input --> operations["operations: OperationNode[]"]
+  input --> webhooks["webhooks: WebhookNode[]"]
   input --> meta["meta: InputMeta"]
   operations --> parameters["parameters: ParameterNode[]"]
   operations --> requestBody["requestBody: RequestBodyNode"]
   operations --> responses["responses: ResponseNode[]"]
+  webhooks --> parameters
+  webhooks --> requestBody
+  webhooks --> responses
   requestBody --> content["content: ContentNode[]"]
   responses --> content
   schemas --> properties["properties: PropertyNode[]"]
@@ -37,7 +41,20 @@ flowchart TD
 
 A template returns `FileNode`s, a second tree with `sources`, `imports`, and `exports`. Each `SourceNode` holds code nodes: `Text`, `Const`, `Type`, `Function`, `ArrowFunction`, `Jsx`, and `Break`.
 
-Input, operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`.
+Input, operation, webhook, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`.
+
+### Webhooks and callbacks {#webhooks}
+
+A `WebhookNode` is a request the API sends to the consumer. The OpenAPI adapter creates one for each `webhooks.<name>.<method>`, then one for each `callbacks.<name>.<expression>.<method>` of an operation. They live in `webhooks`, never in `operations`, and `webhooks` is absent when the document has none.
+
+A `WebhookNode` has the `operationId`, `tags`, `parameters`, `requestBody`, and `responses` of an operation, with these fields in place of `path`:
+
+| Field         | Holds                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                     |
+| `method`      | The HTTP method the API sends, such as `'POST'`                                                                               |
+| `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback           |
+| `callback`    | Only on a callback: `expression`, the URL as written, such as `{$request.body#/callbackUrl}`, and the defining `operationId` |
 
 ### Schema types
 
@@ -55,7 +72,7 @@ A `SchemaNode` narrows by its `type`. `ast.schema.types` lists every value.
 
 | Tree       | Factories                                                                                                                                                         |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input      | `createInput`, `createSchema`, `createOperation`, `createOperations`, `createParameter`, `createProperty`, `createResponse`, `createRequestBody`, `createContent` |
+| Input      | `createInput`, `createSchema`, `createOperation`, `createOperations`, `createWebhook`, `createParameter`, `createProperty`, `createResponse`, `createRequestBody`, `createContent` |
 | File       | `createFile`, `createSource`, `createImport`, `createExport`                                                                                                      |
 | Code nodes | `createText`, `createConst`, `createType`, `createFunction`, `createArrowFunction`, `createJsx`, `createBreak`                                                    |
 
@@ -68,7 +85,7 @@ ast.factory.createSchema({ type: 'string', format: 'email' })
 
 ## `ast.node` {#visitors}
 
-`ast.node` walks a tree with a visitor that has a callback per kind: `input`, `operation`, `schema`, `property`, `parameter`, and `response`. In a plugin, use a [macro](#macros) instead of `transform`.
+`ast.node` walks a tree with a visitor that has a callback per kind: `input`, `operation`, `webhook`, `schema`, `property`, `parameter`, and `response`. In a plugin, use a [macro](#macros) instead of `transform`.
 
 | Helper               | Returns                                     |
 | -------------------- | ------------------------------------------- |
@@ -119,7 +136,7 @@ type Macro = {
   match?: (node: Node) => boolean
   schema?(node: SchemaNode, context): SchemaNode | null | undefined
   operation?(node: OperationNode, context): OperationNode | null | undefined
-  // input, property, parameter, response
+  // input, webhook, property, parameter, response
 }
 ```
 
@@ -170,7 +187,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                       |
 | `ast.graph.getImportedNames` | The ref names a printed schema imports. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`. |
-| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                          |
+| `ast.graph.getUsedNames`     | The schema names operations or webhooks reach, also through other schemas                                              |
 | `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                        |
 
 ## `ast.file` {#ast-file}
@@ -190,6 +207,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry |
 | `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
 | `ast.http.isOperation`  | Whether an operation is HTTP, narrowing it to have `method` and `path`                 |
+| `ast.http.isCallback`   | Whether a webhook node is a callback, narrowing it to have `callback`                  |
 
 ## Printers {#printers}
 

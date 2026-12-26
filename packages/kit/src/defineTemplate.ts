@@ -10,6 +10,9 @@ export function defineTemplate<TOptions extends PluginType = PluginType, TElemen
 export function defineTemplate<TOptions extends PluginType = PluginType, TElement = unknown>(
   template: TemplateOf<'Operations', TOptions, TElement>,
 ): TemplateOf<'Operations', TOptions, TElement>
+export function defineTemplate<TOptions extends PluginType = PluginType, TElement = unknown>(
+  template: TemplateOf<'Webhook', TOptions, TElement>,
+): TemplateOf<'Webhook', TOptions, TElement>
 export function defineTemplate(template: Template): Template {
   return template
 }

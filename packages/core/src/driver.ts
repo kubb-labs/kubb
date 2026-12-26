@@ -1,5 +1,5 @@
 import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
-import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
+import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode, type WebhookNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './definePlugin.ts'
@@ -47,7 +47,13 @@ export type RequirePluginContext = {
   requiredBy?: string
 }
 
-const VISIT_HOOKS = ['kubb:plugin:visit:start', 'kubb:plugin:visit:schema', 'kubb:plugin:visit:operation', 'kubb:plugin:visit:end'] as const
+const VISIT_HOOKS = [
+  'kubb:plugin:visit:start',
+  'kubb:plugin:visit:schema',
+  'kubb:plugin:visit:operation',
+  'kubb:plugin:visit:webhook',
+  'kubb:plugin:visit:end',
+] as const
 
 function hasVisitHooks(plugin: NormalizedPlugin): boolean {
   return VISIT_HOOKS.some((name) => plugin.hooks?.[name])
@@ -143,10 +149,14 @@ type CrashSite = { label: string; location?: DiagnosticLocation }
  * Where a generator crashed: a label naming the node and, when the adapter set one, the node's
  * pointer into the input.
  */
-function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
+function getCrashSite(node: SchemaNode | OperationNode | WebhookNode): CrashSite {
   if (node.kind === ast.node.kinds.schema) {
     const label = node.name ? `schema "${node.name}"` : 'an inline schema'
     return { label, location: node.pointer ? { kind: 'schema', pointer: node.pointer } : undefined }
+  }
+  if (node.kind === ast.node.kinds.webhook) {
+    const label = `${node.callback ? 'callback' : 'webhook'} "${node.name}" (${node.method.toUpperCase()})`
+    return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
   }
   const label = node.method && node.path ? `operation "${node.operationId}" (${node.method.toUpperCase()} ${node.path})` : `operation "${node.operationId}"`
   return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
@@ -357,6 +367,7 @@ export class Driver {
       'kubb:plugin:visit:start': _start,
       'kubb:plugin:visit:schema': _schema,
       'kubb:plugin:visit:operation': _operation,
+      'kubb:plugin:visit:webhook': _webhook,
       'kubb:plugin:visit:end': _end,
       ...configHooks
     } = hooks
@@ -620,8 +631,8 @@ export class Driver {
   }
 
   /**
-   * Walks schemas and operations through every plugin's visit hooks. The walk is node-outer: each
-   * node goes to every plugin in dependency order, schemas before operations, so file output stays
+   * Walks schemas, operations and webhooks through every plugin's visit hooks. The walk is node-outer: each
+   * node goes to every plugin in dependency order, schemas first and webhooks last, so file output stays
    * deterministic across runs.
    *
    * A failing plugin is dropped from the remaining walk and contributes an error diagnostic, without
@@ -643,7 +654,7 @@ export class Driver {
       return diagnostics
     }
 
-    const { schemas, operations } = this.input.node
+    const { schemas, operations, webhooks = [] } = this.input.node
     const states = entries.map(({ plugin, context, hrStart }) => ({
       plugin,
       context,
@@ -662,7 +673,7 @@ export class Driver {
       }
     }
 
-    const visit = async (node: SchemaNode | OperationNode, call: (state: (typeof states)[number]) => unknown) => {
+    const visit = async (node: SchemaNode | OperationNode | WebhookNode, call: (state: (typeof states)[number]) => unknown) => {
       for (const state of states) {
         if (state.error) continue
         try {
@@ -676,6 +687,8 @@ export class Driver {
     for (const node of schemas) await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:schema']?.call(ctx, node, ctx)))
     for (const node of operations)
       await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:operation']?.call(ctx, node, ctx)))
+    for (const node of webhooks)
+      await visit(node, (state) => withContext(state.context, (ctx) => state.hooks['kubb:plugin:visit:webhook']?.call(ctx, node, ctx)))
 
     for (const state of states) {
       if (state.error) continue
@@ -771,6 +784,9 @@ export class Driver {
       },
       get operations(): ReadonlyArray<OperationNode> {
         return driver.input?.node.operations ?? []
+      },
+      get webhooks(): ReadonlyArray<WebhookNode> {
+        return driver.input?.node.webhooks ?? []
       },
       dispatch: (options) => driver.fileManager.dispatch(options),
       get adapter(): Adapter {

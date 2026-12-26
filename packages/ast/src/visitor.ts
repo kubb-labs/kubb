@@ -7,6 +7,7 @@ import type { ParameterNode } from './nodes/parameter.ts'
 import type { PropertyNode } from './nodes/property.ts'
 import type { ResponseNode } from './nodes/response.ts'
 import type { SchemaNode } from './nodes/schema.ts'
+import type { WebhookNode } from './nodes/webhook.ts'
 import { getEmbeddedJson } from './schema/embeddedJson.ts'
 import { isRecord } from '@internals/utils'
 
@@ -23,9 +24,10 @@ export type VisitorDepth = 'shallow' | 'deep'
  * Child node fields per node kind, in traversal order (Babel's `VISITOR_KEYS`).
  */
 const VISITOR_KEYS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
-  Input: ['schemas', 'operations'],
+  Input: ['schemas', 'operations', 'webhooks'],
   Operations: ['operations'],
   Operation: ['parameters', 'requestBody', 'responses'],
+  Webhook: ['parameters', 'requestBody', 'responses'],
   RequestBody: ['content'],
   Content: ['schema', 'stream'],
   Response: ['content', 'headers'],
@@ -41,7 +43,7 @@ const VISITOR_KEYS: Partial<Record<NodeKind, ReadonlyArray<string>>> = {
 const schemaCheckKeys = ['conditionals', 'contains', 'content'] as const
 
 /** Visitor callback names in traversal order, the keys of {@link Visitor}. */
-export const visitorKeys = ['input', 'operation', 'schema', 'property', 'parameter', 'response'] as const
+export const visitorKeys = ['input', 'operation', 'webhook', 'schema', 'property', 'parameter', 'response'] as const
 
 export type VisitorKey = (typeof visitorKeys)[number]
 
@@ -51,6 +53,7 @@ export type VisitorKey = (typeof visitorKeys)[number]
 const VISITOR_KEY_BY_KIND: Partial<Record<NodeKind, VisitorKey>> = {
   Input: 'input',
   Operation: 'operation',
+  Webhook: 'webhook',
   Schema: 'schema',
   Property: 'property',
   Parameter: 'parameter',
@@ -105,6 +108,7 @@ export type VisitorContext = {
 export type Visitor = {
   input?(node: InputNode, context: VisitorContext): undefined | null | InputNode
   operation?(node: OperationNode, context: VisitorContext): undefined | null | OperationNode
+  webhook?(node: WebhookNode, context: VisitorContext): undefined | null | WebhookNode
   schema?(node: SchemaNode, context: VisitorContext): undefined | null | SchemaNode
   property?(node: PropertyNode, context: VisitorContext): undefined | null | PropertyNode
   parameter?(node: ParameterNode, context: VisitorContext): undefined | null | ParameterNode

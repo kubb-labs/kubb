@@ -2,6 +2,7 @@ import { nodeKinds } from '../constants.ts'
 import type { BaseNode } from './base.ts'
 import type { OperationNode } from './operation.ts'
 import type { SchemaNode } from './schema.ts'
+import type { WebhookNode } from './webhook.ts'
 
 /**
  * A variable declared by a server URL template.
@@ -148,6 +149,10 @@ export type InputNode = BaseNode & {
    * All operation nodes in the document.
    */
   operations: Array<OperationNode>
+  /**
+   * Requests the API sends to the consumer: every webhook, then every operation's callbacks. Absent when the document has none.
+   */
+  webhooks?: Array<WebhookNode>
   /**
    * Document metadata populated by the adapter.
    */

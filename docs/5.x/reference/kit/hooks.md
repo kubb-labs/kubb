@@ -55,6 +55,7 @@ Only `.generate()` fires these, not `.build()` or `.safeBuild()`, and only the C
 | `kubb:plugin:start`                                        | `{ plugin }`                                                              | Before a plugin's templates run.                                                                 |
 | `kubb:generate:schema`, `kubb:generate:operation`          | `(node, ctx)`                                                             | For each node the plugin keeps, after its templates of that kind.                                |
 | `kubb:generate:operations`                                 | `(nodes, ctx)`                                                            | Once, with every kept operation, after the `Operations` templates.                               |
+| `kubb:generate:webhook`                                    | `(node, ctx)`                                                             | For each webhook and callback the plugin keeps, after its `Webhook` templates.                   |
 | `kubb:plugin:end`                                          | `{ plugin, duration, success, error, config, files, upsertFile }`         | After a plugin finishes.                                                                         |
 | `kubb:plugins:end`                                         | `{ config, files, upsertFile }`                                           | After every plugin, before storage. Add aggregate files, such as barrels, here.                  |
 | `kubb:files:processing:start`, `kubb:files:processing:end` | `{ files }`, `{ files, unchanged }`                                       | Around writing. `unchanged` lists unchanged paths.                                               |
@@ -108,7 +109,8 @@ A plugin's `hooks` map can also hold visit hooks, called for that plugin only wh
 | `kubb:plugin:visit:start`     | `(ctx)`       | Once, before the first schema.     |
 | `kubb:plugin:visit:schema`    | `(node, ctx)` | Per schema, before the operations. |
 | `kubb:plugin:visit:operation` | `(node, ctx)` | Per operation.                     |
-| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last operation.    |
+| `kubb:plugin:visit:webhook`   | `(node, ctx)` | Per webhook and callback.          |
+| `kubb:plugin:visit:end`       | `(ctx)`       | Once, after the last node.         |
 
 - `ctx` is the template context without `resolver`, `getResolver`, per-node `options`, `printer`, `file`, and `from`. Composables work.
 - Each node reaches every plugin, in order, before the walk moves on. A `kubb/kit` plugin runs its templates first.
