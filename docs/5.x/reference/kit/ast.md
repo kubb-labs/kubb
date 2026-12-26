@@ -58,7 +58,17 @@ A `WebhookNode` has the `operationId`, `tags`, `parameters`, `requestBody`, and 
 | `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback               |
 | `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                            |
 
-The node is not tied to OpenAPI. An adapter for a message-based spec can fill `webhooks` with the messages an application receives, without `protocol` and `method`.
+The node is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, fills `webhooks` with the messages an application receives, and leaves `protocol` and `method` off. Templates, macros, and `include`, `exclude`, and `override` rules treat such a node like any other. A `method` rule never matches it.
+
+| Source                                   | Becomes                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| Channel or topic, such as `user/{id}/up` | `address`, with each `{id}` as a parameter with `in: 'path'`              |
+| Message payload                          | `requestBody`, one content entry per content type                         |
+| Message headers                          | Parameters with `in: 'header'`                                            |
+| Reply, where the protocol has one        | `responses`. Otherwise `[]`                                               |
+| Protocol settings, such as an MQTT QoS   | `extensions`                                                              |
+
+A message the application sends is an operation without `method` and `path`. A server-sent event stream is an HTTP operation whose response has the `text/event-stream` content type.
 
 ### Schema types
 

@@ -9,7 +9,7 @@ import { defineTemplate } from './defineTemplate.ts'
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 const body = (name: string) => ({ content: [ast.factory.createContent({ contentType: 'application/json', schema: ref(name) })] })
 
-function adapter() {
+function adapter(messages: Array<WebhookNode> = []) {
   const schemas: Array<SchemaNode> = ['Pet', 'Event', 'Receipt'].map((name) =>
     ast.factory.createSchema({ type: 'object', name, properties: [], pointer: `#/components/schemas/${name}` }),
   )
@@ -26,10 +26,10 @@ function adapter() {
       callback: { operationId: 'pay' },
     }),
   ]
-  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations, webhooks }) })
+  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations, webhooks: [...webhooks, ...messages] }) })
 }
 
-async function build({ include, webhooks = true }: { include?: Array<Filter>; webhooks?: boolean } = {}) {
+async function build({ include, webhooks = true, messages }: { include?: Array<Filter>; webhooks?: boolean; messages?: Array<WebhookNode> } = {}) {
   const log: Array<string> = []
   const plugin = defineExtension({
     kind: 'plugin',
@@ -64,7 +64,7 @@ async function build({ include, webhooks = true }: { include?: Array<Filter>; we
     input: './petStore.yaml',
     output: { path: './gen' },
     parsers: [],
-    adapter: adapter(),
+    adapter: adapter(messages),
     plugins: [plugin],
     storage: memoryStorage(),
   }
@@ -100,4 +100,25 @@ test('leaves webhook payloads out of an operation include for a plugin without a
   const { log } = await build({ include: [{ type: 'tag', pattern: '^pay$' }], webhooks: false })
 
   expect(log).toStrictEqual(['schema:Pet'])
+})
+
+test('runs a message without an HTTP method, such as one from a queue, through the same templates and filters', async () => {
+  const messages = [
+    ast.factory.createWebhook({
+      operationId: 'onUserSignedUp',
+      name: 'userSignedUp',
+      address: 'user/{userId}/signedup',
+      tags: ['users'],
+      requestBody: body('Event'),
+    }),
+  ]
+  const all = await build({ messages })
+  const byTag = await build({ messages, include: [{ type: 'tag', pattern: '^users$' }] })
+  const byMethod = await build({ messages, include: [{ type: 'method', pattern: 'POST' }] })
+
+  expect(all.errors).toStrictEqual([])
+  expect(all.files.map((path) => path.split('/').at(-1))).toContain('onUserSignedUp.ts')
+  expect(byTag.log).toStrictEqual(['schema:Event', 'webhook:onUserSignedUp:macro'])
+  // It has no method, so a `method` rule leaves it out.
+  expect(byMethod.log).not.toContain('webhook:onUserSignedUp:macro')
 })

@@ -215,6 +215,40 @@ function isEntry(key: string, value: unknown): boolean {
   return !key.startsWith('x-') && !!value && typeof value === 'object'
 }
 
+function withFallbackId(webhook: Webhook, fallback: string): Webhook {
+  return typeof webhook.schema.operationId === 'string' && webhook.schema.operationId
+    ? webhook
+    : { ...webhook, schema: { ...webhook.schema, operationId: fallback } }
+}
+
+/** The entries of an object that hold a path item, each resolved through its `$ref`. `x-*` keys and non-objects are left out. */
+function getPathItems(value: unknown, refs: Refs): Array<[key: string, pathItem: PathItemObject]> {
+  return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, item]) => {
+    const pathItem = isEntry(key, item) ? refs.deref<PathItemObject>(item) : null
+    return pathItem ? [[key, pathItem] as [string, PathItemObject]] : []
+  })
+}
+
+/** A `Webhook` for every callback of one operation, named `<operationId>_<name>_<method>` without an `operationId`. */
+function getCallbacks(operation: Operation, refs: Refs): Array<Webhook> {
+  const operationId = getOperationId(operation)
+  const callbacksPointer = `${getOperationPointer(operation)}/callbacks`
+
+  // A callback is an object of path items keyed by a runtime expression, so it resolves like a path item does.
+  return getPathItems(operation.schema.callbacks, refs).flatMap(([name, callback]) =>
+    getPathItems(callback, refs).flatMap(([expression, pathItem]) =>
+      getPathItemOperations({
+        name,
+        path: expression,
+        pathItem,
+        pathPointer: `${callbacksPointer}/${escapePointerToken(name)}/${escapePointerToken(expression)}`,
+        address: expression,
+        callback: { operationId },
+      }).map((webhook) => withFallbackId(webhook, `${operationId}_${slugify(name)}_${webhook.method}`)),
+    ),
+  )
+}
+
 /**
  * Builds a `Webhook` for every operation under the document's `webhooks`, then for every callback of `operations`,
  * in document order. A webhook without an `operationId` is named `<method>_<name>`, and a callback
@@ -222,41 +256,14 @@ function isEntry(key: string, value: unknown): boolean {
  * already uses gets a suffix.
  */
 export function getWebhooks({ document, refs, operations }: { document: Document; refs: Refs; operations: Array<Operation> }): Array<Webhook> {
-  const webhooks: Array<Webhook> = []
-  const withId = (webhook: Webhook, fallback: string): Webhook =>
-    typeof webhook.schema.operationId === 'string' && webhook.schema.operationId
-      ? webhook
-      : { ...webhook, schema: { ...webhook.schema, operationId: fallback } }
+  const webhooks = getPathItems(document.webhooks, refs).flatMap(([name, pathItem]) =>
+    getPathItemOperations({ name, path: name, pathItem, pathPointer: `#/webhooks/${escapePointerToken(name)}` }).map((webhook) =>
+      withFallbackId(webhook, `${webhook.method}_${slugify(name)}`),
+    ),
+  )
+  const callbacks = operations.flatMap((operation) => getCallbacks(operation, refs))
 
-  for (const [name, value] of Object.entries(document.webhooks ?? {})) {
-    const pathItem = isEntry(name, value) ? refs.deref<PathItemObject>(value) : null
-    if (!pathItem) continue
-    const entries = getPathItemOperations({ name, path: name, pathItem, pathPointer: `#/webhooks/${escapePointerToken(name)}` })
-    webhooks.push(...entries.map((webhook) => withId(webhook, `${webhook.method}_${slugify(name)}`)))
-  }
-
-  for (const operation of operations) {
-    const operationId = getOperationId(operation)
-    const callbacksPointer = `${getOperationPointer(operation)}/callbacks`
-    for (const [name, value] of Object.entries(operation.schema.callbacks ?? {})) {
-      const callback = isEntry(name, value) ? refs.deref<Record<string, unknown>>(value) : null
-      for (const [expression, item] of Object.entries(callback ?? {})) {
-        const pathItem = isEntry(expression, item) ? refs.deref<PathItemObject>(item) : null
-        if (!pathItem) continue
-        const entries = getPathItemOperations({
-          name,
-          path: expression,
-          pathItem,
-          pathPointer: `${callbacksPointer}/${escapePointerToken(name)}/${escapePointerToken(expression)}`,
-          address: expression,
-          callback: { operationId },
-        })
-        webhooks.push(...entries.map((webhook) => withId(webhook, `${operationId}_${slugify(name)}_${webhook.method}`)))
-      }
-    }
-  }
-
-  return withUniqueOperationIds(webhooks, operations.map(getOperationId))
+  return withUniqueOperationIds([...webhooks, ...callbacks], operations.map(getOperationId))
 }
 
 function getLabel(operation: Operation | Webhook): string {
