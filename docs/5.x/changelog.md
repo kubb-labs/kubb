@@ -9,7 +9,13 @@ outline: 2
 
 # Changelog
 
-## v5.44.0 — Unreleased
+## v5.44.0 — Dec 26, 2026
+
+### @kubb/core
+
+#### Bug Fixes
+
+- `kubb-lock.json` no longer changes when an unrelated dependency is updated. Its hash covers only Kubb, its plugins and adapters, and the tools set in `output.format` and `output.lint`. The first run after this update writes a new hash once. ([#5064](https://github.com/kubb-labs/kubb/pull/5064))
 
 ### @kubb/cli
 
