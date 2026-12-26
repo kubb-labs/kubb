@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type { LiteralUnion } from '@internals/utils'
-import type { Enforce, FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode, WebhookNode } from '@kubb/ast'
+import type { Enforce, FileNode, HttpMethod, InputMeta, OperationNode, ReceivedOperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
 import type { Adapter } from './createAdapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
 import type { FileManager } from './fileManager.ts'
@@ -450,8 +450,8 @@ export type PluginVisitContext<TOptions extends PluginType = PluginType> = {
   schemas: ReadonlyArray<SchemaNode>
   /** Every operation in the spec, in the order the adapter returns them. Empty before the adapter parses the input. */
   operations: ReadonlyArray<OperationNode>
-  /** Every webhook and callback in the spec: requests the API sends to the consumer. Empty when the spec has none, and before the adapter parses the input. */
-  webhooks: ReadonlyArray<WebhookNode>
+  /** Every received operation in the spec: the webhooks and callbacks the API sends to the consumer. Empty when the spec has none, and before the adapter parses the input. */
+  webhooks: ReadonlyArray<ReceivedOperationNode>
   /** Adds a generator result to the build: a file or files as they are, or elements through `renderer`. A `pointer` is set on each source that carries none. */
   dispatch: FileManager['dispatch']
   /**
@@ -471,7 +471,7 @@ export type PluginVisitHooks<TFactory extends PluginType = PluginType> = {
   'kubb:plugin:visit:start'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
   'kubb:plugin:visit:schema'?(this: PluginVisitContext<TFactory>, node: SchemaNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
   'kubb:plugin:visit:operation'?(this: PluginVisitContext<TFactory>, node: OperationNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
-  'kubb:plugin:visit:webhook'?(this: PluginVisitContext<TFactory>, node: WebhookNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
+  'kubb:plugin:visit:webhook'?(this: PluginVisitContext<TFactory>, node: ReceivedOperationNode, ctx: PluginVisitContext<TFactory>): void | Promise<void>
   'kubb:plugin:visit:end'?(this: PluginVisitContext<TFactory>, ctx: PluginVisitContext<TFactory>): void | Promise<void>
 }
 

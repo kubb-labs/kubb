@@ -1,5 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
-import type { FileNode, OperationNode, OperationsNode, SchemaNode, WebhookNode } from '@kubb/ast'
+import type { FileNode, OperationNode, OperationsNode, SchemaNode, OperationDirection } from '@kubb/ast'
 import type { PluginType as CorePluginType, PluginName, PluginVisitContext, RendererFactory, ResolvePluginOptions } from '@kubb/core'
 import type { FileOptions, FileTarget } from './file.ts'
 import type { From, SourceResolver } from './from.ts'
@@ -59,18 +59,18 @@ export type TemplateContext<TOptions extends PluginType = PluginType> = PrinterC
   /**
    * The `<File>` props for the file `node` is written to. See the `file` composable.
    */
-  file(node: SchemaNode | OperationNode | WebhookNode, options?: FileOptions): FileTarget
+  file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget
   /**
    * Another plugin's resolver, with each name's import. See the `from` composable.
    */
   from<TSource extends PluginName | ProvideName = never>(source?: TSource): From<SourceResolver<TSource, Extract<TOptions['resolver'], Resolver>>>
 }
 
-/** The node kind a template writes files for: each schema, each operation, all operations once, or each webhook and callback. */
-export type TemplateKind = 'Schema' | 'Operation' | 'Operations' | 'Webhook'
+/** The node kind a template writes files for: each schema, each operation, or all operations once. */
+export type TemplateKind = 'Schema' | 'Operation' | 'Operations'
 
 /** The node a template's `render` gets for each {@link TemplateKind}. */
-export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Operations: OperationsNode; Webhook: WebhookNode }
+export type TemplateNode = { Schema: SchemaNode; Operation: OperationNode; Operations: OperationsNode }
 
 /**
  * @deprecated Use `TemplateContext` instead.
@@ -88,6 +88,13 @@ export type Template<TOptions extends PluginType = PluginType, TElement = unknow
 /** A {@link Template} of one kind. */
 export type TemplateOf<TKind extends TemplateKind, TOptions extends PluginType = PluginType, TElement = unknown> = {
   kind: TKind
+  /**
+   * Only on an `Operation` template: which operations it renders. `'send'` is a call the consumer makes.
+   * `'receive'` is a webhook, callback, or other message the API sends to the consumer.
+   *
+   * @default ['send']
+   */
+  direction?: TKind extends 'Operation' ? ReadonlyArray<OperationDirection> : never
   render(node: TemplateNode[TKind], ctx: TemplateContext<TOptions>): TemplateResult<TElement>
 } & ThisType<TemplateContext<TOptions>>
 
@@ -158,8 +165,6 @@ declare global {
       'kubb:generate:operation': [node: OperationNode, ctx: TemplateContext]
       /** Fires once after the walk, after the `operations` generators ran with every kept operation. */
       'kubb:generate:operations': [nodes: Array<OperationNode>, ctx: TemplateContext]
-      /** Fires for each webhook and callback node the plugin keeps, after its `Webhook` templates ran. */
-      'kubb:generate:webhook': [node: WebhookNode, ctx: TemplateContext]
     }
     interface MemoRegistry {
       /** File base names by extension and then name, set by `resolverCasedFile`. */

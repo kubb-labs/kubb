@@ -5,12 +5,14 @@
 '@kubb/kit': minor
 ---
 
-OpenAPI webhooks and callbacks reach plugins as `WebhookNode`s:
+OpenAPI webhooks and callbacks reach plugins as operations with `direction: 'receive'`:
 
 - `@kubb/adapter-oas` reads each `webhooks.<name>.<method>` and each `callbacks.<name>.<expression>.<method>` into `webhooks` on the input node, also through a `$ref` to `components.pathItems` or `components.callbacks`. A callback keeps its URL expression as written in `address`, and the `operationId` of the operation that defines it in `callback`. A webhook-only document parses.
-- `@kubb/ast` adds the `Webhook` node kind with `ast.factory.createWebhook`, the `ast.http.isCallback` and `ast.http.isWebhook` guards, and a `webhook` callback for visitors and macros.
-  `method` is set only with `protocol: 'http'`, so an adapter for a message-based spec can fill the same node.
+- `@kubb/ast` adds `direction`, `name`, `address`, and `callback` to `OperationNode`, the `ReceivedOperationNode` and `CallbackNode` types, and the `ast.http.isReceived` and `ast.http.isCallback` guards. A received operation has no `path`, and `method` is set only with `protocol: 'http'`, so an adapter for a message-based spec can fill the same node.
 - `@kubb/core` adds the `kubb:plugin:visit:webhook` hook and `ctx.webhooks`.
-- `@kubb/kit` adds the `Webhook` template kind and the `kubb:generate:webhook` hook. `include`, `exclude`, and `override` rules apply to webhooks as they do to operations.
+- `@kubb/kit` adds `direction` to an `Operation` template. Set `direction: ['send', 'receive']` to also render webhooks and callbacks. `include`, `exclude`, and `override` rules apply to them as they do to any operation.
 
-Webhooks and callbacks stay out of `operations`, so existing plugins generate the same files as before. One exception: with `enums: 'root'` on the adapter, an enum declared inline in a webhook or callback becomes a schema, which schema templates render.
+Received operations stay out of `operations`, and an `Operation` template gets sent operations only by default, so existing plugins generate the same files as before. Two things to know:
+
+- `ast.http.isOperation` now needs a `path`, and a visitor's `operation` callback also runs for the operations in `webhooks` when it walks a whole input node.
+- With `enums: 'root'` on the adapter, an enum declared inline in a webhook or callback becomes a schema, which schema templates render.

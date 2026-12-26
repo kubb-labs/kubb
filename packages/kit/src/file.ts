@@ -1,4 +1,4 @@
-import type { FileNode, OperationNode, SchemaNode, WebhookNode } from '@kubb/ast'
+import type { FileNode, OperationNode, SchemaNode } from '@kubb/ast'
 import { Diagnostics, type Filter, type Group, type KubbContext, type Output, type Override, type PluginName, useKubb } from '@kubb/core'
 import type { Resolver } from './resolver/resolver.ts'
 import { type RegisteredTemplate, slot } from './composables.ts'
@@ -13,7 +13,7 @@ export type FileOptions = {
   /**
    * The name before the resolver applies its casing.
    *
-   * @default the resolver's `file.name`, else the schema's `name` or the operation's or webhook's `operationId`
+   * @default the resolver's `file.name`, else the schema's `name` or the operation's `operationId`
    */
   name?: string
   /**
@@ -55,7 +55,7 @@ export function resolvePluginOptions({
   plugin,
 }: {
   ctx: FileContext
-  node: SchemaNode | OperationNode | WebhookNode
+  node: SchemaNode | OperationNode
   plugin: PluginName
 }): LocationOptions | null {
   const base = ctx.requirePlugin(plugin).options as LocationOptions
@@ -70,7 +70,7 @@ function toLocation({
   resolver,
 }: {
   ctx: FileContext
-  node: SchemaNode | OperationNode | WebhookNode
+  node: SchemaNode | OperationNode
   plugin: PluginName | undefined
   pluginOptions?: LocationOptions | null
   resolver?: Resolver
@@ -86,22 +86,16 @@ function toLocation({
 }
 
 /**
- * An operation's or webhook's file, with an `Operation` suffix while it matches a schema file in the same location, ignoring case.
+ * An operation's file, with an `Operation` suffix while it matches a schema file in the same location, ignoring case.
  */
 function operationFile(
   ctx: FileContext,
-  node: OperationNode | WebhookNode,
+  node: OperationNode,
   resolver: Resolver,
   location: Location,
   { name, extname, suffix }: { name: string; extname: FileNode['extname']; suffix: boolean },
 ): FileNode {
-  const entry = (fileName: string) => ({
-    name: fileName,
-    extname,
-    tag: node.tags[0] ?? 'default',
-    path: node.kind === 'Operation' ? node.path : undefined,
-    ...location,
-  })
+  const entry = (fileName: string) => ({ name: fileName, extname, tag: node.tags[0] ?? 'default', path: node.path, ...location })
   const first = resolver.file(entry(name))
   if (!suffix) return first
 
@@ -158,7 +152,7 @@ export function resolveLocation({
   resolver: targetResolver,
 }: {
   ctx: FileContext
-  node: SchemaNode | OperationNode | WebhookNode
+  node: SchemaNode | OperationNode
   options?: FileOptions & { exportName?: string }
   /**
    * The target plugin's options for `node`, when the caller already has them.
@@ -172,7 +166,7 @@ export function resolveLocation({
   const { extname = '.ts' } = options
   const { resolver, location } = toLocation({ ctx, node, plugin: options.plugin, pluginOptions, resolver: targetResolver })
   const suffix = writesSchemaFiles(ctx, options.plugin ?? ctx.plugin.name)
-  const name = options.name ?? resolver.fileName(node, options.exportName) ?? (node.kind === 'Schema' ? node.name : node.operationId)
+  const name = options.name ?? resolver.fileName(node, options.exportName) ?? (node.kind === 'Operation' ? node.operationId : node.name)
   if (!name) {
     throw new Diagnostics.Error({
       code: Diagnostics.code.pluginFailed,
@@ -183,14 +177,15 @@ export function resolveLocation({
     })
   }
 
-  const file = node.kind === 'Schema' ? resolver.file({ name, extname, ...location }) : operationFile(ctx, node, resolver, location, { name, extname, suffix })
+  const file =
+    node.kind === 'Operation' ? operationFile(ctx, node, resolver, location, { name, extname, suffix }) : resolver.file({ name, extname, ...location })
   return { resolver, location, file }
 }
 
 /**
  * `file` for an explicit context. Generators get it as `ctx.file`.
  */
-export function resolveFile(ctx: FileContext, node: SchemaNode | OperationNode | WebhookNode, options: FileOptions = {}): FileTarget {
+export function resolveFile(ctx: FileContext, node: SchemaNode | OperationNode, options: FileOptions = {}): FileTarget {
   const { resolver, location, file: resolved } = resolveLocation({ ctx, node, options })
   const fileContext = { output: location.output, config: ctx.config, file: { path: resolved.path, baseName: resolved.baseName } }
 
@@ -210,7 +205,7 @@ export function resolveFile(ctx: FileContext, node: SchemaNode | OperationNode |
  * @example
  * `<File {...file(node)}>…</File>`
  */
-export function file(node: SchemaNode | OperationNode | WebhookNode, options?: FileOptions): FileTarget {
+export function file(node: SchemaNode | OperationNode, options?: FileOptions): FileTarget {
   return resolveFile(useFileContext('file'), node, options)
 }
 

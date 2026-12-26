@@ -102,6 +102,8 @@ function kitContext(caller: string): KubbPluginSetupContext {
 export type RegisteredTemplate = {
   name: string
   kind: TemplateKind
+  /** For an `Operation` template, the directions it renders. Absent means sent operations only. */
+  direction?: ReadonlyArray<'send' | 'receive'>
   render: (node: TemplateNode[TemplateKind], ctx: TemplateContext) => TemplateResult
   renderer?: RendererFactory | null
 }
@@ -121,6 +123,7 @@ export function addTemplate<TFactory extends PluginType = PluginType, TElement =
     {
       name: `${ctx.plugin.name} ${template.kind} template`,
       kind: template.kind,
+      ...(template.direction && { direction: template.direction }),
       render: template.render as RegisteredTemplate['render'],
       renderer: options.renderer as RendererFactory | null | undefined,
     },

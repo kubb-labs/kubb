@@ -55,8 +55,8 @@ describe('webhooks', () => {
 
     expect(node.operations).toStrictEqual([])
     expect(node.webhooks?.map(({ kind, operationId, name, method, pointer }) => ({ kind, operationId, name, method, pointer }))).toStrictEqual([
-      { kind: 'Webhook', operationId: 'post_newPet', name: 'newPet', method: 'POST', pointer: '#/webhooks/newPet/post' },
-      { kind: 'Webhook', operationId: 'petReplaced', name: 'newPet', method: 'PUT', pointer: '#/webhooks/newPet/put' },
+      { kind: 'Operation', operationId: 'post_newPet', name: 'newPet', method: 'POST', pointer: '#/webhooks/newPet/post' },
+      { kind: 'Operation', operationId: 'petReplaced', name: 'newPet', method: 'PUT', pointer: '#/webhooks/newPet/put' },
     ])
 
     const [newPet] = node.webhooks!

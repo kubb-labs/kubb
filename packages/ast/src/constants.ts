@@ -7,7 +7,6 @@ export const nodeKinds = {
   input: 'Input',
   operation: 'Operation',
   operations: 'Operations',
-  webhook: 'Webhook',
   schema: 'Schema',
   property: 'Property',
   parameter: 'Parameter',

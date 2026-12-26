@@ -1,8 +1,7 @@
 import { nodeKinds } from '../constants.ts'
 import type { BaseNode } from './base.ts'
-import type { OperationNode } from './operation.ts'
+import type { OperationNode, ReceivedOperationNode } from './operation.ts'
 import type { SchemaNode } from './schema.ts'
-import type { WebhookNode } from './webhook.ts'
 
 /**
  * A variable declared by a server URL template.
@@ -150,9 +149,10 @@ export type InputNode = BaseNode & {
    */
   operations: Array<OperationNode>
   /**
-   * Requests the API sends to the consumer: every webhook, then every operation's callbacks. Absent when the document has none.
+   * Received operations, those with `direction: 'receive'`: every webhook, then every operation's callbacks.
+   * Kept apart from `operations` so a plugin generates for them only when it asks to. Absent when the document has none.
    */
-  webhooks?: Array<WebhookNode>
+  webhooks?: Array<ReceivedOperationNode>
   /**
    * Document metadata populated by the adapter.
    */

@@ -35,7 +35,7 @@ export type Webhook = Operation & {
   name: string
   pathPointer: string
   address?: string
-  callback?: NonNullable<ast.WebhookNode['callback']>
+  callback?: NonNullable<ast.OperationNode['callback']>
 }
 
 export type OperationContext = {
@@ -470,14 +470,15 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
 }
 
 /**
- * Converts a webhook or callback operation into a `WebhookNode`. Only its own `security` becomes `auth`, since the
+ * Converts a webhook or callback into a received `OperationNode`. Only its own `security` becomes `auth`, since the
  * document's `security` describes calls to the API, not the calls the API makes.
  */
-export function parseWebhook({ webhook, ...ctx }: OperationParseContext & { webhook: Webhook }): ast.WebhookNode {
+export function parseWebhook({ webhook, ...ctx }: OperationParseContext & { webhook: Webhook }): ast.HttpReceivedOperationNode {
   const auth = toAuthRequirements(webhook.schema.security, ctx.document)
 
-  return ast.factory.createWebhook({
+  return ast.factory.createOperation({
     ...parseOperationFields({ operation: webhook, ...ctx }),
+    direction: 'receive',
     name: webhook.name,
     ...(webhook.address !== undefined && { address: webhook.address }),
     ...(webhook.callback && { callback: webhook.callback }),

@@ -6,7 +6,6 @@ import { createParameter } from './nodes/parameter.ts'
 import { createProperty } from './nodes/property.ts'
 import { createResponse } from './nodes/response.ts'
 import { createSchema } from './nodes/schema.ts'
-import { createWebhook } from './nodes/webhook.ts'
 import type { InputNode } from './nodes/input.ts'
 import type { OperationNode } from './nodes/operation.ts'
 import type { ParameterNode } from './nodes/parameter.ts'
@@ -105,9 +104,10 @@ describe('transform', () => {
     expect(untouched).toBe(root)
   })
 
-  it('walks the webhooks of an input, and the schemas inside them', () => {
+  it('walks the received operations of an input with the operation callback, and the schemas inside them', () => {
     const payload = createSchema({ type: 'ref', name: 'Event' })
-    const webhook = createWebhook({
+    const webhook = createOperation({
+      direction: 'receive',
       operationId: 'post_newPet',
       name: 'newPet',
       method: 'POST',
@@ -115,12 +115,11 @@ describe('transform', () => {
     })
     const root = createInput({ webhooks: [webhook] })
 
-    const renamed = transform(root, { webhook: (node) => ({ ...node, operationId: `on_${node.operationId}` }) })
+    const renamed = transform(root, { operation: (node) => ({ ...node, operationId: `on_${node.operationId}` }) })
 
     expect(renamed.webhooks?.[0]?.operationId).toBe('on_post_newPet')
-    expect(collect<string>(root, { webhook: (node) => node.name })).toStrictEqual(['newPet'])
+    expect(collect<string>(root, { operation: (node) => node.name })).toStrictEqual(['newPet'])
     expect(collect<SchemaNode>(root, { schema: (node) => node })).toStrictEqual([payload])
-    expect(collect<string>(root, { operation: (node) => node.operationId })).toStrictEqual([])
   })
 
   it('walks the operations of an OperationsNode', () => {

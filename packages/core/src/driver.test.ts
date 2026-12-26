@@ -288,8 +288,9 @@ describe('Driver visit hooks', () => {
   it('walks webhooks after operations, and names the one a plugin crashed on', async () => {
     const log: Array<string> = []
     const webhooks = [
-      ast.factory.createWebhook({ operationId: 'post_newPet', name: 'newPet', method: 'POST' }),
-      ast.factory.createWebhook({
+      ast.factory.createOperation({ direction: 'receive', operationId: 'post_newPet', name: 'newPet', method: 'POST' }),
+      ast.factory.createOperation({
+        direction: 'receive',
         operationId: 'getPet_settled_post',
         name: 'settled',
         method: 'POST',

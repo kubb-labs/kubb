@@ -23,14 +23,14 @@ An adapter returns one `InputNode`. Every node has a `kind`. A `ref` schema poin
 flowchart TD
   input[InputNode]:::core --> schemas["schemas: SchemaNode[]"]
   input --> operations["operations: OperationNode[]"]
-  input --> webhooks["webhooks: WebhookNode[]"]
+  input --> webhooks["webhooks: OperationNode[]"]
   input --> meta["meta: InputMeta"]
-  operations --> parameters["parameters: ParameterNode[]"]
-  operations --> requestBody["requestBody: RequestBodyNode"]
-  operations --> responses["responses: ResponseNode[]"]
   webhooks --> parameters
   webhooks --> requestBody
   webhooks --> responses
+  operations --> parameters["parameters: ParameterNode[]"]
+  operations --> requestBody["requestBody: RequestBodyNode"]
+  operations --> responses["responses: ResponseNode[]"]
   requestBody --> content["content: ContentNode[]"]
   responses --> content
   schemas --> properties["properties: PropertyNode[]"]
@@ -41,34 +41,39 @@ flowchart TD
 
 A template returns `FileNode`s, a second tree with `sources`, `imports`, and `exports`. Each `SourceNode` holds code nodes: `Text`, `Const`, `Type`, `Function`, `ArrowFunction`, `Jsx`, and `Break`.
 
-Input, operation, webhook, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`.
+Input, operation, schema, parameter, request body, response, and content nodes keep vendor extensions (`x-*` keys) in `extensions`.
 
-### Webhooks and callbacks {#webhooks}
+### Sent and received operations {#webhooks}
 
-A `WebhookNode` is a request the API sends to the consumer. The OpenAPI adapter creates one for each `webhooks.<name>.<method>`, then one for each `callbacks.<name>.<expression>.<method>` of an operation. They live in `webhooks`, never in `operations`, and `webhooks` is absent when the document has none.
+An `OperationNode` has a `direction`. `'send'` is a call the consumer makes, and it is the default when `direction` is absent. `'receive'` is a request or message the API sends to the consumer, such as an OpenAPI webhook or callback.
 
-A `WebhookNode` has the `operationId`, `tags`, `parameters`, `requestBody`, and `responses` of an operation, with these fields in place of `path`:
+Received operations live in `webhooks`, never in `operations`, and `webhooks` is absent when the document has none. So a plugin that reads `operations` only ever gets calls it can make. The OpenAPI adapter fills `webhooks` with each `webhooks.<name>.<method>`, then each `callbacks.<name>.<expression>.<method>` of an operation.
 
-| Field         | Holds                                                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                         |
-| `protocol`    | `'http'` when the message is an HTTP request. Absent for another transport, such as a queue                                       |
-| `method`      | Only with `protocol: 'http'`: the HTTP method the API sends, such as `'POST'`                                                     |
-| `address`     | Where the message goes, as written: a callback's URL expression, such as `{$request.body#/callbackUrl}`. Absent on a webhook      |
-| `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback               |
-| `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                            |
+A received operation has the `operationId`, `tags`, `parameters`, `requestBody`, and `responses` of any operation, no `path`, and these fields:
 
-The node is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, fills `webhooks` with the messages an application receives, and leaves `protocol` and `method` off. Templates, macros, and `include`, `exclude`, and `override` rules treat such a node like any other. A `method` rule never matches it.
+| Field         | Holds                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `direction`   | `'receive'`                                                                                                                  |
+| `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                    |
+| `protocol`    | `'http'` when the message is an HTTP request. Absent for another transport, such as a queue                                  |
+| `method`      | Only with `protocol: 'http'`: the HTTP method the API sends, such as `'POST'`                                                |
+| `address`     | Where the message goes, as written: a callback's URL expression, such as `{$request.body#/callbackUrl}`. Absent on a webhook |
+| `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback          |
+| `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                       |
 
-| Source                                   | Becomes                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| Channel or topic, such as `user/{id}/up` | `address`, with each `{id}` as a parameter with `in: 'path'`              |
-| Message payload                          | `requestBody`, one content entry per content type                         |
-| Message headers                          | Parameters with `in: 'header'`                                            |
-| Reply, where the protocol has one        | `responses`. Otherwise `[]`                                               |
-| Protocol settings, such as an MQTT QoS   | `extensions`                                                              |
+The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to an operation in `operations` and a `receive` action to one in `webhooks`, and leaves `protocol` and `method` off both.
 
-A message the application sends is an operation without `method` and `path`. A server-sent event stream is an HTTP operation whose response has the `text/event-stream` content type.
+| Source                                   | Becomes                                                      |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| Channel or topic, such as `user/{id}/up` | `address`, with each `{id}` as a parameter with `in: 'path'` |
+| Message payload                          | `requestBody`, one content entry per content type            |
+| Message headers                          | Parameters with `in: 'header'`                               |
+| Reply, where the protocol has one        | `responses`. Otherwise `[]`                                  |
+| Protocol settings, such as an MQTT QoS   | `extensions`                                                 |
+
+A server-sent event stream is a sent HTTP operation whose response has the `text/event-stream` content type.
+
+The `operation` callback of a visitor or macro runs for sent and received operations alike. Check `node.direction` to treat them differently.
 
 ### Schema types
 
@@ -86,7 +91,7 @@ A `SchemaNode` narrows by its `type`. `ast.schema.types` lists every value.
 
 | Tree       | Factories                                                                                                                                                         |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input      | `createInput`, `createSchema`, `createOperation`, `createOperations`, `createWebhook`, `createParameter`, `createProperty`, `createResponse`, `createRequestBody`, `createContent` |
+| Input      | `createInput`, `createSchema`, `createOperation`, `createOperations`, `createParameter`, `createProperty`, `createResponse`, `createRequestBody`, `createContent` |
 | File       | `createFile`, `createSource`, `createImport`, `createExport`                                                                                                      |
 | Code nodes | `createText`, `createConst`, `createType`, `createFunction`, `createArrowFunction`, `createJsx`, `createBreak`                                                    |
 
@@ -99,7 +104,7 @@ ast.factory.createSchema({ type: 'string', format: 'email' })
 
 ## `ast.node` {#visitors}
 
-`ast.node` walks a tree with a visitor that has a callback per kind: `input`, `operation`, `webhook`, `schema`, `property`, `parameter`, and `response`. In a plugin, use a [macro](#macros) instead of `transform`.
+`ast.node` walks a tree with a visitor that has a callback per kind: `input`, `operation`, `schema`, `property`, `parameter`, and `response`. In a plugin, use a [macro](#macros) instead of `transform`.
 
 | Helper               | Returns                                     |
 | -------------------- | ------------------------------------------- |
@@ -150,7 +155,7 @@ type Macro = {
   match?: (node: Node) => boolean
   schema?(node: SchemaNode, context): SchemaNode | null | undefined
   operation?(node: OperationNode, context): OperationNode | null | undefined
-  // input, webhook, property, parameter, response
+  // input, property, parameter, response
 }
 ```
 
@@ -201,7 +206,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `ast.graph.getRefNames`      | Every schema name a node refers to, at any depth                                                                       |
 | `ast.graph.getImportedNames` | The ref names a printed schema imports. `{ checks: true }` adds refs inside `conditionals`, `contains`, and `content`. |
-| `ast.graph.getUsedNames`     | The schema names operations or webhooks reach, also through other schemas                                              |
+| `ast.graph.getUsedNames`     | The schema names operations reach, also through other schemas                                                          |
 | `ast.graph.getCircularNames` | The schemas in a circular chain                                                                                        |
 
 ## `ast.file` {#ast-file}
@@ -220,9 +225,9 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | ----------------------- | -------------------------------------------------------------------------------------- |
 | `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry |
 | `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
-| `ast.http.isOperation`  | Whether an operation is HTTP, narrowing it to have `method` and `path`                 |
-| `ast.http.isCallback`   | Whether a webhook node is a callback, narrowing it to have `callback`                  |
-| `ast.http.isWebhook`    | Whether a webhook node is HTTP, narrowing it to have `method`                          |
+| `ast.http.isOperation`  | Whether an operation is HTTP with a path, narrowing it to have `method` and `path`     |
+| `ast.http.isReceived`   | Whether an operation has `direction: 'receive'`: a webhook, callback, or message       |
+| `ast.http.isCallback`   | Whether a received operation is a callback, narrowing it to have `callback`            |
 
 ## Printers {#printers}
 

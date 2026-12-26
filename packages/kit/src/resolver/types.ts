@@ -1,4 +1,4 @@
-import type { FileNode, InputMeta, Node, OperationNode, SchemaNode, WebhookNode } from '@kubb/ast'
+import type { FileNode, InputMeta, Node, OperationNode, SchemaNode } from '@kubb/ast'
 import type { Config, Group, Output } from '@kubb/core'
 import type { ResolveOptionsContext } from './resolveOptions.ts'
 import type { Resolver } from './resolver.ts'
@@ -88,7 +88,7 @@ export type ResolverFile = {
   /**
    * A node's file name before casing. `exportName` is the name being imported, for a plugin with several files per node. `undefined` keeps the default.
    */
-  name?(this: Resolver, node: SchemaNode | OperationNode | WebhookNode, exportName?: string): string | undefined
+  name?(this: Resolver, node: SchemaNode | OperationNode, exportName?: string): string | undefined
   /** Builds the file's complete base name, extension included, from the identifier and the target `extname`. */
   baseName?(this: Resolver, params: Pick<ResolverFileParams, 'name' | 'extname'>): FileNode['baseName']
   /** Returns the file's complete path, resolved against the root output directory (`config.output.path`). It bypasses the plugin's `output.path` and `group`, and may not escape the output directory. */

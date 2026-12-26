@@ -1,6 +1,5 @@
-import type { HttpOperationNode, OperationNode } from './nodes/operation.ts'
+import type { CallbackNode, HttpOperationNode, OperationNode, ReceivedOperationNode } from './nodes/operation.ts'
 import type { SchemaNode, SchemaNodeByType } from './nodes/schema.ts'
-import type { CallbackNode, HttpWebhookNode, WebhookNode } from './nodes/webhook.ts'
 
 /**
  * Narrows a `SchemaNode` to the variant that matches `type`.
@@ -26,11 +25,25 @@ export function narrowSchema<T extends SchemaNode['type']>(node: SchemaNode | un
  * ```
  */
 export function isHttpOperationNode(node: OperationNode): node is HttpOperationNode {
-  return node.protocol === 'http' || (node.method !== undefined && node.path !== undefined)
+  return node.path !== undefined && (node.protocol === 'http' || node.method !== undefined)
 }
 
 /**
- * Narrows a `WebhookNode` to a `CallbackNode`, the kind an operation defines, so `callback` is present.
+ * Narrows an `OperationNode` to one the API starts: a webhook, a callback, or a received message.
+ *
+ * @example
+ * ```ts
+ * if (ast.http.isReceived(node)) {
+ *   console.log(node.name, node.address)
+ * }
+ * ```
+ */
+export function isReceivedOperationNode(node: OperationNode): node is ReceivedOperationNode {
+  return node.direction === 'receive'
+}
+
+/**
+ * Narrows an `OperationNode` to a `CallbackNode`, the received operation another operation defines.
  *
  * @example
  * ```ts
@@ -39,20 +52,6 @@ export function isHttpOperationNode(node: OperationNode): node is HttpOperationN
  * }
  * ```
  */
-export function isCallbackNode(node: WebhookNode): node is CallbackNode {
-  return node.callback !== undefined
-}
-
-/**
- * Narrows a `WebhookNode` to an `HttpWebhookNode` so `method` is present.
- *
- * @example
- * ```ts
- * if (ast.http.isWebhook(node)) {
- *   console.log(node.method)
- * }
- * ```
- */
-export function isHttpWebhookNode(node: WebhookNode): node is HttpWebhookNode {
-  return node.protocol === 'http' || node.method !== undefined
+export function isCallbackNode(node: OperationNode): node is CallbackNode {
+  return node.direction === 'receive' && node.callback !== undefined
 }

@@ -1,5 +1,14 @@
 import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
-import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode, type WebhookNode } from '@kubb/ast'
+import {
+  ast,
+  type FileNode,
+  type InlineLanguage,
+  type InputMeta,
+  type InputNode,
+  type OperationNode,
+  type ReceivedOperationNode,
+  type SchemaNode,
+} from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
 import type { PluginVisitContext } from './definePlugin.ts'
@@ -145,21 +154,24 @@ function assertPluginEntry(entry: unknown, index: number): asserts entry is Plug
 
 type CrashSite = { label: string; location?: DiagnosticLocation }
 
+function getOperationLabel(node: OperationNode): string {
+  const method = node.method ? node.method.toUpperCase() : undefined
+  if (node.direction === 'receive') {
+    return `${node.callback ? 'callback' : 'webhook'} "${node.name ?? node.operationId}"${method ? ` (${method})` : ''}`
+  }
+  return method && node.path ? `operation "${node.operationId}" (${method} ${node.path})` : `operation "${node.operationId}"`
+}
+
 /**
  * Where a generator crashed: a label naming the node and, when the adapter set one, the node's
  * pointer into the input.
  */
-function getCrashSite(node: SchemaNode | OperationNode | WebhookNode): CrashSite {
+function getCrashSite(node: SchemaNode | OperationNode): CrashSite {
   if (node.kind === ast.node.kinds.schema) {
     const label = node.name ? `schema "${node.name}"` : 'an inline schema'
     return { label, location: node.pointer ? { kind: 'schema', pointer: node.pointer } : undefined }
   }
-  if (node.kind === ast.node.kinds.webhook) {
-    const label = `${node.callback ? 'callback' : 'webhook'} "${node.name}"${node.method ? ` (${node.method.toUpperCase()})` : ''}`
-    return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
-  }
-  const label = node.method && node.path ? `operation "${node.operationId}" (${node.method.toUpperCase()} ${node.path})` : `operation "${node.operationId}"`
-  return { label, location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
+  return { label: getOperationLabel(node), location: node.pointer ? { kind: 'operation', pointer: node.pointer } : undefined }
 }
 
 export class Driver {
@@ -673,7 +685,7 @@ export class Driver {
       }
     }
 
-    const visit = async (node: SchemaNode | OperationNode | WebhookNode, call: (state: (typeof states)[number]) => unknown) => {
+    const visit = async (node: SchemaNode | OperationNode, call: (state: (typeof states)[number]) => unknown) => {
       for (const state of states) {
         if (state.error) continue
         try {
@@ -785,7 +797,7 @@ export class Driver {
       get operations(): ReadonlyArray<OperationNode> {
         return driver.input?.node.operations ?? []
       },
-      get webhooks(): ReadonlyArray<WebhookNode> {
+      get webhooks(): ReadonlyArray<ReceivedOperationNode> {
         return driver.input?.node.webhooks ?? []
       },
       dispatch: (options) => driver.fileManager.dispatch(options),

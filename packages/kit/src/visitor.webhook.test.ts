@@ -1,4 +1,4 @@
-import { ast, type SchemaNode, type WebhookNode } from '@kubb/ast'
+import { ast, type OperationNode, type ReceivedOperationNode, type SchemaNode } from '@kubb/ast'
 import { type Config, Driver, type Filter, Hookable, type KubbHooks, memoryStorage } from '@kubb/core'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { expect, test, vi } from 'vitest'
@@ -9,14 +9,22 @@ import { defineTemplate } from './defineTemplate.ts'
 const ref = (name: string) => ast.factory.createSchema({ type: 'ref', name, ref: `#/components/schemas/${name}` })
 const body = (name: string) => ({ content: [ast.factory.createContent({ contentType: 'application/json', schema: ref(name) })] })
 
-function adapter(messages: Array<WebhookNode> = []) {
+function adapter(messages: Array<ReceivedOperationNode> = []) {
   const schemas: Array<SchemaNode> = ['Pet', 'Event', 'Receipt'].map((name) =>
     ast.factory.createSchema({ type: 'object', name, properties: [], pointer: `#/components/schemas/${name}` }),
   )
   const operations = [ast.factory.createOperation({ operationId: 'pay', method: 'POST', path: '/pay', tags: ['pay'], requestBody: body('Pet') })]
   const webhooks = [
-    ast.factory.createWebhook({ operationId: 'post_newPet', name: 'newPet', method: 'POST', tags: ['events'], requestBody: body('Event') }),
-    ast.factory.createWebhook({
+    ast.factory.createOperation({
+      direction: 'receive',
+      operationId: 'post_newPet',
+      name: 'newPet',
+      method: 'POST',
+      tags: ['events'],
+      requestBody: body('Event'),
+    }),
+    ast.factory.createOperation({
+      direction: 'receive',
       operationId: 'pay_settled_post',
       name: 'settled',
       method: 'POST',
@@ -29,13 +37,13 @@ function adapter(messages: Array<WebhookNode> = []) {
   return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations, webhooks: [...webhooks, ...messages] }) })
 }
 
-async function build({ include, webhooks = true, messages }: { include?: Array<Filter>; webhooks?: boolean; messages?: Array<WebhookNode> } = {}) {
+async function build({ include, webhooks = true, messages }: { include?: Array<Filter>; webhooks?: boolean; messages?: Array<ReceivedOperationNode> } = {}) {
   const log: Array<string> = []
   const plugin = defineExtension({
     kind: 'plugin',
     meta: { name: 'plugin-webhooks' },
     setup(options) {
-      addMacro({ name: 'rename', webhook: (node: WebhookNode) => ({ ...node, description: 'macro' }) })
+      addMacro({ name: 'rename', operation: (node: OperationNode) => ({ ...node, description: 'macro' }) })
       addTemplate(
         defineTemplate({
           kind: 'Schema',
@@ -48,7 +56,8 @@ async function build({ include, webhooks = true, messages }: { include?: Array<F
       if (webhooks) {
         addTemplate(
           defineTemplate({
-            kind: 'Webhook',
+            kind: 'Operation',
+            direction: ['receive'],
             render(node, ctx) {
               log.push(`webhook:${node.operationId}:${node.description}`)
               return [ast.factory.createFile({ ...ctx.file(node), sources: [] })]
@@ -70,7 +79,7 @@ async function build({ include, webhooks = true, messages }: { include?: Array<F
   }
   const hooks = new Hookable<KubbHooks>()
   const onWebhook = vi.fn()
-  hooks.hook('kubb:generate:webhook', onWebhook)
+  hooks.hook('kubb:generate:operation', onWebhook)
   const driver = new Driver(config, { hooks })
   await driver.setup()
   const { diagnostics } = await driver.run()
@@ -78,7 +87,7 @@ async function build({ include, webhooks = true, messages }: { include?: Array<F
   return { log, onWebhook, errors: diagnostics.filter(({ severity }) => severity === 'error'), files: driver.fileManager.files.map((file) => file.path).sort() }
 }
 
-test('runs a Webhook template for each webhook and callback, after the macros', async () => {
+test('runs an Operation template that asks for received operations for each webhook and callback, after the macros', async () => {
   const { log, onWebhook, errors, files } = await build()
 
   expect(errors).toStrictEqual([])
@@ -96,7 +105,7 @@ test('filters webhooks like operations, and keeps the schemas the kept ones use'
   expect(byPath.log).toStrictEqual(['schema:Pet'])
 })
 
-test('leaves webhook payloads out of an operation include for a plugin without a Webhook template', async () => {
+test('leaves webhook payloads out of an operation include for a plugin with no template for received operations', async () => {
   const { log } = await build({ include: [{ type: 'tag', pattern: '^pay$' }], webhooks: false })
 
   expect(log).toStrictEqual(['schema:Pet'])
@@ -104,7 +113,8 @@ test('leaves webhook payloads out of an operation include for a plugin without a
 
 test('runs a message without an HTTP method, such as one from a queue, through the same templates and filters', async () => {
   const messages = [
-    ast.factory.createWebhook({
+    ast.factory.createOperation({
+      direction: 'receive',
       operationId: 'onUserSignedUp',
       name: 'userSignedUp',
       address: 'user/{userId}/signedup',
@@ -121,4 +131,34 @@ test('runs a message without an HTTP method, such as one from a queue, through t
   expect(byTag.log).toStrictEqual(['schema:Event', 'webhook:onUserSignedUp:macro'])
   // It has no method, so a `method` rule leaves it out.
   expect(byMethod.log).not.toContain('webhook:onUserSignedUp:macro')
+})
+
+test('gives received operations only to an Operation template that asks for them, and never to the Operations template', async () => {
+  const log: Array<string> = []
+  const plugin = defineExtension({
+    kind: 'plugin',
+    meta: { name: 'plugin-directions' },
+    setup() {
+      addTemplate(defineTemplate({ kind: 'Operation', render: (node) => void log.push(`default:${node.operationId}`) }))
+      addTemplate(defineTemplate({ kind: 'Operation', direction: ['send', 'receive'], render: (node) => void log.push(`both:${node.operationId}`) }))
+      addTemplate(
+        defineTemplate({ kind: 'Operations', render: (node) => void log.push(`all:${node.operations.map((operation) => operation.operationId).join(',')}`) }),
+      )
+      return { output: { path: 'webhooks' } }
+    },
+  })()
+  const config: Config = {
+    root: '.',
+    input: './petStore.yaml',
+    output: { path: './gen' },
+    parsers: [],
+    adapter: adapter(),
+    plugins: [plugin],
+    storage: memoryStorage(),
+  }
+  const driver = new Driver(config, { hooks: new Hookable<KubbHooks>() })
+  await driver.setup()
+  await driver.run()
+
+  expect(log).toStrictEqual(['default:pay', 'both:pay', 'both:post_newPet', 'both:pay_settled_post', 'all:pay'])
 })

@@ -18,7 +18,7 @@ A template writes a plugin's files for each node of one kind. Define it with `de
 ## `defineTemplate` {#definetemplate}
 
 ```typescript [Signature]
-// One overload per kind: 'Schema', 'Operation', 'Operations', and 'Webhook'.
+// One overload per kind: 'Schema', 'Operation', and 'Operations'.
 function defineTemplate<TOptions extends PluginType = PluginType, TElement = unknown>(
   template: TemplateOf<'Schema', TOptions, TElement>,
 ): TemplateOf<'Schema', TOptions, TElement>
@@ -31,9 +31,20 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 | `'Schema'`     | A `SchemaNode`                                                | Once per schema the plugin keeps    | Types, validators, factories |
 | `'Operation'`  | An `OperationNode`                                            | Once per operation the plugin keeps | Clients, hooks, handlers     |
 | `'Operations'` | An `OperationsNode`, with the kept operations in `operations` | Once, after every operation         | Index or aggregate files     |
-| `'Webhook'`    | A [`WebhookNode`](/docs/5.x/reference/kit/ast#webhooks)       | Once per webhook and callback kept  | Payload types and validators |
 
-A webhook goes through the plugin's macros and its `include`, `exclude`, and `override` rules like an operation. A `path` rule never matches one. `ctx.file(node)` names its file after its `operationId`.
+An `Operation` template gets sent operations only: the calls a consumer makes. Set `direction` to also get [received operations](/docs/5.x/reference/kit/ast#webhooks), such as webhooks and callbacks:
+
+```ts
+defineTemplate<PluginTs>({
+  kind: 'Operation',
+  direction: ['send', 'receive'], // default: ['send']
+  render(node, ctx) {
+    // node.direction === 'receive' for a webhook or callback
+  },
+})
+```
+
+A received operation goes through the plugin's macros and its `include`, `exclude`, and `override` rules like any operation. It has no `path`, so a `path` rule never matches one. `ctx.file(node)` names its file after its `operationId`. The `Operations` template never lists received operations.
 
 `render` returns `Output`: JSX, a `FileNode`, `Array<FileNode>`, `null`, `undefined`, or a promise of one of them.
 
@@ -72,7 +83,7 @@ In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [C
 | `ctx.meta`       | `InputMeta`                    | Document metadata: `title`, `version`, `baseURL`, `serverIndex`, `servers`, and the `auth` schemes.                         |
 | `ctx.schemas`    | `ReadonlyArray<SchemaNode>`    | Every schema in the spec, in adapter order. The OpenAPI adapter puts a referenced schema first, except in reference cycles. |
 | `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec, in adapter order.                                                                              |
-| `ctx.webhooks`   | `ReadonlyArray<WebhookNode>`   | Every webhook and callback in the spec: the webhooks first, then each operation's callbacks.                                |
+| `ctx.webhooks`   | `ReadonlyArray<OperationNode>` | Every received operation in the spec: the webhooks first, then each operation's callbacks.                                  |
 | `ctx.hooks`      | `Hookable<KubbHooks>`          | The build's [hook](/docs/5.x/reference/kit/hooks) emitter.                                                                  |
 | `ctx.signal`     | `AbortSignal \| undefined`     | Stops generation at the next safe checkpoint.                                                                               |
 

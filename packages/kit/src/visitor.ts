@@ -1,5 +1,5 @@
 import { memo, toError } from '@internals/utils'
-import { ast, type Macro, type OperationNode, type SchemaNode, type WebhookNode } from '@kubb/ast'
+import { ast, type Macro, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type NormalizedPlugin, type PluginVisitContext, type PluginVisitHooks, withContext } from '@kubb/core'
 import { jsxRenderer } from '@kubb/renderer-jsx'
 import { isKubbElement } from '@kubb/renderer-jsx/jsx-runtime'
@@ -19,7 +19,10 @@ type VisitState = {
   context: Omit<PrinterContext, 'options'> & { resolver: Resolver }
   macros: Array<Macro>
   // One list per kind, so the walk skips the work for a kind no template writes.
-  templates: Record<TemplateKind, Array<RegisteredTemplate>>
+  templates: Record<TemplateKind, Array<RegisteredTemplate>> & {
+    // The `Operation` templates that ask for received operations: webhooks, callbacks and received messages.
+    Received: Array<RegisteredTemplate>
+  }
   schemas: Map<SchemaNode, Resolved<SchemaNode> | Error>
   // Names the walk leaves out whatever the rules say.
   skipped: ReadonlySet<string>
@@ -28,8 +31,6 @@ type VisitState = {
   operations: Array<OperationNode>
   // Each operation after its macros and rules, shared by the schema pruning and the operation visit.
   resolvedOperations: Map<OperationNode, Resolved<OperationNode> | null | Error>
-  // Each webhook after its macros and rules, set while pruning schemas and read again at its visit.
-  resolvedWebhooks: Map<WebhookNode, Resolved<WebhookNode> | null | Error>
   printerFactory: PrinterFactory | undefined
   // Override merges are stable objects, so one printer per base options and per matching override.
   printers: WeakMap<object, unknown>
@@ -49,7 +50,7 @@ function isEmpty(filters: ReadonlyArray<unknown> | undefined): boolean {
 }
 
 // Applies the plugin's macros, then its include, exclude and override rules. Returns null for a node the rules leave out.
-function resolveNode<TNode extends SchemaNode | OperationNode | WebhookNode>(
+function resolveNode<TNode extends SchemaNode | OperationNode>(
   ctx: PluginVisitContext,
   resolver: Resolver,
   macros: Array<Macro>,
@@ -70,56 +71,36 @@ function hasSchemaName(filters: ReadonlyArray<{ type: string }> | undefined): bo
   return filters?.some(({ type }) => type === 'schemaName') ?? false
 }
 
-function resolveCached<TNode extends OperationNode | WebhookNode>({
-  ctx,
-  state,
-  node,
-  cache,
-}: {
-  ctx: PluginVisitContext
-  state: VisitState
-  node: TNode
-  cache: Map<TNode, Resolved<TNode> | null | Error>
-}): Resolved<TNode> | null {
-  const cached = cache.get(node)
+function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: OperationNode }): Resolved<OperationNode> | null {
+  const cached = state.resolvedOperations.get(node)
   if (cached instanceof Error) throw cached
   if (cached !== undefined) return cached
   try {
     const resolved = resolveNode(ctx, state.context.resolver, state.macros, node)
-    cache.set(node, resolved)
+    state.resolvedOperations.set(node, resolved)
     return resolved
   } catch (caughtError) {
-    // Thrown again at this node's own visit, so the error is reported at its turn.
-    cache.set(node, toError(caughtError))
+    // Thrown again at this operation's own visit, so the error is reported at its turn.
+    state.resolvedOperations.set(node, toError(caughtError))
     throw caughtError
   }
 }
 
-function resolveOperation({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: OperationNode }): Resolved<OperationNode> | null {
-  return resolveCached({ ctx, state, node, cache: state.resolvedOperations })
-}
-
-function resolveWebhook({ ctx, state, node }: { ctx: PluginVisitContext; state: VisitState; node: WebhookNode }): Resolved<WebhookNode> | null {
-  return resolveCached({ ctx, state, node, cache: state.resolvedWebhooks })
-}
-
-// The operations the rules keep, plus the webhooks they keep when the plugin has a template that writes them.
-function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode | WebhookNode> {
-  const kept = <TNode>(resolve: () => Resolved<TNode> | null): Array<TNode> => {
+// The operations the rules keep, plus the received ones they keep when a template of the plugin renders them.
+function keptOperations({ ctx, state }: { ctx: PluginVisitContext; state: VisitState }): Array<OperationNode> {
+  const nodes = state.templates.Received.length ? [...ctx.operations, ...ctx.webhooks] : ctx.operations
+  return nodes.flatMap((operation) => {
     try {
-      const resolved = resolve()
+      const resolved = resolveOperation({ ctx, state, node: operation })
       return resolved ? [resolved.transformedNode] : []
     } catch {
       return []
     }
-  }
-  const operations: Array<OperationNode | WebhookNode> = ctx.operations.flatMap((node) => kept(() => resolveOperation({ ctx, state, node })))
-  if (!state.templates.Webhook.length) return operations
-  return [...operations, ...ctx.webhooks.flatMap((node) => kept(() => resolveWebhook({ ctx, state, node })))]
+  })
 }
 
 // A schemaName exclude also drops the schemas only the excluded schemas reference.
-function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operations: Array<OperationNode | WebhookNode>): Set<string> {
+function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operations: Array<OperationNode>): Set<string> {
   const exclude = pluginOptions(ctx).exclude?.filter(({ type }) => type === 'schemaName') ?? []
   const excluded: Array<SchemaNode> = []
   const kept: Array<SchemaNode> = []
@@ -132,7 +113,7 @@ function unusedSchemaNames(ctx: PluginVisitContext, resolver: Resolver, operatio
 
   const unused = ast.graph.getUsedNames(excluded, kept)
   if (!unused.size) return unused
-  const roots: Array<OperationNode | WebhookNode | SchemaNode> = [...operations]
+  const roots: Array<OperationNode | SchemaNode> = [...operations]
   for (const node of kept) {
     if (!node.name || !unused.has(node.name)) roots.push(node)
   }
@@ -283,13 +264,18 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
       const state: VisitState = {
         context: { ...ctx, resolver, getResolver: ((pluginName: string) => getResolver(pluginName, ctx.memo)) as VisitState['context']['getResolver'] },
         macros: (ctx.memo.get(slot.macros(name)) as Array<Macro> | undefined) ?? [],
-        templates: { Schema: ofKind('Schema'), Operation: ofKind('Operation'), Operations: ofKind('Operations'), Webhook: ofKind('Webhook') },
+        templates: {
+          Schema: ofKind('Schema'),
+          // An `Operation` template renders sent operations unless its `direction` leaves them out.
+          Operation: ofKind('Operation').filter((template) => !template.direction || template.direction.includes('send')),
+          Operations: ofKind('Operations'),
+          Received: ofKind('Operation').filter((template) => template.direction?.includes('receive')),
+        },
         schemas: new Map(),
         skipped: NO_NAMES,
         failed: false,
         operations: [],
         resolvedOperations: new Map(),
-        resolvedWebhooks: new Map(),
         printerFactory: ctx.memo.get(slot.printer(name)) as VisitState['printerFactory'],
         printers: new WeakMap(),
       }
@@ -333,17 +319,18 @@ export function generatorVisitor(): Required<PluginVisitHooks> {
     },
     async 'kubb:plugin:visit:webhook'(node, ctx) {
       const state = getState(ctx)
-      const pruned = state?.resolvedWebhooks.get(node)
+      const pruned = state?.resolvedOperations.get(node)
       // A macro that failed while pruning schemas is reported here.
       if (pruned instanceof Error) throw pruned
-      if (!state?.templates.Webhook.length) return
-      const resolved = resolveWebhook({ ctx, state, node })
+      if (!state?.templates.Received.length) return
+      const resolved = resolveOperation({ ctx, state, node })
       if (!resolved) return
 
+      // A received operation stays out of `state.operations`, so the `Operations` template never lists it.
       const { transformedNode, options } = resolved
       const generatorContext = withPrinter(state, { ...state.context, options })
-      await render(state.templates.Webhook, transformedNode, generatorContext, transformedNode.pointer)
-      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:webhook', transformedNode, generatorContext))
+      await render(state.templates.Received, transformedNode, generatorContext, transformedNode.pointer)
+      await withContext(generatorContext, () => ctx.hooks.callHook('kubb:generate:operation', transformedNode, generatorContext))
     },
     async 'kubb:plugin:visit:end'(ctx) {
       const state = getState(ctx)

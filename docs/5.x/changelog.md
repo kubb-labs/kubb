@@ -26,7 +26,7 @@ outline: 2
 
 #### Features
 
-- Plugins can generate code for OpenAPI webhooks and callbacks. A `Webhook` template from `kubb/kit` runs once per webhook and callback, a plugin's `kubb:plugin:visit:webhook` hook gets each one, and `ctx.webhooks` lists them. See [Webhooks and callbacks](/docs/5.x/reference/kit/ast#webhooks). ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
+- Plugins can generate code for OpenAPI webhooks and callbacks. Each one is an operation with `direction: 'receive'`. An `Operation` template from `kubb/kit` gets them when it sets `direction: ['send', 'receive']`, a plugin's `kubb:plugin:visit:webhook` hook gets each one, and `ctx.webhooks` lists them. See [Sent and received operations](/docs/5.x/reference/kit/ast#webhooks). ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 
 ### @kubb/adapter-oas
 

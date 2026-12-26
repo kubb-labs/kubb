@@ -2,7 +2,6 @@ import { memo } from '@internals/utils'
 import { nodeKinds } from '../constants.ts'
 import type { Node } from '../nodes/index.ts'
 import type { OperationNode } from '../nodes/operation.ts'
-import type { WebhookNode } from '../nodes/webhook.ts'
 import type { SchemaNode } from '../nodes/schema.ts'
 import { collect, visitChildNodes } from '../visitor.ts'
 import { resolveRefName } from './refs.ts'
@@ -94,7 +93,7 @@ export function collectImportedRefNames(node: SchemaNode, { checks = false }: { 
  * }
  * ```
  */
-export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | WebhookNode | SchemaNode>, schemas: ReadonlyArray<SchemaNode>): Set<string> {
+export function collectUsedSchemaNames(roots: ReadonlyArray<OperationNode | SchemaNode>, schemas: ReadonlyArray<SchemaNode>): Set<string> {
   const schemaMap = new Map<string, SchemaNode>()
   for (const schema of schemas) {
     if (schema.name) schemaMap.set(schema.name, schema)

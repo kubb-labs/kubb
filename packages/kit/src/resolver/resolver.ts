@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { createRenamer, memo } from '@internals/utils'
 import { camelCase } from '@kubb/core'
-import { ast, type FileNode, type ImportNode, type InputMeta, type OperationNode, type SchemaNode, type WebhookNode } from '@kubb/ast'
+import { ast, type FileNode, type ImportNode, type InputMeta, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { type BannerMeta, type Config, Diagnostics, getInputKind, type Group, type MemoKey, type MemoValue, type Output } from '@kubb/core'
 import {
   type ResolveBannerContext,
@@ -72,7 +72,7 @@ export class Resolver {
   /**
    * How this plugin names a node's file, from `options.file.name`, so readers in other plugins find the same file.
    */
-  readonly fileName: (node: SchemaNode | OperationNode | WebhookNode, exportName?: string) => string | undefined
+  readonly fileName: (node: SchemaNode | OperationNode, exportName?: string) => string | undefined
   #options: ResolverBuildOptions
   #memo = memo.create<string, unknown>()
   #names = { renamer: createRenamer(), strings: memo.create<string, string>(), arrays: createNameNode() }
