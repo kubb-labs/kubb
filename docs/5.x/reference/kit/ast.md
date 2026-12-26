@@ -61,19 +61,35 @@ A received operation has the `operationId`, `tags`, `parameters`, `requestBody`,
 | `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback          |
 | `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                       |
 
-The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to an operation in `operations` and a `receive` action to one in `webhooks`, and leaves `protocol` and `method` off both.
+The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to an operation in `operations` and a `receive` action to one in `webhooks`. Such an operation has no `method` or `path`.
 
-| Source                                   | Becomes                                                      |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| Channel or topic, such as `user/{id}/up` | `address`, with each `{id}` as a parameter with `in: 'path'` |
-| Message payload                          | `requestBody`, one content entry per content type            |
-| Message headers                          | Parameters with `in: 'header'`                               |
-| Reply, where the protocol has one        | `responses`. Otherwise `[]`                                  |
-| Protocol settings, such as an MQTT QoS   | `extensions`                                                 |
+| Source                                   | Becomes                                                                                        |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Transport                                | `protocol`: `'kafka'`, `'mqtt'`, `'amqp'`, `'nats'`, `'ws'`, `'grpc'`, `'graphql'`, `'jsonrpc'` |
+| Channel or topic, such as `user/{id}/up` | `address`, with each `{id}` as a parameter with `in: 'path'`                                   |
+| Message payload                          | `requestBody`, one content entry per content type                                              |
+| Message headers                          | Parameters with `in: 'header'`                                                                 |
+| Reply, where the protocol has one        | `responses`. Otherwise `[]`                                                                    |
+| Protocol settings, such as an MQTT QoS   | `bindings`, keyed by protocol: `{ mqtt: { qos: 1 } }`                                          |
+| Server transport, such as `kafka-secure` | `protocol` on the server in `meta.servers`                                                     |
+
+`protocol`, `address`, and `bindings` are optional on every operation, sent or received. `node.protocol === 'http'` still narrows to an HTTP operation.
 
 A server-sent event stream is a sent HTTP operation whose response has the `text/event-stream` content type.
 
 The `operation` callback of a visitor or macro runs for sent and received operations alike. Check `node.direction` to treat them differently.
+
+### Keys of a database record {#keys}
+
+An object schema from a database source, such as a SQL table, lists its keys in `keys`. Each key names one or more of the schema's `properties`. A source without keys, such as OpenAPI, leaves `keys` off.
+
+```ts
+keys: [
+  { kind: 'primary', properties: ['id'] },
+  { kind: 'unique', properties: ['tenantId', 'email'], name: 'users_email_key' },
+  { kind: 'index', properties: ['createdAt'] },
+]
+```
 
 ### Schema types
 

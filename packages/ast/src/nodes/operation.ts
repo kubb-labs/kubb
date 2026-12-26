@@ -13,6 +13,12 @@ import type { ResponseNode } from './response.ts'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'TRACE' | 'QUERY' | (string & {})
 
 /**
+ * A transport other than HTTP that an operation can use. `'http'` is set by `HttpOperationNode` instead, so
+ * `node.protocol === 'http'` still narrows to an HTTP operation.
+ */
+export type OperationProtocol = 'kafka' | 'mqtt' | 'amqp' | 'nats' | 'ws' | 'grpc' | 'graphql' | 'jsonrpc'
+
+/**
  * Who starts an operation: the consumer (`'send'`) or the API (`'receive'`).
  */
 export type OperationDirection = 'send' | 'receive'
@@ -82,6 +88,16 @@ export type OperationNodeBase = BaseNode & {
    * `{$request.body#/callbackUrl}`, which is not evaluated. Absent when the source names none, as for an OpenAPI webhook.
    */
   address?: string
+  /**
+   * Protocol-specific settings the shared fields have no place for, keyed by protocol and kept as the source writes them.
+   * Absent when the source has none.
+   *
+   * @example
+   * ```ts
+   * bindings: { kafka: { groupId: 'billing' }, mqtt: { qos: 1 } }
+   * ```
+   */
+  bindings?: Record<string, unknown>
   /**
    * Set for a callback: the operation that defines it.
    */
@@ -158,7 +174,11 @@ export type HttpReceivedOperationNode = OperationNodeBase & {
  * Operation for a non-HTTP transport. HTTP-only fields are forbidden.
  */
 export type GenericOperationNode = OperationNodeBase & {
-  protocol?: never
+  /**
+   * The transport of an operation that is not HTTP, such as `'kafka'` for a topic or `'grpc'` for an RPC method.
+   * Absent when the source names none.
+   */
+  protocol?: OperationProtocol
   method?: never
   path?: never
 }
@@ -226,6 +246,7 @@ export function createOperation(
       requestBody?: Omit<RequestBodyNode, 'kind'>
     },
 ): GenericOperationNode
+export function createOperation(props: OperationInput): OperationNode
 export function createOperation(props: OperationInput): OperationNode {
   const { requestBody, ...rest } = props
   const isHttp = rest.method !== undefined && (rest.path !== undefined || rest.direction === 'receive')

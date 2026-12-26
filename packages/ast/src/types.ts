@@ -12,6 +12,7 @@ export type {
   HttpReceivedOperationNode,
   OperationDirection,
   OperationNode,
+  OperationProtocol,
   OperationsNode,
   ReceivedOperationNode,
 } from './nodes/operation.ts'
@@ -34,6 +35,7 @@ export type {
   RefSchemaNode,
   ScalarSchemaNode,
   ScalarSchemaType,
+  SchemaKey,
   SchemaNode,
   SchemaNodeByType,
   SchemaType,

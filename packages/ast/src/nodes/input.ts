@@ -20,6 +20,11 @@ export type InputServer = {
   name?: string
   description?: string
   /**
+   * The transport the server speaks, such as `'https'`, `'kafka'`, or `'mqtt'`, when the source names one.
+   * An OpenAPI server has none, since its `url` carries the scheme.
+   */
+  protocol?: string
+  /**
    * Variables of the source URL template, with `default` and `enum` values as strings. `url` already
    * has their defaults filled in, so this tells a templated server apart from a literal one.
    * Absent when the server declares none.

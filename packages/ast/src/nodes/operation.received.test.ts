@@ -41,3 +41,16 @@ test('treats an operation without a direction as sent', () => {
   expect(isReceivedOperationNode(node)).toBe(false)
   expect(isHttpOperationNode(node)).toBe(true)
 })
+
+test('keeps the protocol and bindings of an operation that is not HTTP', () => {
+  const node = createOperation({
+    direction: 'receive',
+    operationId: 'onOrderPaid',
+    protocol: 'kafka',
+    address: 'orders.paid',
+    bindings: { kafka: { groupId: 'billing' } },
+  })
+
+  expect(node).toMatchObject({ protocol: 'kafka', address: 'orders.paid', bindings: { kafka: { groupId: 'billing' } } })
+  expect(isHttpOperationNode(node)).toBe(false)
+})
