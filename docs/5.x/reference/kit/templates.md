@@ -32,7 +32,7 @@ function defineTemplate<TOptions extends PluginType = PluginType, TElement = unk
 | `'Operation'`  | An `OperationNode`                                            | Once per operation the plugin keeps | Clients, hooks, handlers     |
 | `'Operations'` | An `OperationsNode`, with the kept operations in `operations` | Once, after every operation         | Index or aggregate files     |
 
-An `Operation` template gets sent operations only: the calls a consumer makes. Set `direction` to also get [received operations](/docs/5.x/reference/kit/ast#webhooks), such as webhooks and callbacks:
+An `Operation` template gets sent operations only. Set `direction` to also get [received operations](/docs/5.x/reference/kit/ast#webhooks), such as webhooks and callbacks:
 
 ```ts
 defineTemplate<PluginTs>({
@@ -44,7 +44,7 @@ defineTemplate<PluginTs>({
 })
 ```
 
-A received operation goes through the plugin's macros and its `include`, `exclude`, and `override` rules like any operation. It has no `path`, so a `path` rule never matches one. `ctx.file(node)` names its file after its `operationId`. The `Operations` template never lists received operations.
+A received operation goes through the plugin's macros and its `include`, `exclude`, and `override` rules like any operation. It has no `path`, so a `path` rule never matches it. `ctx.file(node)` names its file after its `operationId`. The `Operations` template never lists received operations.
 
 `render` returns `Output`: JSX, a `FileNode`, `Array<FileNode>`, `null`, `undefined`, or a promise of one of them.
 
@@ -82,7 +82,7 @@ In `render`, `this`, `ctx`, and `useKubb()` are the same template context, as [C
 | `ctx.adapter`    | `Adapter`                      | The adapter that parsed the input.                                                                                          |
 | `ctx.meta`       | `InputMeta`                    | Document metadata: `title`, `version`, `baseURL`, `serverIndex`, `servers`, and the `auth` schemes.                         |
 | `ctx.schemas`    | `ReadonlyArray<SchemaNode>`    | Every schema in the spec, in adapter order. The OpenAPI adapter puts a referenced schema first, except in reference cycles. |
-| `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec, in adapter order: the sent ones, then the received ones, such as webhooks.                     |
+| `ctx.operations` | `ReadonlyArray<OperationNode>` | Every operation in the spec: the sent ones, then the received ones.                     |
 | `ctx.hooks`      | `Hookable<KubbHooks>`          | The build's [hook](/docs/5.x/reference/kit/hooks) emitter.                                                                  |
 | `ctx.signal`     | `AbortSignal \| undefined`     | Stops generation at the next safe checkpoint.                                                                               |
 

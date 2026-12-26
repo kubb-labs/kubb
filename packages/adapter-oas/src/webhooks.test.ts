@@ -42,6 +42,17 @@ test('reads a webhook behind a $ref to components.pathItems', async () => {
   expect(nodes.map((node) => node.operationId)).toStrictEqual(['post_newPet'])
 })
 
+test('follows a chain of $refs to the webhook', async () => {
+  const nodes = await received({
+    openapi: '3.1.0',
+    info,
+    webhooks: { newPet: { $ref: '#/components/pathItems/Alias' } },
+    components: { pathItems: { Alias: { $ref: '#/components/pathItems/NewPet' }, NewPet: { post: { responses: ok } } } },
+  })
+
+  expect(nodes.map((node) => node.operationId)).toStrictEqual(['post_newPet'])
+})
+
 test('throws for a webhook $ref that cannot be resolved', async () => {
   const document = { openapi: '3.1.0', info, webhooks: { newPet: { $ref: '#/components/pathItems/Missing' } } }
 

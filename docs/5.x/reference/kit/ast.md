@@ -41,9 +41,9 @@ Input, operation, schema, parameter, request body, response, and content nodes k
 
 ### Sent and received operations {#webhooks}
 
-An `OperationNode` has a `direction`. `'send'` is a call the consumer makes, and it is the default when `direction` is absent. `'receive'` is a request or message the API sends to the consumer, such as an OpenAPI webhook or callback.
+An `OperationNode` has a `direction`. `'send'`, the default, is a call the consumer makes. `'receive'` is a request or message the API sends to the consumer, such as an OpenAPI webhook or callback.
 
-Sent and received operations sit in `operations`: the sent ones first, then the received ones. The OpenAPI adapter adds a received operation for each `webhooks.<name>.<method>`, then for each `callbacks.<name>.<expression>.<method>` of an operation.
+`operations` lists the sent operations first, then the received ones. The OpenAPI adapter adds a received operation for each `webhooks.<name>.<method>` and each `callbacks.<name>.<expression>.<method>`.
 
 A received operation has no `path`, so `ast.http.isOperation` is false for it. Code that builds a request from `operations` must skip the received ones:
 
@@ -51,13 +51,12 @@ A received operation has no `path`, so `ast.http.isOperation` is false for it. C
 const callable = input.operations.filter((operation) => !ast.operation.isReceived(operation))
 ```
 
-An `Operation` [template](/docs/5.x/reference/kit/templates#definetemplate) does this for you: it gets sent operations only, unless it asks for received ones.
+An `Operation` [template](/docs/5.x/reference/kit/templates#definetemplate) gets sent operations only, unless it sets `direction`.
 
-A received operation has the `operationId`, `tags`, `parameters`, `requestBody`, and `responses` of any operation, no `path`, and these fields:
+A received operation adds these fields to those of any operation:
 
 | Field         | Holds                                                                                                                        |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `direction`   | `'receive'`                                                                                                                  |
 | `name`        | The key under `webhooks` or `callbacks`, such as `newPet`                                                                    |
 | `protocol`    | `'http'` for an HTTP request. Another transport's name, such as `'kafka'`, or absent when the source names none |
 | `method`      | Only with `protocol: 'http'`: the HTTP method the API sends, such as `'POST'`                                                |
@@ -65,7 +64,7 @@ A received operation has the `operationId`, `tags`, `parameters`, `requestBody`,
 | `operationId` | The declared `operationId`, else `<method>_<name>` for a webhook and `<operationId>_<name>_<method>` for a callback          |
 | `callback`    | Only on a callback: the `operationId` of the operation that defines it                                                       |
 
-The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to a sent operation and a `receive` action to a received one. Such an operation has no `method` or `path`.
+An adapter for a message-based spec, such as AsyncAPI, maps a `send` action to a sent operation and a `receive` action to a received one. Such an operation has no `method` or `path`.
 
 | Source                                   | Becomes                                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -77,11 +76,11 @@ The model is not tied to OpenAPI or to HTTP. An adapter for a message-based spec
 | Protocol settings, such as an MQTT QoS   | `bindings`, keyed by protocol: `{ mqtt: { qos: 1 } }`                                          |
 | Server transport, such as `kafka-secure` | `protocol` on the server in `meta.servers`                                                     |
 
-`protocol`, `address`, and `bindings` are optional on every operation, sent or received. `node.protocol === 'http'` guarantees `method`. Use `ast.http.isOperation(node)` before reading `path`, since a received HTTP operation has none.
+`protocol`, `address`, and `bindings` are optional on every operation. `node.protocol === 'http'` guarantees `method`. Use `ast.http.isOperation(node)` before reading `path`.
 
 A server-sent event stream is a sent HTTP operation whose response has the `text/event-stream` content type.
 
-The `operation` callback of a visitor or macro runs for sent and received operations alike. Check `node.direction` to treat them differently.
+The `operation` callback of a visitor or macro runs for sent and received operations. Check `node.direction` to treat them differently.
 
 ### Keys of a database record {#keys}
 
@@ -246,7 +245,7 @@ ast.ref.mergeSchema(petRef).description // 'The owner pet', from the ref
 | `ast.mediaType.getBase` | The lowercase media type without parameters, from a media type string or content entry |
 | `ast.mediaType.isJson`  | Whether it is `application/json`, `text/json`, or `+json`                              |
 | `ast.http.isOperation`  | Whether an operation is HTTP with a path, narrowing it to have `method` and `path`     |
-| `ast.operation.isReceived`   | Whether an operation has `direction: 'receive'`: a webhook, callback, or message       |
+| `ast.operation.isReceived`   | Whether an operation has `direction: 'receive'`, such as a webhook or callback      |
 | `ast.operation.isCallback`   | Whether a received operation is a callback, narrowing it to have `callback`            |
 
 ## Printers {#printers}

@@ -26,13 +26,13 @@ outline: 2
 
 #### Features
 
-- Plugins can generate code for OpenAPI webhooks and callbacks. Each one is an operation with `direction: 'receive'`, listed in `operations` after the operations a consumer calls. An `Operation` template from `kubb/kit` gets them when it sets `direction: ['send', 'receive']`. See [Sent and received operations](/docs/5.x/reference/kit/ast#webhooks). ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
+- Plugins can generate code for OpenAPI webhooks and callbacks. An `Operation` template gets them when it sets `direction: ['send', 'receive']`. See [Sent and received operations](/docs/5.x/reference/kit/ast#webhooks). ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 
 ### @kubb/adapter-oas
 
 #### Features
 
-- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `operations` on the input node, as received operations, also through a `$ref` to `components.pathItems` or `components.callbacks`. A webhook-only document parses. A plugin hook that reads `ctx.operations` or uses `kubb:plugin:visit:operation` now also gets them, and can skip them with `ast.operation.isReceived`. ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
+- The adapter reads OpenAPI `webhooks` and operation `callbacks` into `operations` as received operations, after the sent ones. A webhook-only document parses. A hook that reads `ctx.operations` or uses `kubb:plugin:visit:operation` now also gets them and can skip them with `ast.operation.isReceived`. ([#5070](https://github.com/kubb-labs/kubb/pull/5070))
 - `KUBB_INPUT_NOT_FOUND` prints the file system error as `caused by`, such as `ENOENT`. ([#5065](https://github.com/kubb-labs/kubb/pull/5065))
 
 ## v5.43.0 — Dec 23, 2026

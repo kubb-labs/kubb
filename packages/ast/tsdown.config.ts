@@ -13,7 +13,6 @@ export default defineConfig(
       macro: 'src/macro/index.ts',
       mediaType: 'src/mediaType/index.ts',
       node: 'src/node/index.ts',
-      operation: 'src/operation/index.ts',
       ref: 'src/ref/index.ts',
       schema: 'src/schema/index.ts',
     },
