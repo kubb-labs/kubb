@@ -46,7 +46,7 @@ export function readPointer(root: unknown, pointer: string): unknown {
  * and the OpenAPI component and path-level maps. An entry name here is never a keyword, so `x-rate-limit`
  * under `headers` is a real header, not a vendor extension, and a property named `default` holds a schema.
  */
-export const namedEntryKeys: ReadonlySet<string> = new Set([
+export const namedMapKeys: ReadonlySet<string> = new Set([
   'properties',
   'patternProperties',
   'dependentSchemas',

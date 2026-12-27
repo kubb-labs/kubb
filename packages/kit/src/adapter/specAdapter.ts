@@ -11,7 +11,7 @@ import type {
   ExtensionMeta,
   Harness,
 } from '@kubb/core'
-import { loadDocument, loadText } from './bundle.ts'
+import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
 
@@ -68,7 +68,7 @@ type CacheEntry<TDocument> = {
   harness?: Harness
 }
 
-type ReadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> }
+type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> }
 
 type SpecAdapterOptions<T extends AdapterFactoryOptions> = {
   definition: SpecAdapterDefinition<T>
@@ -112,7 +112,7 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
   validate = async (input: string, { throwOnError, harness }: AdapterValidateOptions = {}): Promise<void> => {
-    const document = await this.#read({ source: { type: 'path', path: input }, harness })
+    const document = await this.#load({ source: { type: 'path', path: input }, harness })
     await this.#definition.validate?.({ document, throwOnError })
   }
 
@@ -125,13 +125,13 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
    * get their own.
    */
   parse = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<T['document']>> => {
-    const entry = this.#start(source, options)
+    const entry = this.#parseOnce(source, options)
     const node = await entry.promise
     return { node, document: entry.document, sources: entry.sources }
   }
 
   // Starts a parse, or returns the cached one for `source`. The deprecated `document` and `sources` getters follow the last call.
-  #start(source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): CacheEntry<T['document']> {
+  #parseOnce(source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): CacheEntry<T['document']> {
     signal?.throwIfAborted()
     const cached = this.#cache.get(source)
     // A parse with another `harness` may read different sources, so it does not reuse the cached one.
@@ -145,7 +145,7 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
     this.#sources = sources
     const entry = { sources, document: null as T['document'] | null, harness }
     const promise = (async () => {
-      const document = await this.#read({ source, sources, harness, signal })
+      const document = await this.#load({ source, sources, harness, signal })
       signal?.throwIfAborted()
       entry.document = document.value
       this.#document = document.value
@@ -161,9 +161,9 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
     return started
   }
 
-  async #read({ source, ...options }: ReadOptions): Promise<AdapterDocument<T['document']>> {
+  async #load({ source, ...options }: LoadOptions): Promise<AdapterDocument<T['document']>> {
     const { meta, read, match, upgrade } = this.#definition
-    const value = await (read ? loadText(source, { ...options, read }) : loadDocument(source, options))
+    const value = await (read ? loadCustom(source, { ...options, read }) : loadDocument(source, options))
     if (!value || typeof value !== 'object' || !match(value as Record<string, unknown>)) {
       throw new Diagnostics.Error({
         code: Diagnostics.code.invalidDocument,

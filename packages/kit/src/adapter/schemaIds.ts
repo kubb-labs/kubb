@@ -1,11 +1,11 @@
-import { escapePointerToken, memo, namedEntryKeys } from '@internals/utils'
+import { escapePointerToken, memo, namedMapKeys } from '@internals/utils'
 
 const DATA_KEYS = new Set(['example', 'examples', 'const', 'enum', 'default'])
-const TARGET_KEYS = ['$id', '$anchor', '$dynamicAnchor'] as const
+const ID_KEYS = ['$id', '$anchor', '$dynamicAnchor'] as const
 
 // A named map's keys are entry names, so an `x-` or `default` key there is a real entry.
 function isNamedMap({ node, keyword }: { node: object; keyword: string | undefined }): boolean {
-  return keyword !== undefined && !Array.isArray(node) && namedEntryKeys.has(keyword)
+  return keyword !== undefined && !Array.isArray(node) && namedMapKeys.has(keyword)
 }
 
 function childKeyword({ node, key, named }: { node: object; key: string; named: boolean }): string | undefined {
@@ -24,9 +24,9 @@ function walk(node: unknown, pointer: string, visit: (node: Record<string, unkno
 
 export type DocumentScan = {
   /** A `$ref` points outside the document. */
-  externalRef: boolean
+  hasExternalRef: boolean
   /** An `$id`, `$anchor` or `$dynamicAnchor` sits where {@link resolveSchemaIds} reads it. */
-  schemaIds: boolean
+  hasSchemaIds: boolean
 }
 
 function isDataOrExtension(key: string): boolean {
@@ -36,13 +36,13 @@ function isDataOrExtension(key: string): boolean {
 function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: object; readsIds: boolean }): void {
   const record = node as Record<string, unknown>
   const ref = record['$ref']
-  if (typeof ref === 'string' && !ref.startsWith('#')) scan.externalRef = true
-  if (readsIds && !Array.isArray(node) && TARGET_KEYS.some((key) => typeof record[key] === 'string')) scan.schemaIds = true
+  if (typeof ref === 'string' && !ref.startsWith('#')) scan.hasExternalRef = true
+  if (readsIds && !Array.isArray(node) && ID_KEYS.some((key) => typeof record[key] === 'string')) scan.hasSchemaIds = true
 }
 
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
-  const scan: DocumentScan = { externalRef: false, schemaIds: false }
+  const scan: DocumentScan = { hasExternalRef: false, hasSchemaIds: false }
   const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string }): void => {
     if (!node || typeof node !== 'object') return
     scanNode({ scan, node, readsIds })
@@ -59,7 +59,7 @@ export function scanDocument(document: unknown): DocumentScan {
 /**
  * The declaration in the nearest enclosing schema, else the only one, else `undefined`.
  */
-function pick(declarations: Array<string> | undefined, pointer: string): string | undefined {
+function findNearest(declarations: Array<string> | undefined, pointer: string): string | undefined {
   if (!declarations) return undefined
   const enclosing = declarations.filter((target) => pointer === target || pointer.startsWith(`${target}/`))
   if (enclosing.length) return enclosing.reduce((a, b) => (b.length > a.length ? b : a))
@@ -85,9 +85,9 @@ export function resolveSchemaIds(document: unknown): void {
   if (!targets.size) return
 
   walk(document, '#', (node, pointer) => {
-    const ref = typeof node['$ref'] === 'string' ? pick(targets.get(node['$ref']), pointer) : undefined
+    const ref = typeof node['$ref'] === 'string' ? findNearest(targets.get(node['$ref']), pointer) : undefined
     if (ref) node['$ref'] = ref
-    const dynamicRef = typeof node['$dynamicRef'] === 'string' ? pick(targets.get(node['$dynamicRef']), pointer) : undefined
+    const dynamicRef = typeof node['$dynamicRef'] === 'string' ? findNearest(targets.get(node['$dynamicRef']), pointer) : undefined
     if (dynamicRef && node['$ref'] === undefined) {
       node['$ref'] = dynamicRef
       delete node['$dynamicRef']

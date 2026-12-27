@@ -1,4 +1,4 @@
-import { getErrorMessage, namedEntryKeys, readPointer, toError } from '@internals/utils'
+import { getErrorMessage, namedMapKeys, readPointer, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { DiagnosticLocation } from '@kubb/core'
 import { upgrade } from '@scalar/openapi-upgrader'
@@ -38,7 +38,7 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
 // Their values are data, not schemas: an `enum` or `const` can hold an object that looks like a schema.
 const dataKeys = new Set(['example', 'examples', 'default', 'enum', 'const', 'links'])
 
-const mapKeys = new Set([...namedEntryKeys, 'webhooks'])
+const mapKeys = new Set([...namedMapKeys, 'webhooks'])
 
 function isDataKey(key: string): boolean {
   return dataKeys.has(key) || key.startsWith('x-')

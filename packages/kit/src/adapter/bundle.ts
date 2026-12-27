@@ -1,13 +1,13 @@
 import { dirname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escapePointerToken, memo, namedEntryKeys, redactUrl } from '@internals/utils'
+import { escapePointerToken, memo, namedMapKeys, redactUrl } from '@internals/utils'
 import { Diagnostics } from '@kubb/core'
 import type { AdapterParseOptions, AdapterSource, Diagnostic } from '@kubb/core'
 import { bundle } from 'api-ref-bundler'
 import { resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, isAccessRefused, parseYaml, readSource, resolveSource, toParseError, urlRegExp } from './source.ts'
+import { assertInputExists, isAccessRefused, loadSource, parseYaml, readSource, toParseError, urlRegExp } from './source.ts'
 
-type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
+type Refusal = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
 type LoadOptions = AdapterParseOptions & { sources?: Array<string> }
 
@@ -18,11 +18,11 @@ type FailedRef = { message: string; path: ReadonlyArray<string | number>; value:
 /**
  * Rewrites `$id` and `$anchor` refs in place, then tells whether a `$ref` still points outside the document.
  */
-function resolveTargets(document: unknown): boolean {
+function prepareRefs(document: unknown): boolean {
   const scan = scanDocument(document)
-  if (!scan.schemaIds) return scan.externalRef
+  if (!scan.hasSchemaIds) return scan.hasExternalRef
   resolveSchemaIds(document)
-  return scanDocument(document).externalRef
+  return scanDocument(document).hasExternalRef
 }
 
 /**
@@ -35,7 +35,7 @@ function isExtensionPath(path: ReadonlyArray<string | number>): boolean {
   for (const token of path) {
     const key = String(token)
     if (key.startsWith('x-') && !inNamedMap) return true
-    inNamedMap = !inNamedMap && namedEntryKeys.has(key)
+    inNamedMap = !inNamedMap && namedMapKeys.has(key)
   }
   return false
 }
@@ -82,15 +82,15 @@ class Bundler {
   readonly #signal: LoadOptions['signal']
   readonly #cache = memo.create<string, Promise<object | string>>()
   // Why a file or URL was refused, by its key.
-  readonly #refusals = new Map<string, RefusalDiagnostic>()
-  // The input itself, which a `$ref` can point back at.
-  #entry: string
-  #root: object | string | undefined
+  readonly #refusals = new Map<string, Refusal>()
+  // The input itself and its base for relative `$ref`s, since a `$ref` can point back at it.
+  #baseUri: string
+  #document: object | string | undefined
 
   constructor({ path, document, sources = [], harness, signal }: BundlerOptions) {
     this.#path = path
-    this.#entry = path
-    this.#root = document
+    this.#baseUri = path
+    this.#document = document
     this.#sources = sources
     this.#harness = harness
     this.#signal = signal
@@ -99,15 +99,15 @@ class Bundler {
   async bundle(): Promise<unknown> {
     // api-ref-bundler swallows resolver errors and leaves refs unresolved, so surface an
     // unreadable input document as a hard error before bundling.
-    const root = await this.#resolve(this.#path)
+    const root = await this.#load(this.#path)
     // Before bundling, so a `$ref` to a schema's `$id` URL is not fetched.
-    const hasExternalRef = resolveTargets(root)
+    const hasExternalRef = prepareRefs(root)
     if (typeof root === 'object' && root !== null && !hasExternalRef) return root
 
-    this.#entry = getBaseUri(this.#path, root)
-    this.#root = root
+    this.#baseUri = getBaseUri(this.#path, root)
+    this.#document = root
 
-    return bundle(this.#entry, (sourcePath) => this.#resolve(sourcePath), {
+    return bundle(this.#baseUri, (sourcePath) => this.#load(sourcePath), {
       hooks: {
         // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
         onError: (message, { path, value }, detail) => this.#report({ message, path, value, target: detail && toKey(detail.document) }),
@@ -115,9 +115,9 @@ class Bundler {
     })
   }
 
-  async #resolve(sourcePath: string): Promise<object | string> {
+  async #load(sourcePath: string): Promise<object | string> {
     const key = toKey(sourcePath)
-    if (this.#root !== undefined && key === toKey(this.#entry)) return this.#root
+    if (this.#document !== undefined && key === toKey(this.#baseUri)) return this.#document
 
     const isRef = key !== toKey(this.#path)
     // A URL input has no folder of its own, so it reads no local file.
@@ -140,7 +140,7 @@ class Bundler {
   async #read({ sourcePath, key, isRef }: { sourcePath: string; key: string; isRef: boolean }): Promise<object | string> {
     const harness = this.#harness
     try {
-      return await resolveSource(sourcePath, {
+      return await loadSource(sourcePath, {
         remember: !isRef,
         signal: this.#signal,
         fetch: harness && ((url, init) => harness.fetch(url, init)),
@@ -159,7 +159,7 @@ class Bundler {
 
     const refusal = target === undefined ? undefined : this.#refusals.get(target)
     // Only a `$ref` in the input itself has a key in the document to point at.
-    const pointer = isNodeAt(this.#root, path, value) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
+    const pointer = isNodeAt(this.#document, path, value) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
     const diagnostic: Diagnostic = {
       ...(refusal ?? {
         code: Diagnostics.code.refNotFound,
@@ -208,7 +208,7 @@ async function loadInline({ data, root }: Extract<AdapterSource, { type: 'data' 
       : structuredClone(data as object)
   // The bundler returns the document as is when it has no external ref.
   if (root && document && typeof document === 'object') return createBundler({ ...options, path: join(root, inlineInputName), document }).bundle()
-  resolveTargets(document)
+  prepareRefs(document)
   return document
 }
 
@@ -224,7 +224,7 @@ export async function loadDocument(source: AdapterSource, options: LoadOptions =
 /**
  * Loads a `source` in another format: `read` turns its text into data. Inline data that is not a string is returned as is.
  */
-export async function loadText(
+export async function loadCustom(
   source: AdapterSource,
   { read, sources = [], harness, signal }: LoadOptions & { read: (text: string) => unknown },
 ): Promise<unknown> {
