@@ -842,11 +842,11 @@ operations:
         - contentType: application/octet-stream
           schema:
             type: blob
-            content:
-              mediaType: application/octet-stream
             name: UploadFileRequest
             optional: true
             primitive: string
+            content:
+              mediaType: application/octet-stream
           keysToOmit: null
     responses:
       - pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/responses/200'

@@ -1,4 +1,4 @@
-tree: 1475b6ecd51991b7d5e74d402e4a663958e3be0fe41ed81256b5f2c446ea41b9
+tree: 42f356e7d909be2db90a830deaf16e09db35c39d269a7eacc7c8471862283371
 meta:
   title: Schema shapes
   description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
@@ -51,4 +51,65 @@ schemas:
       side?:
         type: number
         multipleOf: 0.5
+  Phone:
+    type: intersection
+    members:
+      - $Device
+      - type: object
+        name: Phone
+        properties:
+          carrier?: string
+      - type: object
+        properties:
+          kind:
+            type: enum
+            enumValues:
+              - phone
+            unset:
+              - pointer
+        unset:
+          - pointer
+  Laptop:
+    type: intersection
+    members:
+      - $Device
+      - type: object
+        name: Laptop
+        properties:
+          keyboard?: string
+      - type: object
+        properties:
+          kind:
+            type: enum
+            enumValues:
+              - laptop
+            unset:
+              - pointer
+        unset:
+          - pointer
+  AnyDevice:
+    type: union
+    discriminatorPropertyName: kind
+    strategy: one
+    members:
+      - type: intersection
+        members:
+          - $Phone
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues:
+                  - phone
+                primitive: string
+      - type: intersection
+        members:
+          - $Laptop
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues:
+                  - laptop
+                primitive: string
 operations: []

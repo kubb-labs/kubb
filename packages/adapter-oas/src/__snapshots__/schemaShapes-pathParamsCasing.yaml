@@ -1,4 +1,4 @@
-tree: 1bb3d552e17d1a398fe6a79a9f238c8e615b1b133319505ece7fce1f24229cc7
+tree: 0ddd67e02baade21ce2ea692650a3f04fe91e4890445c7ceef940a075e76169e
 meta:
   title: Schema shapes
   description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.

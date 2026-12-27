@@ -37,7 +37,9 @@ describe('adapterOas', () => {
   ])('keeps what %s changes in the tree', async (title, options) => {
     const [defaults, input] = await Promise.all([parseFixture({ name: 'schemaShapes' }), parseFixture({ name: 'schemaShapes', options })])
     const unchanged = new Set([...defaults.schemas, ...defaults.operations].map((node) => JSON.stringify(node)))
-    const printed = printInput({ input, isShown: (node) => !unchanged.has(JSON.stringify(node)) })
+    const names = new Set(input.schemas.map((node) => node.name))
+    const removed = defaults.schemas.flatMap((node) => (node.name && !names.has(node.name) ? [node.name] : []))
+    const printed = printInput({ input, removed, isShown: (node) => !unchanged.has(JSON.stringify(node)) })
 
     expect(() => assertValidInput(input)).not.toThrow()
     await expect(printed).toMatchFileSnapshot(`__snapshots__/schemaShapes-${title}.yaml`)

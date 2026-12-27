@@ -1,4 +1,4 @@
-tree: a5f1cc91a28d5a1b59d53bf4915c3b96a77f647e22aa517157234b4ad149ff52
+tree: be85a3264de3e5f672d1477b00946f25fd5e08a2fdc6b18345c143f404f168c5
 meta:
   title: Schema shapes
   description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
@@ -96,8 +96,5 @@ schemas:
         type: string
         content:
           mediaType: application/json
-          schema:
-            ref: $Address
-            unset:
-              - pointer
+          schema: $Address
 operations: []

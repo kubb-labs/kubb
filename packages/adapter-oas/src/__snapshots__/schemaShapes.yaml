@@ -1,4 +1,4 @@
-tree: 76d6fc9d2583c6d03b68970eddf7257c3d411cc8b3ce1a9c193ea3a98698c7f0
+tree: c57f9983ac0afe2d55bca528bc41439c27fc5584c0b0e4724fc9d749fae7a199
 meta:
   title: Schema shapes
   description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
@@ -159,10 +159,7 @@ schemas:
         type: string
         content:
           mediaType: application/json
-          schema:
-            ref: $Address
-            unset:
-              - pointer
+          schema: $Address
   Enums:
     type: object
     properties:
@@ -302,17 +299,14 @@ schemas:
         type: tuple
         primitive: array
         items:
-          - type: string
-            pointer: '#/components/schemas/Tuples/properties/closed/items/0'
-          - type: integer
-            pointer: '#/components/schemas/Tuples/properties/closed/items/1'
+          - string
+          - integer
       open?:
         type: tuple
         primitive: array
         rest: boolean
         items:
-          - type: string
-            pointer: '#/components/schemas/Tuples/properties/open/items/0'
+          - string
       containing?:
         type: array
         contains:
@@ -438,6 +432,59 @@ schemas:
             enumValues:
               - 4
             primitive: number
+  DeviceKind:
+    type: enum
+    enumValues:
+      - phone
+      - laptop
+    primitive: string
+  Device:
+    type: object
+    properties:
+      kind: $DeviceKind
+  Phone:
+    type: intersection
+    members:
+      - $Device
+      - type: object
+        name: Phone
+        properties:
+          carrier?: string
+  Laptop:
+    type: intersection
+    members:
+      - $Device
+      - type: object
+        name: Laptop
+        properties:
+          keyboard?: string
+  AnyDevice:
+    type: union
+    discriminatorPropertyName: kind
+    strategy: one
+    members:
+      - type: intersection
+        members:
+          - $Phone
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues:
+                  - phone
+                memberOf: $DeviceKind
+                primitive: string
+      - type: intersection
+        members:
+          - $Laptop
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues:
+                  - laptop
+                memberOf: $DeviceKind
+                primitive: string
   Cat:
     type: object
     properties:
@@ -696,4 +743,29 @@ operations:
           - contentType: application/json
             schema: $Shape
             keysToOmit: null
+    tags: []
+  - auth: []
+    method: GET
+    operationId: watchShapes
+    parameters: []
+    path: /shapes/events
+    pointer: '#/paths/~1shapes~1events/get'
+    protocol: http
+    responses:
+      - pointer: '#/paths/~1shapes~1events/get/responses/200'
+        statusCode: '200'
+        description: One event per change
+        content:
+          - contentType: text/event-stream
+            schema:
+              ref: $Address
+              description: Where a person lives
+              pointer: '#/paths/~1shapes~1events/get/responses/200/content/text~1event-stream/itemSchema'
+            keysToOmit: null
+            stream:
+              schema:
+                ref: $Address
+                description: Where a person lives
+                pointer: '#/paths/~1shapes~1events/get/responses/200/content/text~1event-stream/itemSchema'
+              shape: data
     tags: []

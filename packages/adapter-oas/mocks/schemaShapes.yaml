@@ -50,6 +50,15 @@ paths:
           description: Created
           content:
             application/json: { schema: { $ref: '#/components/schemas/Shape' } }
+  /shapes/events:
+    get:
+      operationId: watchShapes
+      security: []
+      responses:
+        '200':
+          description: One event per change
+          content:
+            text/event-stream: { itemSchema: { $ref: '#/components/schemas/Address' } }
 components:
   securitySchemes:
     token: { type: http, scheme: bearer }
@@ -157,6 +166,13 @@ components:
     Bike: { allOf: [{ $ref: '#/components/schemas/Vehicle' }, { type: object, properties: { basket: { type: boolean } } }] }
     Car: { allOf: [{ $ref: '#/components/schemas/Vehicle' }], required: [doors], properties: { doors: { type: integer } } }
     Brand: { type: string, enum: [acme, zeta], description: Who makes it }
+    DeviceKind: { type: string, enum: [phone, laptop] }
+    Device: { type: object, required: [kind], properties: { kind: { $ref: '#/components/schemas/DeviceKind' } } }
+    Phone: { allOf: [{ $ref: '#/components/schemas/Device' }, { type: object, properties: { carrier: { type: string } } }] }
+    Laptop: { allOf: [{ $ref: '#/components/schemas/Device' }, { type: object, properties: { keyboard: { type: string } } }] }
+    AnyDevice:
+      oneOf: [{ $ref: '#/components/schemas/Phone' }, { $ref: '#/components/schemas/Laptop' }]
+      discriminator: { propertyName: kind, mapping: { phone: '#/components/schemas/Phone', laptop: '#/components/schemas/Laptop' } }
     ImplicitUnion:
       anyOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }, { type: string }]
       discriminator: { propertyName: petType }
