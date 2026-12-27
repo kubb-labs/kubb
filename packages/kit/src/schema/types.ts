@@ -64,6 +64,12 @@ export type SchemaObject = {
    * (no extra elements allowed), while `items: true` is equivalent to an unconstrained rest.
    */
   items?: SchemaObject | ReferenceObject | boolean
+  properties?: Record<string, SchemaObject | ReferenceObject | boolean>
+  additionalProperties?: SchemaObject | ReferenceObject | boolean
+  allOf?: Array<SchemaObject | ReferenceObject | boolean>
+  anyOf?: Array<SchemaObject | ReferenceObject | boolean>
+  oneOf?: Array<SchemaObject | ReferenceObject | boolean>
+  not?: SchemaObject | ReferenceObject | boolean
   unevaluatedProperties?: SchemaObject | ReferenceObject | boolean
   unevaluatedItems?: SchemaObject | ReferenceObject | boolean
   contains?: SchemaObject | ReferenceObject

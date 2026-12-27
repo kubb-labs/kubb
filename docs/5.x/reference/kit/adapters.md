@@ -93,8 +93,8 @@ export const adapterEvents = defineExtension({
   meta: { name: 'events' },
   match: (value) => 'asyncapi' in value,
   parse({ document, schemas }) {
-    for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/schemas')) {
-      schemas.add({ name: key, schema: value, pointer })
+    for (const { key, value, pointer } of document.entries<{ payload: SchemaObject }>('#/components/messages')) {
+      schemas.add({ name: key, schema: value.payload, pointer: `${pointer}/payload` })
     }
 
     return {}
