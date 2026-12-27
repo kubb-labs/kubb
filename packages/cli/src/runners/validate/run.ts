@@ -61,6 +61,20 @@ function isMissingAdapter(error: unknown): boolean {
   return /(?:Cannot find|Cannot resolve|not found)[\s\S]*@kubb\/adapter-oas/.test(toError(error).message)
 }
 
+// Without the config, its adapter and its `security` limits do not apply, so the user has to know. On stderr, since stdout holds the result.
+function warnSkippedConfig(error: unknown): void {
+  const { code, message, cause } = Diagnostics.from(error)
+  const diagnostic: ProblemDiagnostic = {
+    code,
+    severity: 'warning',
+    message: `${message}. Validating with ${FALLBACK_ADAPTER}, without the config's adapter and \`security\` limits.`,
+    help: 'Fix the config, or pass it with `--config` to stop when it does not load.',
+    cause,
+  }
+  emitDiagnostic({ diagnostic, position: undefined })
+  console.warn(Diagnostics.format(diagnostic, { audience: isRichOutput() ? 'human' : 'agent' }).join('\n'))
+}
+
 /**
  * The adapter and input pairs to validate: one per unique pair in the config, or `@kubb/adapter-oas` when no config
  * exists.
@@ -71,6 +85,7 @@ async function loadTargets({ input, configPath }: { input: string; configPath?: 
   const loaded = configFile
     ? await loadConfigs({ configPath: configFile, input }).catch((error) => {
         if (configPath) throw error
+        warnSkippedConfig(error)
       })
     : undefined
   if (!loaded) {
