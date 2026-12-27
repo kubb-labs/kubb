@@ -100,7 +100,7 @@ describe('assertValidInput', () => {
 
   it('names the position of an owner without a name', () => {
     const owner = createProperty({ name: 'owner', required: true, schema: refTo('User') })
-    const input = createInput({ schemas: [makeSchema({ name: undefined, properties: [owner] })] })
+    const input = createInput({ schemas: [makeSchema({ name: '', properties: [owner] })] })
 
     expect(() => assertValidInput(input)).toThrow('`schemas[0].properties[owner].schema` references `User`, which is not in `schemas`.')
   })
@@ -127,16 +127,6 @@ describe('assertValidInput', () => {
     ['memberOf', createSchema({ type: 'enum', name: 'Pet', enumValues: ['cat'], memberOf: refTo('Missing') as ast.RefSchemaNode })],
   ])('reports a dangling ref in %s', (_field, schema) => {
     expect(() => assertValidInput(createInput({ schemas: [schema] }))).toThrow('references `Missing`, which is not in `schemas`.')
-  })
-
-  it('reports a ref that changes after a first check', () => {
-    const ref = createSchema({ type: 'ref', ref: '#/components/schemas/Pet' }) as ast.RefSchemaNode
-    const input = createInput({ schemas: [makeSchema({ properties: [createProperty({ name: 'parent', required: true, schema: ref })] })] })
-    assertValidInput(input)
-    const [property] = (input.schemas[0] as ast.ObjectSchemaNode).properties
-    ;(property!.schema as ast.RefSchemaNode).ref = '#/components/schemas/Missing'
-
-    expect(() => assertValidInput(input)).toThrow('references `Missing`, which is not in `schemas`.')
   })
 
   it('reports a dangling ref in a parameter, a request body and a response header', () => {

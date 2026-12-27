@@ -5,9 +5,7 @@ import { literalFields, nodeKinds } from './utils/nodes.ts'
 type Place = {
   value: unknown
   path: string
-  /**
-   * Whether the value is copied data, in which nothing is a node.
-   */
+  // Whether the value is copied data, in which nothing is a node.
   isData: boolean
 }
 
@@ -72,7 +70,7 @@ function describeProblem({ value, isData, names }: Pick<Place, 'value' | 'isData
 function getLabel({ item, index }: { item: unknown; index: string }): string {
   const label = isRecord(item) ? (item.operationId ?? item.name) : undefined
 
-  return typeof label === 'string' ? label : index
+  return typeof label === 'string' && label ? label : index
 }
 
 function listChildren({ value, path, isData }: Place & { value: object }): Array<Place> {
