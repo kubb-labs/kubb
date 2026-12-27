@@ -31,11 +31,11 @@ const { print, find, copy } = parserTs()
 export const parserTsx = defineExtension({
   kind: 'parser',
   meta: { name: 'tsx', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  setup: (options: ParserTsOptions) => options,
+  setup: (options: ParserTsOptions) => parserTs(options),
   extNames: ['.tsx', '.jsx'],
   print,
   inline: createInline({ lang: 'tsx', extNames: ['.tsx', '.jsx'] }),
-  parse: (file, { options }) => parserTs(options).parse(file),
+  parse: (file, { options: parser }) => parser.parse(file),
   find,
   copy,
 })

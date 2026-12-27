@@ -9,7 +9,7 @@ export type ResolverOptions<T extends PluginType> = Omit<T['resolver'], keyof Re
   file?: ResolverFile
 } & ThisType<T['resolver']>
 
-/** Defines a plugin resolver, the object that decides what every generated symbol and file path is called. */
+/** Creates a plugin resolver, the object that decides what every generated symbol and file path is called. */
 export function createResolver<T extends PluginType>(options: ResolverOptions<T>): T['resolver'] {
   return new Resolver(options as unknown as ResolverBuildOptions) as T['resolver']
 }

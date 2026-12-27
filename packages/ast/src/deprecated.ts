@@ -64,7 +64,7 @@ export const compareEnforce = macro.compareOrder
 export const createPrinter: typeof definePrinter = definePrinter
 
 /** @deprecated Use `defineMacro` from `@kubb/kit`. Removed in Kubb v6. */
-export const defineMacro = defineMacroImpl
+export const defineMacro: typeof defineMacroImpl = defineMacroImpl
 
 /** @deprecated Use `ast.macro.apply`. Removed in Kubb v6. */
 export const applyMacros = macro.apply

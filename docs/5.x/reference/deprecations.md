@@ -12,27 +12,29 @@ navigation:
 
 # Deprecations
 
-Kubb v6 removes these APIs, which still work in v5.
+Kubb v6 removes these APIs. They still work in v5, except the resolver, macro and generator functions in `@kubb/core`, which throw [`KUBB_MOVED_TO_KIT`](/docs/5.x/reference/diagnostics#kubb-moved-to-kit).
 
 ## @kubb/core {#kubb-core}
 
-| Deprecated                                                                                                                                                    | Use instead                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `definePlugin`                                                                                                                                                | `defineExtension` with `kind: 'plugin'`                                      |
-| `addGenerator`, `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `defineGenerator`, `toFilePath`, `Resolver`, `assertPluginOption` | The `kubb/kit` exports                                                       |
-| `BuildOutput.driver`                                                                                                                                          | `files`, `input`, `storage`, `kubb.config`                                   |
-| `ctx.driver`                                                                                                                                                  | `schemas`, `getPlugin`, `memo`                                               |
-| `driver.getResolver(name)`                                                                                                                                    | `ctx.getResolver(name)`, or `getResolver` from `kubb/kit`                    |
-| `driver.inputNode`                                                                                                                                            | `driver.input.node`                                                          |
-| `adapter.document` (last `parse()`)                                                                                                                           | `document` on each `adapter.parse()` result                                  |
-| `Parser.inline` as an `InlineLanguage` object                                                                                                                 | `Parser.inline` as `(files) => InlineResult`                                 |
-| `createStorage`, `createRenderer`, also from `kubb/kit`                                                                                                       | `defineStorage`, `defineRenderer`                                            |
-| `AdapterFactoryOptions`                                                                                                                                       | `AdapterType`                                                                |
-| `KubbDriver`                                                                                                                                                  | `Driver`                                                                     |
-| `CreateKubbOptions`, also from `kubb`                                                                                                                         | `KubbOptions`                                                                |
-| `Exclude`, `Include`                                                                                                                                          | `Filter`                                                                     |
-| `runHook`, `HookResult`, `RunHookOptions`                                                                                                                     | `runCommand`, `CommandResult`, `RunCommandOptions`                           |
-| `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext`                                                                                           | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext` |
+| Deprecated                                                                                           | Use instead                                                                  |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `definePlugin`                                                                                       | `defineExtension` with `kind: 'plugin'`                                      |
+| `setResolver`, `setMacros`, `addMacro`, `createResolver`, `defineResolver`, `toFilePath`, `Resolver` | The `kubb/kit` exports                                                       |
+| `assertPluginOption`                                                                                 | The `kubb/kit` export                                                        |
+| `defineGenerator`, `addGenerator`                                                                    | `defineTemplate` and `addTemplate` from `kubb/kit`                           |
+| `BuildOutput.driver`                                                                                 | `files`, `input`, `storage`, `kubb.config`                                   |
+| `ctx.driver`                                                                                         | `schemas`, `getPlugin`, `memo`                                               |
+| `driver.getResolver(name)`                                                                           | `ctx.getResolver(name)`, or `getResolver` from `kubb/kit`                    |
+| `driver.inputNode`                                                                                   | `driver.input.node`                                                          |
+| `adapter.document` (last `parse()`)                                                                  | `document` on each `adapter.parse()` result                                  |
+| `Parser.inline` as an `InlineLanguage` object                                                        | `Parser.inline` as `(files) => InlineResult`                                 |
+| `createStorage`, `createRenderer`, also from `kubb/kit`                                              | `defineStorage`, `defineRenderer`                                            |
+| `AdapterFactoryOptions`                                                                              | `AdapterType`                                                                |
+| `KubbDriver`                                                                                         | `Driver`                                                                     |
+| `CreateKubbOptions`, also from `kubb`                                                                | `KubbOptions`                                                                |
+| `Exclude`, `Include`                                                                                 | `Filter`                                                                     |
+| `runHook`, `HookResult`, `RunHookOptions`                                                            | `runCommand`, `CommandResult`, `RunCommandOptions`                           |
+| `KubbHookStartContext`, `KubbHookLineContext`, `KubbHookEndContext`                                  | `KubbCommandStartContext`, `KubbCommandLineContext`, `KubbCommandEndContext` |
 
 The deprecated `kubb:hooks:start`, `kubb:hook:start`, `kubb:hook:line`, `kubb:hook:end`, and `kubb:hooks:end` events are removed. Listen to `kubb:commands:start`, `kubb:command:start`, `kubb:command:line`, `kubb:command:end`, and `kubb:commands:end`, which carry the same payloads.
 
