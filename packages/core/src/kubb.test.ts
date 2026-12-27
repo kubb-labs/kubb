@@ -9,7 +9,7 @@ import { createKubb, Kubb } from './kubb.ts'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { defineExtension } from './defineExtension.ts'
 import type { Config, KubbHooks, UserConfig } from './types.ts'
-import type { Adapter } from './createAdapter.ts'
+import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './definePlugin.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
@@ -31,12 +31,7 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 
 function makeAdapter({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> } = {}): Adapter {
   return createMockedAdapter({
-    parse: async () => ({
-      kind: 'Input' as const,
-      meta: {},
-      schemas,
-      operations,
-    }),
+    parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }),
   })
 }
 
@@ -201,7 +196,7 @@ describe('createKubb', () => {
         releaseParse?.()
         await delay(50)
         signal?.throwIfAborted()
-        return ast.factory.createInput()
+        return { node: ast.factory.createInput(), document: null }
       },
     })
 
@@ -914,7 +909,7 @@ describe('Kubb.generate', () => {
   })
 
   it("yields a config's result before it builds the next config", async () => {
-    const parse = vi.fn(async () => ast.factory.createInput())
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
     const later = makeConfig({ adapter: createMockedAdapter({ parse }) })
 
     const results = Kubb.generate([makeConfig(), later])
@@ -925,7 +920,7 @@ describe('Kubb.generate', () => {
   })
 
   it('hands the adapter a harness built from the config when it sets security', async () => {
-    const parse = vi.fn(async () => ast.factory.createInput())
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
     const security = { net: { deny: ['example.com'] } }
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security })]))
@@ -936,7 +931,7 @@ describe('Kubb.generate', () => {
   })
 
   it('hands the adapter no harness when neither the config nor the host sets one', async () => {
-    const parse = vi.fn(async () => ast.factory.createInput())
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }) })]))
 
@@ -944,7 +939,7 @@ describe('Kubb.generate', () => {
   })
 
   it('prefers the harness of the host over the security of the config', async () => {
-    const parse = vi.fn(async () => ast.factory.createInput())
+    const parse = vi.fn(async () => ({ node: ast.factory.createInput(), document: null }))
     const harness = createHarness({ root: process.cwd(), security: { read: false }, locked: true })
 
     await Array.fromAsync(Kubb.generate([makeConfig({ adapter: createMockedAdapter({ parse }), security: { net: true } })], { harness }))

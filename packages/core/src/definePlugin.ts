@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { LiteralUnion } from '@internals/utils'
 import type { Enforce, FileNode, HttpMethod, InputMeta, OperationNode, SchemaNode, UserFileNode } from '@kubb/ast'
-import type { Adapter } from './createAdapter.ts'
+import type { Adapter } from './adapter.ts'
 import type { ProblemDiagnostic } from './diagnostics.ts'
 import type { FileManager } from './fileManager.ts'
 import type { Hookable } from './hookable.ts'

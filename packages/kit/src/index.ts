@@ -20,7 +20,6 @@ export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
 export {
-  createAdapter,
   createHarness,
   createRenderer,
   createStorage,
@@ -56,7 +55,7 @@ export { createResolver } from './resolver/createResolver.ts'
 export { defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './defineExtension.ts'
 export type { KitSetupContext } from './defineExtension.ts'
-export type { AdapterContext } from './adapter/specAdapter.ts'
+export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
 export type { ProvideName, Generator, GeneratorContext, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
@@ -78,7 +77,6 @@ export type {
 } from './resolver/types.ts'
 export type {
   Adapter,
-  AdapterDefinition,
   AdapterFactory,
   AdapterFactoryOptions,
   AdapterParseResult,

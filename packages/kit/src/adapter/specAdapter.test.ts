@@ -45,8 +45,11 @@ describe('defineExtension with match and parse', () => {
     await expect(adapterEvents().parse({ type: 'data', data })).rejects.toMatchObject({ diagnostic: { code: 'KUBB_INVALID_DOCUMENT' } })
   })
 
-  it('exposes the macros option of the user', () => {
-    expect(adapterEvents({ macros: [macroRootEnums] }).macros).toStrictEqual([macroRootEnums])
+  it('keeps the options of the user, and exposes their macros', () => {
+    const options = { macros: [macroRootEnums] }
+
+    expect(adapterEvents(options)).toMatchObject({ name: 'events', meta, options, macros: [macroRootEnums] })
+    expect(adapterEvents().options).toStrictEqual({})
   })
 
   it('reads another format with read, and has no locate for it', async () => {
@@ -111,10 +114,5 @@ describe('defineExtension with match and parse', () => {
     work.resolve()
     await settled
     expect(done).toHaveBeenCalledOnce()
-  })
-
-  it('rejects build next to parse', () => {
-    // @ts-expect-error An adapter has either `build` or `match` and `parse`.
-    defineExtension({ kind: 'adapter', meta, match: () => true, parse: () => ({}), build: () => ({ parse: vi.fn() }) })
   })
 })

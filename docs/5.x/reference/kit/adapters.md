@@ -23,7 +23,7 @@ An adapter turns a spec into the [`InputNode`](/docs/5.x/reference/kit/ast#node-
 Write `match` and `parse`. Kubb reads the file or URL, bundles the `$ref`s to other files under the [security rules](/docs/5.x/reference/security), caches the result, and finds the line of a problem.
 
 > [!WARNING]
-> This form is experimental and can change in a minor release. For a stable one, use [`build`](#build).
+> Adapters are experimental and can change in a minor release.
 
 ```typescript [adapterEvents.ts]
 import { ast, defineExtension } from 'kubb/kit'
@@ -81,38 +81,18 @@ Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate)
 
 `waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. The promise must not reject.
 
-## Full control with build {#build}
+## Adapter members {#adapter-members}
 
-Use `build` in place of `match` and `parse` when the adapter reads its own input, such as a database. `setup` resolves the user's options, and `build` returns the adapter. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
-
-```typescript [adapterCustom.ts]
-import { ast, defineExtension, type AdapterFactoryOptions } from 'kubb/kit'
-
-export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { strict?: boolean }, { strict: boolean }>>({
-  kind: 'adapter',
-  meta: { name: 'custom' },
-  setup: (options) => ({ strict: options.strict ?? false }),
-  build: () => ({
-    document: null,
-    async parse(_source) {
-      return { node: ast.factory.createInput({ schemas: [], operations: [] }), document: null, sources: [] }
-    },
-    async validate() {},
-  }),
-})
-```
-
-### Adapter members {#adapter-members}
+`adapterEvents()` returns an object with these members. An adapter that reads its own input, such as a database, can be such an object, typed as `Adapter`. The config takes both.
 
 | Member     | Type                                                                                                    | Required | Purpose                                                                                                                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `parse`    | `(source: AdapterSource, options?: { signal?; harness? }) => MaybePromise<{ node, document, sources }>` | Yes      | Returns the AST `node`, the `document`, and the `sources` read. Throw a clear message on invalid input. Read `$ref`s through `harness.read` and `harness.fetch` so the [security rules](/docs/5.x/reference/security) apply; without `harness`, any file and host. |
 | `validate` | `(input: string, options?: { throwOnError?; harness? }) => Promise<void>`                               | Yes      | Validates the document at a path or URL. Throws on invalid input when [`kubb validate`](/docs/5.x/reference/commands/validate) passes `throwOnError: true`. `harness` works as in `parse`.                                                                         |
-| `document` | `TDocument \| null`                                                                                     | Yes      | Deprecated: return it from `parse`. `null` before parsing.                                                                                                                                                                                                         |
+| `document` | `TDocument \| null`                                                                                     | No       | Deprecated: read it from the result of `parse`.                                                                                                                                                                                                                    |
 | `settle`   | `() => Promise<void>`                                                                                   | No       | Awaits work `parse` left running, such as worker validation, before `kubb:build:end`. Must not reject.                                                                                                                                                             |
 | `locate`   | `(source: string, location: DiagnosticLocation) => { start; end } \| undefined`                         | No       | Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exclusive.                                                                                                                                                                            |
 | `macros`   | `ReadonlyArray<Macro>`                                                                                  | No       | [Macros](/docs/5.x/how-to/customize#macros) Kubb runs on the parsed `node`, before any plugin reads it. Return the user's `macros` option here, and do not apply it in `parse`.                                                                                    |
-| `sources`  | `Array<string>`                                                                                         | No       | Deprecated: return them from `parse`.                                                                                                                                                                                                                              |
 
 `AdapterSource` is `{ type: 'path'; path }` or `{ type: 'data'; data; root? }`, where relative `$ref`s resolve from `root`.
 

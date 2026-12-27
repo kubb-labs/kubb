@@ -85,7 +85,7 @@ describe('runValidate', () => {
       export default {
         root: ${JSON.stringify(cwd)},
         adapter: {
-          name: 'graphql', document: null, options: {},
+          name: 'graphql', options: {},
           parse() { throw new Error('Generation must not run') },
           async validate(input, options) {
             if (!options.throwOnError) throw new Error('Validation must throw on errors')
@@ -116,7 +116,7 @@ describe('runValidate', () => {
         root: ${JSON.stringify(cwd)},
         security: { net: { deny: ['example.com'] } },
         adapter: {
-          name: 'graphql', document: null, options: {},
+          name: 'graphql', options: {},
           async validate(input, options) {
             writeFileSync(${JSON.stringify(marker)}, String(options.harness?.allows('https://example.com/x')))
           },

@@ -37,7 +37,7 @@ function adapter(meta?: { tags: Array<{ name: string; parent: string }> }) {
     }),
     ast.factory.createOperation({ operationId: 'getStore', method: 'GET', path: '/store', tags: ['store'] }),
   ]
-  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations, meta: meta ?? {} }) })
+  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations, meta: meta ?? {} }), document: null }) })
 }
 
 async function build(plugins: Array<Plugin>, meta?: Parameters<typeof adapter>[0]) {

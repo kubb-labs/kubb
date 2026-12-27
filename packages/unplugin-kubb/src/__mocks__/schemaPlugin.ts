@@ -50,11 +50,13 @@ export function createSchemaPlugin(prefix: string, importFrom?: string): Plugin 
 }
 
 export const schemaAdapter = createMockedAdapter({
-  parse: async () =>
-    ast.factory.createInput({
+  parse: async () => ({
+    node: ast.factory.createInput({
       schemas: [
         ast.factory.createSchema({ type: 'object', name: 'Pet', properties: [] }),
         ast.factory.createSchema({ type: 'object', name: 'Tag', properties: [] }),
       ],
     }),
+    document: null,
+  }),
 })

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
-import type { AdapterParseOptions } from './createAdapter.ts'
+import type { AdapterParseOptions } from './adapter.ts'
 import type { Plugin, PluginVisitContext } from './definePlugin.ts'
 import { memo, useKubb } from './composables.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
@@ -201,7 +201,7 @@ function inputAdapter() {
     ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet', pointer: '#/paths/~1pet/get' }),
     ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', pointer: '#/paths/~1pets/get' }),
   ]
-  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations }) })
+  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) })
 }
 
 describe('Driver#input', () => {
@@ -219,7 +219,10 @@ describe('Driver harness', () => {
   const gitInput = 'git+https://example.com/api.git#main:specs/openapi.yaml'
   const parseWith = async (harness?: Harness) => {
     vi.mocked(checkoutGitInput).mockResolvedValueOnce({ path: '/checkout/specs/openapi.yaml', dir: '/checkout', dispose: async () => {} })
-    const parse = vi.fn(async (_source: unknown, _options?: AdapterParseOptions) => ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }))
+    const parse = vi.fn(async (_source: unknown, _options?: AdapterParseOptions) => ({
+      node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }),
+      document: null,
+    }))
     const driver = new Driver(makeConfig({ input: gitInput, adapter: createMockedAdapter({ parse }) }), { hooks: new Hookable<KubbHooks>(), harness })
 
     await driver.setup()

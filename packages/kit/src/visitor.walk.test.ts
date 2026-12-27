@@ -44,7 +44,7 @@ function inputAdapter() {
     ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet', pointer: '#/paths/~1pet/get' }),
     ast.factory.createOperation({ operationId: 'listPets', method: 'GET', path: '/pets', pointer: '#/paths/~1pets/get' }),
   ]
-  return createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations }) })
+  return createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) })
 }
 
 test.each([false, true])('reserves component names only for schema-generating plugins (%s)', async (generatesSchemas) => {

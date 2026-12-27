@@ -26,14 +26,13 @@ export type AdapterContext<T extends AdapterFactoryOptions = AdapterFactoryOptio
 }
 
 /**
- * An adapter that returns only the parts of the tree. Kit reads the file or URL, bundles its `$ref`s, finds the line of a
+ * The object passed to `defineExtension` with `kind: 'adapter'`. It returns only the parts of the tree. Kit reads the file or URL, bundles its `$ref`s, finds the line of a
  * problem and caches the result.
  *
  * @experimental It can change in a minor release.
  */
-export type SpecAdapterDefinition<T extends AdapterFactoryOptions = AdapterFactoryOptions> = {
+export type AdapterDefinition<T extends AdapterFactoryOptions = AdapterFactoryOptions> = {
   meta: ExtensionMeta<T['name']>
-  build?: never
   /**
    * Takes the user's options and returns the resolved options `parse` receives.
    */
@@ -61,53 +60,40 @@ export type SpecAdapterDefinition<T extends AdapterFactoryOptions = AdapterFacto
   validate?(context: Pick<AdapterContext<T>, 'document'> & Pick<AdapterValidateOptions, 'throwOnError'>): Promise<void>
 }
 
-type CacheEntry<TDocument> = {
-  promise: Promise<InputNode>
-  sources: Array<string>
-  document: TDocument | null
-  harness?: Harness
-}
+type CacheEntry<TDocument> = { result: Promise<AdapterParseResult<TDocument>>; harness?: Harness }
 
 type LoadOptions = AdapterParseOptions & { source: AdapterSource; sources?: Array<string> }
 
 type SpecAdapterOptions<T extends AdapterFactoryOptions> = {
-  definition: SpecAdapterDefinition<T>
-  options: T['resolvedOptions'] & { macros?: ReadonlyArray<Macro> }
+  definition: AdapterDefinition<T>
+  options: T['options'] & { macros?: ReadonlyArray<Macro> }
 }
 
-class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, 'name' | 'meta' | 'options'> {
+class SpecAdapter<T extends AdapterFactoryOptions> implements Adapter<T> {
+  readonly name: T['name']
+  readonly meta: ExtensionMeta<T['name']>
+  // The user's options before `setup`: Studio and config merging read them back.
+  readonly options: SpecAdapterOptions<T>['options']
   readonly macros?: ReadonlyArray<Macro>
   readonly locate?: Adapter['locate']
-  readonly #definition: SpecAdapterDefinition<T>
-  readonly #options: T['resolvedOptions']
+  document: T['document'] | null = null
+  readonly #definition: AdapterDefinition<T>
+  readonly #resolvedOptions: T['resolvedOptions']
   readonly #pending: Array<Promise<void>> = []
-  #document: T['document'] | null = null
-  #sources: Array<string> = []
 
   // One cache per source: an adapter shared by a `defineConfig` array must parse each config's spec instead of
   // replaying the first one, and a repeat `parse` of the same source must not redo the work.
   readonly #cache = new WeakMap<AdapterSource, CacheEntry<T['document']>>()
 
   constructor({ definition, options }: SpecAdapterOptions<T>) {
-    this.#definition = definition
-    this.#options = options
+    this.name = definition.meta.name
+    this.meta = definition.meta
+    this.options = options
     this.macros = options.macros
     // The locator reads YAML and JSON only.
     if (!definition.read) this.locate = locate
-  }
-
-  /**
-   * @deprecated Read `document` from the result of `parse`. It follows the last parse. Removed in Kubb v6.
-   */
-  get document(): T['document'] | null {
-    return this.#document
-  }
-
-  /**
-   * @deprecated Read `sources` from the result of `parse`. It follows the last parse. Removed in Kubb v6.
-   */
-  get sources(): Array<string> {
-    return this.#sources
+    this.#definition = definition
+    this.#resolvedOptions = definition.setup ? definition.setup(options) : options
   }
 
   // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
@@ -120,45 +106,37 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
     await Promise.all(this.#pending.splice(0))
   }
 
-  /**
-   * Returns the AST with the document and the files this call read, so two overlapping parses on one instance each
-   * get their own.
-   */
-  parse = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<T['document']>> => {
-    const entry = this.#parseOnce(source, options)
-    const node = await entry.promise
-    return { node, document: entry.document, sources: entry.sources }
-  }
-
-  // Starts a parse, or returns the cached one for `source`. The deprecated `document` and `sources` getters follow the last call.
-  #parseOnce(source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): CacheEntry<T['document']> {
+  parse = async (source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): Promise<AdapterParseResult<T['document']>> => {
     signal?.throwIfAborted()
     const cached = this.#cache.get(source)
     // A parse with another `harness` may read different sources, so it does not reuse the cached one.
-    if (cached && cached.harness === harness) {
-      this.#sources = cached.sources
-      this.#document = cached.document
-      return cached
-    }
+    if (cached && cached.harness === harness) return this.#finish(cached.result)
 
-    const sources: Array<string> = []
-    this.#sources = sources
-    const entry = { sources, document: null as T['document'] | null, harness }
-    const promise = (async () => {
-      const document = await this.#load({ source, sources, harness, signal })
-      signal?.throwIfAborted()
-      entry.document = document.value
-      this.#document = document.value
-
-      return ast.factory.createInput(await this.#definition.parse({ document, options: this.#options, waitUntil: (work) => void this.#pending.push(work) }))
-    })().catch((error: unknown) => {
+    const result = this.#parse({ source, signal, harness }).catch((error: unknown) => {
       // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
       if (signal?.aborted) this.#cache.delete(source)
       throw error
     })
-    const started = Object.assign(entry, { promise })
-    this.#cache.set(source, started)
-    return started
+    this.#cache.set(source, { result, harness })
+
+    return this.#finish(result)
+  }
+
+  // Keeps the deprecated `document` on the last parse, a cached one included.
+  async #finish(pending: Promise<AdapterParseResult<T['document']>>): Promise<AdapterParseResult<T['document']>> {
+    const result = await pending
+    this.document = result.document
+
+    return result
+  }
+
+  async #parse(options: LoadOptions): Promise<AdapterParseResult<T['document']>> {
+    const sources: Array<string> = []
+    const document = await this.#load({ ...options, sources })
+    options.signal?.throwIfAborted()
+    const parts = await this.#definition.parse({ document, options: this.#resolvedOptions, waitUntil: (work) => void this.#pending.push(work) })
+
+    return { node: ast.factory.createInput(parts), document: document.value, sources }
   }
 
   async #load({ source, ...options }: LoadOptions): Promise<AdapterDocument<T['document']>> {
@@ -178,6 +156,6 @@ class SpecAdapter<T extends AdapterFactoryOptions> implements Omit<Adapter<T>, '
   }
 }
 
-export function createSpecAdapter<T extends AdapterFactoryOptions>(options: SpecAdapterOptions<T>): Omit<Adapter<T>, 'name' | 'meta' | 'options'> {
+export function createSpecAdapter<T extends AdapterFactoryOptions>(options: SpecAdapterOptions<T>): Adapter<T> {
   return new SpecAdapter(options)
 }

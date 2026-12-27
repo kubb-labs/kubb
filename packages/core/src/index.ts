@@ -1,4 +1,3 @@
-export { createAdapter } from './createAdapter.ts'
 export { injectFile, kubbContext, memo, requirePlugin, setOptions, tryUseKubb, useConfig, useKubb, useOptions, withContext } from './composables.ts'
 export type { KubbContext } from './composables.ts'
 export { DiagnosticError, Diagnostics } from './diagnostics.ts'
@@ -32,7 +31,6 @@ export { runOutputPasses, type RunOutputPassesOptions } from './output/runOutput
 
 export type {
   Adapter,
-  AdapterDefinition,
   AdapterFactory,
   AdapterFactoryOptions,
   AdapterParseOptions,
@@ -40,7 +38,7 @@ export type {
   AdapterSource,
   AdapterValidateOptions,
   SourceRange,
-} from './createAdapter.ts'
+} from './adapter.ts'
 export type {
   Diagnostic,
   DiagnosticDoc,

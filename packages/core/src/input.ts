@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
-import { ast, type InputNode } from '@kubb/ast'
+import { ast } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Config, Input } from './types.ts'
-import type { Adapter, AdapterParseResult, AdapterSource } from './createAdapter.ts'
+import type { Adapter, AdapterParseResult, AdapterSource } from './adapter.ts'
 import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
 import type { Harness } from './harness/Harness.ts'
 
@@ -106,9 +106,7 @@ export function inputToAdapterSource(config: Pick<Config, 'input' | 'root'>): Ad
 
 /**
  * Parses `source` with `adapter`, then runs the adapter's `macros` on the node. A git input is checked out first and
- * deleted afterwards, and a parse or macro failure throws as a diagnostic that names the adapter. Returns the document
- * and sources of this call: from the result when `parse` returns them, otherwise from the deprecated `document` and
- * `sources` right after `parse`.
+ * deleted afterwards, and a parse or macro failure throws as a diagnostic that names the adapter.
  */
 export async function parseAdapterSource({
   adapter,
@@ -125,9 +123,8 @@ export async function parseAdapterSource({
   try {
     const target: AdapterSource = checkout ? { type: 'path', path: checkout.path } : source
     const options = { signal, harness: checkout ? harness?.withFolder(checkout.dir) : harness }
-    const result: AdapterParseResult | InputNode = await adapter.parse(target, options)
-    const parsed: AdapterParseResult = 'node' in result ? result : { node: result, document: adapter.document, sources: adapter.sources }
-    return { ...parsed, node: ast.macro.apply(parsed.node, adapter.macros ?? []) }
+    const result = await adapter.parse(target, options)
+    return { ...result, node: ast.macro.apply(result.node, adapter.macros ?? []) }
   } catch (caughtError) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(caughtError, { kind: 'adapter', extension: adapter }))
   } finally {

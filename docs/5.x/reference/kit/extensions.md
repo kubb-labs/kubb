@@ -25,7 +25,7 @@ navigation:
 | Config field      | `plugins`                                                                                 | `adapter`                                                                                           | `parsers`                                 |
 | Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, then `match` and `parse`, or `build`                                               | `meta`, `build`                           |
 | Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options. `parse` also gets the document. `build` gets what `setup` returns. | The user's options, or `{}`               |
-| Returns           | The resolved options, from `setup`                                                        | The nodes, from `parse`, or the adapter methods, from `build`                                       | The parser methods, from `build`          |
+| Returns           | The resolved options, from `setup`                                                        | The nodes, from `parse`                                                                             | The parser methods, from `build`          |
 | Runs              | Once per build, after the adapter                                                         | First                                                                                               | Last, as Kubb writes each file            |
 
 ## `meta` {#meta}
