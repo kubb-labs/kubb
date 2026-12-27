@@ -62,6 +62,10 @@ describe('assertValidInput', () => {
     expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: refTo('Missing') })] }))).not.toThrow()
   })
 
+  it('accepts a default value whose items have an object as name', () => {
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: [{ name: { toString: null } }] })] }))).not.toThrow()
+  })
+
   it('throws KUBB_INVALID_INPUT_NODE with every problem in the message', () => {
     const input = createInput({ schemas: [makeSchema({ name: undefined }), makeSchema(), makeSchema()] })
 
@@ -99,6 +103,12 @@ describe('assertValidInput', () => {
     const input = createInput({ schemas: [makeSchema({ name: undefined, properties: [owner] })] })
 
     expect(() => assertValidInput(input)).toThrow('`schemas[0].properties[owner].schema` references `User`, which is not in `schemas`.')
+  })
+
+  it('reports a dangling ref in a schema that is also a default value', () => {
+    const shared = makeSchema({ name: 'Shared', properties: [createProperty({ name: 'owner', required: true, schema: refTo('User') })] })
+
+    expect(() => assertValidInput(createInput({ schemas: [makeSchema({ default: shared }), shared] }))).toThrow('references `User`, which is not in `schemas`.')
   })
 
   it('reports a ref without a target', () => {

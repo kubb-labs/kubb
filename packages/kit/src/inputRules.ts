@@ -69,24 +69,33 @@ function describeProblem({ value, isData, names }: Pick<Place, 'value' | 'isData
   return names.has(target) ? null : `references \`${target}\`, which is not in \`schemas\``
 }
 
+function getLabel({ item, index }: { item: unknown; index: string }): string {
+  const label = isRecord(item) ? (item.operationId ?? item.name) : undefined
+
+  return typeof label === 'string' ? label : index
+}
+
 function listChildren({ value, path, isData }: Place & { value: object }): Array<Place> {
   const isNode = 'kind' in value && nodeKinds.has(value.kind)
 
-  return Object.entries(value).map(([key, child]) => {
-    const label = isRecord(child) ? (child.operationId ?? child.name ?? key) : key
-
-    return { value: child, path: Array.isArray(value) ? `${path}[${label}]` : `${path}.${key}`, isData: isData || (isNode && literalFields.has(key)) }
-  })
+  return Object.entries(value).map(([key, child]) => ({
+    value: child,
+    path: Array.isArray(value) ? `${path}[${isData ? key : getLabel({ item: child, index: key })}]` : `${path}.${key}`,
+    isData: isData || (isNode && literalFields.has(key)),
+  }))
 }
 
 function findBrokenValues(input: ast.InputNode): Array<string> {
   const names = new Set<unknown>(input.schemas.map(({ name }) => name))
   const problems: Array<string> = []
   const ancestors = new Set<unknown>()
-  const done = new Set<unknown>()
+  // One object can be both a node and copied data, and only the walk as a node checks its refs.
+  const doneAsNode = new Set<unknown>()
+  const doneAsData = new Set<unknown>()
 
   function walk(place: Place): void {
     const { value, path, isData } = place
+    const done = isData ? doneAsData : doneAsNode
     const problem = ancestors.has(value) ? 'points back at a node that holds it' : describeProblem({ value, isData, names })
     if (problem) problems.push(`\`${path}\` ${problem}.`)
     if (problem || typeof value !== 'object' || value === null || done.has(value)) return

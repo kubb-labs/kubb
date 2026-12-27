@@ -55,7 +55,7 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 ## Test an adapter {#test-an-adapter}
 
-`assertValidInput(node)` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) when the tree breaks a rule plugins rely on. Call it in the tests of your adapter, on the `node` from `parse`. A build does not run it.
+`assertValidInput(node)` throws [`KUBB_INVALID_INPUT_NODE`](/docs/5.x/reference/diagnostics#kubb-invalid-input-node) when the tree breaks a rule plugins rely on. Call it in the tests of your adapter, on the `node` from `parse`. A build does not run it. The `parse` in the example above ignores its source, so make it read the spec before you use these tests.
 
 ```typescript [adapterCustom.test.ts]
 import { assertValidInput } from 'kubb/kit'
