@@ -109,8 +109,8 @@ describe('checkDependencies', () => {
 })
 
 describe('defineExtension', () => {
-  it('keeps the literal extNames of a parser', () => {
-    const parser = defineExtension({ kind: 'parser', meta: { name: 'text' }, extNames: ['.txt'], parse: () => '', print: () => '' })
+  it('types a parser without options', () => {
+    const parser = defineExtension({ kind: 'parser', meta: { name: 'text' }, match: () => true, parse: () => '', print: () => '' })
 
     expectTypeOf(parser()).toExtend<Parser>()
   })
@@ -205,7 +205,7 @@ const parserJson = defineExtension<{ pretty?: boolean }, object, string>({
   kind: 'parser',
   meta: { name: 'json', version: '1.0.0' },
   setup: ({ pretty = false }) => ({ pretty }),
-  extNames: ['.json'],
+  match: (file) => file.extname === '.json',
   parse(_file, { options }) {
     return this.print(options.pretty ? 'pretty' : 'compact')
   },
@@ -218,7 +218,7 @@ describe('defineExtension parser', () => {
 
     expect(parserJson.kind).toBe('parser')
     expect(parserJson.meta).toStrictEqual({ name: 'json', version: '1.0.0' })
-    expect(parser).toMatchObject({ name: 'json', meta: { name: 'json' }, extNames: ['.json'] })
+    expect(parser).toMatchObject({ name: 'json', meta: { name: 'json' } })
     expect(parser.parse({} as never)).toBe('pretty')
     expect(parserJson().parse({} as never)).toBe('compact')
     expect(parser.options).toStrictEqual({ pretty: true })
@@ -229,7 +229,7 @@ describe('defineExtension parser', () => {
     const future = defineExtension({
       kind: 'parser',
       meta: { name: 'future', compatibility: { kubb: '>=99' } },
-      extNames: undefined,
+      match: () => false,
       parse: () => '',
       print: () => '',
     })

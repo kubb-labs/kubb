@@ -20,7 +20,8 @@ function outputRoots(config: Config): Array<string> {
 export const FILE_CONCURRENCY = 50
 
 export type ParseOptions = {
-  parsers?: Map<FileNode['extname'], Parser>
+  /** A `Map` works too, for test helpers written before parsers had `match`. Its keys are ignored. */
+  parsers?: ReadonlyArray<Parser> | ReadonlyMap<FileNode['extname'], Parser>
 }
 
 export type WriteOptions = ParseOptions & {
@@ -61,6 +62,11 @@ export function runParser<TResult>(parser: Parser, run: () => TResult): TResult 
   } catch (error) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'parser', extension: parser }))
   }
+}
+
+/** The last parser that matches `file`, so a parser later in the config replaces an earlier one. */
+export function findParser({ parsers, file }: { parsers: ReadonlyArray<Parser>; file: FileNode }): Parser | undefined {
+  return parsers.findLast((parser) => runParser(parser, () => parser.match(file)))
 }
 
 /**
@@ -321,8 +327,8 @@ export class FileManager {
   /**
    * Converts a file's AST sources (or its `copy` source) into the final on-disk string.
    */
-  async parse(file: FileNode, { parsers }: ParseOptions = {}): Promise<string> {
-    const parser = parsers?.get(file.extname)
+  async parse(file: FileNode, { parsers = [] }: ParseOptions = {}): Promise<string> {
+    const parser = findParser({ parsers: [...parsers.values()], file })
 
     if (file.copy) {
       return parseCopy(file, parser)

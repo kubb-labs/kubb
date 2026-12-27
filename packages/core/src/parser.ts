@@ -12,14 +12,13 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    */
   options?: TOptions
   /**
-   * File extensions this parser handles. The driver registers the parser for each
-   * extension in this list. A parser with `undefined` here is not registered, so
-   * files of an unclaimed extension fall back to joining their sources verbatim.
+   * Tells whether this parser prints the file. When several parsers match, the last one in the config wins. A file no
+   * parser matches is written as its sources, joined.
    *
    * @example
-   * `['.ts', '.js']`
+   * `(file) => file.extname === '.md'`
    */
-  extNames: Array<FileNode['extname']> | undefined
+  match(file: FileNode<TMeta>): boolean
   /**
    * Serialize the file's AST into source code.
    */
@@ -42,7 +41,8 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
   print(...nodes: Array<TNode>): string
   /**
    * Moves what this parser's files import from virtual files (marked `inline`, so never written) into them. Kubb calls it
-   * once with every file of the run, and it returns the files it rewrote. Omit it when the language has no inline support.
+   * once with every file of the run, if this parser prints at least one of them, and it returns the files it rewrote. Omit
+   * it when the language has no inline support.
    *
    * An `InlineLanguage` object still works here, through the shared resolver in `@kubb/ast`. That form is deprecated and
    * removed in v6.

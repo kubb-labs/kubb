@@ -251,7 +251,7 @@ describe('the handshake', () => {
     const parser = defineExtension({
       kind: 'parser',
       meta: { name: 'typescript' },
-      extNames: ['.ts'],
+      match: (file) => file.extname === '.ts',
       parse: () => '',
       print: () => '',
     })({ indent: 2, format: () => '' })

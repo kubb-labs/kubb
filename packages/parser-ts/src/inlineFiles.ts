@@ -1,13 +1,13 @@
 import type { FileNode, InlineLanguage } from '@kubb/ast'
-import type { InlineHook, InlineResult } from '@kubb/core'
+import type { InlineHook, InlineResult, Parser } from '@kubb/core'
 import { createDefinitions } from './definitions.ts'
 import { rewriteFile } from './fileRewriter.ts'
 import { replaceIdentifiers, wrap, type Lang } from './inline.ts'
 
 export type InlineOptions = {
   lang: Lang
-  // Only files with one of these extensions are rewritten.
-  extNames: ReadonlyArray<string>
+  // Only files that match are rewritten.
+  match: Parser['match']
 }
 
 /**
@@ -16,18 +16,18 @@ export type InlineOptions = {
  *
  * @example
  * ```ts
- * const inline = createInline({ lang: 'ts', extNames: ['.ts', '.js'] })
+ * const inline = createInline({ lang: 'ts', match: (file) => file.extname === '.ts' })
  * inline(files) // { files, virtualPaths, problems }
  * ```
  */
-export function createInline({ lang, extNames }: InlineOptions): InlineHook & InlineLanguage {
+export function createInline({ lang, match }: InlineOptions): InlineHook & InlineLanguage {
   const language: InlineLanguage = {
     replaceIdentifiers(text, replace) {
       return replaceIdentifiers(text, replace, lang)
     },
     wrap,
   }
-  return Object.assign((files: ReadonlyArray<FileNode>) => inlineFiles({ files, lang, extNames }), language)
+  return Object.assign((files: ReadonlyArray<FileNode>) => inlineFiles({ files, lang, match }), language)
 }
 
 /**
@@ -35,14 +35,14 @@ export function createInline({ lang, extNames }: InlineOptions): InlineHook & In
  * type used more than once, becomes one local, non-exported declaration. A type used once or a bare name is written in place.
  * The moved declarations' own imports move to the importing file.
  */
-export function inlineFiles({ files, lang, extNames }: InlineOptions & { files: ReadonlyArray<FileNode> }): InlineResult {
+export function inlineFiles({ files, lang, match }: InlineOptions & { files: ReadonlyArray<FileNode> }): InlineResult {
   const virtual = new Map(files.filter(isInlineFile).map((file) => [file.path, file]))
   const result: InlineResult = { files: [], virtualPaths: [...virtual.keys()], problems: [] }
   // Shared by every file, so each virtual body is read once per run.
   const definitions = createDefinitions({ virtual, lang })
 
   for (const file of files) {
-    if (!extNames.includes(file.extname) || virtual.has(file.path) || !file.imports.some((imp) => virtual.has(imp.path))) continue
+    if (!match(file) || virtual.has(file.path) || !file.imports.some((imp) => virtual.has(imp.path))) continue
 
     const inlined = rewriteFile({ file, definitions })
     result.files.push(inlined.file)

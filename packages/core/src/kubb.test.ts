@@ -126,7 +126,7 @@ describe('createKubb', () => {
     const words = defineExtension({
       kind: 'parser',
       meta: { name: 'words' },
-      extNames: ['.ts'],
+      match: (file) => file.extname === '.ts',
       parse: () => '',
       print: () => '',
       inline: {
@@ -169,7 +169,7 @@ describe('createKubb', () => {
     const parser = defineExtension({
       kind: 'parser',
       meta: { name: 'own' },
-      extNames: ['.ts'],
+      match: (file) => file.extname === '.ts',
       parse: () => '',
       print: () => '',
       inline,
@@ -189,8 +189,20 @@ describe('createKubb', () => {
     const crash = (): never => {
       throw new Error('boom')
     }
-    const parser = defineExtension({ kind: 'parser', meta: { name: 'own' }, extNames: ['.ts'], parse: () => '', print: () => '', inline: crash })()
-    const config = makeConfig({ parsers: [parser] })
+    const parser = defineExtension({
+      kind: 'parser',
+      meta: { name: 'own' },
+      match: (file) => file.extname === '.ts',
+      parse: () => '',
+      print: () => '',
+      inline: crash,
+    })()
+    const injector = defineExtension({
+      kind: 'plugin',
+      meta: { name: 'injector' },
+      hooks: { 'kubb:plugin:setup': (ctx) => ctx.injectFile({ path: '/gen/pet.ts', baseName: 'pet.ts', sources: [] }) },
+    })()
+    const config = makeConfig({ plugins: [injector] as unknown as Array<Plugin>, parsers: [parser] })
 
     const { diagnostics } = await createKubb(
       { ...config, adapter: { ...config.adapter!, settle: async () => crash() } },

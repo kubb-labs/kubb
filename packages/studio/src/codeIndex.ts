@@ -19,7 +19,7 @@ export class CodeIndexer {
   readonly #declarations: Array<CodeDeclaration> = []
   readonly #unhook: () => void
   #root = '.'
-  #parsers = new Map<string, Parser>()
+  #parsers: ReadonlyArray<Parser> = []
 
   constructor({ hooks, placeDeclarations, relativePath }: CodeIndexerOptions) {
     this.#placeDeclarations = placeDeclarations
@@ -27,8 +27,7 @@ export class CodeIndexer {
     this.#unhook = hooks.addHooks({
       'kubb:build:start': ({ config }) => {
         this.#root = config.root
-        // The last parser that claims an extension wins, as in core.
-        this.#parsers = new Map(config.parsers.flatMap((parser) => (parser.extNames ?? []).map((extname) => [extname, parser] as const)))
+        this.#parsers = config.parsers
       },
       'kubb:file:processed': ({ file, source }) => this.#add(file, source),
     })
@@ -51,7 +50,9 @@ export class CodeIndexer {
   /** One declaration per source of `file` that names an input key, placed where the file's parser finds its name. */
   #add(file: FileNode, text: string): void {
     if (!file.sources.some((item) => item.pointer)) return
-    const positionOf = findPositions(text, this.#placeDeclarations ? this.#parsers.get(file.extname) : undefined)
+    // The last parser that matches wins, as in core.
+    const parser = this.#placeDeclarations ? this.#parsers.findLast((item) => item.match(file)) : undefined
+    const positionOf = findPositions(text, parser)
     const path = this.#relativePath(this.#root, file.path)
 
     for (const { name, pointer } of file.sources) {

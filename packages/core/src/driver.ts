@@ -8,7 +8,7 @@ import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, 
 import { normalizeOutput } from './definePlugin.ts'
 import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './defineExtension.ts'
 import { kubbContext, withContext } from './composables.ts'
-import { FileManager, runParser } from './fileManager.ts'
+import { FileManager, findParser, runParser } from './fileManager.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -445,14 +445,6 @@ export class Driver {
   async run(): Promise<{ diagnostics: Array<Diagnostic> }> {
     const { hooks, config, fileManager } = this
     const diagnostics: Array<Diagnostic> = []
-    const parsersMap = new Map<FileNode['extname'], Parser>()
-
-    for (const parser of config.parsers) {
-      if (parser.extNames) {
-        for (const ext of parser.extNames) parsersMap.set(ext, parser)
-      }
-    }
-
     // Make `diagnostics` the active sink so deep code (adapter parse, generators) can
     // report into this run via `Diagnostics.report`.
     return Diagnostics.scope(
@@ -514,7 +506,7 @@ export class Driver {
 
           // Walk every node through each plugin's visit hooks.
           diagnostics.push(...(await this.#walk(visitPlugins)))
-          this.#inlineFiles(parsersMap)
+          this.#inlineFiles()
 
           await hooks.callHook('kubb:plugins:end', this.#withFiles({ config }))
 
@@ -525,7 +517,7 @@ export class Driver {
 
           await fileManager.write(fileManager.files, {
             storage: config.storage,
-            parsers: parsersMap,
+            parsers: config.parsers,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
@@ -561,8 +553,9 @@ export class Driver {
    * Moves inline sources into the files that import them and drops the virtual files, before barrels
    * (`kubb:plugins:end`) and the write see them.
    */
-  #inlineFiles(parsers: ReadonlyMap<FileNode['extname'], Parser>): void {
+  #inlineFiles(): void {
     const all = this.fileManager.files
+    const parserOf = new Map(all.map((file) => [file, findParser({ parsers: this.config.parsers, file })]))
     const files: Array<FileNode> = []
     const virtual = new Set<string>()
     const problems: Array<{ path: string; message: string }> = []
@@ -572,14 +565,14 @@ export class Driver {
       problems.push(...result.problems)
     }
 
-    for (const parser of new Set(parsers.values())) {
-      const { inline } = parser
-      if (typeof inline === 'function') add(runParser(parser, () => inline.call(parser, all)))
+    for (const parser of new Set(parserOf.values())) {
+      const inline = parser?.inline
+      if (parser && typeof inline === 'function') add(runParser(parser, () => inline.call(parser, all)))
     }
     // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
     // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
-    const legacy = all.filter((file) => virtual.has(file.path) || typeof parsers.get(file.extname)?.inline !== 'function')
-    add(ast.file.inline(legacy, { language: (file) => languageOf(parsers.get(file.extname)) }))
+    const legacy = all.filter((file) => virtual.has(file.path) || typeof parserOf.get(file)?.inline !== 'function')
+    add(ast.file.inline(legacy, { language: (file) => languageOf(parserOf.get(file)) }))
 
     const virtualPaths = [...virtual]
     if (virtualPaths.length === 0) return

@@ -30,6 +30,10 @@ export type ParserTsOptions = {
   extension?: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
 }
 
+function match(file: ast.FileNode): boolean {
+  return file.extname === '.ts' || file.extname === '.js'
+}
+
 /**
  * Default Kubb parser for `.ts` and `.js` files. Takes the universal AST
  * produced by an adapter and prints it as TypeScript source. Imports and exports
@@ -57,9 +61,9 @@ export const parserTs = defineExtension({
   kind: 'parser',
   meta: { name: 'typescript', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
   setup: ({ extension = DEFAULT_EXTENSION }: ParserTsOptions) => ({ extension }),
-  extNames: ['.ts', '.js'],
+  match,
   print,
-  inline: createInline({ lang: 'ts', extNames: ['.ts', '.js'] }),
+  inline: createInline({ lang: 'ts', match }),
   parse(file, { options }) {
     const extname = options.extension[file.extname] || undefined
 

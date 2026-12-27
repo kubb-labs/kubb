@@ -124,14 +124,13 @@ describe('FileManager', () => {
       const parser = {
         name: 'ts',
         type: 'parser' as const,
-        extNames: ['.ts' as const],
+        match: (item: FileNode) => item.extname === '.ts',
         install: vi.fn(),
         parse: mockParse,
         print: vi.fn().mockReturnValue(''),
       }
-      const parsers = new Map([['.ts' as const, parser]])
       const manager = new FileManager()
-      const result = await manager.parse(file, { parsers })
+      const result = await manager.parse(file, { parsers: [parser] })
       expect(mockParse).toHaveBeenCalledWith(file)
       expect(result).toBe('// formatted\nconst a = 1')
     })
@@ -151,11 +150,18 @@ describe('FileManager', () => {
         writeFileSync(template, content)
 
         const parse = vi.fn().mockReturnValue('SHOULD NOT RUN')
-        const parser = { name: 'ts', type: 'parser' as const, extNames: ['.ts' as const], install: vi.fn(), parse, print: vi.fn().mockReturnValue('') }
+        const parser = {
+          name: 'ts',
+          type: 'parser' as const,
+          match: (item: FileNode) => item.extname === '.ts',
+          install: vi.fn(),
+          parse,
+          print: vi.fn().mockReturnValue(''),
+        }
         const manager = new FileManager()
 
         const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
-        const result = await manager.parse(file, { parsers: new Map([['.ts' as const, parser]]) })
+        const result = await manager.parse(file, { parsers: [parser] })
 
         expect(parse).not.toHaveBeenCalled()
         expect(result).toBe(content.trimEnd())
@@ -168,10 +174,10 @@ describe('FileManager', () => {
 
         const copy = vi.fn((file: FileNode, source: string) => ({ ...file, sources: [ast.factory.createSource({ nodes: [ast.factory.createText(source)] })] }))
         const parse = vi.fn().mockReturnValue('parsed')
-        const parser = { name: 'ts', extNames: ['.ts' as const], parse, copy, print: vi.fn() }
+        const parser = { name: 'ts', match: (item: FileNode) => item.extname === '.ts', parse, copy, print: vi.fn() }
         const file = ast.factory.createFile({ path: '/src/client.ts', baseName: 'client.ts', copy: template })
 
-        expect(await new FileManager().parse(file, { parsers: new Map([['.ts' as const, parser]]) })).toBe('parsed')
+        expect(await new FileManager().parse(file, { parsers: [parser] })).toBe('parsed')
         expect(copy).toHaveBeenCalledWith(file, 'export const a = 1')
         expect(parse).toHaveBeenCalledOnce()
       })
