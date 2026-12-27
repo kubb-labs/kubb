@@ -1,7 +1,7 @@
 import { configProblem, INVALID_CONFIG_HELP } from '@internals/utils'
 import type { ast } from '@kubb/ast'
 import { type Config, Diagnostics, assertPluginOption as coreAssertPluginOption } from '@kubb/core'
-import { createInputChecker } from './inputChecker.ts'
+import { createTreeChecker } from './treeChecker.ts'
 
 const MAX_LISTED_PROBLEMS = 20
 
@@ -27,7 +27,7 @@ export function assertValidConfig(config: Pick<Config, 'output'>): void {
 }
 
 /**
- * Throws `KUBB_INVALID_INPUT_NODE` with the first 20 problems when an adapter's tree breaks a rule plugins rely on. A build
+ * Throws `KUBB_INVALID_TREE` with the first 20 problems when an adapter's tree breaks a rule plugins rely on. A build
  * does not run it, so call it in your tests.
  *
  * - Every schema in `schemas` has a `name`, used once.
@@ -39,18 +39,18 @@ export function assertValidConfig(config: Pick<Config, 'output'>): void {
  * ```ts
  * const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
  *
- * assertValidInputNode(node)
+ * assertTree(node)
  * ```
  */
-export function assertValidInputNode(input: ast.InputNode): void {
-  const problems = createInputChecker(input).findProblems()
+export function assertTree(input: ast.InputNode): void {
+  const problems = createTreeChecker(input).check()
   if (!problems.length) return
 
   const listed = problems.slice(0, MAX_LISTED_PROBLEMS).map((problem) => `- ${problem}`)
   const hidden = problems.length - listed.length
 
   throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidInputNode,
+    code: Diagnostics.code.invalidTree,
     severity: 'error',
     message: ['The adapter returned a tree that plugins cannot rely on:', ...listed, ...(hidden > 0 ? [`- and ${hidden} more`] : [])].join('\n'),
     help: 'Fix the `parse` method of the adapter that returned this `InputNode`.',

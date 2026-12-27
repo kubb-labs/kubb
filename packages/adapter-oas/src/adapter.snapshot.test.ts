@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
 import { isRecord } from '@internals/utils'
-import { type ast, assertValidInputNode, summarizeInputNode } from '@kubb/kit'
+import { type ast, assertTree, summarizeTree } from '@kubb/kit'
 import { COLLECTION_STYLE, dump, visit } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
@@ -13,7 +13,7 @@ const mocksPath = path.resolve(import.meta.dirname, '../mocks')
 
 async function parseFixture({ name, options }: { name: string; options?: AdapterOasOptions }): Promise<ast.InputNode> {
   const { node } = await adapterOas(options).parse({ type: 'path', path: path.join(mocksPath, `${name}.yaml`) })
-  assertValidInputNode(node)
+  assertTree(node)
 
   return node
 }
@@ -70,15 +70,15 @@ describe('adapterOas', () => {
   it.each(Object.keys(fixtures))('keeps the tree of %s', async (name) => {
     const input = await parseFixture({ name })
 
-    await expect(toYaml({ tree: hashTree(input), ...summarizeInputNode(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
+    await expect(toYaml({ tree: hashTree(input), ...summarizeTree(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
   })
 
   it.each(Object.entries(fixtures).flatMap(([name, optionSets]) => Object.entries(optionSets).map(([title, options]) => ({ name, title, options }))))(
     'keeps what $title changes in the tree of $name',
     async ({ name, title, options }) => {
       const [defaults, input] = await Promise.all([parseFixture({ name }), parseFixture({ name, options })])
-      const before = summarizeInputNode(defaults)
-      const after = summarizeInputNode(input)
+      const before = summarizeTree(defaults)
+      const after = summarizeTree(input)
       const changes = {
         tree: hashTree(input),
         schemas: pickChanges({ before: before.schemas, after: after.schemas }),

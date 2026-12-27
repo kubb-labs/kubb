@@ -161,9 +161,9 @@ The config export is not a config or a non-empty array of them, such as `null` f
 
 **Fix:** Export `defineConfig({ ... })` with `output.path`. Set `output.format` and `output.lint` to `'auto'`, `false`, or a listed tool.
 
-### KUBB_INVALID_INPUT_NODE {#kubb-invalid-input-node}
+### KUBB_INVALID_TREE {#kubb-invalid-tree}
 
-The tree an adapter returned breaks a rule plugins rely on, such as a ref to a missing schema. Only [`assertValidInputNode`](/docs/5.x/reference/kit/adapters#test-an-adapter) reports it, never a build.
+The tree an adapter returned breaks a rule plugins rely on, such as a ref to a missing schema. Only [`assertTree`](/docs/5.x/reference/kit/adapters#test-an-adapter) reports it, never a build.
 
 **Fix:** Change the adapter's `parse` method. The message lists where each problem is.
 

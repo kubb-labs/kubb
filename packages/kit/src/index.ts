@@ -15,9 +15,8 @@ export { resolverOperationParams } from './resolvers/resolverOperationParams.ts'
 export { resolverOperationResponse } from './resolvers/resolverOperationResponse.ts'
 export { mergeAdjacentObjectsLazy } from './utils/mergeAdjacentSchemas.ts'
 export { childName, enumPropName } from './utils/names.ts'
-export { assertPluginOption, assertValidConfig, assertValidInputNode } from './asserts.ts'
-export { summarizeInputNode } from './summarizeInputNode.ts'
-export type { InputNodeSummary } from './summarizeInputNode.ts'
+export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
+export { summarizeTree } from './summarizeTree.ts'
 export {
   createAdapter,
   createHarness,

@@ -50,7 +50,7 @@ function listChildren({ value, path, isData }: Entry & { value: object }): Array
   }))
 }
 
-class InputChecker {
+class TreeChecker {
   readonly #input: ast.InputNode
   readonly #schemaNames: Set<unknown>
   readonly #ancestors = new Set<unknown>()
@@ -63,7 +63,7 @@ class InputChecker {
     this.#schemaNames = new Set(input.schemas.map(({ name }) => name))
   }
 
-  findProblems(): Array<string> {
+  check(): Array<string> {
     const { schemas, operations, meta } = this.#input
 
     return [
@@ -124,6 +124,6 @@ class InputChecker {
 /**
  * Creates a checker that lists what plugins cannot rely on in an `InputNode`, one sentence per problem.
  */
-export function createInputChecker(input: ast.InputNode): InputChecker {
-  return new InputChecker(input)
+export function createTreeChecker(input: ast.InputNode): TreeChecker {
+  return new TreeChecker(input)
 }

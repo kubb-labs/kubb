@@ -8,7 +8,7 @@ type Fields = Record<string, unknown>
 /**
  * `schemas` is keyed by name and `operations` by `operationId`.
  */
-export type InputNodeSummary = {
+export type TreeSummary = {
   meta: unknown
   schemas: Record<string, unknown>
   operations: Record<string, unknown>
@@ -106,10 +106,10 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  * ```ts
  * const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
  *
- * expect(summarizeInputNode(node)).toMatchSnapshot()
+ * expect(summarizeTree(node)).toMatchSnapshot()
  * ```
  */
-export function summarizeInputNode(input: ast.InputNode): InputNodeSummary {
+export function summarizeTree(input: ast.InputNode): TreeSummary {
   const schemas = input.schemas.map((node) => ({ name: node.name ?? '', value: summarizeSchema({ node, derived: { name: node.name } }) }))
   const operations = input.operations.map(({ operationId, ...fields }) => ({ name: operationId, value: summarizeFields({ fields }) }))
 
