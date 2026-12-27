@@ -13,7 +13,7 @@ import type { Adapter } from './adapter.ts'
 import type { Filter, Plugin } from './definePlugin.ts'
 import { fsStorage } from './storages/fsStorage.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
-import { createHarness, type Harness } from './harness/Harness.ts'
+import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 
 function makeConfig(overrides: Partial<Config> = {}): Config {

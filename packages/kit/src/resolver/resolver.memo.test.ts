@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createResolver } from './createResolver.ts'
+import { createResolver } from './resolver.ts'
 
 describe('Resolver.memo', () => {
   test('keeps keys apart', () => {

@@ -16,7 +16,7 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
-import { type Harness, resolveHarness } from './harness/Harness.ts'
+import { type Harness, resolveHarness } from './harness/harness.ts'
 import type { Hookable } from './hookable.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 

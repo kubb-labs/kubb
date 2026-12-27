@@ -8,7 +8,7 @@ import type { AdapterParseOptions } from './adapter.ts'
 import type { Plugin, PluginVisitContext } from './definePlugin.ts'
 import { memo, useKubb } from './composables.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
-import { createHarness, type Harness } from './harness/Harness.ts'
+import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 import { checkoutGitInput } from './gitInput.ts'
 

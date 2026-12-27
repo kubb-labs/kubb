@@ -1,3 +1,3 @@
-export { Sandbox, createSandbox } from './Sandbox.ts'
-export type { SandboxConnection, SandboxOptions, SandboxReporter, SandboxStep, StartSandboxOptions } from './Sandbox.ts'
-export type { SavedExtension } from './ExtensionsStore.ts'
+export { Sandbox, createSandbox } from './sandbox.ts'
+export type { SandboxConnection, SandboxOptions, SandboxReporter, SandboxStep, StartSandboxOptions } from './sandbox.ts'
+export type { SavedExtension } from './extensionsStore.ts'

@@ -15,8 +15,8 @@ import { fetchRegistryIndex, inDependencyOrder, registryUrl } from '../../utils/
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
-import { createInstaller } from '../../packageManager/Installer.ts'
-import { createPackageManager } from '../../packageManager/PackageManager.ts'
+import { createInstaller } from '../../packageManager/installer.ts'
+import { createPackageManager } from '../../packageManager/packageManager.ts'
 
 export type RemoveOptions = {
   /**

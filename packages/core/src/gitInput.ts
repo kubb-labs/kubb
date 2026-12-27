@@ -8,7 +8,7 @@ import { x } from 'tinyexec'
 import { Diagnostics } from './diagnostics.ts'
 import { host } from './host.ts'
 import type { DiagnosticError } from './diagnostics.ts'
-import type { Harness } from './harness/Harness.ts'
+import type { Harness } from './harness/harness.ts'
 
 /**
  * A git `input` split into its parts: `git+<repo>#<ref>:<path>`, where `<ref>:` is optional.

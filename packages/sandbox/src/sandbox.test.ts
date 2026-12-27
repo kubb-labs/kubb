@@ -1,9 +1,9 @@
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { createExtensionsStore } from './ExtensionsStore.ts'
-import type { SandboxReporter } from './Sandbox.ts'
-import { createSandbox } from './Sandbox.ts'
+import { createExtensionsStore } from './extensionsStore.ts'
+import type { SandboxReporter } from './sandbox.ts'
+import { createSandbox } from './sandbox.ts'
 
 type ExecOptions = { input?: string | Uint8Array; encoding?: string }
 

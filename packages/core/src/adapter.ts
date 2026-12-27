@@ -2,7 +2,7 @@ import type { PossiblePromise } from '@internals/utils'
 import type { InputNode, Macro } from '@kubb/ast'
 import type { ExtensionFactory, ExtensionMeta } from './defineExtension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
-import type { Harness } from './harness/Harness.ts'
+import type { Harness } from './harness/harness.ts'
 
 /**
  * Source data handed to an adapter's `parse` function. Mirrors the config

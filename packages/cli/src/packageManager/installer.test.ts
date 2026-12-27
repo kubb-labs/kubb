@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { withCommandRun } from '../ui/commandRun.ts'
-import { createInstaller } from './Installer.ts'
-import type { PackageManager } from './PackageManager.ts'
+import { createInstaller } from './installer.ts'
+import type { PackageManager } from './packageManager.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()

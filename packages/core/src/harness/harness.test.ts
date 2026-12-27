@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from '../diagnostics.ts'
-import { createHarness, resolveHarness } from './Harness.ts'
+import { createHarness, resolveHarness } from './harness.ts'
 import type { Transport } from './types.ts'
 
 const folders: Array<string> = []

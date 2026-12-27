@@ -4,13 +4,13 @@ import { stripVTControlCharacters } from 'node:util'
 import * as clack from '@clack/prompts'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch, stubStdinTTY } from '../../__tests__/registryFixture.ts'
-import { PackageManager } from '../../packageManager/PackageManager.ts'
+import { PackageManager } from '../../packageManager/packageManager.ts'
 import { groupedPicker } from '../../ui/groupedPicker.ts'
 import { run } from './run.ts'
 import { extensionKinds } from '@internals/shared'
 
-vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
+vi.mock('../../packageManager/packageManager.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../packageManager/packageManager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'pnpm', cwd }) }
 })
 vi.mock('../../ui/groupedPicker.ts', () => ({ groupedPicker: vi.fn(async () => []) }))

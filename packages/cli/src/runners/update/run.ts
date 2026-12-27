@@ -24,8 +24,8 @@ import {
   toShortId,
 } from '../../utils/registry.ts'
 import { exitCode, exitCodeOf } from '../../utils/exitCode.ts'
-import { createInstaller } from '../../packageManager/Installer.ts'
-import { createPackageManager } from '../../packageManager/PackageManager.ts'
+import { createInstaller } from '../../packageManager/installer.ts'
+import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 
 export type UpdateOptions = {

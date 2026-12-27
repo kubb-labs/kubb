@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { x } from 'tinyexec'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPackageManager, PackageManager } from './PackageManager.ts'
+import { createPackageManager, PackageManager } from './packageManager.ts'
 
 vi.mock('tinyexec', () => ({ x: vi.fn() }))
 
