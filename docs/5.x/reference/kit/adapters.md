@@ -76,6 +76,36 @@ It checks these rules, and the message lists the first 20 problems:
 - An operation has each parameter once per location, and each response status once.
 - The tree is plain data without loops: objects, arrays, strings, numbers, booleans, `null`, and dates.
 
+`summarizeInput(node)` turns the tree into a short plain object for a snapshot. One spec file with a case per rule of your adapter then covers `parse`, and a change to the adapter shows up as a diff.
+
+```typescript [adapterCustom.test.ts]
+import { summarizeInput } from 'kubb/kit'
+import { expect, it } from 'vitest'
+import { adapterCustom } from './adapterCustom.ts'
+
+it('keeps the tree of the spec', async () => {
+  const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
+
+  expect(summarizeInput(node)).toMatchSnapshot()
+})
+```
+
+A `Tree` schema that references itself gives this summary, written as YAML:
+
+```yaml
+schemas:
+  Tree:
+    type: object
+    properties:
+      parent?: $Tree
+      children?:
+        type: array
+        items:
+          - $Tree
+```
+
+`$Tree` is a ref to `Tree`, and `parent?` is an optional property. The summary leaves out each value that follows from the type of a schema or from the property that holds it. It also leaves out the `pointer` of a schema and the schema a ref embeds.
+
 ## Adapter naming {#adapter-naming}
 
 | Surface                       | Pattern                                            | Example             |

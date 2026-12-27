@@ -1,6 +1,9 @@
+import { isRecord } from '@internals/utils'
 import { ast } from '@kubb/ast'
 
 type InputRule = (input: ast.InputNode) => Array<string>
+
+const opaqueTypes = new Set(['function', 'symbol', 'bigint'])
 
 function findRepeated(values: Array<string>): Array<string> {
   const seen = new Set<string>()
@@ -83,8 +86,8 @@ function findRepeatedKeys({ operations }: ast.InputNode): Array<string> {
 }
 
 function describeOpaqueValue(value: unknown): string | null {
-  if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') return `a ${typeof value}`
-  if (typeof value !== 'object' || value === null || Array.isArray(value) || value instanceof Date) return null
+  if (opaqueTypes.has(typeof value)) return `a ${typeof value}`
+  if (!isRecord(value) || value instanceof Date) return null
   const prototype = Object.getPrototypeOf(value)
   // An object from another realm has its own `Object.prototype`, so check the end of the chain instead of comparing.
   if (prototype === null || Object.getPrototypeOf(prototype) === null) return null
@@ -110,12 +113,13 @@ function findOpaqueValues(input: ast.InputNode): Array<string> {
     ancestors.add(value)
     for (const [key, child] of Object.entries(value)) {
       const childPath = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`
-      walk({ value: child, path: path ? childPath : key })
+      walk({ value: child, path: childPath })
     }
     ancestors.delete(value)
     done.add(value)
   }
-  walk({ value: input, path: '' })
+
+  for (const [key, value] of Object.entries(input)) walk({ value, path: key })
 
   return problems
 }

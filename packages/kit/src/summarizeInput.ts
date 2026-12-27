@@ -1,0 +1,98 @@
+import { isRecord } from '@internals/utils'
+import { ast } from '@kubb/ast'
+import { childName } from './utils/names.ts'
+
+type Fields = Record<string, unknown>
+
+/**
+ * What `summarizeInput` returns. `schemas` is keyed by name and `operations` by `operationId`.
+ */
+export type InputSummary = {
+  meta: unknown
+  schemas: Record<string, unknown>
+  operations: Record<string, unknown>
+}
+
+const nodeKinds = new Set<unknown>(Object.values(ast.node.kinds))
+
+function toRecord({ entries, label }: { entries: Array<[string, unknown]>; label: string }): Fields {
+  const record = Object.fromEntries(entries)
+  if (Object.keys(record).length !== entries.length) throw new Error(`${label} has two entries with one name, so a summary would hide one of them.`)
+
+  return record
+}
+
+function summarizeFields(fields: Fields): Fields {
+  const shown = Object.entries(fields).filter(([key, value]) => value !== undefined && !(key === 'kind' && nodeKinds.has(value)))
+
+  return Object.fromEntries(shown.toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => [key, summarizeValue(value)]))
+}
+
+function summarizeValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(summarizeValue)
+  if (!isRecord(value) || value instanceof Date) return value
+  if (value.kind === ast.node.kinds.schema) return summarizeSchema({ node: value as ast.SchemaNode })
+
+  return summarizeFields(value)
+}
+
+function summarizeProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): [string, unknown] {
+  const { name, required, schema, ...rest } = property
+  const { optional, nullish } = ast.schema.applyOptionality(schema, required)
+  const summary = summarizeSchema({ node: schema, derived: { name: childName(owner.name, name), optional, nullish } })
+  const fields = summarizeFields(rest)
+
+  return [required ? name : `${name}?`, Object.keys(fields).length > 0 ? { ...fields, schema: summary } : summary]
+}
+
+function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: Fields }): Fields {
+  const target = ast.ref.getName(node)
+  const { type: _type, name, ref, pointer: _pointer, schema: _embedded, properties: _properties, ...own }: Fields = node
+  const { primitive } = ast.factory.createSchema({ type: node.type } as ast.SchemaNode)
+  const { name: derivedName, ...values }: Fields = { primitive, ...derived }
+
+  return summarizeFields({
+    ...own,
+    // A value that differs from the derived one is shown, and `null` marks one that is missing.
+    ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, own[key] === value ? undefined : (own[key] ?? null)])),
+    name: name === target || name === derivedName ? undefined : name,
+    ref: typeof ref === 'string' && ast.ref.getName(ref) === target ? undefined : ref,
+  })
+}
+
+function summarizeProperties(node: ast.SchemaNode): Fields {
+  if (node.type !== 'object' || node.properties.length === 0) return {}
+  const entries = node.properties.map((property) => summarizeProperty({ property, owner: node }))
+
+  return { properties: toRecord({ entries, label: `Schema \`${node.name}\`` }) }
+}
+
+function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived?: Fields }): unknown {
+  const target = ast.ref.getName(node)
+  const fields = { ...summarizeOwnFields({ node, derived }), ...summarizeProperties(node) }
+  if (Object.keys(fields).length === 0) return target ? `$${target}` : node.type
+
+  return { ...(target ? { ref: `$${target}` } : { type: node.type }), ...fields }
+}
+
+/**
+ * Turns the tree an adapter returns into a short plain object, to compare in a snapshot test. Works for the tree of any adapter.
+ *
+ * - `$Pet` is a ref to `Pet`, and `name?` is an optional property.
+ * - A field is left out when its value follows from the type of the schema or from the property that holds it.
+ * - The `pointer` of a schema and the schema a ref embeds are left out.
+ *
+ * @example
+ * ```ts
+ * const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
+ *
+ * expect(summarizeInput(node)).toMatchSnapshot()
+ * ```
+ */
+export function summarizeInput(input: ast.InputNode): InputSummary {
+  return {
+    meta: summarizeValue(input.meta),
+    schemas: toRecord({ entries: input.schemas.map((node) => [node.name ?? '', summarizeSchema({ node, derived: { name: node.name } })]), label: '`schemas`' }),
+    operations: toRecord({ entries: input.operations.map(({ operationId, ...node }) => [operationId, summarizeFields(node)]), label: '`operations`' }),
+  }
+}
