@@ -1,13 +1,40 @@
 tree: 59d6813ec5d686e6ed6cc2cbcd43397a42e6e5d54eddf903c0ba1238bfcd90df
 schemas:
-  ArrayMemberContentFile: {type: object, properties: {type: {type: enum, enumValues: [file]}}}
-  ImplicitValueCat: {type: object, properties: {petType: {type: enum, enumValues: [ImplicitValueCat]}, 'name?': string}}
-  ImplicitValueDog: {type: object, properties: {petType: {type: enum, enumValues: [ImplicitValueDog]}, 'bark?': boolean}}
+  ArrayMemberContentFile:
+    type: object
+    properties:
+      type:
+        type: enum
+        enumValues: [file]
+  ImplicitValueCat:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [ImplicitValueCat]
+      name?: string
+  ImplicitValueDog:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [ImplicitValueDog]
+      bark?: boolean
   TypedDiscriminantCat:
     type: intersection
     members:
-      - {type: object, name: TypedDiscriminantCat, properties: {petType: {type: enum, enumValues: [cat]}}}
-      - {type: object, properties: {petType: {type: enum, enumValues: [cat], primitive: string}}}
+      - type: object
+        name: TypedDiscriminantCat
+        properties:
+          petType:
+            type: enum
+            enumValues: [cat]
+      - type: object
+        properties:
+          petType:
+            type: enum
+            enumValues: [cat]
+            primitive: string
   TypedDiscriminantPet:
     type: intersection
     members:
@@ -15,136 +42,419 @@ schemas:
         discriminatorPropertyName: petType
         members:
           - type: intersection
-            members: [$TypedDiscriminantCat, {type: object, properties: {'petType?': {type: enum, enumValues: [cat], primitive: string}}}]
+            members:
+              - $TypedDiscriminantCat
+              - type: object
+                properties:
+                  petType?:
+                    type: enum
+                    enumValues: [cat]
+                    primitive: string
         name: TypedDiscriminantPet
         strategy: one
-      - {type: object, name: TypedDiscriminantPet, properties: {'petType?': string}}
+      - type: object
+        name: TypedDiscriminantPet
+        properties:
+          petType?: string
   CircularParentCat:
     type: intersection
-    members: [{type: object, name: CircularParentCat, properties: {type: {type: enum, enumValues: [CircularParentCat]}, 'name?': string}}]
+    members:
+      - type: object
+        name: CircularParentCat
+        properties:
+          type:
+            type: enum
+            enumValues: [CircularParentCat]
+          name?: string
   CircularMappingCat:
     type: intersection
     members:
-      - {type: object, name: CircularMappingCat, properties: {'name?': string}}
-      - {type: object, properties: {type: {type: enum, enumValues: [cat]}}}
+      - type: object
+        name: CircularMappingCat
+        properties:
+          name?: string
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [cat]
   CircularMappingDog:
     type: intersection
     members:
-      - {type: object, name: CircularMappingDog, properties: {'breed?': string}}
-      - {type: object, properties: {type: {type: enum, enumValues: [dog]}}}
-  MappedCat: {type: object, properties: {petType: {type: enum, enumValues: [cat]}, 'name?': string}}
-  MappedDog: {type: object, properties: {'bark?': boolean, petType: {type: enum, enumValues: [dog]}}}
-  RenamedChildCatSchema: {type: object, properties: {petType: {type: enum, enumValues: [cat]}, 'name?': string}}
-  RenamedChildDog: {type: object, properties: {'bark?': boolean, petType: {type: enum, enumValues: [dog]}}}
+      - type: object
+        name: CircularMappingDog
+        properties:
+          breed?: string
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [dog]
+  MappedCat:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [cat]
+      name?: string
+  MappedDog:
+    type: object
+    properties:
+      bark?: boolean
+      petType:
+        type: enum
+        enumValues: [dog]
+  RenamedChildCatSchema:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [cat]
+      name?: string
+  RenamedChildDog:
+    type: object
+    properties:
+      bark?: boolean
+      petType:
+        type: enum
+        enumValues: [dog]
   AliasChildIntermediaryOne:
     type: intersection
     members:
       - $AliasChildTarget
-      - {type: object, name: AliasChildIntermediaryOne, properties: {value: string}}
-      - {type: object, properties: {type: {type: enum, enumValues: [one]}}}
+      - type: object
+        name: AliasChildIntermediaryOne
+        properties:
+          value: string
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [one]
   AliasChildIntermediaryTwo:
     type: intersection
-    members: [$AliasChildTarget, {type: object, properties: {type: {type: enum, enumValues: [two]}}}]
+    members:
+      - $AliasChildTarget
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [two]
   AliasOfTwoUnionsIntermediaryOne:
     type: intersection
     members:
       - $AliasOfTwoUnionsTarget
-      - {type: object, name: AliasOfTwoUnionsIntermediaryOne, properties: {value: string}}
-      - {type: object, properties: {type: {type: enum, enumValues: [one]}}}
+      - type: object
+        name: AliasOfTwoUnionsIntermediaryOne
+        properties:
+          value: string
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [one]
   AliasOfTwoUnionsIntermediaryTwo:
     type: intersection
-    members: [$AliasOfTwoUnionsTarget, {type: object, properties: {type: {type: enum, enumValues: [two, second]}}}]
-  PinnedChildCat: {type: object, properties: {petType: {type: enum, enumValues: [cat]}}}
-  PinnedChildDog: {type: object, properties: {'bark?': boolean, petType: {type: enum, enumValues: [dog]}}}
+    members:
+      - $AliasOfTwoUnionsTarget
+      - type: object
+        properties:
+          type:
+            type: enum
+            enumValues: [two, second]
+  PinnedChildCat:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [cat]
+  PinnedChildDog:
+    type: object
+    properties:
+      bark?: boolean
+      petType:
+        type: enum
+        enumValues: [dog]
   PinnedChildPet:
     type: union
     discriminatorPropertyName: petType
     members:
       - type: intersection
-        members: [$PinnedChildCat, {type: object, properties: {petType: {type: enum, enumValues: [cat], primitive: string}}}]
+        members:
+          - $PinnedChildCat
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [cat]
+                primitive: string
       - type: intersection
-        members: [$PinnedChildDog, {type: object, properties: {petType: {type: enum, enumValues: [dog], primitive: string}}}]
+        members:
+          - $PinnedChildDog
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [dog]
+                primitive: string
     strategy: one
-  PropertyUnionTargetOne: {type: object, properties: {'keyOne?': string, type: {type: enum, enumValues: [one]}}}
-  PropertyUnionTargetTwo: {type: object, properties: {'keyTwo?': string, type: {type: enum, enumValues: [two]}}}
-  ItemsUnionTargetOne: {type: object, properties: {'keyOne?': string, type: {type: enum, enumValues: [one]}}}
-  ItemsUnionTargetTwo: {type: object, properties: {'keyTwo?': string, type: {type: enum, enumValues: [two]}}}
-  DeepUnionTargetOne: {type: object, properties: {'keyOne?': string, type: {type: enum, enumValues: [one]}}}
-  DeepUnionTargetTwo: {type: object, properties: {'keyTwo?': string, type: {type: enum, enumValues: [two]}}}
-  TwoDiscriminatorsTargetOne: {type: object, properties: {'keyOne?': string, type: {type: enum, enumValues: [one, first]}}}
-  TwoDiscriminatorsTargetTwo: {type: object, properties: {'keyTwo?': string, type: {type: enum, enumValues: [two]}}}
+  PropertyUnionTargetOne:
+    type: object
+    properties:
+      keyOne?: string
+      type:
+        type: enum
+        enumValues: [one]
+  PropertyUnionTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+      type:
+        type: enum
+        enumValues: [two]
+  ItemsUnionTargetOne:
+    type: object
+    properties:
+      keyOne?: string
+      type:
+        type: enum
+        enumValues: [one]
+  ItemsUnionTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+      type:
+        type: enum
+        enumValues: [two]
+  DeepUnionTargetOne:
+    type: object
+    properties:
+      keyOne?: string
+      type:
+        type: enum
+        enumValues: [one]
+  DeepUnionTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+      type:
+        type: enum
+        enumValues: [two]
+  TwoDiscriminatorsTargetOne:
+    type: object
+    properties:
+      keyOne?: string
+      type:
+        type: enum
+        enumValues: [one, first]
+  TwoDiscriminatorsTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+      type:
+        type: enum
+        enumValues: [two]
   TwoPropertiesTargetOne:
     type: object
-    properties: {'keyOne?': string, type: {type: enum, enumValues: [one]}, kind: {type: enum, enumValues: [first]}}
-  TwoPropertiesTargetTwo: {type: object, properties: {'keyTwo?': string, type: {type: enum, enumValues: [two]}}}
+    properties:
+      keyOne?: string
+      type:
+        type: enum
+        enumValues: [one]
+      kind:
+        type: enum
+        enumValues: [first]
+  TwoPropertiesTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+      type:
+        type: enum
+        enumValues: [two]
   OwnEnumSedan:
     type: intersection
     members:
-      - {type: union, members: [$OwnEnumVehicle], name: OwnEnumSedan, strategy: one}
-      - {type: object, name: OwnEnumSedan, properties: {type: {type: enum, enumValues: [Sedan]}}}
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSedan
+        strategy: one
+      - type: object
+        name: OwnEnumSedan
+        properties:
+          type:
+            type: enum
+            enumValues: [Sedan]
   OwnEnumSUV:
     type: intersection
     members:
-      - {type: union, members: [$OwnEnumVehicle], name: OwnEnumSUV, strategy: one}
-      - {type: object, name: OwnEnumSUV, properties: {type: {type: enum, enumValues: [SUV]}}}
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSUV
+        strategy: one
+      - type: object
+        name: OwnEnumSUV
+        properties:
+          type:
+            type: enum
+            enumValues: [SUV]
   OwnEnumCar:
     type: union
     discriminatorPropertyName: type
     members:
-      - {type: intersection, members: [$OwnEnumSedan, {type: object, properties: {type: {type: enum, enumValues: [Sedan], primitive: string}}}]}
-      - {type: intersection, members: [$OwnEnumSUV, {type: object, properties: {type: {type: enum, enumValues: [SUV], primitive: string}}}]}
+      - type: intersection
+        members:
+          - $OwnEnumSedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [Sedan]
+                primitive: string
+      - type: intersection
+        members:
+          - $OwnEnumSUV
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [SUV]
+                primitive: string
     strategy: one
   RequiredBaseSedan:
     type: intersection
     members:
-      - {type: union, members: [$RequiredBaseVehicle], name: RequiredBaseSedan, strategy: one}
-      - {type: object, name: RequiredBaseSedan, properties: {type: {type: enum, enumValues: [Sedan]}}}
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSedan
+        strategy: one
+      - type: object
+        name: RequiredBaseSedan
+        properties:
+          type:
+            type: enum
+            enumValues: [Sedan]
   RequiredBaseSUV:
     type: intersection
     members:
-      - {type: union, members: [$RequiredBaseVehicle], name: RequiredBaseSUV, strategy: one}
-      - {type: object, name: RequiredBaseSUV, properties: {type: {type: enum, enumValues: [SUV]}}}
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSUV
+        strategy: one
+      - type: object
+        name: RequiredBaseSUV
+        properties:
+          type:
+            type: enum
+            enumValues: [SUV]
   RequiredBaseCar:
     type: union
     discriminatorPropertyName: type
     members:
       - type: intersection
-        members: [$RequiredBaseSedan, {type: object, properties: {type: {type: enum, enumValues: [Sedan], primitive: string}}}]
-      - {type: intersection, members: [$RequiredBaseSUV, {type: object, properties: {type: {type: enum, enumValues: [SUV], primitive: string}}}]}
+        members:
+          - $RequiredBaseSedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [Sedan]
+                primitive: string
+      - type: intersection
+        members:
+          - $RequiredBaseSUV
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [SUV]
+                primitive: string
     strategy: one
   RenamedOwnEnumSedan:
     type: intersection
     members:
-      - {type: union, members: [$RenamedOwnEnumVehicle], name: RenamedOwnEnumSedan, strategy: one}
-      - {type: object, name: RenamedOwnEnumSedan, properties: {type: {type: enum, enumValues: [Sedan]}}}
+      - type: union
+        members: [$RenamedOwnEnumVehicle]
+        name: RenamedOwnEnumSedan
+        strategy: one
+      - type: object
+        name: RenamedOwnEnumSedan
+        properties:
+          type:
+            type: enum
+            enumValues: [Sedan]
   RenamedOwnEnumsedan:
     type: intersection
     members:
-      - {type: union, members: [$RenamedOwnEnumVehicle], name: RenamedOwnEnumsedan, strategy: one}
-      - {type: object, name: RenamedOwnEnumsedan, properties: {type: {type: enum, enumValues: [sedan]}}}
+      - type: union
+        members: [$RenamedOwnEnumVehicle]
+        name: RenamedOwnEnumsedan
+        strategy: one
+      - type: object
+        name: RenamedOwnEnumsedan
+        properties:
+          type:
+            type: enum
+            enumValues: [sedan]
   RenamedOwnEnumCar:
     type: union
     discriminatorPropertyName: type
     members:
       - type: intersection
-        members: [$RenamedOwnEnumSedan, {type: object, properties: {type: {type: enum, enumValues: [Sedan], primitive: string}}}]
+        members:
+          - $RenamedOwnEnumSedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [Sedan]
+                primitive: string
       - type: intersection
-        members: [$RenamedOwnEnumsedan, {type: object, properties: {type: {type: enum, enumValues: [sedan], primitive: string}}}]
+        members:
+          - $RenamedOwnEnumsedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [sedan]
+                primitive: string
     strategy: one
-  CircularBaseEqual: {type: object, properties: {type: {type: enum, enumValues: [equal]}, 'field?': string}}
+  CircularBaseEqual:
+    type: object
+    properties:
+      type:
+        type: enum
+        enumValues: [equal]
+      field?: string
   CircularBaseAnd:
     type: object
     properties:
-      type: {type: enum, enumValues: [and]}
-      'matches?':
+      type:
+        type: enum
+        enumValues: [and]
+      matches?:
         type: array
         items:
           - type: union
             discriminatorPropertyName: type
             members:
               - type: intersection
-                members: [$CircularBaseEqual, {type: object, properties: {type: {type: enum, enumValues: [equal], primitive: string}}}]
-              - {type: intersection, members: [$CircularBaseAnd, {type: object, properties: {type: {type: enum, enumValues: [and], primitive: string}}}]}
+                members:
+                  - $CircularBaseEqual
+                  - type: object
+                    properties:
+                      type:
+                        type: enum
+                        enumValues: [equal]
+                        primitive: string
+              - type: intersection
+                members:
+                  - $CircularBaseAnd
+                  - type: object
+                    properties:
+                      type:
+                        type: enum
+                        enumValues: [and]
+                        primitive: string
             name: CircularBaseAndMatches
             strategy: one
   CircularBaseFilter:
@@ -152,7 +462,22 @@ schemas:
     discriminatorPropertyName: type
     members:
       - type: intersection
-        members: [$CircularBaseEqual, {type: object, properties: {type: {type: enum, enumValues: [equal], primitive: string}}}]
-      - {type: intersection, members: [$CircularBaseAnd, {type: object, properties: {type: {type: enum, enumValues: [and], primitive: string}}}]}
+        members:
+          - $CircularBaseEqual
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [equal]
+                primitive: string
+      - type: intersection
+        members:
+          - $CircularBaseAnd
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [and]
+                primitive: string
     strategy: one
 operations: {}

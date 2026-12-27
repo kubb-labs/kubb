@@ -1,17 +1,40 @@
 tree: 4bb9a766621ebb93f325548f00fd4278c972f9fc902f692f8e206e5658935909
 schemas:
-  RenamedChildCat: {type: object, properties: {petType: string, 'name?': string}}
+  RenamedChildCat:
+    type: object
+    properties:
+      petType: string
+      name?: string
   RenamedChildPet:
     type: union
     discriminatorPropertyName: petType
     members:
       - type: intersection
-        members: [$RenamedChildCat, {type: object, properties: {petType: {type: enum, enumValues: [cat], primitive: string}}}]
+        members:
+          - $RenamedChildCat
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [cat]
+                primitive: string
       - type: intersection
-        members: [$RenamedChildDog, {type: object, properties: {petType: {type: enum, enumValues: [dog], primitive: string}}}]
+        members:
+          - $RenamedChildDog
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [dog]
+                primitive: string
     strategy: one
-  RenamedSchemaOrder: {type: object, properties: {'id?': string}}
-  RenamedSchemaOrderList: {type: array, items: [$RenamedSchemaOrder]}
+  RenamedSchemaOrder:
+    type: object
+    properties:
+      id?: string
+  RenamedSchemaOrderList:
+    type: array
+    items: [$RenamedSchemaOrder]
   RenamedChildCatSchema: removed
   RenamedChildCatResponse: removed
   RenamedSchemaOrderSchema: removed
@@ -21,83 +44,182 @@ operations:
     method: POST
     path: /emptyResponse/markdown/raw
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: Not modified, statusCode: '304'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Not modified
+        statusCode: '304'
   octetStreamBodyUploadAsset:
     method: POST
     path: /octetStreamBody/assets
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '204'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
   bodyTypesUpload:
     method: POST
     path: /bodyTypes/upload
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: Created, statusCode: '201'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Created
+        statusCode: '201'
   bodyEncodingUrlenc:
     method: POST
     path: /bodyEncoding/u
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '204'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
   badEncodingStyleBadStyle:
     method: POST
     path: /badEncodingStyle/u
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '204'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
   binaryResponseDownloadEssay:
     method: GET
     path: /binaryResponse/essay
     protocol: http
-    responses: [{content: [{contentType: application/xml, schema: unknown}], description: Binary body, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Binary body
+        statusCode: '200'
   binaryResponseDownloadPdf:
     method: GET
     path: /binaryResponse/pdf
     protocol: http
-    responses: [{content: [{contentType: application/xml, schema: unknown}], description: PDF body, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: PDF body
+        statusCode: '200'
   responseTypesGetPetById:
     method: GET
-    path: '/responseTypes/pets/{petId}'
+    path: /responseTypes/pets/{petId}
     protocol: http
     responses:
-      - content: [{contentType: application/xml, schema: {type: object, name: ResponseTypesGetPetByIdStatus200, properties: {'name?': string}}}]
+      - content:
+          - contentType: application/xml
+            schema:
+              type: object
+              name: ResponseTypesGetPetByIdStatus200
+              properties:
+                name?: string
         description: OK
         statusCode: '200'
   responseEnumGetMaintenance:
     method: GET
     path: /responseEnum/maintenance
     protocol: http
-    responses: [{content: [{contentType: application/xml, schema: unknown}], description: OK, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: OK
+        statusCode: '200'
   eventStream:
     method: GET
     path: /event/stream
     protocol: http
-    responses: [{content: [{contentType: application/xml, schema: unknown}], description: OK, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: OK
+        statusCode: '200'
   contentExtensionsCreatePet:
     method: POST
     parameters:
-      - extensions: {x-param: 1}
+      - extensions:
+          x-param: 1
         in: query
         name: limit
         required: false
-        schema: {type: integer, name: ContentExtensionsCreatePetLimit, optional: true}
+        schema:
+          type: integer
+          name: ContentExtensionsCreatePetLimit
+          optional: true
     path: /contentExtensions/pets
     protocol: http
-    responses: [{content: [{contentType: application/xml, schema: unknown}], description: ok, extensions: {x-response: 4}, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: ok
+        extensions:
+          x-response: 4
+        statusCode: '200'
   casingGetPet:
     method: GET
     parameters:
-      - {in: path, name: storeId, required: true, schema: {type: string, name: CasingGetPetStoreId}}
-      - {in: path, name: petId, required: true, schema: {type: string, name: CasingGetPetPetId}}
-      - {in: query, name: page-size, required: false, schema: {type: integer, name: CasingGetPetPageSize, optional: true}}
-    path: '/casing/stores/{storeId}/pets/{petId}'
+      - in: path
+        name: storeId
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetStoreId
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetPetId
+      - in: query
+        name: page-size
+        required: false
+        schema:
+          type: integer
+          name: CasingGetPetPageSize
+          optional: true
+    path: /casing/stores/{storeId}/pets/{petId}
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
   get_snakecasing-pets-pet-id:
     method: GET
-    parameters: [{in: path, name: petId, required: true, schema: {type: string, name: GetSnakecasingPetsPetIdPetId}}]
-    path: '/snakeCasing/pets/{petId}'
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: string
+          name: GetSnakecasingPetsPetIdPetId
+    path: /snakeCasing/pets/{petId}
     protocol: http
-    responses: [{content: [{contentType: '', schema: unknown}], description: ok, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
   renamedSchemaGetOrder:
     method: GET
-    path: '/renamedSchema/orders/{orderId}'
+    path: /renamedSchema/orders/{orderId}
     protocol: http
-    responses: [{content: [{contentType: application/xml, schema: unknown}], description: ok, statusCode: '200'}]
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: ok
+        statusCode: '200'

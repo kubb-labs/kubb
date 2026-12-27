@@ -1,49 +1,135 @@
 tree: cf8559df1dc98374a1003c79aba3fc894d9761d0a0559c98fcdfe638e26aaab7
 schemas:
-  NullableDiscriminantCatPetType: {type: enum, enumValues: [cat], primitive: string}
-  OpenDiscriminantCatPetType: {type: enum, enumValues: [cat], primitive: string}
-  TypelessItemStatusEnum: {type: enum, enumValues: [ACTIVE, DELETED], primitive: string}
-  NullableUnionEnumExampleStatusEnum: {type: enum, enumValues: [draft, published], primitive: string}
-  RefPropertyParentKindEnum: {type: enum, enumValues: [1, 2], primitive: number}
-  NestedInAllOfFootypeEnum: {type: enum, enumValues: [FooBar, BarQux, FooBaz, NestedInAllOfFoo], primitive: string}
-  BaseTypeBaseKindEnum: {type: enum, enumValues: [circle, BaseTypeBase], primitive: string}
-  BaseRefChildBaseKindEnum: {type: enum, enumValues: [circle, BaseRefChildBase], primitive: string}
-  BaseWithNoteBaseKindEnum: {type: enum, enumValues: [circle, BaseWithNoteBase], primitive: string}
-  BaseWithEnumBaseKindEnum: {type: enum, enumValues: [circle], primitive: string}
+  NullableDiscriminantCatPetType:
+    type: enum
+    enumValues: [cat]
+    primitive: string
+  OpenDiscriminantCatPetType:
+    type: enum
+    enumValues: [cat]
+    primitive: string
+  TypelessItemStatusEnum:
+    type: enum
+    enumValues: [ACTIVE, DELETED]
+    primitive: string
+  NullableUnionEnumExampleStatusEnum:
+    type: enum
+    enumValues: [draft, published]
+    primitive: string
+  RefPropertyParentKindEnum:
+    type: enum
+    enumValues: [1, 2]
+    primitive: number
+  NestedInAllOfFootypeEnum:
+    type: enum
+    enumValues: [FooBar, BarQux, FooBaz, NestedInAllOfFoo]
+    primitive: string
+  BaseTypeBaseKindEnum:
+    type: enum
+    enumValues: [circle, BaseTypeBase]
+    primitive: string
+  BaseRefChildBaseKindEnum:
+    type: enum
+    enumValues: [circle, BaseRefChildBase]
+    primitive: string
+  BaseWithNoteBaseKindEnum:
+    type: enum
+    enumValues: [circle, BaseWithNoteBase]
+    primitive: string
+  BaseWithEnumBaseKindEnum:
+    type: enum
+    enumValues: [circle]
+    primitive: string
   NullableDiscriminantCat:
     type: object
     properties:
-      'petType?':
+      petType?:
         type: union
-        members: [$NullableDiscriminantCatPetType, {type: 'null', name: NullableDiscriminantCatPetType, nullable: true}]
+        members:
+          - $NullableDiscriminantCatPetType
+          - type: 'null'
+            name: NullableDiscriminantCatPetType
+            nullable: true
         strategy: any
   OpenDiscriminantCat:
     type: object
     properties:
-      'petType?': {type: union, members: [$OpenDiscriminantCatPetType, {type: string, name: OpenDiscriminantCatPetType}], strategy: any}
+      petType?:
+        type: union
+        members:
+          - $OpenDiscriminantCatPetType
+          - type: string
+            name: OpenDiscriminantCatPetType
+        strategy: any
   TypelessItem:
     type: object
     conditionals:
-      - else: {type: intersection, members: [unknown, {type: not, members: [{type: object, properties: {deletedAt: unknown}}]}]}
-        if: {type: object, properties: {status: {type: enum, enumValues: [DELETED], name: StatusEnum, primitive: string}}}
-        then: {type: object, properties: {'reason?': unknown}}
-    properties: {status: $TypelessItemStatusEnum, 'deletedAt?': string, 'note?': unknown}
+      - else:
+          type: intersection
+          members:
+            - unknown
+            - type: not
+              members:
+                - type: object
+                  properties:
+                    deletedAt: unknown
+        if:
+          type: object
+          properties:
+            status:
+              type: enum
+              enumValues: [DELETED]
+              name: StatusEnum
+              primitive: string
+        then:
+          type: object
+          properties:
+            reason?: unknown
+    properties:
+      status: $TypelessItemStatusEnum
+      deletedAt?: string
+      note?: unknown
   NullableUnionEnumExample:
     type: object
     properties:
-      'status?': $NullableUnionEnumExampleStatusEnum
-      'color?':
+      status?: $NullableUnionEnumExampleStatusEnum
+      color?:
         type: intersection
         members:
           - type: union
-            members: [$NullableUnionEnumColor, {type: 'null', name: NullableUnionEnumExampleColor, nullable: true}]
+            members:
+              - $NullableUnionEnumColor
+              - type: 'null'
+                name: NullableUnionEnumExampleColor
+                nullable: true
             name: NullableUnionEnumExampleColor
             strategy: one
-          - {type: enum, enumValues: [red, green], primitive: string}
-  RefPropertyParent: {type: object, properties: {'kind?': $RefPropertyParentKindEnum}}
-  NestedInAllOfFoo: {type: object, properties: {$type: $NestedInAllOfFootypeEnum}}
-  BaseTypeBase: {type: object, properties: {kind: $BaseTypeBaseKindEnum}}
-  BaseRefChildBase: {type: object, properties: {kind: $BaseRefChildBaseKindEnum}}
-  BaseWithNoteBase: {type: object, description: Base details, properties: {kind: $BaseWithNoteBaseKindEnum}}
-  BaseWithEnumBase: {type: object, properties: {kind: $BaseWithEnumBaseKindEnum}}
+          - type: enum
+            enumValues: [red, green]
+            primitive: string
+  RefPropertyParent:
+    type: object
+    properties:
+      kind?: $RefPropertyParentKindEnum
+  NestedInAllOfFoo:
+    type: object
+    properties:
+      $type: $NestedInAllOfFootypeEnum
+  BaseTypeBase:
+    type: object
+    properties:
+      kind: $BaseTypeBaseKindEnum
+  BaseRefChildBase:
+    type: object
+    properties:
+      kind: $BaseRefChildBaseKindEnum
+  BaseWithNoteBase:
+    type: object
+    description: Base details
+    properties:
+      kind: $BaseWithNoteBaseKindEnum
+  BaseWithEnumBase:
+    type: object
+    properties:
+      kind: $BaseWithEnumBaseKindEnum
 operations: {}
