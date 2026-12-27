@@ -1,6 +1,6 @@
 import { ast } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
-import { summarizeTree } from './summarizeTree.ts'
+import { snapshotTree } from './snapshotTree.ts'
 
 const { createInput, createOperation, createParameter, createProperty, createResponse, createSchema } = ast.factory
 
@@ -12,26 +12,26 @@ function makeProperty({ name = 'value', required = true, schema }: { name?: stri
   return createProperty({ name, required, schema })
 }
 
-function summarizeProperty(property: ast.PropertyNode): unknown {
-  return summarizeTree(createInput({ schemas: [makeSchema({ properties: [property] })] })).schemas.Pet
+function snapshotProperty(property: ast.PropertyNode): unknown {
+  return snapshotTree(createInput({ schemas: [makeSchema({ properties: [property] })] })).schemas.Pet
 }
 
-describe('summarizeTree', () => {
+describe('snapshotTree', () => {
   it('writes a schema with only a type as that type', () => {
-    expect(summarizeProperty(makeProperty({ schema: createSchema({ type: 'string' }) }))).toStrictEqual({ type: 'object', properties: { value: 'string' } })
+    expect(snapshotProperty(makeProperty({ schema: createSchema({ type: 'string' }) }))).toStrictEqual({ type: 'object', properties: { value: 'string' } })
   })
 
   it('writes a ref as its target and an optional property with a question mark', () => {
     const embedded = makeSchema({ description: 'The embedded schema' })
     const schema = createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet', schema: embedded })
 
-    expect(summarizeProperty(makeProperty({ name: 'parent', required: false, schema }))).toStrictEqual({ type: 'object', properties: { 'parent?': '$Pet' } })
+    expect(snapshotProperty(makeProperty({ name: 'parent', required: false, schema }))).toStrictEqual({ type: 'object', properties: { 'parent?': '$Pet' } })
   })
 
   it('keeps the ref of a renamed target', () => {
     const schema = createSchema({ type: 'ref', name: 'Pet', ref: '#/components/schemas/Pet', targetName: 'PetSchema' })
 
-    expect(summarizeProperty(makeProperty({ schema }))).toStrictEqual({
+    expect(snapshotProperty(makeProperty({ schema }))).toStrictEqual({
       type: 'object',
       properties: { value: { ref: '#/components/schemas/Pet', name: 'Pet', targetName: 'PetSchema' } },
     })
@@ -41,7 +41,7 @@ describe('summarizeTree', () => {
     const property = makeProperty({ required: false, schema: createSchema({ type: 'integer', primitive: 'number' }) })
     property.schema.optional = undefined
 
-    expect(summarizeProperty(property)).toStrictEqual({ type: 'object', properties: { 'value?': { type: 'integer', optional: null, primitive: 'number' } } })
+    expect(snapshotProperty(property)).toStrictEqual({ type: 'object', properties: { 'value?': { type: 'integer', optional: null, primitive: 'number' } } })
   })
 
   it('leaves out the pointers and the empty lists of an operation, but not an empty auth', () => {
@@ -57,7 +57,7 @@ describe('summarizeTree', () => {
       responses: [createResponse({ statusCode: '200', content: [] })],
     })
 
-    expect(summarizeTree(createInput({ operations: [operation] })).operations).toStrictEqual({
+    expect(snapshotTree(createInput({ operations: [operation] })).operations).toStrictEqual({
       listPets: {
         method: 'GET',
         path: '/pets',
@@ -69,11 +69,11 @@ describe('summarizeTree', () => {
     })
   })
 
-  it('summarizes an operation without a method and a path', () => {
+  it('keeps an operation without a method and a path', () => {
     const event = createResponse({ statusCode: 'default', description: 'A pet was added' })
     const operation = createOperation({ operationId: 'onPetAdded', responses: [event] })
 
-    expect(summarizeTree(createInput({ operations: [operation] })).operations).toStrictEqual({
+    expect(snapshotTree(createInput({ operations: [operation] })).operations).toStrictEqual({
       onPetAdded: { responses: [{ statusCode: 'default', description: 'A pet was added' }] },
     })
   })
@@ -82,20 +82,20 @@ describe('summarizeTree', () => {
     const value = { kind: 'Schema', type: 'object', pointer: '/pets', tags: [], owner: null }
     const schema = createSchema({ type: 'object', default: value })
 
-    expect(summarizeProperty(makeProperty({ schema }))).toMatchObject({ properties: { value: { default: value } } })
+    expect(snapshotProperty(makeProperty({ schema }))).toMatchObject({ properties: { value: { default: value } } })
   })
 
   it('leaves out the pointer of a property', () => {
     const property = createProperty({ name: 'value', required: true, pointer: '#/value', schema: createSchema({ type: 'string' }) })
 
-    expect(summarizeProperty(property)).toStrictEqual({ type: 'object', properties: { value: 'string' } })
+    expect(snapshotProperty(property)).toStrictEqual({ type: 'object', properties: { value: 'string' } })
   })
 
   it('keeps an optional property apart from one with a question mark in its name', () => {
     const schema = createSchema({ type: 'string' })
     const properties = [makeProperty({ name: 'x', required: false, schema }), makeProperty({ name: 'x?', schema })]
 
-    expect(summarizeTree(createInput({ schemas: [makeSchema({ properties })] })).schemas.Pet).toMatchObject({
+    expect(snapshotTree(createInput({ schemas: [makeSchema({ properties })] })).schemas.Pet).toMatchObject({
       properties: { 'x?': expect.anything(), 'x\\?': 'string' },
     })
   })
@@ -104,6 +104,6 @@ describe('summarizeTree', () => {
     const schema = createSchema({ type: 'string' })
     const properties = [makeProperty({ schema }), makeProperty({ required: false, schema })]
 
-    expect(() => summarizeTree(createInput({ schemas: [makeSchema({ properties })] }))).toThrow('Schema `Pet` has two entries with one name')
+    expect(() => snapshotTree(createInput({ schemas: [makeSchema({ properties })] }))).toThrow('Schema `Pet` has two entries with one name')
   })
 })

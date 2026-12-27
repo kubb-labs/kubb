@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto'
 import path from 'node:path'
 import { isRecord } from '@internals/utils'
-import { type ast, assertTree, summarizeTree } from '@kubb/kit'
+import { type ast, assertTree, snapshotTree } from '@kubb/kit'
 import { COLLECTION_STYLE, dump, visit } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { adapterOas } from './adapter.ts'
@@ -22,7 +22,7 @@ function sortKeys(_key: string, value: unknown): unknown {
   return isRecord(value) ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1))) : value
 }
 
-// Covers what a summary leaves out, such as the pointer of a schema and the schema a ref embeds.
+// Covers what `snapshotTree` leaves out, such as the pointer of a schema and the schema a ref embeds.
 function hashTree(input: ast.InputNode): string {
   return hash('sha256', JSON.stringify(input, sortKeys))
 }
@@ -70,15 +70,15 @@ describe('adapterOas', () => {
   it.each(Object.keys(fixtures))('keeps the tree of %s', async (name) => {
     const input = await parseFixture({ name })
 
-    await expect(toYaml({ tree: hashTree(input), ...summarizeTree(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
+    await expect(toYaml({ tree: hashTree(input), ...snapshotTree(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
   })
 
   it.each(Object.entries(fixtures).flatMap(([name, optionSets]) => Object.entries(optionSets).map(([title, options]) => ({ name, title, options }))))(
     'keeps what $title changes in the tree of $name',
     async ({ name, title, options }) => {
       const [defaults, input] = await Promise.all([parseFixture({ name }), parseFixture({ name, options })])
-      const before = summarizeTree(defaults)
-      const after = summarizeTree(input)
+      const before = snapshotTree(defaults)
+      const after = snapshotTree(input)
       const changes = {
         tree: hashTree(input),
         schemas: pickChanges({ before: before.schemas, after: after.schemas }),

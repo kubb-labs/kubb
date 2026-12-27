@@ -58,7 +58,7 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 Two helpers test the `node` your `parse` returns. A build runs neither. The `parse` above ignores its source, so make it read the spec first.
 
 ```typescript [adapterCustom.test.ts]
-import { assertTree, summarizeTree } from 'kubb/kit'
+import { assertTree, snapshotTree } from 'kubb/kit'
 import { expect, it } from 'vitest'
 import { adapterCustom } from './adapterCustom.ts'
 
@@ -66,7 +66,7 @@ it('keeps the tree of the spec', async () => {
   const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
   assertTree(node)
 
-  expect(summarizeTree(node)).toMatchSnapshot()
+  expect(snapshotTree(node)).toMatchSnapshot()
 })
 ```
 
@@ -77,7 +77,7 @@ it('keeps the tree of the spec', async () => {
 - An operation has each parameter once per location, and each response status once.
 - The tree is plain data without loops. Dates are allowed.
 
-`summarizeTree` returns a short plain object with `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` that references itself, as YAML:
+`snapshotTree` returns a short plain object with `meta`, `schemas` and `operations`. This is the `schemas` part for a `Tree` that references itself, as YAML:
 
 ```yaml
 schemas:

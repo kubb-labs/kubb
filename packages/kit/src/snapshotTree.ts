@@ -8,7 +8,7 @@ type Fields = Record<string, unknown>
 /**
  * `schemas` is keyed by name and `operations` by `operationId`.
  */
-export type TreeSummary = {
+export type TreeSnapshot = {
   meta: unknown
   schemas: Record<string, unknown>
   operations: Record<string, unknown>
@@ -30,23 +30,23 @@ function isHidden([key, value]: [string, unknown]): boolean {
   return hiddenFields.has(key) || (hiddenWhenEmpty.has(key) && isEmpty)
 }
 
-function summarizeFields({ fields, isData = false }: { fields: Fields; isData?: boolean }): Fields {
+function snapshotFields({ fields, isData = false }: { fields: Fields; isData?: boolean }): Fields {
   const hasNodeFields = !isData && isNode(fields)
   const shown = Object.entries(fields).filter((field) => field[1] !== undefined && !(hasNodeFields && isHidden(field)))
 
   return Object.fromEntries(
     shown
       .toSorted(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, value]) => [key, summarizeValue({ value, isData: isData || (hasNodeFields && dataFields.has(key)) })]),
+      .map(([key, value]) => [key, snapshotValue({ value, isData: isData || (hasNodeFields && dataFields.has(key)) })]),
   )
 }
 
-function summarizeValue({ value, isData }: { value: unknown; isData: boolean }): unknown {
-  if (Array.isArray(value)) return value.map((item) => summarizeValue({ value: item, isData }))
+function snapshotValue({ value, isData }: { value: unknown; isData: boolean }): unknown {
+  if (Array.isArray(value)) return value.map((item) => snapshotValue({ value: item, isData }))
   if (!isRecord(value) || value instanceof Date) return value
-  if (!isData && value.kind === ast.node.kinds.schema) return summarizeSchema({ node: value as ast.SchemaNode })
+  if (!isData && value.kind === ast.node.kinds.schema) return snapshotSchema({ node: value as ast.SchemaNode })
 
-  return summarizeFields({ fields: value, isData })
+  return snapshotFields({ fields: value, isData })
 }
 
 // Escapes a `?` in a name, since an unescaped one marks an optional property.
@@ -54,16 +54,16 @@ function toPropertyKey({ name, required }: ast.PropertyNode): string {
   return `${name.replace(/[\\?]/g, '\\$&')}${required ? '' : '?'}`
 }
 
-function summarizeProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): { name: string; key: string; value: unknown } {
+function snapshotProperty({ property, owner }: { property: ast.PropertyNode; owner: ast.SchemaNode }): { name: string; key: string; value: unknown } {
   const { name, required, schema, ...rest } = property
   const { optional, nullish } = ast.schema.applyOptionality(schema, required)
-  const summary = summarizeSchema({ node: schema, derived: { name: childName(owner.name, name), optional, nullish } })
-  const fields = summarizeFields({ fields: rest })
+  const snapshot = snapshotSchema({ node: schema, derived: { name: childName(owner.name, name), optional, nullish } })
+  const fields = snapshotFields({ fields: rest })
 
-  return { name, key: toPropertyKey(property), value: Object.keys(fields).length > 0 ? { ...fields, schema: summary } : summary }
+  return { name, key: toPropertyKey(property), value: Object.keys(fields).length > 0 ? { ...fields, schema: snapshot } : snapshot }
 }
 
-function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: Fields }): Fields {
+function snapshotOwnFields({ node, derived }: { node: ast.SchemaNode; derived: Fields }): Fields {
   const target = ast.ref.getName(node)
   const { type: _type, name, ref, schema: _embedded, properties: _properties, ...own }: Fields = node
   const { primitive } = ast.factory.createSchema({ type: node.type } as ast.SchemaNode)
@@ -77,19 +77,19 @@ function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: 
     ref: typeof ref === 'string' && ast.ref.getName(ref) === target ? undefined : ref,
   }
 
-  return summarizeFields({ fields })
+  return snapshotFields({ fields })
 }
 
-function summarizeProperties(node: ast.SchemaNode): Fields {
+function snapshotProperties(node: ast.SchemaNode): Fields {
   if (node.type !== 'object' || node.properties.length === 0) return {}
-  const entries = node.properties.map((property) => summarizeProperty({ property, owner: node }))
+  const entries = node.properties.map((property) => snapshotProperty({ property, owner: node }))
 
   return { properties: toRecord({ entries, label: `Schema \`${node.name}\`` }) }
 }
 
-function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived?: Fields }): unknown {
+function snapshotSchema({ node, derived = {} }: { node: ast.SchemaNode; derived?: Fields }): unknown {
   const target = ast.ref.getName(node)
-  const fields = { ...summarizeOwnFields({ node, derived }), ...summarizeProperties(node) }
+  const fields = { ...snapshotOwnFields({ node, derived }), ...snapshotProperties(node) }
   if (Object.keys(fields).length === 0) return target ? `$${target}` : node.type
 
   return { ...(target ? { ref: `$${target}` } : { type: node.type }), ...fields }
@@ -106,15 +106,15 @@ function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived
  * ```ts
  * const { node } = await adapterCustom().parse({ type: 'path', path: './spec.yaml' })
  *
- * expect(summarizeTree(node)).toMatchSnapshot()
+ * expect(snapshotTree(node)).toMatchSnapshot()
  * ```
  */
-export function summarizeTree(input: ast.InputNode): TreeSummary {
-  const schemas = input.schemas.map((node) => ({ name: node.name ?? '', value: summarizeSchema({ node, derived: { name: node.name } }) }))
-  const operations = input.operations.map(({ operationId, ...fields }) => ({ name: operationId, value: summarizeFields({ fields }) }))
+export function snapshotTree(input: ast.InputNode): TreeSnapshot {
+  const schemas = input.schemas.map((node) => ({ name: node.name ?? '', value: snapshotSchema({ node, derived: { name: node.name } }) }))
+  const operations = input.operations.map(({ operationId, ...fields }) => ({ name: operationId, value: snapshotFields({ fields }) }))
 
   return {
-    meta: summarizeValue({ value: input.meta, isData: true }),
+    meta: snapshotValue({ value: input.meta, isData: true }),
     schemas: toRecord({ entries: schemas, label: '`schemas`' }),
     operations: toRecord({ entries: operations, label: '`operations`' }),
   }

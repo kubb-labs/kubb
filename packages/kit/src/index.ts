@@ -16,7 +16,7 @@ export { resolverOperationResponse } from './resolvers/resolverOperationResponse
 export { mergeAdjacentObjectsLazy } from './utils/mergeAdjacentSchemas.ts'
 export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
-export { summarizeTree } from './summarizeTree.ts'
+export { snapshotTree } from './snapshotTree.ts'
 export {
   createAdapter,
   createHarness,
