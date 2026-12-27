@@ -3,7 +3,7 @@ import { getFormatType, lengthKeys, metaDataKeys, narrowingKeys, numericFormats,
 import { getExternalDocs, isDiscriminator, isLegacyDocument, isReference, pickExtensions } from '../../oas.ts'
 import type { Refs } from '../../refs.ts'
 import type { ReferenceObject, SchemaObject } from '../../types.ts'
-import { createNode } from '../createNode.ts'
+import { createNode } from '../node.ts'
 import {
   createDiscriminantNode,
   findEnumMemberOf,

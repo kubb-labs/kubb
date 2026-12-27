@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync, writeRaw } from '@internals/utils'
 import { host } from '../host.ts'
-import { defineStorage } from '../defineStorage.ts'
+import { defineStorage } from '../storage.ts'
 import { fsStorage } from './fsStorage.ts'
 
 export type CacheStorageOptions = {

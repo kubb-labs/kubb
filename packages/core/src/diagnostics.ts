@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { formatMs, getErrorChain, getErrorMessage, toError } from '@internals/utils'
 import { type DiagnosticCode, diagnosticCode, docsUrl, explain } from './diagnosticCatalog.ts'
 import { crashCodes, format, serialize } from './formatDiagnostic.ts'
-import type { ExtensionKind, ExtensionNamed } from './defineExtension.ts'
+import type { ExtensionKind, ExtensionNamed } from './extension.ts'
 import type { KubbHooks } from './types.ts'
 import type { Hookable } from './hookable.ts'
 

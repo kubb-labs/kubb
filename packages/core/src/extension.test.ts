@@ -2,10 +2,10 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { version } from '../package.json'
 import { memo, useKubb } from './composables.ts'
-import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './defineExtension.ts'
+import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
 import type { Parser } from './parser.ts'
-import { definePlugin } from './definePlugin.ts'
-import type { KubbPluginSetupContext, PluginType } from './definePlugin.ts'
+import { definePlugin } from './plugin.ts'
+import type { KubbPluginSetupContext, PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
@@ -68,7 +68,7 @@ describe('checkCompatibility', () => {
   it('skips the Kubb range on a canary build', async () => {
     vi.resetModules()
     vi.doMock('../package.json', () => ({ version: '0.0.0-canary-20261024172631' }))
-    const { checkCompatibility: checkCanary } = await import('./defineExtension.ts')
+    const { checkCompatibility: checkCanary } = await import('./extension.ts')
 
     expect(() => checkCanary({ name: 'plugin-a', compatibility: { kubb: '>=5.8.3' } })).not.toThrow()
     vi.doUnmock('../package.json')

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createImport } from './nodes/file.ts'
 import { createProperty } from './nodes/property.ts'
 import { createSchema } from './nodes/schema.ts'
-import type { PrinterFactoryOptions } from './definePrinter.ts'
-import { definePrinter } from './definePrinter.ts'
+import type { PrinterFactoryOptions } from './printer.ts'
+import { definePrinter } from './printer.ts'
 
 describe('definePrinter', () => {
   it('dispatches print() to the matching node handler and returns null when none matches', () => {

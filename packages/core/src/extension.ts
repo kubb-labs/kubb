@@ -2,7 +2,7 @@ import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
 import { Diagnostics } from './diagnostics.ts'
 import type { Parser, ParserDefinition, ParserFactory } from './parser.ts'
-import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './definePlugin.ts'
+import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './plugin.ts'
 import type { Config } from './types.ts'
 
 /**

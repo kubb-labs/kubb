@@ -33,5 +33,5 @@ export type {
   UrlSchemaNode,
 } from './nodes/schema.ts'
 export type { Visitor, VisitorContext } from './visitor.ts'
-export type { Printer, PrinterFactoryOptions, PrinterPartial } from './definePrinter.ts'
-export type { Enforce, Macro } from './defineMacro.ts'
+export type { Printer, PrinterFactoryOptions, PrinterPartial } from './printer.ts'
+export type { Enforce, Macro } from './macro.ts'

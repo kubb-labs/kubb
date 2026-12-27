@@ -1,5 +1,5 @@
 import { toPosixPath } from '@internals/utils'
-import { defineStorage } from '../defineStorage.ts'
+import { defineStorage } from '../storage.ts'
 
 // `key` relative to the folder `base`, or `undefined` outside it, so `/p/gen2/a.ts` is not inside `/p/gen`.
 function relativeTo({ key, base }: { key: string; base: string }): string | undefined {

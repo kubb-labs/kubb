@@ -17,7 +17,7 @@ import {
   inferType,
 } from './converters/scalar.ts'
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
-import { createNode } from './createNode.ts'
+import { createNode } from './node.ts'
 import { isHandledFormat, resolveDateTypeValue } from './schemaShape.ts'
 import type { ParserOptions } from '../parserOptions.ts'
 

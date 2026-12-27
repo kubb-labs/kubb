@@ -1,6 +1,6 @@
 import { relative, resolve } from 'node:path'
 import { inParallel, isPathInside, isRecord, toPosixPath } from '@internals/utils'
-import type { Storage } from './defineStorage.ts'
+import type { Storage } from './storage.ts'
 import { FILE_CONCURRENCY } from './fileManager.ts'
 import { digest, type LockfileInputs } from './lockfileInputs.ts'
 

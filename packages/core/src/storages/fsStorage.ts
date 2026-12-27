@@ -2,7 +2,7 @@ import { readdir, rename } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { listFiles, readIfExists, rm, write } from '@internals/utils'
 import { host } from '../host.ts'
-import { defineStorage } from '../defineStorage.ts'
+import { defineStorage } from '../storage.ts'
 
 const toPath = (key: string) => resolve(host.cwd(), key)
 

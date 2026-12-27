@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assertPluginOption, normalizeOutput } from './definePlugin.ts'
+import { assertPluginOption, normalizeOutput } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 
 describe('normalizeOutput', () => {

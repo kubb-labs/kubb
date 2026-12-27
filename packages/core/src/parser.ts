@@ -1,5 +1,5 @@
 import type { FileNode, InlineLanguage, UserFileNode } from '@kubb/ast'
-import type { ExtensionFactory, ExtensionMeta, ExtensionNamed } from './defineExtension.ts'
+import type { ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 
 /**
  * Converts a resolved {@link FileNode} into the final source string that gets

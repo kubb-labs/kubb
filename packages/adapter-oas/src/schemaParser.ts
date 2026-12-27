@@ -1,7 +1,7 @@
 import { ast } from '@kubb/kit'
 import { arrayKeywords, DEFAULT_PARSER_OPTIONS } from './constants.ts'
 import { acceptAnyValue, isAnnotationMember } from './emit/converters/composition.ts'
-import { createNode } from './emit/createNode.ts'
+import { createNode } from './emit/node.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
 import { flattenSchema } from './emit/schemaShape.ts'
 import { isNullable, trackSchemaCopy } from './oas.ts'
