@@ -2,7 +2,7 @@ export { ast } from '@kubb/ast'
 export * as casing from './casing.ts'
 export * as text from './text.ts'
 export { camelCase, extractRefName, isStringType, macroSimplifyUnion, pascalCase, syncSchemaRef } from './deprecated.ts'
-export { createPrinter, defineMacro } from './authoring.ts'
+export { createPrinter, defineMacro, definePrinter } from './authoring.ts'
 export { Url } from './url.ts'
 export { createRenamer, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
@@ -23,7 +23,8 @@ export {
   createHarness,
   createRenderer,
   createStorage,
-  defineParser,
+  defineRenderer,
+  defineStorage,
   Diagnostics,
   fsStorage,
   Harness,
@@ -43,18 +44,17 @@ export {
   withContext,
 } from '@kubb/core'
 export { addGenerator, addMacro, addTemplate, getResolver, provide, setMacros, setPrinter, setResolver } from './composables.ts'
-export { defineGenerator } from './defineGenerator.ts'
-export { defineTemplate } from './defineTemplate.ts'
+export { defineGenerator } from './generator.ts'
+export { defineTemplate } from './template.ts'
 export { file } from './file.ts'
 export type { FileOptions, FileTarget } from './file.ts'
 export { code } from './code.ts'
 export type { Code, CodeValue } from './code.ts'
 export { from } from './from.ts'
 export type { From, FromResolver, RefName } from './from.ts'
-export { createResolver } from './resolver/createResolver.ts'
-export { defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
-export { defineExtension, definePlugin } from './defineExtension.ts'
-export type { KitSetupContext } from './defineExtension.ts'
+export { createResolver, defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
+export { defineExtension, definePlugin } from './extension.ts'
+export type { KitSetupContext } from './extension.ts'
 export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
 export type { AdapterDocument } from './adapter/document.ts'
 export type { ProvideName, Generator, GeneratorContext, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
@@ -101,6 +101,7 @@ export type {
   Filter,
   Group,
   Include,
+  InlineResult,
   KubbHooks,
   KubbPluginEndContext,
   KubbPluginSetupContext,

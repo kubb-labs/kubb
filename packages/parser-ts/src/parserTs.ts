@@ -3,7 +3,7 @@ import { defineExtension } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
-import { findDeclarations, print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations, type TsNode } from './utils.ts'
+import { findDeclarations, print, printExport, printImport, printSource, resolveOutputPath, splitModuleDeclarations } from './utils.ts'
 
 const DEFAULT_EXTENSION: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''> = { '.ts': '' }
 
@@ -30,6 +30,53 @@ export type ParserTsOptions = {
   extension?: Record<ast.FileNode['extname'], ast.FileNode['extname'] | ''>
 }
 
+export function setup({ extension = DEFAULT_EXTENSION }: ParserTsOptions): Required<ParserTsOptions> {
+  return { extension }
+}
+
+function match(file: ast.FileNode): boolean {
+  return file.extname === '.ts' || file.extname === '.js'
+}
+
+export function parse(file: ast.FileNode, { options }: { options: Required<ParserTsOptions> }): string {
+  const extname = options.extension[file.extname] || undefined
+
+  const source = file.sources
+    .map((item) => printSource(item))
+    .filter(Boolean)
+    .map((text) => text.trimEnd())
+    .join('\n\n')
+
+  const importLines = file.imports.map((item) =>
+    printImport({
+      names: ast.file.getNames(item),
+      path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
+    }),
+  )
+
+  const exportLines = file.exports.map((item) =>
+    printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
+  )
+
+  const importExportBlock = [...importLines, ...exportLines].join('\n')
+
+  const parts = [file.banner, importExportBlock, source, file.footer].filter((segment): segment is string => Boolean(segment)).map((s) => s.trimEnd())
+
+  return parts.join('\n\n')
+}
+
+export function copy(file: ast.FileNode, source: string): ast.UserFileNode {
+  const { header, imports, exports, body } = splitModuleDeclarations(source, file.path)
+
+  return {
+    ...file,
+    banner: [header, file.banner].filter(Boolean).join('\n') || undefined,
+    imports: [...file.imports, ...imports],
+    exports: [...file.exports, ...exports],
+    sources: [ast.factory.createSource({ nodes: [ast.factory.createText(body)] })],
+  }
+}
+
 /**
  * Default Kubb parser for `.ts` and `.js` files. Takes the universal AST
  * produced by an adapter and prints it as TypeScript source. Imports and exports
@@ -53,52 +100,14 @@ export type ParserTsOptions = {
  * })
  * ```
  */
-export const parserTs = defineExtension<ParserTsOptions, object, string | TsNode>({
+export const parserTs = defineExtension({
   kind: 'parser',
   meta: { name: 'typescript', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  build({ extension = DEFAULT_EXTENSION }) {
-    return {
-      extNames: ['.ts', '.js'],
-      print,
-      inline: createInline({ lang: 'ts', extNames: ['.ts', '.js'] }),
-      parse(file) {
-        const extname = extension[file.extname] || undefined
-
-        const source = file.sources
-          .map((item) => printSource(item))
-          .filter(Boolean)
-          .map((text) => text.trimEnd())
-          .join('\n\n')
-
-        const importLines = file.imports.map((item) =>
-          printImport({
-            names: ast.file.getNames(item),
-            path: resolveOutputPath(item.root ? ast.file.getRelativePath(item.root, item.path) : item.path, extname, Boolean(item.root)),
-          }),
-        )
-
-        const exportLines = file.exports.map((item) =>
-          printExport({ names: ast.file.getNames(item), path: resolveOutputPath(item.path, extname, item.path.startsWith('.')) }),
-        )
-
-        const importExportBlock = [...importLines, ...exportLines].join('\n')
-
-        const parts = [file.banner, importExportBlock, source, file.footer].filter((segment): segment is string => Boolean(segment)).map((s) => s.trimEnd())
-
-        return parts.join('\n\n')
-      },
-      find: findDeclarations,
-      copy(file, source) {
-        const { header, imports, exports, body } = splitModuleDeclarations(source, file.path)
-
-        return {
-          ...file,
-          banner: [header, file.banner].filter(Boolean).join('\n') || undefined,
-          imports: [...file.imports, ...imports],
-          exports: [...file.exports, ...exports],
-          sources: [ast.factory.createSource({ nodes: [ast.factory.createText(body)] })],
-        }
-      },
-    }
-  },
+  setup,
+  match,
+  print,
+  inline: createInline({ lang: 'ts', match }),
+  parse,
+  find: findDeclarations,
+  copy,
 })

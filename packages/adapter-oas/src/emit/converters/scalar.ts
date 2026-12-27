@@ -2,7 +2,7 @@ import { ast, Diagnostics } from '@kubb/kit'
 import { SCHEMA_REF_PREFIX, enumDescriptionKeys, enumExtensionKeys, getFormatType, numericFormats } from '../../constants.ts'
 import { isComponentSchema, pickExtensions } from '../../oas.ts'
 import type { SchemaObject } from '../../types.ts'
-import { createNode } from '../createNode.ts'
+import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { resolveDateTypeValue } from '../schemaShape.ts'
 

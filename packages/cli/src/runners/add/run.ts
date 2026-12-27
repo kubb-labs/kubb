@@ -23,8 +23,8 @@ import { fetchRegistryIndex, incompatibility, inDependencyOrder, installSpec, re
 import { exitCodeOf } from '../../utils/exitCode.ts'
 import { confirmEntry, failedEdit, forEachId, pickExtensions, toRegistryIds } from '../extensionCommand.ts'
 import type { StepOptions, StepResult } from '../extensionCommand.ts'
-import { createInstaller } from '../../packageManager/Installer.ts'
-import { createPackageManager } from '../../packageManager/PackageManager.ts'
+import { createInstaller } from '../../packageManager/installer.ts'
+import { createPackageManager } from '../../packageManager/packageManager.ts'
 import { canProvide } from '../../utils/capabilities.ts'
 import { installRuntimeDependencies, missingRuntimeDependencies, toRuntimeSpecs } from '../runtimeDependencies.ts'
 

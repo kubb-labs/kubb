@@ -1,6 +1,6 @@
 import { isRecord } from '@internals/utils'
 import { isValid, isValidRange } from 'verkit'
-import type { ExtensionKind } from './defineExtension.ts'
+import type { ExtensionKind } from './extension.ts'
 
 /** A value that survives `JSON.stringify` and `JSON.parse` unchanged. */
 export type JSONValue = string | number | boolean | null | Array<JSONValue> | { [key: string]: JSONValue }

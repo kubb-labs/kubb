@@ -1,12 +1,12 @@
 import { ast } from '@kubb/kit'
 import { arrayKeywords, DEFAULT_PARSER_OPTIONS } from './constants.ts'
 import { acceptAnyValue, isAnnotationMember } from './emit/converters/composition.ts'
-import { createNode } from './emit/createNode.ts'
+import { createNode } from './emit/node.ts'
 import { type ConvertContext, type ParseFn, schemaRules } from './emit/parseSchema.ts'
 import { flattenSchema } from './emit/schemaShape.ts'
 import { isNullable, trackSchemaCopy } from './oas.ts'
 import type { Refs } from './refs.ts'
-import type { AdapterOasResolvedOptions, Document, SchemaObject } from './types.ts'
+import type { AdapterOas, Document, SchemaObject } from './types.ts'
 import type { ParserOptions } from './parserOptions.ts'
 
 /**
@@ -28,7 +28,7 @@ export type SchemaParserOptions = {
    *
    * @default 'preserve'
    */
-  discriminatorMode?: AdapterOasResolvedOptions['discriminator']
+  discriminatorMode?: AdapterOas['resolvedOptions']['discriminator']
 }
 
 /**
@@ -54,7 +54,7 @@ export class SchemaParser {
   readonly #refs: Refs
   readonly #renames: ReadonlyMap<string, string> | undefined
   readonly #options: ParserOptions
-  readonly #discriminatorMode: AdapterOasResolvedOptions['discriminator']
+  readonly #discriminatorMode: AdapterOas['resolvedOptions']['discriminator']
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 

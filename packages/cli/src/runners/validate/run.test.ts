@@ -179,7 +179,7 @@ describe('runValidate', () => {
     process.exitCode = undefined
     const text = log.mock.calls.flat().join('\n')
     expect(text).toMatch(/^✗ kubb validate failed · spec\.yaml · oas · /)
-    expect(text).toContain('error KUBB_UNKNOWN: API definition schema validation failed.')
+    expect(text).toContain('error KUBB_ADAPTER_FAILED: adapter "oas" crashed: API definition schema validation failed.')
     expect(text).toContain('next: fix the spec, then run `kubb validate` again')
   })
 
@@ -194,7 +194,7 @@ describe('runValidate', () => {
     await run({ input: 'spec.yaml' })
 
     process.exitCode = undefined
-    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'KUBB_UNKNOWN', severity: 'error' })] })
+    expect(report).toHaveBeenCalledWith({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'KUBB_ADAPTER_FAILED', severity: 'error' })] })
   })
 
   it('prints one success line outside an interactive terminal', async () => {
@@ -243,9 +243,9 @@ describe('runValidate', () => {
     process.exitCode = undefined
 
     expect(commandRun.events.find(({ type }) => type === 'kubb:diagnostic')?.data).toMatchObject({
-      code: 'KUBB_UNKNOWN',
+      code: 'KUBB_ADAPTER_FAILED',
       severity: 'error',
-      message: 'API definition schema validation failed.',
+      message: 'adapter "oas" crashed: API definition schema validation failed.',
     })
     expect(commandRun.events.at(-1)?.data).toMatchObject({ status: 'failed', label: 'Validation failed', errors: 1 })
   })

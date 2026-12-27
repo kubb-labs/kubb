@@ -1,4 +1,4 @@
-import { ast } from '@kubb/ast'
+import { ast, type FileNode } from '@kubb/ast'
 import { type Adapter, Hookable, type KubbHooks, type Parser } from '@kubb/core'
 import { describe, expect, it } from 'vitest'
 import { type CodeIndexer, createCodeIndexer } from './codeIndex.ts'
@@ -41,7 +41,7 @@ const input = createInput({
 // A stand-in for a parser's `find`: it finds `<name> =` after `type`, so any parser shape works here.
 const parsers = [
   {
-    extNames: ['.ts'],
+    match: (file: FileNode) => file.extname === '.ts',
     find: (text: string) => [...text.matchAll(/^export type (\w+) =/gm)].map((match) => ({ name: match[1]!, offset: match.index + 'export type '.length })),
   } as unknown as Parser,
 ]
@@ -174,8 +174,16 @@ describe('CodeIndexer', async () => {
     ])
   })
 
-  it('places no declaration when the parser of the file has no find', async () => {
-    const { declarations } = await index(petFiles(), { withParsers: [{ extNames: ['.ts'] } as unknown as Parser] })
+  it.each([
+    ['has no find', undefined],
+    [
+      'crashes in find',
+      () => {
+        throw new Error('boom')
+      },
+    ],
+  ])('places no declaration when the parser of the file %s', async (_label, find) => {
+    const { declarations } = await index(petFiles(), { withParsers: [{ match: (file: FileNode) => file.extname === '.ts', find } as unknown as Parser] })
 
     expect(declarations).toEqual([{ name: 'Pet', pointer: '#/components/schemas/Pet', path: 'src/gen/Pet.ts' }])
   })

@@ -4,7 +4,7 @@ import { createMemo } from './memo.ts'
 import { pluginNotFoundError } from './driver.ts'
 import type { Config } from './types.ts'
 import type { Adapter, AdapterType } from './adapter.ts'
-import type { KubbPluginSetupContext, NormalizedPlugin, Plugin, PluginType } from './definePlugin.ts'
+import type { KubbPluginSetupContext, NormalizedPlugin, Plugin, PluginType } from './plugin.ts'
 
 /** Creates a `kubb:plugin:setup` context for unit tests. `requirePlugin` fails for names `plugins` does not list. */
 export function createMockedSetupContext<TFactory extends PluginType = PluginType>({

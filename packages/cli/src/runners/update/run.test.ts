@@ -4,12 +4,12 @@ import * as clack from '@clack/prompts'
 import { Harness } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createProject, registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
-import { PackageManager } from '../../packageManager/PackageManager.ts'
+import { PackageManager } from '../../packageManager/packageManager.ts'
 import { withCommandRun } from '../../ui/commandRun.ts'
 import { run } from './run.ts'
 
-vi.mock('../../packageManager/PackageManager.ts', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../packageManager/PackageManager.ts')>()
+vi.mock('../../packageManager/packageManager.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../packageManager/packageManager.ts')>()
   return { ...original, createPackageManager: async ({ cwd }: { cwd?: string } = {}) => new original.PackageManager({ name: 'npm', cwd }) }
 })
 vi.mock('@clack/prompts', async (importOriginal) => ({

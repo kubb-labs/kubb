@@ -169,13 +169,13 @@ The tree an adapter returned breaks a rule plugins rely on, such as a ref to a m
 
 ### KUBB_INVALID_PLUGIN_OPTIONS {#kubb-invalid-plugin-options}
 
-A plugin's options cannot work as given:
+The options of a plugin, or an extension in the config, cannot work as given:
 
 - `group` with file output (`output.mode: 'file'`, or an `output.path` with an extension).
 - `sdk.mode: 'tag'` with file output on `@kubb/plugin-fetch`, `@kubb/plugin-axios`, or `@kubb/plugin-ky`.
 - A value the plugin does not accept.
 - An `include`, `exclude`, or `override` entry that is not a filter object, or has an invalid `pattern` regular expression.
-- A `plugins` entry that is not a plugin, such as `pluginTs` instead of `pluginTs()`.
+- A `plugins`, `parsers`, or `adapter` value that is not an extension, such as `pluginTs` instead of `pluginTs()`.
 - The same plugin twice, or a cycle in plugin `dependencies`.
 - An extension without `meta.name` or `name`.
 - A `@kubb/plugin-faker` `dateParser` that cannot format the adapter's `dateType: 'date'` values.

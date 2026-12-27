@@ -1,5 +1,5 @@
 import type { KernelHandle } from 'unkernel/web'
-import type { SavedExtension } from './ExtensionsStore.ts'
+import type { SavedExtension } from './extensionsStore.ts'
 
 /** What the sandbox runs in the guest: commands, as root, which owns the project. */
 export type Guest = Pick<KernelHandle, 'exec'>

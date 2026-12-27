@@ -1,7 +1,7 @@
 import type { ast } from '@kubb/kit'
 import { metaDataKeys } from '../../constants.ts'
 import type { SchemaObject } from '../../types.ts'
-import { createNode } from '../createNode.ts'
+import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 
 const ANNOTATIONS = new Set([...metaDataKeys, 'xml', 'externalDocs'])

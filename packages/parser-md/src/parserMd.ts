@@ -49,17 +49,13 @@ function joinSections(parts: Array<string | undefined | null>): string {
 export const parserMd = defineExtension({
   kind: 'parser',
   meta: { name: 'markdown', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  build() {
-    return {
-      extNames: ['.md', '.markdown'],
-      print: (...parts: Array<string>) => parts.filter(Boolean).join('\n\n'),
-      parse(file) {
-        const body = joinSections(file.sources.map((source) => ast.node.getText(source.nodes)))
+  match: (file) => file.extname === '.md' || file.extname === '.markdown',
+  print: (...parts: Array<string>) => parts.filter(Boolean).join('\n\n'),
+  parse(file) {
+    const body = joinSections(file.sources.map((source) => ast.node.getText(source.nodes)))
 
-        const envelope = toFrontmatter({ data: (file.meta as MdMeta | undefined)?.frontmatter, stringify })
+    const envelope = toFrontmatter({ data: (file.meta as MdMeta | undefined)?.frontmatter, stringify })
 
-        return joinSections([file.banner, envelope, body, file.footer])
-      },
-    }
+    return joinSections([file.banner, envelope, body, file.footer])
   },
 })

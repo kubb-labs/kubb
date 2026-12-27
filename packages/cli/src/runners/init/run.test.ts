@@ -6,7 +6,7 @@ import * as clack from '@clack/prompts'
 import { Diagnostics } from '@kubb/core'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { registryEntry, registryIndex, stubFetch } from '../../__tests__/registryFixture.ts'
-import { PackageManager } from '../../packageManager/PackageManager.ts'
+import { PackageManager } from '../../packageManager/packageManager.ts'
 import { run } from './run.ts'
 
 vi.mock('@clack/prompts', async (importOriginal) => ({

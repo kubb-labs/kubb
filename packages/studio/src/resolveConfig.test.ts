@@ -325,17 +325,17 @@ describe('mergeAdapter', () => {
 
 describe('mergeParsers', () => {
   it('re-invokes the factory of the parser Studio names, found through its manifest, and keeps the others', async () => {
-    const mockParserY = vi.fn((options: unknown) => ({ meta: { name: 'parser-y' }, options, extNames: ['.y'], parse: vi.fn(), print: vi.fn() }))
+    const mockParserY = vi.fn((options: unknown) => ({ meta: { name: 'parser-y' }, options, match: () => true, parse: vi.fn(), print: vi.fn() }))
     vi.doMock('@acme/kubb-parser-y', () => ({ parserY: mockParserY }))
     const { mergeParsers: merge } = await import('./resolveConfig.ts')
     const parserY = {
       meta: { name: 'parser-y' },
       options: { indent: 2, quote: 'single' },
-      extNames: ['.y'],
+      match: expect.any(Function),
       parse: vi.fn(),
       print: vi.fn(),
     } as unknown as Parser
-    const parserTsx = { meta: { name: 'tsx' }, extNames: ['.tsx'], parse: vi.fn(), print: vi.fn() } as unknown as Parser
+    const parserTsx = { meta: { name: 'tsx' }, match: () => true, parse: vi.fn(), print: vi.fn() } as unknown as Parser
     const extensions = new Map([['@acme/kubb-parser-y', extension('@acme/kubb-parser-y', { kind: 'parser', name: 'parser-y', export: 'parserY' })]])
 
     const result = await merge({
@@ -351,7 +351,7 @@ describe('mergeParsers', () => {
   })
 
   it('refuses an override for a parser no installed package provides, instead of dropping it', async () => {
-    const parserTsx = { meta: { name: 'tsx' }, extNames: ['.tsx'], parse: vi.fn(), print: vi.fn() } as unknown as Parser
+    const parserTsx = { meta: { name: 'tsx' }, match: () => true, parse: vi.fn(), print: vi.fn() } as unknown as Parser
 
     const error = await mergeParsers({ diskParsers: [parserTsx], studioParsers: [{ name: 'tsx', options: { indent: 4 } }], root: process.cwd() }).catch(
       (caught: unknown) => caught,

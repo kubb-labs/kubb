@@ -12,12 +12,14 @@ import {
   type ResolvePathOptions,
   type ResolverBuildOptions,
   type ResolverDefault,
+  type ResolverFile,
   type ResolverFileParams,
   type ResolverFilePathParams,
   type ResolverPatch,
   resolverOptions,
 } from './types.ts'
 import { resolveOptions } from './resolveOptions.ts'
+import type { PluginType } from '../types.ts'
 
 /** Types a reusable resolver part, such as one namespace or a `file` rule, with `this` as the full resolver. */
 export function defineResolver<const T extends object>(part: T & ThisType<Resolver & T>): T {
@@ -325,4 +327,16 @@ export class Resolver {
   #resolveFooter(meta: InputMeta | undefined, { output, file }: ResolveBannerContext): string | null {
     return Resolver.#resolveUserText(output?.footer, meta, file) ?? null
   }
+}
+
+/** The plugin-specific resolver fields handed to `createResolver`. */
+export type ResolverOptions<T extends PluginType> = Omit<T['resolver'], keyof Resolver> & {
+  pluginName: T['name']
+  name?: T['resolver']['name']
+  file?: ResolverFile
+} & ThisType<T['resolver']>
+
+/** Creates a plugin resolver, the object that decides what every generated symbol and file path is called. */
+export function createResolver<T extends PluginType>(options: ResolverOptions<T>): T['resolver'] {
+  return new Resolver(options as unknown as ResolverBuildOptions) as T['resolver']
 }

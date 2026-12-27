@@ -2,13 +2,13 @@ import { getElapsedMs, memo as storeMemo, toError } from '@internals/utils'
 import { ast, type FileNode, type InlineLanguage, type InputMeta, type InputNode, type OperationNode, type SchemaNode } from '@kubb/ast'
 import { Diagnostics } from './diagnostics.ts'
 import type { Diagnostic, DiagnosticError, DiagnosticLocation, ProblemDiagnostic } from './diagnostics.ts'
-import type { PluginVisitContext } from './definePlugin.ts'
-import type { InlineResult, Parser } from './defineParser.ts'
-import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './definePlugin.ts'
-import { normalizeOutput } from './definePlugin.ts'
-import { checkCompatibility, checkDependencies, resolveMeta } from './defineExtension.ts'
+import type { PluginVisitContext } from './plugin.ts'
+import type { InlineResult, Parser } from './parser.ts'
+import type { KubbPluginSetupContext, Plugin, PluginName, ResolvePluginOptions, Group, NormalizedPlugin, Output, PluginType } from './plugin.ts'
+import { normalizeOutput } from './plugin.ts'
+import { checkCompatibility, checkDependencies, type ExtensionKind, resolveMeta } from './extension.ts'
 import { kubbContext, withContext } from './composables.ts'
-import { FileManager } from './fileManager.ts'
+import { FileManager, findParser, runParser } from './fileManager.ts'
 import { createMemo, type Memo } from './memo.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { SharedSchemas } from './detectSharedSchemas.ts'
@@ -16,7 +16,7 @@ import { inputToAdapterSource, parseAdapterSource } from './input.ts'
 
 import type { Config, KubbHooks } from './types.ts'
 import type { Adapter, AdapterSource } from './adapter.ts'
-import { type Harness, resolveHarness } from './harness/Harness.ts'
+import { type Harness, resolveHarness } from './harness/harness.ts'
 import type { Hookable } from './hookable.ts'
 import { getOutputDir, getSharedDir } from './outputPaths.ts'
 
@@ -118,21 +118,22 @@ function assertFilter({ filter, option, pluginName }: { filter: unknown; option:
   }
 }
 
+const exampleFactory: Record<ExtensionKind, string> = { plugin: 'pluginTs()', adapter: 'adapterOas()', parser: 'parserTs()' }
+
 /**
- * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when a `plugins` entry is not a plugin object, such as a
+ * Throws `KUBB_INVALID_PLUGIN_OPTIONS` when an extension in the config is not an object, such as a
  * factory passed without calling it.
  */
-function assertPluginEntry(entry: unknown, index: number): asserts entry is Plugin {
-  if (typeof entry === 'object' && entry !== null) return
+function assertExtension({ extension, kind, path }: { extension: unknown; kind: ExtensionKind; path: string }): void {
+  if (typeof extension === 'object' && extension !== null) return
 
-  const name = typeof entry === 'function' ? entry.name || 'pluginName' : undefined
+  const name = typeof extension === 'function' ? extension.name || `${kind}Name` : undefined
+  const expected = kind === 'adapter' ? 'an adapter' : `a ${kind}`
   throw new Diagnostics.Error({
     code: Diagnostics.code.invalidPluginOptions,
     severity: 'error',
-    message: name
-      ? `plugins[${index}] is a function ("${name}"), not a plugin.`
-      : `plugins[${index}] is ${entry === null ? 'null' : typeof entry}, not a plugin.`,
-    help: name ? `Call it: ${name}()` : 'Pass the result of a plugin factory, for example `pluginTs()`, or remove the entry.',
+    message: name ? `${path} is a function ("${name}"), not ${expected}.` : `${path} is ${extension === null ? 'null' : typeof extension}, not ${expected}.`,
+    help: name ? `Call it: ${name}()` : `Pass the result of ${expected} factory, for example \`${exampleFactory[kind]}\`, or remove the entry.`,
     location: { kind: 'config' },
   })
 }
@@ -216,15 +217,21 @@ export class Driver {
    */
   async setup() {
     this.options.signal?.throwIfAborted()
-    for (const extension of [this.config.adapter, ...this.config.parsers]) {
-      if (extension?.meta) checkCompatibility(extension.meta)
+    const { adapter, parsers } = this.config
+    if (adapter) {
+      assertExtension({ extension: adapter, kind: 'adapter', path: 'adapter' })
+      if (adapter.meta) checkCompatibility(adapter.meta, 'adapter')
+    }
+    for (const [index, parser] of parsers.entries()) {
+      assertExtension({ extension: parser, kind: 'parser', path: `parsers[${index}]` })
+      if (parser.meta) checkCompatibility(parser.meta, 'parser')
     }
 
     // Plugins are keyed by name, so a second entry with the same name would silently replace the first.
     const names = new Set<string>()
     const normalized = this.#sortPlugins(
       this.config.plugins.map((rawPlugin, index) => {
-        assertPluginEntry(rawPlugin, index)
+        assertExtension({ extension: rawPlugin, kind: 'plugin', path: `plugins[${index}]` })
         if (rawPlugin.meta) checkCompatibility(rawPlugin.meta)
 
         const meta = resolveMeta(rawPlugin)
@@ -438,13 +445,6 @@ export class Driver {
   async run(): Promise<{ diagnostics: Array<Diagnostic> }> {
     const { hooks, config, fileManager } = this
     const diagnostics: Array<Diagnostic> = []
-    const parsersMap = new Map<FileNode['extname'], Parser>()
-
-    for (const parser of config.parsers) {
-      if (parser.extNames) {
-        for (const ext of parser.extNames) parsersMap.set(ext, parser)
-      }
-    }
 
     // Make `diagnostics` the active sink so deep code (adapter parse, generators) can
     // report into this run via `Diagnostics.report`.
@@ -507,7 +507,7 @@ export class Driver {
 
           // Walk every node through each plugin's visit hooks.
           diagnostics.push(...(await this.#walk(visitPlugins)))
-          this.#inlineFiles(parsersMap)
+          this.#inlineFiles()
 
           await hooks.callHook('kubb:plugins:end', this.#withFiles({ config }))
 
@@ -518,7 +518,7 @@ export class Driver {
 
           await fileManager.write(fileManager.files, {
             storage: config.storage,
-            parsers: parsersMap,
+            parsers: config.parsers,
             lockfile: this.options.lockfile,
             signal: this.options.signal,
             cleaned: this.options.cleanPaths,
@@ -527,12 +527,12 @@ export class Driver {
             config,
           })
 
-          await this.adapter?.settle?.()
-          await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
+          const isSettled = await this.#settleAdapter()
+          if (isSettled) await hooks.callHook('kubb:build:end', { files: this.fileManager.files, config, outputDir: outputRoot })
 
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
         } catch (caughtError) {
-          await this.adapter?.settle?.()
+          await this.#settleAdapter()
           diagnostics.push(Diagnostics.from(caughtError))
           return { diagnostics: Diagnostics.dedupe(this.#withoutIgnored(diagnostics)) }
         }
@@ -540,12 +540,25 @@ export class Driver {
     )
   }
 
+  // Reports a rejection, always as an error, and returns `false` instead of throwing, since a failed build settles the adapter too.
+  async #settleAdapter(): Promise<boolean> {
+    if (!this.adapter?.settle) return true
+    try {
+      await this.adapter.settle()
+      return true
+    } catch (error) {
+      Diagnostics.report({ ...Diagnostics.fromExtension(error, { kind: 'adapter', extension: this.adapter }), severity: 'error' })
+      return false
+    }
+  }
+
   /**
    * Moves inline sources into the files that import them and drops the virtual files, before barrels
    * (`kubb:plugins:end`) and the write see them.
    */
-  #inlineFiles(parsers: ReadonlyMap<FileNode['extname'], Parser>): void {
+  #inlineFiles(): void {
     const all = this.fileManager.files
+    const parserOf = new Map(all.map((file) => [file.path, findParser({ parsers: this.config.parsers, file })]))
     const files: Array<FileNode> = []
     const virtual = new Set<string>()
     const problems: Array<{ path: string; message: string }> = []
@@ -555,13 +568,19 @@ export class Driver {
       problems.push(...result.problems)
     }
 
-    for (const parser of new Set(parsers.values())) {
-      if (typeof parser.inline === 'function') add(parser.inline(all))
+    for (const parser of new Set(parserOf.values())) {
+      const inline = parser?.inline
+      if (!parser || typeof inline !== 'function') continue
+
+      const result = runParser(parser, () => inline.call(parser, all))
+      // Several parsers can match a file, and only the selected one may rewrite it.
+      const isOwn = ({ path }: { path: string }) => parserOf.get(path) === parser || result.virtualPaths.includes(path)
+      add({ ...result, files: result.files.filter(isOwn), problems: result.problems.filter(isOwn) })
     }
     // Deprecated: a file whose parser's `inline` is an `InlineLanguage` object goes through the shared resolver, with the
     // virtual files it reads. Removed in Kubb v6, with `languageOf` below.
-    const legacy = all.filter((file) => virtual.has(file.path) || typeof parsers.get(file.extname)?.inline !== 'function')
-    add(ast.file.inline(legacy, { language: (file) => languageOf(parsers.get(file.extname)) }))
+    const legacy = all.filter((file) => virtual.has(file.path) || typeof parserOf.get(file.path)?.inline !== 'function')
+    add(ast.file.inline(legacy, { language: (file) => languageOf(parserOf.get(file.path)) }))
 
     const virtualPaths = [...virtual]
     if (virtualPaths.length === 0) return

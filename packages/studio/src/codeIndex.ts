@@ -19,7 +19,7 @@ export class CodeIndexer {
   readonly #declarations: Array<CodeDeclaration> = []
   readonly #unhook: () => void
   #root = '.'
-  #parsers = new Map<string, Parser>()
+  #parsers: ReadonlyArray<Parser> = []
 
   constructor({ hooks, placeDeclarations, relativePath }: CodeIndexerOptions) {
     this.#placeDeclarations = placeDeclarations
@@ -27,8 +27,7 @@ export class CodeIndexer {
     this.#unhook = hooks.addHooks({
       'kubb:build:start': ({ config }) => {
         this.#root = config.root
-        // The last parser that claims an extension wins, as in core.
-        this.#parsers = new Map(config.parsers.flatMap((parser) => (parser.extNames ?? []).map((extname) => [extname, parser] as const)))
+        this.#parsers = config.parsers
       },
       'kubb:file:processed': ({ file, source }) => this.#add(file, source),
     })
@@ -51,7 +50,9 @@ export class CodeIndexer {
   /** One declaration per source of `file` that names an input key, placed where the file's parser finds its name. */
   #add(file: FileNode, text: string): void {
     if (!file.sources.some((item) => item.pointer)) return
-    const positionOf = findPositions(text, this.#placeDeclarations ? this.#parsers.get(file.extname) : undefined)
+    // The last parser that matches wins, as in core.
+    const parser = this.#placeDeclarations ? this.#parsers.findLast((item) => item.match(file)) : undefined
+    const positionOf = findPositions(text, parser)
     const path = this.#relativePath(this.#root, file.path)
 
     for (const { name, pointer } of file.sources) {
@@ -128,12 +129,21 @@ function locate({
   return { path, positions }
 }
 
+function findDeclarations(text: string, parser: Parser | undefined): ReturnType<NonNullable<Parser['find']>> {
+  try {
+    return parser?.find?.(text) ?? []
+  } catch {
+    // A third-party parser's `find` must not fail a generation that already finished.
+    return []
+  }
+}
+
 /** The position of each name that `parser` finds in `text`, as the storage writes it. */
 function findPositions(text: string, parser: Parser | undefined): (name: string) => { line: number; column: number } | undefined {
   // The storage trims leading whitespace before it writes, so positions are counted in the trimmed text.
   const written = text.trimStart()
-  const found = parser?.find?.(written)
-  if (!found?.length) return () => undefined
+  const found = findDeclarations(written, parser)
+  if (!found.length) return () => undefined
   const offsets = new Map(found.toReversed().map((item) => [item.name, item.offset]))
   const starts = lineStarts(written)
   return (name) => {

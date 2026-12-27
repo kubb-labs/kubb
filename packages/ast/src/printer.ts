@@ -196,11 +196,11 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
  *
  * @example Tiny Zod printer
  * ```ts
- * import { ast, createPrinter } from '@kubb/kit'
+ * import { ast, definePrinter } from '@kubb/kit'
  *
  * type PrinterZod = ast.PrinterFactoryOptions<'zod', { strict?: boolean }, string>
  *
- * export const zodPrinter = createPrinter<PrinterZod>((options) => ({
+ * export const zodPrinter = definePrinter<PrinterZod>((options) => ({
  *   name: 'zod',
  *   options: { strict: options.strict ?? true },
  *   nodes: {
@@ -215,7 +215,7 @@ export type PrinterBuilder<T extends PrinterFactoryOptions> = (options: T['optio
  * }))
  * ```
  */
-export function createPrinter<T extends PrinterFactoryOptions = PrinterFactoryOptions>(build: PrinterBuilder<T>): (options?: T['options']) => Printer<T> {
+export function definePrinter<T extends PrinterFactoryOptions = PrinterFactoryOptions>(build: PrinterBuilder<T>): (options?: T['options']) => Printer<T> {
   return (options) => {
     const { name, options: resolvedOptions, nodes, overrides, print: printOverride } = build((options ?? {}) as T['options'])
     const merged = overrides ? { ...nodes, ...overrides } : nodes

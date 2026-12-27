@@ -2,7 +2,7 @@ import { ast, childName, enumPropName, macroDiscriminatorEnum, macroEnumName } f
 import { isDiscriminator, isLegacyDocument, isNullable } from '../../oas.ts'
 import { getMappingKeys, includeOwnName, propertyTypeOf, typedKeys } from '../discriminator/preserve.ts'
 import type { SchemaObject } from '../../types.ts'
-import { createNode } from '../createNode.ts'
+import { createNode } from '../node.ts'
 import type { ConvertContext } from '../parseSchema.ts'
 import { acceptAnyValue } from './composition.ts'
 

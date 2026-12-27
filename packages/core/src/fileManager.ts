@@ -2,9 +2,9 @@ import { hash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { inParallel, isPathInside, matchesStored, toError } from '@internals/utils'
 import { ast, type CodeNode, type FileNode } from '@kubb/ast'
-import type { RendererFactory } from './createRenderer.ts'
-import type { Storage } from './createStorage.ts'
-import type { Parser } from './defineParser.ts'
+import type { RendererFactory } from './renderer.ts'
+import type { Storage } from './storage.ts'
+import type { Parser } from './parser.ts'
 import { Diagnostics } from './diagnostics.ts'
 import type { Lockfile } from './lockfile.ts'
 import type { Hookable } from './hookable.ts'
@@ -20,7 +20,8 @@ function outputRoots(config: Config): Array<string> {
 export const FILE_CONCURRENCY = 50
 
 export type ParseOptions = {
-  parsers?: Map<FileNode['extname'], Parser>
+  /** A `Map` works too, for test helpers written before parsers had `match`. Its keys are ignored. */
+  parsers?: ReadonlyArray<Parser> | ReadonlyMap<FileNode['extname'], Parser>
 }
 
 export type WriteOptions = ParseOptions & {
@@ -55,12 +56,17 @@ function joinSources(file: FileNode): string {
 }
 
 /** Runs a parser call and turns a crash into a `KUBB_PARSER_FAILED` diagnostic that names the parser. */
-function runParser(parser: Parser, print: () => string): string {
+export function runParser<TResult>(parser: Parser, run: () => TResult): TResult {
   try {
-    return print()
+    return run()
   } catch (error) {
     throw new Diagnostics.Error(Diagnostics.fromExtension(error, { kind: 'parser', extension: parser }))
   }
+}
+
+/** The last parser that matches `file`, so a parser later in the config replaces an earlier one. */
+export function findParser({ parsers, file }: { parsers: ReadonlyArray<Parser>; file: FileNode }): Parser | undefined {
+  return parsers.findLast((parser) => runParser(parser, () => parser.match(file)))
 }
 
 /**
@@ -321,8 +327,8 @@ export class FileManager {
   /**
    * Converts a file's AST sources (or its `copy` source) into the final on-disk string.
    */
-  async parse(file: FileNode, { parsers }: ParseOptions = {}): Promise<string> {
-    const parser = parsers?.get(file.extname)
+  async parse(file: FileNode, { parsers = [] }: ParseOptions = {}): Promise<string> {
+    const parser = findParser({ parsers: [...parsers.values()], file })
 
     if (file.copy) {
       return parseCopy(file, parser)

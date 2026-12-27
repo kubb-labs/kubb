@@ -19,14 +19,14 @@ navigation:
 
 `kind` picks the type of extension, and the other definition fields follow from it:
 
-|                   | [Plugin](/docs/5.x/reference/kit/plugins)                                                 | [Adapter](/docs/5.x/reference/kit/adapters)                                          | [Parser](/docs/5.x/reference/kit/parsers) |
-| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
-| `kind`            | `'plugin'`                                                                                | `'adapter'`                                                                          | `'parser'`                                |
-| Config field      | `plugins`                                                                                 | `adapter`                                                                            | `parsers`                                 |
-| Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`                     | `meta`, `build`                           |
-| Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options. `parse` gets the document and the resolved options. | The user's options, or `{}`               |
-| Returns           | The resolved options, from `setup`                                                        | The nodes, from `parse`                                                              | The parser methods, from `build`          |
-| Runs              | Once per build, after the adapter                                                         | First                                                                                | Last, as Kubb writes each file            |
+|                   | [Plugin](/docs/5.x/reference/kit/plugins)                                                 | [Adapter](/docs/5.x/reference/kit/adapters)                                          | [Parser](/docs/5.x/reference/kit/parsers)                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `kind`            | `'plugin'`                                                                                | `'adapter'`                                                                          | `'parser'`                                                                                |
+| Config field      | `plugins`                                                                                 | `adapter`                                                                            | `parsers`                                                                                 |
+| Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`                     | `meta`, `setup`, and the [parser members](/docs/5.x/reference/kit/parsers#parser-members) |
+| Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options. `parse` gets the document and the resolved options. | `setup` gets the user's options. `parse` gets the file and the resolved options.          |
+| Returns           | The resolved options, from `setup`                                                        | The nodes, from `parse`                                                              | The source text, from `parse`                                                             |
+| Runs              | Once per build, after the adapter                                                         | First                                                                                | Last, as Kubb writes each file                                                            |
 
 ## `meta` {#meta}
 
@@ -79,20 +79,14 @@ To pick dependencies from the user's options, pass a function. It receives the o
 dependencies: (options) => ({ 'plugin-ts': {}, ...(options.parser === 'faker' ? { 'plugin-faker': {} } : {}) }),
 ```
 
-[Array dependencies](#array-dependencies) covers the older array form.
-
 ## Factory statics {#factory-statics}
 
 Every factory carries `kind` and `meta`, so a tool can read them without calling the factory, as in `pluginExample.meta.name`. The extension the factory returns gets `name` (from `meta.name`), `meta`, and the user's raw `options`.
 
 ## Less common cases {#less-common-cases}
 
-### Array dependencies {#array-dependencies}
-
-A plugin can still declare [`dependencies`](#dependencies) as an array, such as `dependencies: ['plugin-ts']`. It sets the order like the record, but skips a missing plugin without `KUBB_MISSING_DEPENDENCY` and checks no versions. Use the record form to fail before any plugin runs.
-
 ### Hand-written extensions {#hand-written-extensions}
 
-A plugin or parser object written by hand, not returned by a factory, needs a `meta`. Kubb checks `meta.compatibility` only when `meta` is set.
+A plugin, adapter, or parser object written by hand, not returned by a factory, needs a `meta`. An adapter also needs a `name`. Kubb checks `meta.compatibility` only when `meta` is set.
 
-- A plugin object with neither `meta` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options). With only `name`, Kubb uses `{ name }` as its `meta`.
+- A plugin object with neither `meta` nor `name` fails with [`KUBB_INVALID_PLUGIN_OPTIONS`](/docs/5.x/reference/diagnostics#kubb-invalid-plugin-options).

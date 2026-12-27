@@ -1,9 +1,9 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { FileNode, InputMeta, InputNode } from '@kubb/ast'
 import type { Adapter } from './adapter.ts'
-import type { Storage } from './createStorage.ts'
+import type { Storage } from './storage.ts'
 import type { Diagnostic, ProblemCode, ProblemDiagnostic, UpdateDiagnostic } from './diagnostics.ts'
-import type { Parser } from './defineParser.ts'
+import type { Parser } from './parser.ts'
 import type { Security } from './harness/types.ts'
 import type {
   ExtractRegistryKey,
@@ -13,7 +13,7 @@ import type {
   Plugin,
   PluginName,
   ResolvePluginOptions,
-} from './definePlugin.ts'
+} from './plugin.ts'
 import type { Driver } from './driver.ts'
 import type { CommandResult } from './output/runCommand.ts'
 

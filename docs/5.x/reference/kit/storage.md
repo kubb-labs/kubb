@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Storage - Where Kubb writes generated files
-description: Storage backends decide where Kubb writes generated files. Covers createStorage, the Storage interface, and the fsStorage and memoryStorage backends.
+description: Storage backends decide where Kubb writes generated files. Covers defineStorage, the Storage interface, and the fsStorage and memoryStorage backends.
 outline:
   - 2
   - 3
@@ -25,16 +25,16 @@ A storage backend decides where Kubb writes generated files. Set it with the con
 > [!WARNING]
 > `output.format`, `output.lint`, and `output.postGenerate` run only for a backend named `'fs'`. Other backends, such as S3, skip them and report [`KUBB_OUTPUT_PASSES_SKIPPED`](/docs/5.x/reference/diagnostics#kubb-output-passes-skipped).
 
-## `createStorage`
+## `defineStorage`
 
 ```typescript [Signature]
-const createStorage: <TOptions = Record<string, never>>(build: (options: TOptions) => Storage) => (options?: TOptions) => Storage
+const defineStorage: <TOptions = Record<string, never>>(build: (options: TOptions) => Storage) => (options?: TOptions) => Storage
 ```
 
 ```typescript [memory-storage.ts]
-import { createStorage } from 'kubb/kit'
+import { defineStorage } from 'kubb/kit'
 
-export const memoryStorage = createStorage(() => {
+export const memoryStorage = defineStorage(() => {
   const store = new Map<string, string>()
   return {
     name: 'memory',

@@ -4,7 +4,7 @@ import type { ExtensionManifest } from '@kubb/core'
 import { isRangeSubset, isValid, normalizeRange, rangesIntersect, satisfies } from 'verkit'
 import { logWarn } from '../ui/log.ts'
 import { exitCode } from '../utils/exitCode.ts'
-import type { Installer } from '../packageManager/Installer.ts'
+import type { Installer } from '../packageManager/installer.ts'
 
 /**
  * The versions both `a` and `b` allow, as one range: each `||` part of `a` joined with each part of `b` it

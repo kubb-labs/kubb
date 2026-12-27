@@ -130,6 +130,24 @@ describe('defineExtension with match and parse', () => {
     expect(done).toHaveBeenCalledOnce()
   })
 
+  it('rejects settle when work fails, after the other work is done', async () => {
+    const done = vi.fn()
+    const adapter = defineExtension({
+      kind: 'adapter',
+      meta,
+      match: () => true,
+      parse({ waitUntil }) {
+        waitUntil(Promise.reject(new Error('worker failed')))
+        waitUntil(new Promise(setImmediate).then(done))
+        return {}
+      },
+    })()
+    await adapter.parse({ type: 'data', data: {} })
+
+    await expect(adapter.settle?.()).rejects.toThrow('worker failed')
+    expect(done).toHaveBeenCalledOnce()
+  })
+
   it('rejects a parse that is canceled while it runs, and parses again after', async () => {
     const controller = new AbortController()
     const source = { type: 'data' as const, data: {} }

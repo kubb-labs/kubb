@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createExtensionsStore } from './ExtensionsStore.ts'
+import { createExtensionsStore } from './extensionsStore.ts'
 
 const FOLDER = 'https://studio.test/sandbox/5.39.0'
 function bytes(text: string): Uint8Array<ArrayBuffer> {

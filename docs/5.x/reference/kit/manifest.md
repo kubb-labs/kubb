@@ -200,7 +200,7 @@ export const pluginExampleName = 'plugin-example'
 
 export const pluginExample = defineExtension({
   kind: 'plugin',
-  meta: { name: pluginExampleName, version, compatibility },
+  meta: { name: pluginExampleName, version, compatibility, issues: 'https://github.com/acme/kubb-plugins/issues' },
   // ...
 })
 ```

@@ -7,7 +7,7 @@ import { emitRunEvent, toEventText } from '../ui/commandRun.ts'
 import { createSpinner, withSpinner } from '../ui/spinner.ts'
 import { pluralize } from '../ui/text.ts'
 import { isRichOutput } from '../utils/env.ts'
-import type { InstallMode, PackageManager } from './PackageManager.ts'
+import type { InstallMode, PackageManager } from './packageManager.ts'
 
 const LOG_LINES = 6
 

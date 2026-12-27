@@ -1,6 +1,5 @@
 import type { FileNode, InlineLanguage, UserFileNode } from '@kubb/ast'
-import { defineExtension } from './defineExtension.ts'
-import type { ExtensionFactory, ExtensionMeta, ExtensionNamed } from './defineExtension.ts'
+import type { ExtensionFactory, ExtensionMeta, ExtensionNamed } from './extension.ts'
 
 /**
  * Converts a resolved {@link FileNode} into the final source string that gets
@@ -13,14 +12,14 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
    */
   options?: TOptions
   /**
-   * File extensions this parser handles. The driver registers the parser for each
-   * extension in this list. A parser with `undefined` here is not registered, so
-   * files of an unclaimed extension fall back to joining their sources verbatim.
+   * Tells whether this parser prints the file. When several parsers match, the last one in the config wins. A file no
+   * parser matches is written as its sources, joined. Kubb calls it again after `inline`, which can change `imports` and
+   * `sources`, so check the path or `meta` instead.
    *
    * @example
-   * `['.ts', '.js']`
+   * `(file) => file.extname === '.md'`
    */
-  extNames: Array<FileNode['extname']> | undefined
+  match(file: FileNode<TMeta>): boolean
   /**
    * Serialize the file's AST into source code.
    */
@@ -43,7 +42,8 @@ export type Parser<TMeta extends object = object, TNode = unknown, TOptions exte
   print(...nodes: Array<TNode>): string
   /**
    * Moves what this parser's files import from virtual files (marked `inline`, so never written) into them. Kubb calls it
-   * once with every file of the run, and it returns the files it rewrote. Omit it when the language has no inline support.
+   * once with every file of the run, if this parser prints at least one of them, and it returns the files it rewrote. Omit
+   * it when the language has no inline support.
    *
    * An `InlineLanguage` object still works here, through the shared resolver in `@kubb/ast`. That form is deprecated and
    * removed in v6.
@@ -76,16 +76,24 @@ export type InlineResult = {
 }
 
 /**
- * Takes the user's options and returns the parser methods.
+ * The object passed to `defineExtension` with `kind: 'parser'`: the members of a `Parser`, where `parse` also gets the
+ * options `setup` returns.
  */
-export type ParserBuild<TOptions extends object, TMeta extends object, TNode> = (options: TOptions) => Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options'>
-
-/**
- * The object passed to `defineExtension` with `kind: 'parser'`. `build` receives the user's options and returns the parser methods.
- */
-export type ParserDefinition<TOptions extends object = object, TMeta extends object = object, TNode = unknown> = {
+export type ParserDefinition<
+  TOptions extends object = object,
+  TMeta extends object = object,
+  TNode = unknown,
+  TResolvedOptions extends object = TOptions,
+> = Omit<Parser<TMeta, TNode>, 'name' | 'meta' | 'options' | 'parse'> & {
   meta: ExtensionMeta
-  build: ParserBuild<TOptions, TMeta, TNode>
+  /**
+   * Takes the user's options and returns the resolved options `parse` receives.
+   */
+  setup?(options: TOptions): TResolvedOptions
+  /**
+   * Serialize the file's AST into source code.
+   */
+  parse(file: FileNode<TMeta>, context: { options: TResolvedOptions }): string
 }
 
 /**
@@ -96,15 +104,3 @@ export type ParserFactory<TOptions extends object = object, TMeta extends object
   TOptions,
   Parser<TMeta, TNode, TOptions>
 >
-
-/**
- * Defines a parser from one object and returns a factory that takes the user's options.
- * Register the result in the `parsers` array on `defineConfig`.
- *
- * @deprecated Use `defineExtension` with `kind: 'parser'` instead. Removed in Kubb v6.
- */
-export function defineParser<TOptions extends object = object, TMeta extends object = object, TNode = unknown>(
-  definition: ParserDefinition<TOptions, TMeta, TNode>,
-): ParserFactory<TOptions, TMeta, TNode> {
-  return defineExtension({ kind: 'parser', ...definition })
-}

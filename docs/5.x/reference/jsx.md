@@ -22,7 +22,7 @@ A renderer turns template output into `FileNode`s. Kit uses `jsxRenderer` by def
 > [!WARNING]
 > `jsxRenderer` does not use React. Components run once as plain functions, so hooks, suspense, and class components do not work. An `async` component or an element from another JSX runtime, such as React, fails the render with [`KUBB_RENDER_FAILED`](/docs/5.x/reference/diagnostics#kubb-render-failed).
 
-For another template format, pass `createRenderer` from `kubb/kit` a factory that returns `{ render, files, [Symbol.dispose] }`.
+For another template format, pass `defineRenderer` from `kubb/kit` a factory that returns `{ render, files, [Symbol.dispose] }`.
 
 ## Setup
 
@@ -170,7 +170,7 @@ Prints `node`, adds the printer's imports, and calls `children` with the code. I
 | Prop       | Type                               | Description                                                 |
 | ---------- | ---------------------------------- | ----------------------------------------------------------- |
 | `node`     | `SchemaNode`                       | The schema to print                                         |
-| `printer`  | `Printer`                          | The printer, such as one built with `createPrinter`         |
+| `printer`  | `Printer`                          | The printer, such as one built with `definePrinter`         |
 | `children` | `(code: TOutput) => KubbReactNode` | Renders declarations for the printed code, usually a string |
 
 ```tsx
@@ -295,4 +295,4 @@ A `File` with `copy` or `inline` is not printed:
 - `copy` is an absolute path to copy into the output, through the parser's `copy` hook if it has one. Its sources count for barrels but are not printed.
 - `inline` means Kubb never writes the file. A file that imports from it gets the `Const` or `Type` and the imports its body needs. A type used once, or a bare name, goes in place of the name. Anything else becomes one local declaration, numbered on a clash, such as `Response2`. Importing a `Function` or printed `Code` reports [`KUBB_INLINE_FAILED`](/docs/5.x/reference/diagnostics#kubb-inline-failed), because neither has a body.
 
-The parser's `inline(files)` hook runs before barrels, and only its files absorb inline sources. `parserTs` and `parserTsx` have it. An `InlineLanguage` object as `inline` still works for older parsers but is deprecated.
+The parser's `inline(files)` hook runs before barrels, and only its files absorb inline sources. `parserTs` and `parserTsx` have it.

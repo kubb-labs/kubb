@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createProperty } from './nodes/property.ts'
 import { createSchema } from './nodes/schema.ts'
-import { applyMacros, defineMacro } from './defineMacro.ts'
+import { applyMacros, defineMacro } from './macro.ts'
 
 describe('applyMacros', () => {
   it('orders pre before unmarked before post regardless of list order', () => {

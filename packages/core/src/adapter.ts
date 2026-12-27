@@ -1,8 +1,8 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { InputNode, Macro } from '@kubb/ast'
-import type { ExtensionFactory, ExtensionMeta } from './defineExtension.ts'
+import type { ExtensionFactory, ExtensionMeta } from './extension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
-import type { Harness } from './harness/Harness.ts'
+import type { Harness } from './harness/harness.ts'
 
 /**
  * Source data handed to an adapter's `parse` function. Mirrors the config
@@ -120,7 +120,8 @@ export type Adapter<TOptions extends AdapterType = AdapterType> = {
   validate: (input: string, options?: AdapterValidateOptions) => Promise<void>
   /**
    * Waits for work `parse` left running alongside generation, such as spec validation in a worker thread.
-   * Kubb awaits it before `kubb:build:end`, inside the build's diagnostics scope. Must not reject.
+   * Kubb awaits it before `kubb:build:end`, inside the build's diagnostics scope. A rejection fails the build, and
+   * `kubb:build:end` does not run.
    */
   settle?: () => Promise<void>
   /**

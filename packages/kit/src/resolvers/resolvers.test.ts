@@ -1,6 +1,5 @@
 import { ast } from '@kubb/ast'
-import { createResolver } from '../resolver/createResolver.ts'
-import { Resolver } from '../resolver/resolver.ts'
+import { createResolver, Resolver } from '../resolver/resolver.ts'
 import { describe, expect, it } from 'vitest'
 import { casing } from '../index.ts'
 import { resolverCasedFile } from './resolverCasedFile.ts'

@@ -6,10 +6,9 @@ export { camelCase, pascalCase } from '@internals/utils'
 export { createKubb, hasOutputPasses, Kubb } from './kubb.ts'
 export { logLevel } from './generationResult.ts'
 export { type PrintSummaryOptions, printSummary } from './summary/printSummary.ts'
-export { createRenderer } from './createRenderer.ts'
-export { createStorage } from './createStorage.ts'
-export { defineParser } from './defineParser.ts'
-export { assertPluginOption, definePlugin } from './definePlugin.ts'
+export { createRenderer, defineRenderer } from './renderer.ts'
+export { createStorage, defineStorage } from './storage.ts'
+export { assertPluginOption, definePlugin } from './plugin.ts'
 export { Driver, KubbDriver } from './driver.ts'
 export { checkoutGitInput } from './gitInput.ts'
 export { createHarness, defaultSecurity, Harness, nodeTransport } from './harness/index.ts'
@@ -56,18 +55,11 @@ export type { FileChange, FileChanges, FileStatus, GenerationResult, Versions } 
 export { formatFileRow } from './summary/plainSummary.ts'
 export type { SummaryRenderer } from './summary/summary.ts'
 export type { Report } from './summary/report.ts'
-export type { Renderer, RendererFactory } from './createRenderer.ts'
-export type { Storage } from './createStorage.ts'
+export type { Renderer, RendererFactory } from './renderer.ts'
+export type { Storage } from './storage.ts'
 export type { InputKind } from './input.ts'
-export type {
-  ExtensionDependencies,
-  ExtensionDependency,
-  ExtensionDependencyRecord,
-  ExtensionFactory,
-  ExtensionKind,
-  ExtensionMeta,
-} from './defineExtension.ts'
-export { checkCompatibility, defineExtension, resolveMeta } from './defineExtension.ts'
+export type { ExtensionDependencies, ExtensionDependency, ExtensionDependencyRecord, ExtensionFactory, ExtensionKind, ExtensionMeta } from './extension.ts'
+export { checkCompatibility, defineExtension, resolveMeta } from './extension.ts'
 export { type InstalledPackage, readInstalledPackages } from './installedPackages.ts'
 export { isExtensionManifest, isPackageName, isRegistryEntry, manifestProblems } from './manifest.ts'
 export type {
@@ -82,7 +74,7 @@ export type {
   RegistryIndex,
 } from './manifest.ts'
 export type { Memo, MemoKey, MemoValue } from './memo.ts'
-export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './defineParser.ts'
+export type { InlineHook, InlineResult, Parser, ParserDefinition, ParserFactory } from './parser.ts'
 export type {
   Exclude,
   Filter,
@@ -107,5 +99,5 @@ export type {
   ResolvedPluginOptions,
   ResolvePluginOptions,
   BannerMeta,
-} from './definePlugin.ts'
+} from './plugin.ts'
 export * from './types.ts'

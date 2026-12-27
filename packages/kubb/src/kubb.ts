@@ -1,5 +1,5 @@
 import { createKubb as createCoreKubb, type KubbOptions, type Kubb, type UserConfig } from '@kubb/core'
-import { defineConfig } from './defineConfig.ts'
+import { defineConfig } from './config.ts'
 
 /**
  * Creates a Kubb instance with the same defaults as `defineConfig`.

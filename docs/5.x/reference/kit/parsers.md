@@ -20,7 +20,7 @@ A parser turns a `FileNode` into the source text Kubb writes. Define one with [`
 
 ## Parser definition {#parser-definition}
 
-`build` gets the user's options and returns the parser. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
+Set the [members](#parser-members) next to `meta`. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
 
 ```typescript [parserText.ts]
 import { defineExtension } from 'kubb/kit'
@@ -28,15 +28,14 @@ import { defineExtension } from 'kubb/kit'
 export const parserText = defineExtension({
   kind: 'parser',
   meta: { name: 'text', version: '1.0.0' },
-  build: () => ({
-    extNames: ['.txt'],
-    parse: (file) =>
-      file.sources
-        .flatMap((source) => source.nodes ?? [])
-        .map((node) => (node.kind === 'Text' ? node.value : ''))
-        .join('\n'),
-    print: (...nodes) => nodes.map(String).join('\n'),
-  }),
+  setup: ({ separator = '\n' }: { separator?: string }) => ({ separator }),
+  match: (file) => file.extname === '.txt',
+  parse: (file, { options }) =>
+    file.sources
+      .flatMap((source) => source.nodes ?? [])
+      .map((node) => (node.kind === 'Text' ? node.value : ''))
+      .join(options.separator),
+  print: (...nodes) => nodes.map(String).join('\n'),
 })
 ```
 
@@ -45,16 +44,17 @@ export const parserText = defineExtension({
 
 ### Parser members {#parser-members}
 
-| Member     | Type                                                        | Required | Purpose                                                                                                                                                                                                   |
-| ---------- | ----------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extNames` | `Array<FileNode['extname']> \| undefined`                   | Yes      | Extensions this parser handles. With `undefined`, `parse` never runs.                                                                                                                                     |
-| `parse`    | `(file: FileNode) => string`                                | Yes      | Prints a file's sources, once per file after every plugin. Must be synchronous.                                                                                                                           |
-| `print`    | `(...nodes: TNode[]) => string`                             | Yes      | Prints compiler nodes for plugins, such as `ts.Node` for `parserTs`.                                                                                                                                      |
-| `inline`   | `(files: ReadonlyArray<FileNode>) => InlineResult`          | No       | Once per run, before barrels, moves [inline sources](/docs/5.x/reference/jsx#inline-sources) into their importers. Returns `{ files, virtualPaths, problems }`. An `InlineLanguage` object is deprecated. |
-| `copy`     | `(file: FileNode, source: string) => UserFileNode`          | No       | Describes a `copy` template as nodes, such as `ImportNode`s, for `parse`. Without it, Kubb copies the file as is.                                                                                         |
-| `find`     | `(text: string) => Array<{ name: string; offset: number }>` | No       | Each top-level declaration with its name's UTF-16 offset, so Kubb Studio links code to the spec.                                                                                                          |
+| Member   | Type                                                        | Required | Purpose                                                                                                                                                                                                                                                                  |
+| -------- | ----------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setup`  | `(options: TOptions) => TResolvedOptions`                   | No       | Resolves the user's options for `parse`.                                                                                                                                                                                                                                 |
+| `match`  | `(file: FileNode) => boolean`                               | Yes      | Tells whether this parser prints the file. Check the path or `meta`, such as `file.extname`, since `inline` can change `imports` and `sources`. When several parsers match, the last one in the config wins. A file no parser matches is written as its sources, joined. |
+| `parse`  | `(file: FileNode, context: { options }) => string`          | Yes      | Prints a file's sources, once per file after every plugin. Must be synchronous. `options` is what `setup` returns, or the user's options without `setup`.                                                                                                                |
+| `print`  | `(...nodes: TNode[]) => string`                             | Yes      | Prints compiler nodes for plugins, such as `ts.Node` for `parserTs`.                                                                                                                                                                                                     |
+| `inline` | `(files: ReadonlyArray<FileNode>) => InlineResult`          | No       | Once per run, before barrels, moves [inline sources](/docs/5.x/reference/jsx#inline-sources) into their importers. Returns `{ files, virtualPaths, problems }`.                                                                                                          |
+| `copy`   | `(file: FileNode, source: string) => UserFileNode`          | No       | Describes a `copy` template as nodes, such as `ImportNode`s, for `parse`. Without it, Kubb copies the file as is.                                                                                                                                                        |
+| `find`   | `(text: string) => Array<{ name: string; offset: number }>` | No       | Each top-level declaration with its name's UTF-16 offset, so Kubb Studio links code to the spec.                                                                                                                                                                         |
 
-`parserTs` has `inline` and `find`.
+`parserTs` has `inline`, `copy` and `find`.
 
 ## Parser naming {#parser-naming}
 

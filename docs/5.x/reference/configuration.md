@@ -224,7 +224,7 @@ Turns the input into Kubb's AST. For options, such as `adapterOas({ validate: tr
 ### `parsers`
 
 :::field{type="Array<Parser>"}
-Turn file nodes into source text, each for the extensions in its `extNames`. A passed list, such as `[parserTs(), parserTsx()]` from [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts), replaces the default. Default: `[parserTs(), parserTsx(), parserMd()]`, bundled with `kubb`.
+Turn file nodes into source text, each for the files its `match` accepts. A passed list, such as `[parserTs(), parserTsx()]` from [`@kubb/parser-ts`](/extensions/kubb-labs/parser-ts), replaces the default. Default: `[parserTs(), parserTsx(), parserMd()]`, bundled with `kubb`.
 :::
 
 ### `storage`

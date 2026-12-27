@@ -1,6 +1,6 @@
 import type { BootProgress, CowDisk, CreateKernelOptions, DistroDisk, KernelHandle, NetSpec } from 'unkernel/web'
 import { version } from '../package.json'
-import { createExtensionsStore, type ExtensionsStore, type KeptExtension, type SavedExtension } from './ExtensionsStore.ts'
+import { createExtensionsStore, type ExtensionsStore, type KeptExtension, type SavedExtension } from './extensionsStore.ts'
 import { type Guest, markSaved, packChanges, unpackChanges } from './guestFiles.ts'
 import { createLineSplitter, describeBootProgress, describeDownload, formatMegabytes } from './progress.ts'
 import { fetchSnapshot } from './snapshotCache.ts'

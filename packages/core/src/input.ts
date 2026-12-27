@@ -4,7 +4,7 @@ import { Diagnostics } from './diagnostics.ts'
 import type { Config, Input } from './types.ts'
 import type { Adapter, AdapterParseResult, AdapterSource } from './adapter.ts'
 import { checkoutGitInput, gitInputRegExp } from './gitInput.ts'
-import type { Harness } from './harness/Harness.ts'
+import type { Harness } from './harness/harness.ts'
 
 /**
  * What an `input` value points at, once Kubb has looked at it.

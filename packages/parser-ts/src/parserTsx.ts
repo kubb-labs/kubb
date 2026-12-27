@@ -1,13 +1,18 @@
+import type { FileNode } from '@kubb/ast'
 import { defineExtension } from '@kubb/core'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { createInline } from './inlineFiles.ts'
-import { parserTs, type ParserTsOptions } from './parserTs.ts'
-import type { TsNode } from './utils.ts'
+import { copy, parse, setup } from './parserTs.ts'
+import { findDeclarations, print } from './utils.ts'
+
+function match(file: FileNode): boolean {
+  return file.extname === '.tsx' || file.extname === '.jsx'
+}
 
 /**
- * Kubb parser for `.tsx` and `.jsx` files. Delegates to `parserTs`, since JSX
- * prints as text the same way, so it shares the same `extension` option.
+ * Kubb parser for `.tsx` and `.jsx` files. Prints like `parserTs`, since JSX
+ * prints as text the same way, and takes the same `extension` option.
  *
  * Add to the `parsers` array on `defineConfig` when generating components for
  * React (or any framework that emits JSX).
@@ -27,12 +32,14 @@ import type { TsNode } from './utils.ts'
  * })
  * ```
  */
-export const parserTsx = defineExtension<ParserTsOptions, object, string | TsNode>({
+export const parserTsx = defineExtension({
   kind: 'parser',
   meta: { name: 'tsx', version, compatibility, issues: 'https://github.com/kubb-labs/kubb/issues' },
-  build: (options) => ({
-    ...parserTs(options),
-    extNames: ['.tsx', '.jsx'],
-    inline: createInline({ lang: 'tsx', extNames: ['.tsx', '.jsx'] }),
-  }),
+  setup,
+  match,
+  print,
+  inline: createInline({ lang: 'tsx', match }),
+  parse,
+  find: findDeclarations,
+  copy,
 })

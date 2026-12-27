@@ -3,8 +3,8 @@ import * as http from './http/index.ts'
 import * as ref from './ref/index.ts'
 import * as schema from './schema/index.ts'
 import { mergeRefWithSchema as mergeRef } from './utils/refs.ts'
-import { createPrinter as createPrinterImpl } from './createPrinter.ts'
-import { defineMacro as defineMacroImpl } from './defineMacro.ts'
+import { definePrinter } from './printer.ts'
+import { defineMacro as defineMacroImpl } from './macro.ts'
 import * as macro from './macro/index.ts'
 import * as node from './node/index.ts'
 import * as file from './file/index.ts'
@@ -60,11 +60,11 @@ export const extractStringsFromNodes = node.getText
 /** @deprecated Use `ast.macro.compareOrder`. Removed in Kubb v6. */
 export const compareEnforce = macro.compareOrder
 
-/** @deprecated Use `createPrinter` from `@kubb/kit`. Removed in Kubb v6. */
-export const createPrinter = createPrinterImpl
+/** @deprecated Use `definePrinter` from `@kubb/kit`. Removed in Kubb v6. */
+export const createPrinter: typeof definePrinter = definePrinter
 
 /** @deprecated Use `defineMacro` from `@kubb/kit`. Removed in Kubb v6. */
-export const defineMacro = defineMacroImpl
+export const defineMacro: typeof defineMacroImpl = defineMacroImpl
 
 /** @deprecated Use `ast.macro.apply`. Removed in Kubb v6. */
 export const applyMacros = macro.apply

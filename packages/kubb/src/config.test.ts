@@ -2,8 +2,8 @@ import type { CLIOptions, Parser, UserConfig } from '@kubb/core'
 import { createMockedAdapter, createMockedPlugin } from '@kubb/core/mocks'
 import { pluginBarrel, pluginBarrelName } from '@kubb/plugin-barrel'
 import { describe, expect, expectTypeOf, test } from 'vitest'
-import { createKubb } from './createKubb.ts'
-import { defineConfig } from './defineConfig.ts'
+import { createKubb } from './kubb.ts'
+import { defineConfig } from './config.ts'
 
 type Resolved = UserConfig | Array<UserConfig>
 type ConfigShape = Resolved | Promise<Resolved> | ((cli: CLIOptions) => Promise<Resolved>)

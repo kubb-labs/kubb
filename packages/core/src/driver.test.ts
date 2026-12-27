@@ -5,10 +5,10 @@ import { type Diagnostic, Diagnostics } from './diagnostics.ts'
 import { Driver } from './driver.ts'
 import type { Config, KubbHooks } from './types.ts'
 import type { AdapterParseOptions } from './adapter.ts'
-import type { Plugin, PluginVisitContext } from './definePlugin.ts'
+import type { Plugin, PluginVisitContext } from './plugin.ts'
 import { memo, useKubb } from './composables.ts'
 import { memoryStorage } from './storages/memoryStorage.ts'
-import { createHarness, type Harness } from './harness/Harness.ts'
+import { createHarness, type Harness } from './harness/harness.ts'
 import { Hookable } from './hookable.ts'
 import { checkoutGitInput } from './gitInput.ts'
 
@@ -56,18 +56,22 @@ describe('Driver#setup', () => {
   })
 
   test.each([
-    ['an uncalled factory', [function pluginTs() {}], 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
+    ['an uncalled plugin factory', { plugins: [function pluginTs() {}] }, 'plugins[0] is a function ("pluginTs"), not a plugin.', 'Call it: pluginTs()'],
+    ['an uncalled parser factory', { parsers: [function parserTs() {}] }, 'parsers[0] is a function ("parserTs"), not a parser.', 'Call it: parserTs()'],
+    ['an uncalled adapter factory', { adapter: function adapterOas() {} }, 'adapter is a function ("adapterOas"), not an adapter.', 'Call it: adapterOas()'],
     [
       'a duplicate name',
-      [
-        { name: 'dup', hooks: {} },
-        { name: 'dup', hooks: {} },
-      ],
+      {
+        plugins: [
+          { name: 'dup', hooks: {} },
+          { name: 'dup', hooks: {} },
+        ],
+      },
       'Plugin "dup" appears twice in `plugins`.',
       'Remove the duplicate, or merge its options.',
     ],
-  ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, plugins, message, help) => {
-    const driver = makeDriver(makeConfig({ plugins: plugins as unknown as Array<Plugin> }))
+  ])('setup rejects %s with KUBB_INVALID_PLUGIN_OPTIONS', async (_label, config, message, help) => {
+    const driver = makeDriver(makeConfig(config as unknown as Partial<Config>))
 
     const error = await driver.setup().catch((caught: unknown) => caught)
 

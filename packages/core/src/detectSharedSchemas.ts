@@ -1,4 +1,4 @@
-import { type Harness, resolveHarness } from './harness/Harness.ts'
+import { type Harness, resolveHarness } from './harness/harness.ts'
 import { hash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { memo } from '@internals/utils'

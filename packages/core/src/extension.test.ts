@@ -2,11 +2,10 @@ import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { version } from '../package.json'
 import { memo, useKubb } from './composables.ts'
-import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './defineExtension.ts'
-import { defineParser } from './defineParser.ts'
-import type { Parser } from './defineParser.ts'
-import { definePlugin } from './definePlugin.ts'
-import type { KubbPluginSetupContext, PluginType } from './definePlugin.ts'
+import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './extension.ts'
+import type { Parser } from './parser.ts'
+import { definePlugin } from './plugin.ts'
+import type { KubbPluginSetupContext, PluginType } from './plugin.ts'
 import { Diagnostics } from './diagnostics.ts'
 import { Hookable } from './hookable.ts'
 import { Driver } from './driver.ts'
@@ -69,7 +68,7 @@ describe('checkCompatibility', () => {
   it('skips the Kubb range on a canary build', async () => {
     vi.resetModules()
     vi.doMock('../package.json', () => ({ version: '0.0.0-canary-20261024172631' }))
-    const { checkCompatibility: checkCanary } = await import('./defineExtension.ts')
+    const { checkCompatibility: checkCanary } = await import('./extension.ts')
 
     expect(() => checkCanary({ name: 'plugin-a', compatibility: { kubb: '>=5.8.3' } })).not.toThrow()
     vi.doUnmock('../package.json')
@@ -106,14 +105,6 @@ describe('checkDependencies', () => {
     expect(() => checkDependencies({ name: 'plugin-a', dependencies: { 'plugin-versioned': { version: '^3.0.0', optional: true } }, plugins })).toThrow(
       expect.objectContaining({ diagnostic: expect.objectContaining({ code: Diagnostics.code.incompatibleDependency, plugin: 'plugin-a' }) }),
     )
-  })
-})
-
-describe('defineExtension', () => {
-  it('keeps the literal extNames of a parser whose build takes no options', () => {
-    const parser = defineExtension({ kind: 'parser', meta: { name: 'text' }, build: () => ({ extNames: ['.txt'], parse: () => '', print: () => '' }) })
-
-    expectTypeOf(parser()).toExtend<Parser>()
   })
 })
 
@@ -205,22 +196,21 @@ describe('defineExtension plugin', () => {
 const parserJson = defineExtension<{ pretty?: boolean }, object, string>({
   kind: 'parser',
   meta: { name: 'json', version: '1.0.0' },
-  build(options) {
-    return {
-      extNames: ['.json'],
-      parse: () => (options.pretty ? 'pretty' : 'compact'),
-      print: (...nodes) => nodes.join('\n'),
-    }
+  setup: ({ pretty = false }) => ({ pretty }),
+  match: (file) => file.extname === '.json',
+  parse(_file, { options }) {
+    return this.print(options.pretty ? 'pretty' : 'compact')
   },
+  print: (...nodes) => nodes.join('\n'),
 })
 
 describe('defineExtension parser', () => {
-  it('returns a factory with kind and meta statics that passes the options to build', () => {
+  it('returns a factory with kind and meta statics that passes the options of setup to parse', () => {
     const parser = parserJson({ pretty: true })
 
     expect(parserJson.kind).toBe('parser')
     expect(parserJson.meta).toStrictEqual({ name: 'json', version: '1.0.0' })
-    expect(parser).toMatchObject({ name: 'json', meta: { name: 'json' }, extNames: ['.json'] })
+    expect(parser).toMatchObject({ name: 'json', meta: { name: 'json' } })
     expect(parser.parse({} as never)).toBe('pretty')
     expect(parserJson().parse({} as never)).toBe('compact')
     expect(parser.options).toStrictEqual({ pretty: true })
@@ -231,21 +221,24 @@ describe('defineExtension parser', () => {
     const future = defineExtension({
       kind: 'parser',
       meta: { name: 'future', compatibility: { kubb: '>=99' } },
-      build: () => ({ extNames: undefined, parse: () => '', print: () => '' }),
+      match: () => false,
+      parse: () => '',
+      print: () => '',
     })
     const driver = new Driver(makeConfig({ parsers: [future()] }), { hooks: new Hookable<KubbHooks>() })
 
-    await expect(driver.setup()).rejects.toMatchObject({ diagnostic: { code: Diagnostics.code.incompatibleExtension, plugin: 'future' } })
+    const { diagnostic } = await driver.setup().catch((error) => error)
+
+    expect(diagnostic).toMatchObject({ code: Diagnostics.code.incompatibleExtension })
+    expect(diagnostic).not.toHaveProperty('plugin')
   })
 })
 
-describe('deprecated definers', () => {
-  it('definePlugin and defineParser return the same factory as defineExtension', () => {
+describe('definePlugin', () => {
+  it('returns the same factory as defineExtension', () => {
     const plugin = definePlugin({ meta: { name: 'plugin-text' } })
-    const parser = defineParser({ meta: { name: 'text' }, build: () => ({ extNames: undefined, parse: () => '', print: () => '' }) })
 
-    expect([plugin.kind, parser.kind]).toStrictEqual(['plugin', 'parser'])
+    expect(plugin.kind).toBe('plugin')
     expect(plugin().meta).toStrictEqual(defineExtension({ kind: 'plugin', meta: { name: 'plugin-text' } })().meta)
-    expect(parser()).toMatchObject({ name: 'text', meta: { name: 'text' } })
   })
 })

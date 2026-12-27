@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { createImport } from './nodes/file.ts'
 import { createProperty } from './nodes/property.ts'
 import { createSchema } from './nodes/schema.ts'
-import type { PrinterFactoryOptions } from './createPrinter.ts'
-import { createPrinter } from './createPrinter.ts'
+import type { PrinterFactoryOptions } from './printer.ts'
+import { definePrinter } from './printer.ts'
 
-describe('createPrinter', () => {
+describe('definePrinter', () => {
   it('dispatches print() to the matching node handler and returns null when none matches', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
 
-    const zodPrinter = createPrinter<P>(() => ({
+    const zodPrinter = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {
@@ -29,7 +29,7 @@ describe('createPrinter', () => {
   it('exposes resolved options on this.options inside handlers', () => {
     type P = PrinterFactoryOptions<'zod', { prefix?: string }, string>
 
-    const zodPrinter = createPrinter<P>((options) => {
+    const zodPrinter = definePrinter<P>((options) => {
       const { prefix = 'z' } = options
       return {
         name: 'zod',
@@ -50,7 +50,7 @@ describe('createPrinter', () => {
   it('dispatches nested nodes through overrides when a base handler recurses', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
 
-    const zodPrinter = createPrinter<P>(() => ({
+    const zodPrinter = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {
@@ -85,7 +85,7 @@ describe('createPrinter', () => {
   it('returns null from this.base() when no base handler exists for the type', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
 
-    const zodPrinter = createPrinter<P>(() => ({
+    const zodPrinter = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {},
@@ -103,7 +103,7 @@ describe('createPrinter', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
     const codec = createImport({ name: ['myCodec'], path: 'my-codec/zod' })
 
-    const build = createPrinter<P>(() => ({
+    const build = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {
@@ -143,7 +143,7 @@ describe('createPrinter', () => {
     })
 
     it('reach the child without leaking to siblings or the parent', () => {
-      const printer = createPrinter<P>(() => ({
+      const printer = definePrinter<P>(() => ({
         name: 'zod',
         options: { depth: 0 },
         nodes: {
@@ -162,7 +162,7 @@ describe('createPrinter', () => {
     })
 
     it('are honored by this.base and seen by an override reading this.options', () => {
-      const printer = createPrinter<P>(() => ({
+      const printer = definePrinter<P>(() => ({
         name: 'zod',
         options: { depth: 0 },
         nodes: {
@@ -184,7 +184,7 @@ describe('createPrinter', () => {
     })
 
     it('merge over this.options as the handler last set it', () => {
-      const printer = createPrinter<P>(() => ({
+      const printer = definePrinter<P>(() => ({
         name: 'zod',
         options: { depth: 0 },
         nodes: {
@@ -202,7 +202,7 @@ describe('createPrinter', () => {
     })
 
     it('reach the public transform and print through with()', () => {
-      const printer = createPrinter<P>(() => ({
+      const printer = definePrinter<P>(() => ({
         name: 'zod',
         options: { depth: 0 },
         nodes: {
@@ -225,7 +225,7 @@ describe('createPrinter', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
     const parents: Array<string | undefined> = []
 
-    const printer = createPrinter<P>(() => ({
+    const printer = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {
@@ -254,7 +254,7 @@ describe('createPrinter', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
     const codec = createImport({ name: ['myCodec'], path: 'my-codec/zod' })
 
-    const printer = createPrinter<P>(() => ({
+    const printer = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {
@@ -276,7 +276,7 @@ describe('createPrinter', () => {
   it('merges options with with() without rerunning the builder', () => {
     type P = PrinterFactoryOptions<'zod', { prefix?: string }, string>
     let builds = 0
-    const printer = createPrinter<P>((options) => {
+    const printer = definePrinter<P>((options) => {
       builds++
       return {
         name: 'zod',
@@ -301,7 +301,7 @@ describe('createPrinter', () => {
     type P = PrinterFactoryOptions<'zod', object, string>
     const seen: Array<boolean> = []
 
-    const printer = createPrinter<P>(() => ({
+    const printer = definePrinter<P>(() => ({
       name: 'zod',
       options: {},
       nodes: {

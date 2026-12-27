@@ -3,7 +3,7 @@ import { type Config, createKubb, Hookable, type KubbHooks, memoryStorage, type 
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, it } from 'vitest'
 import { addGenerator, setMacros } from './composables.ts'
-import { defineExtension } from './defineExtension.ts'
+import { defineExtension } from './extension.ts'
 import type { Generator } from './types.ts'
 
 async function build({ schemas = [], operations = [] }: { schemas?: Array<SchemaNode>; operations?: Array<OperationNode> }, plugin: Plugin) {
