@@ -1,25 +1,20 @@
-import { defineExtension } from '@kubb/core'
-import type { AdapterParseOptions, AdapterParseResult, AdapterValidateOptions } from '@kubb/core'
-import { ast, Diagnostics } from '@kubb/kit'
-import type { AdapterSource, Harness } from '@kubb/kit'
+import { ast, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
+import type { AdapterContext } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
 import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
 import { buildDiscriminatorChildMap, patchDiscriminatorNode } from './emit/discriminator/propagate.ts'
 import type { DiscriminatorTarget } from './emit/discriminator/propagate.ts'
-import { assertDocument, parseFromConfig, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
+import { upgradeDocument, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
 import { getSchemas } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
 import { getExternalDocs, pickExtensions, pickStrings } from './oas.ts'
-import { camelCasePathParams, getOperations, parseOperation } from './operation.ts'
-import type { ParseFn } from './emit/parseSchema.ts'
+import { getOperations, parseOperation } from './operation.ts'
 import { createSchemaParser } from './schemaParser.ts'
-import { collectInlineEnums, refPromotedEnums } from './promoteEnums.ts'
-import { createRefs, type Refs } from './refs.ts'
+import { createRefs } from './refs.ts'
 import { groupUnsupportedFormats, scanSchema } from './schemaDiagnostics.ts'
-import { locate } from './sourceLocator.ts'
 import type { AdapterOas, AdapterOasResolvedOptions, Document, SchemaObject } from './types.ts'
 
 /**
@@ -27,186 +22,39 @@ import type { AdapterOas, AdapterOasResolvedOptions, Document, SchemaObject } fr
  */
 export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
-type InputCacheEntry = {
-  promise: Promise<ast.InputNode>
-  sources: Array<string>
-  document: Document | null
-  harness?: Harness
+function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
+  const { contentType, server, discriminator } = options
+  const refs = createRefs(document)
+  const { schemas, renames, pointers } = getSchemas(document, { contentType }, refs)
+  const parseSchema = createSchemaParser({ document, refs, renames, options, discriminatorMode: discriminator }).parse
+
+  const schemaNodes: Array<ast.SchemaNode> = []
+  const discriminatorParents: Array<ast.SchemaNode> = []
+  // A pure alias is named after its target, so read that before it gets its own name.
+  const aliases = new Map<string, string>()
+  for (const [name, schema] of Object.entries(schemas)) {
+    const parsed = parseSchema({ schema, name })
+    const node = { ...parsed, name, pointer: pointers.get(name) }
+    schemaNodes.push(node)
+    scanSchema(node)
+    if (parsed.type === 'ref' && parsed.name && parsed.name !== name) aliases.set(name, parsed.name)
+    if (discriminator === 'propagate' && isDiscriminatorParent(schema)) discriminatorParents.push(node)
+  }
+  const discriminatorChildMap = buildDiscriminatorChildMap(discriminatorParents)
+
+  const input = ast.factory.createInput({
+    operations: getOperations(document, refs).map((operation) => parseOperation({ operation, document, refs, contentType, options, parseSchema })),
+    schemas: schemaNodes,
+    meta: toInputMeta({ document, server, authSchemes: toAuthSchemes(document.components?.securitySchemes, refs) }),
+  })
+  const node = ast.macro.apply(input, getMacros(options))
+
+  // The enums are out by now, so one that an alias copies or a discriminator replaces keeps its place in the output.
+  return { ...node, schemas: resolveSchemaNodes({ schemas: node.schemas, aliases, discriminatorChildMap }) }
 }
 
-type AdapterSettings = Pick<AdapterOasResolvedOptions, 'validate' | 'contentType' | 'server' | 'discriminator' | 'enums' | 'pathParamsCasing'>
-
-type ParserOptions = Omit<AdapterOasResolvedOptions, keyof AdapterSettings | 'macros'>
-
-type ParseInputContext = {
-  document: Document
-  refs: Refs
-  schemas: Record<string, SchemaObject>
-  pointers: Map<string, string>
-  parseSchema: ParseFn
-}
-
-type ParsedSchemas = {
-  parsedByName: Map<string, ast.SchemaNode>
-  refAliasMap: Map<string, ast.RefSchemaNode>
-  discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null
-}
-
-class Adapter {
-  readonly locate = locate
-  readonly macros: AdapterOasResolvedOptions['macros']
-  readonly #settings: AdapterSettings
-  readonly #parserOptions: ParserOptions
-  #document: Document | null = null
-  #sources: Array<string> = []
-  readonly #pendingValidations: Array<Promise<void>> = []
-
-  // One cache per source: reusing one adapter instance across a `defineConfig` array must parse
-  // each config's spec instead of replaying the first one, and a repeat `.parse()` call for the
-  // same source must not redo the work. The `$ref` memo lives inside the `Refs` instance created
-  // fresh for each document, scoped to this one pass.
-  readonly #inputCache = new WeakMap<AdapterSource, InputCacheEntry>()
-
-  constructor({ validate, contentType, server, discriminator, enums, pathParamsCasing, macros, ...parserOptions }: AdapterOasResolvedOptions) {
-    this.macros = macros
-    this.#settings = { validate, contentType, server, discriminator, enums, pathParamsCasing }
-    this.#parserOptions = parserOptions
-  }
-
-  /**
-   * @deprecated Read `document` from the result of `parse`. It follows the last parse. Removed in Kubb v6.
-   */
-  get document(): Document | null {
-    return this.#document
-  }
-
-  /**
-   * @deprecated Read `sources` from the result of `parse`. It follows the last parse. Removed in Kubb v6.
-   */
-  get sources(): Array<string> {
-    return this.#sources
-  }
-
-  // Arrow properties, so an adapter that a user spreads or destructures keeps its methods.
-  validate = async (input: string, options?: AdapterValidateOptions): Promise<void> => {
-    const document = await parseFromConfig({ type: 'path', path: input }, [], { harness: options?.harness })
-    assertDocument(document)
-    await validateDocument(document, options)
-  }
-
-  settle = async (): Promise<void> => {
-    await Promise.all(this.#pendingValidations.splice(0))
-  }
-
-  /**
-   * Returns the AST with the document and the files this call read, so two overlapping parses on one instance each
-   * get their own.
-   */
-  parse = async (source: AdapterSource, options?: AdapterParseOptions): Promise<AdapterParseResult<Document>> => {
-    const entry = this.#start(source, options)
-    const node = await entry.promise
-    return { node, document: entry.document, sources: entry.sources }
-  }
-
-  // Starts a parse, or returns the cached one for `source`. The deprecated `document` and `sources` getters follow the last call.
-  #start(source: AdapterSource, { signal, harness }: AdapterParseOptions = {}): InputCacheEntry {
-    signal?.throwIfAborted()
-    const cached = this.#cached({ source, harness })
-    if (cached) {
-      this.#sources = cached.sources
-      this.#document = cached.document
-      return cached
-    }
-
-    const read: Array<string> = []
-    this.#sources = read
-    const entry = { sources: read, document: null as Document | null, harness }
-    const promise = (async () => {
-      const document = await parseFromConfig(source, read, { harness, signal })
-      signal?.throwIfAborted()
-      assertDocument(document)
-      if (this.#settings.validate) this.#pendingValidations.push(validateDocumentInWorker(document))
-      entry.document = document
-      this.#document = document
-
-      const refs = createRefs(document)
-      const { schemas, renames, pointers } = getSchemas(document, { contentType: this.#settings.contentType }, refs)
-      const parseSchema = createSchemaParser({
-        document,
-        refs,
-        renames,
-        options: this.#parserOptions,
-        discriminatorMode: this.#settings.discriminator,
-      }).parse
-
-      return groupUnsupportedFormats(() => this.#parseInput({ document, refs, schemas, pointers, parseSchema }))
-    })().catch((error: unknown) => {
-      // A canceled parse must not poison the cache: the next call with the same source needs a fresh attempt.
-      if (signal?.aborted) this.#inputCache.delete(source)
-      throw error
-    })
-    const started = Object.assign(entry, { promise })
-    this.#inputCache.set(source, started)
-    return started
-  }
-
-  // A parse with another `harness` may read different sources, so it does not reuse the cached one.
-  #cached({ source, harness }: { source: AdapterSource } & Pick<AdapterParseOptions, 'harness'>): InputCacheEntry | undefined {
-    const cached = this.#inputCache.get(source)
-    return cached?.harness === harness ? cached : undefined
-  }
-
-  /**
-   * Parses every schema and operation once, resolving ref aliases and discriminator children from that same pass.
-   */
-  #parseInput({ document, refs, schemas, pointers, parseSchema }: ParseInputContext): ast.InputNode {
-    const { contentType, server, enums, pathParamsCasing } = this.#settings
-    const parserOptions = this.#parserOptions
-    const parsed = this.#parseSchemas({ schemas, pointers, parseSchema })
-
-    const operationNodes = getOperations(document, refs).map((operation) => {
-      const node = parseOperation({ operation, document, refs, contentType, options: parserOptions, parseSchema })
-      return pathParamsCasing === 'camelcase' ? camelCasePathParams(node) : node
-    })
-
-    const promotedEnums = enums === 'root' ? collectInlineEnums([...parsed.parsedByName.values(), ...operationNodes], new Set(Object.keys(schemas))) : null
-
-    const schemaNodes = resolveSchemaNodes({ names: Object.keys(schemas), parsed, promotedEnums })
-
-    const operations = promotedEnums ? operationNodes.map((node) => refPromotedEnums(node, promotedEnums!)) : operationNodes
-
-    const authSchemes = toAuthSchemes(document.components?.securitySchemes, refs)
-
-    return ast.factory.createInput({
-      schemas: schemaNodes,
-      operations,
-      meta: toInputMeta({ document, server, authSchemes }),
-    })
-  }
-
-  #parseSchemas({ schemas, pointers, parseSchema }: Omit<ParseInputContext, 'document' | 'refs'>): ParsedSchemas {
-    const { discriminator } = this.#settings
-    const parsedByName = new Map<string, ast.SchemaNode>()
-    const refAliasMap = new Map<string, ast.RefSchemaNode>()
-    const discriminatorParentNodes: Array<ast.SchemaNode> = []
-
-    for (const [name, schema] of Object.entries(schemas)) {
-      const node = { ...parseSchema({ schema, name }), pointer: pointers.get(name) }
-      parsedByName.set(name, node)
-      scanSchema(node)
-      if (node.type === 'ref' && node.name) {
-        refAliasMap.set(name, node)
-      }
-      if (discriminator === 'propagate' && isDiscriminatorParent(schema)) {
-        discriminatorParentNodes.push(node)
-      }
-    }
-
-    const discriminatorChildMap: Map<string, Array<DiscriminatorTarget>> | null =
-      discriminatorParentNodes.length > 0 ? buildDiscriminatorChildMap(discriminatorParentNodes) : null
-
-    return { parsedByName, refAliasMap, discriminatorChildMap }
-  }
+function getMacros({ pathParamsCasing, enums }: Pick<AdapterOasResolvedOptions, 'pathParamsCasing' | 'enums'>): Array<ast.Macro> {
+  return [...(pathParamsCasing === 'camelcase' ? [macroCamelCasePathParams] : []), ...(enums === 'root' ? [macroRootEnums] : [])]
 }
 
 /**
@@ -223,25 +71,28 @@ function isDiscriminatorParent(schema: unknown, seen = new WeakSet<object>()): b
   return Object.values(schema).some((value) => isDiscriminatorParent(value, seen))
 }
 
+/**
+ * Replaces each schema that is only a `$ref` with a copy of its target, and patches the discriminator children.
+ */
 function resolveSchemaNodes({
-  names,
-  parsed: { parsedByName, refAliasMap, discriminatorChildMap },
-  promotedEnums,
+  schemas,
+  aliases,
+  discriminatorChildMap,
 }: {
-  names: Array<string>
-  parsed: ParsedSchemas
-  promotedEnums: Map<string, ast.SchemaNode> | null
+  schemas: Array<ast.SchemaNode>
+  aliases: Map<string, string>
+  discriminatorChildMap: Map<string, Array<DiscriminatorTarget>>
 }): Array<ast.SchemaNode> {
-  // A collapsed single-member `allOf` is named after the wrapper, so the target comes from `ref`.
-  const aliasTargetOf = (name: string) => {
-    const node = refAliasMap.get(name)
-    return node?.ref ? ast.ref.getName(node.ref) : node?.name
+  const nodeByName = new Map(schemas.map((node) => [node.name!, node]))
+  const refTargetOf = (name: string) => {
+    const ref = ast.schema.narrow(nodeByName.get(name), 'ref')?.ref
+    return ref ? ast.ref.getName(ref) : undefined
   }
 
   // A chain of pure aliases that leads back to `name` has no target to print, so it becomes `unknown`.
   function isAliasCycle(name: string): boolean {
     const seen = new Set([name])
-    for (let next = aliasTargetOf(name); next; next = aliasTargetOf(next)) {
+    for (let next = refTargetOf(name); next; next = refTargetOf(next)) {
       if (next === name) return true
       if (seen.has(next)) return false
       seen.add(next)
@@ -249,20 +100,15 @@ function resolveSchemaNodes({
     return false
   }
 
-  const schemaNodes: Array<ast.SchemaNode> = promotedEnums ? [...promotedEnums.values()] : []
-  for (const name of names) {
-    const aliasTarget = refAliasMap.get(name)?.name
-    const aliased = aliasTarget ? parsedByName.get(aliasTarget) : undefined
-    const parsed = parsedByName.get(name)!
-    const discriminants = discriminatorChildMap?.get(name) ?? []
-    // A discriminator child that is only an alias keeps its patched node, so the alias target is not copied in its place.
-    const resolved =
-      aliased && !discriminants.length ? { ...aliased, name, pointer: parsed.pointer } : { ...discriminants.reduce(patchDiscriminatorNode, parsed), name }
-    const node = isAliasCycle(name) ? createCycleNode(name, parsed.pointer) : resolved
+  return [...nodeByName].map(([name, node]) => {
+    if (isAliasCycle(name)) return createCycleNode(name, node.pointer)
+    const patches = discriminatorChildMap.get(name)
+    // A discriminator child that is only an alias stays a ref, since the patch must not change the target.
+    if (patches) return patches.reduce(patchDiscriminatorNode, node)
+    const target = nodeByName.get(aliases.get(name) ?? '')
 
-    schemaNodes.push(promotedEnums ? refPromotedEnums(node, promotedEnums) : node)
-  }
-  return schemaNodes
+    return target ? { ...target, name, pointer: node.pointer } : node
+  })
 }
 
 function createCycleNode(name: string, pointer: string | undefined): ast.SchemaNode {
@@ -289,7 +135,15 @@ function toInfoMeta(info: Document['info']) {
   }
 }
 
-function toInputMeta({ document, server, authSchemes }: { document: Document; server: AdapterSettings['server']; authSchemes: Array<ast.AuthScheme> }) {
+function toInputMeta({
+  document,
+  server,
+  authSchemes,
+}: {
+  document: Document
+  server: AdapterOasResolvedOptions['server']
+  authSchemes: Array<ast.AuthScheme>
+}) {
   return {
     ...toInfoMeta(document.info),
     externalDocs: getExternalDocs(document.externalDocs),
@@ -346,5 +200,11 @@ export const adapterOas = defineExtension<AdapterOas>({
     enumSuffix = DEFAULT_PARSER_OPTIONS.enumSuffix,
     emptySchemaType = unknownType || DEFAULT_PARSER_OPTIONS.emptySchemaType,
   }) => ({ validate, contentType, server, discriminator, enums, pathParamsCasing, macros, dateType, integerType, unknownType, emptySchemaType, enumSuffix }),
-  build: (options) => new Adapter(options),
+  match: (value) => 'openapi' in value || 'swagger' in value,
+  upgrade: upgradeDocument,
+  validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),
+  parse({ document, options, waitUntil }) {
+    if (options.validate) waitUntil(validateDocumentInWorker(document.value))
+    return groupUnsupportedFormats(() => parseInput({ document, options }))
+  },
 })

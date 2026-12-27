@@ -19,14 +19,14 @@ navigation:
 
 `kind` picks the type of extension, and the other definition fields follow from it:
 
-|                   | [Plugin](/docs/5.x/reference/kit/plugins)                                                 | [Adapter](/docs/5.x/reference/kit/adapters)                         | [Parser](/docs/5.x/reference/kit/parsers) |
-| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------- |
-| `kind`            | `'plugin'`                                                                                | `'adapter'`                                                         | `'parser'`                                |
-| Config field      | `plugins`                                                                                 | `adapter`                                                           | `parsers`                                 |
-| Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, `build`                                            | `meta`, `build`                           |
-| Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options. `build` gets what `setup` returns. | The user's options, or `{}`               |
-| Returns           | The resolved options, from `setup`                                                        | The document and its methods, from `build`                          | The parser methods, from `build`          |
-| Runs              | Once per build, after the adapter                                                         | First                                                               | Last, as Kubb writes each file            |
+|                   | [Plugin](/docs/5.x/reference/kit/plugins)                                                 | [Adapter](/docs/5.x/reference/kit/adapters)                                          | [Parser](/docs/5.x/reference/kit/parsers) |
+| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `kind`            | `'plugin'`                                                                                | `'adapter'`                                                                          | `'parser'`                                |
+| Config field      | `plugins`                                                                                 | `adapter`                                                                            | `parsers`                                 |
+| Definition fields | `meta`, `setup`, `dependencies`, `enforce`, `hooks`                                       | `meta`, `setup`, `match`, `parse`, `read`, `upgrade`, `validate`                     | `meta`, `build`                           |
+| Receives          | The user's options and the [setup context](/docs/5.x/reference/kit/plugins#setup-context) | `setup` gets the user's options. `parse` gets the document and the resolved options. | The user's options, or `{}`               |
+| Returns           | The resolved options, from `setup`                                                        | The nodes, from `parse`                                                              | The parser methods, from `build`          |
+| Runs              | Once per build, after the adapter                                                         | First                                                                                | Last, as Kubb writes each file            |
 
 ## `meta` {#meta}
 

@@ -102,15 +102,17 @@ A macro is a named transform that rewrites nodes before printing. `defineMacro` 
 | `ast.macro.apply`        | The tree after running the macros                                      |
 | `ast.macro.compareOrder` | Compares two `enforce` values for a sort: `'pre'` first, `'post'` last |
 
-| Built-in macro from `kubb/kit`    | Does                                                      |
-| --------------------------------- | --------------------------------------------------------- |
-| `macroDedupeUnion`                | Drops repeated union members, ignoring the source pointer |
-| `macroDiscriminatorEnum(options)` | Turns a discriminator property into an enum of its values |
-| `macroEnumName(options)`          | Names an inline enum from its parent and property         |
+| Built-in macro from `kubb/kit`    | Does                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `macroDedupeUnion`                | Drops repeated union members, ignoring the source pointer                    |
+| `macroDiscriminatorEnum(options)` | Turns a discriminator property into an enum of its values                    |
+| `macroEnumName(options)`          | Names an inline enum from its parent and property                            |
+| `macroCamelCasePathParams`        | Renames path parameters to camelCase. Skips an operation with a `matrix` one |
+| `macroRootEnums`                  | Moves each named inline enum to the top level. Adapter only                  |
 
 ### Macro options and callbacks {#macro-options-and-callbacks}
 
-A macro has the callbacks of an [`ast.node`](#visitors) visitor. `match` returning `false` skips a node. Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument, and returns a replacement node, or `undefined` or `null` to keep the original.
+A macro has the callbacks of an [`ast.node`](#visitors) visitor. `match` returning `false` skips a node. Each callback gets the visitor context, with the node's `parent`, as `this` and as its second argument, and returns a replacement node, or `undefined` or `null` to keep the original. The `input` callback runs only for the macros of an adapter, since a plugin gets one schema or operation at a time.
 
 ```typescript [Type definition]
 type Macro = {

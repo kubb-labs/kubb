@@ -1,10 +1,7 @@
-import { ast } from '@kubb/ast'
 import { createMockedAdapter } from '@kubb/core/mocks'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { version } from '../package.json'
 import { memo, useKubb } from './composables.ts'
-import { createAdapter } from './createAdapter.ts'
-import type { AdapterFactoryOptions } from './createAdapter.ts'
 import { checkCompatibility, checkDependencies, defineExtension, resolveMeta } from './defineExtension.ts'
 import { defineParser } from './defineParser.ts'
 import type { Parser } from './defineParser.ts'
@@ -242,68 +239,13 @@ describe('defineExtension parser', () => {
   })
 })
 
-type TextAdapter = AdapterFactoryOptions<'text', { strict?: boolean }, { strict: boolean; mode: 'strict' | 'loose' }, string>
-
-const adapterText = defineExtension<TextAdapter>({
-  kind: 'adapter',
-  meta: { name: 'text', version: '1.0.0' },
-  setup: ({ strict = true }) => ({ strict, mode: strict ? 'strict' : 'loose' }),
-  build(options) {
-    let document: string | null = null
-    return {
-      get document() {
-        return document
-      },
-      async parse() {
-        document = options.mode
-        return { node: ast.factory.createInput(), document }
-      },
-      async validate() {},
-    }
-  },
-})
-
-describe('defineExtension adapter', () => {
-  it('builds from the options setup resolved, and keeps the raw options on the adapter', async () => {
-    const adapter = adapterText({ strict: false })
-
-    expect(adapter).toMatchObject({ name: 'text', meta: { name: 'text' }, options: { strict: false } })
-    expect(adapterText().options).toStrictEqual({})
-    await adapter.parse({ type: 'data', data: '' })
-    expect(adapter.document).toBe('loose')
-  })
-
-  it('keeps getters on the built adapter live', async () => {
-    const adapter = adapterText()
-
-    expect(adapter.document).toBeNull()
-    await adapter.parse({ type: 'data', data: '' })
-    expect(adapter.document).toBe('strict')
-  })
-
-  it("uses the user's options as the resolved options without setup", () => {
-    const adapter = defineExtension<AdapterFactoryOptions<'plain', { strict?: boolean }>>({
-      kind: 'adapter',
-      meta: { name: 'plain' },
-      build: () => ({ document: null, parse: () => ({ node: ast.factory.createInput(), document: null }), validate: async () => {} }),
-    })({ strict: true })
-
-    expect(adapter.options).toStrictEqual({ strict: true })
-  })
-})
-
 describe('deprecated definers', () => {
-  it('definePlugin, defineParser, and createAdapter return the same factory as defineExtension', () => {
+  it('definePlugin and defineParser return the same factory as defineExtension', () => {
     const plugin = definePlugin({ meta: { name: 'plugin-text' } })
     const parser = defineParser({ meta: { name: 'text' }, build: () => ({ extNames: undefined, parse: () => '', print: () => '' }) })
-    const adapter = createAdapter({
-      meta: { name: 'text' },
-      build: () => ({ document: null, parse: () => ({ node: ast.factory.createInput(), document: null }), validate: async () => {} }),
-    })
 
-    expect([plugin.kind, parser.kind, adapter.kind]).toStrictEqual(['plugin', 'parser', 'adapter'])
+    expect([plugin.kind, parser.kind]).toStrictEqual(['plugin', 'parser'])
     expect(plugin().meta).toStrictEqual(defineExtension({ kind: 'plugin', meta: { name: 'plugin-text' } })().meta)
     expect(parser()).toMatchObject({ name: 'text', meta: { name: 'text' } })
-    expect(adapter()).toMatchObject({ name: 'text', meta: { name: 'text' } })
   })
 })

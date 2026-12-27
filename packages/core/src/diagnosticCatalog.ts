@@ -54,9 +54,8 @@ const diagnosticCatalog = {
   invalidDocument: {
     code: 'KUBB_INVALID_DOCUMENT',
     title: 'Invalid document',
-    cause:
-      'The `input` cannot be read as an OpenAPI or Swagger document: its JSON or YAML has a syntax error, it declares no `openapi` or `swagger` version field, or its version cannot be upgraded to OpenAPI 3.1.',
-    fix: 'Fix the syntax at the reported line, and check that `input` points at the spec and not an HTML page. Point `input` at a Swagger 2.0 or OpenAPI 3.0, 3.1, or 3.2 document, and check that a passed object is the spec itself rather than a wrapper around it.',
+    cause: 'The `input` has a syntax error, or the adapter cannot read it. `adapterOas` needs an `openapi` or `swagger` version it can upgrade to OpenAPI 3.1.',
+    fix: 'Fix the syntax at the reported line, and check that `input` points at the spec and not an HTML page. For `adapterOas`, point `input` at a Swagger 2.0 or OpenAPI 3.0, 3.1, or 3.2 document. For another spec, set its `adapter`. Check that a passed object is the spec itself rather than a wrapper around it.',
   },
   invalidSpec: {
     code: 'KUBB_INVALID_SPEC',

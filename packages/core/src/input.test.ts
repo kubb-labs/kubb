@@ -1,4 +1,4 @@
-import { ast, defineMacro, type InputNode } from '@kubb/ast'
+import { ast, defineMacro } from '@kubb/ast'
 import { describe, expect, it } from 'vitest'
 import { Diagnostics } from './diagnostics.ts'
 import { getInputKind, inputToAdapterSource, parseAdapterSource } from './input.ts'
@@ -63,38 +63,15 @@ describe('inputToAdapterSource', () => {
 describe('parseAdapterSource', () => {
   const source = { type: 'data', data: '' } as const
 
-  it('reads the document and sources from the parse result, not from the last-parse getters', async () => {
-    const input = ast.factory.createInput()
-    const adapter = {
-      ...createMockedAdapter({ parse: async () => ({ node: input, document: 'own', sources: ['/own.yaml'] }) }),
-      sources: ['/stale.yaml'],
-    }
-
-    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: 'own', sources: ['/own.yaml'] })
-  })
-
-  it('falls back to the getters right after parse for an adapter that returns a bare node', async () => {
-    const input = ast.factory.createInput()
-    const sources: Array<string> = []
-    const parse = async () => {
-      sources.push('/spec.yaml')
-      return input
-    }
-    const adapter = { ...createMockedAdapter({ parse }), sources }
-
-    await expect(parseAdapterSource({ adapter, source })).resolves.toStrictEqual({ node: input, document: null, sources: ['/spec.yaml'] })
-  })
-
-  it.each([
-    ['a parse result', (node: InputNode) => ({ node, document: null, sources: [] })],
-    ['a bare node', (node: InputNode) => node],
-  ])('runs the adapter macros in order on %s', async (_name, toResult) => {
+  it('returns the document and sources of the parse, with the adapter macros run in order', async () => {
     const input = ast.factory.createInput({ operations: [ast.factory.createOperation({ operationId: 'getPet', method: 'GET', path: '/pet' })] })
     const append = (suffix: string) => defineMacro({ name: suffix, operation: (node) => ({ ...node, operationId: `${node.operationId}${suffix}` }) })
-    const adapter = { ...createMockedAdapter({ parse: async () => toResult(input) }), macros: [append('A'), append('B')] }
+    const parse = async () => ({ node: input, document: 'own', sources: ['/own.yaml'] })
+    const adapter = { ...createMockedAdapter({ parse }), macros: [append('A'), append('B')] }
 
-    const { node } = await parseAdapterSource({ adapter, source })
+    const { node, ...rest } = await parseAdapterSource({ adapter, source })
 
+    expect(rest).toStrictEqual({ document: 'own', sources: ['/own.yaml'] })
     expect(node.operations[0]?.operationId).toBe('getPetAB')
     expect(input.operations[0]?.operationId).toBe('getPet')
   })

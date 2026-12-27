@@ -1,4 +1,4 @@
-import type { AdapterFactoryOptions, ast } from '@kubb/kit'
+import type { AdapterType, ast } from '@kubb/kit'
 import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import type { ParserOptions } from './parserOptions.ts'
@@ -281,4 +281,4 @@ export type AdapterOasResolvedOptions = {
 /**
  * `@kubb/core` adapter factory type for the OpenAPI adapter.
  */
-export type AdapterOas = AdapterFactoryOptions<'oas', AdapterOasOptions, AdapterOasResolvedOptions, Document>
+export type AdapterOas = AdapterType<'oas', AdapterOasOptions, AdapterOasResolvedOptions, Document>

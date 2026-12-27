@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Diagnostics } from '@kubb/kit'
-import { assertInputExists, resolveSource } from './source.ts'
+import { assertInputExists, loadSource } from './source.ts'
 
 function codeOf(error: unknown): string | undefined {
   return Diagnostics.isError(error) ? error.diagnostic.code : undefined
 }
 
-describe('resolveSource', () => {
+describe('loadSource', () => {
   it.each([
     [401, 'Kubb sends no credentials'],
     [404, 'Open it in a browser'],
@@ -17,8 +17,8 @@ describe('resolveSource', () => {
     const url = 'https://specs.example.com/schemas/Pet.yaml'
 
     try {
-      await resolveSource(url)
-      expect.unreachable('expected resolveSource to throw')
+      await loadSource(url)
+      expect.unreachable('expected loadSource to throw')
     } catch (error) {
       expect(codeOf(error)).toBe(Diagnostics.code.inputRequestFailed)
       expect(Diagnostics.isError(error) && error.diagnostic.message).toContain(`HTTP ${status}`)
@@ -32,8 +32,8 @@ describe('resolveSource', () => {
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(failure)
 
     try {
-      await resolveSource('http://localhost:8000/api/schema/')
-      expect.unreachable('expected resolveSource to throw')
+      await loadSource('http://localhost:8000/api/schema/')
+      expect.unreachable('expected loadSource to throw')
     } catch (error) {
       expect(codeOf(error)).toBe(Diagnostics.code.inputUnreachable)
       expect(Diagnostics.isError(error) && error.diagnostic.message).toBe('Cannot reach http://localhost:8000/api/schema/: connect ECONNREFUSED 127.0.0.1:8000')
@@ -54,20 +54,20 @@ describe('resolveSource', () => {
   ])('parses $title', async ({ body, url }) => {
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }))
 
-    await expect(resolveSource(url)).resolves.toStrictEqual({ openapi: '3.1.0', paths: {} })
+    await expect(loadSource(url)).resolves.toStrictEqual({ openapi: '3.1.0', paths: {} })
   })
 
   it('keeps the YAML parser, and its duplicate-key error, for a .yaml URL with a query string', async () => {
     const body = '{"openapi":"3.1.0","paths":{"/pets":{},"/pets":{}}}'
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }))
 
-    const error = await resolveSource('https://specs.example.com/openapi.yaml?rev=1').catch((caught: unknown) => caught)
+    const error = await loadSource('https://specs.example.com/openapi.yaml?rev=1').catch((caught: unknown) => caught)
 
     expect(Diagnostics.isError(error) && error.diagnostic.code).toBe(Diagnostics.code.invalidDocument)
   })
 })
 
-describe('resolveSource requests', () => {
+describe('loadSource requests', () => {
   const url = 'https://specs.example.com/openapi.json'
   const ok = () => new Response('{"openapi":"3.1.0"}', { status: 200 })
 
@@ -75,7 +75,7 @@ describe('resolveSource requests', () => {
     using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok())
     const controller = new AbortController()
 
-    await resolveSource(url, { signal: controller.signal })
+    await loadSource(url, { signal: controller.signal })
     const init = fetchSpy.mock.calls[0]?.[1]
     controller.abort()
 
@@ -86,7 +86,7 @@ describe('resolveSource requests', () => {
     using globalSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok())
     const scoped = vi.fn(async (_input: string | URL, _init?: RequestInit) => ok())
 
-    await expect(resolveSource(url, { fetch: scoped as unknown as typeof fetch })).resolves.toStrictEqual({ openapi: '3.1.0' })
+    await expect(loadSource(url, { fetch: scoped as unknown as typeof fetch })).resolves.toStrictEqual({ openapi: '3.1.0' })
 
     expect(scoped).toHaveBeenCalledOnce()
     expect(globalSpy).not.toHaveBeenCalled()
@@ -100,7 +100,7 @@ describe('resolveSource requests', () => {
     })
     using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }))
 
-    expect(codeOf(await resolveSource(url).catch((caught: unknown) => caught))).toBe(Diagnostics.code.inputUnreachable)
+    expect(codeOf(await loadSource(url).catch((caught: unknown) => caught))).toBe(Diagnostics.code.inputUnreachable)
   })
 
   describe('with a presigned URL', () => {
@@ -109,14 +109,14 @@ describe('resolveSource requests', () => {
     it('fetches the full URL', async () => {
       using fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok())
 
-      await resolveSource(presigned)
+      await loadSource(presigned)
 
       expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(presigned)
     })
 
     it('keeps the query string and fragment out of an unreachable error', async () => {
       using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'))
-      const error = (await resolveSource(presigned).catch((caught: unknown) => caught)) as Error
+      const error = (await loadSource(presigned).catch((caught: unknown) => caught)) as Error
 
       expect(error.message).toContain('https://bucket.s3.amazonaws.com/openapi.json')
       expect(error.message).not.toMatch(/secret-signature|X-Amz|#part/)
@@ -124,7 +124,7 @@ describe('resolveSource requests', () => {
 
     it('keeps the query string out of an HTTP error', async () => {
       using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 403 }))
-      const error = (await resolveSource(presigned).catch((caught: unknown) => caught)) as Error
+      const error = (await loadSource(presigned).catch((caught: unknown) => caught)) as Error
 
       expect(error.message).toContain('https://bucket.s3.amazonaws.com/openapi.json')
       expect(error.message).not.toMatch(/secret-signature|X-Amz/)
@@ -132,7 +132,7 @@ describe('resolveSource requests', () => {
 
     it('keeps the query string out of a parse error', async () => {
       using _fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{ not: [valid', { status: 200 }))
-      const error = (await resolveSource(presigned).catch((caught: unknown) => caught)) as Error
+      const error = (await loadSource(presigned).catch((caught: unknown) => caught)) as Error
 
       expect(error.message).toContain('https://bucket.s3.amazonaws.com/openapi.json')
       expect(error.message).not.toMatch(/secret-signature|X-Amz/)
@@ -147,7 +147,7 @@ describe('resolveSource requests', () => {
       throw new DOMException('aborted', 'AbortError')
     })
 
-    await expect(resolveSource(url, { signal: controller.signal })).rejects.toBe(reason)
+    await expect(loadSource(url, { signal: controller.signal })).rejects.toBe(reason)
   })
 })
 
@@ -177,7 +177,7 @@ describe('Kubb Studio S3 input', () => {
 
   it.each([
     ['assertInputExists', () => assertInputExists(input)],
-    ['resolveSource', () => resolveSource(input)],
+    ['loadSource', () => loadSource(input)],
     ['assertInputExists with a path core resolved', () => assertInputExists(`/home/me/app/${input}`)],
   ])('%s explains that only Studio runs can read it', async (_name, run) => {
     try {

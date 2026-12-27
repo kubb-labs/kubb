@@ -1,7 +1,6 @@
 import { satisfies } from 'verkit'
 import { version as kubbVersion } from '../package.json'
 import { Diagnostics } from './diagnostics.ts'
-import type { Adapter, AdapterDefinition, AdapterFactory, AdapterFactoryOptions } from './createAdapter.ts'
 import type { Parser, ParserBuild, ParserFactory } from './defineParser.ts'
 import type { Plugin, PluginDefinition, PluginFactory, PluginType, PluginName } from './definePlugin.ts'
 import type { Config } from './types.ts'
@@ -206,12 +205,6 @@ export function defineExtension<TOptions extends object = object, TMeta extends 
   build: ParserBuild<TOptions, TMeta, TNode>
 }): ParserFactory<TOptions, TMeta, TNode>
 /**
- * Defines an adapter and returns a factory that takes the user's options. `parse` must return the `InputNode` as `node`.
- */
-export function defineExtension<T extends AdapterFactoryOptions = AdapterFactoryOptions>(
-  definition: { kind: 'adapter' } & AdapterDefinition<T>,
-): AdapterFactory<T>
-/**
  * Defines a plugin and returns a factory that takes the user's options. Name plugins `plugin-<feature>`.
  *
  * @example
@@ -221,10 +214,7 @@ export function defineExtension<T extends AdapterFactoryOptions = AdapterFactory
  */
 export function defineExtension<TFactory extends PluginType = PluginType>(definition: { kind: 'plugin' } & PluginDefinition<TFactory>): PluginFactory<TFactory>
 export function defineExtension(
-  definition:
-    | ({ kind: 'plugin' } & PluginDefinition)
-    | ({ kind: 'adapter' } & AdapterDefinition)
-    | { kind: 'parser'; meta: ExtensionMeta; build: ParserBuild<object, object, unknown> },
+  definition: ({ kind: 'plugin' } & PluginDefinition) | { kind: 'parser'; meta: ExtensionMeta; build: ParserBuild<object, object, unknown> },
 ) {
   switch (definition.kind) {
     case 'plugin': {
@@ -234,18 +224,6 @@ export function defineExtension(
         kind: 'plugin',
         meta,
         build: (options: object): Plugin => ({ name: meta.name, meta, options, dependencies, enforce, hooks, setup }),
-      })
-    }
-    case 'adapter': {
-      const { meta, setup, build } = definition
-      return createExtensionFactory({
-        kind: 'adapter',
-        meta,
-        build: (raw: object): Adapter => {
-          const options = setup ? setup(raw) : raw
-          // Assigned onto the built object instead of spread, so getters such as `document` stay live.
-          return Object.assign(build(options), { name: meta.name, meta, options: raw })
-        },
       })
     }
     case 'parser': {

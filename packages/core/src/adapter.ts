@@ -1,6 +1,5 @@
 import type { PossiblePromise } from '@internals/utils'
 import type { InputNode, Macro } from '@kubb/ast'
-import { defineExtension } from './defineExtension.ts'
 import type { ExtensionFactory, ExtensionMeta } from './defineExtension.ts'
 import type { DiagnosticLocation } from './diagnostics.ts'
 import type { Harness } from './harness/Harness.ts'
@@ -41,17 +40,22 @@ export type AdapterParseResult<TDocument = unknown> = {
  * - `TResolvedOptions`: options after defaults are applied.
  * - `TDocument`: type of the parsed source document.
  */
-export type AdapterFactoryOptions<
-  TName extends string = string,
-  TOptions extends object = object,
-  TResolvedOptions extends object = TOptions,
-  TDocument = unknown,
-> = {
+export type AdapterType<TName extends string = string, TOptions extends object = object, TResolvedOptions extends object = TOptions, TDocument = unknown> = {
   name: TName
   options: TOptions
   resolvedOptions: TResolvedOptions
   document: TDocument
 }
+
+/**
+ * @deprecated Use `AdapterType`. Removed in Kubb v6.
+ */
+export type AdapterFactoryOptions<
+  TName extends string = string,
+  TOptions extends object = object,
+  TResolvedOptions extends object = TOptions,
+  TDocument = unknown,
+> = AdapterType<TName, TOptions, TResolvedOptions, TDocument>
 
 /**
  * Converts input files or inline data into Kubb's universal AST `InputNode`.
@@ -74,7 +78,7 @@ export type AdapterFactoryOptions<
  * })
  * ```
  */
-export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptions> = {
+export type Adapter<TOptions extends AdapterType = AdapterType> = {
   /**
    * Human-readable adapter identifier (e.g. `'oas'`, `'asyncapi'`).
    */
@@ -94,20 +98,12 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
   macros?: ReadonlyArray<Macro>
   /**
    * Parsed source document of the last `parse()` call. `null` before parsing.
-   * @deprecated Return `document` from `parse`. Removed in Kubb v6.
+   * @deprecated Read `document` from the result of `parse`. Removed in Kubb v6.
    */
-  document: TOptions['document'] | null
-  /**
-   * The files and URLs the last `parse()` read, such as the ones external `$ref`s point at, including
-   * any that could not be read. Inline data is not listed. A tool that watches files can use the list.
-   * `kubb generate --watch` does not read it.
-   * @deprecated Return `sources` from `parse`. Removed in Kubb v6.
-   */
-  sources?: Array<string>
+  document?: TOptions['document'] | null
   /**
    * Parse the source into a universal `InputNode`, returned with the document and sources of this call, so
-   * two overlapping parses on one adapter each keep their own. Kubb still runs an adapter that returns a
-   * bare `InputNode`, and then reads the deprecated `document` and `sources` right after the call.
+   * two overlapping parses on one adapter each keep their own.
    *
    * An adapter that renames schemas (e.g. collision handling) must stamp `targetName` on
    * every ref node pointing at a renamed schema, so `ast.ref.getName` and `resolver.imports`
@@ -134,36 +130,6 @@ export type Adapter<TOptions extends AdapterFactoryOptions = AdapterFactoryOptio
 }
 
 /**
- * The object passed to `defineExtension` with `kind: 'adapter'`.
- */
-export type AdapterDefinition<T extends AdapterFactoryOptions = AdapterFactoryOptions> = {
-  meta: ExtensionMeta<T['name']>
-  /**
-   * Takes the user's options and returns the resolved options, which `build` receives. The adapter exposes the user's options as `options`.
-   * Without `setup`, the user's options are the resolved options.
-   */
-  setup?(options: T['options']): T['resolvedOptions']
-  /**
-   * Returns the adapter's document and methods for the resolved options.
-   */
-  build(options: T['resolvedOptions']): Omit<Adapter<T>, 'name' | 'meta' | 'options'>
-}
-
-/**
  * The function `defineExtension` returns for an adapter. Call it with user options to get an `Adapter`.
  */
-export type AdapterFactory<T extends AdapterFactoryOptions = AdapterFactoryOptions> = ExtensionFactory<'adapter', T['options'], Adapter<T>, T['name']>
-
-/**
- * Defines a custom adapter that translates a spec format into Kubb's universal
- * AST, for example GraphQL, gRPC, or AsyncAPI. The built-in `@kubb/adapter-oas`
- * handles OpenAPI/Swagger documents.
- *
- * Adapters must return an `InputNode` from `parse`. That node is what every
- * plugin in the build consumes.
- *
- * @deprecated Use `defineExtension` with `kind: 'adapter'` instead. Removed in Kubb v6.
- */
-export function createAdapter<T extends AdapterFactoryOptions = AdapterFactoryOptions>(definition: AdapterDefinition<T>): AdapterFactory<T> {
-  return defineExtension({ kind: 'adapter', ...definition })
-}
+export type AdapterFactory<T extends AdapterType = AdapterType> = ExtensionFactory<'adapter', T['options'], Adapter<T>, T['name']>

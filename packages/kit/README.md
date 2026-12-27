@@ -70,7 +70,7 @@ export const pluginExample = defineExtension({
 
 ## What is in the box
 
-`defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `definePlugin`, `defineParser`, and `createAdapter` still work but are deprecated in favor of it. `defineTemplate` and `createResolver` wrap a template or a resolver. `createRenderer` and `createStorage` are the matching factories for a custom output renderer or storage backend.
+`defineExtension` wraps a plugin, an adapter, or a parser into the shape the build engine expects. Set `kind` to `'plugin'`, `'adapter'`, or `'parser'`. `definePlugin` and `defineParser` still work but are deprecated in favor of it. `defineTemplate` and `createResolver` wrap a template or a resolver. `createRenderer` and `createStorage` are the matching factories for a custom output renderer or storage backend.
 
 `ast.factory` holds the node builders a template calls to construct the file, schema, and operation nodes it returns. `Diagnostics` is the structured error a plugin throws to report a problem with a location and a fix suggestion, and `memoryStorage` and `fsStorage` are the built-in storage backends, useful in tests and custom configs.
 
@@ -78,7 +78,7 @@ export const pluginExample = defineExtension({
 
 `childName`, `enumPropName`, and `mergeAdjacentObjectsLazy` are schema-name helpers a template or macro calls while shaping output. Ref and graph helpers live on `ast.ref` and `ast.graph`, such as `ast.ref.getName`, `ast.graph.getCircularNames`, and `ast.graph.getUsedNames`.
 
-Rounding out the package are the option and hook types every plugin, template, adapter, resolver, and renderer author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, `AdapterFactoryOptions`, `RendererFactory`, and `KubbHooks`.
+Rounding out the package are the option and hook types every plugin, template, adapter, resolver, and renderer author references, among them `PluginType`, `TemplateContext`, `ResolveFileOptions`, `AdapterType`, `RendererFactory`, and `KubbHooks`.
 
 ## Why a separate package from `@kubb/core`
 

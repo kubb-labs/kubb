@@ -1,4 +1,7 @@
+import type { Macro } from '@kubb/ast'
 import {
+  type AdapterFactory,
+  type AdapterType,
   defineExtension as coreDefineExtension,
   type KubbPluginSetupContext,
   type Plugin,
@@ -7,6 +10,7 @@ import {
   type PluginType,
   type PluginVisitHooks,
 } from '@kubb/core'
+import { type AdapterDefinition, createSpecAdapter } from './adapter/specAdapter.ts'
 import { addGenerator, addMacro, addTemplate, provide, setMacros, setPrinter, setResolver, slot } from './composables.ts'
 import { generatorVisitor } from './visitor.ts'
 
@@ -47,14 +51,29 @@ export type KitPluginDefinition<TFactory extends PluginType = PluginType> = Omit
 export type KitDefineExtension = (<TFactory extends PluginType = PluginType>(
   definition: { kind: 'plugin' } & KitPluginDefinition<TFactory>,
 ) => PluginFactory<TFactory>) &
+  (<T extends AdapterType = AdapterType>(
+    definition: { kind: 'adapter' } & AdapterDefinition<T>,
+  ) => AdapterFactory<AdapterType<T['name'], T['options'] & WithMacros, T['resolvedOptions'], T['document']>>) &
   typeof coreDefineExtension
+
+type WithMacros = { macros?: ReadonlyArray<Macro> }
+
+function defineAdapter(definition: AdapterDefinition): AdapterFactory {
+  const create = (options: AdapterType['options'] = {}) => createSpecAdapter({ definition, options })
+
+  return Object.assign(create, { kind: 'adapter' as const, meta: definition.meta })
+}
 
 /**
  * Core's `defineExtension`. For `kind: 'plugin'` it also keeps the plugin's generators, resolver
  * and macros in memo and runs them through the visit hooks, before any visit hooks the plugin
  * defines itself. The setup context also gets kit's setup composables as methods.
+ *
+ * For `kind: 'adapter'` it takes `match` and `parse`. Kit reads the spec, and every adapter gets a `macros` option.
+ * Adapters are experimental and can change in a minor release.
  */
 export const defineExtension = ((definition: { kind: string } & Partial<KitPluginDefinition>) => {
+  if (definition.kind === 'adapter') return defineAdapter(definition as unknown as AdapterDefinition)
   if (definition.kind !== 'plugin') return define(definition)
 
   const visitor = generatorVisitor()

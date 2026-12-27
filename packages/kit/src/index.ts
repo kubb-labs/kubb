@@ -6,9 +6,11 @@ export { createPrinter, defineMacro } from './authoring.ts'
 export { Url } from './url.ts'
 export { createRenamer, Renamer } from '@internals/utils'
 export type { RenamerAssignOptions, RenamerEmits } from '@internals/utils'
+export { macroCamelCasePathParams } from './macros/macroCamelCasePathParams.ts'
 export { macroDedupeUnion } from './macros/macroDedupeUnion.ts'
 export { enumPrimitive, macroDiscriminatorEnum } from './macros/macroDiscriminatorEnum.ts'
 export { macroEnumName } from './macros/macroEnumName.ts'
+export { macroRootEnums } from './macros/macroRootEnums.ts'
 export { operationKey } from './resolvers/operationKey.ts'
 export { resolverCasedFile } from './resolvers/resolverCasedFile.ts'
 export { resolverOperationParams } from './resolvers/resolverOperationParams.ts'
@@ -18,7 +20,6 @@ export { childName, enumPropName } from './utils/names.ts'
 export { assertPluginOption, assertValidConfig, assertTree } from './asserts.ts'
 export { snapshotTree } from './snapshotTree.ts'
 export {
-  createAdapter,
   createHarness,
   createRenderer,
   createStorage,
@@ -54,6 +55,8 @@ export { createResolver } from './resolver/createResolver.ts'
 export { defineResolver, Resolver, toFilePath } from './resolver/resolver.ts'
 export { defineExtension, definePlugin } from './defineExtension.ts'
 export type { KitSetupContext } from './defineExtension.ts'
+export type { AdapterContext, AdapterDefinition } from './adapter/specAdapter.ts'
+export type { AdapterDocument } from './adapter/document.ts'
 export type { ProvideName, Generator, GeneratorContext, PluginType, PrinterContext, PrinterFactory, Template, TemplateContext, TemplateKind } from './types.ts'
 export type { ResolveOptionsContext } from './resolver/resolveOptions.ts'
 export type {
@@ -74,14 +77,17 @@ export type {
 } from './resolver/types.ts'
 export type {
   Adapter,
-  AdapterDefinition,
   AdapterFactory,
   AdapterFactoryOptions,
+  AdapterParseOptions,
   AdapterParseResult,
   AdapterSource,
+  AdapterType,
+  AdapterValidateOptions,
   BannerMeta,
   Config,
   Diagnostic,
+  DiagnosticLocation,
   Exclude,
   ExtensionDependencies,
   ExtensionDependency,

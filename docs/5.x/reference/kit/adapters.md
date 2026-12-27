@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Adapters - Turn a spec into the Kubb AST
-description: Build a Kubb adapter with defineExtension and kind adapter. It converts an input spec into the universal AST. Covers the Adapter interface.
+description: Build a Kubb adapter with defineExtension and kind adapter. It converts an input spec into the universal AST. Covers match, parse, and the Adapter interface.
 outline:
   - 2
   - 3
@@ -20,50 +20,130 @@ An adapter turns a spec into the [`InputNode`](/docs/5.x/reference/kit/ast#node-
 
 ## Adapter definition {#adapter-definition}
 
-`setup` resolves the user's options, and `build` returns the adapter. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
+Write `match` and `parse`. Kubb reads the file or URL, bundles the `$ref`s to other files under the [security rules](/docs/5.x/reference/security), caches the result, and finds the line of a problem.
 
-```typescript [adapterCustom.ts]
-import { ast, defineExtension, type AdapterFactoryOptions } from 'kubb/kit'
+> [!WARNING]
+> Adapters are experimental and can change in a minor release.
 
-export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { strict?: boolean }, { strict: boolean }>>({
+```typescript [adapterEvents.ts]
+import { ast, defineExtension } from 'kubb/kit'
+
+export const adapterEvents = defineExtension({
   kind: 'adapter',
-  meta: { name: 'custom' },
-  setup: (options) => ({ strict: options.strict ?? false }),
-  build: () => ({
-    document: null,
-    async parse(_source) {
-      return { node: ast.factory.createInput({ schemas: [], operations: [] }), document: null, sources: [] }
-    },
-    async validate() {},
+  meta: { name: 'events' },
+  match: (value) => 'asyncapi' in value,
+  parse({ document }) {
+    const messages = document.entries<{ payload: { type: 'string' } }>('#/components/messages')
+
+    return {
+      schemas: messages.map(({ key, value, pointer }) => ast.factory.createSchema({ type: value.payload.type, name: key, pointer })),
+    }
+  },
+})
+```
+
+::field-group
+
+:::field{name="match" type="(value: Record<string, unknown>) => boolean" required}
+Returns `true` for a spec this adapter reads. Otherwise the build stops with [`KUBB_INVALID_DOCUMENT`](/docs/5.x/reference/diagnostics#kubb-invalid-document).
+:::
+
+:::field{name="parse" type="(context: AdapterContext) => PossiblePromise<Partial<InputNode>>" required}
+Gets `{ document, options, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.
+:::
+
+:::field{name="read" type="(text: string) => unknown"}
+Turns the text into data, for a format that is not YAML or JSON, such as GraphQL. Kubb then follows no `$ref` to another file and finds no line.
+:::
+
+:::field{name="upgrade" type="(value: Record<string, unknown>) => PossiblePromise<TDocument>"}
+Turns an older version of the spec into the one `parse` reads.
+:::
+
+:::field{name="setup" type="(options: TOptions) => TResolvedOptions"}
+Resolves the user's options. Kubb adds a `macros` option to them.
+:::
+
+:::field{name="validate" type="(context: { document, options, throwOnError? }) => Promise<void>"}
+Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate). Throws on a problem when `throwOnError` is set. Without `validate`, the command only checks that the spec parses and `match` accepts it.
+:::
+
+::
+
+### Document {#document}
+
+`document.value` is the whole spec. Two methods read parts of it:
+
+| Method             | Returns                                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with every `$ref` followed. Empty without that map.                                                                                                               |
+| `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`, or throws outside a build. |
+
+`waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. The promise must not reject.
+
+### Options {#options}
+
+Pass the types of the options and the spec through `AdapterType`: the name, the user's options, the resolved options, and the spec. `parse` then gets typed `options` and `document`.
+
+```typescript [adapterEvents.ts]
+import { ast, defineExtension, type AdapterType } from 'kubb/kit'
+
+type Spec = { asyncapi: string; components?: { messages?: Record<string, { payload: { type: 'string' } }> } }
+type AdapterEvents = AdapterType<'events', { prefix?: string }, { prefix: string }, Spec>
+
+export const adapterEvents = defineExtension<AdapterEvents>({
+  kind: 'adapter',
+  meta: { name: 'events' },
+  setup: ({ prefix = '' }) => ({ prefix }),
+  match: (value) => 'asyncapi' in value,
+  parse: ({ document, options }) => ({
+    schemas: Object.entries(document.value.components?.messages ?? {}).map(([key, { payload }]) =>
+      ast.factory.createSchema({ type: payload.type, name: `${options.prefix}${key}` }),
+    ),
   }),
 })
 ```
 
-### Adapter members {#adapter-members}
+```typescript [kubb.config.ts]
+import { defineConfig } from 'kubb/config'
+import { pluginTs } from '@kubb/plugin-ts'
+import { adapterEvents } from './adapterEvents.ts'
 
-| Member     | Type                                                                                                    | Required | Purpose                                                                                                                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `parse`    | `(source: AdapterSource, options?: { signal?; harness? }) => MaybePromise<{ node, document, sources }>` | Yes      | Returns the AST `node`, the `document`, and the `sources` read. Throw a clear message on invalid input. Read `$ref`s through `harness.read` and `harness.fetch` so the [security rules](/docs/5.x/reference/security) apply; without `harness`, any file and host. |
-| `validate` | `(input: string, options?: { throwOnError?; harness? }) => Promise<void>`                               | Yes      | Validates the document at a path or URL. Throws on invalid input when [`kubb validate`](/docs/5.x/reference/commands/validate) passes `throwOnError: true`. `harness` works as in `parse`.                                                                         |
-| `document` | `TDocument \| null`                                                                                     | Yes      | Deprecated: return it from `parse`. `null` before parsing.                                                                                                                                                                                                         |
-| `settle`   | `() => Promise<void>`                                                                                   | No       | Awaits work `parse` left running, such as worker validation, before `kubb:build:end`. Must not reject.                                                                                                                                                             |
-| `locate`   | `(source: string, location: DiagnosticLocation) => { start; end } \| undefined`                         | No       | Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exclusive.                                                                                                                                                                            |
-| `macros`   | `ReadonlyArray<Macro>`                                                                                  | No       | [Macros](/docs/5.x/how-to/customize#macros) Kubb runs on the parsed `node`, before any plugin reads it. Return the user's `macros` option here, and do not apply it in `parse`.                                                                                    |
-| `sources`  | `Array<string>`                                                                                         | No       | Deprecated: return them from `parse`.                                                                                                                                                                                                                              |
+export default defineConfig({
+  input: './asyncapi.yaml',
+  output: { path: './src/gen' },
+  adapter: adapterEvents({ prefix: 'Event' }),
+  plugins: [pluginTs()],
+})
+```
+
+## Adapter members {#adapter-members}
+
+`adapterEvents()` returns an `Adapter`, an object with these members. For input that is not a file or URL, such as a database, write that object yourself.
+
+| Member     | Type                                                                                                     | Required | Purpose                                                                                                                                                                                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`     | `string`                                                                                                 | Yes      | Unique name, such as `'events'`.                                                                                                                                                                                                                                   |
+| `options`  | `TOptions`                                                                                               | Yes      | The user's options, before defaults. Use `{}` without options.                                                                                                                                                                                                     |
+| `parse`    | `(source: AdapterSource, options?: { signal?; harness? }) => MaybePromise<{ node, document, sources? }>` | Yes      | Returns the AST `node`, the `document`, and the `sources` read. Throw a clear message on invalid input. Read `$ref`s through `harness.read` and `harness.fetch` so the [security rules](/docs/5.x/reference/security) apply; without `harness`, any file and host. |
+| `validate` | `(input: string, options?: { throwOnError?; harness? }) => Promise<void>`                                | Yes      | Validates the document at a path or URL. Throws on invalid input when [`kubb validate`](/docs/5.x/reference/commands/validate) passes `throwOnError: true`. `harness` works as in `parse`.                                                                         |
+| `settle`   | `() => Promise<void>`                                                                                    | No       | Awaits work `parse` left running, such as worker validation, before `kubb:build:end`. Must not reject.                                                                                                                                                             |
+| `locate`   | `(source: string, location: DiagnosticLocation) => { start; end } \| undefined`                          | No       | Finds a diagnostic for a CLI code frame, as zero-based UTF-16 offsets, `end` exclusive.                                                                                                                                                                            |
+| `macros`   | `ReadonlyArray<Macro>`                                                                                   | No       | [Macros](/docs/5.x/how-to/customize#macros) Kubb runs on the parsed `node`, before any plugin reads it. Return the user's `macros` option here, and do not apply it in `parse`.                                                                                    |
 
 `AdapterSource` is `{ type: 'path'; path }` or `{ type: 'data'; data; root? }`, where relative `$ref`s resolve from `root`.
 
 ## Test an adapter {#test-an-adapter}
 
-Two helpers test the `node` your `parse` returns. A build runs neither. The `parse` above ignores its source, so make it read the spec first.
+Two helpers test the `node` that calling the adapter's `parse` returns. A build runs neither.
 
-```typescript [adapterCustom.test.ts]
+```typescript [adapterEvents.test.ts]
 import { assertTree, snapshotTree } from 'kubb/kit'
 import { expect, it } from 'vitest'
-import { adapterCustom } from './adapterCustom.ts'
+import { adapterEvents } from './adapterEvents.ts'
 
 it('keeps the tree of the spec', async () => {
-  const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
+  const { node } = await adapterEvents().parse({ type: 'path', path: './mocks/spec.yaml' })
   assertTree(node)
 
   expect(snapshotTree(node)).toMatchSnapshot()
@@ -97,10 +177,10 @@ schemas:
 
 ## Adapter naming {#adapter-naming}
 
-| Surface                       | Pattern                                            | Example             |
-| ----------------------------- | -------------------------------------------------- | ------------------- |
-| npm package                   | `@<scope>/adapter-<name>` or `kubb-adapter-<name>` | `@kubb/adapter-oas` |
-| `meta.name`                   | Spec identifier, lowercase                         | `'oas'`             |
-| Factory                       | `adapter<Name>`                                    | `adapterOas`        |
-| Name constant                 | `adapter<Name>Name`                                | `adapterOasName`    |
-| `AdapterFactoryOptions` alias | `Adapter<Name>`                                    | `AdapterOas`        |
+| Surface             | Pattern                                            | Example             |
+| ------------------- | -------------------------------------------------- | ------------------- |
+| npm package         | `@<scope>/adapter-<name>` or `kubb-adapter-<name>` | `@kubb/adapter-oas` |
+| `meta.name`         | Spec identifier, lowercase                         | `'oas'`             |
+| Factory             | `adapter<Name>`                                    | `adapterOas`        |
+| Name constant       | `adapter<Name>Name`                                | `adapterOasName`    |
+| `AdapterType` alias | `Adapter<Name>`                                    | `AdapterOas`        |

@@ -1,4 +1,4 @@
-import { memo, unescapePointerToken } from '@internals/utils'
+import { memo, readPointer } from '@internals/utils'
 import { type Diagnostic, Diagnostics } from '@kubb/kit'
 import type { ast } from '@kubb/kit'
 import type { ParseFn } from './emit/parseSchema.ts'
@@ -36,32 +36,15 @@ export class Refs {
     if (trimmed === '' || !trimmed.startsWith('#')) {
       return { applicable: false, found: false, value: null }
     }
-    const pointer = trimmed.substring(1)
-
-    if (this.#pointerCache.has(pointer)) {
-      return { applicable: true, found: true, value: this.#pointerCache.get(pointer) as T }
+    if (this.#pointerCache.has(trimmed)) {
+      return { applicable: true, found: true, value: this.#pointerCache.get(trimmed) as T }
     }
 
-    // Split before decoding so an encoded `%2F` stays inside its token, then unescape `~1` and `~0` (RFC 6901).
-    let current: unknown
-    try {
-      current = pointer
-        .split('/')
-        .filter(Boolean)
-        .map((token) => unescapePointerToken(globalThis.decodeURIComponent(token)))
-        .reduce(
-          (obj: unknown, key: string) => (obj != null && Object.hasOwn(obj, key) ? (obj as Record<string, unknown>)[key] : undefined),
-          this.#document as unknown,
-        )
-    } catch {
-      // A malformed `%` escape cannot name a node, so it reports as an unresolved ref.
-      current = undefined
-    }
-
+    const current = readPointer(this.#document, trimmed)
     if (current === undefined) {
       return { applicable: true, found: false, value: null }
     }
-    this.#pointerCache.set(pointer, current)
+    this.#pointerCache.set(trimmed, current)
 
     return { applicable: true, found: true, value: current as T }
   }

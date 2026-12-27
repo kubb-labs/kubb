@@ -12,7 +12,7 @@ async function build({ schemas = [], operations = [] }: { schemas?: Array<Schema
     input: './petStore.yaml',
     output: { path: './gen' },
     parsers: [],
-    adapter: createMockedAdapter({ parse: async () => ast.factory.createInput({ schemas, operations }) }),
+    adapter: createMockedAdapter({ parse: async () => ({ node: ast.factory.createInput({ schemas, operations }), document: null }) }),
     plugins: [plugin],
     storage: memoryStorage(),
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveSchemaIds, scanDocument } from './schemaIds.ts'
 
 describe('scanDocument', () => {
-  const none = { externalRef: false, schemaIds: false, pathRefs: false }
+  const none = { hasExternalRef: false, hasSchemaIds: false }
 
   it.each([
     { title: 'nothing for a document with no $ref or target', node: { openapi: '3.1.0', paths: {} }, expected: none },
@@ -14,23 +14,23 @@ describe('scanDocument', () => {
     {
       title: 'an external ref for a relative file ref',
       node: { components: { schemas: { Pet: { $ref: './schemas/Pet.yaml' } } } },
-      expected: { ...none, externalRef: true },
+      expected: { ...none, hasExternalRef: true },
     },
     {
       title: 'an external ref nested inside an array or an extension',
       node: { allOf: [{ $ref: '#/components/schemas/Base' }, { 'x-extra': { $ref: './extra.yaml' } }] },
-      expected: { ...none, externalRef: true },
+      expected: { ...none, hasExternalRef: true },
     },
     {
       title: 'a target for an $id',
       node: { components: { schemas: { Owner: { $id: 'https://example.com/owner' } } } },
-      expected: { ...none, schemaIds: true },
+      expected: { ...none, hasSchemaIds: true },
     },
-    { title: 'a target for an $anchor inside allOf', node: { allOf: [{ $anchor: 'pet' }] }, expected: { ...none, schemaIds: true } },
+    { title: 'a target for an $anchor inside allOf', node: { allOf: [{ $anchor: 'pet' }] }, expected: { ...none, hasSchemaIds: true } },
     {
       title: 'a target for a schema named like an extension',
       node: { components: { schemas: { 'x-pet': { $dynamicAnchor: 'pet' } } } },
-      expected: { ...none, schemaIds: true },
+      expected: { ...none, hasSchemaIds: true },
     },
     {
       title: 'no target for an $anchor inside example data',
@@ -38,11 +38,6 @@ describe('scanDocument', () => {
       expected: none,
     },
     { title: 'no target for an $id inside an extension', node: { 'x-meta': { $id: 'https://example.com/meta' } }, expected: none },
-    {
-      title: 'a path ref for a Swagger 2.0 ref into a response',
-      node: { paths: { '/x': { get: { parameters: [{ $ref: '#/paths/~1x/get/responses/200/schema' }] } } } },
-      expected: { ...none, pathRefs: true },
-    },
   ])('finds $title', ({ node, expected }) => {
     expect(scanDocument(node)).toStrictEqual(expected)
   })
@@ -75,6 +70,6 @@ describe('resolveSchemaIds', () => {
     resolveSchemaIds(document)
 
     expect(document.components.schemas.Doc.properties[name]!.default).toStrictEqual({ $ref: '#pet' })
-    expect(scanDocument({ properties: { [name]: { example: { $anchor: 'x' } } } }).schemaIds).toBe(false)
+    expect(scanDocument({ properties: { [name]: { example: { $anchor: 'x' } } } }).hasSchemaIds).toBe(false)
   })
 })

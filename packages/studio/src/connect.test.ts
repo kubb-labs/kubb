@@ -592,7 +592,7 @@ describe('a managed run', () => {
     let harness: AdapterParseOptions['harness']
     const parse = vi.fn(async (_source: unknown, options?: AdapterParseOptions) => {
       harness = options?.harness
-      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     })
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { runner } = await connectStudio({ loadConfigs, connectInfo: { ...info, managed: true } })
@@ -619,7 +619,7 @@ describe('a managed run', () => {
     let harness: AdapterParseOptions['harness']
     const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
       harness = parseOptions?.harness
-      return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+      return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
     })
     const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
     const { runner } = await connectStudio({ ...options, loadConfigs, connectInfo: { ...info, ...kind } })
@@ -635,7 +635,7 @@ it('ignores a security option Studio sends with a generation', async () => {
   let harness: AdapterParseOptions['harness']
   const parse = vi.fn(async (_source: unknown, parseOptions?: AdapterParseOptions) => {
     harness = parseOptions?.harness
-    return ast.factory.createInput({ operations: [], meta: { title: 'Pets' } })
+    return { node: ast.factory.createInput({ operations: [], meta: { title: 'Pets' } }), document: null }
   })
   const loadConfigs = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse }) }]
   const { runner } = await connectStudio({ loadConfigs })
@@ -1011,7 +1011,7 @@ describe('readInput', () => {
     meta: { title: 'Pet store' },
   })
   /** A project config whose adapter parses to `input`. */
-  const withInput = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse: async () => input }) }]
+  const withInput = async () => [{ ...projectConfig(), adapter: createMockedAdapter({ parse: async () => ({ node: input, document: null }) }) }]
 
   it('refuses to read when the host did not grant allowReadInput, and names the permission for the host', async () => {
     const { hooks, heard } = withHooks()
