@@ -76,8 +76,7 @@
   },
   "devDependencies": {
     "@internals/utils": "workspace:*",
-    "@types/json-schema": "^7.0.15",
-    "openapi-types": "^13.1.1"
+    "@types/json-schema": "^7.0.15"
   },
   "engines": {
     "node": ">=22.22"

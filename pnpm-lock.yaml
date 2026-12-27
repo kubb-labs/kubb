@@ -497,9 +497,6 @@ importers:
       '@types/json-schema':
         specifier: ^7.0.15
         version: 7.0.15
-      openapi-types:
-        specifier: ^13.1.1
-        version: 13.1.1
 
   packages/kubb:
     dependencies:

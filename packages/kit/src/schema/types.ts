@@ -1,8 +1,7 @@
 import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
-import type { OpenAPIV3_1 } from 'openapi-types'
 
 /**
- * A JSON Schema, with the fields that OpenAPI 3.0 to 3.2 add to it.
+ * A JSON Schema, with the keywords that API specs add to it, such as `discriminator` and `nullable`.
  *
  * @example
  * ```ts
@@ -30,28 +29,28 @@ export type SchemaObject = {
   discriminator?: DiscriminatorObject
   'x-readme-ref-name'?: string
   /**
-   * OAS 3.0 vendor extension: marks a schema as nullable without using `type: ['null', ...]`.
+   * Vendor extension that marks a schema as nullable without `type: ['null', ...]`.
    */
   'x-nullable'?: boolean
   /**
-   * OAS 3.1: constrains the schema to a single fixed value (equivalent to a one-item `enum`).
+   * Constrains the schema to a single fixed value (equivalent to a one-item `enum`).
    */
   const?: string | number | boolean | null
   /**
-   * OAS 3.1: media type of the schema content. Raw `'application/octet-stream'` content maps to `blob`.
+   * Media type of the schema content. Raw `'application/octet-stream'` content maps to `blob`.
    */
   contentMediaType?: string
   /**
-   * OAS 3.1: encoding applied to string content, such as `base64`.
+   * Encoding applied to string content, such as `base64`.
    */
   contentEncoding?: string
   /**
-   * OAS 3.1: schema of the decoded value a string with `contentMediaType` holds.
+   * Schema of the decoded value a string with `contentMediaType` holds.
    */
   contentSchema?: SchemaObject | ReferenceObject
   $ref?: string
   /**
-   * OAS 3.1: positional tuple items, replacing the multi-item `items` array from OAS 3.0.
+   * Positional tuple items.
    */
   prefixItems?: Array<SchemaObject | ReferenceObject>
   /**
@@ -79,12 +78,22 @@ export type SchemaObject = {
    * Allowed values for this schema.
    */
   enum?: Array<string | number | boolean | null>
-} & (Exclude<OpenAPIV3_1.SchemaObject, boolean> | JSONSchema4 | JSONSchema6 | JSONSchema7)
+} & (JSONSchema4 | JSONSchema6 | JSONSchema7)
 
 /**
- * Discriminator object for `oneOf`/`anyOf` schemas, with the OpenAPI 3.2 `defaultMapping` fallback schema.
+ * Tells which member of a `oneOf` or `anyOf` a value is, by the value of one property.
  */
-export type DiscriminatorObject = OpenAPIV3_1.DiscriminatorObject & { defaultMapping?: string }
+export type DiscriminatorObject = {
+  propertyName: string
+  /**
+   * The schema of each property value, as a `$ref` or the name of a schema.
+   */
+  mapping?: Record<string, string>
+  /**
+   * The schema for a value that `mapping` does not list.
+   */
+  defaultMapping?: string
+}
 
 /**
  * A `$ref` that points to a schema.
