@@ -1,7 +1,7 @@
 import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
 
 /**
- * A JSON Schema, with the keywords that API specs add to it, such as `discriminator` and `nullable`.
+ * A JSON Schema. `TKeywords` holds the keywords a spec adds to it, at every level.
  *
  * @example
  * ```ts
@@ -12,26 +12,18 @@ import type { JSONSchema4, JSONSchema6, JSONSchema7 } from 'json-schema'
  * }
  * ```
  */
-export type SchemaObject = {
+export type SchemaObject<TKeywords extends object = object> = {
   externalDocs?: unknown
-  xml?: unknown
+  discriminator?: unknown
   $schema?: string
   /** JSON Schema definitions that may be referenced from other schema locations. */
-  $defs?: Record<string, SchemaObject>
+  $defs?: Record<string, SchemaObject<TKeywords>>
   /** Legacy draft-07 name for `$defs`. */
-  definitions?: Record<string, SchemaObject>
+  definitions?: Record<string, SchemaObject<TKeywords>>
   deprecated?: boolean
-  example?: unknown
   examples?: Array<unknown>
-  nullable?: boolean
   readOnly?: boolean
   writeOnly?: boolean
-  discriminator?: DiscriminatorObject
-  'x-readme-ref-name'?: string
-  /**
-   * Vendor extension that marks a schema as nullable without `type: ['null', ...]`.
-   */
-  'x-nullable'?: boolean
   /**
    * Constrains the schema to a single fixed value (equivalent to a one-item `enum`).
    */
@@ -47,59 +39,45 @@ export type SchemaObject = {
   /**
    * Schema of the decoded value a string with `contentMediaType` holds.
    */
-  contentSchema?: SchemaObject | ReferenceObject
+  contentSchema?: SchemaObject<TKeywords> | ReferenceObject
   $ref?: string
   /**
    * Positional tuple items.
    */
-  prefixItems?: Array<SchemaObject | ReferenceObject>
+  prefixItems?: Array<SchemaObject<TKeywords> | ReferenceObject>
   /**
    * JSON Schema: maps regex patterns to sub-schemas for validating additional properties.
    */
-  patternProperties?: Record<string, SchemaObject | boolean>
+  patternProperties?: Record<string, SchemaObject<TKeywords> | boolean>
   /**
    * Single-schema form of `items`. Narrowed from the base type to take precedence over the tuple overload.
    *
    * Alongside `prefixItems`, the JSON Schema boolean form applies: `items: false` closes the tuple
    * (no extra elements allowed), while `items: true` is equivalent to an unconstrained rest.
    */
-  items?: SchemaObject | ReferenceObject | boolean
-  properties?: Record<string, SchemaObject | ReferenceObject | boolean>
-  additionalProperties?: SchemaObject | ReferenceObject | boolean
-  allOf?: Array<SchemaObject | ReferenceObject | boolean>
-  anyOf?: Array<SchemaObject | ReferenceObject | boolean>
-  oneOf?: Array<SchemaObject | ReferenceObject | boolean>
-  not?: SchemaObject | ReferenceObject | boolean
-  unevaluatedProperties?: SchemaObject | ReferenceObject | boolean
-  unevaluatedItems?: SchemaObject | ReferenceObject | boolean
-  contains?: SchemaObject | ReferenceObject
+  items?: SchemaObject<TKeywords> | ReferenceObject | boolean
+  properties?: Record<string, SchemaObject<TKeywords> | ReferenceObject | boolean>
+  additionalProperties?: SchemaObject<TKeywords> | ReferenceObject | boolean
+  allOf?: Array<SchemaObject<TKeywords> | ReferenceObject | boolean>
+  anyOf?: Array<SchemaObject<TKeywords> | ReferenceObject | boolean>
+  oneOf?: Array<SchemaObject<TKeywords> | ReferenceObject | boolean>
+  not?: SchemaObject<TKeywords> | ReferenceObject | boolean
+  unevaluatedProperties?: SchemaObject<TKeywords> | ReferenceObject | boolean
+  unevaluatedItems?: SchemaObject<TKeywords> | ReferenceObject | boolean
+  contains?: SchemaObject<TKeywords> | ReferenceObject
   minContains?: number
   maxContains?: number
-  if?: SchemaObject | ReferenceObject
-  then?: SchemaObject | ReferenceObject
-  else?: SchemaObject | ReferenceObject
+  if?: SchemaObject<TKeywords> | ReferenceObject
+  then?: SchemaObject<TKeywords> | ReferenceObject
+  else?: SchemaObject<TKeywords> | ReferenceObject
   dependentRequired?: Record<string, Array<string>>
-  dependentSchemas?: Record<string, SchemaObject | ReferenceObject>
+  dependentSchemas?: Record<string, SchemaObject<TKeywords> | ReferenceObject>
   /**
    * Allowed values for this schema.
    */
   enum?: Array<string | number | boolean | null>
-} & (JSONSchema4 | JSONSchema6 | JSONSchema7)
-
-/**
- * Tells which member of a `oneOf` or `anyOf` a value is, by the value of one property.
- */
-export type DiscriminatorObject = {
-  propertyName: string
-  /**
-   * The schema of each property value, as a `$ref` or the name of a schema.
-   */
-  mapping?: Record<string, string>
-  /**
-   * The schema for a value that `mapping` does not list.
-   */
-  defaultMapping?: string
-}
+} & TKeywords &
+  (JSONSchema4 | JSONSchema6 | JSONSchema7)
 
 /**
  * A `$ref` that points to a schema.

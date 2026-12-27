@@ -24,7 +24,7 @@ export const SCHEMA_REF_PREFIX = '#/components/schemas/' as const
 /**
  * The 2020-12 meta-data vocabulary plus the OpenAPI `example`: keywords that describe a schema and constrain nothing.
  */
-export const metaDataKeys: ReadonlySet<string> = new Set(['title', 'description', 'default', 'deprecated', 'readOnly', 'writeOnly', 'examples', 'example'])
+export const metaDataKeys: ReadonlySet<string> = new Set(['title', 'description', 'default', 'deprecated', 'readOnly', 'writeOnly', 'examples'])
 
 export function pickStrings<TKey extends string>(source: unknown, keys: ReadonlyArray<TKey>): Partial<Record<TKey, string>> | undefined {
   if (!source || typeof source !== 'object') return undefined

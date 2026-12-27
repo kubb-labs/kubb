@@ -73,9 +73,42 @@ describe('schemas.add', () => {
     ])
   })
 
+  it('adds a schema of `definitions` under its name when a $ref points to it', () => {
+    const schemas = createSchemas({ document, options: {}, definitions: ['#/$defs'] })
+    schemas.add({ name: 'Levels', schema: { type: 'array', items: { $ref: '#/$defs/Level' } } })
+
+    expect(schemas.finish()).toMatchObject([
+      { name: 'Level', pointer: '#/$defs/Level' },
+      { name: 'Levels', items: [{ type: 'ref', name: 'Level' }] },
+    ])
+  })
+
+  it('reads only the keywords the spec adds', () => {
+    const schema = { type: 'string', maybe: true, sample: 'red' } as const
+    const keywords = { nullable: ['maybe'], examples: ['sample'] }
+
+    expect(createSchemas({ document, options: {}, keywords }).parse({ schema })).toMatchObject({ nullable: true, examples: ['red'] })
+    expect(setup().parse({ schema })).toMatchObject({ nullable: undefined, examples: undefined })
+  })
+
+  it('reads an empty value as a schema that accepts everything', () => {
+    const schemas = setup()
+    schemas.add({ name: 'Payload', schema: null })
+
+    expect(schemas.finish()).toMatchObject([{ name: 'Payload', type: 'unknown' }])
+  })
+
+  it('names a $ref with other keywords after itself, not after its target', () => {
+    const $defs = { Base: { type: 'string' }, Fixed: { $ref: '#/$defs/Base', const: 'fixed' } }
+    const schemas = createSchemas({ document: { $defs }, options: {}, definitions: ['#/$defs'] })
+
+    expect(ast.ref.getName(schemas.parse({ schema: { $ref: '#/$defs/Fixed' } }))).toBe('Fixed')
+    expect(schemas.finish()).toMatchObject([{ name: 'Fixed', enumValues: ['fixed'] }])
+  })
+
   it('takes a schema node as it is', () => {
     const schemas = setup()
-    schemas.add({ name: 'Color', schema: ast.factory.createSchema({ type: 'enum', enumValues: ['red'] }) })
+    schemas.add({ name: 'Color', node: ast.factory.createSchema({ type: 'enum', enumValues: ['red'] }) })
 
     expect(schemas.finish()).toMatchObject([{ name: 'Color', type: 'enum', enumValues: ['red'] }])
   })

@@ -2,14 +2,14 @@ import type { PossiblePromise } from '@internals/utils'
 import { ast, type InputNode, type Macro } from '@kubb/ast'
 import { Diagnostics } from '@kubb/core'
 import type { Adapter, AdapterType, AdapterParseOptions, AdapterParseResult, AdapterSource, AdapterValidateOptions, ExtensionMeta, Harness } from '@kubb/core'
-import { type AdapterSchemas, createSchemas } from '../schema/schemas.ts'
+import { type AdapterSchemas, createSchemas, type JsonSchemaOptions } from '../schema/schemas.ts'
 import { loadCustom, loadDocument } from './bundle.ts'
 import { type AdapterDocument, createDocument } from './document.ts'
 import { locate } from './sourceLocator.ts'
 
 /**
- * What `parse` of an adapter gets. `schemas` turns the JSON Schemas of the spec into nodes. `waitUntil` keeps the build open for work that runs next to it, such as a check of the
- * spec in a worker. Work that rejects fails the build.
+ * What `parse` of an adapter gets. `schemas` collects the schemas of the tree, from JSON Schemas or from nodes. `waitUntil` keeps the build open for work that runs next to it,
+ * such as a check of the spec in a worker. Work that rejects fails the build.
  */
 export type AdapterContext<T extends AdapterType = AdapterType> = {
   document: AdapterDocument<T['document']>
@@ -44,7 +44,12 @@ export type AdapterDefinition<T extends AdapterType = AdapterType> = {
    */
   upgrade?(value: Record<string, unknown>): PossiblePromise<T['document']>
   /**
-   * Returns the parts of the `InputNode`: `schemas`, `operations` and `meta`. Schemas from `schemas.add` are added to them.
+   * Tells how the spec writes JSON Schema, such as the keywords it adds. `schemas` then reads them.
+   */
+  jsonSchema?(context: Pick<AdapterContext<T>, 'document' | 'options'>): JsonSchemaOptions
+  /**
+   * Returns the parts of the `InputNode`: `schemas`, `operations` and `meta`. Schemas from `schemas.add` are added to them,
+   * except one with the name of a returned schema, so an adapter can replace it.
    */
   parse(context: AdapterContext<T>): PossiblePromise<Partial<Omit<InputNode, 'kind'>>>
   /**
@@ -138,10 +143,13 @@ class SpecAdapter<T extends AdapterType> implements Adapter<T> {
     const document = await this.#load({ ...options, sources })
     options.signal?.throwIfAborted()
     const resolvedOptions = this.#resolvedOptions
-    const schemas = createSchemas({ document: document.value as object, options: resolvedOptions })
-    const parts = await this.#definition.parse({ document, options: resolvedOptions, schemas, waitUntil: this.#waitUntil })
+    const jsonSchema = this.#definition.jsonSchema?.({ document, options: resolvedOptions })
+    const schemas = createSchemas({ ...jsonSchema, document: document.value as object, options: resolvedOptions })
+    const { schemas: returned = [], ...parts } = await this.#definition.parse({ document, options: resolvedOptions, schemas, waitUntil: this.#waitUntil })
     options.signal?.throwIfAborted()
-    const node = ast.factory.createInput({ ...parts, schemas: [...(parts.schemas ?? []), ...schemas.finish()] })
+    const names = new Set(returned.map(({ name }) => name))
+    const added = schemas.finish().filter(({ name }) => !names.has(name))
+    const node = ast.factory.createInput({ ...parts, schemas: [...returned, ...added] })
 
     return { node, document: document.value, sources }
   }

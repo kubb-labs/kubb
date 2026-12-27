@@ -60,6 +60,10 @@ Turns the text into data, for a format that is not YAML or JSON, such as GraphQL
 Turns an older version of the spec into the one `parse` reads.
 :::
 
+:::field{name="jsonSchema" type="(context: { document, options }) => JsonSchemaOptions"}
+Tells how the spec writes JSON Schema, such as the keywords it adds. See [Spec keywords](#spec-keywords).
+:::
+
 :::field{name="setup" type="(options: TOptions) => TResolvedOptions"}
 Resolves the user's options. Kubb adds a `macros` option to them.
 :::
@@ -76,14 +80,14 @@ Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate)
 
 | Method             | Returns                                                                                                                                                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with every `$ref` followed. Empty without that map.                                                                                                               |
+| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with every `$ref` followed. Keywords next to a `$ref` are left out.                                                                                                      |
 | `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`, or throws outside a build. |
 
 `waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. A promise that rejects fails the build.
 
 ### Schemas {#schemas}
 
-`schemas` turns the JSON Schemas of the spec into the nodes plugins read, with the same rules as the OpenAPI adapter.
+`schemas` collects the schemas that plugins read. It takes JSON Schemas, as in OpenAPI and AsyncAPI, and nodes you build with `ast.factory`, as for GraphQL or SQL.
 
 ```typescript [adapterEvents.ts]
 import { defineExtension, type SchemaObject } from 'kubb/kit'
@@ -104,13 +108,70 @@ export const adapterEvents = defineExtension({
 
 | Method                               | Returns                                                                                                                   |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `add({ name, schema, pointer? })`    | A reference to the schema, which Kubb adds to the tree under `name`. `schema` is a JSON Schema or a `SchemaNode`.         |
+| `add({ name, schema, pointer? })`    | A reference to the JSON Schema, which Kubb adds to the tree under `name`.                                                 |
+| `add({ name, node, pointer? })`      | The same for a `SchemaNode` you build with `ast.factory`.                                                                 |
 | `parse({ schema, name?, pointer? })` | The `SchemaNode` of a JSON Schema for the place it is used, such as a parameter. `name` starts the name of an enum in it. |
 
 - Pass `pointer`, the place of the schema in the spec, and Kubb shows the line of a problem.
 - A taken name gets a number, such as `Pet2`, and every reference follows. A JSON Schema that is only a `$ref` to a named schema gets no second name.
-- Kubb adds a schema under `#/components/schemas` as soon as a `$ref` points to it. Add schemas from another place, such as `#/$defs`, before the ones that point to them. Otherwise their content is copied in.
+- Kubb adds a schema under `#/components/schemas` as soon as a `$ref` points to it. List another place, such as `#/$defs`, in `definitions` of [`jsonSchema`](#spec-keywords).
+- A schema that `parse` returns replaces an added one with the same name.
 - To let users change how schemas are read, return `dateType`, `integerType`, `unknownType`, `emptySchemaType` or `enumSuffix` from `setup`. They work like the [options of the OpenAPI adapter](/extensions/kubb-labs/adapter-oas).
+
+### Spec keywords {#spec-keywords}
+
+Kubb reads plain JSON Schema. Set `jsonSchema` when the spec adds keywords, or reads some of them in another way. In AsyncAPI, for example, `discriminator` is the name of a property, and keywords next to a `$ref` do not count:
+
+```typescript [adapterEvents.ts]
+import { defineExtension, type SchemaObject } from 'kubb/kit'
+
+export const adapterEvents = defineExtension({
+  kind: 'adapter',
+  meta: { name: 'events' },
+  match: (value) => 'asyncapi' in value,
+  jsonSchema: () => ({
+    ignoreRefSiblings: true,
+    keywords: {
+      discriminator: (value) => (typeof value === 'string' ? { propertyName: value } : undefined),
+    },
+  }),
+  parse({ document, schemas }) {
+    for (const { key, value, pointer } of document.entries<SchemaObject>('#/components/schemas')) {
+      schemas.add({ name: key, schema: value, pointer })
+    }
+
+    return {}
+  },
+})
+```
+
+::field-group
+
+:::field{name="definitions" type="Array<string>"}
+Where the spec keeps its named schemas, next to `#/components/schemas`, such as `['#/$defs']`.
+:::
+
+:::field{name="ignoreRefSiblings" type="boolean" default="false"}
+Ignores the keywords next to a `$ref`, as JSON Schema does up to draft 7.
+:::
+
+:::field{name="keywords.nullable" type="Array<string>"}
+Keywords that allow `null` when they are `true`, such as `['nullable']`.
+:::
+
+:::field{name="keywords.examples" type="Array<string>"}
+Keywords that hold one example, such as `['example']`.
+:::
+
+:::field{name="keywords.annotations" type="Array<string>"}
+Other keywords that only describe a schema, such as `['xml']`.
+:::
+
+:::field{name="keywords.discriminator" type="(value: unknown) => { propertyName?, mapping?, defaultRef? } | undefined"}
+Reads the value of `discriminator`. `mapping` gives the `$ref` for each value of the property, and `defaultRef` the one for any other value.
+:::
+
+::
 
 ### Options {#options}
 

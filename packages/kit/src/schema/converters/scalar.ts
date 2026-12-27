@@ -11,7 +11,7 @@ import type { SchemaObject } from '../types.ts'
 /**
  * Normalizes malformed `{ type: 'array', enum: [...] }` schemas by moving enum values into items.
  *
- * This pattern violates the OpenAPI spec but appears in real specs. The fix moves enum values
+ * This pattern matches no value but appears in real specs. The fix moves enum values
  * from the array to its items sub-schema, so they are valid for downstream processing.
  *
  * @note A defensive measure for non-compliant specs.
@@ -37,7 +37,7 @@ function getPrimitiveType(type: string | undefined): ast.PrimitiveSchemaType {
   return 'string'
 }
 
-/** Shared by number, integer and bigint nodes; the exclusive bounds keep only the OAS 3.1 numeric form. */
+/** Shared by number, integer and bigint nodes; the exclusive bounds keep only the numeric form. */
 function getNumericConstraints(
   schema: SchemaObject,
 ): Pick<ast.NumberSchemaNode, 'min' | 'max' | 'exclusive' | 'exclusiveMinimum' | 'exclusiveMaximum' | 'multipleOf'> {
@@ -101,7 +101,7 @@ export function createNullNode(schema: SchemaObject, name: string | null | undef
 }
 
 /**
- * Converts an OAS 3.1 `const` schema into a null scalar or a single-value `EnumSchemaNode`.
+ * Converts a `const` schema into a null scalar or a single-value `EnumSchemaNode`.
  */
 export function convertConst(context: ConvertContext): ast.SchemaNode {
   const { schema, name } = context
@@ -191,7 +191,7 @@ function getEnumPrimitive(type: string | undefined, values: Array<string | numbe
 /**
  * Converts an `enum` schema into an `EnumSchemaNode`.
  */
-export function convertEnum({ schema, name, nullable, type, parse }: ConvertContext): ast.SchemaNode {
+export function convertEnum({ schema, name, nullable, keywords, type, parse }: ConvertContext): ast.SchemaNode {
   if (type === 'array') {
     return parse({ schema: normalizeArrayEnum(schema), name })
   }
@@ -212,7 +212,7 @@ export function convertEnum({ schema, name, nullable, type, parse }: ConvertCont
   const uniqueValues = [...new Set(filteredValues)]
   const primitive = getEnumPrimitive(type, uniqueValues)
 
-  const ctx = { schema, name, nullable: enumNullable as true | undefined, defaultValue: enumDefault }
+  const ctx = { schema, name, keywords, nullable: enumNullable as true | undefined, defaultValue: enumDefault }
 
   const extensionKey = enumExtensionKeys.find((key) => key in schema)
   const descriptionKey = enumDescriptionKeys.find((key) => key in schema)

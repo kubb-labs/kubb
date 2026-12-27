@@ -1,20 +1,19 @@
 import { getExternalDocs, pickExtensions } from '@internals/utils'
 import { ast } from '@kubb/ast'
 import type { ConvertContext } from './schemaRules.ts'
-import { extractExamples } from './schemaShape.ts'
 
 /**
- * The `schema`/`name`/`nullable`/`defaultValue` slice of a context, the only part
+ * The `schema`/`name`/`nullable`/`defaultValue`/`keywords` slice of a context, the only part
  * {@link createNode} needs to fill in a node's shared base fields.
  */
-export type NodeBaseContext = Pick<ConvertContext, 'schema' | 'name' | 'nullable' | 'defaultValue'>
+export type NodeBaseContext = Pick<ConvertContext, 'schema' | 'name' | 'nullable' | 'defaultValue' | 'keywords'>
 
 /**
  * Builds a schema node from a converter's base context plus its type-specific fields. Every
  * converter needs the same metadata fields (`title`, `description`, `examples`, ...) alongside
  * whatever makes its node distinct; this folds both into one call.
  */
-export function createNode({ schema, name, nullable, defaultValue }: NodeBaseContext, extras: ast.CreateSchemaInput): ast.SchemaNode {
+export function createNode({ schema, name, nullable, defaultValue, keywords }: NodeBaseContext, extras: ast.CreateSchemaInput): ast.SchemaNode {
   return ast.factory.createSchema({
     name,
     nullable,
@@ -24,7 +23,7 @@ export function createNode({ schema, name, nullable, defaultValue }: NodeBaseCon
     readOnly: schema.readOnly,
     writeOnly: schema.writeOnly,
     default: defaultValue,
-    examples: extractExamples(schema),
+    examples: keywords.getExamples(schema),
     format: schema.format,
     externalDocs: getExternalDocs(schema.externalDocs),
     extensions: pickExtensions(schema),

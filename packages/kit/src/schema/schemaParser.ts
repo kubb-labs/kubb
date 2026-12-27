@@ -3,6 +3,7 @@ import { ast } from '@kubb/ast'
 import { arrayKeywords } from './constants.ts'
 import { acceptAnyValue, isAnnotationMember } from './converters/composition.ts'
 import { isNullable, trackSchemaCopy } from './guards.ts'
+import { createKeywords, type KeywordOptions } from './keywords.ts'
 import { createNode } from './node.ts'
 import type { SchemaOptions } from './options.ts'
 import type { Refs } from './refs.ts'
@@ -28,11 +29,12 @@ export type SchemaParserOptions = {
    */
   discriminatorMode?: ConvertContext['discriminatorMode']
   /**
-   * Keeps keywords next to a `$ref` from changing its target, as in OpenAPI 3.0 and older drafts of JSON Schema.
+   * Keeps keywords next to a `$ref` from changing its target, as in JSON Schema up to draft 7.
    *
    * @default false
    */
   ignoreRefSiblings?: boolean
+  keywords?: KeywordOptions
 }
 
 /**
@@ -54,13 +56,20 @@ function isKeyList(value: unknown): value is Array<string> {
  * @internal
  */
 export class SchemaParser {
-  readonly #context: Pick<ConvertContext, 'document' | 'refs' | 'names' | 'options' | 'discriminatorMode' | 'ignoreRefSiblings' | 'parse'>
+  readonly #context: Pick<ConvertContext, 'document' | 'refs' | 'names' | 'options' | 'discriminatorMode' | 'ignoreRefSiblings' | 'keywords' | 'parse'>
   readonly #scanner = createSchemaScanner()
   // The key lists of the presence checks `#requireKeys` builds, so two entries that check the same keys compare equal.
   readonly #presenceKeys = new WeakMap<ast.SchemaNode, string>()
 
-  constructor({ options, discriminatorMode = 'preserve', ignoreRefSiblings = false, ...rest }: SchemaParserOptions) {
-    this.#context = { ...rest, discriminatorMode, ignoreRefSiblings, options: { ...defaultSchemaOptions, ...options }, parse: this.parse }
+  constructor({ options, discriminatorMode = 'preserve', ignoreRefSiblings = false, keywords, ...rest }: SchemaParserOptions) {
+    this.#context = {
+      ...rest,
+      discriminatorMode,
+      ignoreRefSiblings,
+      keywords: createKeywords(keywords),
+      options: { ...defaultSchemaOptions, ...options },
+      parse: this.parse,
+    }
   }
 
   /**
@@ -104,7 +113,8 @@ export class SchemaParser {
   }
 
   #convert({ schema, name }: { schema: SchemaObject; name?: string | null }): ast.SchemaNode {
-    const nullable = isNullable(schema) || undefined
+    const { keywords } = this.#context
+    const nullable = isNullable(schema, keywords) || undefined
     const defaultValue = schema.default === null && nullable ? undefined : schema.default
     const type = Array.isArray(schema.type) ? (schema.type.find((t) => t !== 'null') ?? schema.type[0]) : schema.type
 
@@ -114,7 +124,7 @@ export class SchemaParser {
     const node = rule ? rule.convert(context) : createNode(context, { type: context.options.emptySchemaType as ast.ScalarSchemaType })
 
     // `allOf` members that hold only annotations and `if`/`then`/`else` are not parsed as members, so read their conditionals here.
-    const annotationMembers = Array.isArray(schema.allOf) ? (schema.allOf as Array<SchemaObject>).filter(isAnnotationMember) : []
+    const annotationMembers = Array.isArray(schema.allOf) ? (schema.allOf as Array<SchemaObject>).filter((member) => isAnnotationMember(member, keywords)) : []
     return this.#withConditionals(node, [schema, ...annotationMembers])
   }
 

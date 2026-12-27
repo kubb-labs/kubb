@@ -17,6 +17,7 @@ import {
 import { convertArray, convertObject, convertTuple } from './converters/structural.ts'
 import { isBinary } from './guards.ts'
 import { createNode } from './node.ts'
+import type { Keywords } from './keywords.ts'
 import type { SchemaOptions } from './options.ts'
 import type { Refs } from './refs.ts'
 import type { SchemaNames } from './schemaParser.ts'
@@ -38,11 +39,12 @@ export type ConvertContext = {
   name: string | null | undefined
   nullable: true | undefined
   defaultValue: unknown
-  /** First non-`null` entry of an OAS 3.1 multi-type array, or the plain `type`. */
+  /** First non-`null` entry of a multi-type array, or the plain `type`. */
   type: string | undefined
   options: SchemaOptions
   discriminatorMode: 'preserve' | 'propagate'
   ignoreRefSiblings: boolean
+  keywords: Keywords
   parse: ParseSchema
   document: SchemaDocument
   refs: Refs
@@ -88,7 +90,7 @@ function formatPrintsPlainType({ schema, options, type }: ConvertContext): boole
 /**
  * Ordered schema rule table. Order is significant: composition keywords (`not`, `$ref`, `allOf`,
  * `oneOf`/`anyOf`) take precedence over `const` (except a `$ref` with a sibling `const`, where the
- * `const` wins), which takes precedence over a genuine OAS 3.1 multi-type array (more than one
+ * `const` wins), which takes precedence over a multi-type array (more than one
  * non-`null` type), which takes precedence over `format`/`type`.
  * A multi-type array must split into its per-type members before `format` runs, otherwise
  * `format` collapses the whole schema to one type (e.g. `type: ['null', 'integer', 'string'],

@@ -75,7 +75,7 @@ output: ./src/gen
 
 error KUBB_REF_NOT_FOUND: Could not find a definition for #/components/schemas/Pet.
   at: openapi.yaml:14:15 (#/components/schemas/Pet)
-  fix: Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.
+  fix: Add the definition to the spec, or fix the `$ref`. Run `kubb validate` to check the spec.
   docs: https://kubb.dev/docs/5.x/reference/diagnostics#kubb-ref-not-found
 ```
 

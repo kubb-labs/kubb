@@ -57,6 +57,28 @@ describe('defineExtension with match and parse', () => {
     expect(node.schemas.map(({ name }) => name)).toStrictEqual(['Own', 'Time', 'Ping'])
   })
 
+  it('reads JSON Schemas as `jsonSchema` tells, and keeps the schema of parse over an added one with its name', async () => {
+    const adapterPets = defineExtension({
+      kind: 'adapter',
+      meta,
+      match: (value) => 'asyncapi' in value,
+      jsonSchema: () => ({
+        keywords: { discriminator: (value) => (typeof value === 'string' ? { propertyName: value } : undefined) },
+      }),
+      parse({ document, schemas }) {
+        for (const { key, value } of document.entries<SchemaObject>('#/components/schemas')) schemas.add({ name: key, schema: value })
+        return { schemas: [ast.factory.createSchema({ type: 'string', name: 'Cat' })] }
+      },
+    })
+    const schemas = { Pet: { discriminator: 'kind', oneOf: [{ $ref: '#/components/schemas/Cat' }] }, Cat: { type: 'object' } }
+    const { node } = await adapterPets().parse({ type: 'data', data: { asyncapi: '3.0.0', components: { schemas } } })
+
+    expect(node.schemas).toMatchObject([
+      { name: 'Cat', type: 'string' },
+      { name: 'Pet', discriminatorPropertyName: 'kind' },
+    ])
+  })
+
   it.each([
     ['match returns false', { openapi: '3.1.0' }],
     ['the input is not an object', 'just text\non two lines'],

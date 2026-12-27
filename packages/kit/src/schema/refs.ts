@@ -62,7 +62,7 @@ export class Refs {
       code: Diagnostics.code.refNotFound,
       severity: 'error',
       message: `Could not find a definition for ${refPath}.`,
-      help: 'Add the schema under `components.schemas`, or fix the `$ref`. Run `kubb validate` to check the spec.',
+      help: 'Add the definition to the spec, or fix the `$ref`. Run `kubb validate` to check the spec.',
       location: { kind: 'schema', pointer: refPath, ref: refPath },
     }
     if (!Diagnostics.report(diagnostic)) {
@@ -173,8 +173,8 @@ export class Refs {
 }
 
 /**
- * Creates the `$ref` lookup for one spec. An adapter gets the same through `document`, so this is only for an adapter
- * that names its schemas itself, such as `@kubb/adapter-oas`.
+ * Creates the `$ref` lookup for one spec. Most adapters use `document` instead. Pass it on as `refs` in `jsonSchema`, so
+ * kit and the adapter follow each `$ref` once.
  */
 export function createRefs(document: unknown): Refs {
   return new Refs(document)

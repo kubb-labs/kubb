@@ -1,10 +1,11 @@
-import { defaultSchemaOptions, getExternalDocs, isReference, pickExtensions, pickStrings } from '@internals/utils'
-import { ast, createRefs, createSchemas, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
-import type { AdapterContext } from '@kubb/kit'
+import { defaultSchemaOptions, getExternalDocs, isReference, memo, pickExtensions, pickStrings } from '@internals/utils'
+import { ast, createRefs, defineExtension, Diagnostics, macroCamelCasePathParams, macroRootEnums } from '@kubb/kit'
+import type { AdapterContext, Refs } from '@kubb/kit'
 import { compatibility } from '../kubb-extension.json'
 import { version } from '../package.json'
+import { openApiKeywords } from './keywords.ts'
 import { upgradeDocument, validateDocument, validateDocumentInWorker } from './load/normalize.ts'
-import { getSchemas } from './model/components.ts'
+import { getSchemas, type GetSchemasResult } from './model/components.ts'
 import { toAuthSchemes } from './model/security.ts'
 import { resolveBaseUrl, toInputServers } from './model/server.ts'
 import { toInputTags } from './model/tag.ts'
@@ -19,25 +20,34 @@ import type { AdapterOas, Document, SchemaObject } from './types.ts'
  */
 export const adapterOasName = 'oas' satisfies AdapterOas['name']
 
-function parseInput({ document: { value: document }, options }: Pick<AdapterContext<AdapterOas>, 'document' | 'options'>): Partial<ast.InputNode> {
-  const { contentType, server, discriminator } = options
-  const refs = createRefs(document)
-  const { schemas: components, renames, pointers } = getSchemas(document, { contentType }, refs)
-  const schemas = createSchemas({
-    document,
-    options,
-    refs,
-    names: renames,
-    discriminatorMode: discriminator,
-    ignoreRefSiblings: isLegacyDocument(document),
+type SpecContext = Pick<AdapterContext<AdapterOas>, 'document' | 'options'>
+
+const componentsByDocument = new WeakMap<SpecContext['document'], GetSchemasResult & { refs: Refs }>()
+
+// Kit asks for the names before `parse` runs, so both share one result.
+function getComponents({ document, options }: SpecContext): GetSchemasResult & { refs: Refs } {
+  return memo(componentsByDocument, document, () => {
+    const refs = createRefs(document.value)
+
+    return { ...getSchemas(document.value, options, refs), refs }
   })
-  for (const [name, schema] of Object.entries(components)) schemas.add({ name, schema, pointer: pointers.get(name) })
+}
+
+function parseInput({ schemas, ...context }: SpecContext & Pick<AdapterContext, 'schemas'>): Partial<ast.InputNode> {
+  const {
+    options,
+    document: { value: document },
+  } = context
+  const { contentType, server, discriminator } = options
+  const { schemas: components, pointers, refs } = getComponents(context)
+  const schemaNodes = Object.entries(components).flatMap(([name, schema]) => {
+    const ref = ast.schema.narrow(schemas.add({ name, schema, pointer: pointers.get(name) }), 'ref')
+    return ref?.schema ?? []
+  })
 
   const operations = getOperations(document, refs).map((operation) =>
     parseOperation({ operation, document, refs, contentType, options, parseSchema: schemas.parse }),
   )
-  const nodes = new Map(schemas.finish().map((node) => [node.name!, node]))
-  const schemaNodes = Object.keys(components).map((name) => nodes.get(name)!)
 
   // A schema that is only a `$ref`, by its name and the name of its target.
   const aliases = new Map(
@@ -208,8 +218,16 @@ export const adapterOas = defineExtension<AdapterOas>({
   match: (value) => 'openapi' in value || 'swagger' in value,
   upgrade: upgradeDocument,
   validate: ({ document, throwOnError }) => validateDocument(document.value, { throwOnError }),
-  parse({ document, options, waitUntil }) {
+  jsonSchema: (context) => ({
+    keywords: openApiKeywords,
+    ignoreRefSiblings: isLegacyDocument(context.document.value),
+    discriminatorMode: context.options.discriminator,
+    names: getComponents(context).renames,
+    refs: getComponents(context).refs,
+  }),
+  parse({ document, options, schemas, waitUntil }) {
     if (options.validate) waitUntil(validateDocumentInWorker(document.value))
-    return parseInput({ document, options })
+
+    return parseInput({ document, options, schemas })
   },
 })

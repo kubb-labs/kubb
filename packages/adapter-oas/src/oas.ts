@@ -29,7 +29,7 @@ export function isOpenApi32(document: Document): boolean {
 /**
  * Keywords that only annotate a schema. A schema with nothing else does not constrain the value.
  */
-const annotationKeywords = new Set([...metaDataKeys, 'externalDocs'])
+const annotationKeywords = new Set([...metaDataKeys, 'example', 'externalDocs'])
 
 /**
  * Returns the binary schema for a non-JSON entry the OAS 3.1 upgrade emptied out, or `undefined`

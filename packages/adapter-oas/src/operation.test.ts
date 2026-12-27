@@ -1,17 +1,16 @@
-import { defaultSchemaOptions } from '@internals/utils'
-import { type ast, createRefs, createSchemas } from '@kubb/kit'
+import { type ast, createRefs } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
-import { getOperationId, getOperations, getParameters, type Operation, parseOperation } from './operation.ts'
+import { adapterOas } from './adapter.ts'
+import { getOperationId, getOperations, getParameters, type Operation } from './operation.ts'
 import type { Document } from './types.ts'
 
 function documentWith(paths: Record<string, unknown>, components: Record<string, unknown> = {}): Document {
   return { openapi: '3.2.0', info: { title: 'Test', version: '1.0.0' }, paths, components } as Document
 }
 
-function parseOperations(document: Document): Array<ast.OperationNode> {
-  const refs = createRefs(document)
-  const parseSchema = createSchemas({ document, refs, options: {} }).parse
-  return getOperations(document, refs).map((operation) => parseOperation({ operation, document, refs, options: defaultSchemaOptions, parseSchema }))
+async function parseOperations(document: Document): Promise<Array<ast.OperationNode>> {
+  const { node } = await adapterOas().parse({ type: 'data', data: document })
+  return node.operations
 }
 
 const responses = { '200': { description: 'OK' } }
@@ -32,7 +31,7 @@ describe('getOperationId', () => {
 })
 
 describe('getOperations path item $ref', () => {
-  it('resolves a $ref to components.pathItems into its operations', () => {
+  it('resolves a $ref to components.pathItems into its operations', async () => {
     const document = {
       openapi: '3.1.0',
       info: { title: 'Test', version: '1.0.0' },
@@ -47,7 +46,7 @@ describe('getOperations path item $ref', () => {
       },
     } as unknown as Document
 
-    const operations = parseOperations(document)
+    const operations = await parseOperations(document)
 
     expect(operations).toMatchObject([
       { operationId: 'listThings', method: 'GET', path: '/things' },
@@ -158,8 +157,8 @@ describe('parseOperation querystring', () => {
       param: { name: 'q', in: 'query', schema: { type: 'object', properties: { page: { type: 'integer' } } } },
       expected: [{ name: 'q', in: 'query' }],
     },
-  ])('$label', ({ param, expected }) => {
-    const [operation] = parseOperations(documentWith({ '/search': { get: { operationId: 'search', parameters: [param], responses } } }))
+  ])('$label', async ({ param, expected }) => {
+    const [operation] = await parseOperations(documentWith({ '/search': { get: { operationId: 'search', parameters: [param], responses } } }))
 
     expect(operation!.parameters).toMatchObject(expected)
     expect(operation!.parameters).toHaveLength(expected.length)
@@ -185,7 +184,7 @@ describe('parseOperation keysToOmit', () => {
   }
   const json = (schema: unknown) => ({ content: { 'application/json': { schema } } })
 
-  it('omits readOnly keys from allOf members and property refs in the request, and writeOnly keys in the response', () => {
+  it('omits readOnly keys from allOf members and property refs in the request, and writeOnly keys in the response', async () => {
     const document = documentWith(
       {
         '/pets': {
@@ -198,13 +197,13 @@ describe('parseOperation keysToOmit', () => {
       },
       components,
     )
-    const [operation] = parseOperations(document)
+    const [operation] = await parseOperations(document)
 
     expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['id', 'createdAt', 'tag'])
     expect(operation?.responses[0]?.content?.[0]?.keysToOmit).toStrictEqual(['password'])
   })
 
-  it('reads properties declared next to a schema $ref, with the target and its allOf members', () => {
+  it('reads properties declared next to a schema $ref, with the target and its allOf members', async () => {
     const document = documentWith(
       {
         '/pets': {
@@ -218,30 +217,30 @@ describe('parseOperation keysToOmit', () => {
       },
       components,
     )
-    const [operation] = parseOperations(document)
+    const [operation] = await parseOperations(document)
 
     expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['id', 'createdAt', 'tag', 'draft'])
     expect(operation?.responses[0]?.content?.[0]?.keysToOmit).toStrictEqual(['password', 'token'])
   })
 
-  it('reads a flag set next to a property $ref', () => {
+  it('reads a flag set next to a property $ref', async () => {
     const document = documentWith(
       { '/pets': { post: { requestBody: json({ type: 'object', properties: { owner: { $ref: '#/components/schemas/Base', readOnly: true } } }), responses } } },
       components,
     )
-    const [operation] = parseOperations(document)
+    const [operation] = await parseOperations(document)
 
     expect(operation?.requestBody?.content?.[0]?.keysToOmit).toStrictEqual(['owner'])
   })
 })
 
 describe('parseOperation streams', () => {
-  it('shares one node between the schema of a body and the schema of its stream', () => {
+  it('shares one node between the schema of a body and the schema of its stream', async () => {
     const document = documentWith(
       { '/items': { post: { requestBody: { content: { 'application/jsonl': { itemSchema: { $ref: '#/components/schemas/Item' } } } }, responses } } },
       { schemas: { Item: { type: 'object' } } },
     )
-    const [operation] = parseOperations(document)
+    const [operation] = await parseOperations(document)
     const content = operation?.requestBody?.content?.[0]
 
     expect(content?.schema).toMatchObject({ type: 'ref', optional: true })
@@ -250,9 +249,9 @@ describe('parseOperation streams', () => {
 })
 
 describe('parseOperation links', () => {
-  it('leaves requestBody out of a link that has none', () => {
+  it('leaves requestBody out of a link that has none', async () => {
     const links = { getPet: { operationId: 'getPet', parameters: { petId: '$response.body#/id' } } }
-    const [operation] = parseOperations(documentWith({ '/pets': { post: { responses: { '201': { description: 'Created', links } } } } }))
+    const [operation] = await parseOperations(documentWith({ '/pets': { post: { responses: { '201': { description: 'Created', links } } } } }))
 
     expect(operation?.responses[0]?.links).toStrictEqual(links)
   })

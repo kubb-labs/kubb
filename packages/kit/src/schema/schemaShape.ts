@@ -25,16 +25,6 @@ export function resolveDateTypeValue(dateType: SchemaOptions['dateType'], format
 }
 
 /**
- * Reads schema examples as an array. OAS 3.1 uses an `examples` array, but specs (including ones
- * labeled 3.1) still use the singular OAS 3.0 `example`, which the upgrader only converts on the
- * 3.0 -> 3.1 hop. Normalize both into one array so the AST node exposes only `examples`.
- */
-export function extractExamples(schema: SchemaObject): Array<unknown> | undefined {
-  if (Array.isArray(schema.examples)) return schema.examples
-  return schema.example !== undefined ? [schema.example] : undefined
-}
-
-/**
  * Whether the schema and its inline `allOf` members hold more than one distinct `pattern`. A value must match every one.
  */
 export function hasSeveralPatterns(schema: SchemaObject): boolean {

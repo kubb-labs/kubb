@@ -260,7 +260,7 @@ export function rememberEvents({ source, events }: { source: string; events: Rea
 const withoutAllOf = (pointer: string) => pointer.replace(/\/allOf\/\d+(?=\/|$)/g, '')
 
 /**
- * Maps OpenAPI JSON pointers and unresolved references to ranges in YAML or JSON source. A pointer through an `allOf`
+ * Maps JSON pointers and unresolved references to ranges in YAML or JSON source. A pointer through an `allOf`
  * the spec does not have falls back to the same pointer without its `allOf` steps. The indexes of the last few
  * sources are reused until they go unused for `INDEX_IDLE_MS`.
  */

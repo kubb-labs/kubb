@@ -1,7 +1,35 @@
-import type { AdapterType, ast, SchemaObject, SchemaOptions } from '@kubb/kit'
+import type { AdapterType, ast, SchemaObject as JsonSchema, SchemaOptions } from '@kubb/kit'
 import type { OpenAPIV3_1 } from 'openapi-types'
 
-export type { SchemaObject }
+/**
+ * Discriminator object for `oneOf`/`anyOf` schemas, with the OpenAPI 3.2 `defaultMapping` fallback schema.
+ */
+export type DiscriminatorObject = {
+  propertyName: string
+  /**
+   * The schema of each property value, as a `$ref` or the name of a schema.
+   */
+  mapping?: Record<string, string>
+  /**
+   * The schema for a value that `mapping` does not list.
+   */
+  defaultMapping?: string
+}
+
+/**
+ * A JSON Schema with the keywords that OpenAPI adds to it.
+ */
+export type SchemaObject = JsonSchema<{
+  discriminator?: DiscriminatorObject
+  example?: unknown
+  nullable?: boolean
+  xml?: unknown
+  /**
+   * Vendor extension that marks a schema as nullable without `type: ['null', ...]`.
+   */
+  'x-nullable'?: boolean
+  'x-readme-ref-name'?: string
+}>
 
 /**
  * Media type used to pick a schema from an operation's request or response.
@@ -28,11 +56,6 @@ export type OperationObject = OpenAPIV3_1.OperationObject & Record<string, unkno
  * OpenAPI 3.2 `additionalOperations` map for HTTP methods outside the fixed fields.
  */
 export type PathItemObject = OpenAPIV3_1.PathItemObject & { additionalOperations?: Record<string, OperationObject> }
-
-/**
- * Discriminator object for `oneOf`/`anyOf` schemas, with the OpenAPI 3.2 `defaultMapping` fallback schema.
- */
-export type DiscriminatorObject = NonNullable<SchemaObject['discriminator']>
 
 /**
  * OpenAPI reference object pointing to a schema definition via `$ref`.

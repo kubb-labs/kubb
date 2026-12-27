@@ -1,4 +1,5 @@
-import type { DiscriminatorObject, SchemaDocument, SchemaObject } from './types.ts'
+import type { Keywords } from './keywords.ts'
+import type { SchemaDocument, SchemaObject } from './types.ts'
 
 const schemaOrigins = new WeakMap<object, SchemaObject>()
 
@@ -17,31 +18,16 @@ export function isComponentSchema({ document, name, schema }: { document: Schema
 }
 
 /**
- * Returns `true` when a schema should be treated as nullable.
- *
- * Recognizes all nullable signals across OAS versions: `nullable: true` (OAS 3.0),
- * `x-nullable: true` (vendor extension), `type: 'null'`, and `type: ['null', ...]` (OAS 3.1).
- * A sibling `enum` without `null` makes the schema non-nullable. The loader adds `null` to the enum of a
- * schema upgraded from 3.0, where `nullable` allows `null` next to an `enum` without it.
+ * Whether the schema allows `null`: by a keyword of the spec, or by its `type`. A sibling `enum` without `null` makes a schema
+ * with a `null` type non-nullable.
  */
-export function isNullable(schema?: SchemaObject & { 'x-nullable'?: boolean }): boolean {
-  const explicitNullable = schema?.nullable ?? schema?.['x-nullable']
-  if (explicitNullable === true) return true
+export function isNullable(schema: SchemaObject | undefined, keywords: Keywords): boolean {
+  if (!schema) return false
+  if (keywords.allowsNull(schema)) return true
+  const { type } = schema
+  const hasNullType = type === 'null' || (Array.isArray(type) && type.includes('null'))
 
-  const schemaType = schema?.type
-  const typeAllowsNull = schemaType === 'null' || (Array.isArray(schemaType) && schemaType.includes('null'))
-  if (typeAllowsNull && Array.isArray(schema?.enum) && !schema.enum.includes(null)) return false
-
-  return typeAllowsNull
-}
-
-/**
- * Returns `true` when `obj` is a schema with a structured OAS 3.x `discriminator` object that names a
- * `propertyName`, excluding the Swagger 2 string form and a 3.2 discriminator that only sets `defaultMapping`.
- */
-export function isDiscriminator(obj?: unknown): obj is SchemaObject & { discriminator: DiscriminatorObject } {
-  const discriminator = (obj as Record<string, unknown> | undefined)?.['discriminator']
-  return !!discriminator && typeof discriminator === 'object' && typeof (discriminator as DiscriminatorObject).propertyName === 'string'
+  return hasNullType && !(Array.isArray(schema.enum) && !schema.enum.includes(null))
 }
 
 /**
