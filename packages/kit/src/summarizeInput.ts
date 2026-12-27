@@ -17,11 +17,14 @@ export type InputSummary = {
 // An empty `auth` is not one of these, since it means that an operation needs no credentials.
 const emptyFields = new Set(['content', 'keysToOmit', 'parameters', 'tags'])
 
-function toRecord({ entries, label }: { entries: Array<[string, unknown]>; label: string }): Fields {
-  const record = Object.fromEntries(entries)
-  if (Object.keys(record).length !== entries.length) throw new Error(`${label} has two entries with one name, so a summary would hide one of them.`)
+function assertUnique({ names, label }: { names: Array<string>; label: string }): void {
+  if (new Set(names).size !== names.length) throw new Error(`${label} has two entries with one name.`)
+}
 
-  return record
+function toRecord({ entries, label }: { entries: Array<[string, unknown]>; label: string }): Fields {
+  assertUnique({ names: entries.map(([name]) => name), label })
+
+  return Object.fromEntries(entries)
 }
 
 function mapFields({ fields, summarize }: { fields: Fields; summarize: (field: [string, unknown]) => unknown }): Fields {
@@ -87,9 +90,10 @@ function summarizeOwnFields({ node, derived }: { node: ast.SchemaNode; derived: 
 
 function summarizeProperties(node: ast.SchemaNode): Fields {
   if (node.type !== 'object' || node.properties.length === 0) return {}
-  const entries = node.properties.map((property) => summarizeProperty({ property, owner: node }))
+  // Checks the names themselves, since a required `x` and an optional `x` have different keys.
+  assertUnique({ names: node.properties.map(({ name }) => name), label: `Schema \`${node.name}\`` })
 
-  return { properties: toRecord({ entries, label: `Schema \`${node.name}\`` }) }
+  return { properties: Object.fromEntries(node.properties.map((property) => summarizeProperty({ property, owner: node }))) }
 }
 
 function summarizeSchema({ node, derived = {} }: { node: ast.SchemaNode; derived?: Fields }): unknown {

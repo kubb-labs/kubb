@@ -91,11 +91,10 @@ describe('summarizeInput', () => {
     })
   })
 
-  it('throws when two properties have one name', () => {
-    const property = makeProperty({ schema: createSchema({ type: 'string' }) })
+  it('throws when two properties have one name, even when only one is required', () => {
+    const schema = createSchema({ type: 'string' })
+    const properties = [makeProperty({ schema }), makeProperty({ required: false, schema })]
 
-    expect(() => summarizeInput(createInput({ schemas: [makeSchema({ properties: [property, property] })] }))).toThrow(
-      'Schema `Pet` has two entries with one name',
-    )
+    expect(() => summarizeInput(createInput({ schemas: [makeSchema({ properties })] }))).toThrow('Schema `Pet` has two entries with one name')
   })
 })
