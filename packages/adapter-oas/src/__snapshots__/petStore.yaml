@@ -1,6 +1,23 @@
 tree: 10803782a2ad2f162f3bc5e558e657a2068e590f9c6fb3fbaef7f243d0d9a8d6
 meta:
-  title: Swagger PetStore - OpenAPI 3.0
+  auth:
+    - credential:
+        flows:
+          implicit:
+            authorizationUrl: https://petstore3.swagger.io/oauth/authorize
+            scopes:
+              read:pets: read your pets
+              write:pets: modify pets in your account
+        type: oauth2
+      name: petstore_auth
+    - credential:
+        in: header
+        name: api_key
+        type: apiKey
+      name: api_key
+  baseURL: null
+  contact:
+    email: apiteam@swagger.io
   description: |-
     This is a sample Pet Store Server based on the OpenAPI 3.0 specification.  You can find out more about
     Swagger at [https://swagger.io](https://swagger.io). In the third iteration of the pet store, we've switched to the design first approach!
@@ -10,47 +27,30 @@ meta:
     Some useful links:
     - [The Pet Store repository](https://github.com/swagger-api/swagger-petstore)
     - [The source API definition for the Pet Store](https://github.com/swagger-api/swagger-petstore/blob/master/src/main/resources/openapi.yaml)
-  version: 1.0.11
-  termsOfService: http://swagger.io/terms/
-  contact:
-    email: apiteam@swagger.io
-  license:
-    url: http://www.apache.org/licenses/LICENSE-2.0.html
-    name: Apache 2.0
   externalDocs:
-    url: http://swagger.io
     description: Find out more about Swagger
-  baseURL: null
+    url: http://swagger.io
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
   servers:
     - url: https://petstore3.swagger.io/api/v3
   tags:
-    - name: pet
-      description: Everything about your Pets
+    - description: Everything about your Pets
       externalDocs:
-        url: http://swagger.io
         description: Find out more
-    - name: store
-      description: Access to PetStore orders
-      externalDocs:
         url: http://swagger.io
+      name: pet
+    - description: Access to PetStore orders
+      externalDocs:
         description: Find out more about our store
-    - name: user
-      description: Operations about user
-  auth:
-    - name: petstore_auth
-      credential:
-        type: oauth2
-        flows:
-          implicit:
-            authorizationUrl: https://petstore3.swagger.io/oauth/authorize
-            scopes:
-              write:pets: modify pets in your account
-              read:pets: read your pets
-    - name: api_key
-      credential:
-        type: apiKey
-        in: header
-        name: api_key
+        url: http://swagger.io
+      name: store
+    - description: Operations about user
+      name: user
+  termsOfService: http://swagger.io/terms/
+  title: Swagger PetStore - OpenAPI 3.0
+  version: 1.0.11
 schemas:
   Car:
     type: object
@@ -61,8 +61,6 @@ schemas:
     members:
       - type: union
         discriminatorPropertyName: type
-        name: Vehicle
-        strategy: one
         members:
           - type: intersection
             members:
@@ -74,6 +72,8 @@ schemas:
                     enumValues:
                       - car
                     primitive: string
+        name: Vehicle
+        strategy: one
       - type: object
         name: Vehicle
         properties:
@@ -138,14 +138,14 @@ schemas:
         name: OrderHttpStatusEnum
         namedEnumValues:
           - name: ok
+            primitive: number
             value: 200
-            primitive: number
           - name: not_found
+            primitive: number
             value: 400
-            primitive: number
           - name: '500'
-            value: 500
             primitive: number
+            value: 500
         primitive: number
       complete?: boolean
   Address:
@@ -182,7 +182,8 @@ schemas:
           - fehguy
       address?:
         type: array
-        items: $Address
+        items:
+          - $Address
   Category:
     type: object
     properties:
@@ -262,11 +263,12 @@ schemas:
       photoUrls:
         type: array
         items:
-          type: string
-          name: PetPhotoUrls
+          - type: string
+            name: PetPhotoUrls
       tags?:
         type: array
-        items: $tag.Tag
+        items:
+          - $tag.Tag
       status?:
         type: enum
         description: pet status in the store
@@ -293,11 +295,12 @@ schemas:
       photoUrls:
         type: array
         items:
-          type: string
-          name: AddPetRequestPhotoUrls
+          - type: string
+            name: AddPetRequestPhotoUrls
       tags?:
         type: array
-        items: $tag.Tag
+        items:
+          - $tag.Tag
       status?:
         type: enum
         description: pet status in the store
@@ -317,7 +320,6 @@ schemas:
       message?: string
   PetNotFound:
     type: object
-    pointer: '#/components/responses/PetNotFound/content/application~1json/schema'
     properties:
       code?:
         type: integer
@@ -325,32 +327,33 @@ schemas:
       message?: string
   UserArray:
     type: array
-    pointer: '#/components/requestBodies/UserArray/content/application~1json/schema'
-    items: $User
+    items:
+      - $User
 operations:
-  - method: POST
-    operationId: createPets
+  createPets:
+    method: POST
     parameters:
-      - pointer: '#/paths/~1pets~1{uuid}/post/parameters/0'
+      - in: path
         name: uuid
-        in: path
+        pointer: '#/paths/~1pets~1{uuid}/post/parameters/0'
+        required: true
         schema:
           type: string
           description: UUID
           name: CreatePetsUuid
-        required: true
-      - pointer: '#/paths/~1pets~1{uuid}/post/parameters/1'
+      - in: query
         name: offset
-        in: query
+        pointer: '#/paths/~1pets~1{uuid}/post/parameters/1'
+        required: false
         schema:
           type: integer
           description: Offset
           name: CreatePetsOffset
           optional: true
-        required: false
-      - pointer: '#/paths/~1pets~1{uuid}/post/parameters/2'
+      - in: header
         name: X-EXAMPLE
-        in: header
+        pointer: '#/paths/~1pets~1{uuid}/post/parameters/2'
+        required: true
         schema:
           type: enum
           description: Header parameters
@@ -360,155 +363,152 @@ operations:
             - THREE
           name: CreatePetsXEXAMPLEEnum
           primitive: string
-        required: true
     path: /pets/{uuid}
     pointer: '#/paths/~1pets~1{uuid}/post'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1pets~1{uuid}/post/requestBody'
-      required: true
       content:
         - contentType: application/json
+          keysToOmit: null
           schema:
             type: object
             name: CreatePetsRequest
             properties:
               name: string
               tag: string
-          keysToOmit: null
+      pointer: '#/paths/~1pets~1{uuid}/post/requestBody'
+      required: true
     responses:
-      - pointer: '#/paths/~1pets~1{uuid}/post/responses/201'
-        statusCode: '201'
-        description: Null response
-        content:
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1pets~1{uuid}/post/responses/default'
-        statusCode: default
-        description: unexpected error
-        content:
+            schema: unknown
+        description: Null response
+        pointer: '#/paths/~1pets~1{uuid}/post/responses/201'
+        statusCode: '201'
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: unknown
               description: Pet not found
               name: CreatePetsStatusdefault
-            keysToOmit: null
+        description: unexpected error
+        pointer: '#/paths/~1pets~1{uuid}/post/responses/default'
+        statusCode: default
     summary: Create a pet
     tags:
       - pets
-  - auth:
+  updatePet:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     description: Update an existing pet by Id
     method: PUT
-    operationId: updatePet
     parameters: []
     path: /pet
     pointer: '#/paths/~1pet/put'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1pet/put/requestBody'
-      description: Update an existent pet in the store
-      required: true
       content:
         - contentType: application/json
-          schema: $Pet
           keysToOmit:
             - id
+          schema: $Pet
         - contentType: application/xml
-          schema: $Pet
           keysToOmit:
             - id
+          schema: $Pet
         - contentType: application/x-www-form-urlencoded
-          schema: $Pet
           keysToOmit:
             - id
+          schema: $Pet
+      description: Update an existent pet in the store
+      pointer: '#/paths/~1pet/put/requestBody'
+      required: true
     responses:
-      - pointer: '#/paths/~1pet/put/responses/200'
-        statusCode: '200'
-        description: Successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $Pet
             keysToOmit:
               - name
+            schema: $Pet
           - contentType: application/xml
-            schema: $Pet
             keysToOmit:
               - name
-      - pointer: '#/paths/~1pet/put/responses/400'
-        statusCode: '400'
+            schema: $Pet
+        description: Successful operation
+        pointer: '#/paths/~1pet/put/responses/200'
+        statusCode: '200'
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
         description: Invalid ID supplied
-        content:
+        pointer: '#/paths/~1pet/put/responses/400'
+        statusCode: '400'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1pet/put/responses/404'
-        statusCode: '404'
+            schema: unknown
         description: Pet not found
-        content:
+        pointer: '#/paths/~1pet/put/responses/404'
+        statusCode: '404'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1pet/put/responses/405'
-        statusCode: '405'
+            schema: unknown
         description: Validation exception
-        content:
-          - contentType: ''
-            schema: unknown
-            keysToOmit: null
+        pointer: '#/paths/~1pet/put/responses/405'
+        statusCode: '405'
     summary: Update an existing pet
     tags:
       - pet
-  - auth:
+  addPet:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     description: Add a new pet to the store
     method: POST
-    operationId: addPet
     parameters: []
     path: /pet
     pointer: '#/paths/~1pet/post'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1pet/post/requestBody'
-      description: Create a new pet in the store
-      required: true
       content:
         - contentType: application/json
-          schema: $AddPetRequest
           keysToOmit: null
+          schema: $AddPetRequest
         - contentType: application/xml
-          schema: $Pet
           keysToOmit:
             - id
+          schema: $Pet
         - contentType: application/x-www-form-urlencoded
-          schema: $Pet
           keysToOmit:
             - id
+          schema: $Pet
+      description: Create a new pet in the store
+      pointer: '#/paths/~1pet/post/requestBody'
+      required: true
     responses:
-      - pointer: '#/paths/~1pet/post/responses/200'
-        statusCode: '200'
-        description: Successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $Pet
             keysToOmit:
               - name
+            schema: $Pet
           - contentType: application/xml
-            schema: $Pet
             keysToOmit:
               - name
-      - pointer: '#/paths/~1pet/post/responses/405'
-        statusCode: '405'
-        description: Pet not found
-        content:
+            schema: $Pet
+        description: Successful operation
+        pointer: '#/paths/~1pet/post/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: object
               name: AddPetStatus405
@@ -517,22 +517,26 @@ operations:
                   type: integer
                   format: int32
                 message?: string
-            keysToOmit: null
+        description: Pet not found
+        pointer: '#/paths/~1pet/post/responses/405'
+        statusCode: '405'
     summary: Add a new pet to the store
     tags:
       - pet
-  - auth:
+  findPetsByStatus:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     description: Multiple status values can be provided with comma separated strings
     method: GET
-    operationId: findPetsByStatus
     parameters:
-      - pointer: '#/paths/~1pet~1findByStatus/get/parameters/0'
-        name: status
+      - explode: true
         in: query
+        name: status
+        pointer: '#/paths/~1pet~1findByStatus/get/parameters/0'
+        required: false
         schema:
           type: enum
           default: available
@@ -544,83 +548,84 @@ operations:
           name: FindPetsByStatusStatusEnum
           optional: true
           primitive: string
-        required: false
-        explode: true
     path: /pet/findByStatus
     pointer: '#/paths/~1pet~1findByStatus/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1pet~1findByStatus/get/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: array
+              items:
+                - $Pet
               max: 3
               min: 1
               name: FindPetsByStatusStatus200
-              items: $Pet
-            keysToOmit: null
           - contentType: application/xml
+            keysToOmit: null
             schema:
               type: array
+              items:
+                - $Pet
               name: FindPetsByStatusStatus200
-              items: $Pet
-            keysToOmit: null
-      - pointer: '#/paths/~1pet~1findByStatus/get/responses/400'
-        statusCode: '400'
-        description: Invalid status value
-        content:
+        description: successful operation
+        pointer: '#/paths/~1pet~1findByStatus/get/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid status value
+        pointer: '#/paths/~1pet~1findByStatus/get/responses/400'
+        statusCode: '400'
     summary: Finds Pets by status
     tags:
       - pet
-  - auth:
+  findPetsByTags:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     description: Multiple tags can be provided with comma separated strings. Use tag1, tag2, tag3 for testing.
     method: GET
-    operationId: findPetsByTags
     parameters:
-      - pointer: '#/paths/~1pet~1findByTags/get/parameters/0'
-        name: tags
+      - explode: true
         in: query
+        name: tags
+        pointer: '#/paths/~1pet~1findByTags/get/parameters/0'
+        required: false
         schema:
           type: array
           description: Tags to filter by
+          items:
+            - type: string
+              name: FindPetsByTagsTags
           name: FindPetsByTagsTags
           optional: true
-          items:
-            type: string
-            name: FindPetsByTagsTags
-        required: false
-        explode: true
-      - pointer: '#/paths/~1pet~1findByTags/get/parameters/1'
+      - in: query
         name: page
-        in: query
+        pointer: '#/paths/~1pet~1findByTags/get/parameters/1'
+        required: false
         schema:
           type: string
           description: to request with required page number or pagination
           name: FindPetsByTagsPage
           optional: true
-        required: false
-      - pointer: '#/paths/~1pet~1findByTags/get/parameters/2'
+      - in: query
         name: pageSize
-        in: query
+        pointer: '#/paths/~1pet~1findByTags/get/parameters/2'
+        required: false
         schema:
           type: string
           description: to request with required page size
           name: FindPetsByTagsPageSize
           optional: true
-        required: false
-      - pointer: '#/paths/~1pet~1findByTags/get/parameters/3'
+      - in: header
         name: X-EXAMPLE
-        in: header
+        pointer: '#/paths/~1pet~1findByTags/get/parameters/3'
+        required: true
         schema:
           type: enum
           description: Header parameters
@@ -630,38 +635,40 @@ operations:
             - THREE
           name: FindPetsByTagsXEXAMPLEEnum
           primitive: string
-        required: true
     path: /pet/findByTags
     pointer: '#/paths/~1pet~1findByTags/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1pet~1findByTags/get/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: array
+              items:
+                - $Pet
               name: FindPetsByTagsStatus200
-              items: $Pet
-            keysToOmit: null
           - contentType: application/xml
+            keysToOmit: null
             schema:
               type: array
+              items:
+                - $Pet
               name: FindPetsByTagsStatus200
-              items: $Pet
-            keysToOmit: null
-      - pointer: '#/paths/~1pet~1findByTags/get/responses/400'
-        statusCode: '400'
-        description: Invalid tag value
-        content:
+        description: successful operation
+        pointer: '#/paths/~1pet~1findByTags/get/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid tag value
+        pointer: '#/paths/~1pet~1findByTags/get/responses/400'
+        statusCode: '400'
     summary: Finds Pets by tags
     tags:
       - pet
-  - auth:
+  getPetById:
+    auth:
       - - scheme: api_key
       - - scheme: petstore_auth
           scopes:
@@ -669,508 +676,517 @@ operations:
             - read:pets
     description: Returns a single pet
     method: GET
-    operationId: getPetById
     parameters:
-      - pointer: '#/paths/~1pet~1{petId}/get/parameters/0'
+      - in: path
         name: petId
-        in: path
+        pointer: '#/paths/~1pet~1{petId}/get/parameters/0'
+        required: true
         schema:
           type: bigint
           description: ID of pet to return
           format: int64
           name: GetPetByIdPetId
           primitive: integer
-        required: true
     path: /pet/{petId}
     pointer: '#/paths/~1pet~1{petId}/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1pet~1{petId}/get/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $Pet
             keysToOmit:
               - name
+            schema: $Pet
           - contentType: application/xml
-            schema: $Pet
             keysToOmit:
               - name
-      - pointer: '#/paths/~1pet~1{petId}/get/responses/400'
-        statusCode: '400'
+            schema: $Pet
+        description: successful operation
+        pointer: '#/paths/~1pet~1{petId}/get/responses/200'
+        statusCode: '200'
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
         description: Invalid ID supplied
-        content:
+        pointer: '#/paths/~1pet~1{petId}/get/responses/400'
+        statusCode: '400'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1pet~1{petId}/get/responses/404'
-        statusCode: '404'
+            schema: unknown
         description: Pet not found
-        content:
-          - contentType: ''
-            schema: unknown
-            keysToOmit: null
+        pointer: '#/paths/~1pet~1{petId}/get/responses/404'
+        statusCode: '404'
     summary: Find pet by ID
     tags:
       - pet
-  - auth:
+  updatePetWithForm:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     method: POST
-    operationId: updatePetWithForm
     parameters:
-      - pointer: '#/paths/~1pet~1{petId}/post/parameters/0'
+      - in: path
         name: petId
-        in: path
+        pointer: '#/paths/~1pet~1{petId}/post/parameters/0'
+        required: true
         schema:
           type: bigint
           description: ID of pet that needs to be updated
           format: int64
           name: UpdatePetWithFormPetId
           primitive: integer
-        required: true
-      - pointer: '#/paths/~1pet~1{petId}/post/parameters/1'
+      - in: query
         name: name
-        in: query
+        pointer: '#/paths/~1pet~1{petId}/post/parameters/1'
+        required: false
         schema:
           type: string
           description: Name of pet that needs to be updated
           name: UpdatePetWithFormName
           optional: true
-        required: false
-      - pointer: '#/paths/~1pet~1{petId}/post/parameters/2'
+      - in: query
         name: status
-        in: query
+        pointer: '#/paths/~1pet~1{petId}/post/parameters/2'
+        required: false
         schema:
           type: string
           description: Status of pet that needs to be updated
           name: UpdatePetWithFormStatus
           optional: true
-        required: false
     path: /pet/{petId}
     pointer: '#/paths/~1pet~1{petId}/post'
     protocol: http
     responses:
-      - pointer: '#/paths/~1pet~1{petId}/post/responses/405'
-        statusCode: '405'
-        description: Invalid input
-        content:
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid input
+        pointer: '#/paths/~1pet~1{petId}/post/responses/405'
+        statusCode: '405'
     summary: Updates a pet in the store with form data
     tags:
       - pet
-  - auth:
+  deletePet:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     description: delete a pet
     method: DELETE
-    operationId: deletePet
     parameters:
-      - pointer: '#/paths/~1pet~1{petId}/delete/parameters/0'
+      - in: header
         name: api_key
-        in: header
+        pointer: '#/paths/~1pet~1{petId}/delete/parameters/0'
+        required: false
         schema:
           type: string
           description: ''
           name: DeletePetApiKey
           optional: true
-        required: false
-      - pointer: '#/paths/~1pet~1{petId}/delete/parameters/1'
+      - in: path
         name: petId
-        in: path
+        pointer: '#/paths/~1pet~1{petId}/delete/parameters/1'
+        required: true
         schema:
           type: bigint
           description: Pet id to delete
           format: int64
           name: DeletePetPetId
           primitive: integer
-        required: true
     path: /pet/{petId}
     pointer: '#/paths/~1pet~1{petId}/delete'
     protocol: http
     responses:
-      - pointer: '#/paths/~1pet~1{petId}/delete/responses/400'
-        statusCode: '400'
-        description: Invalid pet value
-        content:
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid pet value
+        pointer: '#/paths/~1pet~1{petId}/delete/responses/400'
+        statusCode: '400'
     summary: Deletes a pet
     tags:
       - pet
-  - auth:
+  uploadFile:
+    auth:
       - - scheme: petstore_auth
           scopes:
             - write:pets
             - read:pets
     method: POST
-    operationId: uploadFile
     parameters:
-      - pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/parameters/0'
+      - in: path
         name: petId
-        in: path
+        pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/parameters/0'
+        required: true
         schema:
           type: bigint
           description: ID of pet to update
           format: int64
           name: UploadFilePetId
           primitive: integer
-        required: true
-      - pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/parameters/1'
+      - in: query
         name: additionalMetadata
-        in: query
+        pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/parameters/1'
+        required: false
         schema:
           type: string
           description: Additional Metadata
           name: UploadFileAdditionalMetadata
           optional: true
-        required: false
     path: /pet/{petId}/uploadImage
     pointer: '#/paths/~1pet~1{petId}~1uploadImage/post'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/requestBody'
       content:
         - contentType: application/octet-stream
+          keysToOmit: null
           schema:
             type: blob
+            content:
+              mediaType: application/octet-stream
             name: UploadFileRequest
             optional: true
             primitive: string
-            content:
-              mediaType: application/octet-stream
-          keysToOmit: null
+      pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/requestBody'
     responses:
-      - pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $ApiResponse
             keysToOmit: null
+            schema: $ApiResponse
+        description: successful operation
+        pointer: '#/paths/~1pet~1{petId}~1uploadImage/post/responses/200'
+        statusCode: '200'
     summary: uploads an image
     tags:
       - pet
-  - auth:
+  getInventory:
+    auth:
       - - scheme: api_key
     description: Returns a map of status codes to quantities
     method: GET
-    operationId: getInventory
     parameters: []
     path: /store/inventory
     pointer: '#/paths/~1store~1inventory/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1store~1inventory/get/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: object
               additionalProperties:
                 type: integer
                 format: int32
               name: GetInventoryStatus200
-              properties: {}
-            keysToOmit: null
+        description: successful operation
+        pointer: '#/paths/~1store~1inventory/get/responses/200'
+        statusCode: '200'
     summary: Returns pet inventories by status
     tags:
       - store
-  - description: Place a new order in the store
+  placeOrder:
+    description: Place a new order in the store
     method: POST
-    operationId: placeOrder
     parameters: []
     path: /store/order
     pointer: '#/paths/~1store~1order/post'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1store~1order/post/requestBody'
       content:
         - contentType: application/json
+          keysToOmit: null
           schema:
             ref: $Order
             optional: true
-          keysToOmit: null
         - contentType: application/xml
+          keysToOmit: null
           schema:
             ref: $Order
             optional: true
-          keysToOmit: null
         - contentType: application/x-www-form-urlencoded
+          keysToOmit: null
           schema:
             ref: $Order
             optional: true
-          keysToOmit: null
+      pointer: '#/paths/~1store~1order/post/requestBody'
     responses:
-      - pointer: '#/paths/~1store~1order/post/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema: $Order
-            keysToOmit: null
-      - pointer: '#/paths/~1store~1order/post/responses/405'
-        statusCode: '405'
-        description: Invalid input
-        content:
+        description: successful operation
+        pointer: '#/paths/~1store~1order/post/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid input
+        pointer: '#/paths/~1store~1order/post/responses/405'
+        statusCode: '405'
     summary: Place an order for a pet
     tags:
       - store
-  - description: Place a new order in the store with patch
+  placeOrderPatch:
+    description: Place a new order in the store with patch
     method: PATCH
-    operationId: placeOrderPatch
     parameters: []
     path: /store/order
     pointer: '#/paths/~1store~1order/patch'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1store~1order/patch/requestBody'
       content:
         - contentType: application/json
+          keysToOmit: null
           schema:
             ref: $Order
             optional: true
-          keysToOmit: null
         - contentType: application/xml
+          keysToOmit: null
           schema:
             ref: $Order
             optional: true
-          keysToOmit: null
         - contentType: application/x-www-form-urlencoded
+          keysToOmit: null
           schema:
             ref: $Order
             optional: true
-          keysToOmit: null
+      pointer: '#/paths/~1store~1order/patch/requestBody'
     responses:
-      - pointer: '#/paths/~1store~1order/patch/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema: $Order
-            keysToOmit: null
-      - pointer: '#/paths/~1store~1order/patch/responses/405'
-        statusCode: '405'
-        description: Invalid input
-        content:
+        description: successful operation
+        pointer: '#/paths/~1store~1order/patch/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid input
+        pointer: '#/paths/~1store~1order/patch/responses/405'
+        statusCode: '405'
     summary: Place an order for a pet with patch
     tags:
       - store
-  - description: For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.
+  getOrderById:
+    description: For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.
     method: GET
-    operationId: getOrderById
     parameters:
-      - pointer: '#/paths/~1store~1order~1{orderId}/get/parameters/0'
+      - in: path
         name: orderId
-        in: path
+        pointer: '#/paths/~1store~1order~1{orderId}/get/parameters/0'
+        required: true
         schema:
           type: bigint
           description: ID of order that needs to be fetched
           format: int64
           name: GetOrderByIdOrderId
           primitive: integer
-        required: true
     path: /store/order/{orderId}
     pointer: '#/paths/~1store~1order~1{orderId}/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1store~1order~1{orderId}/get/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $Order
             keysToOmit: null
+            schema: $Order
           - contentType: application/xml
+            keysToOmit: null
             schema: $Order
+        description: successful operation
+        pointer: '#/paths/~1store~1order~1{orderId}/get/responses/200'
+        statusCode: '200'
+      - content:
+          - contentType: ''
             keysToOmit: null
-      - pointer: '#/paths/~1store~1order~1{orderId}/get/responses/400'
-        statusCode: '400'
+            schema: unknown
         description: Invalid ID supplied
-        content:
+        pointer: '#/paths/~1store~1order~1{orderId}/get/responses/400'
+        statusCode: '400'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1store~1order~1{orderId}/get/responses/404'
-        statusCode: '404'
+            schema: unknown
         description: Order not found
-        content:
-          - contentType: ''
-            schema: unknown
-            keysToOmit: null
+        pointer: '#/paths/~1store~1order~1{orderId}/get/responses/404'
+        statusCode: '404'
     summary: Find purchase order by ID
     tags:
       - store
-  - description: For valid response try integer IDs with value < 1000. Anything above 1000 or nonintegers will generate API errors
+  deleteOrder:
+    description: For valid response try integer IDs with value < 1000. Anything above 1000 or nonintegers will generate API errors
     method: DELETE
-    operationId: deleteOrder
     parameters:
-      - pointer: '#/paths/~1store~1order~1{orderId}/delete/parameters/0'
+      - in: path
         name: orderId
-        in: path
+        pointer: '#/paths/~1store~1order~1{orderId}/delete/parameters/0'
+        required: true
         schema:
           type: bigint
           description: ID of the order that needs to be deleted
           format: int64
           name: DeleteOrderOrderId
           primitive: integer
-        required: true
     path: /store/order/{orderId}
     pointer: '#/paths/~1store~1order~1{orderId}/delete'
     protocol: http
     responses:
-      - pointer: '#/paths/~1store~1order~1{orderId}/delete/responses/400'
-        statusCode: '400'
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
         description: Invalid ID supplied
-        content:
+        pointer: '#/paths/~1store~1order~1{orderId}/delete/responses/400'
+        statusCode: '400'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1store~1order~1{orderId}/delete/responses/404'
-        statusCode: '404'
+            schema: unknown
         description: Order not found
-        content:
-          - contentType: ''
-            schema: unknown
-            keysToOmit: null
+        pointer: '#/paths/~1store~1order~1{orderId}/delete/responses/404'
+        statusCode: '404'
     summary: Delete purchase order by ID
     tags:
       - store
-  - description: This can only be done by the logged in user.
+  createUser:
+    description: This can only be done by the logged in user.
     method: POST
-    operationId: createUser
     parameters: []
     path: /user
     pointer: '#/paths/~1user/post'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1user/post/requestBody'
-      description: Created user object
       content:
         - contentType: application/json
+          keysToOmit: null
           schema:
             ref: $User
             optional: true
-          keysToOmit: null
         - contentType: application/xml
+          keysToOmit: null
           schema:
             ref: $User
             optional: true
-          keysToOmit: null
         - contentType: application/x-www-form-urlencoded
+          keysToOmit: null
           schema:
             ref: $User
             optional: true
-          keysToOmit: null
+      description: Created user object
+      pointer: '#/paths/~1user/post/requestBody'
     responses:
-      - pointer: '#/paths/~1user/post/responses/default'
-        statusCode: default
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $User
             keysToOmit: null
+            schema: $User
           - contentType: application/xml
-            schema: $User
             keysToOmit: null
+            schema: $User
+        description: successful operation
+        pointer: '#/paths/~1user/post/responses/default'
+        statusCode: default
     summary: Create user
     tags:
       - user
-  - description: Creates list of users with given input array
+  createUsersWithListInput:
+    description: Creates list of users with given input array
     method: POST
-    operationId: createUsersWithListInput
     parameters: []
     path: /user/createWithList
     pointer: '#/paths/~1user~1createWithList/post'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1user~1createWithList/post/requestBody'
       content:
         - contentType: application/json
+          keysToOmit: null
           schema:
             type: array
+            items:
+              - $User
             name: CreateUsersWithListInputRequest
             optional: true
-            items: $User
-          keysToOmit: null
+      pointer: '#/paths/~1user~1createWithList/post/requestBody'
     responses:
-      - pointer: '#/paths/~1user~1createWithList/post/responses/200'
-        statusCode: '200'
-        description: Successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $User
             keysToOmit: null
+            schema: $User
           - contentType: application/xml
+            keysToOmit: null
             schema: $User
-            keysToOmit: null
-      - pointer: '#/paths/~1user~1createWithList/post/responses/default'
-        statusCode: default
-        description: successful operation
-        content:
+        description: Successful operation
+        pointer: '#/paths/~1user~1createWithList/post/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: successful operation
+        pointer: '#/paths/~1user~1createWithList/post/responses/default'
+        statusCode: default
     summary: Creates list of users with given input array
     tags:
       - user
-  - method: GET
-    operationId: loginUser
+  loginUser:
+    method: GET
     parameters:
-      - pointer: '#/paths/~1user~1login/get/parameters/0'
+      - in: query
         name: username
-        in: query
+        pointer: '#/paths/~1user~1login/get/parameters/0'
+        required: false
         schema:
           type: string
           description: The user name for login
           name: LoginUserUsername
           optional: true
-        required: false
-      - pointer: '#/paths/~1user~1login/get/parameters/1'
+      - in: query
         name: password
-        in: query
+        pointer: '#/paths/~1user~1login/get/parameters/1'
+        required: false
         schema:
           type: string
           description: The password for login in clear text
           name: LoginUserPassword
           optional: true
-        required: false
     path: /user/login
     pointer: '#/paths/~1user~1login/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1user~1login/get/responses/200'
-        statusCode: '200'
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema:
+              type: string
+              name: LoginUserStatus200
+          - contentType: application/json
+            keysToOmit: null
+            schema:
+              type: string
+              name: LoginUserStatus200
         description: successful operation
         headers:
-          - pointer: '#/paths/~1user~1login/get/responses/200/headers/X-Rate-Limit'
+          - in: header
             name: X-Rate-Limit
-            in: header
+            pointer: '#/paths/~1user~1login/get/responses/200/headers/X-Rate-Limit'
+            required: false
             schema:
               type: integer
               description: calls per hour allowed by the user
               format: int32
               name: LoginUserStatus200XRateLimit
               optional: true
-            required: false
-          - pointer: '#/paths/~1user~1login/get/responses/200/headers/X-Expires-After'
+          - in: header
             name: X-Expires-After
-            in: header
+            pointer: '#/paths/~1user~1login/get/responses/200/headers/X-Expires-After'
+            required: false
             schema:
               type: datetime
               description: date in UTC when token expires
@@ -1179,162 +1195,152 @@ operations:
               name: LoginUserStatus200XExpiresAfter
               offset: false
               optional: true
-            required: false
-        content:
-          - contentType: application/xml
-            schema:
-              type: string
-              name: LoginUserStatus200
-            keysToOmit: null
-          - contentType: application/json
-            schema:
-              type: string
-              name: LoginUserStatus200
-            keysToOmit: null
-      - pointer: '#/paths/~1user~1login/get/responses/400'
-        statusCode: '400'
-        description: Invalid username/password supplied
-        content:
+        pointer: '#/paths/~1user~1login/get/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: Invalid username/password supplied
+        pointer: '#/paths/~1user~1login/get/responses/400'
+        statusCode: '400'
     summary: Logs user into the system
     tags:
       - user
-  - method: GET
-    operationId: logoutUser
+  logoutUser:
+    method: GET
     parameters: []
     path: /user/logout
     pointer: '#/paths/~1user~1logout/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1user~1logout/get/responses/default'
-        statusCode: default
-        description: successful operation
-        content:
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: successful operation
+        pointer: '#/paths/~1user~1logout/get/responses/default'
+        statusCode: default
     summary: Logs out current logged in user session
     tags:
       - user
-  - method: GET
-    operationId: getUserByName
+  getUserByName:
+    method: GET
     parameters:
-      - pointer: '#/paths/~1user~1{username}/get/parameters/0'
+      - in: path
         name: username
-        in: path
+        pointer: '#/paths/~1user~1{username}/get/parameters/0'
+        required: true
         schema:
           type: string
           description: 'The name that needs to be fetched. Use user1 for testing. '
           name: GetUserByNameUsername
-        required: true
     path: /user/{username}
     pointer: '#/paths/~1user~1{username}/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1user~1{username}/get/responses/200'
-        statusCode: '200'
-        description: successful operation
-        content:
+      - content:
           - contentType: application/json
-            schema: $User
             keysToOmit: null
+            schema: $User
           - contentType: application/xml
+            keysToOmit: null
             schema: $User
+        description: successful operation
+        pointer: '#/paths/~1user~1{username}/get/responses/200'
+        statusCode: '200'
+      - content:
+          - contentType: ''
             keysToOmit: null
-      - pointer: '#/paths/~1user~1{username}/get/responses/400'
-        statusCode: '400'
+            schema: unknown
         description: Invalid username supplied
-        content:
+        pointer: '#/paths/~1user~1{username}/get/responses/400'
+        statusCode: '400'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1user~1{username}/get/responses/404'
-        statusCode: '404'
+            schema: unknown
         description: User not found
-        content:
-          - contentType: ''
-            schema: unknown
-            keysToOmit: null
+        pointer: '#/paths/~1user~1{username}/get/responses/404'
+        statusCode: '404'
     summary: Get user by user name
     tags:
       - user
-  - description: This can only be done by the logged in user.
+  updateUser:
+    description: This can only be done by the logged in user.
     method: PUT
-    operationId: updateUser
     parameters:
-      - pointer: '#/paths/~1user~1{username}/put/parameters/0'
+      - in: path
         name: username
-        in: path
+        pointer: '#/paths/~1user~1{username}/put/parameters/0'
+        required: true
         schema:
           type: string
           description: name that need to be deleted
           name: UpdateUserUsername
-        required: true
     path: /user/{username}
     pointer: '#/paths/~1user~1{username}/put'
     protocol: http
     requestBody:
-      pointer: '#/paths/~1user~1{username}/put/requestBody'
-      description: Update an existent user in the store
       content:
         - contentType: application/json
+          keysToOmit: null
           schema:
             ref: $User
             optional: true
-          keysToOmit: null
         - contentType: application/xml
+          keysToOmit: null
           schema:
             ref: $User
             optional: true
-          keysToOmit: null
         - contentType: application/x-www-form-urlencoded
+          keysToOmit: null
           schema:
             ref: $User
             optional: true
-          keysToOmit: null
+      description: Update an existent user in the store
+      pointer: '#/paths/~1user~1{username}/put/requestBody'
     responses:
-      - pointer: '#/paths/~1user~1{username}/put/responses/default'
-        statusCode: default
-        description: successful operation
-        content:
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
+            schema: unknown
+        description: successful operation
+        pointer: '#/paths/~1user~1{username}/put/responses/default'
+        statusCode: default
     summary: Update user
     tags:
       - user
-  - description: This can only be done by the logged in user.
+  deleteUser:
+    description: This can only be done by the logged in user.
     method: DELETE
-    operationId: deleteUser
     parameters:
-      - pointer: '#/paths/~1user~1{username}/delete/parameters/0'
+      - in: path
         name: username
-        in: path
+        pointer: '#/paths/~1user~1{username}/delete/parameters/0'
+        required: true
         schema:
           type: string
           description: The name that needs to be deleted
           name: DeleteUserUsername
-        required: true
     path: /user/{username}
     pointer: '#/paths/~1user~1{username}/delete'
     protocol: http
     responses:
-      - pointer: '#/paths/~1user~1{username}/delete/responses/400'
-        statusCode: '400'
+      - content:
+          - contentType: ''
+            keysToOmit: null
+            schema: unknown
         description: Invalid username supplied
-        content:
+        pointer: '#/paths/~1user~1{username}/delete/responses/400'
+        statusCode: '400'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1user~1{username}/delete/responses/404'
-        statusCode: '404'
+            schema: unknown
         description: User not found
-        content:
-          - contentType: ''
-            schema: unknown
-            keysToOmit: null
+        pointer: '#/paths/~1user~1{username}/delete/responses/404'
+        statusCode: '404'
     summary: Delete user
     tags:
       - user

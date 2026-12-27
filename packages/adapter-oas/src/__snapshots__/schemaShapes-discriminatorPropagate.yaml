@@ -1,27 +1,4 @@
 tree: 42f356e7d909be2db90a830deaf16e09db35c39d269a7eacc7c8471862283371
-meta:
-  title: Schema shapes
-  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
-  version: 1.0.0
-  baseURL: null
-  servers:
-    - url: https://eu.example.com/v1
-      variables:
-        region:
-          default: eu
-          enum:
-            - eu
-            - us
-        version:
-          default: v1
-  tags:
-    - name: shapes
-      description: Every operation
-  auth:
-    - name: token
-      credential:
-        type: http
-        scheme: bearer
 schemas:
   Circle:
     type: object
@@ -30,9 +7,6 @@ schemas:
         type: enum
         enumValues:
           - circle
-        unset:
-          - name
-          - pointer
       radius:
         type: number
         exclusive:
@@ -45,9 +19,6 @@ schemas:
         type: enum
         enumValues:
           - square
-        unset:
-          - name
-          - pointer
       side?:
         type: number
         multipleOf: 0.5
@@ -65,10 +36,6 @@ schemas:
             type: enum
             enumValues:
               - phone
-            unset:
-              - pointer
-        unset:
-          - pointer
   Laptop:
     type: intersection
     members:
@@ -83,14 +50,9 @@ schemas:
             type: enum
             enumValues:
               - laptop
-            unset:
-              - pointer
-        unset:
-          - pointer
   AnyDevice:
     type: union
     discriminatorPropertyName: kind
-    strategy: one
     members:
       - type: intersection
         members:
@@ -112,4 +74,5 @@ schemas:
                 enumValues:
                   - laptop
                 primitive: string
-operations: []
+    strategy: one
+operations: {}

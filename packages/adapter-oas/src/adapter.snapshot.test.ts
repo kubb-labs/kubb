@@ -1,16 +1,41 @@
+import { hash } from 'node:crypto'
 import path from 'node:path'
-import { type ast, assertValidInput } from '@kubb/kit'
+import { isRecord } from '@internals/utils'
+import { type ast, assertValidInput, summarizeInput } from '@kubb/kit'
+import { dump } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
-import { printInput } from './__tests__/printInput.ts'
 import { adapterOas } from './adapter.ts'
 import type { AdapterOasOptions } from './types.ts'
+
+type Fields = Record<string, unknown>
 
 const mocksPath = path.resolve(import.meta.dirname, '../mocks')
 
 async function parseFixture({ name, options }: { name: string; options?: AdapterOasOptions }): Promise<ast.InputNode> {
   const { node } = await adapterOas(options).parse({ type: 'path', path: path.join(mocksPath, `${name}.yaml`) })
+  assertValidInput(node)
 
   return node
+}
+
+function sortKeys(_key: string, value: unknown): unknown {
+  return isRecord(value) ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1))) : value
+}
+
+// Covers what a summary leaves out, such as the pointer of a schema and the schema a ref embeds.
+function hashTree(input: ast.InputNode): string {
+  return hash('sha256', JSON.stringify(input, sortKeys))
+}
+
+function pickChanges({ before, after }: { before: Fields; after: Fields }): Fields {
+  const changed = Object.entries(after).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(before[name]))
+  const removed = Object.keys(before).filter((name) => !(name in after))
+
+  return Object.fromEntries([...changed, ...removed.map((name) => [name, 'removed'])])
+}
+
+function toYaml(value: Fields): string {
+  return dump(value, { lineWidth: -1, noRefs: true })
 }
 
 describe('adapterOas', () => {
@@ -19,8 +44,7 @@ describe('adapterOas', () => {
     async (name) => {
       const input = await parseFixture({ name })
 
-      expect(() => assertValidInput(input)).not.toThrow()
-      await expect(printInput({ input })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
+      await expect(toYaml({ tree: hashTree(input), ...summarizeInput(input) })).toMatchFileSnapshot(`__snapshots__/${name.replace('/', '-')}.yaml`)
     },
   )
 
@@ -36,12 +60,14 @@ describe('adapterOas', () => {
     ['typesAsObjects', { dateType: 'date', integerType: 'number', unknownType: 'any', emptySchemaType: 'void' }],
   ])('keeps what %s changes in the tree', async (title, options) => {
     const [defaults, input] = await Promise.all([parseFixture({ name: 'schemaShapes' }), parseFixture({ name: 'schemaShapes', options })])
-    const unchanged = new Set([...defaults.schemas, ...defaults.operations].map((node) => JSON.stringify(node)))
-    const names = new Set(input.schemas.map((node) => node.name))
-    const removed = defaults.schemas.flatMap((node) => (node.name && !names.has(node.name) ? [node.name] : []))
-    const printed = printInput({ input, removed, isShown: (node) => !unchanged.has(JSON.stringify(node)) })
+    const before = summarizeInput(defaults)
+    const after = summarizeInput(input)
+    const changes = {
+      tree: hashTree(input),
+      schemas: pickChanges({ before: before.schemas, after: after.schemas }),
+      operations: pickChanges({ before: before.operations, after: after.operations }),
+    }
 
-    expect(() => assertValidInput(input)).not.toThrow()
-    await expect(printed).toMatchFileSnapshot(`__snapshots__/schemaShapes-${title}.yaml`)
+    await expect(toYaml(changes)).toMatchFileSnapshot(`__snapshots__/schemaShapes-${title}.yaml`)
   })
 })

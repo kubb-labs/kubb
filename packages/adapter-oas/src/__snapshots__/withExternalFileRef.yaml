@@ -1,9 +1,9 @@
 tree: 7dec67612da4e00050fb8087acf1efeb3b1d4f5b7a0244389f677cf87867dac5
 meta:
-  title: External Ref API
-  version: 1.0.0
   baseURL: null
   servers: []
+  title: External Ref API
+  version: 1.0.0
 schemas:
   Pet:
     type: object
@@ -11,18 +11,18 @@ schemas:
       name: string
       tag?: string
 operations:
-  - method: GET
-    operationId: listPets
+  listPets:
+    method: GET
     parameters: []
     path: /pets
     pointer: '#/paths/~1pets/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1pets/get/responses/200'
-        statusCode: '200'
-        description: A list of pets
-        content:
+      - content:
           - contentType: application/json
-            schema: $Pet
             keysToOmit: null
+            schema: $Pet
+        description: A list of pets
+        pointer: '#/paths/~1pets/get/responses/200'
+        statusCode: '200'
     tags: []

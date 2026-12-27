@@ -1,47 +1,24 @@
 tree: 9733ccf1409496ce9d0ed4c7e1f7d11e795b2d7af78ddb60e01bf0b3d5740971
-meta:
-  title: Schema shapes
-  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
-  version: 1.0.0
-  baseURL: null
-  servers:
-    - url: https://eu.example.com/v1
-      variables:
-        region:
-          default: eu
-          enum:
-            - eu
-            - us
-        version:
-          default: v1
-  tags:
-    - name: shapes
-      description: Every operation
-  auth:
-    - name: token
-      credential:
-        type: http
-        scheme: bearer
-schemas: {}
-removed:
-  - Problem
+schemas:
+  Problem: removed
 operations:
-  - auth:
+  listShapes:
+    auth:
       - - scheme: token
     method: GET
-    operationId: listShapes
     parameters:
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+      - in: path
         name: shape_id
-        in: path
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+        required: true
         schema:
           type: uuid
           format: uuid
           name: ListShapesShapeId
-        required: true
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0'
+      - in: query
         name: sort_by
-        in: query
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0'
+        required: false
         schema:
           type: enum
           enumValues:
@@ -50,119 +27,108 @@ operations:
           name: ListShapesSortByEnum
           optional: true
           primitive: string
-        required: false
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/1'
-        name: filter
+      - explode: true
         in: query
+        name: filter
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/1'
+        required: false
         schema:
           type: object
           name: ListShapesFilter
           optional: true
           properties:
             size?: integer
-        required: false
         style: deepObject
-        explode: true
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/2'
+      - in: header
         name: X-Trace
-        in: header
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/2'
+        required: false
         schema:
           type: string
           name: ListShapesXTrace
           optional: true
-        required: false
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3'
-        name: query
+      - contentType: application/json
         in: query
+        name: query
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3'
+        required: false
         schema:
           ref: $Address
           optional: true
-          pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3/content/application~1json/schema'
-        required: false
-        contentType: application/json
     path: /shapes/{shape_id}/items
     pointer: '#/paths/~1shapes~1{shape_id}~1items/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200'
-        statusCode: '200'
+      - content:
+          - contentType: application/xml
+            keysToOmit: null
+            schema: $Shape
         description: The shapes
         headers:
-          - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200/headers/X-Total'
+          - in: header
             name: X-Total
-            in: header
+            pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200/headers/X-Total'
+            required: false
             schema:
               type: integer
               name: ListShapesStatus200XTotal
               optional: true
-            required: false
-        content:
-          - contentType: application/xml
-            schema: $Shape
-            keysToOmit: null
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/204'
-        statusCode: '204'
-        description: Nothing to list
-        content:
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
+            keysToOmit: null
             schema: unknown
-            keysToOmit: null
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/default'
-        statusCode: default
-        description: A problem
-        content:
+        description: Nothing to list
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/204'
+        statusCode: '204'
+      - content:
           - contentType: application/xml
-            schema:
-              type: unknown
-              unset:
-                - pointer
             keysToOmit: null
+            schema: unknown
+        description: A problem
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/default'
+        statusCode: default
     tags:
       - shapes
-  - auth: []
+  createShape:
+    auth: []
     deprecated: true
     method: POST
-    operationId: createShape
     parameters:
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+      - in: path
         name: shape_id
-        in: path
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+        required: true
         schema:
           type: uuid
           format: uuid
           name: CreateShapeShapeId
-        required: true
     path: /shapes/{shape_id}/items
     pointer: '#/paths/~1shapes~1{shape_id}~1items/post'
     protocol: http
     responses:
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/post/responses/201'
-        statusCode: '201'
-        description: Created
-        content:
+      - content:
           - contentType: application/xml
-            schema:
-              type: unknown
-              unset:
-                - pointer
             keysToOmit: null
+            schema: unknown
+        description: Created
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/post/responses/201'
+        statusCode: '201'
     tags: []
-  - auth: []
+  watchShapes:
+    auth: []
     method: GET
-    operationId: watchShapes
     parameters: []
     path: /shapes/events
     pointer: '#/paths/~1shapes~1events/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1shapes~1events/get/responses/200'
-        statusCode: '200'
-        description: One event per change
-        content:
+      - content:
           - contentType: application/xml
-            schema:
-              type: unknown
-              unset:
-                - pointer
             keysToOmit: null
+            schema: unknown
+        description: One event per change
+        pointer: '#/paths/~1shapes~1events/get/responses/200'
+        statusCode: '200'
     tags: []

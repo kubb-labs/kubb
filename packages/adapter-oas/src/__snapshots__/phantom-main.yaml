@@ -1,12 +1,12 @@
 tree: 1b18b83b61593445a12845e795afd376a7d304014b006ff8197e0e307e2fddb8
 meta:
-  title: Phantom Refs Test
+  baseURL: null
   description: |
     Reproduces phantom type imports (issue #2696) — when path operations reference external schema files directly AND components.schemas also reference the same external files, pluginTs generates phantom imports like `import type { Me } from "./Me.ts"` instead of the correct `import type { User } from "./User.ts"`.
-  version: v1.0
-  baseURL: null
   servers:
     - url: https://api.example.com
+  title: Phantom Refs Test
+  version: v1.0
 schemas:
   User:
     type: object
@@ -26,42 +26,44 @@ schemas:
       currentUser?: $User
       employers?:
         type: array
-        items: $Employer
+        items:
+          - $Employer
 operations:
-  - method: GET
-    operationId: getMe
+  getMe:
+    method: GET
     parameters: []
     path: /me
     pointer: '#/paths/~1me/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1me/get/responses/200'
-        statusCode: '200'
-        description: Current user
-        content:
+      - content:
           - contentType: application/json
-            schema: $User
             keysToOmit: null
+            schema: $User
+        description: Current user
+        pointer: '#/paths/~1me/get/responses/200'
+        statusCode: '200'
     summary: Get current user
     tags:
       - users
-  - method: GET
-    operationId: getEmployers
+  getEmployers:
+    method: GET
     parameters: []
     path: /employers
     pointer: '#/paths/~1employers/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1employers/get/responses/200'
-        statusCode: '200'
-        description: List of employers
-        content:
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: array
+              items:
+                - $Employer
               name: GetEmployersStatus200
-              items: $Employer
-            keysToOmit: null
+        description: List of employers
+        pointer: '#/paths/~1employers/get/responses/200'
+        statusCode: '200'
     summary: List employers
     tags:
       - employers

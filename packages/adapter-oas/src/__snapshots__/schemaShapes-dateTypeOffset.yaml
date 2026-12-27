@@ -1,27 +1,4 @@
 tree: be85a3264de3e5f672d1477b00946f25fd5e08a2fdc6b18345c143f404f168c5
-meta:
-  title: Schema shapes
-  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
-  version: 1.0.0
-  baseURL: null
-  servers:
-    - url: https://eu.example.com/v1
-      variables:
-        region:
-          default: eu
-          enum:
-            - eu
-            - us
-        version:
-          default: v1
-  tags:
-    - name: shapes
-      description: Every operation
-  auth:
-    - name: token
-      credential:
-        type: http
-        scheme: bearer
 schemas:
   Formats:
     type: object
@@ -58,12 +35,10 @@ schemas:
           - type: enum
             enumValues:
               - '2020-01-01'
-            pointer: '#/components/schemas/Formats/properties/dateEnum/oneOf/0'
             primitive: string
           - type: enum
             enumValues:
               - '2021-01-01'
-            pointer: '#/components/schemas/Formats/properties/dateEnum/oneOf/1'
             primitive: string
       id:
         type: bigint
@@ -97,4 +72,4 @@ schemas:
         content:
           mediaType: application/json
           schema: $Address
-operations: []
+operations: {}

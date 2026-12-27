@@ -1,27 +1,4 @@
 tree: b5daa9f22af698005aa729698e345de866dda94d2259a26df1d44468f135306b
-meta:
-  title: Schema shapes
-  description: One schema per conversion rule of the adapter, so a snapshot shows the node each rule returns.
-  version: 1.0.0
-  baseURL: null
-  servers:
-    - url: https://eu.example.com/v1
-      variables:
-        region:
-          default: eu
-          enum:
-            - eu
-            - us
-        version:
-          default: v1
-  tags:
-    - name: shapes
-      description: Every operation
-  auth:
-    - name: token
-      credential:
-        type: http
-        scheme: bearer
 schemas:
   Enums:
     type: object
@@ -43,11 +20,11 @@ schemas:
         name: EnumsLevelValues
         namedEnumValues:
           - name: Low
+            primitive: number
             value: 1
-            primitive: number
           - name: High
-            value: 2
             primitive: number
+            value: 2
         primitive: number
       nullableEnum?:
         type: enum
@@ -68,21 +45,21 @@ schemas:
         name: EnumsTitledValues
         namedEnumValues:
           - name: First
+            primitive: string
             value: a
-            primitive: string
           - name: Second
-            value: b
             primitive: string
+            value: b
         primitive: string
       list?:
         type: array
         items:
-          type: enum
-          enumValues:
-            - x
-            - 'y'
-          name: EnumsListValues
-          primitive: string
+          - type: enum
+            enumValues:
+              - x
+              - 'y'
+            name: EnumsListValues
+            primitive: string
   Conditional:
     type: object
     conditionals:
@@ -141,31 +118,6 @@ schemas:
           - Dog
         name: DogPetTypeValues
         primitive: string
-  ImplicitUnion:
-    type: union
-    discriminatorPropertyName: petType
-    strategy: any
-    members:
-      - $Cat
-      - $Dog
-      - type: string
-        name: ImplicitUnion
-  UnionWithSiblings:
-    type: intersection
-    members:
-      - type: union
-        name: UnionWithSiblings
-        strategy: one
-        members:
-          - $Cat
-          - type: object
-            name: UnionWithSiblings
-            properties:
-              note?: string
-      - type: object
-        name: UnionWithSiblings
-        properties:
-          id: string
   NarrowedRefs:
     type: object
     properties:
@@ -180,26 +132,25 @@ schemas:
         ref: $Brand
         deprecated: true
         description: The first brand
-      shortBrand?:
-        ref: $Brand
-        name: NarrowedRefsShortBrand
+      shortBrand?: $Brand
 operations:
-  - auth:
+  listShapes:
+    auth:
       - - scheme: token
     method: GET
-    operationId: listShapes
     parameters:
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+      - in: path
         name: shape_id
-        in: path
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/parameters/0'
+        required: true
         schema:
           type: uuid
           format: uuid
           name: ListShapesShapeId
-        required: true
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0'
+      - in: query
         name: sort_by
-        in: query
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/0'
+        required: false
         schema:
           type: enum
           enumValues:
@@ -208,80 +159,79 @@ operations:
           name: ListShapesSortByValues
           optional: true
           primitive: string
-        required: false
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/1'
-        name: filter
+      - explode: true
         in: query
+        name: filter
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/1'
+        required: false
         schema:
           type: object
           name: ListShapesFilter
           optional: true
           properties:
             size?: integer
-        required: false
         style: deepObject
-        explode: true
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/2'
+      - in: header
         name: X-Trace
-        in: header
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/2'
+        required: false
         schema:
           type: string
           name: ListShapesXTrace
           optional: true
-        required: false
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3'
-        name: query
+      - contentType: application/json
         in: query
+        name: query
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3'
+        required: false
         schema:
           ref: $Address
           optional: true
-          pointer: '#/paths/~1shapes~1{shape_id}~1items/get/parameters/3/content/application~1json/schema'
-        required: false
-        contentType: application/json
     path: /shapes/{shape_id}/items
     pointer: '#/paths/~1shapes~1{shape_id}~1items/get'
     protocol: http
     responses:
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200'
-        statusCode: '200'
+      - content:
+          - contentType: application/json
+            keysToOmit: null
+            schema:
+              type: array
+              items:
+                - $Shape
+              name: ListShapesStatus200
+          - contentType: application/xml
+            keysToOmit: null
+            schema: $Shape
         description: The shapes
         headers:
-          - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200/headers/X-Total'
+          - in: header
             name: X-Total
-            in: header
+            pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200/headers/X-Total'
+            required: false
             schema:
               type: integer
               name: ListShapesStatus200XTotal
               optional: true
-            required: false
-        content:
-          - contentType: application/json
-            schema:
-              type: array
-              name: ListShapesStatus200
-              items: $Shape
-            keysToOmit: null
-          - contentType: application/xml
-            schema: $Shape
-            keysToOmit: null
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/204'
-        statusCode: '204'
-        description: Nothing to list
-        content:
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/200'
+        statusCode: '200'
+      - content:
           - contentType: ''
-            schema: unknown
             keysToOmit: null
-      - pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/default'
-        statusCode: default
-        description: A problem
-        content:
+            schema: unknown
+        description: Nothing to list
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/204'
+        statusCode: '204'
+      - content:
           - contentType: application/json
+            keysToOmit: null
             schema:
               type: object
               name: ListShapesStatusdefault
               properties:
                 code: integer
                 message?: string
-            keysToOmit: null
+        description: A problem
+        pointer: '#/paths/~1shapes~1{shape_id}~1items/get/responses/default'
+        statusCode: default
     tags:
       - shapes
