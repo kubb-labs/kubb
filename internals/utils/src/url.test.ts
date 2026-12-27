@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { redactUrl } from './url.ts'
+import { redactUrl, redactUrls } from './url.ts'
 
 describe('redactUrl', () => {
   it('drops the query string and fragment', () => {
@@ -19,5 +19,15 @@ describe('redactUrl', () => {
   it('returns a path or non-http value as-is', () => {
     expect(redactUrl('./openapi.yaml')).toBe('./openapi.yaml')
     expect(redactUrl('C:\\specs\\openapi.yaml')).toBe('C:\\specs\\openapi.yaml')
+  })
+})
+
+describe('redactUrls', () => {
+  it.each([
+    ["Cannot read 'https://user:secret@example.com/a.yaml?token=abc'.", "Cannot read 'https://example.com/a.yaml'."],
+    ["broken https://user:sec'ret@example.com/config?token=abc", 'broken https://example.com/config'],
+    ['"https://example.com/a.yaml", owned by dev@example.com', '"https://example.com/a.yaml", owned by dev@example.com'],
+  ])('redacts the URLs in %s', (text, expected) => {
+    expect(redactUrls(text)).toBe(expected)
   })
 })
