@@ -53,6 +53,40 @@ function memberName(member: ast.SchemaNode): string | undefined {
   return undefined
 }
 
+type Child = { schema: ast.SchemaNode; path: string }
+
+function toChildren(schemas: ReadonlyArray<ast.SchemaNode> | undefined, toPath: (index: number) => string): Array<Child> {
+  return schemas?.map((schema, index) => ({ schema, path: toPath(index) })) ?? []
+}
+
+function listObjectChildren({ properties, additionalProperties }: ast.ObjectSchemaNode): Array<Child> {
+  const children = properties.map(({ name, schema }) => ({ schema, path: `properties/${escapePointerToken(name)}` }))
+  if (!additionalProperties || typeof additionalProperties !== 'object') return children
+
+  return [...children, { schema: additionalProperties, path: 'additionalProperties' }]
+}
+
+/**
+ * Lists the schemas directly inside `node`, with the path from it to each one in the spec.
+ */
+function listChildren(node: ast.SchemaNode): Array<Child> {
+  if (node.type === 'object') return listObjectChildren(node)
+  if (node.type === 'array') return toChildren(node.items, () => 'items')
+  if (node.type === 'tuple') return toChildren(node.items, (index) => `prefixItems/${index}`)
+  if (node.type === 'not') return toChildren(node.members, () => 'not')
+  if (node.type !== 'union' && node.type !== 'intersection') return []
+
+  // shortcut: a member the parser adds, such as the wrapper around `not` with sibling keys, gets an index past the spec's own entries; set pointers in the converters if editors need those exact.
+  const keyword = getMembersKeyword(node)
+  return toChildren(node.members, (index) => `${keyword}/${index}`)
+}
+
+function getMembersKeyword(node: ast.UnionSchemaNode | ast.IntersectionSchemaNode): string {
+  if (node.type === 'intersection') return 'allOf'
+
+  return node.strategy === 'any' ? 'anyOf' : 'oneOf'
+}
+
 /**
  * Links converted schemas to their place in the spec, and reports what a user should know about them.
  */
@@ -81,44 +115,9 @@ class SchemaScanner {
       memo(this.#unsupported, node.format, () => new Set()).add(pointer)
     }
 
-    if (node.type === 'object') {
-      for (const property of node.properties) {
-        this.scan(property.schema, `${pointer}/properties/${escapePointerToken(property.name)}`)
-      }
-      if (node.additionalProperties && typeof node.additionalProperties === 'object') {
-        this.scan(node.additionalProperties, `${pointer}/additionalProperties`)
-      }
-      return
-    }
-
-    if (node.type === 'array') {
-      for (const item of node.items ?? []) {
-        this.scan(item, `${pointer}/items`)
-      }
-      return
-    }
-
-    if (node.type === 'tuple') {
-      for (const [index, item] of (node.items ?? []).entries()) {
-        this.scan(item, `${pointer}/prefixItems/${index}`)
-      }
-      return
-    }
-
-    if (node.type === 'not') {
-      for (const member of node.members ?? []) this.scan(member, `${pointer}/not`)
-      return
-    }
-
-    // shortcut: a member the parser adds, such as the wrapper around `not` with sibling keys, gets an index past the spec's own entries; set pointers in the converters if editors need those exact.
     if (node.type === 'union' && node.discriminatorPropertyName) reportDuplicateDiscriminators(node, node.discriminatorPropertyName, pointer)
 
-    if (node.type === 'union' || node.type === 'intersection') {
-      const keyword = node.type === 'intersection' ? 'allOf' : node.strategy === 'any' ? 'anyOf' : 'oneOf'
-      for (const [index, member] of (node.members ?? []).entries()) {
-        this.scan(member, `${pointer}/${keyword}/${index}`)
-      }
-    }
+    for (const { schema, path } of listChildren(node)) this.scan(schema, `${pointer}/${path}`)
   }
 
   /**
