@@ -15,7 +15,7 @@ outline: 2
 
 #### Bug Fixes
 
-- A warning on a tuple item points at its `prefixItems` entry, so the CLI shows the right lines of the spec. It pointed at `items`, which does not hold that schema.
+- A warning on a tuple item points at its `prefixItems` entry, so the CLI shows the right lines of the spec. It pointed at `items`, which does not hold that schema. ([#5074](https://github.com/kubb-labs/kubb/pull/5074))
 
 ## v5.44.0 — Dec 26, 2026
 
