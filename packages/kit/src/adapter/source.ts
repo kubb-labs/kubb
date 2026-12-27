@@ -1,8 +1,8 @@
 import { access } from 'node:fs/promises'
 import { getErrorMessage, read, redactUrl, toError } from '@internals/utils'
-import { Diagnostics } from '@kubb/kit'
+import { Diagnostics } from '@kubb/core'
 import { CORE_SCHEMA, constructFromEvents, parseEvents } from 'js-yaml'
-import { rememberEvents } from '../sourceLocator.ts'
+import { rememberEvents } from './sourceLocator.ts'
 
 export const urlRegExp = /^https?:\/+/i
 
@@ -54,13 +54,13 @@ function helpForStatus(status: number): string {
     return 'The server refused the request. Kubb sends no credentials, so serve the document without authentication or download it and set `input` to the local file.'
   }
   if (status === 404) {
-    return 'Check the URL. Open it in a browser or with `curl` to confirm it serves the OpenAPI document.'
+    return 'Check the URL. Open it in a browser or with `curl` to confirm it serves the spec.'
   }
   if (status >= 500) {
     return 'The server failed while serving the document. Check that it is healthy, then run Kubb again.'
   }
 
-  return 'Open the URL in a browser or with `curl` to see what the server returns, then point `input` at a URL that serves the OpenAPI document.'
+  return 'Open the URL in a browser or with `curl` to see what the server returns, then point `input` at a URL that serves the spec.'
 }
 
 async function fetchSource(url: URL, { signal, fetch = globalThis.fetch }: ReadSourceOptions): Promise<{ response: Response; body: string }> {
@@ -101,7 +101,7 @@ function assertNotStudioS3(input: string): void {
   })
 }
 
-async function readSource(sourcePath: string, options: ReadSourceOptions): Promise<string> {
+export async function readSource(sourcePath: string, options: ReadSourceOptions): Promise<string> {
   assertNotStudioS3(sourcePath)
   if (urlRegExp.test(sourcePath)) {
     // api-ref-bundler joins relative refs with posix normalization, collapsing `https://` to
@@ -115,7 +115,7 @@ async function readSource(sourcePath: string, options: ReadSourceOptions): Promi
       throw new Diagnostics.Error({
         code: Diagnostics.code.inputRequestFailed,
         severity: 'error',
-        message: `The server at ${redactUrl(url.href)} answered with HTTP ${status} instead of the OpenAPI document.`,
+        message: `The server at ${redactUrl(url.href)} answered with HTTP ${status} instead of the spec.`,
         help: helpForStatus(response.status),
         location: { kind: 'config' },
       })
@@ -149,6 +149,17 @@ export async function resolveSource(sourcePath: string, { remember, ...options }
   })
 }
 
+export function toParseError({ message, help, error }: { message: string; help: string; error: unknown }): InstanceType<typeof Diagnostics.Error> {
+  return new Diagnostics.Error({
+    code: Diagnostics.code.invalidDocument,
+    severity: 'error',
+    message: `${message}: ${getErrorMessage(error)}`,
+    help,
+    location: { kind: 'config' },
+    cause: toError(error),
+  })
+}
+
 /**
  * Parses a YAML (or JSON) spec. A syntax error throws `KUBB_INVALID_DOCUMENT` naming `origin`,
  * with the parser message, which keeps the line and column.
@@ -178,14 +189,7 @@ export function parseYaml(
     if (remember && documents.length === 1) rememberEvents({ source: data, events })
     return documents[0] as object
   } catch (error) {
-    throw new Diagnostics.Error({
-      code: Diagnostics.code.invalidDocument,
-      severity: 'error',
-      message: `Cannot parse ${origin} as JSON or YAML: ${getErrorMessage(error)}`,
-      help,
-      location: { kind: 'config' },
-      cause: toError(error),
-    })
+    throw toParseError({ message: `Cannot parse ${origin} as JSON or YAML`, help, error })
   }
 }
 

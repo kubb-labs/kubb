@@ -151,7 +151,7 @@ A flag, argument, or environment variable is missing or unusable. The command ex
 
 ### KUBB_INVALID_DOCUMENT {#kubb-invalid-document}
 
-The `input` has a syntax error, or no `openapi` or `swagger` version Kubb can upgrade to OpenAPI 3.1. The check runs even with validation off.
+The `input` has a syntax error, or the adapter cannot read it. `adapterOas` needs an `openapi` or `swagger` version it can upgrade to OpenAPI 3.1. The check runs even with validation off.
 
 **Fix:** Fix the syntax at the reported line. Point `input` at the Swagger 2.0 or OpenAPI 3.0 to 3.2 spec itself, not an HTML page or wrapper.
 

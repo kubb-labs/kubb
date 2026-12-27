@@ -17,6 +17,8 @@ outline: 2
 
 - Add `assertTree(node)` to check the tree an adapter returns, such as for a ref to a missing schema. See [Test an adapter](/docs/5.x/reference/kit/adapters#test-an-adapter). ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
 - Add `snapshotTree(node)` to turn that tree into a short object for a snapshot test. ([#5073](https://github.com/kubb-labs/kubb/pull/5073))
+- Write an adapter with only `match` and `parse`. Kubb reads the spec and bundles its `$ref`s. See [Adapter definition](/docs/5.x/reference/kit/adapters#adapter-definition). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
+- Add `macroRootEnums` and `macroCamelCasePathParams`. See [`ast.macro`](/docs/5.x/reference/kit/ast#macros). ([#5076](https://github.com/kubb-labs/kubb/pull/5076))
 
 ### @kubb/adapter-oas
 

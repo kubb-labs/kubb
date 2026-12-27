@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveSchemaIds, scanDocument } from './schemaIds.ts'
 
 describe('scanDocument', () => {
-  const none = { externalRef: false, schemaIds: false, pathRefs: false }
+  const none = { externalRef: false, schemaIds: false }
 
   it.each([
     { title: 'nothing for a document with no $ref or target', node: { openapi: '3.1.0', paths: {} }, expected: none },
@@ -38,11 +38,6 @@ describe('scanDocument', () => {
       expected: none,
     },
     { title: 'no target for an $id inside an extension', node: { 'x-meta': { $id: 'https://example.com/meta' } }, expected: none },
-    {
-      title: 'a path ref for a Swagger 2.0 ref into a response',
-      node: { paths: { '/x': { get: { parameters: [{ $ref: '#/paths/~1x/get/responses/200/schema' }] } } } },
-      expected: { ...none, pathRefs: true },
-    },
   ])('finds $title', ({ node, expected }) => {
     expect(scanDocument(node)).toStrictEqual(expected)
   })

@@ -1,38 +1,15 @@
-import { dirname, join, normalize, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { escapePointerToken, getErrorMessage, memo, redactUrl, toError } from '@internals/utils'
+import { getErrorMessage, namedEntryKeys, readPointer, toError } from '@internals/utils'
 import { Diagnostics } from '@kubb/kit'
 import type { DiagnosticLocation } from '@kubb/core'
-import type { AdapterSource, Diagnostic, Harness } from '@kubb/kit'
 import { upgrade } from '@scalar/openapi-upgrader'
-import { bundle } from 'api-ref-bundler'
-import { namedEntryKeys } from '../constants.ts'
 import { isReference, markLegacyDocument } from '../oas.ts'
-import { createRefs, type Refs } from '../refs.ts'
 import type { Document } from '../types.ts'
 import type { SpecError, ValidationErrors, WorkerResult } from './validateSpec.ts'
-import { type DocumentScan, resolveSchemaIds, scanDocument } from './schemaIds.ts'
-import { assertInputExists, isAccessRefused, parseYaml, resolveSource, urlRegExp } from './source.ts'
-
-type RefusalDiagnostic = InstanceType<typeof Diagnostics.Error>['diagnostic']
 
 type NormalizeContext = {
   legacy: boolean
-  getRefs: () => Refs
+  document: Document
   visited: WeakSet<object>
-}
-
-// The scan of each document returned unbundled, so a later step can skip a walk it answers.
-const scans = new WeakMap<object, DocumentScan>()
-
-/**
- * Rewrites `$id` and `$anchor` refs in place, then returns the scan of the result.
- */
-function resolveTargets(document: unknown): DocumentScan {
-  const scan = scanDocument(document)
-  if (!scan.schemaIds) return scan
-  resolveSchemaIds(document)
-  return scanDocument(document)
 }
 
 /**
@@ -56,235 +33,6 @@ function inlinePathRefs(node: unknown, resolve: (ref: string) => unknown, visiti
     ;(node as Record<string, unknown>)[key] = inlinePathRefs(value, resolve, visiting)
   }
   return node
-}
-
-/**
- * True when `path` runs through an `x-` vendor extension. Kubb never reads an extension, so a `$ref`
- * Kubb cannot read inside one cannot change the output.
- */
-function isExtensionPath(path: ReadonlyArray<string | number>): boolean {
-  // An entry name in a named map is never a keyword itself, so a property named `dependentSchemas` holds keywords again.
-  let inNamedMap = false
-  for (const token of path) {
-    const key = String(token)
-    if (key.startsWith('x-') && !inNamedMap) return true
-    inNamedMap = !inNamedMap && namedEntryKeys.has(key)
-  }
-  return false
-}
-
-/**
- * True when `node` is the value at `path` in `document`. api-ref-bundler reports the output path of a
- * failed `$ref`, so this tells a `$ref` in the input itself from one in a file it pulled in.
- */
-function isNodeAt(document: unknown, path: ReadonlyArray<string | number>, node: unknown): boolean {
-  let current = document
-  for (const token of path) {
-    if (!current || typeof current !== 'object' || !Object.hasOwn(current, token)) return false
-    current = (current as Record<string | number, unknown>)[token]
-  }
-  return current === node
-}
-
-/**
- * Returns the base for relative `$ref`s: the 3.2 `$self` resolved against `pathOrUrl`, else `pathOrUrl`.
- */
-export function getBaseUri(pathOrUrl: string, root: unknown): string {
-  const self = root && typeof root === 'object' ? (root as { $self?: unknown }).$self : undefined
-  if (typeof self !== 'string' || !self) return pathOrUrl
-  try {
-    if (urlRegExp.test(self)) return new URL(self).href
-    if (/^file:/i.test(self)) return fileURLToPath(self)
-    if (/^[a-z][a-z\d+.-]*:/i.test(self)) return pathOrUrl
-    return urlRegExp.test(pathOrUrl) ? new URL(self, pathOrUrl).href : resolve(dirname(pathOrUrl), self)
-  } catch {
-    return pathOrUrl
-  }
-}
-
-/**
- * Bundles a multi-file OpenAPI document into a single document via `api-ref-bundler`.
- *
- * External file schemas are hoisted into named `components.schemas` entries, so a property
- * pointing at `./schemas/User.yaml` ends up referencing `#/components/schemas/User`. Generators
- * can then emit a named type with an import instead of inlining the shape. Sources are read with
- * the Bun-aware `read` util for local YAML and JSON files, and with `fetch` for HTTP(S) URLs.
- *
- * A document with no `$ref` outside itself has nothing to bundle, so it skips `api-ref-bundler`
- * and returns as parsed. `bundle` only rewrites external refs into internal ones; on an
- * all-internal document it is a no-op that still walks the whole tree to confirm that, which
- * costs real time on a large spec.
- *
- * `document` stands in for the file at `pathOrUrl`, such as inline input. Relative `$ref`s resolve
- * against the OpenAPI 3.2 `$self` when the document sets one. Every other file or URL read,
- * including one that fails, lands in `sources`. A `$ref` that cannot be read reports
- * `KUBB_REF_NOT_FOUND` at the key that holds it, as a warning when it sits inside an `x-` extension.
- * So does any local file from a URL input. With `harness`, every `$ref` file and every URL is read
- * through it, and a target its rules refuse reports `KUBB_ACCESS_REFUSED`. Without one, a `$ref` reads
- * any file and host. `signal` cancels every request.
- *
- * @example Local file
- * `const document = await bundleDocument('./openapi.yaml')`
- *
- * @example Remote URL
- * `const document = await bundleDocument('https://example.com/openapi.yaml')`
- */
-export async function bundleDocument(
-  pathOrUrl: string,
-  {
-    document,
-    sources = [],
-    harness,
-    signal,
-  }: {
-    document?: Document
-    sources?: Array<string>
-    harness?: Harness
-    signal?: AbortSignal
-  } = {},
-): Promise<Document> {
-  const cache = memo.create<string, Promise<object | string>>()
-  // api-ref-bundler refers to the same URL as both `https://` and the posix-normalized
-  // `https:/`, and to `./openapi.yaml` as `openapi.yaml`, so key on the canonical href or the
-  // normalized path to fetch each source once and to match the input.
-  const toKey = (sourcePath: string) => (urlRegExp.test(sourcePath) ? new URL(sourcePath).href : normalize(sourcePath))
-  const refused = new Set<string>()
-  // What the harness refused, by the key of the file or URL it refused.
-  const harnessRefusals = new Map<string, RefusalDiagnostic>()
-  const read = ({ sourcePath, isRef }: { sourcePath: string; isRef: boolean }) => {
-    if (!harness) return resolveSource(sourcePath, { remember: !isRef, signal })
-    return resolveSource(sourcePath, {
-      remember: !isRef,
-      signal,
-      fetch: (url, init) => harness.fetch(url, init),
-      // The input itself is the file the host named, so only what it refers to goes through the rules.
-      read: isRef ? (file) => harness.read(file) : undefined,
-    }).catch((error: unknown) => {
-      if (isRef && isAccessRefused(error)) harnessRefusals.set(toKey(sourcePath), error.diagnostic)
-      throw error
-    })
-  }
-  const refDiagnostic = ({ message, target }: { message: string; target: string | undefined }): RefusalDiagnostic => {
-    const harnessRefusal = target === undefined ? undefined : harnessRefusals.get(target)
-    if (harnessRefusal) return harnessRefusal
-    if (target === undefined || !refused.has(target)) {
-      return {
-        code: Diagnostics.code.refNotFound,
-        severity: 'error',
-        message: `Could not bundle an external \`$ref\`. ${message.replace(/https?:\/\/[^\s"'`<>]+/gi, (match) => redactUrl(match))}.`,
-        help: 'Check that the file or URL the `$ref` points at exists and is readable, or fix the `$ref`.',
-      }
-    }
-    return {
-      code: Diagnostics.code.accessRefused,
-      severity: 'error',
-      message: `Refused an external \`$ref\` to the local file ${target}.`,
-      help: 'This input reads no local file. Inline the schema, or serve the file from a URL.',
-    }
-  }
-
-  let entry = pathOrUrl
-  let entryDocument: object | string | undefined = document
-  const resolver = async (sourcePath: string) => {
-    if (entryDocument !== undefined && toKey(sourcePath) === toKey(entry)) {
-      return entryDocument
-    }
-    const key = toKey(sourcePath)
-    const isRef = key !== toKey(pathOrUrl)
-    // A URL input has no folder of its own, so it reads no local file.
-    if (isRef && !urlRegExp.test(sourcePath) && urlRegExp.test(pathOrUrl)) {
-      refused.add(key)
-      throw new Error(`Refused ${redactUrl(sourcePath)}`)
-    }
-    return memo(cache, key, () => {
-      sources.push(key)
-      return read({ sourcePath, isRef })
-    })
-  }
-
-  // api-ref-bundler swallows resolver errors and leaves refs unresolved, so surface an
-  // unreadable input document as a hard error before bundling.
-  const root = await resolver(pathOrUrl)
-  // Before bundling, so a `$ref` to a schema's `$id` URL is not fetched.
-  const scan = resolveTargets(root)
-
-  if (typeof root === 'object' && root !== null && !scan.externalRef) {
-    scans.set(root, scan)
-    return root as Document
-  }
-  entry = getBaseUri(pathOrUrl, root)
-  entryDocument = root
-
-  return (await bundle(entry, resolver, {
-    hooks: {
-      onError: (message, { path, value }, detail) => {
-        // api-ref-bundler also swallows a canceled request, so stop here instead of reporting it as a missing ref.
-        signal?.throwIfAborted()
-        // Only a `$ref` in the input itself has a key in the document to point at.
-        const pointer = isNodeAt(root, path, value) ? `#/${path.map((token) => escapePointerToken(String(token))).join('/')}` : undefined
-        const diagnostic: Diagnostic = {
-          // api-ref-bundler drops the rejection's message, so a failed `$ref` is matched by the key of its target.
-          ...refDiagnostic({ message, target: detail && toKey(detail.document) }),
-          severity: isExtensionPath(path) ? 'warning' : 'error',
-          ...(pointer && { location: { kind: 'schema', pointer } }),
-        }
-        if (!Diagnostics.report(diagnostic) && diagnostic.severity === 'error') {
-          throw new Diagnostics.Error(diagnostic)
-        }
-      },
-    },
-  })) as Document
-}
-
-function readInlineData(data: unknown): Document {
-  if (typeof data !== 'string') return structuredClone(data as Document)
-  return parseYaml(data, {
-    origin: 'the inline `input` string',
-    help: 'Fix the syntax at the reported line. Kubb reads `input` as an inline spec, not a file path, because it starts with `{`, `[`, `openapi:`, or `swagger:`, or spans several lines.',
-  }) as Document
-}
-
-// Inline input has no file of its own, so its relative `$ref`s resolve from a stand-in name in `root`.
-const inlineInputName = '<inline input>'
-
-/**
- * Creates a `Document` from an `AdapterSource`.
- *
- * - `{ type: 'path' }` bundles an absolute file path (core resolves `input`) or remote URL via
- *   `api-ref-bundler`, hoisting external file schemas into named `components.schemas` entries so
- *   generators can emit named types and imports.
- * - `{ type: 'data' }` parses an inline string (YAML/JSON) or raw object, then bundles its
- *   external `$ref`s from `root` when it has any. Each file or URL read lands in `sources`.
- *
- * Swagger 2.0 and OpenAPI 3.0 documents are up-converted to OpenAPI 3.1 via `@scalar/openapi-upgrader`.
- *
- * @example
- * ```ts
- * const document = await parseFromConfig({ type: 'path', path: './openapi.yaml' })
- * const document = await parseFromConfig({ type: 'data', data: '{"openapi":"3.0.0",...}' })
- * ```
- */
-export async function parseFromConfig(
-  source: AdapterSource,
-  sources: Array<string> = [],
-  { harness, signal }: { harness?: Harness; signal?: AbortSignal } = {},
-): Promise<Document> {
-  const raw = await (async (): Promise<Document> => {
-    // YAML parsing also handles JSON.
-    if (source.type === 'data') {
-      const data = readInlineData(source.data)
-      const isObject = Boolean(data) && typeof data === 'object'
-      // `bundleDocument` returns the document as is when it has no external ref.
-      if (source.root && isObject) return bundleDocument(join(source.root, inlineInputName), { document: data, sources, harness, signal })
-      const scan = resolveTargets(data)
-      if (isObject) scans.set(data, scan)
-      return data
-    }
-    await assertInputExists(source.path)
-    return bundleDocument(source.path, { sources, harness, signal })
-  })()
-
-  return upgradeDocument(raw, { pathRefs: scans.get(raw)?.pathRefs ?? true })
 }
 
 // Their values are data, not schemas: an `enum` or `const` can hold an object that looks like a schema.
@@ -316,13 +64,13 @@ function allowsNull(schema: unknown): boolean {
  * allows `null` whatever the `enum` lists, and a `oneOf` or `anyOf` with an `enum` is nullable when a member is.
  * An array-only type is left out, since the converter moves its `enum` into `items` and `null` would make the items nullable.
  */
-function isNullableEnum(schema: Record<string, unknown>, { getRefs }: NormalizeContext): boolean {
+function isNullableEnum(schema: Record<string, unknown>, { document }: NormalizeContext): boolean {
   if (hasNullType(schema.type)) return !isArrayOnly(schema.type)
   const members = [schema.oneOf, schema.anyOf].flatMap((list) => (Array.isArray(list) ? list : []))
   if (!members.length) return false
   if (allowsNull(schema)) return true
 
-  return members.some((member) => allowsNull(isReference(member) ? getRefs().resolve(member.$ref, { report: false }) : member))
+  return members.some((member) => allowsNull(isReference(member) ? readPointer(document, member.$ref) : member))
 }
 
 /**
@@ -375,31 +123,23 @@ function childNodes(node: object, inMap: boolean): Array<[unknown, boolean]> {
     .map((key) => [record[key], mapKeys.has(key)])
 }
 
-/** Upgrades Swagger 2.0 or OpenAPI 3.0 to 3.1. `pathRefs: false` skips the `#/paths/` ref walk. */
-function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolean } = {}): Document {
+/**
+ * Upgrades Swagger 2.0 or OpenAPI 3.0 to 3.1.
+ */
+export function upgradeDocument(raw: Record<string, unknown>): Document {
   // Unquoted `swagger: 2.0` parses as the number 2, which `upgrade` does not recognise as a version.
-  if (raw && typeof raw === 'object') {
-    const document = raw as Record<string, unknown>
-    for (const key of ['swagger', 'openapi']) {
-      const version = document[key]
-      if (typeof version === 'number') {
-        document[key] = Number.isInteger(version) ? version.toFixed(1) : String(version)
-      }
-    }
+  for (const key of ['swagger', 'openapi']) {
+    const version = raw[key]
+    if (typeof version === 'number') raw[key] = Number.isInteger(version) ? version.toFixed(1) : String(version)
   }
-
-  if (raw && typeof raw === 'object' && 'swagger' in raw && pathRefs) {
-    const refs = createRefs(raw)
-    inlinePathRefs(raw, (ref) => refs.resolve(ref, { report: false }))
-  }
+  if ('swagger' in raw) inlinePathRefs(raw, (ref) => readPointer(raw, ref))
 
   // `upgrade` chains Swagger 2.0 -> 3.0 -> 3.1, leaving documents already on 3.1 untouched.
-  const declared = raw && typeof raw === 'object' ? ((raw as { openapi?: unknown }).openapi ?? (raw as { swagger?: unknown }).swagger) : undefined
-  const legacy = declared !== undefined && /^(2|3\.0)(\.|$)/.test(String(declared))
+  const declared = raw.openapi ?? raw.swagger
+  const legacy = /^(2|3\.0)(\.|$)/.test(String(declared))
   try {
     const document = upgrade(raw, '3.1') as Document
-    let refs: Refs | undefined
-    normalizeKeywords(document, { legacy, getRefs: () => (refs ??= createRefs(document)), visited: new WeakSet() })
+    normalizeKeywords(document, { legacy, document, visited: new WeakSet() })
     if (legacy) markLegacyDocument(document)
     return document
   } catch (error) {
@@ -412,27 +152,6 @@ function upgradeDocument(raw: Document, { pathRefs = true }: { pathRefs?: boolea
       cause: toError(error),
     })
   }
-}
-
-/**
- * Asserts the parsed input is an OpenAPI or Swagger document.
- *
- * {@link validateDocument} keeps spec violations non-fatal so imperfect but usable documents still
- * generate. That leniency also swallowed input that is not a document at all, which then produced
- * an empty build with a success exit code. A missing version field is the one failure that cannot
- * be a usable document, so it is fatal regardless of the `validate` option.
- */
-export function assertDocument(document: Document): void {
-  // An inline string with no YAML mapping parses to a plain string, which the `in` checks would throw on.
-  if (document && typeof document === 'object' && ('openapi' in document || 'swagger' in document)) return
-
-  throw new Diagnostics.Error({
-    code: Diagnostics.code.invalidDocument,
-    severity: 'error',
-    message: 'The resolved `input` is not an OpenAPI or Swagger document: it declares no `openapi` or `swagger` version.',
-    help: 'Point `input` at a document that declares `openapi` or `swagger`. If you pass an object, pass the spec itself rather than a wrapper such as `{ path }` or `{ data }`.',
-    location: { kind: 'config' },
-  })
 }
 
 /** Where a validation problem sits in the spec, so the summary can print its line. */

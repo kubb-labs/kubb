@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Adapters - Turn a spec into the Kubb AST
-description: Build a Kubb adapter with defineExtension and kind adapter. It converts an input spec into the universal AST. Covers the Adapter interface.
+description: Build a Kubb adapter with defineExtension and kind adapter. It converts an input spec into the universal AST. Covers match, parse, and the Adapter interface.
 outline:
   - 2
   - 3
@@ -20,7 +20,48 @@ An adapter turns a spec into the [`InputNode`](/docs/5.x/reference/kit/ast#node-
 
 ## Adapter definition {#adapter-definition}
 
-`setup` resolves the user's options, and `build` returns the adapter. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
+Write `match` and `parse`. Kubb reads the file or URL, bundles the `$ref`s to other files under the [security rules](/docs/5.x/reference/security), caches the result, and finds the line of a problem.
+
+```typescript [adapterEvents.ts]
+import { ast, defineExtension } from 'kubb/kit'
+
+export const adapterEvents = defineExtension({
+  kind: 'adapter',
+  meta: { name: 'events' },
+  match: (value) => 'asyncapi' in value,
+  parse({ document }) {
+    const messages = document.entries<{ payload: { type: 'string' } }>('#/components/messages')
+
+    return {
+      schemas: messages.map(({ key, value, pointer }) => ast.factory.createSchema({ type: value.payload.type, name: key, pointer })),
+    }
+  },
+})
+```
+
+| Member     | Required | Purpose                                                                                                                                                        |
+| ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `match`    | Yes      | Returns `true` for a spec this adapter reads. Otherwise the build stops with [`KUBB_INVALID_DOCUMENT`](/docs/5.x/reference/diagnostics#kubb-invalid-document). |
+| `parse`    | Yes      | Gets `{ document, options, waitUntil }` and returns `schemas`, `operations` and `meta`, each optional.                                                         |
+| `read`     | No       | Turns the text into data, for a format that is not YAML or JSON, such as GraphQL. Kubb then follows no `$ref` to another file and finds no line.               |
+| `upgrade`  | No       | Turns an older version of the spec into the one `parse` reads.                                                                                                 |
+| `setup`    | No       | Resolves the user's options. Every adapter also gets a `macros` option.                                                                                        |
+| `validate` | No       | Checks the document for [`kubb validate`](/docs/5.x/reference/commands/validate). Throws when `throwOnError` is set.                                           |
+
+### Document {#document}
+
+`document.value` is the whole spec. Two methods read parts of it:
+
+| Method             | Returns                                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entries(pointer)` | The items of a map as `{ key, name, value, pointer }`, with each `$ref` followed. Empty without that map.                                                                                     |
+| `resolve(ref)`     | The target of a `#/...` ref as `{ name, value, pointer }`. A ref without a target reports [`KUBB_REF_NOT_FOUND`](/docs/5.x/reference/diagnostics#kubb-ref-not-found) and returns `undefined`. |
+
+`waitUntil(promise)` keeps the build open for work next to `parse`, such as a check in a worker. The promise must not reject.
+
+## Full control with build {#build}
+
+Use `build` in place of `match` and `parse` when the adapter reads its own input, such as a database. `setup` resolves the user's options, and `build` returns the adapter. [`meta`](/docs/5.x/reference/kit/extensions#meta) and the [factory statics](/docs/5.x/reference/kit/extensions#factory-statics) work as for every extension.
 
 ```typescript [adapterCustom.ts]
 import { ast, defineExtension, type AdapterFactoryOptions } from 'kubb/kit'
@@ -55,15 +96,15 @@ export const adapterCustom = defineExtension<AdapterFactoryOptions<'custom', { s
 
 ## Test an adapter {#test-an-adapter}
 
-Two helpers test the `node` your `parse` returns. A build runs neither. The `parse` above ignores its source, so make it read the spec first.
+Two helpers test the `node` your `parse` returns. A build runs neither.
 
-```typescript [adapterCustom.test.ts]
+```typescript [adapterEvents.test.ts]
 import { assertTree, snapshotTree } from 'kubb/kit'
 import { expect, it } from 'vitest'
-import { adapterCustom } from './adapterCustom.ts'
+import { adapterEvents } from './adapterEvents.ts'
 
 it('keeps the tree of the spec', async () => {
-  const { node } = await adapterCustom().parse({ type: 'path', path: './mocks/spec.yaml' })
+  const { node } = await adapterEvents().parse({ type: 'path', path: './mocks/spec.yaml' })
   assertTree(node)
 
   expect(snapshotTree(node)).toMatchSnapshot()

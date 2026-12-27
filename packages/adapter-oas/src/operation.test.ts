@@ -1,10 +1,10 @@
-import { ast } from '@kubb/kit'
+import type { ast } from '@kubb/kit'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PARSER_OPTIONS } from './constants.ts'
-import { camelCasePathParams, getOperationId, getOperations, getParameters, type Operation, parseOperation } from './operation.ts'
+import { getOperationId, getOperations, getParameters, type Operation, parseOperation } from './operation.ts'
 import { createSchemaParser } from './schemaParser.ts'
 import { createRefs } from './refs.ts'
-import type { Document, ParameterObject } from './types.ts'
+import type { Document } from './types.ts'
 
 function documentWith(paths: Record<string, unknown>, components: Record<string, unknown> = {}): Document {
   return { openapi: '3.2.0', info: { title: 'Test', version: '1.0.0' }, paths, components } as Document
@@ -165,42 +165,6 @@ describe('parseOperation querystring', () => {
 
     expect(operation!.parameters).toMatchObject(expected)
     expect(operation!.parameters).toHaveLength(expected.length)
-  })
-})
-
-describe('camelCasePathParams', () => {
-  const parameter = (param: Partial<ParameterObject> & { name: string; in: ast.ParameterNode['in'] }) =>
-    ast.factory.createParameter({ schema: ast.factory.createSchema({ type: 'string' }), required: param.in === 'path', ...param } as ast.ParameterNode)
-
-  it.each([
-    {
-      label: 'renames snake_case path parameters and their placeholders',
-      path: '/pets/{pet_id}/photos/{photo_id}',
-      parameters: [parameter({ name: 'pet_id', in: 'path' }), parameter({ name: 'photo_id', in: 'path' })],
-      expected: { path: '/pets/{petId}/photos/{photoId}', names: ['petId', 'photoId'] },
-    },
-    {
-      label: 'leaves a query parameter with a path parameter name alone',
-      path: '/pets/{pet_id}',
-      parameters: [parameter({ name: 'pet_id', in: 'path' }), parameter({ name: 'pet_id', in: 'query' })],
-      expected: { path: '/pets/{petId}', names: ['petId', 'pet_id'] },
-    },
-    {
-      label: 'keeps a path with a matrix parameter unchanged',
-      path: '/pets/{pet_id}',
-      parameters: [parameter({ name: 'pet_id', in: 'path', style: 'matrix' })],
-      expected: { path: '/pets/{pet_id}', names: ['pet_id'] },
-    },
-    {
-      label: 'keeps camelCase names as they are',
-      path: '/pets/{petId}',
-      parameters: [parameter({ name: 'petId', in: 'path' })],
-      expected: { path: '/pets/{petId}', names: ['petId'] },
-    },
-  ])('$label', ({ path, parameters, expected }) => {
-    const node = camelCasePathParams(ast.factory.createOperation({ operationId: 'op', method: 'GET', path, parameters }))
-
-    expect({ path: node.path, names: node.parameters.map((param) => param.name) }).toStrictEqual(expected)
   })
 })
 

@@ -70,7 +70,9 @@
   "dependencies": {
     "@kubb/ast": "workspace:^",
     "@kubb/core": "workspace:^",
-    "@kubb/renderer-jsx": "workspace:*"
+    "@kubb/renderer-jsx": "workspace:*",
+    "api-ref-bundler": "1.2.0",
+    "js-yaml": "catalog:"
   },
   "devDependencies": {
     "@internals/utils": "workspace:*"

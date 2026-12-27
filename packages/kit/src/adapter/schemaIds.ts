@@ -1,5 +1,4 @@
-import { escapePointerToken, memo } from '@internals/utils'
-import { namedEntryKeys } from '../constants.ts'
+import { escapePointerToken, memo, namedEntryKeys } from '@internals/utils'
 
 const DATA_KEYS = new Set(['example', 'examples', 'const', 'enum', 'default'])
 const TARGET_KEYS = ['$id', '$anchor', '$dynamicAnchor'] as const
@@ -28,8 +27,6 @@ export type DocumentScan = {
   externalRef: boolean
   /** An `$id`, `$anchor` or `$dynamicAnchor` sits where {@link resolveSchemaIds} reads it. */
   schemaIds: boolean
-  /** A `$ref` points into `#/paths/`. */
-  pathRefs: boolean
 }
 
 function isDataOrExtension(key: string): boolean {
@@ -40,13 +37,12 @@ function scanNode({ scan, node, readsIds }: { scan: DocumentScan; node: object; 
   const record = node as Record<string, unknown>
   const ref = record['$ref']
   if (typeof ref === 'string' && !ref.startsWith('#')) scan.externalRef = true
-  if (typeof ref === 'string' && ref.startsWith('#/paths/')) scan.pathRefs = true
   if (readsIds && !Array.isArray(node) && TARGET_KEYS.some((key) => typeof record[key] === 'string')) scan.schemaIds = true
 }
 
 /** Answers, in one walk and without building JSON pointers, what the loading steps after it need to know. */
 export function scanDocument(document: unknown): DocumentScan {
-  const scan: DocumentScan = { externalRef: false, schemaIds: false, pathRefs: false }
+  const scan: DocumentScan = { externalRef: false, schemaIds: false }
   const visit = ({ node, readsIds, keyword }: { node: unknown; readsIds: boolean; keyword?: string }): void => {
     if (!node || typeof node !== 'object') return
     scanNode({ scan, node, readsIds })

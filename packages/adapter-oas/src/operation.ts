@@ -1,7 +1,7 @@
 import { escapePointerToken } from '@internals/utils'
 import type { OpenAPIV3_1 } from 'openapi-types'
 import { pascalCase } from '@kubb/core'
-import { ast, Diagnostics, Url } from '@kubb/kit'
+import { ast, Diagnostics } from '@kubb/kit'
 import { SUPPORTED_METHODS } from './constants.ts'
 import type { ParseFn } from './emit/parseSchema.ts'
 import { parseContentEntry } from './model/content.ts'
@@ -367,17 +367,4 @@ export function parseOperation({ operation, ...ctx }: OperationParseContext & { 
     ...(servers && { servers: toInputServers(servers) }),
     ...(auth && { auth }),
   })
-}
-
-/** Renames path parameters and their `{placeholder}` to the camelCase names from {@link Url.toParamNames}. */
-export function camelCasePathParams(node: ast.OperationNode): ast.OperationNode {
-  // A `matrix` value is sent as `;name=value`, so renaming would change the request.
-  if (!node.path || node.parameters.some((param) => param.in === 'path' && param.style === 'matrix')) return node
-  const names = Url.toParamNames(node.path)
-
-  return {
-    ...node,
-    path: node.path.replace(/\{([^}]+)\}/g, (_match, name: string) => `{${names.get(name) ?? name}}`),
-    parameters: node.parameters.map((param) => (param.in === 'path' && names.has(param.name) ? { ...param, name: names.get(param.name)! } : param)),
-  }
 }

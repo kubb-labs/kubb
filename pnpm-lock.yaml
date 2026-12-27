@@ -351,12 +351,6 @@ importers:
       '@scalar/openapi-upgrader':
         specifier: ^0.5.10
         version: 0.5.10
-      api-ref-bundler:
-        specifier: 1.2.0
-        version: 1.2.0
-      js-yaml:
-        specifier: 'catalog:'
-        version: 5.6.1
     devDependencies:
       '@internals/utils':
         specifier: workspace:*
@@ -364,6 +358,9 @@ importers:
       '@types/json-schema':
         specifier: ^7.0.15
         version: 7.0.15
+      js-yaml:
+        specifier: 'catalog:'
+        version: 5.6.1
       openapi-types:
         specifier: ^13.1.1
         version: 13.1.1
@@ -490,6 +487,12 @@ importers:
       '@kubb/renderer-jsx':
         specifier: workspace:*
         version: link:../renderer-jsx
+      api-ref-bundler:
+        specifier: 1.2.0
+        version: 1.2.0
+      js-yaml:
+        specifier: 'catalog:'
+        version: 5.6.1
     devDependencies:
       '@internals/utils':
         specifier: workspace:*

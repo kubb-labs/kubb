@@ -17,3 +17,45 @@ export function escapePointerToken(token: string): string {
 export function unescapePointerToken(token: string): string {
   return token.replaceAll('~1', '/').replaceAll('~0', '~')
 }
+
+/**
+ * Reads the value a local `#/...` pointer names in `root`. Returns `undefined` for a pointer that names nothing, or that
+ * holds a malformed `%` escape.
+ */
+export function readPointer(root: unknown, pointer: string): unknown {
+  try {
+    // Split before decoding so an encoded `%2F` stays inside its token, then unescape `~1` and `~0` (RFC 6901).
+    return pointer
+      .slice(1)
+      .split('/')
+      .filter(Boolean)
+      .map((token) => unescapePointerToken(decodeURIComponent(token)))
+      .reduce((value: unknown, key) => (value != null && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined), root)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Keys whose value maps names the user chose to entries: `properties`-like schema maps, schema definitions,
+ * and the OpenAPI component and path-level maps. An entry name here is never a keyword, so `x-rate-limit`
+ * under `headers` is a real header, not a vendor extension, and a property named `default` holds a schema.
+ */
+export const namedEntryKeys: ReadonlySet<string> = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+  'schemas',
+  'headers',
+  'responses',
+  'parameters',
+  'requestBodies',
+  'examples',
+  'links',
+  'callbacks',
+  'securitySchemes',
+  'securityDefinitions',
+  'pathItems',
+])
