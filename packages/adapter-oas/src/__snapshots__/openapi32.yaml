@@ -1,4 +1,4 @@
-tree: 3da1d145e4617e2ddd5237e8eb9097dbb6a2c5b25970e3db14211cf32182e0b9
+tree: c878957f1952051f338c054c84a4426914d26ff3db660651ae6a307df4f30686
 meta:
   auth:
     - credential:
@@ -29,10 +29,6 @@ meta:
   title: OpenAPI 3.2
   version: 1.0.0
 schemas:
-  EventUnionMessageDelta:
-    type: object
-    properties:
-      text: string
   EventRefKeywordsMessageDelta:
     type: object
     properties:
@@ -54,34 +50,6 @@ schemas:
     properties:
       event?: string
       data?: string
-  EventPayloadMessageDelta:
-    type: object
-    properties:
-      text: string
-  EventWithoutDataMessageDelta:
-    type: object
-    properties:
-      text: string
-  EventAllOfMessageDelta:
-    type: object
-    properties:
-      text: string
-  EventAllOfDataMessageDelta:
-    type: object
-    properties:
-      text: string
-  EventRefMemberMessageDelta:
-    type: object
-    properties:
-      text: string
-  EventRefMemberPing:
-    type: object
-    properties:
-      event?:
-        type: enum
-        enumValues: [ping]
-        name: EventRefMemberPingEventEnum
-        primitive: string
   EventJsonMemberMessageDelta:
     type: object
     properties:
@@ -107,56 +75,7 @@ schemas:
         content:
           mediaType: application/json
           schema: $EventJsonMemberMessageDelta
-  EventJsonRefMessageDelta:
-    type: object
-    properties:
-      text: string
-  EventJsonRefPing:
-    type: object
-    properties:
-      event?:
-        type: enum
-        enumValues: [ping]
-        name: EventJsonRefPingEventEnum
-        primitive: string
-  EventJsonRefDeltaEvent:
-    type: object
-    properties:
-      event:
-        type: enum
-        enumValues: [message_delta]
-        name: EventJsonRefDeltaEventEventEnum
-        primitive: string
-      data:
-        type: string
-        content:
-          mediaType: application/json
-          schema: $EventJsonRefMessageDelta
-  StreamSchemaMessageDelta:
-    type: object
-    properties:
-      text: string
-  BodyStreamMessageDelta:
-    type: object
-    properties:
-      text: string
   StreamStringMessageDelta:
-    type: object
-    properties:
-      text: string
-  JsonLinesMessageDelta:
-    type: object
-    properties:
-      text: string
-  StreamBooleanMessageDelta:
-    type: object
-    properties:
-      text: string
-  StreamEmptyMessageDelta:
-    type: object
-    properties:
-      text: string
-  PlainContentMessageDelta:
     type: object
     properties:
       text: string
@@ -190,15 +109,6 @@ schemas:
         name: DefaultMappingUnknownPet
         properties:
           note?: string
-  ContentSchemaPet:
-    type: object
-    properties:
-      name?: string
-  ContentSchemaPayload:
-    type: string
-    content:
-      mediaType: application/json
-      schema: $ContentSchemaPet
   DefaultMappingOnlyDog:
     type: object
     properties:
@@ -211,21 +121,6 @@ schemas:
     type: object
     properties:
       note?: string
-  AnnotatedOneOfStatus:
-    type: enum
-    namedEnumValues:
-      - description: First status
-        name: First
-        primitive: number
-        value: 1
-      - name: Second
-        primitive: number
-        value: 2
-    primitive: number
-  AnnotatedOneOfContainer:
-    type: object
-    properties:
-      status?: $AnnotatedOneOfStatus
 operations:
   querystringFormSearch:
     auth:
@@ -275,83 +170,6 @@ operations:
       - content:
           - contentType: ''
             schema: unknown
-        description: OK
-        statusCode: '200'
-  eventUnionStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /eventUnion/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: text/event-stream
-            schema:
-              type: union
-              discriminatorPropertyName: event
-              members:
-                - type: object
-                  name: EventUnionStreamStatus200
-                  properties:
-                    data?: $EventUnionMessageDelta
-                    event:
-                      type: enum
-                      enumValues: [message_delta]
-                      name: EventUnionStreamStatus200EventEnum
-                      primitive: string
-                    id?: string
-                    retry?:
-                      type: integer
-                      min: 0
-                - type: object
-                  name: EventUnionStreamStatus200
-                  properties:
-                    data?: string
-                    event:
-                      type: enum
-                      enumValues: [ping]
-                      name: EventUnionStreamStatus200EventEnum
-                      primitive: string
-                    id?: string
-                    retry?:
-                      type: integer
-                      min: 0
-              name: EventUnionStreamStatus200
-              strategy: one
-            stream:
-              schema:
-                type: union
-                discriminatorPropertyName: event
-                members:
-                  - type: object
-                    name: EventUnionStreamStatus200
-                    properties:
-                      data?: $EventUnionMessageDelta
-                      event:
-                        type: enum
-                        enumValues: [message_delta]
-                        name: EventUnionStreamStatus200EventEnum
-                        primitive: string
-                      id?: string
-                      retry?:
-                        type: integer
-                        min: 0
-                  - type: object
-                    name: EventUnionStreamStatus200
-                    properties:
-                      data?: string
-                      event:
-                        type: enum
-                        enumValues: [ping]
-                        name: EventUnionStreamStatus200EventEnum
-                        primitive: string
-                      id?: string
-                      retry?:
-                        type: integer
-                        min: 0
-                name: EventUnionStreamStatus200
-                strategy: one
-              shape: event
         description: OK
         statusCode: '200'
   eventRefKeywordsStream:
@@ -506,43 +324,6 @@ operations:
               shape: event
         description: OK
         statusCode: '200'
-  eventAllOfStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /eventAllOf/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: text/event-stream
-            schema:
-              type: intersection
-              members:
-                - type: object
-                  name: EventAllOfStreamStatus200
-                  properties:
-                    event?: string
-                - type: object
-                  name: EventAllOfStreamStatus200
-                  properties:
-                    planet?: string
-              name: EventAllOfStreamStatus200
-            stream:
-              schema:
-                type: intersection
-                members:
-                  - type: object
-                    name: EventAllOfStreamStatus200
-                    properties:
-                      event?: string
-                  - type: object
-                    name: EventAllOfStreamStatus200
-                    properties:
-                      planet?: string
-                name: EventAllOfStreamStatus200
-              shape: data
-        description: OK
-        statusCode: '200'
   eventAllOfDataStream:
     auth:
       - - scheme: apiKey
@@ -585,51 +366,6 @@ operations:
                         type: string
                         name: EventAllOfDataStreamStatus200Note
                 name: EventAllOfDataStreamStatus200
-              shape: event
-        description: OK
-        statusCode: '200'
-  eventRefMemberStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /eventRefMember/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: text/event-stream
-            schema:
-              type: union
-              discriminatorPropertyName: event
-              members:
-                - $EventRefMemberPing
-                - type: object
-                  name: EventRefMemberStreamStatus200
-                  properties:
-                    event?:
-                      type: enum
-                      enumValues: [message_delta]
-                      name: EventRefMemberStreamStatus200EventEnum
-                      primitive: string
-                    data?: $EventRefMemberMessageDelta
-              name: EventRefMemberStreamStatus200
-              strategy: one
-            stream:
-              schema:
-                type: union
-                discriminatorPropertyName: event
-                members:
-                  - $EventRefMemberPing
-                  - type: object
-                    name: EventRefMemberStreamStatus200
-                    properties:
-                      event?:
-                        type: enum
-                        enumValues: [message_delta]
-                        name: EventRefMemberStreamStatus200EventEnum
-                        primitive: string
-                      data?: $EventRefMemberMessageDelta
-                name: EventRefMemberStreamStatus200
-                strategy: one
               shape: event
         description: OK
         statusCode: '200'
@@ -678,63 +414,6 @@ operations:
               shape: event
         description: OK
         statusCode: '200'
-  eventJsonMemberLast:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /eventJsonMember/last
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/json
-            schema: $EventJsonMemberDeltaEvent
-        description: OK
-        statusCode: '200'
-  eventJsonRefStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /eventJsonRef/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: text/event-stream
-            schema:
-              type: object
-              name: EventJsonRefStreamStatus200
-              properties:
-                event:
-                  type: enum
-                  enumValues: [message_delta]
-                  name: EventJsonRefStreamStatus200EventEnum
-                  primitive: string
-                data: $EventJsonRefMessageDelta
-            stream:
-              schema:
-                type: object
-                name: EventJsonRefStreamStatus200
-                properties:
-                  event:
-                    type: enum
-                    enumValues: [message_delta]
-                    name: EventJsonRefStreamStatus200EventEnum
-                    primitive: string
-                  data: $EventJsonRefMessageDelta
-              shape: event
-        description: OK
-        statusCode: '200'
-  eventJsonRefLast:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /eventJsonRef/last
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/json
-            schema: $EventJsonRefDeltaEvent
-        description: OK
-        statusCode: '200'
   streamSchemaStream:
     auth:
       - - scheme: apiKey
@@ -750,28 +429,6 @@ operations:
             stream: {}
         description: OK
         statusCode: '200'
-  bodyStreamImportItems:
-    auth:
-      - - scheme: apiKey
-    method: POST
-    path: /bodyStream/items
-    protocol: http
-    requestBody:
-      content:
-        - contentType: application/jsonl
-          schema:
-            ref: $BodyStreamMessageDelta
-            optional: true
-          stream:
-            schema:
-              ref: $BodyStreamMessageDelta
-              optional: true
-    responses:
-      - content:
-          - contentType: ''
-            schema: unknown
-        description: Imported
-        statusCode: '204'
   streamStringStream:
     auth:
       - - scheme: apiKey
@@ -787,20 +444,6 @@ operations:
               shape: data
         description: OK
         statusCode: '200'
-  jsonLinesStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /jsonLines/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/jsonl
-            schema: $JsonLinesMessageDelta
-            stream:
-              schema: $JsonLinesMessageDelta
-        description: OK
-        statusCode: '200'
   streamBooleanStream:
     auth:
       - - scheme: apiKey
@@ -814,34 +457,6 @@ operations:
             stream:
               schema: unknown
               shape: data
-        description: OK
-        statusCode: '200'
-  streamEmptyStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /streamEmpty/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/jsonl
-            schema: unknown
-            stream:
-              schema: unknown
-        description: OK
-        statusCode: '200'
-  plainContentStream:
-    auth:
-      - - scheme: apiKey
-    method: GET
-    path: /plainContent/stream
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/json
-            schema:
-              type: string
-              name: PlainContentStreamStatus200
         description: OK
         statusCode: '200'
   mediaTypeRefCreateItem:

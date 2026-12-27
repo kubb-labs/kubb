@@ -1,25 +1,43 @@
-tree: 59d6813ec5d686e6ed6cc2cbcd43397a42e6e5d54eddf903c0ba1238bfcd90df
+tree: 5b6893336f145515e7e650608554ce5ace255f1ac580b959e284ea3846628c25
 schemas:
+  OpenDiscriminantCat:
+    type: object
+    properties:
+      petType:
+        type: enum
+        enumValues: [OpenDiscriminantCat]
+  SharedRefPropertyA:
+    type: object
+    properties:
+      name?: string
+      kind:
+        type: enum
+        enumValues: [1]
+  SharedRefPropertyB:
+    type: object
+    properties:
+      name?: string
+      kind:
+        type: enum
+        enumValues: [2]
+  NullableTypePropertyA:
+    type: object
+    properties:
+      kind:
+        type: enum
+        enumValues: [1]
+  NullableTypePropertyB:
+    type: object
+    properties:
+      kind:
+        type: enum
+        enumValues: [2]
   ArrayMemberContentFile:
     type: object
     properties:
       type:
         type: enum
         enumValues: [file]
-  ImplicitValueCat:
-    type: object
-    properties:
-      petType:
-        type: enum
-        enumValues: [ImplicitValueCat]
-      name?: string
-  ImplicitValueDog:
-    type: object
-    properties:
-      petType:
-        type: enum
-        enumValues: [ImplicitValueDog]
-      bark?: boolean
   TypedDiscriminantCat:
     type: intersection
     members:
@@ -66,44 +84,6 @@ schemas:
             type: enum
             enumValues: [CircularParentCat]
           name?: string
-  CircularMappingCat:
-    type: intersection
-    members:
-      - type: object
-        name: CircularMappingCat
-        properties:
-          name?: string
-      - type: object
-        properties:
-          type:
-            type: enum
-            enumValues: [cat]
-  CircularMappingDog:
-    type: intersection
-    members:
-      - type: object
-        name: CircularMappingDog
-        properties:
-          breed?: string
-      - type: object
-        properties:
-          type:
-            type: enum
-            enumValues: [dog]
-  MappedCat:
-    type: object
-    properties:
-      petType:
-        type: enum
-        enumValues: [cat]
-      name?: string
-  MappedDog:
-    type: object
-    properties:
-      bark?: boolean
-      petType:
-        type: enum
-        enumValues: [dog]
   RenamedChildCatSchema:
     type: object
     properties:
@@ -118,28 +98,6 @@ schemas:
       petType:
         type: enum
         enumValues: [dog]
-  AliasChildIntermediaryOne:
-    type: intersection
-    members:
-      - $AliasChildTarget
-      - type: object
-        name: AliasChildIntermediaryOne
-        properties:
-          value: string
-      - type: object
-        properties:
-          type:
-            type: enum
-            enumValues: [one]
-  AliasChildIntermediaryTwo:
-    type: intersection
-    members:
-      - $AliasChildTarget
-      - type: object
-        properties:
-          type:
-            type: enum
-            enumValues: [two]
   AliasOfTwoUnionsIntermediaryOne:
     type: intersection
     members:
@@ -162,98 +120,6 @@ schemas:
           type:
             type: enum
             enumValues: [two, second]
-  PinnedChildCat:
-    type: object
-    properties:
-      petType:
-        type: enum
-        enumValues: [cat]
-  PinnedChildDog:
-    type: object
-    properties:
-      bark?: boolean
-      petType:
-        type: enum
-        enumValues: [dog]
-  PinnedChildPet:
-    type: union
-    discriminatorPropertyName: petType
-    members:
-      - type: intersection
-        members:
-          - $PinnedChildCat
-          - type: object
-            properties:
-              petType:
-                type: enum
-                enumValues: [cat]
-                primitive: string
-      - type: intersection
-        members:
-          - $PinnedChildDog
-          - type: object
-            properties:
-              petType:
-                type: enum
-                enumValues: [dog]
-                primitive: string
-    strategy: one
-  PropertyUnionTargetOne:
-    type: object
-    properties:
-      keyOne?: string
-      type:
-        type: enum
-        enumValues: [one]
-  PropertyUnionTargetTwo:
-    type: object
-    properties:
-      keyTwo?: string
-      type:
-        type: enum
-        enumValues: [two]
-  ItemsUnionTargetOne:
-    type: object
-    properties:
-      keyOne?: string
-      type:
-        type: enum
-        enumValues: [one]
-  ItemsUnionTargetTwo:
-    type: object
-    properties:
-      keyTwo?: string
-      type:
-        type: enum
-        enumValues: [two]
-  DeepUnionTargetOne:
-    type: object
-    properties:
-      keyOne?: string
-      type:
-        type: enum
-        enumValues: [one]
-  DeepUnionTargetTwo:
-    type: object
-    properties:
-      keyTwo?: string
-      type:
-        type: enum
-        enumValues: [two]
-  TwoDiscriminatorsTargetOne:
-    type: object
-    properties:
-      keyOne?: string
-      type:
-        type: enum
-        enumValues: [one, first]
-  TwoDiscriminatorsTargetTwo:
-    type: object
-    properties:
-      keyTwo?: string
-      type:
-        type: enum
-        enumValues: [two]
   TwoPropertiesTargetOne:
     type: object
     properties:
@@ -367,55 +233,6 @@ schemas:
               type:
                 type: enum
                 enumValues: [SUV]
-                primitive: string
-    strategy: one
-  RenamedOwnEnumSedan:
-    type: intersection
-    members:
-      - type: union
-        members: [$RenamedOwnEnumVehicle]
-        name: RenamedOwnEnumSedan
-        strategy: one
-      - type: object
-        name: RenamedOwnEnumSedan
-        properties:
-          type:
-            type: enum
-            enumValues: [Sedan]
-  RenamedOwnEnumsedan:
-    type: intersection
-    members:
-      - type: union
-        members: [$RenamedOwnEnumVehicle]
-        name: RenamedOwnEnumsedan
-        strategy: one
-      - type: object
-        name: RenamedOwnEnumsedan
-        properties:
-          type:
-            type: enum
-            enumValues: [sedan]
-  RenamedOwnEnumCar:
-    type: union
-    discriminatorPropertyName: type
-    members:
-      - type: intersection
-        members:
-          - $RenamedOwnEnumSedan
-          - type: object
-            properties:
-              type:
-                type: enum
-                enumValues: [Sedan]
-                primitive: string
-      - type: intersection
-        members:
-          - $RenamedOwnEnumsedan
-          - type: object
-            properties:
-              type:
-                type: enum
-                enumValues: [sedan]
                 primitive: string
     strategy: one
   CircularBaseEqual:

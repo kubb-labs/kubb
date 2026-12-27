@@ -1,0 +1,445 @@
+tree: 03cc7e9f85a160cc9887ec862bbfa54f032c42773b8df102286d539302a642ce
+schemas:
+  SwitchesValues:
+    type: enum
+    enumValues: ['on', 'off']
+    primitive: string
+  TupleEnumIdentifierValues:
+    type: enum
+    enumValues: [NW, NE, SW, SE]
+    primitive: string
+  RefKeywordsWithConstValues:
+    type: enum
+    enumValues: [cat]
+    primitive: string
+  NullableDiscriminantCatPetType:
+    type: enum
+    enumValues: [cat]
+    primitive: string
+  OpenDiscriminantCatPetType:
+    type: enum
+    enumValues: [cat]
+    primitive: string
+  TypelessItemStatusValues:
+    type: enum
+    enumValues: [ACTIVE, DELETED]
+    primitive: string
+  NullableUnionEnumExampleStatusValues:
+    type: enum
+    enumValues: [draft, published]
+    primitive: string
+  RefPropertyParentKindValues:
+    type: enum
+    enumValues: [1, 2]
+    primitive: number
+  NestedInAllOfFootypeValues:
+    type: enum
+    enumValues: [FooBar, BarQux, FooBaz, NestedInAllOfFoo]
+    primitive: string
+  BaseRefChildBaseKindValues:
+    type: enum
+    enumValues: [circle, BaseRefChildBase]
+    primitive: string
+  BaseWithNoteBaseKindValues:
+    type: enum
+    enumValues: [circle, BaseWithNoteBase]
+    primitive: string
+  BaseWithEnumBaseKindValues:
+    type: enum
+    enumValues: [circle]
+    primitive: string
+  ResponseEnumGetMaintenance200DataStatusValues:
+    type: enum
+    enumValues: [ok, failed]
+    primitive: string
+  OwnEnumSedanTypeValues:
+    type: enum
+    enumValues: [Sedan]
+    primitive: string
+  OwnEnumSUVTypeValues:
+    type: enum
+    enumValues: [SUV]
+    primitive: string
+  RequiredBaseSedanTypeValues:
+    type: enum
+    enumValues: [Sedan]
+    primitive: string
+  RequiredBaseSUVTypeValues:
+    type: enum
+    enumValues: [SUV]
+    primitive: string
+  CircularBaseEqualTypeValues:
+    type: enum
+    enumValues: [equal]
+    primitive: string
+  CircularBaseAndTypeValues:
+    type: enum
+    enumValues: [and]
+    primitive: string
+  ResponseEnumGetMaintenanceStatus200DataStatusValues:
+    type: enum
+    enumValues: [ok, failed]
+    primitive: string
+  ParameterEnumGetPetsStateValues:
+    type: enum
+    enumValues: [open, closed]
+    primitive: string
+  Switches:
+    type: array
+    items: [$SwitchesValues]
+  TupleEnum:
+    type: object
+    properties:
+      identifier?:
+        type: tuple
+        items: [integer, string, $TupleEnumIdentifierValues]
+        primitive: array
+        rest: unknown
+  RefKeywords:
+    type: object
+    properties:
+      nullable?:
+        ref: $Pet
+        nullable: true
+      patternOnRef?: $Pet
+      patternOnMissingRef?: unknown
+      notOnRef?:
+        type: intersection
+        members:
+          - $Pet
+          - type: not
+            members:
+              - type: 'null'
+                nullable: true
+      textMaxLengthAndPattern?:
+        type: string
+        max: 10
+        pattern: ^[a-z]+$
+      textFormat?:
+        type: email
+        description: Contact
+        format: email
+      countMaximum?:
+        type: integer
+        max: 5
+      tagsMaxItems?:
+        type: array
+        items:
+          - type: string
+            name: RefKeywordsTagsMaxItems
+        max: 3
+      nullableTextMinLength?:
+        type: string
+        min: 1
+        nullable: true
+      aliasMinLength?:
+        type: string
+        min: 1
+      sampledExample?:
+        type: string
+        examples: [usage]
+        max: 10
+      emailMaxLength?:
+        type: email
+        format: email
+        max: 10
+      textFormatAndMaxLength?:
+        type: email
+        format: email
+        max: 10
+      int32Maximum?:
+        type: integer
+        format: int32
+        max: 5
+      int64Maximum?:
+        type: bigint
+        format: int64
+        max: 5
+        primitive: integer
+      bytesMaxLength?:
+        type: string
+        format: byte
+        max: 10
+      notNullTextXNullable?:
+        type: string
+        extensions:
+          x-nullable: true
+        max: 10
+        nullable: true
+      enumMaxLength?: $Status
+      unionMaximum?: $TextOrCount
+      objectMaxLength?: $Pet
+      targetMaxLength?: $Short
+      patternFormat?:
+        ref: $CompanyMail
+        format: email
+      textFormatAndPattern?:
+        ref: $Text
+        format: email
+      emailPattern?: $Email
+      patternEmailPattern?: $PatternEmail
+      countFormat?:
+        ref: $Count
+        format: email
+      tagsFormat?:
+        ref: $Tags
+        format: email
+      switchesItems?: $Switches
+      anythingMaxLength?: $Anything
+      positiveAnyOf?: $Positive
+      withConst?: $RefKeywordsWithConstValues
+      withDescription?:
+        ref: $Pet
+        description: x
+      extensionOnRef?:
+        type: string
+        extensions:
+          x-shared: ref
+          x-target: 1
+      inlinedPathRef?:
+        type: object
+        default: {}
+        description: used here
+  NullableDiscriminantCat:
+    type: object
+    properties:
+      petType?:
+        type: union
+        members:
+          - $NullableDiscriminantCatPetType
+          - type: 'null'
+            name: NullableDiscriminantCatPetType
+            nullable: true
+        strategy: any
+  OpenDiscriminantCat:
+    type: object
+    properties:
+      petType?:
+        type: union
+        members:
+          - $OpenDiscriminantCatPetType
+          - type: string
+            name: OpenDiscriminantCatPetType
+        strategy: any
+  TypelessItem:
+    type: object
+    conditionals:
+      - else:
+          type: intersection
+          members:
+            - unknown
+            - type: not
+              members:
+                - type: object
+                  properties:
+                    deletedAt: unknown
+        if:
+          type: object
+          properties:
+            status:
+              type: enum
+              enumValues: [DELETED]
+              name: StatusValues
+              primitive: string
+        then:
+          type: object
+          properties:
+            reason?: unknown
+    properties:
+      status: $TypelessItemStatusValues
+      deletedAt?: string
+      note?: unknown
+  NullableUnionEnumExample:
+    type: object
+    properties:
+      status?: $NullableUnionEnumExampleStatusValues
+      color?:
+        type: intersection
+        members:
+          - type: union
+            members:
+              - $NullableUnionEnumColor
+              - type: 'null'
+                name: NullableUnionEnumExampleColor
+                nullable: true
+            name: NullableUnionEnumExampleColor
+            strategy: one
+          - type: enum
+            enumValues: [red, green]
+            primitive: string
+  RefPropertyParent:
+    type: object
+    properties:
+      kind?: $RefPropertyParentKindValues
+  NestedInAllOfFoo:
+    type: object
+    properties:
+      $type: $NestedInAllOfFootypeValues
+  BaseRefChildBase:
+    type: object
+    properties:
+      kind: $BaseRefChildBaseKindValues
+  BaseWithNoteBase:
+    type: object
+    description: Base details
+    properties:
+      kind: $BaseWithNoteBaseKindValues
+  BaseWithEnumBase:
+    type: object
+    properties:
+      kind: $BaseWithEnumBaseKindValues
+  ResponseEnumGetMaintenance200:
+    type: object
+    properties:
+      data?:
+        type: array
+        items:
+          - type: object
+            name: ResponseEnumGetMaintenance200Data
+            properties:
+              status?: $ResponseEnumGetMaintenance200DataStatusValues
+  OwnEnumSedan:
+    type: intersection
+    members:
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSedan
+        strategy: one
+      - type: object
+        name: OwnEnumSedan
+        properties:
+          type?: $OwnEnumSedanTypeValues
+  OwnEnumSUV:
+    type: intersection
+    members:
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSUV
+        strategy: one
+      - type: object
+        name: OwnEnumSUV
+        properties:
+          type?: $OwnEnumSUVTypeValues
+  OwnEnumCar:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $OwnEnumSedan
+          - type: object
+            properties:
+              type: $OwnEnumSedanTypeValues
+      - type: intersection
+        members:
+          - $OwnEnumSUV
+          - type: object
+            properties:
+              type: $OwnEnumSUVTypeValues
+    strategy: one
+  RequiredBaseSedan:
+    type: intersection
+    members:
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSedan
+        strategy: one
+      - type: object
+        name: RequiredBaseSedan
+        properties:
+          type?: $RequiredBaseSedanTypeValues
+  RequiredBaseSUV:
+    type: intersection
+    members:
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSUV
+        strategy: one
+      - type: object
+        name: RequiredBaseSUV
+        properties:
+          type?: $RequiredBaseSUVTypeValues
+  CircularBaseEqual:
+    type: object
+    properties:
+      type?: $CircularBaseEqualTypeValues
+      field?: string
+  CircularBaseAnd:
+    type: object
+    properties:
+      type?: $CircularBaseAndTypeValues
+      matches?:
+        type: array
+        items:
+          - type: union
+            discriminatorPropertyName: type
+            members:
+              - type: intersection
+                members:
+                  - $CircularBaseEqual
+                  - type: object
+                    properties:
+                      type: $CircularBaseEqualTypeValues
+              - type: intersection
+                members:
+                  - $CircularBaseAnd
+                  - type: object
+                    properties:
+                      type: $CircularBaseAndTypeValues
+            name: CircularBaseAndMatches
+            strategy: one
+  CircularBaseFilter:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $CircularBaseEqual
+          - type: object
+            properties:
+              type: $CircularBaseEqualTypeValues
+      - type: intersection
+        members:
+          - $CircularBaseAnd
+          - type: object
+            properties:
+              type: $CircularBaseAndTypeValues
+    strategy: one
+operations:
+  responseEnumGetMaintenance:
+    method: GET
+    path: /responseEnum/maintenance
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: ResponseEnumGetMaintenanceStatus200
+              properties:
+                data?:
+                  type: array
+                  items:
+                    - type: object
+                      name: ResponseEnumGetMaintenanceStatus200Data
+                      properties:
+                        status?: $ResponseEnumGetMaintenanceStatus200DataStatusValues
+        description: OK
+        statusCode: '200'
+  parameterEnumGetPets:
+    method: GET
+    parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          ref: $ParameterEnumGetPetsStateValues
+          optional: true
+    path: /parameterEnum/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'

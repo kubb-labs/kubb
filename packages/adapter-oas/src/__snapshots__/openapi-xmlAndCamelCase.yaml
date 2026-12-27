@@ -1,4 +1,4 @@
-tree: 4bb9a766621ebb93f325548f00fd4278c972f9fc902f692f8e206e5658935909
+tree: 7a91ba11f3910be26e49c64ebe0fafeb5888dde2c85e50f117b22ae0a93ebaa3
 schemas:
   RenamedChildCat:
     type: object
@@ -32,44 +32,111 @@ schemas:
     type: object
     properties:
       id?: string
-  RenamedSchemaOrderList:
-    type: array
-    items: [$RenamedSchemaOrder]
   RenamedChildCatSchema: removed
   RenamedChildCatResponse: removed
   RenamedSchemaOrderSchema: removed
   RenamedSchemaOrderRequest: removed
 operations:
-  emptyResponseRenderRaw:
-    method: POST
-    path: /emptyResponse/markdown/raw
+  getFoo:
+    method: GET
+    path: /foo
     protocol: http
     responses:
       - content:
-          - contentType: ''
+          - contentType: application/xml
             schema: unknown
-        description: Not modified
-        statusCode: '304'
-  octetStreamBodyUploadAsset:
-    method: POST
-    path: /octetStreamBody/assets
+        description: OK
+        statusCode: '200'
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Missing
+        statusCode: '404'
+  minimalListPets:
+    method: GET
+    parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          max: 100
+          min: 1
+          name: MinimalListPetsLimit
+          optional: true
+    path: /minimal/pets
     protocol: http
     responses:
       - content:
-          - contentType: ''
+          - contentType: application/xml
             schema: unknown
-        description: ok
-        statusCode: '204'
-  bodyTypesUpload:
+        description: A list of pets
+        statusCode: '200'
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Bad request
+        statusCode: '400'
+    summary: List all pets
+    tags: [pets]
+  minimalCreatePet:
+    deprecated: true
     method: POST
-    path: /bodyTypes/upload
+    path: /minimal/pets
     protocol: http
+    requestBody:
+      description: New pet to create
+      required: true
     responses:
       - content:
-          - contentType: ''
+          - contentType: application/xml
             schema: unknown
-        description: Created
+        description: Pet created
         statusCode: '201'
+    tags: [pets]
+  minimalGetPetById:
+    method: GET
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalGetPetByIdPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: A single pet
+        statusCode: '200'
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Not found
+        statusCode: '404'
+    tags: [pets]
+  minimalPatchPet:
+    method: PATCH
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalPatchPetPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    requestBody:
+      description: Optional pet fields to update
+    responses:
+      - content:
+          - contentType: application/xml
+            schema: unknown
+        description: Pet updated
+        statusCode: '200'
+    tags: [pets]
   bodyEncodingUrlenc:
     method: POST
     path: /bodyEncoding/u
@@ -90,53 +157,9 @@ operations:
             schema: unknown
         description: ok
         statusCode: '204'
-  binaryResponseDownloadEssay:
-    method: GET
-    path: /binaryResponse/essay
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/xml
-            schema: unknown
-        description: Binary body
-        statusCode: '200'
-  binaryResponseDownloadPdf:
-    method: GET
-    path: /binaryResponse/pdf
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/xml
-            schema: unknown
-        description: PDF body
-        statusCode: '200'
-  responseTypesGetPetById:
-    method: GET
-    path: /responseTypes/pets/{petId}
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/xml
-            schema:
-              type: object
-              name: ResponseTypesGetPetByIdStatus200
-              properties:
-                name?: string
-        description: OK
-        statusCode: '200'
   responseEnumGetMaintenance:
     method: GET
     path: /responseEnum/maintenance
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/xml
-            schema: unknown
-        description: OK
-        statusCode: '200'
-  eventStream:
-    method: GET
-    path: /event/stream
     protocol: http
     responses:
       - content:
@@ -189,23 +212,6 @@ operations:
           name: CasingGetPetPageSize
           optional: true
     path: /casing/stores/{storeId}/pets/{petId}
-    protocol: http
-    responses:
-      - content:
-          - contentType: ''
-            schema: unknown
-        description: ok
-        statusCode: '200'
-  get_snakecasing-pets-pet-id:
-    method: GET
-    parameters:
-      - in: path
-        name: petId
-        required: true
-        schema:
-          type: string
-          name: GetSnakecasingPetsPetIdPetId
-    path: /snakeCasing/pets/{petId}
     protocol: http
     responses:
       - content:

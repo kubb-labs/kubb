@@ -1,9 +1,5 @@
-tree: b02ffbe750a0ae5dafb1cf937daad6abd8b245404504f1feb06f794f9caee101
+tree: 8de0567d8eb1c3cf9fac5d401c0a0f32ab474cfeeb74fb43eb048eabac72dff9
 schemas:
-  ResponseEnumGetMaintenance200DataStatusValues:
-    type: enum
-    enumValues: [ok, failed]
-    primitive: string
   NullableUnionEnumExampleStatusValues:
     type: enum
     enumValues: [draft, published]
@@ -13,92 +9,14 @@ schemas:
     type: enum
     enumValues: [FooBar, BarQux, FooBaz]
     primitive: string
-  InlineEnumPetStatusValues:
-    type: enum
-    enumValues: [available, sold]
-    primitive: string
-  OwnEnumSedanTypeValues:
-    type: enum
-    enumValues: [Sedan]
-    primitive: string
-  OwnEnumSUVTypeValues:
-    type: enum
-    enumValues: [SUV]
-    primitive: string
-  RequiredBaseSedanTypeValues:
-    type: enum
-    enumValues: [Sedan]
-    primitive: string
-  RequiredBaseSUVTypeValues:
-    type: enum
-    enumValues: [SUV]
-    primitive: string
-  RenamedOwnEnumSedanTypeValues:
-    type: enum
-    enumValues: [Sedan]
-    primitive: string
-  RenamedOwnEnumsedanTypeValues:
-    type: enum
-    enumValues: [sedan]
-    primitive: string
-  CircularBaseEqualTypeValues:
-    type: enum
-    enumValues: [equal]
-    primitive: string
-  CircularBaseAndTypeValues:
-    type: enum
-    enumValues: [and]
-    primitive: string
-  AllOfSiblingEnumSedanTypeValues:
-    type: enum
-    enumValues: [Sedan]
-    primitive: string
-  AllOfSiblingEnumSUVTypeValues:
-    type: enum
-    enumValues: [SUV]
-    primitive: string
-  ParameterEnumPetStateValues:
-    type: enum
-    enumValues: [open, closed]
-    primitive: string
   NullableItemsListsValues:
     type: enum
     enumValues: [a]
-    primitive: string
-  BaseTypeBaseKindValues:
-    type: enum
-    enumValues: [circle]
-    primitive: string
-  BaseRefChildBaseKindValues:
-    type: enum
-    enumValues: [circle]
-    primitive: string
-  ResponseEnumGetMaintenanceStatus200DataStatusValues:
-    type: enum
-    enumValues: [ok, failed]
     primitive: string
   EventStreamStatus200EventValues:
     type: enum
     enumValues: [ping]
     primitive: string
-  InlineEnumListPetsStatusValues:
-    type: enum
-    enumValues: [available, sold]
-    primitive: string
-  ParameterEnumGetPetsStateValues:
-    type: enum
-    enumValues: [open, closed]
-    primitive: string
-  ResponseEnumGetMaintenance200:
-    type: object
-    properties:
-      data?:
-        type: array
-        items:
-          - type: object
-            name: ResponseEnumGetMaintenance200Data
-            properties:
-              status?: $ResponseEnumGetMaintenance200DataStatusValues
   NullableUnionEnumExample:
     type: object
     properties:
@@ -125,207 +43,11 @@ schemas:
     type: object
     properties:
       $type: $NestedInAllOfFootypeValues
-  InlineEnumPet:
-    type: object
-    properties:
-      status?: $InlineEnumPetStatusValues
-  OwnEnumSedan:
-    type: intersection
-    members:
-      - type: union
-        members: [$OwnEnumVehicle]
-        name: OwnEnumSedan
-        strategy: one
-      - type: object
-        name: OwnEnumSedan
-        properties:
-          type?: $OwnEnumSedanTypeValues
-  OwnEnumSUV:
-    type: intersection
-    members:
-      - type: union
-        members: [$OwnEnumVehicle]
-        name: OwnEnumSUV
-        strategy: one
-      - type: object
-        name: OwnEnumSUV
-        properties:
-          type?: $OwnEnumSUVTypeValues
-  OwnEnumCar:
-    type: union
-    discriminatorPropertyName: type
-    members:
-      - type: intersection
-        members:
-          - $OwnEnumSedan
-          - type: object
-            properties:
-              type: $OwnEnumSedanTypeValues
-      - type: intersection
-        members:
-          - $OwnEnumSUV
-          - type: object
-            properties:
-              type: $OwnEnumSUVTypeValues
-    strategy: one
-  RequiredBaseSedan:
-    type: intersection
-    members:
-      - type: union
-        members: [$RequiredBaseVehicle]
-        name: RequiredBaseSedan
-        strategy: one
-      - type: object
-        name: RequiredBaseSedan
-        properties:
-          type?: $RequiredBaseSedanTypeValues
-  RequiredBaseSUV:
-    type: intersection
-    members:
-      - type: union
-        members: [$RequiredBaseVehicle]
-        name: RequiredBaseSUV
-        strategy: one
-      - type: object
-        name: RequiredBaseSUV
-        properties:
-          type?: $RequiredBaseSUVTypeValues
-  RenamedOwnEnumSedan:
-    type: intersection
-    members:
-      - type: union
-        members: [$RenamedOwnEnumVehicle]
-        name: RenamedOwnEnumSedan
-        strategy: one
-      - type: object
-        name: RenamedOwnEnumSedan
-        properties:
-          type?: $RenamedOwnEnumSedanTypeValues
-  RenamedOwnEnumsedan:
-    type: intersection
-    members:
-      - type: union
-        members: [$RenamedOwnEnumVehicle]
-        name: RenamedOwnEnumsedan
-        strategy: one
-      - type: object
-        name: RenamedOwnEnumsedan
-        properties:
-          type?: $RenamedOwnEnumsedanTypeValues
-  RenamedOwnEnumCar:
-    type: union
-    discriminatorPropertyName: type
-    members:
-      - type: intersection
-        members:
-          - $RenamedOwnEnumSedan
-          - type: object
-            properties:
-              type: $RenamedOwnEnumSedanTypeValues
-      - type: intersection
-        members:
-          - $RenamedOwnEnumsedan
-          - type: object
-            properties:
-              type: $RenamedOwnEnumsedanTypeValues
-    strategy: one
-  CircularBaseEqual:
-    type: object
-    properties:
-      type?: $CircularBaseEqualTypeValues
-      field?: string
-  CircularBaseAnd:
-    type: object
-    properties:
-      type?: $CircularBaseAndTypeValues
-      matches?:
-        type: array
-        items:
-          - type: union
-            discriminatorPropertyName: type
-            members:
-              - type: intersection
-                members:
-                  - $CircularBaseEqual
-                  - type: object
-                    properties:
-                      type: $CircularBaseEqualTypeValues
-              - type: intersection
-                members:
-                  - $CircularBaseAnd
-                  - type: object
-                    properties:
-                      type: $CircularBaseAndTypeValues
-            name: CircularBaseAndMatches
-            strategy: one
-  CircularBaseFilter:
-    type: union
-    discriminatorPropertyName: type
-    members:
-      - type: intersection
-        members:
-          - $CircularBaseEqual
-          - type: object
-            properties:
-              type: $CircularBaseEqualTypeValues
-      - type: intersection
-        members:
-          - $CircularBaseAnd
-          - type: object
-            properties:
-              type: $CircularBaseAndTypeValues
-    strategy: one
-  AllOfSiblingEnumSedan:
-    type: intersection
-    members:
-      - $AllOfSiblingEnumVehicle
-      - type: object
-        properties:
-          type?: $AllOfSiblingEnumSedanTypeValues
-  AllOfSiblingEnumSUV:
-    type: intersection
-    members:
-      - $AllOfSiblingEnumVehicle
-      - type: object
-        properties:
-          type?: $AllOfSiblingEnumSUVTypeValues
-  ParameterEnumPet:
-    type: object
-    properties:
-      state?: $ParameterEnumPetStateValues
   NullableItemsLists:
     type: array
     items: [$NullableItemsListsValues]
     nullable: true
-  BaseTypeBase:
-    type: object
-    properties:
-      kind: $BaseTypeBaseKindValues
-  BaseRefChildBase:
-    type: object
-    properties:
-      kind: $BaseRefChildBaseKindValues
 operations:
-  responseEnumGetMaintenance:
-    method: GET
-    path: /responseEnum/maintenance
-    protocol: http
-    responses:
-      - content:
-          - contentType: application/json
-            schema:
-              type: object
-              name: ResponseEnumGetMaintenanceStatus200
-              properties:
-                data?:
-                  type: array
-                  items:
-                    - type: object
-                      name: ResponseEnumGetMaintenanceStatus200Data
-                      properties:
-                        status?: $ResponseEnumGetMaintenanceStatus200DataStatusValues
-        description: OK
-        statusCode: '200'
   eventStream:
     method: GET
     path: /event/stream
@@ -366,38 +88,4 @@ operations:
                 strategy: one
               shape: event
         description: OK
-        statusCode: '200'
-  inlineEnumListPets:
-    method: GET
-    parameters:
-      - in: query
-        name: status
-        required: false
-        schema:
-          ref: $InlineEnumListPetsStatusValues
-          optional: true
-    path: /inlineEnum/pets
-    protocol: http
-    responses:
-      - content:
-          - contentType: ''
-            schema: unknown
-        description: ok
-        statusCode: '200'
-  parameterEnumGetPets:
-    method: GET
-    parameters:
-      - in: query
-        name: state
-        required: false
-        schema:
-          ref: $ParameterEnumGetPetsStateValues
-          optional: true
-    path: /parameterEnum/pets
-    protocol: http
-    responses:
-      - content:
-          - contentType: ''
-            schema: unknown
-        description: ok
         statusCode: '200'

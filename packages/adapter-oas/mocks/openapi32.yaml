@@ -27,24 +27,6 @@ paths:
           in: querystring
           content: { application/json: { schema: { type: object, properties: { q: { type: string } } } } }
       responses: { '200': { description: OK } }
-  # turns the text/event-stream itemSchema into an event union with data typed from contentSchema
-  /eventUnion/stream:
-    get:
-      operationId: eventUnionStream
-      responses:
-        '200':
-          description: OK
-          content:
-            text/event-stream:
-              itemSchema:
-                type: object
-                required: [event]
-                properties: { data: { type: string }, event: { type: string }, id: { type: string }, retry: { type: integer, minimum: 0 } }
-                oneOf:
-                  - properties:
-                      event: { const: message_delta }
-                      data: { contentMediaType: application/json, contentSchema: { $ref: '#/components/schemas/EventUnionMessageDelta' } }
-                  - { properties: { event: { const: ping } } }
   # applies the keywords next to a $ref itemSchema to the referenced event schema
   /eventRefKeywords/stream:
     get:
@@ -79,7 +61,6 @@ paths:
               itemSchema:
                 type: object
                 properties: { event: { type: string, enum: [created, updated] }, planet: { type: string }, note: { type: string } }
-  # reads an item whose event sits next to payload fields as data, as the Scalar Galaxy spec writes one
   /eventWithoutData/stream:
     get:
       operationId: eventWithoutDataStream
@@ -87,18 +68,6 @@ paths:
         '200':
           description: OK
           content: { text/event-stream: { itemSchema: { type: object, properties: { event: { const: ping }, id: { type: string } } } } }
-  # reads an item whose event sits next to payload fields as data, as the Scalar Galaxy spec writes one
-  /eventAllOf/stream:
-    get:
-      operationId: eventAllOfStream
-      responses:
-        '200':
-          description: OK
-          content:
-            text/event-stream:
-              itemSchema:
-                allOf: [{ type: object, properties: { event: { type: string } } }, { type: object, properties: { planet: { type: string } } }]
-  # reads an item whose event sits next to payload fields as data, as the Scalar Galaxy spec writes one
   /eventAllOfData/stream:
     get:
       operationId: eventAllOfDataStream
@@ -111,22 +80,6 @@ paths:
                 type: object
                 properties: { event: { type: string }, note: { type: string } }
                 allOf: [{ type: object, properties: { data: { type: string } } }]
-  # keeps a $ref member of an event union as a reference and still parses the inline members
-  /eventRefMember/stream:
-    get:
-      operationId: eventRefMemberStream
-      responses:
-        '200':
-          description: OK
-          content:
-            text/event-stream:
-              itemSchema:
-                oneOf:
-                  - { $ref: '#/components/schemas/EventRefMemberPing' }
-                  - type: object
-                    properties:
-                      event: { const: message_delta }
-                      data: { contentMediaType: application/JSON, contentSchema: { $ref: '#/components/schemas/EventRefMemberMessageDelta' } }
   # parses data on a $ref oneOf member and keeps other $ref members as references
   /eventJsonMember/stream:
     get:
@@ -138,31 +91,11 @@ paths:
             text/event-stream:
               itemSchema:
                 oneOf: [{ $ref: '#/components/schemas/EventJsonMemberDeltaEvent' }, { $ref: '#/components/schemas/EventJsonMemberPing' }]
-  /eventJsonMember/last:
-    get:
-      operationId: eventJsonMemberLast
-      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EventJsonMemberDeltaEvent' } } } } }
-  # parses data on a top-level $ref itemSchema
-  /eventJsonRef/stream:
-    get:
-      operationId: eventJsonRefStream
-      responses:
-        '200': { description: OK, content: { text/event-stream: { itemSchema: { $ref: '#/components/schemas/EventJsonRefDeltaEvent' } } } }
-  /eventJsonRef/last:
-    get:
-      operationId: eventJsonRefLast
-      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EventJsonRefDeltaEvent' } } } } }
   # reads schema on a 3.2 text/event-stream entry as the complete stream, not one event
   /streamSchema/stream:
     get:
       operationId: streamSchemaStream
       responses: { '200': { description: OK, content: { text/event-stream: { schema: { type: string } } } } }
-  # shares one item node between schema and stream.schema on an optional request body
-  /bodyStream/items:
-    post:
-      operationId: bodyStreamImportItems
-      requestBody: { content: { application/jsonl: { itemSchema: { $ref: '#/components/schemas/BodyStreamMessageDelta' } } } }
-      responses: { '204': { description: Imported } }
   # types the item from itemSchema when schema is a string next to it
   /streamString/stream:
     get:
@@ -171,25 +104,9 @@ paths:
         '200':
           description: OK
           content: { text/event-stream: { schema: { type: string }, itemSchema: { $ref: '#/components/schemas/StreamStringMessageDelta' } } }
-  # types each application/jsonl record from itemSchema
-  /jsonLines/stream:
-    get:
-      operationId: jsonLinesStream
-      responses:
-        '200': { description: OK, content: { application/jsonl: { itemSchema: { $ref: '#/components/schemas/JsonLinesMessageDelta' } } } }
   # reads a boolean itemSchema as any item
   /streamBoolean/stream:
     get: { operationId: streamBooleanStream, responses: { '200': { description: OK, content: { text/event-stream: { itemSchema: true } } } } }
-  # types an empty itemSchema as the empty schema type instead of a blob
-  /streamEmpty/stream:
-    get:
-      operationId: streamEmptyStream
-      responses: { '200': { description: OK, content: { application/jsonl: { itemSchema: {} } } } }
-  # leaves complete content without the streaming fields
-  /plainContent/stream:
-    get:
-      operationId: plainContentStream
-      responses: { '200': { description: OK, content: { application/json: { schema: { type: string } } } } }
   # resolves a $ref into components.mediaTypes for a request body and a response
   /mediaTypeRef/items:
     post:
@@ -261,19 +178,12 @@ paths:
       responses: { '200': { description: ok } }
 components:
   schemas:
-    EventUnionMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
     EventRefKeywordsMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
     EventRefKeywordsEvent:
       type: object
       properties: { event: { type: string }, data: { type: string }, id: { type: string }, retry: { type: integer } }
     EventAliasAlias: { $ref: '#/components/schemas/EventAliasEvent' }
     EventAliasEvent: { type: object, properties: { event: { type: string }, data: { type: string } } }
-    EventPayloadMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    EventWithoutDataMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    EventAllOfMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    EventAllOfDataMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    EventRefMemberMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    EventRefMemberPing: { type: object, properties: { event: { const: ping } } }
     EventJsonMemberMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
     EventJsonMemberPing: { type: object, properties: { event: { const: ping } } }
     EventJsonMemberDeltaEvent:
@@ -282,21 +192,7 @@ components:
       properties:
         event: { const: message_delta }
         data: { type: string, contentMediaType: application/json, contentSchema: { $ref: '#/components/schemas/EventJsonMemberMessageDelta' } }
-    EventJsonRefMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    EventJsonRefPing: { type: object, properties: { event: { const: ping } } }
-    EventJsonRefDeltaEvent:
-      type: object
-      required: [event, data]
-      properties:
-        event: { const: message_delta }
-        data: { type: string, contentMediaType: application/json, contentSchema: { $ref: '#/components/schemas/EventJsonRefMessageDelta' } }
-    StreamSchemaMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    BodyStreamMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
     StreamStringMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    JsonLinesMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    StreamBooleanMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    StreamEmptyMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
-    PlainContentMessageDelta: { type: object, properties: { text: { type: string } }, required: [text] }
     MediaTypeRefItem: { type: object, properties: { id: { type: string } } }
     # adds the defaultMapping schema as the fallback member of a discriminated union
     DefaultMappingPet:
@@ -308,18 +204,12 @@ components:
     DefaultMappingDog: { type: object, properties: { kind: { type: string } } }
     DefaultMappingUnknownPet:
       allOf: [{ $ref: '#/components/schemas/DefaultMappingPet' }, { type: object, properties: { note: { type: string } } }]
-    # groups contentMediaType and the parsed contentSchema into content on a string schema
-    ContentSchemaPayload: { type: string, contentMediaType: application/json, contentSchema: { $ref: '#/components/schemas/ContentSchemaPet' } }
-    ContentSchemaPet: { type: object, properties: { name: { type: string } } }
     # adds the defaultMapping member of a discriminator without propertyName
     DefaultMappingOnlyPet:
       oneOf: [{ $ref: '#/components/schemas/DefaultMappingOnlyDog' }]
       discriminator: { defaultMapping: DefaultMappingOnlyOther }
     DefaultMappingOnlyDog: { type: object, properties: { kind: { type: string } } }
     DefaultMappingOnlyOther: { type: object, properties: { note: { type: string } } }
-    # recognizes const unions in OpenAPI 3.2
-    AnnotatedOneOfStatus: { oneOf: [{ const: 1, title: First, description: First status }, { const: 2, title: Second }] }
-    AnnotatedOneOfContainer: { type: object, properties: { status: { $ref: '#/components/schemas/AnnotatedOneOfStatus' } } }
   mediaTypes:
     MediaTypeRefItem: { schema: { $ref: '#/components/schemas/MediaTypeRefItem' } }
     MediaTypeRefItemStream: { itemSchema: { $ref: '#/components/schemas/MediaTypeRefItem' } }

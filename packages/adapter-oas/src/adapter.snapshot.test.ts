@@ -51,21 +51,17 @@ const fixtures: Record<string, Record<string, AdapterOasOptions>> = {
   withDeepExternalRef: {},
   withExternalFileRef: {},
   withFragmentRef: {},
-  schemaKeywords: {
+  openapi: {
     dateTypeByFormat: { dateType: { dateTime: 'stringLocal', date: 'date' } },
     dateTypeOff: { dateType: false },
     dateTypeOffset: { dateType: 'stringOffset' },
-    typesAsObjects: { dateType: 'date', integerType: 'number', unknownType: 'any', emptySchemaType: 'void' },
-  },
-  openapi30: {
     discriminatorPropagate: { discriminator: 'propagate' },
     enumsRoot: { enums: 'root', enumSuffix: 'values' },
+    types: { dateType: 'date', integerType: 'number', unknownType: 'any', emptySchemaType: 'void' },
     xmlAndCamelCase: { contentType: 'application/xml', pathParamsCasing: 'camelcase' },
   },
-  openapi31: {
-    discriminatorPropagate: { discriminator: 'propagate' },
-    enumsRoot: { enums: 'root' },
-    typesAsVoid: { emptySchemaType: 'void', unknownType: 'void' },
+  openapi30: {
+    enumsRoot: { enums: 'root', enumSuffix: 'values' },
   },
   openapi32: {},
 }

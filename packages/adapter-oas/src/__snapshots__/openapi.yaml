@@ -1,0 +1,2454 @@
+tree: ce2402e46f5efea5b4130e88a50827ec55ee77c5e3103d564eba7a83cb9fa6e6
+meta:
+  auth:
+    - credential:
+        bearerFormat: JWT
+        scheme: bearer
+        type: http
+      name: bearer
+    - credential:
+        bearerFormat: JWT
+        scheme: bearer
+        type: http
+      name: shared
+    - credential:
+        type: openIdConnect
+        url: https://example.com/.well-known/openid-configuration
+      name: oidc
+  baseURL: null
+  contact:
+    email: api@example.com
+    name: API team
+  description: One case per rule. Each name says which rule it covers.
+  extensions:
+    x-org-constants:
+      retries: 3
+  externalDocs:
+    url: https://example.com/docs
+  license:
+    identifier: Apache-2.0
+    name: Apache 2.0
+  servers:
+    - description: Main
+      url: https://api.example.com
+      variables:
+        env:
+          default: api
+    - url: https://{env}.example.com
+      variables:
+        env:
+          default: staging
+          enum: [dev, prod]
+    - url: https://api.example.com:8443
+      variables:
+        port:
+          default: '8443'
+          description: Port
+          enum: ['8443', '443']
+    - url: https://{env}.example.com
+      variables:
+        env: {}
+    - url: /api
+    - url: /v1
+  summary: Pets
+  tags:
+    - externalDocs:
+        url: https://example.com/pets
+      name: pets
+  title: OpenAPI
+  version: 1.0.0
+schemas:
+  Text: string
+  Count: integer
+  Tags:
+    type: array
+    items:
+      - type: string
+        name: Tags
+  NullableText:
+    type: string
+    nullable: true
+  TextAlias: string
+  Short:
+    type: string
+    max: 20
+  Status:
+    type: enum
+    enumValues: ['on', 'off']
+    primitive: string
+  TextOrCount:
+    type: union
+    members:
+      - type: string
+        name: TextOrCount
+      - type: integer
+        name: TextOrCount
+    strategy: one
+  Pet:
+    type: object
+    properties:
+      id?: string
+  CompanyMail:
+    type: string
+    pattern: '@example[.]com$'
+  Switches:
+    type: array
+    items:
+      - type: enum
+        enumValues: ['on', 'off']
+        name: SwitchesEnum
+        primitive: string
+  Anything: unknown
+  Positive:
+    type: number
+    min: 0
+  Email:
+    type: email
+    format: email
+  BigCount:
+    type: bigint
+    format: int64
+    primitive: integer
+  SmallCount:
+    type: integer
+    format: int32
+  Bytes:
+    type: string
+    format: byte
+  PatternEmail:
+    type: email
+    format: email
+  Sampled:
+    type: string
+    examples: [base]
+  NotNullText: string
+  Tree:
+    type: array
+    items:
+      - type: array
+        items: [$Tree]
+        max: 3
+        name: Tree
+  NumberExclusiveBounds:
+    type: number
+    exclusive:
+      max: 100
+      min: 0
+    exclusiveMaximum: 100
+    exclusiveMinimum: 0
+    format: double
+  FormatUuid:
+    type: uuid
+    format: uuid
+  FormatIpv4:
+    type: ipv4
+    format: ipv4
+    primitive: string
+  FormatIpv6:
+    type: ipv6
+    format: ipv6
+    primitive: string
+  FormatUri:
+    type: url
+    format: uri
+  FormatDurationOnInteger:
+    type: integer
+    format: duration
+  FormatUriReference:
+    type: string
+    format: uri-reference
+    max: 10
+    min: 2
+    pattern: ^/
+  FormatUint64:
+    type: bigint
+    format: uint64
+    primitive: integer
+  FormatFloat:
+    type: number
+    format: float
+  FormatInt64OnVarnames:
+    type: bigint
+    extensions:
+      x-enum-varnames: [Pending, Ready]
+    format: int64
+    primitive: integer
+  FormatDateTimeOnEnum:
+    type: union
+    format: date-time
+    members:
+      - type: enum
+        enumValues: ['2024-01-01T00:00:00Z']
+        primitive: string
+  FormatBinaryOnEnum:
+    type: blob
+    format: binary
+    primitive: string
+  FormatInt32OnNullableEnum:
+    type: union
+    format: int32
+    members:
+      - type: enum
+        enumValues: [0]
+        primitive: number
+    nullable: true
+  FormatInt64OnString:
+    type: string
+    format: int64
+  FormatDateTime:
+    type: datetime
+    format: date-time
+    local: false
+    offset: false
+  FormatDate:
+    type: date
+    format: date
+    primitive: string
+    representation: string
+  FormatDateOnEnum:
+    type: union
+    format: date
+    members:
+      - type: enum
+        enumValues: ['2024-01-01']
+        primitive: string
+  ContentOctetStreamBase64:
+    type: string
+    content:
+      encoding: base64
+      mediaType: application/octet-stream
+  EncodingOnBinary:
+    type: blob
+    content:
+      encoding: base64
+    format: binary
+    primitive: string
+  ContentWithoutType:
+    type: blob
+    content:
+      mediaType: application/octet-stream
+    primitive: string
+  EmptyAnnotated:
+    type: unknown
+    default: foo
+    deprecated: true
+    description: A schema with metadata but no type
+    examples: [bar]
+    format: custom-format
+    nullable: true
+    readOnly: true
+    title: Typeless
+    writeOnly: false
+  NullInArray:
+    type: 'null'
+    nullable: true
+  NullProperty:
+    type: object
+    properties:
+      field?: 'null'
+  BooleanProperties:
+    type: object
+    properties:
+      always?: unknown
+      never?: never
+  ConstNull:
+    type: 'null'
+    description: kept
+  ConstTrue:
+    type: enum
+    description: kept
+    enumValues: [true]
+    primitive: boolean
+  DefaultEnumMember:
+    type: enum
+    default: a
+    enumValues: [a, b]
+    primitive: string
+  DefaultNull:
+    type: string
+    default: null
+  DefaultNullOnNullable:
+    type: string
+    nullable: true
+  DefaultNullOnNullableEnum:
+    type: enum
+    enumValues: [a]
+    nullable: true
+    primitive: string
+  EnumNullOnly: 'null'
+  EnumBoolean:
+    type: enum
+    namedEnumValues:
+      - name: 'true'
+        primitive: boolean
+        value: true
+      - name: 'false'
+        primitive: boolean
+        value: false
+    primitive: boolean
+  EnumNamesBoolean:
+    type: enum
+    extensions:
+      x-enumNames: ['Yes', 'No']
+    namedEnumValues:
+      - name: 'Yes'
+        primitive: boolean
+        value: true
+      - name: 'No'
+        primitive: boolean
+        value: false
+    primitive: boolean
+  EnumDescriptions:
+    type: enum
+    extensions:
+      x-enum-descriptions: [Currently active, No longer active]
+    namedEnumValues:
+      - description: Currently active
+        name: active
+        primitive: string
+        value: active
+      - description: No longer active
+        name: inactive
+        primitive: string
+        value: inactive
+    primitive: string
+  EnumNamesRepeated:
+    type: enum
+    extensions:
+      x-enumNames: [A, A, B]
+    namedEnumValues:
+      - name: A
+        primitive: number
+        value: 1
+      - name: B
+        primitive: number
+        value: 3
+    primitive: number
+  EnumExclusiveMinimum:
+    type: enum
+    namedEnumValues:
+      - name: '1'
+        primitive: number
+        value: 1
+      - name: '2'
+        primitive: number
+        value: 2
+    primitive: number
+  EnumExclusiveMaximum:
+    type: enum
+    namedEnumValues:
+      - name: '0'
+        primitive: number
+        value: 0
+      - name: '1'
+        primitive: number
+        value: 1
+    primitive: number
+  EnumBoundsAndNull:
+    type: enum
+    namedEnumValues:
+      - name: '1'
+        primitive: number
+        value: 1
+    nullable: true
+    primitive: number
+  EnumBoundsExcludeAll:
+    type: enum
+    namedEnumValues:
+      - name: '1'
+        primitive: number
+        value: 1
+      - name: '2'
+        primitive: number
+        value: 2
+    primitive: number
+  EnumMultipleOf:
+    type: enum
+    namedEnumValues:
+      - name: '0.3'
+        primitive: number
+        value: 0.3
+    primitive: number
+  EnumNamesAfterDrop:
+    type: enum
+    extensions:
+      x-enumDescriptions: ['-', first, second]
+      x-enumNames: [None, One, Two]
+    namedEnumValues:
+      - description: first
+        name: One
+        primitive: number
+        value: 1
+      - description: second
+        name: Two
+        primitive: number
+        value: 2
+    nullable: true
+    primitive: number
+  TypeArrayEnum:
+    type: union
+    members:
+      - type: enum
+        enumValues: [a, 1]
+        name: TypeArrayEnum
+        primitive: string
+      - type: enum
+        name: TypeArrayEnum
+        namedEnumValues:
+          - name: a
+            primitive: number
+            value: a
+          - name: '1'
+            primitive: number
+            value: 1
+        primitive: number
+  TypeArrayFormat:
+    type: union
+    format: int32
+    members:
+      - type: integer
+        format: int32
+        name: TypeArrayFormat
+      - type: string
+        format: int32
+        name: TypeArrayFormat
+    nullable: true
+  ArrayUnique:
+    type: array
+    items: []
+    unique: true
+  RefCircularItems:
+    type: array
+    items:
+      - type: array
+        items: [$Tree]
+        max: 3
+        name: RefCircularItems
+  TupleMinItems:
+    type: tuple
+    items: [string]
+    min: 1
+    primitive: array
+    rest: unknown
+  TupleRestTrue:
+    type: tuple
+    items: [string]
+    primitive: array
+    rest: unknown
+  TupleEnum:
+    type: object
+    properties:
+      identifier?:
+        type: tuple
+        items:
+          - integer
+          - string
+          - type: enum
+            enumValues: [NW, NE, SW, SE]
+            name: TupleEnumIdentifierEnum
+            primitive: string
+        primitive: array
+        rest: unknown
+  TupleMaxItemsBelowPrefix:
+    type: tuple
+    items: [integer]
+    max: 1
+    primitive: array
+  TupleMaxItemsAbovePrefix:
+    type: tuple
+    items: [integer, string]
+    max: 3
+    primitive: array
+    rest: boolean
+  PropertiesAllRequired:
+    type: object
+    properties:
+      id: integer
+      tag: string
+  PatternPropertiesTrue:
+    type: object
+    patternProperties:
+      ^x-: unknown
+  AdditionalTrue:
+    type: object
+    additionalProperties: true
+  AdditionalEmpty:
+    type: object
+    additionalProperties: unknown
+  NamesTrue:
+    type: object
+    additionalProperties: string
+    propertyNames: string
+  NamesFalse:
+    type: object
+    additionalProperties: string
+    propertyNames: never
+  NamesEmpty:
+    type: object
+    additionalProperties: string
+    propertyNames: string
+  InlinedPathRefNullable:
+    type: object
+    properties:
+      a?:
+        type: object
+        nullable: true
+  RefKeywords:
+    type: object
+    properties:
+      nullable?:
+        ref: $Pet
+        nullable: true
+      patternOnRef?: $Pet
+      patternOnMissingRef?: unknown
+      notOnRef?:
+        type: intersection
+        members:
+          - $Pet
+          - type: not
+            members:
+              - type: 'null'
+                nullable: true
+      textMaxLengthAndPattern?:
+        type: string
+        max: 10
+        pattern: ^[a-z]+$
+      textFormat?:
+        type: email
+        description: Contact
+        format: email
+      countMaximum?:
+        type: integer
+        max: 5
+      tagsMaxItems?:
+        type: array
+        items:
+          - type: string
+            name: RefKeywordsTagsMaxItems
+        max: 3
+      nullableTextMinLength?:
+        type: string
+        min: 1
+        nullable: true
+      aliasMinLength?:
+        type: string
+        min: 1
+      sampledExample?:
+        type: string
+        examples: [usage]
+        max: 10
+      emailMaxLength?:
+        type: email
+        format: email
+        max: 10
+      textFormatAndMaxLength?:
+        type: email
+        format: email
+        max: 10
+      int32Maximum?:
+        type: integer
+        format: int32
+        max: 5
+      int64Maximum?:
+        type: bigint
+        format: int64
+        max: 5
+        primitive: integer
+      bytesMaxLength?:
+        type: string
+        format: byte
+        max: 10
+      notNullTextXNullable?:
+        type: string
+        extensions:
+          x-nullable: true
+        max: 10
+        nullable: true
+      enumMaxLength?: $Status
+      unionMaximum?: $TextOrCount
+      objectMaxLength?: $Pet
+      targetMaxLength?: $Short
+      patternFormat?:
+        ref: $CompanyMail
+        format: email
+      textFormatAndPattern?:
+        ref: $Text
+        format: email
+      emailPattern?: $Email
+      patternEmailPattern?: $PatternEmail
+      countFormat?:
+        ref: $Count
+        format: email
+      tagsFormat?:
+        ref: $Tags
+        format: email
+      switchesItems?: $Switches
+      anythingMaxLength?: $Anything
+      positiveAnyOf?: $Positive
+      withConst?:
+        type: enum
+        enumValues: [cat]
+        name: RefKeywordsWithConstEnum
+        primitive: string
+      withDescription?:
+        ref: $Pet
+        description: x
+      extensionOnRef?:
+        type: string
+        extensions:
+          x-shared: ref
+          x-target: 1
+      inlinedPathRef?:
+        type: object
+        default: {}
+        description: used here
+  AllOfOneRef:
+    ref: $Pet
+    description: annotation only
+    nullable: true
+  AllOfOneWithRequired:
+    type: intersection
+    members:
+      - type: object
+        name: AllOfOneWithRequired
+        properties:
+          id?: integer
+          name?: string
+      - type: object
+        name: AllOfOneWithRequired
+        properties:
+          id: integer
+  AllOfOneWithAdditional:
+    type: intersection
+    members: [$Pet]
+  AllOfPatterns:
+    type: intersection
+    members:
+      - type: string
+        name: AllOfPatterns
+        pattern: ^[a-z]*$
+      - type: string
+        name: AllOfPatterns
+        pattern: ^[^q]*$
+  AllOfPatternOnParent:
+    type: intersection
+    members:
+      - type: string
+        name: AllOfPatternOnParent
+        pattern: ^[a-z]*$
+      - type: string
+        pattern: ^a
+  AllOfRequiredInProperties:
+    type: intersection
+    members:
+      - type: object
+        name: AllOfRequiredInProperties
+        properties:
+          id?: integer
+      - type: object
+        properties:
+          id:
+            type: integer
+            name: AllOfRequiredInPropertiesId
+  AllOfRefWithConditional:
+    ref: $Text
+    conditionals:
+      - if:
+          type: string
+          max: 1
+        then:
+          type: string
+          pattern: ^a$
+  AllOfTagsMaxItems:
+    type: array
+    items:
+      - type: string
+        name: AllOfTagsMaxItems
+    max: 3
+  AllOfNotNullTextXNullable:
+    type: string
+    extensions:
+      x-nullable: true
+    max: 10
+    nullable: true
+  AllOfTextFormatAndPattern:
+    ref: $Text
+    format: email
+    pattern: '@x$'
+  OneOfRequiredOnlyMember:
+    type: intersection
+    members:
+      - type: object
+        name: OneOfRequiredOnlyMember
+        properties:
+          id?: string
+          channel?: string
+          phone?: string
+      - type: intersection
+        members:
+          - type: union
+            members:
+              - type: object
+                name: OneOfRequiredOnlyMember
+                properties:
+                  channel: string
+              - type: object
+                name: OneOfRequiredOnlyMember
+                properties:
+                  phone: string
+            name: OneOfRequiredOnlyMember
+            strategy: one
+          - type: object
+            name: OneOfRequiredOnlyMember
+            properties:
+              id: string
+        name: OneOfRequiredOnlyMember
+  OneOfRequiredOnlyLocal:
+    type: intersection
+    members:
+      - type: union
+        members:
+          - type: object
+            name: OneOfRequiredOnlyLocal
+            properties:
+              localKey: string
+              sharedKey: number
+        name: OneOfRequiredOnlyLocal
+        strategy: one
+      - type: object
+        name: OneOfRequiredOnlyLocal
+        properties:
+          sharedKey?: number
+  AnyOfSiblingBinary:
+    type: union
+    format: binary
+    members:
+      - type: blob
+        content:
+          mediaType: image/png
+        format: binary
+        name: AnyOfSiblingBinary
+        primitive: string
+      - type: blob
+        content:
+          mediaType: image/jpeg
+        format: binary
+        name: AnyOfSiblingBinary
+        primitive: string
+    strategy: any
+  AnyOfSiblingInteger:
+    type: union
+    members:
+      - type: integer
+        min: 10
+        name: AnyOfSiblingInteger
+      - type: integer
+        max: 0
+        name: AnyOfSiblingInteger
+    strategy: any
+  AnyOfSiblingTypeArray:
+    type: union
+    members:
+      - type: number
+        min: 1
+        name: AnyOfSiblingTypeArray
+      - type: string
+        min: 1
+        name: AnyOfSiblingTypeArray
+    strategy: any
+  DiscriminatorWithoutMapping:
+    type: object
+    properties:
+      type: string
+  NotRequired:
+    type: intersection
+    members:
+      - type: object
+        name: NotRequired
+        properties:
+          query?: string
+          id?: string
+      - type: not
+        members:
+          - type: object
+            properties:
+              query: string
+              id: string
+  NotNextToEmptyProperty:
+    type: intersection
+    members:
+      - type: object
+        name: NotNextToEmptyProperty
+        properties:
+          note?: unknown
+      - type: not
+        members:
+          - type: object
+            properties:
+              deletedAt: unknown
+  ExtensionOnNull:
+    type: 'null'
+    extensions:
+      x-a: 1
+    nullable: true
+  ExtensionOnAllOfArray:
+    type: array
+    extensions:
+      x-a: 1
+      x-s: outer
+    items:
+      - type: string
+        name: ExtensionOnAllOfArray
+  ExtensionOnTypeArray:
+    type: union
+    extensions:
+      x-minimum: '1'
+    members:
+      - type: integer
+        name: ExtensionOnTypeArray
+      - type: string
+        name: ExtensionOnTypeArray
+  VoidChecksEmpty: unknown
+  VoidChecksAlias: unknown
+  VoidChecksRefBranch:
+    type: intersection
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then: $VoidChecksAlias
+    members:
+      - type: object
+        name: VoidChecksRefBranch
+      - type: not
+        members: [$VoidChecksEmpty]
+  VoidChecksTags:
+    type: array
+    contains:
+      schema: unknown
+    items: []
+  VoidChecksForbidden:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then: never
+      - if:
+          type: object
+          properties:
+            b: unknown
+        then: never
+  VoidChecksNothing:
+    type: intersection
+    members:
+      - type: unknown
+        name: VoidChecksNothing
+      - type: not
+        members: [unknown]
+  VoidChecksItems:
+    type: array
+    conditionals:
+      - if:
+          type: array
+          items: []
+          min: 2
+        then:
+          type: array
+          contains:
+            schema:
+              type: enum
+              enumValues: [x]
+              primitive: string
+          items: []
+    items:
+      - type: string
+        name: VoidChecksItems
+  MinimalPet:
+    type: object
+    properties:
+      id:
+        type: integer
+        readOnly: true
+      name: string
+      tag?:
+        type: string
+        nullable: true
+  MinimalNewPet:
+    type: object
+    properties:
+      name: string
+      tag?: string
+  MinimalPetList:
+    type: array
+    items: [$MinimalPet]
+  MinimalError:
+    type: object
+    properties:
+      code: integer
+      message: string
+  NullableDiscriminantCat:
+    type: object
+    properties:
+      petType?:
+        type: union
+        members:
+          - type: enum
+            enumValues: [cat]
+            name: NullableDiscriminantCatPetType
+            primitive: string
+          - type: 'null'
+            name: NullableDiscriminantCatPetType
+            nullable: true
+        strategy: any
+  NullableDiscriminantPet:
+    type: union
+    discriminatorPropertyName: petType
+    members: [$NullableDiscriminantCat]
+    strategy: one
+  OpenDiscriminantCat:
+    type: object
+    properties:
+      petType?:
+        type: union
+        members:
+          - type: enum
+            enumValues: [cat]
+            name: OpenDiscriminantCatPetType
+            primitive: string
+          - type: string
+            name: OpenDiscriminantCatPetType
+        strategy: any
+  OpenDiscriminantPet:
+    type: union
+    discriminatorPropertyName: petType
+    members:
+      - type: intersection
+        members:
+          - $OpenDiscriminantCat
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [OpenDiscriminantCat]
+                primitive: string
+    strategy: one
+  UnevaluatedLabels:
+    type: object
+    additionalProperties: string
+    max: 5
+    maxProperties: 5
+    min: 1
+    minProperties: 1
+  UnevaluatedAllOfBase:
+    type: object
+    properties:
+      a?: string
+  UnevaluatedAllOfExtended:
+    type: intersection
+    members:
+      - $UnevaluatedAllOfBase
+      - type: object
+        properties:
+          x?:
+            type: string
+            name: UnevaluatedAllOfExtendedX
+  ConditionalTags:
+    type: array
+    contains:
+      max: 2
+      min: 1
+      schema:
+        type: enum
+        enumValues: [admin]
+        primitive: string
+    items:
+      - type: string
+        name: ConditionalTags
+  ConditionalPair:
+    type: tuple
+    items: [string, number]
+    primitive: array
+  TypelessItem:
+    type: object
+    conditionals:
+      - else:
+          type: intersection
+          members:
+            - unknown
+            - type: not
+              members:
+                - type: object
+                  properties:
+                    deletedAt: unknown
+        if:
+          type: object
+          properties:
+            status:
+              type: enum
+              enumValues: [DELETED]
+              name: StatusEnum
+              primitive: string
+        then:
+          type: object
+          properties:
+            reason?: unknown
+    properties:
+      status:
+        type: enum
+        enumValues: [ACTIVE, DELETED]
+        name: TypelessItemStatusEnum
+        primitive: string
+      deletedAt?: string
+      note?: unknown
+  IdentifierPet:
+    type: object
+    properties:
+      name?: string
+  IdentifierOwner:
+    type: object
+    properties:
+      id?: string
+  IdentifierNode:
+    type: object
+    properties:
+      children?:
+        type: array
+        items: [$IdentifierNode]
+  IdentifierHome:
+    type: object
+    properties:
+      pet?: $IdentifierPet
+      owner?: $IdentifierOwner
+  DynamicRefList:
+    type: object
+    properties:
+      items?:
+        type: array
+        items: [$DynamicRefList]
+  DynamicRefName: string
+  DynamicRefDoc:
+    type: object
+    examples:
+      - $ref: '#doc'
+  WrapperDocsId: string
+  WrapperDocsPetId:
+    ref: $WrapperDocsId
+    externalDocs:
+      url: https://example.com/ids
+  NullableUnionEnumColor:
+    type: enum
+    enumValues: [red, green, blue]
+    primitive: string
+  NullableUnionEnumExample:
+    type: object
+    properties:
+      status?:
+        type: enum
+        enumValues: [draft, published]
+        name: NullableUnionEnumExampleStatusEnum
+        primitive: string
+      color?:
+        type: intersection
+        members:
+          - type: union
+            members:
+              - $NullableUnionEnumColor
+              - type: 'null'
+                name: NullableUnionEnumExampleColor
+                nullable: true
+            name: NullableUnionEnumExampleColor
+            strategy: one
+          - type: enum
+            enumValues: [red, green]
+            primitive: string
+  AnnotatedAnyOfStatus:
+    type: enum
+    default: 1
+    description: Status description
+    namedEnumValues:
+      - description: First status
+        name: First
+        primitive: number
+        value: 1
+      - name: Second
+        primitive: number
+        value: 2
+    primitive: number
+    title: Status
+  AnnotatedStringStatus:
+    type: enum
+    namedEnumValues:
+      - name: RGB
+        primitive: string
+        value: rgb
+      - name: CMYK
+        primitive: string
+        value: cmyk
+    primitive: string
+  MissingTitleStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: MissingTitleStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [2]
+        name: MissingTitleStatus
+        primitive: number
+    strategy: one
+  MissingTitleContainer:
+    type: object
+    properties:
+      status?: $MissingTitleStatus
+  RepeatedTitleStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: RepeatedTitleStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [2]
+        name: RepeatedTitleStatus
+        primitive: number
+        title: First
+    strategy: one
+  RepeatedValueStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: RepeatedValueStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [1]
+        name: RepeatedValueStatus
+        primitive: number
+        title: Second
+    strategy: one
+  BlankTitleStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: BlankTitleStatus
+        primitive: number
+        title: " "
+      - type: enum
+        enumValues: [2]
+        name: BlankTitleStatus
+        primitive: number
+        title: Second
+    strategy: one
+  MixedTypesStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: MixedTypesStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [two]
+        name: MixedTypesStatus
+        primitive: string
+        title: Second
+    strategy: one
+  WithNullStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: WithNullStatus
+        primitive: number
+        title: First
+      - type: 'null'
+        name: WithNullStatus
+        title: None
+    strategy: one
+  MemberKeywordStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1]
+        name: MemberKeywordStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [2]
+        name: MemberKeywordStatus
+        primitive: number
+        title: Second
+    strategy: one
+  SiblingKeywordStatus:
+    type: union
+    members:
+      - type: enum
+        description: First status
+        enumValues: [1]
+        name: SiblingKeywordStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [2]
+        name: SiblingKeywordStatus
+        primitive: number
+        title: Second
+    strategy: one
+  FractionOnIntegerStatus:
+    type: union
+    members:
+      - type: enum
+        enumValues: [1.5]
+        name: FractionOnIntegerStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [2]
+        name: FractionOnIntegerStatus
+        primitive: number
+        title: Second
+    strategy: one
+  SecondUnionStatus:
+    type: union
+    members:
+      - type: enum
+        description: First status
+        enumValues: [1]
+        name: SecondUnionStatus
+        primitive: number
+        title: First
+      - type: enum
+        enumValues: [2]
+        name: SecondUnionStatus
+        primitive: number
+        title: Second
+      - type: enum
+        enumValues: [1]
+        name: SecondUnionStatus
+        primitive: number
+        title: Only
+    strategy: one
+  NestedDefinitionsBox_Card:
+    type: object
+    properties:
+      next?:
+        ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card'
+        name: Card
+        targetName: NestedDefinitionsBox_Card
+  NestedDefinitionsBox:
+    type: object
+    properties:
+      card?:
+        ref: '#/components/schemas/NestedDefinitionsBox/$defs/Card'
+        name: Card
+        targetName: NestedDefinitionsBox_Card
+  RefPropertyKind: integer
+  RefPropertyParent:
+    type: object
+    properties:
+      kind?:
+        type: enum
+        enumValues: [1, 2]
+        name: RefPropertyParentKindEnum
+        primitive: number
+  RefPropertyA:
+    type: object
+    properties:
+      kind?: integer
+  RefPropertyB:
+    type: object
+    properties:
+      kind?: integer
+  SharedRefPropertyKind: integer
+  SharedRefPropertyA:
+    type: object
+    properties:
+      name?: string
+  SharedRefPropertyB:
+    type: object
+    properties:
+      name?: string
+  SharedRefPropertyParent:
+    type: intersection
+    members:
+      - type: union
+        discriminatorPropertyName: kind
+        members:
+          - type: intersection
+            members:
+              - $SharedRefPropertyA
+              - type: object
+                properties:
+                  kind?:
+                    type: enum
+                    enumValues: [1]
+                    primitive: number
+          - type: intersection
+            members:
+              - $SharedRefPropertyB
+              - type: object
+                properties:
+                  kind?:
+                    type: enum
+                    enumValues: [2]
+                    primitive: number
+        name: SharedRefPropertyParent
+        strategy: one
+      - type: object
+        name: SharedRefPropertyParent
+        properties:
+          kind?: $SharedRefPropertyKind
+  NullableTypePropertyA:
+    type: object
+    properties:
+      kind?:
+        type: integer
+        nullable: true
+  NullableTypePropertyB:
+    type: object
+    properties:
+      kind?:
+        type: integer
+        nullable: true
+  NullableTypePropertyParent:
+    type: union
+    discriminatorPropertyName: kind
+    members:
+      - type: intersection
+        members:
+          - $NullableTypePropertyA
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues: [1]
+                primitive: number
+      - type: intersection
+        members:
+          - $NullableTypePropertyB
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues: [2]
+                primitive: number
+    strategy: one
+  NestedInAllOfFoo:
+    type: object
+    properties:
+      $type:
+        type: enum
+        enumValues: [FooBar, BarQux, FooBaz, NestedInAllOfFoo]
+        name: NestedInAllOfFootypeEnum
+        primitive: string
+  NestedInAllOfBar:
+    type: intersection
+    members:
+      - $NestedInAllOfFoo
+      - type: object
+        name: NestedInAllOfBar
+        properties:
+          $type: string
+          bar?: string
+      - type: object
+        properties:
+          $type:
+            type: enum
+            enumValues: [FooBar, BarQux]
+            primitive: string
+  NestedInAllOfBaz:
+    type: intersection
+    members:
+      - $NestedInAllOfFoo
+      - type: object
+        name: NestedInAllOfBaz
+        properties:
+          baz?: string
+      - type: object
+        properties:
+          $type:
+            type: enum
+            enumValues: [FooBaz]
+            primitive: string
+  NestedInAllOfQux:
+    type: intersection
+    members:
+      - $NestedInAllOfBar
+      - type: object
+        name: NestedInAllOfQux
+        properties:
+          qux?: string
+      - type: object
+        properties:
+          $type:
+            type: enum
+            enumValues: [BarQux]
+            primitive: string
+  AliasCycleQux: unknown
+  AliasCycleBaz: unknown
+  AliasKeywordsBase:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+    description: base
+    properties:
+      a?: string
+      b?: string
+  AliasKeywordsDescribed:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+    deprecated: true
+    description: own
+    properties:
+      a?: string
+      b?: string
+  AliasKeywordsConditional:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            c: unknown
+    description: base
+    properties:
+      a?: string
+      b?: string
+  AliasKeywordsOuter:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            c: unknown
+    description: base
+    properties:
+      a?:
+        type: string
+        name: AliasKeywordsConditionalA
+      b?:
+        type: string
+        name: AliasKeywordsConditionalB
+  AliasKeywordsRepeated:
+    type: object
+    conditionals:
+      - if:
+          type: object
+          properties:
+            a: unknown
+        then:
+          type: object
+          properties:
+            b: unknown
+    description: base
+    properties:
+      a?: string
+      b?: string
+  AliasKeywordsMerged:
+    type: intersection
+    members:
+      - type: object
+        name: AliasKeywordsMerged
+        properties:
+          d?: boolean
+      - type: object
+        conditionals:
+          - if:
+              type: object
+              properties:
+                a: unknown
+            then:
+              type: object
+              properties:
+                b: unknown
+        description: base
+        name: AliasKeywordsMerged
+        properties:
+          a?: string
+          b?: string
+  BaseRefChildBase:
+    type: object
+    properties:
+      kind:
+        type: enum
+        enumValues: [circle, BaseRefChildBase]
+        name: BaseRefChildBaseKindEnum
+        primitive: string
+  BaseRefChildCircle:
+    type: intersection
+    members:
+      - $BaseRefChildBase
+      - type: object
+        properties:
+          kind:
+            type: enum
+            enumValues: [circle]
+            primitive: string
+  BaseWithNoteBase:
+    type: object
+    description: Base details
+    properties:
+      kind:
+        type: enum
+        enumValues: [circle, BaseWithNoteBase]
+        name: BaseWithNoteBaseKindEnum
+        primitive: string
+  BaseWithNoteCircle:
+    type: intersection
+    members:
+      - $BaseWithNoteBase
+      - type: object
+        name: BaseWithNoteCircle
+        properties:
+          radius?: number
+      - type: object
+        properties:
+          kind:
+            type: enum
+            enumValues: [circle]
+            primitive: string
+  BaseWithEnumBase:
+    type: object
+    properties:
+      kind:
+        type: enum
+        enumValues: [circle]
+        name: BaseWithEnumBaseKindEnum
+        primitive: string
+  BaseWithEnumCircle:
+    type: intersection
+    members:
+      - $BaseWithEnumBase
+      - type: object
+        name: BaseWithEnumCircle
+        properties:
+          radius?: number
+      - type: object
+        properties:
+          kind:
+            type: enum
+            enumValues: [circle]
+            primitive: string
+  ArrayMemberContentFile:
+    type: object
+    properties:
+      type: string
+  ArrayMemberContentDirectory:
+    type: array
+    items: [$ArrayMemberContentFile]
+  ArrayMemberContent:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - $ArrayMemberContentDirectory
+      - type: intersection
+        members:
+          - $ArrayMemberContentFile
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [file]
+                primitive: string
+    strategy: one
+  TypedDiscriminantPetType:
+    type: enum
+    enumValues: [cat, dog]
+    primitive: string
+  TypedDiscriminantCat:
+    type: intersection
+    members:
+      - type: object
+        name: TypedDiscriminantCat
+        properties:
+          petType?: $TypedDiscriminantPetType
+      - type: object
+        properties:
+          petType:
+            type: enum
+            enumValues: [cat]
+            memberOf:
+              ref: $TypedDiscriminantPetType
+              optional: true
+            primitive: string
+  TypedDiscriminantPet:
+    type: intersection
+    members:
+      - type: union
+        discriminatorPropertyName: petType
+        members:
+          - type: intersection
+            members:
+              - $TypedDiscriminantCat
+              - type: object
+                properties:
+                  petType?:
+                    type: enum
+                    enumValues: [cat]
+                    memberOf:
+                      ref: $TypedDiscriminantPetType
+                      optional: true
+                    primitive: string
+        name: TypedDiscriminantPet
+        strategy: one
+      - type: object
+        name: TypedDiscriminantPet
+        properties:
+          petType?: string
+  ResponseEnumGetMaintenance200:
+    type: object
+    properties:
+      data?:
+        type: array
+        items:
+          - type: object
+            name: ResponseEnumGetMaintenance200Data
+            properties:
+              status?:
+                type: enum
+                enumValues: [ok, failed]
+                name: ResponseEnumGetMaintenance200DataStatusEnum
+                primitive: string
+  CircularParentCat:
+    type: intersection
+    members:
+      - type: object
+        name: CircularParentCat
+        properties:
+          type: string
+          name?: string
+  CircularParentAnimal:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $CircularParentCat
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [CircularParentCat]
+                primitive: string
+    strategy: one
+  RenamedChildCatSchema:
+    type: object
+    properties:
+      petType: string
+      name?: string
+  RenamedChildDog:
+    type: object
+    properties:
+      bark?: boolean
+  RenamedChildPet:
+    type: union
+    discriminatorPropertyName: petType
+    members:
+      - type: intersection
+        members:
+          - ref: '#/components/schemas/RenamedChildCat'
+            name: RenamedChildCat
+            targetName: RenamedChildCatSchema
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [cat]
+                primitive: string
+      - type: intersection
+        members:
+          - $RenamedChildDog
+          - type: object
+            properties:
+              petType:
+                type: enum
+                enumValues: [dog]
+                primitive: string
+    strategy: one
+  RenamedChildCatResponse:
+    type: object
+    properties:
+      id?: integer
+  AliasOfTwoUnionsTarget:
+    type: object
+    properties:
+      value?: string
+  AliasOfTwoUnionsIntermediaryOne:
+    type: intersection
+    members:
+      - $AliasOfTwoUnionsTarget
+      - type: object
+        name: AliasOfTwoUnionsIntermediaryOne
+        properties:
+          value: string
+  AliasOfTwoUnionsIntermediaryTwo: $AliasOfTwoUnionsTarget
+  AliasOfTwoUnionsUnion:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $AliasOfTwoUnionsIntermediaryOne
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [one]
+                primitive: string
+      - type: intersection
+        members:
+          - $AliasOfTwoUnionsIntermediaryTwo
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [two]
+                primitive: string
+    strategy: one
+  AliasOfTwoUnionsOther:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $AliasOfTwoUnionsIntermediaryTwo
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [second]
+                primitive: string
+    strategy: one
+  TwoPropertiesTargetOne:
+    type: object
+    properties:
+      keyOne?: string
+  TwoPropertiesTargetTwo:
+    type: object
+    properties:
+      keyTwo?: string
+  TwoPropertiesNestedObject:
+    type: object
+    properties:
+      test?:
+        type: union
+        discriminatorPropertyName: type
+        members:
+          - type: intersection
+            members:
+              - $TwoPropertiesTargetOne
+              - type: object
+                properties:
+                  type:
+                    type: enum
+                    enumValues: [one]
+                    primitive: string
+          - type: intersection
+            members:
+              - $TwoPropertiesTargetTwo
+              - type: object
+                properties:
+                  type:
+                    type: enum
+                    enumValues: [two]
+                    primitive: string
+        strategy: one
+  TwoPropertiesRoot:
+    type: union
+    discriminatorPropertyName: kind
+    members:
+      - type: intersection
+        members:
+          - $TwoPropertiesTargetOne
+          - type: object
+            properties:
+              kind:
+                type: enum
+                enumValues: [first]
+                primitive: string
+      - $TwoPropertiesTargetTwo
+    strategy: one
+  EscapedNameTilde:
+    type: object
+    properties:
+      t?: $EscapedNamea/b~c
+  EscapedNamea/b~c: string
+  OwnEnumVehicle:
+    type: object
+    properties:
+      type?: string
+  OwnEnumSedan:
+    type: intersection
+    members:
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSedan
+        strategy: one
+      - type: object
+        name: OwnEnumSedan
+        properties:
+          type?:
+            type: enum
+            enumValues: [Sedan]
+            name: OwnEnumSedanTypeEnum
+            primitive: string
+  OwnEnumSUV:
+    type: intersection
+    members:
+      - type: union
+        members: [$OwnEnumVehicle]
+        name: OwnEnumSUV
+        strategy: one
+      - type: object
+        name: OwnEnumSUV
+        properties:
+          type?:
+            type: enum
+            enumValues: [SUV]
+            name: OwnEnumSUVTypeEnum
+            primitive: string
+  OwnEnumCar:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $OwnEnumSedan
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [Sedan]
+                name: OwnEnumSedanTypeEnum
+                primitive: string
+      - type: intersection
+        members:
+          - $OwnEnumSUV
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [SUV]
+                name: OwnEnumSUVTypeEnum
+                primitive: string
+    strategy: one
+  RequiredBaseVehicle:
+    type: object
+    properties:
+      type: string
+  RequiredBaseSedan:
+    type: intersection
+    members:
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSedan
+        strategy: one
+      - type: object
+        name: RequiredBaseSedan
+        properties:
+          type?:
+            type: enum
+            enumValues: [Sedan]
+            name: RequiredBaseSedanTypeEnum
+            primitive: string
+  RequiredBaseSUV:
+    type: intersection
+    members:
+      - type: union
+        members: [$RequiredBaseVehicle]
+        name: RequiredBaseSUV
+        strategy: one
+      - type: object
+        name: RequiredBaseSUV
+        properties:
+          type?:
+            type: enum
+            enumValues: [SUV]
+            name: RequiredBaseSUVTypeEnum
+            primitive: string
+  RequiredBaseCar:
+    type: union
+    discriminatorPropertyName: type
+    members: [$RequiredBaseSedan, $RequiredBaseSUV]
+    strategy: one
+  CircularBaseEqual:
+    type: object
+    properties:
+      type?:
+        type: enum
+        enumValues: [equal]
+        name: CircularBaseEqualTypeEnum
+        primitive: string
+      field?: string
+  CircularBaseAnd:
+    type: object
+    properties:
+      type?:
+        type: enum
+        enumValues: [and]
+        name: CircularBaseAndTypeEnum
+        primitive: string
+      matches?:
+        type: array
+        items:
+          - type: union
+            discriminatorPropertyName: type
+            members:
+              - type: intersection
+                members:
+                  - $CircularBaseEqual
+                  - type: object
+                    properties:
+                      type:
+                        type: enum
+                        enumValues: [equal]
+                        name: CircularBaseEqualTypeEnum
+                        primitive: string
+              - type: intersection
+                members:
+                  - $CircularBaseAnd
+                  - type: object
+                    properties:
+                      type:
+                        type: enum
+                        enumValues: [and]
+                        name: CircularBaseAndTypeEnum
+                        primitive: string
+            name: CircularBaseAndMatches
+            strategy: one
+  CircularBaseFilter:
+    type: union
+    discriminatorPropertyName: type
+    members:
+      - type: intersection
+        members:
+          - $CircularBaseEqual
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [equal]
+                name: CircularBaseEqualTypeEnum
+                primitive: string
+      - type: intersection
+        members:
+          - $CircularBaseAnd
+          - type: object
+            properties:
+              type:
+                type: enum
+                enumValues: [and]
+                name: CircularBaseAndTypeEnum
+                primitive: string
+    strategy: one
+  RenamedSchemaOrderSchema:
+    type: object
+    properties:
+      id?: string
+  RenamedSchemaOrderRequest:
+    type: object
+    properties:
+      userId?: string
+operations:
+  getFoo:
+    method: GET
+    path: /foo
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: GetFooStatus200
+        description: OK
+        statusCode: '200'
+      - content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: GetFooStatus404
+              nullable: true
+        description: Missing
+        statusCode: '404'
+  minimalListPets:
+    method: GET
+    parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          max: 100
+          min: 1
+          name: MinimalListPetsLimit
+          optional: true
+    path: /minimal/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema: $MinimalPetList
+        description: A list of pets
+        statusCode: '200'
+      - content:
+          - contentType: application/json
+            schema: $MinimalError
+        description: Bad request
+        statusCode: '400'
+    summary: List all pets
+    tags: [pets]
+  minimalCreatePet:
+    deprecated: true
+    method: POST
+    path: /minimal/pets
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/json
+          schema: $MinimalNewPet
+      description: New pet to create
+      required: true
+    responses:
+      - content:
+          - contentType: application/json
+            schema: $MinimalPet
+        description: Pet created
+        statusCode: '201'
+    tags: [pets]
+  minimalGetPetById:
+    method: GET
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalGetPetByIdPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema: $MinimalPet
+        description: A single pet
+        statusCode: '200'
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Not found
+        statusCode: '404'
+    tags: [pets]
+  minimalPatchPet:
+    method: PATCH
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: integer
+          name: MinimalPatchPetPetId
+    path: /minimal/pets/{petId}
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/json
+          schema:
+            ref: $MinimalNewPet
+            optional: true
+      description: Optional pet fields to update
+    responses:
+      - content:
+          - contentType: application/json
+            schema: $MinimalPet
+        description: Pet updated
+        statusCode: '200'
+    tags: [pets]
+  sharedPathListThings:
+    method: GET
+    parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          name: SharedPathListThingsLimit
+          optional: true
+    path: /sharedPath/things
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  sharedPathDocsListThingsWithDoc:
+    description: Shared description
+    method: GET
+    path: /sharedPathDocs/things
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+    summary: Shared summary
+  bodyEncodingUrlenc:
+    method: POST
+    path: /bodyEncoding/u
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/x-www-form-urlencoded
+          encoding:
+            filter:
+              explode: true
+              style: deepObject
+            tags:
+              explode: false
+          schema:
+            type: object
+            name: BodyEncodingUrlencRequest
+            optional: true
+            properties:
+              tags?:
+                type: array
+                items:
+                  - type: string
+                    name: BodyEncodingUrlencRequestTags
+              filter?: object
+              plain?: string
+        - contentType: multipart/form-data
+          encoding:
+            meta:
+              allowReserved: true
+              contentType: application/json
+          schema:
+            type: object
+            name: BodyEncodingUrlencRequest
+            optional: true
+            properties:
+              meta?: object
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
+  badEncodingStyleBadStyle:
+    method: POST
+    path: /badEncodingStyle/u
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/x-www-form-urlencoded
+          encoding:
+            a:
+              explode: true
+          schema:
+            type: object
+            name: BadEncodingStyleBadStyleRequest
+            optional: true
+            properties:
+              a?: string
+              b?: string
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '204'
+  responseEnumGetMaintenance:
+    method: GET
+    path: /responseEnum/maintenance
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: ResponseEnumGetMaintenanceStatus200
+              properties:
+                data?:
+                  type: array
+                  items:
+                    - type: object
+                      name: ResponseEnumGetMaintenanceStatus200Data
+                      properties:
+                        status?:
+                          type: enum
+                          enumValues: [ok, failed]
+                          name: ResponseEnumGetMaintenanceStatus200DataStatusEnum
+                          primitive: string
+        description: OK
+        statusCode: '200'
+  documentFieldsCreatePet:
+    externalDocs:
+      description: Guide
+      url: https://example.com/create
+    method: POST
+    parameters:
+      - allowEmptyValue: true
+        deprecated: true
+        in: query
+        name: legacy
+        required: false
+        schema:
+          type: string
+          name: DocumentFieldsCreatePetLegacy
+          optional: true
+    path: /documentFields/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: Created
+        headers:
+          - in: header
+            name: Location
+            required: true
+            schema:
+              type: string
+              name: DocumentFieldsCreatePetStatus201Location
+          - in: header
+            name: X-Rate-Limit
+            required: false
+            schema:
+              type: integer
+              description: Calls left
+              name: DocumentFieldsCreatePetStatus201XRateLimit
+              optional: true
+        links:
+          getPet:
+            operationId: documentFieldsGetPet
+            parameters:
+              petId: $response.body#/id
+        statusCode: '201'
+  extensionsListPets:
+    extensions:
+      x-org-ignore: true
+      x-org-streaming: false
+    method: GET
+    path: /extensions/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  extensionsCreatePet:
+    method: POST
+    path: /extensions/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  contentExtensionsCreatePet:
+    method: POST
+    parameters:
+      - extensions:
+          x-param: 1
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          name: ContentExtensionsCreatePetLimit
+          optional: true
+    path: /contentExtensions/pets
+    protocol: http
+    requestBody:
+      content:
+        - contentType: application/json
+          extensions:
+            x-media: 3
+          schema:
+            type: object
+            name: ContentExtensionsCreatePetRequest
+            optional: true
+      extensions:
+        x-body: 2
+    responses:
+      - content:
+          - contentType: application/json
+            schema:
+              type: object
+              name: ContentExtensionsCreatePetStatus200
+        description: ok
+        extensions:
+          x-response: 4
+        statusCode: '200'
+  serversListFiles:
+    method: GET
+    path: /servers/files
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+    servers:
+      - url: https://eu.files.example.com
+        variables:
+          region:
+            default: eu
+  serversUploadFile:
+    method: POST
+    path: /servers/files
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+    servers:
+      - url: https://upload.example.com
+  serversReplaceFile:
+    method: PUT
+    path: /servers/files
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+    servers:
+      - url: https://eu.files.example.com
+        variables:
+          region:
+            default: eu
+  casingGetPet:
+    method: GET
+    parameters:
+      - in: path
+        name: store-id
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetStoreId
+      - in: path
+        name: pet-id
+        required: true
+        schema:
+          type: string
+          name: CasingGetPetPetId
+      - in: query
+        name: page-size
+        required: false
+        schema:
+          type: integer
+          name: CasingGetPetPageSize
+          optional: true
+    path: /casing/stores/{store-id}/pets/{pet-id}
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  get_matrixcasing-groups-group-id:
+    method: GET
+    parameters:
+      - in: path
+        name: group-id
+        required: true
+        schema:
+          type: string
+          name: GetMatrixcasingGroupsGroupIdGroupId
+        style: matrix
+    path: /matrixCasing/groups/{group-id}
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  parameterEnumGetPets:
+    method: GET
+    parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: enum
+          enumValues: [open, closed]
+          name: ParameterEnumGetPetsStateEnum
+          optional: true
+          primitive: string
+    path: /parameterEnum/pets
+    protocol: http
+    responses:
+      - content:
+          - contentType: ''
+            schema: unknown
+        description: ok
+        statusCode: '200'
+  renamedSchemaGetOrder:
+    method: GET
+    path: /renamedSchema/orders/{orderId}
+    protocol: http
+    responses:
+      - content:
+          - contentType: application/json
+            schema:
+              ref: '#/components/schemas/RenamedSchemaOrder'
+              name: RenamedSchemaOrder
+              targetName: RenamedSchemaOrderSchema
+        description: ok
+        statusCode: '200'
